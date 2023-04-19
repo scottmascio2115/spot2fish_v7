@@ -18,7 +18,7 @@ class SpotsController < ApplicationController
     if @spot.save
       redirect_to spots_path, notice: "Spot was successfully created."
     else
-      render :new
+      render :new, status: :unprocessable_entity
     end
   end
 
@@ -29,7 +29,7 @@ class SpotsController < ApplicationController
     if @spot.update(spot_params)
       redirect_to spots_path, notice: "Spot was successfully updated."
     else
-      render :edit
+      render :edit, status: :unprocessable_entity
     end
   end
 
