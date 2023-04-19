@@ -1,6 +1,10 @@
 require "application_system_test_case"
 
 class SpotsTest < ApplicationSystemTestCase
+  setup do
+    @spot = spots(:first) # Reference to the first fixture spot
+  end
+
   test "Creating a new spot" do
     # When we visit the Spots#index page
     # we expect to see a title with the text "Spots"
@@ -21,5 +25,34 @@ class SpotsTest < ApplicationSystemTestCase
     # and to see our "My fishing spot" added to the list
     assert_selector "h1", text: "Spots"
     assert_text "My fishing spot"
+  end
+
+  test "Showing a spot" do
+    visit spots_path
+    click_link @spot.name
+
+    assert_selector "h1", text: @spot.name
+  end
+
+  test "Updating a spot" do
+    visit spots_path
+    assert_selector "h1", text: "Spots"
+
+    click_on "Edit", match: :first
+    assert_selector "h1", text: "Edit spot"
+
+    fill_in "Name", with: "Updated spot"
+    click_on "Update spot"
+
+    assert_selector "h1", text: "Spots"
+    assert_text "Updated spot"
+  end
+
+   test "Destroying a spot" do
+    visit spots_path
+    assert_text @spot.name
+
+    click_on "Delete", match: :first
+    assert_no_text @spot.name
   end
 end
