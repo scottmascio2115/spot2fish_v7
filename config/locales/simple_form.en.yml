@@ -1,0 +1,14 @@
+en:
+  simple_form:
+    placeholders:
+      spot:
+        name: Name of your spot
+    labels:
+      spot:
+        name: Name
+
+  helpers:
+    submit:
+      spot:
+        create: Create spot
+        update: Update spot

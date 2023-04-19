@@ -1,0 +1,12 @@
+<div class="spot">
+  <%= link_to spot.name, spot_path(spot) %>
+  <div class="">
+    <%= button_to "Delete",
+                  spot_path(spot),
+                  method: :delete,
+                  class: "btn btn-light" %>
+    <%= link_to "Edit",
+                edit_spot_path(spot),
+                class: "btn btn-light" %>
+  </div>
+</div>
