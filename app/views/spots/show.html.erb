@@ -1,6 +1,2 @@
 <%= link_to sanitize("&larr; Back to spots"), spots_path %>
-<div class="header">
-  <h1>
-    <%= @spot.name %>
-  </h1>
-</div>
+<%= render "spot", spot: @spot %>

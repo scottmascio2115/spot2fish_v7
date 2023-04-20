@@ -31,7 +31,8 @@ class SpotsTest < ApplicationSystemTestCase
     visit spots_path
     click_link @spot.name
 
-    assert_selector "h1", text: @spot.name
+    assert_selector "a", text: @spot.name
+    assert_text @spot.name
   end
 
   test "Updating a spot" do
