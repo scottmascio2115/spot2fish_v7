@@ -23,7 +23,7 @@ gem "turbo-rails", "~> 1.0"
 
 gem "simple_form", "~> 5.1.0"
 
-gem 'pry-rails', :group => :development
+gem 'pry-rails', :group => [:development, :test]
 
 # Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]
 gem "stimulus-rails"
