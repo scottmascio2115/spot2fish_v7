@@ -4,4 +4,6 @@
   <h1>New Spot</h1>
 </div>
 
-<%= render "form", spot: @spot %>
+<%= turbo_frame_tag "new_spot_turbo_frame" do %>
+  <%= render "form", spot: @spot %>
+<% end %>

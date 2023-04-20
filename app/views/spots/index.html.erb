@@ -2,10 +2,12 @@
 
 <div class="row">
   <div class="col-8">
-    <%= render @spots %>
+    <%= turbo_frame_tag "new_spot_turbo_frame" do %>
+      <%= render @spots %>
+    <% end %>
   </div>
   <div class="col-4">
-    <%= link_to "New spot", new_spot_path, class: "btn btn-primary" %>
+    <%= link_to "New spot", new_spot_path, class: "btn btn-primary", data: { turbo_frame: "new_spot_turbo_frame" } %>
   </div>
 </div>
 
