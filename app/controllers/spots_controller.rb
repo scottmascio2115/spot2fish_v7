@@ -2,7 +2,7 @@ class SpotsController < ApplicationController
   before_action :set_spot, only: [:show, :edit, :update, :destroy]
 
   def index
-    @spots = Spot.all
+    @spots = Spot.ordered
   end
 
   def show
