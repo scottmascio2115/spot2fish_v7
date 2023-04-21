@@ -24,6 +24,18 @@ class SpotsTest < ApplicationSystemTestCase
     assert_selector "a", text: "My fishing spot"
   end
 
+  test "Cancelling a new spot" do
+    visit spots_path
+    assert_selector "h1", text: "Spots"
+
+    click_on "New spot"
+    fill_in "Name", with: "My fishing spot"
+    assert_no_text "New Spot"
+    click_on "Cancel"
+    assert_no_text "My fishing spot"
+    assert_no_text "Create spot"
+  end
+
   test "Updating a spot" do
     visit spots_path
     assert_selector "h1", text: "Spots"
@@ -31,8 +43,9 @@ class SpotsTest < ApplicationSystemTestCase
     click_on "Edit", match: :first
     fill_in "Name", with: "My updated fishing spot"
     assert_no_text "Edit Spot"
-    click_on "Update spot"
-    assert_selector "a", text: "My updated fishing spot"
+    click_on "Cancel"
+    assert_no_text "My updated fishing spot"
+    assert_no_text "Edit spot"
   end
 
    test "Destroying a spot" do

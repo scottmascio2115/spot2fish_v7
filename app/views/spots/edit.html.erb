@@ -4,4 +4,6 @@
   <h1>Edit Spot</h1>
 </div>
 
-<%= render "form", spot: @spot %>
+<%= turbo_frame_tag dom_id(@spot) do %>
+  <%= render "form", spot: @spot %>
+<% end %>

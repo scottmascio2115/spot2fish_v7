@@ -16,7 +16,10 @@ class SpotsController < ApplicationController
     @spot = Spot.new(spot_params)
 
     if @spot.save
-      redirect_to spots_path, notice: "Spot was successfully created."
+      respond_to do |format|
+        format.html { redirect_to quotes_path, notice: "Spot was successfully created." }
+        format.turbo_stream
+      end
     else
       render :new, status: :unprocessable_entity
     end
@@ -35,7 +38,10 @@ class SpotsController < ApplicationController
 
   def destroy
     @spot.destroy
-    redirect_to spots_path, notice: "Spot was successfully destroyed."
+    respond_to do |format|
+      format.html { redirect_to quotes_path, notice: "Spot was successfully destroyed." }
+      format.turbo_stream
+    end
   end
 
   private
