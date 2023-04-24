@@ -1,0 +1,11 @@
+first:
+  user: fisherman
+  spot: first
+
+second:
+  user: fisherwoman
+  spot: second
+
+third:
+  user: admin
+  spot: third
