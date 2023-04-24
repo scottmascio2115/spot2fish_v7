@@ -11,4 +11,11 @@ class Spot < ApplicationRecord
                                              locals: { spot: self },
                                              target: 'spots'
                       }
+
+  after_update_commit lambda {
+                        broadcast_replace_to 'spots',
+                                             partial: 'spots/spot',
+                                             locals: { spot: self },
+                                             target: "spot_#{self.id}"
+                      }
 end
