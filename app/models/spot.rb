@@ -26,5 +26,4 @@ class Spot < ApplicationRecord
                          broadcast_remove_to 'spots',
                                              target: "spot_#{id}"
                        }
-
 end

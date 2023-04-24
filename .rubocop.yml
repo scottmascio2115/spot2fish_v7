@@ -3,5 +3,7 @@ AllCops:
   SuggestExtensions: false
   Exclude:
     - 'bin/bundle'
+    - 'config/initializers/devise.rb'
+    - 'db/migrate/*'
 Style/Documentation:
   Enabled: false
