@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class Spot < ApplicationRecord
+  has_many :user_spots
+  has_many :users, through: :user_spots
+
   validates :name, presence: true
 
   scope :ordered, -> { order(id: :desc) }
@@ -23,4 +26,5 @@ class Spot < ApplicationRecord
                          broadcast_remove_to 'spots',
                                              target: "spot_#{id}"
                        }
+
 end
