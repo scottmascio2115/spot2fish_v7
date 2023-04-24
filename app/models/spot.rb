@@ -6,21 +6,21 @@ class Spot < ApplicationRecord
   scope :ordered, -> { order(id: :desc) }
 
   after_create_commit lambda {
-                        broadcast_prepend_to 'spots',
-                                             partial: 'spots/spot',
-                                             locals: { spot: self },
-                                             target: 'spots'
+                        broadcast_prepend_later_to 'spots',
+                                                   partial: 'spots/spot',
+                                                   locals: { spot: self },
+                                                   target: 'spots'
                       }
 
   after_update_commit lambda {
-                        broadcast_replace_to 'spots',
-                                             partial: 'spots/spot',
-                                             locals: { spot: self },
-                                             target: "spot_#{self.id}"
+                        broadcast_replace_later_to 'spots',
+                                                   partial: 'spots/spot',
+                                                   locals: { spot: self },
+                                                   target: "spot_#{id}"
                       }
 
   after_destroy_commit lambda {
-                        broadcast_remove_to 'spots',
-                                             target: "spot_#{self.id}"
-                      }
+                         broadcast_remove_to 'spots',
+                                             target: "spot_#{id}"
+                       }
 end
