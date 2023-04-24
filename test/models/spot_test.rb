@@ -3,7 +3,15 @@
 require 'test_helper'
 
 class SpotTest < ActiveSupport::TestCase
-  # test "the truth" do
-  #   assert true
-  # end
+  setup do
+    @spot = Spot.new
+  end
+
+  test 'presence of name' do
+    @spot.valid?
+    assert_includes(
+      @spot.errors.details[:name],
+      { error: :blank }
+    )
+  end
 end
