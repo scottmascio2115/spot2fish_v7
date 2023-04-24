@@ -1,12 +1,13 @@
+# frozen_string_literal: true
+
 class SpotsController < ApplicationController
-  before_action :set_spot, only: [:show, :edit, :update, :destroy]
+  before_action :set_spot, only: %i[show edit update destroy]
 
   def index
     @spots = Spot.ordered
   end
 
-  def show
-  end
+  def show; end
 
   def new
     @spot = Spot.new
@@ -17,7 +18,7 @@ class SpotsController < ApplicationController
 
     if @spot.save
       respond_to do |format|
-        format.html { redirect_to quotes_path, notice: "Spot was successfully created." }
+        format.html { redirect_to quotes_path, notice: 'Spot was successfully created.' }
         format.turbo_stream
       end
     else
@@ -25,12 +26,11 @@ class SpotsController < ApplicationController
     end
   end
 
-  def edit
-  end
+  def edit; end
 
   def update
     if @spot.update(spot_params)
-      redirect_to spots_path, notice: "Spot was successfully updated."
+      redirect_to spots_path, notice: 'Spot was successfully updated.'
     else
       render :edit, status: :unprocessable_entity
     end
@@ -39,7 +39,7 @@ class SpotsController < ApplicationController
   def destroy
     @spot.destroy
     respond_to do |format|
-      format.html { redirect_to quotes_path, notice: "Spot was successfully destroyed." }
+      format.html { redirect_to quotes_path, notice: 'Spot was successfully destroyed.' }
       format.turbo_stream
     end
   end
