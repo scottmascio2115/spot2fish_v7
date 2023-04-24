@@ -18,4 +18,9 @@ class Spot < ApplicationRecord
                                              locals: { spot: self },
                                              target: "spot_#{self.id}"
                       }
+
+  after_destroy_commit lambda {
+                        broadcast_remove_to 'spots',
+                                             target: "spot_#{self.id}"
+                      }
 end
