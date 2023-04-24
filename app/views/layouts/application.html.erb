@@ -14,6 +14,19 @@
     <div class="container-fluid">
       <nav class="navbar navbar-light bg-light">
         <span class="navbar-brand mb-0 h1">Spot2fish Clone</span>
+        <% if user_signed_in? %>
+          <div class="navbar__name">
+            <%= current_user.name %>
+          </div>
+          <%= button_to "Sign out",
+            destroy_user_session_path,
+            method: :delete,
+            class: "btn btn--dark" %>
+        <% else %>
+          <%= link_to "Sign in",
+            new_user_session_path,
+            class: "btn btn--dark navbar-right" %>
+        <% end %>
       </nav>
       <%= yield %>
     </div>

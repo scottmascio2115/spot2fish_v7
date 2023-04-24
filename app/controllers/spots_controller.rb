@@ -4,7 +4,7 @@ class SpotsController < ApplicationController
   before_action :set_spot, only: %i[show edit update destroy]
 
   def index
-    @spots = Spot.ordered
+    @spots = current_user.spots.ordered
   end
 
   def show; end
@@ -14,7 +14,7 @@ class SpotsController < ApplicationController
   end
 
   def create
-    @spot = Spot.new(spot_params)
+    @spot = current_user.spots.build(spot_params)
 
     if @spot.save
       respond_to do |format|
@@ -47,7 +47,7 @@ class SpotsController < ApplicationController
   private
 
   def set_spot
-    @spot = Spot.find(params[:id])
+    @spot = current_user.spots.find(params[:id])
   end
 
   def spot_params

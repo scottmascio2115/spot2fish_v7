@@ -4,6 +4,7 @@ require 'application_system_test_case'
 
 class SpotsTest < ApplicationSystemTestCase
   setup do
+    login_as users(:fisherman)
     @spot = spots(:first) # Reference to the first fixture spot
   end
 
