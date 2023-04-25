@@ -12,3 +12,8 @@ admin:
   email: admin@spot2fish.com
   encrypted_password: <%= Devise::Encryptor.digest(User, 'password') %>
   admin: true
+
+local:
+  email: local@spot2fish.com
+  encrypted_password: <%= Devise::Encryptor.digest(User, 'password') %>
+  admin: true

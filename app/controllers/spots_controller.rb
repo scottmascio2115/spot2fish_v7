@@ -16,6 +16,7 @@ class SpotsController < ApplicationController
   def create
     @spot = current_user.spots.build(spot_params)
 
+    binding.pry
     if @spot.save
       respond_to do |format|
         format.html { redirect_to quotes_path, notice: 'Spot was successfully created.' }
