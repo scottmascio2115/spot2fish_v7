@@ -14,9 +14,8 @@ class SpotsController < ApplicationController
   end
 
   def create
-    @spot = current_user.spots.build(spot_params)
+    @spot = current_user.spots.build(spot_params.merge({ user_ids: [current_user.id] }))
 
-    binding.pry
     if @spot.save
       respond_to do |format|
         format.html { redirect_to quotes_path, notice: 'Spot was successfully created.' }

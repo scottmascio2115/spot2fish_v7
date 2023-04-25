@@ -31,7 +31,6 @@ class SpotsTest < ApplicationSystemTestCase
     assert_selector 'a', text: 'My fishing spot'
   end
 
-
   test 'Updating a spot' do
     visit spots_path
     assert_selector 'h1', text: 'Spots'

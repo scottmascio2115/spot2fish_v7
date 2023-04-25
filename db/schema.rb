@@ -23,10 +23,12 @@ ActiveRecord::Schema[7.0].define(version: 20_230_424_171_548) do
   end
 
   create_table 'user_spots', force: :cascade do |t|
-    t.integer 'spot_id'
-    t.integer 'user_id'
+    t.bigint 'spot_id', null: false
+    t.bigint 'user_id', null: false
     t.datetime 'created_at', null: false
     t.datetime 'updated_at', null: false
+    t.index ['spot_id'], name: 'index_user_spots_on_spot_id'
+    t.index ['user_id'], name: 'index_user_spots_on_user_id'
   end
 
   create_table 'users', force: :cascade do |t|
@@ -41,4 +43,7 @@ ActiveRecord::Schema[7.0].define(version: 20_230_424_171_548) do
     t.index ['email'], name: 'index_users_on_email', unique: true
     t.index ['reset_password_token'], name: 'index_users_on_reset_password_token', unique: true
   end
+
+  add_foreign_key 'user_spots', 'spots'
+  add_foreign_key 'user_spots', 'users'
 end
