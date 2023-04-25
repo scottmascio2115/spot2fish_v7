@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Spot < ApplicationRecord
-  has_many :user_spots
+  has_many :user_spots, dependent: :destroy
   has_many :users, through: :user_spots
 
   validates :name, presence: true

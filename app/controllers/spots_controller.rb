@@ -18,7 +18,7 @@ class SpotsController < ApplicationController
 
     if @spot.save
       respond_to do |format|
-        format.html { redirect_to quotes_path, notice: 'Spot was successfully created.' }
+        format.html { redirect_to spots_path, notice: 'Spot was successfully created.' }
         format.turbo_stream
       end
     else

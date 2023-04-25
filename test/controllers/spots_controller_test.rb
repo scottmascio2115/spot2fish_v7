@@ -34,13 +34,27 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'updated', spot.reload.name
   end
 
-  test 'format turbo stream - as an authenticated user - should patch update' do
+  test 'as an authenticated user - should create as turbo' do
     sign_in users(:fisherman)
 
-    spot = spots(:first)
+    assert_difference('Spot.count') do
+      post spots_url(format: :turbo_stream), params: { spot: { name: 'Some name' } }
+    end
 
-    patch spot_url(spot), params: { spot: { name: 'updated' } }, as: :turbo_stream
-    assert_response :success
-    assert_equal 'updated', spot.reload.name
+    element = "<turbo-stream action=\"prepend\" target=\"spots\"><template><turbo-frame id=\"spot_908005740\">\n  <div class=\"card mb-2\">\n    <div class=\"card-header\">\n      Spot\n    </div>\n    <div class=\"card-body\">\n      <h5 class=\"card-title\"><a data-turbo-frame=\"_top\" href=\"/spots/908005740\">Some name</a></h5>\n      <p class=\"card-text\">Some example fishing spot info</p>\n      <a class=\"btn btn-danger\" data-turbo-method=\"delete\" rel=\"nofollow\" data-method=\"delete\" href=\"/spots/908005740\">Delete</a>\n      <a class=\"btn btn-warning\" href=\"/spots/908005740/edit\">Edit</a>\n    </div>\n  </div>\n</turbo-frame></template></turbo-stream>\n<turbo-stream action=\"update\" target=\"new_spot\"><template></template></turbo-stream>\n"
+    assert_equal Mime[:turbo_stream], response.media_type
+    assert_equal element, response.body
+  end
+
+  test 'as an authenticated user - should NOT create as turbo with empty name' do
+    sign_in users(:fisherman)
+  end
+
+  test 'as an authenticated user - should edit' do
+    sign_in users(:fisherman)
+  end
+
+  test 'as an authenticated user - should destroy as turbo' do
+    sign_in users(:fisherman)
   end
 end

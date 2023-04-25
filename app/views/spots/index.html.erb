@@ -3,7 +3,7 @@
 <h1 class='display-3'>Spots</h1>
 
 <div class="row">
-  <div class="col-8">
+  <div class="col-10">
     <%= turbo_frame_tag "new_spot" do %>
       <div></div>
     <% end %>
@@ -11,7 +11,7 @@
       <%= render @spots %>
     <% end %>
   </div>
-  <div class="col-4">
-    <%= link_to "New spot", new_spot_path, class: "btn btn-primary", data: { turbo_frame: "new_spot" } %>
+  <div class="col-2">
+    <%= link_to "New spot", new_spot_path, class: "btn btn-primary btn-lg", data: { turbo_frame: "new_spot" } %>
   </div>
 </div>

@@ -4,13 +4,24 @@ require 'application_system_test_case'
 
 class SpotsTest < ApplicationSystemTestCase
   setup do
-    login_as users(:fisherman)
-    @spot = spots(:first) # Reference to the first fixture spot
+    @user1 = users(:fisherman)
+    @user2 = users(:admin)
+    @spot = @user1.spots.first
+    @spot2 = @user2.spots.first
+    login_as @user1
   end
 
   test 'Index of spots' do
     visit spots_path
     assert_selector 'h1', text: 'Spots'
+  end
+
+  test 'can only see your spots' do
+    visit spots_path
+    assert_selector 'h1', text: 'Spots'
+    assert_text @spot.name
+    assert_text @user1.name
+    assert_no_text @spot2.name
   end
 
   test 'Showing spot' do

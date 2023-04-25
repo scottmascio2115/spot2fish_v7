@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class User < ApplicationRecord
-  has_many :user_spots
+  has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
 
   # Include default devise modules. Others available are:
