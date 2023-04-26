@@ -31,6 +31,8 @@ gem 'pry-rails', group: %i[development test]
 
 gem 'rubocop', require: false
 
+gem 'bundle-audit'
+
 # Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]
 gem 'stimulus-rails'
 
