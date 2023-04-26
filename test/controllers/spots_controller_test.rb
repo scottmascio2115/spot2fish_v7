@@ -34,6 +34,7 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'updated', spot.reload.name
   end
 
+  # rubocop:disable Layout/LineLength
   test 'as an authenticated user - should create as turbo' do
     sign_in users(:fisherman)
 
@@ -47,6 +48,23 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes users(:fisherman).spots.reload, Spot.find_by(name: 'Some name')
   end
+  # rubocop:enable Layout/LineLength
+
+  test 'as an authenticated user - should destroy as turbo' do
+    user = users(:fisherman)
+    sign_in user
+    spot = spots(:first)
+    user.spots << spot
+    element = "<turbo-stream action=\"remove\" target=\"spot_309456473\"></turbo-stream>\n"
+
+    assert_difference 'Spot.count', -1 do
+      delete spot_url(spot, format: :turbo_stream)
+    end
+    assert_equal Mime[:turbo_stream], response.media_type
+    assert_equal element, response.body
+    assert_response :success
+    assert_not_includes users(:fisherman).spots.reload, spot
+  end
 
   test 'as an authenticated user - should NOT create as turbo with empty name' do
     sign_in users(:fisherman)
@@ -58,13 +76,5 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     error_message = 'Name can&#39;t be blank'
     assert_includes response.body, error_message
     assert_response :unprocessable_entity
-  end
-
-  test 'as an authenticated user - should edit' do
-    sign_in users(:fisherman)
-  end
-
-  test 'as an authenticated user - should destroy as turbo' do
-    sign_in users(:fisherman)
   end
 end

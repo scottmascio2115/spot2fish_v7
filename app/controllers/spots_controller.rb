@@ -39,7 +39,7 @@ class SpotsController < ApplicationController
   def destroy
     @spot.destroy
     respond_to do |format|
-      format.html { redirect_to quotes_path, notice: 'Spot was successfully destroyed.' }
+      format.html { redirect_to spots_path, notice: 'Spot was successfully destroyed.' }
       format.turbo_stream
     end
   end
