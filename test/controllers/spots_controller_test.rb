@@ -63,6 +63,7 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     assert_equal Mime[:turbo_stream], response.media_type
     assert_equal element, response.body
     assert_response :success
+
     assert_not_includes users(:fisherman).spots.reload, spot
   end
 
