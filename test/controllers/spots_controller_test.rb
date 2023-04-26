@@ -24,7 +24,7 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test 'as an authenticated user - should patch update' do
+  test 'as an authenticated user - should patch update as turbo frame' do
     sign_in users(:fisherman)
 
     spot = spots(:first)
@@ -44,10 +44,20 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     element = "<turbo-stream action=\"prepend\" target=\"spots\"><template><turbo-frame id=\"spot_908005740\">\n  <div class=\"card mb-2\">\n    <div class=\"card-header\">\n      Spot\n    </div>\n    <div class=\"card-body\">\n      <h5 class=\"card-title\"><a data-turbo-frame=\"_top\" href=\"/spots/908005740\">Some name</a></h5>\n      <p class=\"card-text\">Some example fishing spot info</p>\n      <a class=\"btn btn-danger\" data-turbo-method=\"delete\" rel=\"nofollow\" data-method=\"delete\" href=\"/spots/908005740\">Delete</a>\n      <a class=\"btn btn-warning\" href=\"/spots/908005740/edit\">Edit</a>\n    </div>\n  </div>\n</turbo-frame></template></turbo-stream>\n<turbo-stream action=\"update\" target=\"new_spot\"><template></template></turbo-stream>\n"
     assert_equal Mime[:turbo_stream], response.media_type
     assert_equal element, response.body
+    assert_response :success
+    assert_includes users(:fisherman).spots.reload, Spot.find_by(name: 'Some name')
   end
 
   test 'as an authenticated user - should NOT create as turbo with empty name' do
     sign_in users(:fisherman)
+
+    assert_no_difference('Spot.count') do
+      post spots_url(format: :js), params: { spot: { name: '' } }
+    end
+
+    error_message = 'Name can&#39;t be blank'
+    assert_includes response.body, error_message
+    assert_response :unprocessable_entity
   end
 
   test 'as an authenticated user - should edit' do
