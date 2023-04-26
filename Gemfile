@@ -29,6 +29,8 @@ gem 'devise', '~> 4.8.1'
 
 gem 'pry-rails', group: %i[development test]
 
+gem 'brakeman', group: %i[development]
+
 gem 'rubocop', require: false
 
 gem 'bundle-audit'
