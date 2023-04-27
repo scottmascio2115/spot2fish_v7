@@ -11,7 +11,7 @@ jobs:
       - name: Checkout the repo
         uses: actions/checkout@v2
       - name: update rails
-        run: gem install twitter
+        run: touch text.txt
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v4
         with:
