@@ -11,7 +11,7 @@ jobs:
       - name: Checkout the repo
         uses: actions/checkout@v2
       - name: Upgrade rails
-        run: bundle update rails
+        run: touch foo.txt
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v4
         with:
