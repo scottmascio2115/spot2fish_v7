@@ -1,0 +1,15 @@
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/bindex-0.8.1/ext/skiptrace
+/opt/hostedtoolcache/Ruby/3.1.2/x64/bin/ruby -I /opt/hostedtoolcache/Ruby/3.1.2/x64/lib/ruby/3.1.0 -r ./siteconf20230426-1684-v4v5ry.rb extconf.rb
+creating Makefile
+
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/bindex-0.8.1/ext/skiptrace
+make DESTDIR\= clean
+
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/bindex-0.8.1/ext/skiptrace
+make DESTDIR\=
+compiling cruby.c
+linking shared-object skiptrace/internal/cruby.so
+
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/bindex-0.8.1/ext/skiptrace
+make DESTDIR\= install
+/usr/bin/install -c -m 0755 cruby.so ./.gem.20230426-1684-812o0h/skiptrace/internal
