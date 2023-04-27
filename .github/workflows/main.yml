@@ -17,7 +17,7 @@ jobs:
       - name: Upgrade rails
         run: bundle update rails
       - name: Create Pull Request
-        uses: scottmascio2115/create-pull-request@v4
+        uses: scottmascio2115/spot2fish_v7
         with:
           commit-message: Upgrade Rails
           title: Upgrade Rails
