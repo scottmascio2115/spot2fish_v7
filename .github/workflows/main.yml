@@ -10,18 +10,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
-      # Add or replace dependency steps here
-      - name: Install Ruby and gems
-        uses: ruby/setup-ruby@55283cc23133118229fd3f97f9336ee23a179fcf # v1.146.0
-        with:
-          bundler-cache: true
-      - name: Install latest version of Rails
-        run: gem install rails --no-document
-      - name: Update Gemfile
-        run: sed -i 's/gem "rails", ".*"/gem "rails", ">= 6.1"/' Gemfile
-      - name: Run bundle update
-        run: bundle update rails
-      - name: Create pull request
+       - name: Update Rails
+        run: |
+          gem update rails
+       - name: Create pull request
         uses: peter-evans/create-pull-request@v4
         with:
           commit-message: Upgrade Rails
