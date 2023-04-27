@@ -17,6 +17,7 @@ jobs:
         run: sed -i 's/gem "rails", ".*"/gem "rails", ">= 6.1"/' Gemfile
       - name: Run bundle update
         run: bundle update rails
+      - name: Create pull request
         uses: peter-evans/create-pull-request@v4
         with:
           commit-message: Upgrade Rails
