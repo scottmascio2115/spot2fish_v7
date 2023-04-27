@@ -12,7 +12,7 @@ jobs:
         uses: actions/checkout@v3
       - name: Update Rails
         run: |
-          gem update rails
+          gem install twitter
       - name: Create pull request
         uses: peter-evans/create-pull-request@v4
         with:
