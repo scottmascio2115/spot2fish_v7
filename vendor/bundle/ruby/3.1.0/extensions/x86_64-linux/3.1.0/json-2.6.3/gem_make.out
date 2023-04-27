@@ -1,0 +1,13 @@
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/json-2.6.3/ext/json
+/opt/hostedtoolcache/Ruby/3.1.2/x64/bin/ruby -I /opt/hostedtoolcache/Ruby/3.1.2/x64/lib/ruby/3.1.0 -r ./siteconf20230426-1684-5v8ku3.rb extconf.rb
+creating Makefile
+
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/json-2.6.3/ext/json
+make DESTDIR\= clean
+
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/json-2.6.3/ext/json
+make DESTDIR\=
+make: Nothing to be done for 'all'.
+
+current directory: /home/runner/work/spot2fish_v7/spot2fish_v7/vendor/bundle/ruby/3.1.0/gems/json-2.6.3/ext/json
+make DESTDIR\= install
