@@ -5,15 +5,13 @@ on:
   pull_request:
     branches: [ "main" ]
 jobs:
-  CloudList:
+  Upgrade Rails:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the repo
         uses: actions/checkout@v2
-      - name: Install bundler
-        run: gem install bundler
       - name: update rails
-        run: bundle update rails
+        run: gem update rails
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v4
         with:
