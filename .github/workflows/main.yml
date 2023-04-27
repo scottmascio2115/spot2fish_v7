@@ -10,10 +10,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
-       - name: Update Rails
+      - name: Update Rails
         run: |
           gem update rails
-       - name: Create pull request
+      - name: Create pull request
         uses: peter-evans/create-pull-request@v4
         with:
           commit-message: Upgrade Rails
