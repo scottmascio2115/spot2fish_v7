@@ -1,0 +1,27 @@
+name: Upgrade Rails
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+jobs:
+  CloudList:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@v2
+      - name: Install Ruby and gems
+        uses: ruby/setup-ruby@55283cc23133118229fd3f97f9336ee23a179fcf # v1.146.0
+        with:
+          bundler-cache: true
+      - name: Upgrade rails
+        run: bundle update rails
+      - name: Create Pull Request
+        uses: scottmascio2115/create-pull-request@v4
+        with:
+          commit-message: Upgrade Rails
+          title: Upgrade Rails
+          body: Upgrade Rails
+          base: main
+          labels: automated-pr
+          branch: upgrade-rails
