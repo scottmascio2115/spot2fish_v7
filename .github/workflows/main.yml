@@ -8,11 +8,15 @@ jobs:
   Upgrade_Rails:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout the repo
+      steps:
+      - name: Checkout code
         uses: actions/checkout@v2
-      - name: update rails
-        run: touch text.txt
-      - name: Create Pull Request
+      - name: Install latest version of Rails
+        run: gem install rails --no-document
+      - name: Update Gemfile
+        run: sed -i 's/gem "rails", ".*"/gem "rails", ">= 6.1"/' Gemfile
+      - name: Run bundle update
+        run: bundle update rails
         uses: peter-evans/create-pull-request@v4
         with:
           commit-message: Upgrade Rails
