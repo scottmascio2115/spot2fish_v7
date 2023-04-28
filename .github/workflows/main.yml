@@ -1,17 +1,19 @@
-name: Upgrade Rails
+name: Update Rails
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+  schedule:
+    - cron: "0 13 * * 1"
 jobs:
-  Upgrade_Rails:
+  update-rails:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v2
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.1.2
       - name: Update Rails
-        run: touch file.txt
+        run: |
+          bundle update rails    
       - name: Create pull request
         uses: peter-evans/create-pull-request@v4
         with:
