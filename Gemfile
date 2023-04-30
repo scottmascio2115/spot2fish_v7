@@ -29,8 +29,8 @@ gem 'devise', '~> 4.8.1'
 
 gem 'pry-rails', group: %i[development test]
 
-gem 'rspec-rails', '~> 6.0.0', group: %i[development test]
 gem 'rails-controller-testing', group: %i[development test]
+gem 'rspec-rails', '~> 6.0.0', group: %i[development test]
 
 gem 'simplecov', require: false, group: %i[test]
 
