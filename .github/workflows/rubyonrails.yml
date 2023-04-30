@@ -41,6 +41,8 @@ jobs:
       # Add or replace test runners here
       - name: Run tests
         run: bin/rake
+      - name: Rspec
+        run: bin/rspec
       - name: Create Coverage Artifact
         uses: actions/upload-artifact@v2
         with:
