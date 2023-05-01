@@ -96,5 +96,90 @@ RSpec.describe SpotsController, type: :controller do
         expect(response).to render_template(:new)
       end
     end
+
+    describe 'GET #edit' do
+      context 'when user is signed in' do
+        before { sign_in user }
+
+        it 'renders the edit template' do
+          get :edit, params: { id: spot.id }
+          expect(response).to render_template(:edit)
+        end
+      end
+
+      context 'when user is not signed in' do
+        it 'redirects to the sign-in page' do
+          get :edit, params: { id: spot.id }
+          expect(response).to redirect_to(new_user_session_path)
+        end
+      end
+    end
+
+    describe 'PATCH #update' do
+      let(:new_name) { 'New Spot Name' }
+
+      context 'when user is signed in' do
+        before { sign_in user }
+
+        it 'updates the spot' do
+          patch :update, params: { id: spot.id, spot: { name: new_name } }
+          expect(spot.reload.name).to eq(new_name)
+        end
+
+        it 'redirects to the spots index page' do
+          patch :update, params: { id: spot.id, spot: { name: new_name } }
+          expect(response).to redirect_to(spots_path)
+        end
+
+        context 'when spot parameters are invalid' do
+          let(:invalid_name) { '' }
+
+          it 'renders the edit template' do
+            patch :update, params: { id: spot.id, spot: { name: invalid_name } }
+            expect(response).to render_template(:edit)
+          end
+        end
+      end
+
+      context 'when user is not signed in' do
+        it 'does not update the spot' do
+          patch :update, params: { id: spot.id, spot: { name: new_name } }
+          expect(spot.reload.name).not_to eq(new_name)
+        end
+
+        it 'redirects to the sign-in page' do
+          patch :update, params: { id: spot.id, spot: { name: new_name } }
+          expect(response).to redirect_to(new_user_session_path)
+        end
+      end
+    end
+
+    describe 'DELETE #destroy' do
+      context 'when user is signed in' do
+        before { sign_in user }
+
+        it 'destroys the spot' do
+          delete :destroy, params: { id: spot.id }
+          expect { spot.reload }.to raise_error ActiveRecord::RecordNotFound
+        end
+
+        it 'redirects to the spots index page' do
+          delete :destroy, params: { id: spot.id }
+          expect(response).to redirect_to(spots_path)
+        end
+      end
+
+      context 'when user is not signed in' do
+        it 'does not destroy the spot' do
+          delete :destroy, params: { id: spot.id }
+          expect { spot.reload }.not_to raise_error
+        end
+
+        it 'redirects to the sign-in page' do
+          delete :destroy, params: { id: spot.id }
+          expect(response).to redirect_to(new_user_session_path)
+        end
+      end
+    end
   end
 end
