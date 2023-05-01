@@ -27,12 +27,19 @@ gem 'simple_form', '~> 5.1.0'
 
 gem 'devise', '~> 4.8.1'
 
-gem 'pry-rails', group: %i[development test]
+group :development, :test do
+  gem 'factory_bot_rails'
+  gem 'pry-rails'
+  gem 'rails-controller-testing'
+  gem 'rspec-rails', '~> 6.0.0'
+end
 
-gem 'rails-controller-testing', group: %i[development test]
-gem 'rspec-rails', '~> 6.0.0', group: %i[development test]
+gem 'faker'
 
-gem 'simplecov', require: false, group: %i[test]
+group :test do
+  gem 'database_cleaner-active_record'
+  gem 'simplecov', require: false
+end
 
 gem 'brakeman', group: %i[development]
 

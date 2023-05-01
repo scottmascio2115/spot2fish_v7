@@ -1,0 +1,100 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe SpotsController, type: :controller do
+  let(:user) { create(:user) }
+  let(:spot) { create(:spot, user_ids: [user.id]) }
+
+  describe 'GET #index' do
+    it 'returns a successful response' do
+      sign_in user
+      get :index
+      expect(response).to be_successful
+    end
+
+    it 'renders the index template' do
+      sign_in user
+      get :index
+      expect(response).to render_template(:index)
+    end
+
+    it 'assigns all spots to @spots' do
+      sign_in user
+      get :index
+      expect(assigns(:spots)).to eq([spot])
+    end
+  end
+
+  describe 'GET #show' do
+    it 'returns a successful response' do
+      sign_in user
+      get :show, params: { id: spot.id }
+      expect(response).to be_successful
+    end
+
+    it 'renders the show template' do
+      sign_in user
+      get :show, params: { id: spot.id }
+      expect(response).to render_template(:show)
+    end
+
+    it 'assigns the requested spot to @spot' do
+      sign_in user
+      get :show, params: { id: spot.id }
+      expect(assigns(:spot)).to eq(spot)
+    end
+  end
+
+  describe 'GET #new' do
+    it 'returns a successful response' do
+      sign_in user
+      get :new
+      expect(response).to be_successful
+    end
+
+    it 'renders the new template' do
+      sign_in user
+      get :new
+      expect(response).to render_template(:new)
+    end
+
+    it 'assigns a new spot to @spot' do
+      sign_in user
+      get :new
+      expect(assigns(:spot)).to be_a_new(Spot)
+    end
+  end
+
+  describe 'POST #create' do
+    context 'with valid parameters' do
+      it 'creates a new spot' do
+        sign_in user
+        expect do
+          post :create, params: { spot: attributes_for(:spot) }
+        end.to change(user.spots, :count).by(1)
+      end
+
+      it 'redirects to the spots index' do
+        sign_in user
+        post :create, params: { spot: attributes_for(:spot) }
+        expect(response).to redirect_to(spots_path)
+      end
+    end
+
+    context 'with invalid parameters' do
+      it 'does not create a new spot' do
+        sign_in user
+        expect do
+          post :create, params: { spot: { name: '' } }
+        end.not_to change(user.spots, :count)
+      end
+
+      it 're-renders the new template' do
+        sign_in user
+        post :create, params: { spot: { name: '' } }
+        expect(response).to render_template(:new)
+      end
+    end
+  end
+end
