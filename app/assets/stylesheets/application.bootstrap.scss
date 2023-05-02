@@ -4,44 +4,14 @@
 
 .error-message {
   width: 100%;
-  color: var(--color-primary);
-  background-color: var(--color-primary-bg);
-  padding: var(--space-xs);
-  border-radius: var(--border-radius);
+  color: red;
+  padding: 5px;
+  border-radius: 2px;
 }
 
 .turbo-progress-bar {
   background: linear-gradient(to right, var(--color-primary), var(--color-primary-rotate));
 }
-
-// .form {
-//   display: flex;
-//   flex-wrap: wrap;
-//   gap: var(--space-xs);
-//
-//   &__group {
-//     flex: 1;
-//   }
-//
-//   &__input {
-//     display: block;
-//     width: 100%;
-//     max-width: 100%;
-//     padding: var(--space-xxs) var(--space-xs);
-//     border: var(--border);
-//     border-radius: var(--border-radius);
-//     outline: none;
-//     transition: box-shadow 250ms;
-//
-//     &:focus {
-//       box-shadow: 0 0 0 2px var(--color-glint);
-//     }
-//
-//     &--invalid {
-//       border-color: var(--color-primary);
-//     }
-//   }
-// }
 
 .visually-hidden {
   position: absolute !important;

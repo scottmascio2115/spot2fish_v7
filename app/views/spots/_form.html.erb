@@ -1,11 +1,12 @@
-<%= simple_form_for spot, html: { class: "spot form" }  do |f| %>
+<%= simple_form_for spot, html: { class: "form-inline" }  do |f| %>
   <% if spot.errors.any? %>
     <div class="error-message">
       <%= spot.errors.full_messages.to_sentence.capitalize %>
     </div>
   <% end %>
-
-  <%= f.input :name, input_html: { autofocus: true } %>
-  <%= link_to "Cancel", spots_path, class: "btn btn-light" %>
-  <%= f.submit class: "btn btn-success" %>
+  <div class="form-group mb-2">
+    <%= f.input :name, wrapper: false, input_html: { autofocus: true, class: "form-control mr-3" } %>
+  </div>
+  <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mr-2" %>
+  <%= f.submit "Save", class: "btn btn-success mb-2" %>
 <% end %>
