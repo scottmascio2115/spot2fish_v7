@@ -5,6 +5,7 @@ class SpotsController < ApplicationController
 
   def index
     @spots = current_user.spots.ordered
+    @signed_in_users = User.where.not(current_sign_in_at: nil).order(current_sign_in_at: :desc)
   end
 
   def show; end

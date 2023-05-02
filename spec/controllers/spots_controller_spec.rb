@@ -24,6 +24,16 @@ RSpec.describe SpotsController, type: :controller do
       get :index
       expect(assigns(:spots)).to eq([spot])
     end
+
+    it 'assigns @users with current_sign_in_at and orders them by current_sign_in_at in descending order' do
+      sign_in create(:user)
+      user1 = create(:user, current_sign_in_at: Time.now)
+      user2 = create(:user, current_sign_in_at: Time.now - 1.hour)
+
+      get :index
+
+      expect(assigns(:signed_in_users)).to eq([user1, user2])
+    end
   end
 
   describe 'GET #show' do
