@@ -54,6 +54,10 @@ GEM
     activerecord (7.0.4.3)
       activemodel (= 7.0.4.3)
       activesupport (= 7.0.4.3)
+    activerecord-postgres-earthdistance (0.7.2)
+      activerecord (>= 3.1)
+      pg
+      rake
     activestorage (7.0.4.3)
       actionpack (= 7.0.4.3)
       activejob (= 7.0.4.3)
@@ -340,6 +344,7 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
+  activerecord-postgres-earthdistance
   bootsnap
   brakeman
   bundle-audit

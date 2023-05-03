@@ -10,14 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2023_05_02_132422) do
+ActiveRecord::Schema[7.0].define(version: 2023_05_03_002622) do
   # These are extensions that must be enabled in order to support this database
+  enable_extension "cube"
+  enable_extension "earthdistance"
   enable_extension "plpgsql"
 
   create_table "spots", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "lat", precision: 10, scale: 6
+    t.decimal "lng", precision: 10, scale: 6
+    t.index "ll_to_earth((lat)::double precision, (lng)::double precision)", name: "index_spots_on_ll_to_earth_lat_lng", using: :gist
+    t.index ["lat"], name: "index_spots_on_lat"
+    t.index ["lng"], name: "index_spots_on_lng"
   end
 
   create_table "user_spots", force: :cascade do |t|

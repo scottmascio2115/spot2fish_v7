@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Spot < ApplicationRecord
+  acts_as_geolocated
+
   has_many :user_spots, dependent: :destroy
   has_many :users, through: :user_spots
 
