@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :spot do
-    social_media { ['Twitter', 'Instagram'].sample }
+    social_media { %w[Twitter Instagram].sample }
     name { Faker::Lorem.word }
     social_media_id { Faker::Number.decimal(l_digits: 3, r_digits: 2) }
     image { Faker::LoremFlickr.image(size: '300x300') }

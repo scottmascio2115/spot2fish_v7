@@ -5,9 +5,19 @@ FactoryBot.define do
     email { Faker::Internet.email }
     password { 'password' }
     password_confirmation { 'password' }
+    agreed_to_terms { true }
+    email_enrolled { true }
 
     trait :admin do
       admin { true }
+    end
+
+    trait :not_agreed_to_terms do
+      agreed_to_terms { false }
+    end
+
+    trait :not_email_enrolled do
+      email_enrolled { true }
     end
   end
 end
