@@ -2,6 +2,34 @@
 
 FactoryBot.define do
   factory :spot do
-    name { Faker::Company.bs }
+    social_media { ['Twitter', 'Instagram'].sample }
+    name { Faker::Lorem.word }
+    social_media_id { Faker::Number.decimal(l_digits: 3, r_digits: 2) }
+    image { Faker::LoremFlickr.image(size: '300x300') }
+    text { Faker::Lorem.paragraphs(number: 2).join("\n\n") }
+    location { Faker::Address.city }
+    date { Faker::Date.between(from: '2021-01-01', to: '2023-12-31') }
+    rank { Faker::Number.between(from: 1, to: 10) }
+    avatar { Faker::Avatar.image(slug: name, size: '300x300', format: 'png') }
+    extlocation { Faker::Address.street_address }
+    social_media_id_str { Faker::Number.number(digits: 10).to_s }
+    picture { Faker::LoremFlickr.image(size: '300x300') }
+    city { Faker::Address.city }
+    state { Faker::Address.state }
+    address { Faker::Address.street_address }
+    country { Faker::Address.country }
+    private { Faker::Boolean.boolean(true_ratio: 0.8) }
+    public { Faker::Boolean.boolean(true_ratio: 0.2) }
+    saltwater { Faker::Boolean.boolean }
+    freshwater { Faker::Boolean.boolean }
+    strategy { Faker::Lorem.sentences(number: 3).join(' ') }
+    verified { Faker::Boolean.boolean(true_ratio: 0.9) }
+    deleted_at { nil }
+    picture_file_name { Faker::File.file_name(dir: '', name:, ext: 'png') }
+    picture_content_type { 'image/png' }
+    picture_file_size { Faker::Number.between(from: 10_000, to: 500_000) }
+    picture_updated_at { Faker::Time.between(from: '2021-01-01', to: '2023-12-31', format: :default) }
+    lat { Faker::Address.latitude }
+    lng { Faker::Address.longitude }
   end
 end

@@ -14,7 +14,7 @@
       <img src="./assets/0.12.3/loading.gif" alt="loading"/>
     </div>
     <div id="wrapper" class="hide">
-      <div class="timestamp">Generated <abbr class="timeago" title="2023-05-02T20:54:12-04:00">2023-05-02T20:54:12-04:00</abbr></div>
+      <div class="timestamp">Generated <abbr class="timeago" title="2023-05-03T14:49:36-04:00">2023-05-03T14:49:36-04:00</abbr></div>
       <ul class="group_tabs"></ul>
 
       <div id="content">
@@ -30,7 +30,7 @@
      covered at
      <span class="covered_strength">
        <span class="green">
-         1.77
+         3.23
        </span>
     </span> hits/line
     )
@@ -43,8 +43,8 @@
   </div>
 
   <div class="t-line-summary">
-    <b>283</b> relevant lines,
-    <span class="green"><b>283</b> lines covered</span> and
+    <b>311</b> relevant lines,
+    <span class="green"><b>311</b> lines covered</span> and
     <span class="red"><b>0</b> lines missed. </span>
     (<span class="green">
   100.0%
@@ -348,11 +348,11 @@
           <tr class="t-file">
             <td class="strong t-file__name"><a href="#8a4b9584a1d6d07a8d9df51b74df036e87450dc2" class="src_link" title="spec/factories/spot.rb">spec/factories/spot.rb</a></td>
             <td class="green strong cell--number t-file__coverage">100.00 %</td>
-            <td class="cell--number">7</td>
-            <td class="cell--number">3</td>
-            <td class="cell--number">3</td>
+            <td class="cell--number">35</td>
+            <td class="cell--number">31</td>
+            <td class="cell--number">31</td>
             <td class="cell--number">0</td>
-            <td class="cell--number">6.67</td>
+            <td class="cell--number">16.90</td>
             
           </tr>
         
@@ -11997,8 +11997,8 @@
     
 
     <div class="t-line-summary">
-      <b>3</b> relevant lines.
-      <span class="green"><b>3</b> lines covered</span> and
+      <b>31</b> relevant lines.
+      <span class="green"><b>31</b> lines covered</span> and
       <span class="red"><b>0</b> lines missed.</span>
     </div>
 
@@ -12060,12 +12060,320 @@
 
             
 
-            <code class="ruby">    name { Faker::Company.bs }</code>
+            <code class="ruby">    social_media { [&#39;Twitter&#39;, &#39;Instagram&#39;].sample }</code>
           </li>
         </div>
       
         <div>
-          <li class="never" data-hits="" data-linenumber="6">
+          <li class="covered" data-hits="18" data-linenumber="6">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    name { Faker::Lorem.word }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="7">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    social_media_id { Faker::Number.decimal(l_digits: 3, r_digits: 2) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="8">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    image { Faker::LoremFlickr.image(size: &#39;300x300&#39;) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="9">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    text { Faker::Lorem.paragraphs(number: 2).join(&quot;\n\n&quot;) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="10">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    location { Faker::Address.city }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="11">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    date { Faker::Date.between(from: &#39;2021-01-01&#39;, to: &#39;2023-12-31&#39;) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="12">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    rank { Faker::Number.between(from: 1, to: 10) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="13">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    avatar { Faker::Avatar.image(slug: name, size: &#39;300x300&#39;, format: &#39;png&#39;) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="14">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    extlocation { Faker::Address.street_address }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="15">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    social_media_id_str { Faker::Number.number(digits: 10).to_s }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="16">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    picture { Faker::LoremFlickr.image(size: &#39;300x300&#39;) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="17">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    city { Faker::Address.city }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="18">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    state { Faker::Address.state }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="19">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    address { Faker::Address.street_address }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="20">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    country { Faker::Address.country }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="21">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    private { Faker::Boolean.boolean(true_ratio: 0.8) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="22">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    public { Faker::Boolean.boolean(true_ratio: 0.2) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="23">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    saltwater { Faker::Boolean.boolean }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="24">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    freshwater { Faker::Boolean.boolean }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="25">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    strategy { Faker::Lorem.sentences(number: 3).join(&#39; &#39;) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="26">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    verified { Faker::Boolean.boolean(true_ratio: 0.9) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="27">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    deleted_at { nil }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="28">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    picture_file_name { Faker::File.file_name(dir: &#39;&#39;, name:, ext: &#39;png&#39;) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="29">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    picture_content_type { &#39;image/png&#39; }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="30">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    picture_file_size { Faker::Number.between(from: 10_000, to: 500_000) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="31">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    picture_updated_at { Faker::Time.between(from: &#39;2021-01-01&#39;, to: &#39;2023-12-31&#39;, format: :default) }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="32">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    lat { Faker::Address.latitude }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="covered" data-hits="18" data-linenumber="33">
+            <span class="hits">18</span>
+            
+
+            
+
+            <code class="ruby">    lng { Faker::Address.longitude }</code>
+          </li>
+        </div>
+      
+        <div>
+          <li class="never" data-hits="" data-linenumber="34">
             
             
 
@@ -12076,7 +12384,7 @@
         </div>
       
         <div>
-          <li class="never" data-hits="" data-linenumber="7">
+          <li class="never" data-hits="" data-linenumber="35">
             
             
 

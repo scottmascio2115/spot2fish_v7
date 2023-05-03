@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2023_05_03_002622) do
+ActiveRecord::Schema[7.0].define(version: 2023_05_03_183536) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -22,6 +22,32 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_03_002622) do
     t.datetime "updated_at", null: false
     t.decimal "lat", precision: 10, scale: 6
     t.decimal "lng", precision: 10, scale: 6
+    t.string "social_media"
+    t.decimal "social_media_id"
+    t.string "image"
+    t.text "text"
+    t.string "location"
+    t.date "date"
+    t.integer "rank"
+    t.string "avatar"
+    t.string "extlocation"
+    t.string "social_media_id_str"
+    t.string "picture"
+    t.string "city"
+    t.string "state"
+    t.string "address"
+    t.string "country"
+    t.boolean "private", default: true
+    t.boolean "public", default: false
+    t.boolean "saltwater"
+    t.boolean "freshwater"
+    t.text "strategy"
+    t.boolean "verified"
+    t.datetime "deleted_at"
+    t.string "picture_file_name"
+    t.string "picture_content_type"
+    t.integer "picture_file_size"
+    t.datetime "picture_updated_at"
     t.index "ll_to_earth((lat)::double precision, (lng)::double precision)", name: "index_spots_on_ll_to_earth_lat_lng", using: :gist
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["lng"], name: "index_spots_on_lng"
