@@ -31,8 +31,6 @@ gem 'activerecord-postgres-earthdistance'
 
 gem 'moonphases', '~> 1.0', '>= 1.0.3'
 
-gem 'barometer'
-
 group :development, :test do
   gem 'factory_bot_rails'
   gem 'pry-rails'
