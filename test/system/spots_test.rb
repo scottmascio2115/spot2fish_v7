@@ -79,7 +79,6 @@ class SpotsTest < ApplicationSystemTestCase
     assert_text "You don't have any spots yet!"
   end
 
-
   test 'Cancelling a new spot' do
     visit spots_path
     assert_selector 'h1', text: 'Spots'
