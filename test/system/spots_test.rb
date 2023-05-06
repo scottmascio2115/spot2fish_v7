@@ -72,6 +72,14 @@ class SpotsTest < ApplicationSystemTestCase
     assert_text "You don't have any spots yet!"
   end
 
+  test 'as an authenticated user - should prompt me to create spot when I have none' do
+    @user1.spots.destroy_all
+
+    get spots_url
+    assert_text "You don't have any spots yet!"
+  end
+
+
   test 'Cancelling a new spot' do
     visit spots_path
     assert_selector 'h1', text: 'Spots'
