@@ -38,7 +38,7 @@ class SpotsTest < ApplicationSystemTestCase
     click_on 'New spot'
     fill_in 'Name', with: 'My fishing spot'
     assert_no_text 'New Spot'
-    click_on 'Create spot'
+    click_on 'Save'
     assert_selector 'a', text: 'My fishing spot'
   end
 
@@ -49,7 +49,7 @@ class SpotsTest < ApplicationSystemTestCase
     click_on 'Edit', match: :first
     fill_in 'Name', with: 'My updated fishing spot'
     assert_no_text 'Edit Spot'
-    click_on 'Update spot'
+    click_on 'Save'
     assert_text 'My updated fishing spot'
     assert_no_text 'Edit spot'
   end
@@ -60,6 +60,16 @@ class SpotsTest < ApplicationSystemTestCase
 
     click_on 'Delete', match: :first
     assert_no_text @spot.name
+  end
+
+  test 'When there are no spots' do
+    visit spots_path
+    assert_text @spot.name
+
+    click_on 'Delete', match: :first
+    assert_no_text @spot.name
+
+    assert_text "You don't have any spots yet!"
   end
 
   test 'Cancelling a new spot' do

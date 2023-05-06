@@ -1,1 +1,7 @@
 <%= turbo_stream.remove dom_id(@spot) %>
+
+<% unless current_user.spots.exists? %>
+  <%= turbo_stream.update Spot.new do %>
+    <%= render "spots/empty_state" %>
+  <% end %>
+<% end %>

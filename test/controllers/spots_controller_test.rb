@@ -55,13 +55,12 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     sign_in user
     spot = spots(:first)
     user.spots << spot
-    element = "<turbo-stream action=\"remove\" target=\"spot_309456473\"></turbo-stream>\n"
 
     assert_difference 'Spot.count', -1 do
       delete spot_url(spot, format: :turbo_stream)
     end
     assert_equal Mime[:turbo_stream], response.media_type
-    assert_equal element, response.body
+    assert_includes response.body, "You don't have any spots yet!"
     assert_response :success
 
     assert_not_includes users(:fisherman).spots.reload, spot
