@@ -24,3 +24,19 @@
   white-space: nowrap !important;
   border: 0 !important;
 }
+
+
+.scroll-container {
+  height: 100vh; /* or any height you want */
+  background: red;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+}
+
+.scroll-section {
+  height: 100vh; /* or any height you want */
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  scroll-snap-align: start;
+  scroll-margin-top: 5px; /* or any margin you want */
+}
