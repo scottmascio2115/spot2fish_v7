@@ -28,7 +28,6 @@
 
 .scroll-container {
   height: 100vh; /* or any height you want */
-  background: red;
   overflow-y: scroll;
   scroll-snap-type: y mandatory;
 }

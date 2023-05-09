@@ -750,6 +750,7 @@
           1,
           1,
           1,
+          1,
           null,
           null,
           null,
@@ -1166,6 +1167,7 @@
           null,
           1,
           1,
+          1,
           null,
           1,
           null,
@@ -1191,9 +1193,19 @@
           null,
           null
         ]
+      },
+      "/Users/smascio/Projects/spot2fish_clone/app/models/label.rb": {
+        "lines": [
+          null,
+          null,
+          1,
+          1,
+          1,
+          null
+        ]
       }
     },
-    "timestamp": 1683397454
+    "timestamp": 1683638869
   },
   "Unit Tests": {
     "coverage": {

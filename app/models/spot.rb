@@ -5,6 +5,7 @@ class Spot < ApplicationRecord
 
   has_many :user_spots, dependent: :destroy
   has_many :users, through: :user_spots
+  has_and_belongs_to_many :labels
 
   validates :name, presence: true
 
