@@ -665,6 +665,20 @@
           null
         ]
       },
+      "/Users/smascio/Projects/spot2fish_clone/spec/factories/label.rb": {
+        "lines": [
+          null,
+          null,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          null,
+          null
+        ]
+      },
       "/Users/smascio/Projects/spot2fish_clone/spec/factories/spot.rb": {
         "lines": [
           null,
@@ -1201,15 +1215,16 @@
           1,
           1,
           1,
+          1,
           null
         ]
       }
     },
-    "timestamp": 1683638869
+    "timestamp": 1683642069
   },
   "Unit Tests": {
     "coverage": {
     },
-    "timestamp": 1683389425
+    "timestamp": 1683642026
   }
 }
