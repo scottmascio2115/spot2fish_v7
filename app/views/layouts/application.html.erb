@@ -11,23 +11,31 @@
   </head>
 
   <body>
-    <div class="container-fluid">
-      <nav class="navbar navbar-light bg-light">
-        <span class="navbar-brand mb-0 h1">Spot2fish Clone</span>
-        <% if user_signed_in? %>
-          <div class="navbar__name">
-            <%= current_user.name %>
-          </div>
-          <%= button_to "Sign out",
-            destroy_user_session_path,
-            method: :delete,
-            class: "btn btn--dark" %>
-        <% else %>
-          <%= link_to "Sign in",
-            new_user_session_path,
-            class: "btn btn--dark navbar-right" %>
-        <% end %>
-      </nav>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+      <div class="container-fluid">
+        <%= link_to "Spot2fish", root_path, class: "navbar-brand" %>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+          <ul class="navbar-nav ms-auto">
+            <% if user_signed_in? %>
+              <li class="nav-item">
+                <%= link_to current_user.name, edit_user_registration_path, class: "nav-link" %>
+              </li>
+              <li class="nav-item">
+                <%= link_to "Sign Out", destroy_user_session_path, method: :delete, class: "nav-link" %>
+              </li>
+            <% else %>
+              <li class="nav-item">
+                <%= link_to "Sign In", new_user_session_path, class: "nav-link" %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      </div>
+    </nav>
+    <div class="container">
       <%= yield %>
     </div>
   </body>

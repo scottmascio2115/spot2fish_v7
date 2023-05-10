@@ -11,6 +11,18 @@ class SpotsTest < ApplicationSystemTestCase
     login_as @user1
   end
 
+  test 'Going to root path' do
+    visit spots_path
+    click_on(class: 'navbar-brand')
+    assert_text 'Spot2fish Free Fishing Spot Management App.'
+  end
+
+  test "User name is shown in nav when logged in" do
+    visit root_path
+
+    assert_selector "nav a", text: @user1.name
+  end
+
   test 'Index of spots' do
     visit spots_path
     assert_selector 'h1', text: 'Spots'
