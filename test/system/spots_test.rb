@@ -17,10 +17,10 @@ class SpotsTest < ApplicationSystemTestCase
     assert_text 'Spot2fish Free Fishing Spot Management App.'
   end
 
-  test "User name is shown in nav when logged in" do
+  test 'User name is shown in nav when logged in' do
     visit root_path
 
-    assert_selector "nav a", text: @user1.name
+    assert_selector 'nav a', text: @user1.name
   end
 
   test 'Index of spots' do
