@@ -1,18 +1,22 @@
-<!--  -->
-<!-- <main class="container"> -->
-<!--   <h1>Spot2fish</h1> -->
-<!--  -->
-<!--   <% if user_signed_in? %> -->
-<!--     <%= link_to "View Spots", spots_path, class: "btn btn--dark" %> -->
-<!--   <% else %> -->
-<!--     <%= link_to "Sign in", new_user_session_path, class: "btn btn--dark" %> -->
-<!--   <% end %> -->
-<!-- </main> -->
-
 <div class="scroll-container container">
   <div class="scroll-section">
     <div class="page-header">
       <h1>Spot2fish <small>Free Fishing Spot Management App.</small></h1>
+    </div>
+    <div class="container">
+      <div class="row justify-content-center align-items-center" style="height: 50vh;">
+        <div class="col-md-6 text-center">
+          <% if user_signed_in? %>
+            <%= link_to "Click here to view your spots", spots_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+            <br>
+            <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+          <% else %>
+            <%= link_to "Sign In", new_user_session_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+            <br>
+            <%= link_to 'Sign Up', new_user_registration_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+          <% end %>
+        </div>
+      </div>
     </div>
   </div>
 

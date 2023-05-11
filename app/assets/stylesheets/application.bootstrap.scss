@@ -32,6 +32,10 @@
   scroll-snap-type: y mandatory;
 }
 
+.btn-fixed-width {
+  width: 350px;
+}
+
 .scroll-section {
   height: 100vh; /* or any height you want */
   overflow-y: scroll;
