@@ -25,6 +25,14 @@
   border: 0 !important;
 }
 
+.navbar-brand img {
+  height: 50px; /* Adjust to the height of your logo */
+  margin-top: -5px; /* Align logo with the navigation bar */
+  margin-right: 5px; /* Align logo with the navigation bar */
+  margin-bottom: 5px; /* Align logo with the navigation bar */
+  margin-left: 15px; /* Align logo with the navigation bar */
+}
+
 
 .scroll-container {
   height: 100vh; /* or any height you want */
