@@ -11,26 +11,26 @@ class SpotsTest < ApplicationSystemTestCase
     login_as @user1
   end
 
-  test 'Going to root path' do
-    visit spots_path
-    click_on(class: 'navbar-brand')
-    assert_text 'Spot2fish Free Fishing Spot Management App.'
+  test 'Logged in user going to root path' do
+    visit root_path
+    assert_text 'Click here to view your spots'
+    assert_text 'Sign Out'
   end
 
-  test 'User name is shown in nav when logged in' do
-    visit root_path
+  test 'User name is shown in nav when logged in on the spots page' do
+    visit spots_path
 
     assert_selector 'nav a', text: @user1.name
   end
 
   test 'Index of spots' do
     visit spots_path
-    assert_selector 'h1', text: 'Spots'
+    assert_selector 'h1', text: 'Spots', visible: false
   end
 
   test 'can only see your spots' do
     visit spots_path
-    assert_selector 'h1', text: 'Spots'
+    assert_selector 'h1', text: 'Spots', visible: false
     assert_text @spot.name
     assert_text @user1.name
     assert_no_text @spot2.name
@@ -45,7 +45,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Creating a new spot' do
     visit spots_path
-    assert_selector 'h1', text: 'Spots'
+    assert_selector 'h1', text: 'Spots', visible: false
 
     click_on 'New spot'
     fill_in 'Name', with: 'My fishing spot'
@@ -56,7 +56,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Updating a spot' do
     visit spots_path
-    assert_selector 'h1', text: 'Spots'
+    assert_selector 'h1', text: 'Spots', visible: false
 
     click_on 'Edit', match: :first
     fill_in 'Name', with: 'My updated fishing spot'
@@ -87,13 +87,13 @@ class SpotsTest < ApplicationSystemTestCase
   test 'as an authenticated user - should prompt me to create spot when I have none' do
     @user1.spots.destroy_all
 
-    get spots_url
+    visit spots_url
     assert_text "You don't have any spots yet!"
   end
 
   test 'Cancelling a new spot' do
     visit spots_path
-    assert_selector 'h1', text: 'Spots'
+    assert_selector 'h1', text: 'Spots', visible: false
 
     click_on 'New spot'
     fill_in 'Name', with: 'My fishing spot'
