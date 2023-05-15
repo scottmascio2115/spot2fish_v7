@@ -1,2 +1,7 @@
-<%= link_to sanitize("&larr; Back to spots"), spots_path %>
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <%= link_to 'Back to Spots', spots_path, class:"breadcrumb-item" %>
+    <li class="breadcrumb-item active" aria-current="page">Current Page</li>
+  </ol>
+</nav>
 <%= render "spot", spot: @spot %>
