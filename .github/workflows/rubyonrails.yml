@@ -46,6 +46,8 @@ jobs:
         run: bin/rake test
       - name: Rspec
         run: bin/rspec
+      - name: Run System Tests
+        run: bundle exec rails test:system
       - name: Create Coverage Artifact
         uses: actions/upload-artifact@v2
         with:
