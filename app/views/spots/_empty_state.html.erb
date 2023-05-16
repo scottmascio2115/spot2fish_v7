@@ -1,7 +1,11 @@
 <div class="empty-state">
-  <p class="empty-state__text">
-    You don't have any spots yet!
-  </p>
+  <div class="card mb-2">
+    <div class="card-header empty-state__text">
+      You don't have any spots yet!
+    </div>
+    <div class="card-body">
+      <h5 class="card-title"><%= link_to "Create Spot", new_spot_path, class: "btn btn-dark" %></h5>
+    </div>
+  </div>
 
-  <%= link_to "Add spot", new_spot_path, class: "btn btn--primary" %>
 </div>
