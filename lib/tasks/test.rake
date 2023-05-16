@@ -10,3 +10,12 @@ namespace :test do
     end
   end
 end
+
+namespace :test do
+  namespace :all do
+    sh 'bundle exec rubocop -A'
+    sh 'bin/rspec'
+    Rake::Task['test:system'].invoke
+    Rake::Task['test'].invoke
+  end
+end

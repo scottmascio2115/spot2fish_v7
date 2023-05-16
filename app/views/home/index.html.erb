@@ -1,10 +1,10 @@
-<div class="scroll-container mt-5">
+<div class="scroll-container">
   <div class="scroll-section">
     <div class="container">
       <div class="row justify-content-center align-items-center" style="height: 50vh;">
         <div class="col-md-6 text-center">
           <% if user_signed_in? %>
-            <%= link_to "Click here to view your spots", spots_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+            <%= link_to "Click here to view your spots", spots_path, class:"btn btn-lg btn-outline-dark mb-5 mt-5 btn-fixed-width" %>
             <br>
             <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
           <% else %>
@@ -21,7 +21,7 @@
     </div>
   </div>
 
-  <div class="scroll-section">
+  <div class="scroll-section" id='more-info'>
     <div class="container">
       <div class="row justify-content-center align-items-center" style="height: 50vh;">
         <div class="col-md-6 text-center">
