@@ -13,6 +13,20 @@
   background: linear-gradient(to right, var(--color-primary), var(--color-primary-rotate));
 }
 
+.image-container {
+  position: relative;
+  display: inline-block;
+}
+
+.image-container img {
+  transition: transform 0.5s ease;
+}
+
+.image-container:hover img,
+.image-container:active img {
+  transform: rotate(360deg);
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px !important;

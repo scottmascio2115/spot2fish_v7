@@ -7,4 +7,8 @@ class ApplicationController < ActionController::Base
     # This code will be executed after the user has been authenticated
     # and signed in.
   end
+
+  def after_sign_in_path_for(_resource)
+    spots_path
+  end
 end
