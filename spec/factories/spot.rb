@@ -30,6 +30,6 @@ FactoryBot.define do
     picture_file_size { Faker::Number.between(from: 10_000, to: 500_000) }
     picture_updated_at { Faker::Time.between(from: '2021-01-01', to: '2023-12-31', format: :default) }
     lat { Faker::Address.latitude }
-    lng { Faker::Address.longitude }
+    long { Faker::Address.longitude }
   end
 end

@@ -38,7 +38,7 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_09_132413) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.decimal "lat", precision: 10, scale: 6
-    t.decimal "lng", precision: 10, scale: 6
+    t.decimal "long", precision: 10, scale: 6
     t.string "social_media"
     t.decimal "social_media_id"
     t.string "image"
@@ -65,9 +65,9 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_09_132413) do
     t.string "picture_content_type"
     t.integer "picture_file_size"
     t.datetime "picture_updated_at"
-    t.index "ll_to_earth((lat)::double precision, (lng)::double precision)", name: "index_spots_on_ll_to_earth_lat_lng", using: :gist
+    t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["lat"], name: "index_spots_on_lat"
-    t.index ["lng"], name: "index_spots_on_lng"
+    t.index ["long"], name: "index_spots_on_long"
   end
 
   create_table "user_spots", force: :cascade do |t|
