@@ -6,7 +6,7 @@
     <div class="card-body">
       <h5 class="card-title"><%= link_to spot.name, spot_path(spot), data: { turbo_frame: "_top" } %></h5>
       <p class="card-text">Some example fishing spot info</p>
-      <%= link_to "Edit", edit_spot_path(spot), class: "btn btn-dark" %>
+      <%= link_to "Edit", edit_spot_path(spot), class: "btn btn-outline-dark" %>
       <%= link_to "Delete", spot_path(spot), method: :delete, class: "btn btn-light", data: { "turbo-method": :delete } %>
     </div>
   </div>
