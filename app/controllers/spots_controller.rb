@@ -15,12 +15,13 @@ class SpotsController < ApplicationController
   end
 
   def create
-    @spot = current_user.spots.build(spot_params.merge({ user_ids: [current_user.id] }))
+    @spot = build_spot
 
     if @spot.save
+      flash_message = 'Spot was successfully created.'
       respond_to do |format|
-        format.html { redirect_to spots_path, notice: 'Spot was successfully created.' }
-        format.turbo_stream { flash.now[:notice] = "Spot was successfully created." }
+        format.html { redirect_to spots_path, notice: flash_message }
+        format.turbo_stream { flash.now[:notice] = flash_message }
       end
     else
       render :new, status: :unprocessable_entity
@@ -32,8 +33,8 @@ class SpotsController < ApplicationController
   def update
     if @spot.update(spot_params)
       respond_to do |format|
-        format.html { redirect_to quotes_path, notice: "Spot was successfully updated." }
-        format.turbo_stream { flash.now[:notice] = "Spot was successfully updated." }
+        format.html { redirect_to quotes_path, notice: 'Spot was successfully updated.' }
+        format.turbo_stream { flash.now[:notice] = 'Spot was successfully updated.' }
       end
     else
       render :edit, status: :unprocessable_entity
@@ -44,7 +45,7 @@ class SpotsController < ApplicationController
     @spot.destroy
     respond_to do |format|
       format.html { redirect_to spots_path, notice: 'Spot was successfully destroyed.' }
-      format.turbo_stream { flash.now[:notice] = "Spot was successfully destroyed." }
+      format.turbo_stream { flash.now[:notice] = 'Spot was successfully destroyed.' }
     end
   end
 
@@ -56,5 +57,9 @@ class SpotsController < ApplicationController
 
   def spot_params
     params.require(:spot).permit(:name)
+  end
+
+  def build_spot
+    current_user.spots.build(spot_params.merge(user_ids: [current_user.id]))
   end
 end

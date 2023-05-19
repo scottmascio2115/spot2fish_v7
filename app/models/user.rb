@@ -5,7 +5,7 @@ class User < ApplicationRecord
   has_many :spots, through: :user_spots
   has_many :labels
   validates_uniqueness_of :email
-  validates :agreed_to_terms, acceptance: { message: "must be accepted" }
+  validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
 
   # Include default devise modules. Others available are:
   # :confirmable, :lockable, :timeoutable and :omniauthable
