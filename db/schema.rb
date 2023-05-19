@@ -93,7 +93,6 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_09_132413) do
     t.datetime "last_sign_in_at"
     t.string "current_sign_in_ip"
     t.string "last_sign_in_ip"
-    t.datetime "deleted_at"
     t.boolean "agreed_to_terms", default: false
     t.boolean "email_enrolled", default: true
     t.index ["email"], name: "index_users_on_email", unique: true

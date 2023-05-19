@@ -1,4 +1,5 @@
 <%= turbo_stream.remove dom_id(@spot) %>
+<%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
 
 <% unless current_user.spots.exists? %>
   <%= turbo_stream.update Spot.new do %>

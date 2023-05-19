@@ -2,18 +2,22 @@ fisherman:
   email: fisherman@spot2fish.com
   encrypted_password: <%= Devise::Encryptor.digest(User, 'password') %>
   admin: false
+  agreed_to_terms:  true
 
 fisherwoman:
   email: fisherwoman@spot2fish.com
   encrypted_password: <%= Devise::Encryptor.digest(User, 'password') %>
   admin: false
+  agreed_to_terms:  true
 
 admin:
   email: admin@spot2fish.com
   encrypted_password: <%= Devise::Encryptor.digest(User, 'password') %>
   admin: true
+  agreed_to_terms:  true
 
 local:
   email: local@spot2fish.com
   encrypted_password: <%= Devise::Encryptor.digest(User, 'password') %>
   admin: true
+  agreed_to_terms:  true

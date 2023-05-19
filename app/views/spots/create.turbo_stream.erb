@@ -1,2 +1,3 @@
 <%= turbo_stream.prepend "spots", partial: "spots/spot", locals: { spot: @spot } %>
 <%= turbo_stream.update "new_spot", "" %>
+<%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>

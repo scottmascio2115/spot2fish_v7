@@ -1,11 +1,8 @@
 first:
   name: First fishing spot
-  agreed_to_terms:  true
 
 second:
   name: Second fishing spot
-  agreed_to_terms:  true
 
 third:
   name: Third fishing spot
-  agreed_to_terms:  true

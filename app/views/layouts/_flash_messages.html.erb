@@ -1,0 +1,5 @@
+<% flash.each do |type, message| %>
+  <div class="alert alert-<%= bootstrap_alert_class(type) %> mt-3" data-controller="removals">
+    <%= message %>
+  </div>
+<% end %>

@@ -18,6 +18,19 @@
   display: inline-block;
 }
 
+.fade {
+  transition: opacity 0.5s;
+}
+
+.fade.show {
+  opacity: 1;
+}
+
+.fade.fade {
+  opacity: 0;
+}
+
+
 .image-container img {
   transition: transform 0.5s ease;
 }

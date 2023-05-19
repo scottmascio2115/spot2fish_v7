@@ -20,7 +20,7 @@ class SpotsController < ApplicationController
     if @spot.save
       respond_to do |format|
         format.html { redirect_to spots_path, notice: 'Spot was successfully created.' }
-        format.turbo_stream
+        format.turbo_stream { flash.now[:notice] = "Spot was successfully created." }
       end
     else
       render :new, status: :unprocessable_entity
@@ -31,7 +31,10 @@ class SpotsController < ApplicationController
 
   def update
     if @spot.update(spot_params)
-      redirect_to spots_path, notice: 'Spot was successfully updated.'
+      respond_to do |format|
+        format.html { redirect_to quotes_path, notice: "Spot was successfully updated." }
+        format.turbo_stream { flash.now[:notice] = "Spot was successfully updated." }
+      end
     else
       render :edit, status: :unprocessable_entity
     end
@@ -41,7 +44,7 @@ class SpotsController < ApplicationController
     @spot.destroy
     respond_to do |format|
       format.html { redirect_to spots_path, notice: 'Spot was successfully destroyed.' }
-      format.turbo_stream
+      format.turbo_stream { flash.now[:notice] = "Spot was successfully destroyed." }
     end
   end
 
