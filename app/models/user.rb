@@ -5,7 +5,7 @@ class User < ApplicationRecord
   has_many :spots, through: :user_spots
   has_many :labels
   validates_uniqueness_of :email
-  validate :terms_of_service_value
+  validates :agreed_to_terms, acceptance: { message: "must be accepted" }
 
   # Include default devise modules. Others available are:
   # :confirmable, :lockable, :timeoutable and :omniauthable
@@ -15,11 +15,5 @@ class User < ApplicationRecord
 
   def name
     email.split('@').first.capitalize
-  end
-
-  def terms_of_service_value
-    return unless agreed_to_terms != true
-
-    errors.add(:agreed_to_terms, 'Should be selected/True')
   end
 end
