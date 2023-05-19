@@ -5,4 +5,5 @@ Rails.application.routes.draw do
   resources :spots
 
   root to: 'home#index'
+  get '/users', to: redirect('/users/sign_up')
 end

@@ -13,6 +13,6 @@ export default class extends Controller {
       this.element.addEventListener("transitionend", () => {
         this.element.remove();
       });
-    }, 1000); // Adjust the time (in milliseconds) for the desired fade-out duration
+    }, 1500); // Adjust the time (in milliseconds) for the desired fade-out duration
   }
 }
