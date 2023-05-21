@@ -21,6 +21,7 @@ class SpotsTest < ApplicationSystemTestCase
     fill_in 'Name', with: 'My fishing spot'
     assert_no_text 'New Spot'
     click_on 'Save'
+    assert_text 'Spot was successfully created.'
     assert_selector 'a', text: 'My fishing spot'
     click_link 'My fishing spot'
     assert_selector 'a', text: 'My fishing spot'
@@ -46,6 +47,7 @@ class SpotsTest < ApplicationSystemTestCase
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My updated fishing spot'
     click_on 'Save'
+    assert_text 'Spot was successfully updated.'
     assert_text 'My updated fishing spot'
     assert_equal spots_url, current_url
   end
@@ -55,6 +57,7 @@ class SpotsTest < ApplicationSystemTestCase
     assert_text @spot.name
 
     click_on 'Delete', match: :first
+    assert_text 'Spot was successfully destroyed.'
     assert_equal spots_url, current_url
     assert_no_text @spot.name
   end

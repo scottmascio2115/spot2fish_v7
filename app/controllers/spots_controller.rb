@@ -33,7 +33,7 @@ class SpotsController < ApplicationController
   def update
     if @spot.update(spot_params)
       respond_to do |format|
-        format.html { redirect_to quotes_path, notice: 'Spot was successfully updated.' }
+        format.html { redirect_to spots_path, notice: 'Spot was successfully updated.' }
         format.turbo_stream { flash.now[:notice] = 'Spot was successfully updated.' }
       end
     else

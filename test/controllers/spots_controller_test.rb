@@ -34,6 +34,7 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'updated', spot.reload.name
   end
 
+  # rubocop:disable Layout/LineLength
   test 'as an authenticated user - should create as turbo' do
     sign_in users(:fisherman)
 
@@ -42,37 +43,14 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
            params: { spot: { name: 'Some name' } }
     end
 
-    element = <<-ELEMENT.strip_heredoc
-    <turbo-stream action="prepend" target="spots">
-      <template>
-        <turbo-frame id="spot_908005740">
-          <div class="card mb-2 mt-3">
-            <div class="card-header">
-              Spot
-            </div>
-            <div class="card-body">
-              <h5 class="card-title">
-                <a data-turbo-frame="_top" href="/spots/908005740">Some name</a>
-              </h5>
-              <p class="card-text">Some example fishing spot info</p>
-              <a class="btn btn-dark" href="/spots/908005740/edit">Edit</a>
-              <a class="btn btn-light" data-turbo-method="delete" rel="nofollow"
-                 data-method="delete" href="/spots/908005740">Delete</a>
-            </div>
-          </div>
-        </turbo-frame>
-      </template>
-    </turbo-stream>
-    <turbo-stream action="update" target="new_spot">
-      <template></template>
-    </turbo-stream>
-    ELEMENT
+    element = "<turbo-stream action=\"prepend\" target=\"spots\"><template><turbo-frame id=\"spot_908005740\">\n  <div class=\"card mb-2 mt-3\">\n    <div class=\"card-header\">\n      Spot\n    </div>\n    <div class=\"card-body\">\n      <h5 class=\"card-title\"><a data-turbo-frame=\"_top\" href=\"/spots/908005740\">Some name</a></h5>\n      <p class=\"card-text\">Some example fishing spot info</p>\n      <a class=\"btn btn-outline-dark\" href=\"/spots/908005740/edit\">Edit</a>\n      <a class=\"btn btn-light\" data-turbo-method=\"delete\" rel=\"nofollow\" data-method=\"delete\" href=\"/spots/908005740\">Delete</a>\n    </div>\n  </div>\n</turbo-frame></template></turbo-stream>\n<turbo-stream action=\"update\" target=\"new_spot\"><template></template></turbo-stream>\n<turbo-stream action=\"prepend\" target=\"flash\"><template>  <div class=\"alert alert-success mt-3\" data-controller=\"removals\">\n    Spot was successfully created.\n  </div>\n</template></turbo-stream>\n"
 
     assert_equal Mime[:turbo_stream], response.media_type
     assert_equal element, response.body
     assert_response :success
     assert_includes users(:fisherman).spots.reload, Spot.find_by(name: 'Some name')
   end
+  # rubocop:enable Layout/LineLength
 
   test 'as an authenticated user - should destroy as turbo' do
     user = users(:fisherman)

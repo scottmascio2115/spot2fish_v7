@@ -52,7 +52,6 @@
           0,
           null,
           null,
-          null,
           1,
           0,
           null,
@@ -60,12 +59,37 @@
           0,
           null,
           null,
-          0,
-          0,
-          0,
-          0,
+          null,
           0,
           null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          0,
+          0,
+          0,
           null,
           null,
           1,
@@ -154,12 +178,14 @@
         ]
       }
     },
-    "timestamp": 1684418203
+    "timestamp": 1684692723
   },
   "Unit Tests": {
     "coverage": {
       "/Users/smascio/Projects/spot2fish_clone/test/system/user_sign_up_test.rb": {
         "lines": [
+          null,
+          null,
           1,
           null,
           1,
@@ -174,12 +200,26 @@
           null,
           0,
           null,
+          0,
+          null,
+          null,
+          1,
+          0,
+          null,
+          0,
+          0,
+          0,
+          0,
+          null,
+          0,
+          null,
+          0,
           0,
           null,
           null
         ]
       }
     },
-    "timestamp": 1684418467
+    "timestamp": 1684693827
   }
 }

@@ -10,7 +10,7 @@ namespace :test do
     end
   end
 end
-
+#
 # namespace :test do
 #   namespace :all do
 #     sh 'bundle exec rubocop -A'

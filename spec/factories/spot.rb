@@ -31,6 +31,5 @@ FactoryBot.define do
     picture_updated_at { Faker::Time.between(from: '2021-01-01', to: '2023-12-31', format: :default) }
     lat { Faker::Address.latitude }
     long { Faker::Address.longitude }
-    agreed_to_terms { true }
   end
 end

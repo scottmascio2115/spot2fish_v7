@@ -40,22 +40,15 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe '#terms_of_service_value' do
-    let(:user) { User.new }
+  context 'terms of service' do
+    subject(:user) { build(:user, agreed_to_terms: false) }
 
-    context 'when agreed_to_terms is not true' do
-      it 'adds an error to the agreed_to_terms attribute' do
-        user.terms_of_service_value
-        expect(user.errors[:agreed_to_terms]).to include('Should be selected/True')
-      end
-    end
+    it 'validates agreement to terms' do
+      expect(user).not_to be_valid
+      expect(user.errors[:agreed_to_terms]).to include('must be accepted')
 
-    context 'when agreed_to_terms is true' do
-      it 'does not add an error to the agreed_to_terms attribute' do
-        user.agreed_to_terms = true
-        user.terms_of_service_value
-        expect(user.errors[:agreed_to_terms]).to be_empty
-      end
+      user.agreed_to_terms = true
+      expect(user).to be_valid
     end
   end
 end
