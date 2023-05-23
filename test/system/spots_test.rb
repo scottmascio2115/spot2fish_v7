@@ -16,7 +16,7 @@ class SpotsTest < ApplicationSystemTestCase
     assert_text 'Click here to view your spots'
     assert_text 'Sign Out'
     click_on 'Click here to view your spots'
-    click_on 'New spot'
+    click_on 'New Spot'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My fishing spot'
     assert_no_text 'New Spot'
@@ -78,7 +78,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Cancelling a new spot' do
     visit spots_path
-    click_on 'New spot'
+    click_on 'New Spot'
     fill_in 'Name', with: 'My fishing spot'
     assert_no_text 'New Spot'
     click_on 'Cancel'

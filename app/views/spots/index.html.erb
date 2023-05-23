@@ -1,8 +1,15 @@
 <%= turbo_stream_from "spots" %>
 
 <div class="row">
-
   <div class="col-6">
+    <%= link_to "New Spot", new_spot_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_spot" } %>
+  </div>
+  <div class="col-6">
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12">
     <%= turbo_frame_tag "new_spot" do %>
 
       <% if @spots.none? %>
@@ -15,12 +22,6 @@
     <%= turbo_frame_tag "spots" do %>
       <%= render @spots %>
     <% end %>
-
-  </div>
-
-  <div class="col-6">
-
-    <%= link_to "New spot", new_spot_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_spot" } %>
 
   </div>
 </div>
