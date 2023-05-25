@@ -56,7 +56,7 @@ class SpotsController < ApplicationController
   end
 
   def spot_params
-    params.require(:spot).permit(:name)
+    params.require(:spot).permit(:name, :text, :lat, :long)
   end
 
   def build_spot

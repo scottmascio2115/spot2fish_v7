@@ -37,8 +37,8 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_09_132413) do
     t.string "name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.decimal "lat", precision: 10, scale: 6
-    t.decimal "long", precision: 10, scale: 6
+    t.decimal "lat"
+    t.decimal "long"
     t.string "social_media"
     t.decimal "social_media_id"
     t.string "image"

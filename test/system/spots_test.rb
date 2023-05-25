@@ -19,10 +19,16 @@ class SpotsTest < ApplicationSystemTestCase
     click_on 'New Spot'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My fishing spot'
-    assert_no_text 'New Spot'
+    fill_in 'Details', with: 'Fishing Spot Details'
+    fill_in 'Latitude', with: '12345'
+    fill_in 'Longitude', with: '678910'
+    assert_no_text 'New Spot Form'
     click_on 'Save'
     assert_text 'Spot was successfully created.'
     assert_selector 'a', text: 'My fishing spot'
+    assert_text 'Fishing Spot Details'
+    assert_text '12345'
+    assert_text '678910'
     click_link 'My fishing spot'
     assert_selector 'a', text: 'My fishing spot'
     click_link 'Back to Spots'
@@ -80,7 +86,7 @@ class SpotsTest < ApplicationSystemTestCase
     visit spots_path
     click_on 'New Spot'
     fill_in 'Name', with: 'My fishing spot'
-    assert_no_text 'New Spot'
+    assert_no_text 'New Spot Form'
     click_on 'Cancel'
     assert_equal spots_url, current_url
     assert_no_text 'My fishing spot'
