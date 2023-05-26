@@ -9,6 +9,10 @@ end
 
 # Create an admin user using Factory Bot
 FactoryBot.create(:user, :admin, encrypted_password: Devise::Encryptor.digest(User, 'password'))
+FactoryBot.create(:user, email: 'fisherman@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
+FactoryBot.create(:user, email: 'fisherwoman@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
+FactoryBot.create(:user, email: 'admin@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
+FactoryBot.create(:user, email: 'local@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
 
 # Create 25 spots for each user
 User.all.each do |user|

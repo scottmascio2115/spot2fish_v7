@@ -6,7 +6,7 @@
       <p class="card-text"><%= spot.text %></p>
       <p class="card-text">Lat: <%= spot.lat %></p>
       <p class="card-text">Lng: <%= spot.long %></p>
-      <%= link_to edit_spot_path(spot), class: "btn btn-dark" do %>
+      <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-dark", target: "_blank" do %>
         <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
       <% end %>
       <%= link_to "Edit", edit_spot_path(spot), class: "btn btn-outline-dark" %>
