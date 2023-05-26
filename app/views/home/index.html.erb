@@ -4,18 +4,54 @@
       <div class="row justify-content-center align-items-center" style="height: 50vh;">
         <div class="col-md-6 text-center">
           <% if user_signed_in? %>
-            <%= link_to "Click here to view your spots", spots_path, class:"btn btn-lg btn-outline-dark mb-5 mt-5 btn-fixed-width" %>
+            <%= link_to spots_path, class:"btn btn-lg btn-outline-dark mb-5 mt-5 btn-fixed-width" do %>
+              <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
+            <% end %>
             <br>
-            <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+            <%= button_to destroy_user_session_path, method: :delete, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" do %>
+              <%= content_tag(:i, "", class: "fas fa-sign-out-alt") %> Sign Out
+            <% end %>
+            <br>
           <% else %>
-            <%= link_to "Click here to view your spots", new_user_session_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+            <%= link_to new_user_session_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" do %>
+              <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
+            <% end %>
             <br>
-            <%= link_to 'Sign Up', new_user_registration_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" %>
+            <%= link_to new_user_registration_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" do %>
+              <%= content_tag(:i, "", class: "fas fa-user-plus") %> Sign Up
+            <% end %>
           <% end %>
             <br>
             <div class='image-container'>
               <img src="<%= asset_path('logo_black.png') %>" class="mx-auto d-block">
             </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-4 mt-5 mb-3">
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">What people say...</h5>
+              <p class="card-text">"The best way to save fishing spots that I find on Google Maps"</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4 mt-5 mb-3">
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">Total Users</h5>
+              <p class="card-text"><%= User.count %></p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4 mt-5 mb-3">
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">Total Spots</h5>
+              <p class="card-text"><%= Spot.count %></p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
