@@ -4,34 +4,59 @@ import "./controllers"
 import * as bootstrap from "bootstrap"
 import "@fortawesome/fontawesome-free/js/all";
 
+import $ from 'jquery';
+window.jQuery = $;
+window.$ = $;
+
 import "./controllers"
 
-// Initialize and add the map
-let map;
+function initMap() {
+  var myLatLng = {lat: 26.709552148360842, lng: -82.26318349312675};
 
-async function initMap() {
-  console.log('foo')
-  // The location of Uluru
-  const position = { lat: -25.344, lng: 131.031 };
-  // Request needed libraries.
-  //@ts-ignore
-  const { Map } = await google.maps.importLibrary("maps");
-  const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
-
-  // The map, centered at Uluru
-  map = new Map(document.getElementById("map"), {
-    zoom: 4,
-    center: position,
-    mapId: "DEMO_MAP_ID",
+  map = new google.maps.Map(document.getElementById('map'), {
+    center: myLatLng,
+    zoom: 15,
+    mapTypeId: 'hybrid'
   });
 
-  // The marker, positioned at Uluru
-  const marker = new AdvancedMarkerElement({
-    map: map,
-    position: position,
-    title: "Uluru",
+  previousMarker = new google.maps.Marker({
+    position: myLatLng,
+    map: map
   });
-}
+
+  $('#spot_lat').val(myLatLng.lat);
+  $('#spot_long').val(myLatLng.lng);
+
+  map.addListener('click', function(e) {
+    placeMarker(e.latLng, map);
+  });
+
+  function placeMarker(position, map) {
+    if (previousMarker) {
+      previousMarker.setMap(null);
+    }
+    previousMarker = new google.maps.Marker({
+      animation: google.maps.Animation.DROP,
+      position: position,
+      map: map
+    });
+    map.panTo(position);
+    $('#spot_lat').val(position.lat());
+    $('#spot_long').val(position.lng());
+
+    $('#spot_lat').css("background-color","#C76969");
+    $('#spot_long').css("background-color","#C76969");
+    $('#spot_lat').css("color","#ffffff");
+    $('#spot_long').css("color","#ffffff");
+
+    setTimeout(function(){
+      $('#spot_lat').css("background-color","#ffffff");
+      $('#spot_long').css("background-color","#ffffff");
+      $('#spot_lat').css("color","black");
+      $('#spot_long').css("color","black");
+    },300);
+  }
+};
 
 document.addEventListener('turbo:load', () => {
   const frame = document.getElementById('new_spot');
