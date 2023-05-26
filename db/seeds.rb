@@ -8,7 +8,7 @@ puts "\n== Seeding the database =="
 end
 
 # Create an admin user using Factory Bot
-admin = FactoryBot.create(:user, :admin, encrypted_password: Devise::Encryptor.digest(User, 'password'))
+FactoryBot.create(:user, :admin, encrypted_password: Devise::Encryptor.digest(User, 'password'))
 
 # Create 25 spots for each user
 User.all.each do |user|
