@@ -1,7 +1,7 @@
 class AddLatToSpots < ActiveRecord::Migration[7.0]
   def change
-    add_column :spots, :lat, :decimal
-    add_column :spots, :long, :decimal
+    add_column :spots, :lat, :decimal, null: false
+    add_column :spots, :long, :decimal, null: false
 
     add_index :spots, :lat
     add_index :spots, :long

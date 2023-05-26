@@ -7,6 +7,8 @@ class Spot < ApplicationRecord
   acts_as_geolocated lat: 'lat', lng: 'long'
 
   validates :name, presence: true
+  validates :lat, presence: true
+  validates :long, presence: true
 
   scope :ordered, -> { order(id: :desc) }
 

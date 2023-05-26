@@ -15,7 +15,7 @@ function initMap() {
 
   map = new google.maps.Map(document.getElementById('map'), {
     center: myLatLng,
-    zoom: 15,
+    zoom: 10,
     mapTypeId: 'hybrid'
   });
 
