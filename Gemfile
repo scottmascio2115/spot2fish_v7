@@ -38,6 +38,10 @@ group :development, :test do
   gem 'rspec-rails', '~> 6.0.0'
 end
 
+group :development do
+  gem 'rails-routes'
+end
+
 gem 'faker'
 
 group :test do

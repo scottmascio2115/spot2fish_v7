@@ -9,8 +9,12 @@
       <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-dark", target: "_blank" do %>
         <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
       <% end %>
-      <%= link_to "Edit", edit_spot_path(spot), class: "btn btn-outline-dark" %>
-      <%= link_to "Delete", spot_path(spot), method: :delete, class: "btn btn-light", data: { "turbo-method": :delete } %>
+      <%= link_to edit_spot_path(spot), class: "btn btn-outline-dark" do %>
+        <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Edit
+      <% end %>
+      <%= link_to spot_path(spot), class: "btn btn-light", method: :delete, data: { "turbo-method": :delete } do %>
+        <%= content_tag(:i, "", class: "fas fa-trash-alt") %> Delete
+      <% end %>
     </div>
   </div>
 <% end %>

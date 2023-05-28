@@ -9,8 +9,10 @@ end
 
 # Create an admin user using Factory Bot
 FactoryBot.create(:user, :admin, encrypted_password: Devise::Encryptor.digest(User, 'password'))
-FactoryBot.create(:user, email: 'fisherman@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
-FactoryBot.create(:user, email: 'fisherwoman@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
+FactoryBot.create(:user, email: 'fisherman@spot2fish.com',
+                         encrypted_password: Devise::Encryptor.digest(User, 'password'))
+FactoryBot.create(:user, email: 'fisherwoman@spot2fish.com',
+                         encrypted_password: Devise::Encryptor.digest(User, 'password'))
 FactoryBot.create(:user, email: 'admin@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
 FactoryBot.create(:user, email: 'local@spot2fish.com', encrypted_password: Devise::Encryptor.digest(User, 'password'))
 
@@ -18,5 +20,6 @@ FactoryBot.create(:user, email: 'local@spot2fish.com', encrypted_password: Devis
 User.all.each do |user|
   25.times do
     user.spots << FactoryBot.create(:spot)
+    user.labels << FactoryBot.create(:label)
   end
 end

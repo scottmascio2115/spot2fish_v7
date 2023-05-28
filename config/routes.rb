@@ -2,7 +2,13 @@
 
 Rails.application.routes.draw do
   devise_for :users
-  resources :spots
+
+  namespace :users do
+    resources :labels
+  end
+  resources :spots do
+    resources :labels
+  end
 
   root to: 'home#index'
   get '/users', to: redirect('/users/sign_up')
