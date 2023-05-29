@@ -1,13 +1,18 @@
-<%= simple_form_for label, html: { class: "form-inline mt-3 mb-3" }, url: users_labels_path, method: :post  do |f| %>
-  <% if label.errors.any? %>
-    <div class="error-message">
-      <%= label.errors.full_messages.to_sentence.capitalize %>
-    </div>
-  <% end %>
-  <div class="form-group mb-2">
-    <%= f.input :name, wrapper: false, input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
-    <%= f.input :description, wrapper: false, label: 'Details', input_html: { class: 'form-control mb-3' } %>
+<div class="card mb-2 mt-3">
+  <div class="card-header">Create Label </div>
+  <div class="card-body">
+    <%= simple_form_for label, html: { class: "form-inline mt-3 mb-3" }, url: users_labels_path, method: :post  do |f| %>
+      <% if label.errors.any? %>
+        <div class="error-message">
+          <%= label.errors.full_messages.to_sentence.capitalize %>
+        </div>
+      <% end %>
+      <div class="form-group mb-2">
+        <%= f.input :name, wrapper: false, label: 'Name your label', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
+        <%= f.input :description, wrapper: false, label: 'Details', input_html: { class: 'form-control mb-3' } %>
+      </div>
+      <%= f.submit "Save", class: "btn btn-outline-dark mb-2" %>
+      <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mr-2" %>
+    <% end %>
   </div>
-  <%= f.submit "Save", class: "btn btn-outline-dark mb-2" %>
-  <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mr-2" %>
-<% end %>
+</div>
