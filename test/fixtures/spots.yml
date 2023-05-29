@@ -1,8 +1,14 @@
 first:
   name: First fishing spot
+  lat: 123455
+  long: 5245234
 
 second:
   name: Second fishing spot
+  lat: 123455
+  long: 5245234
 
 third:
   name: Third fishing spot
+  lat: 123455
+  long: 5245234
