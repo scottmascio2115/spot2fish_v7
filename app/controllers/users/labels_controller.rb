@@ -44,11 +44,11 @@ module Users
     end
 
     def label_params
-      params.require(:label).permit(:name)
+      params.require(:label).permit(:name, :description)
     end
 
     def build_label
-      current_user.labels.build(label_params.merge(user_ids: [current_user.id]))
+      current_user.labels.build(label_params.merge(user_id: [current_user.id]))
     end
   end
 end
