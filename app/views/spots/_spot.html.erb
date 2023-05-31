@@ -2,19 +2,29 @@
   <div class="card mb-2 mt-3">
     <div class="card-header"><%= current_user.name %>'s Fishing  Spot </div>
     <div class="card-body">
-      <h5 class="card-title"><%= link_to spot.name, spot_path(spot), data: { turbo_frame: "_top" } %></h5>
-      <p class="card-text"><%= spot.text %></p>
-      <p class="card-text">Lat: <%= spot.lat %></p>
-      <p class="card-text">Lng: <%= spot.long %></p>
-      <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-dark", target: "_blank" do %>
-        <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
-      <% end %>
-      <%= link_to edit_spot_path(spot), class: "btn btn-outline-dark" do %>
-        <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Edit
-      <% end %>
-      <%= link_to spot_path(spot), class: "btn btn-light", method: :delete, data: { "turbo-method": :delete } do %>
-        <%= content_tag(:i, "", class: "fas fa-trash-alt") %> Delete
-      <% end %>
+      <div class="row">
+        <div class="col-8">
+          <h5 class="card-title"><%= link_to spot.name, spot_path(spot), data: { turbo_frame: "_top" } %></h5>
+          <p class="card-text"><%= spot.text %></p>
+          <p class="card-text">Lat: <%= spot.lat %></p>
+          <p class="card-text">Lng: <%= spot.long %></p>
+          <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-dark", target: "_blank" do %>
+            <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
+          <% end %>
+          <%= link_to new_spot_label_path(spot), class: "btn btn-outline-dark" do %>
+             <%= content_tag(:i, "", class: "fas fa-tag ml-2") %> Add Label
+          <% end %>
+          <%= link_to edit_spot_path(spot), class: "btn btn-outline-dark" do %>
+            <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Edit
+          <% end %>
+          <%= link_to spot_path(spot), class: "btn btn-light", method: :delete, data: { "turbo-method": :delete } do %>
+            <%= content_tag(:i, "", class: "fas fa-trash-alt") %> Delete
+          <% end %>
+        </div>
+        <div class="col-4">
+          <p> test </p>
+        </div>
+      </div>
     </div>
   </div>
 <% end %>
