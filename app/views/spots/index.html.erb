@@ -5,7 +5,7 @@
      <%= link_to new_spot_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_spot" } do %>
        <%= content_tag(:i, "", class: "fas fa-plus-circle ml-2") %> New Spot
      <% end %>
-     <%= link_to new_users_label_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_label" } do %>
+     <%= link_to new_users_label_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_user_label" } do %>
        <%= content_tag(:i, "", class: "fas fa-tag ml-2") %> New Label
      <% end %>
   </div>
@@ -24,7 +24,7 @@
       <% end %>
     <% end %>
 
-    <%= turbo_frame_tag "new_label" do %>
+    <%= turbo_frame_tag "new_user_label" do %>
       <div></div>
     <% end %>
 

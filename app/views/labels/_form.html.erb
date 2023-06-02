@@ -1,0 +1,4 @@
+<%= simple_form_for @spot do |f| %>
+  <%= f.input :labels, as: :select, collection: @labels, prompt: 'Select a label' %>
+  <%= f.button :submit %>
+<% end %>
