@@ -1,9 +1,10 @@
 <div class="card mb-2 mt-3">
-  <div class="card-header">Add Label to Spot </div>
+  <div class="card-header"><i class="fas fa-tag"></i> Add Label to Spot </div>
   <div class="card-body">
     <%= simple_form_for @spot, url: spot_labels_path(@spot), method: :post do |f| %>
       <%= f.input :labels, wrapper: false, label: false, as: :select, collection: @labels, prompt: 'Select a Label', input_html: { class: 'form-control' } %>
       <%= f.submit "Add", class: "btn btn-outline-dark mb-2 mt-2" %>
+      <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mt-2" %>
     <% end %>
   </div>
 </div>
