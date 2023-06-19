@@ -8,9 +8,9 @@ class LabelsController < ApplicationController
   end
 
   def create
-    label = current_user.labels.find(params[:spot].dig(:labels))
+    label = find_label
 
-    if @spot.labels << label
+    if add_label_to_spot(label)
       respond_to do |format|
         format.html { redirect_to spots_path }
         format.turbo_stream { flash.now[:notice] = 'Label was successfully added to spot.' }
@@ -34,5 +34,13 @@ class LabelsController < ApplicationController
 
   def set_spot
     @spot = Spot.find(params[:spot_id])
+  end
+
+  def find_label
+    current_user.labels.find(params[:spot][:labels])
+  end
+
+  def add_label_to_spot(label)
+    @spot.labels << label
   end
 end
