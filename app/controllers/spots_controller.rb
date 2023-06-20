@@ -17,7 +17,7 @@ class SpotsController < ApplicationController
   def create
     @spot = build_spot
 
-    if @spot.save
+    if @spot.save && add_label_to_spot
       flash_message = 'Spot was successfully created.'
       respond_to do |format|
         format.html { redirect_to spots_path, notice: flash_message }
@@ -61,5 +61,11 @@ class SpotsController < ApplicationController
 
   def build_spot
     current_user.spots.build(spot_params.merge(user_ids: [current_user.id]))
+  end
+
+  def add_label_to_spot
+    return true unless params[:spot][:labels].present?
+
+    @spot.labels << current_user.labels.find(params[:spot][:labels])
   end
 end

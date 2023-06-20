@@ -12,6 +12,7 @@
         <%= f.input :text, wrapper: false, label: 'Details', input_html: { class: 'form-control mb-3' } %>
         <%= f.input :lat, wrapper: false, label: 'Latitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true } %>
         <%= f.input :long, wrapper: false, label: 'Longitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true } %>
+        <%= f.input :labels, wrapper: false, label: false, as: :select, collection: current_user.labels, prompt: 'Select a Label', input_html: { class: 'form-control' } %>
       </div>
       <%= f.submit "Save", class: "btn btn-outline-dark mb-2" %>
       <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mr-2" %>
