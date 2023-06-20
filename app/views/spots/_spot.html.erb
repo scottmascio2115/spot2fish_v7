@@ -11,22 +11,12 @@
           <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-dark mt-2", target: "_blank" do %>
             <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
           <% end %>
-          <%= link_to new_spot_label_path(spot), class: "btn btn-outline-dark mt-2", data: { turbo_frame: "new_label" } do %>
-            <%= content_tag(:i, "", class: "fas fa-tag ml-2") %> Add Label
-          <% end %>
           <%= link_to edit_spot_path(spot), class: "btn btn-outline-dark mt-2" do %>
             <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Edit
           <% end %>
         </div>
         <div class="col-4">
           <p> test </p>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-12">
-          <%= turbo_frame_tag "new_label" do %>
-            <div></div>
-          <% end %>
         </div>
       </div>
     </div>
