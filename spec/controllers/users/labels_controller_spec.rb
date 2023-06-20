@@ -73,8 +73,8 @@ RSpec.describe Users::LabelsController, type: :controller do
     context 'with invalid params' do
       it 'does not create a new label' do
         expect do
-          post :create, params: invalid_params
-        end.to_not change { Label.count }
+          post(:create, params: invalid_params)
+        end.to_not(change { Label.count })
       end
 
       it 'renders the new template' do
