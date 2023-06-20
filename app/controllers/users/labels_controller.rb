@@ -48,7 +48,7 @@ module Users
     end
 
     def build_label
-      current_user.labels.build(label_params.merge(user_id: [current_user.id]))
+      current_user.labels.build(label_params.merge(user_id: [current_user.id], color: "#%06x" % (rand * 0xffffff)))
     end
   end
 end
