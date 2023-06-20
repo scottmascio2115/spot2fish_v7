@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'rails_helper'
 
 RSpec.describe LabelsController, type: :controller do
@@ -25,9 +27,9 @@ RSpec.describe LabelsController, type: :controller do
 
   describe 'POST create' do
     it 'adds the label to the spot' do
-      expect {
+      expect do
         post :create, params: { spot_id: spot.id, spot: { labels: label.id } }
-      }.to change { spot.labels.count }.by(1)
+      end.to change { spot.labels.count }.by(1)
     end
 
     it 'redirects to spots_path' do
@@ -47,11 +49,11 @@ RSpec.describe LabelsController, type: :controller do
 
   describe 'DELETE destroy' do
     it 'destroys the label' do
-      label = FactoryBot.create(:label, user: user)
+      label = FactoryBot.create(:label, user:)
 
-      expect {
+      expect do
         delete :destroy, params: { id: label.id, spot_id: spot.id }
-      }.to change { Label.count }.by(-1)
+      end.to change { Label.count }.by(-1)
     end
 
     it 'redirects to spots_path' do
