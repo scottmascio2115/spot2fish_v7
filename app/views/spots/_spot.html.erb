@@ -1,10 +1,10 @@
 <%= turbo_frame_tag dom_id(spot) do %>
   <div class="card mb-2 mt-3">
-    <div class="card-header"><%= current_user.name %>'s Fishing  Spot </div>
+    <div class="card-header"><%= capitalize_name(current_user.name) %>'s Fishing  Spot </div>
     <div class="card-body">
       <div class="row">
         <div class="col-8">
-          <h5 class="card-title"><%= link_to spot.name, spot_path(spot), data: { turbo_frame: "_top" } %></h5>
+          <h5 class="card-title"><%= link_to capitalize_name(spot.name), spot_path(spot), data: { turbo_frame: "_top" } %></h5>
           <p class="card-text"><%= spot.text %></p>
           <p class="card-text">Lat: <%= spot.lat %></p>
           <p class="card-text">Lng: <%= spot.long %></p>

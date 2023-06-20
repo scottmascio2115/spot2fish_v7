@@ -7,6 +7,6 @@
 <%= turbo_frame_tag dom_id(@spot) do %>
   <%= render "form", spot: @spot %>
   <%= link_to spot_path(@spot), class: "btn btn-danger mt-2", method: :delete, data: { "turbo-method": :delete } do %>
-    <%= content_tag(:i, "", class: "fas fa-trash-alt") %><%= " Delete #{@spot.name} Fishing Spot" %>
+    <%= content_tag(:i, "", class: "fas fa-trash-alt") %><%= " Delete #{capitalize_name(@spot.name)} Fishing Spot" %>
   <% end %>
 <% end %>
