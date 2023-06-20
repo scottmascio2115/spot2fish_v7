@@ -28,9 +28,7 @@ module Users
     end
 
     def destroy
-      @label = current_user.labels.find(params[:id])
       @label.destroy
-
       respond_to do |format|
         format.html { redirect_to spots_path }
         format.turbo_stream { flash.now[:notice] = 'Label was successfully destroyed.' }
