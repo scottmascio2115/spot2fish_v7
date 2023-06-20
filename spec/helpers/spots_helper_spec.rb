@@ -23,4 +23,3 @@ RSpec.describe SpotsHelper, type: :helper do
     end
   end
 end
-
