@@ -10,8 +10,8 @@
       <div class="form-group mb-2">
         <%= f.input :name, wrapper: false, label: 'Name your spot', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
         <%= f.input :text, wrapper: false, label: 'Details', input_html: { class: 'form-control mb-3' } %>
-        <%= f.input :lat, wrapper: false, label: 'Latitude - Click on map to set', input_html: { class: 'form-control mb-3' } %>
-        <%= f.input :long, wrapper: false, label: 'Longitude - Click on map to set', input_html: { class: 'form-control mb-3' } %>
+        <%= f.input :lat, wrapper: false, label: 'Latitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true } %>
+        <%= f.input :long, wrapper: false, label: 'Longitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true } %>
       </div>
       <%= f.submit "Save", class: "btn btn-outline-dark mb-2" %>
       <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mr-2" %>
