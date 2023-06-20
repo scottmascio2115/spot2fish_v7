@@ -17,9 +17,6 @@
           <%= link_to edit_spot_path(spot), class: "btn btn-outline-dark mt-2" do %>
             <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Edit
           <% end %>
-          <%= link_to spot_path(spot), class: "btn btn-light mt-2", method: :delete, data: { "turbo-method": :delete } do %>
-            <%= content_tag(:i, "", class: "fas fa-trash-alt") %> Delete
-          <% end %>
         </div>
         <div class="col-4">
           <p> test </p>
