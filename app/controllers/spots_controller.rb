@@ -65,8 +65,13 @@ class SpotsController < ApplicationController
 
   def add_label_to_spot
     labels = params[:spot][:labels]
-    return true unless labels.present? && labels.reject { |element| element.to_i.zero? }.present?
+    return true unless valid_labels?(labels)
 
-    @spot.labels << current_user.labels.find(params[:spot][:labels].reject { |element| element.to_i.zero? })
+    labels = labels.reject { |label| label.to_i.zero? }
+    @spot.labels << current_user.labels.find(labels)
+  end
+
+  def valid_labels?(labels)
+    labels.present? && labels.any? { |label| label.to_i.nonzero? }
   end
 end
