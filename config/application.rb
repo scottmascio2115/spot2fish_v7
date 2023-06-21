@@ -22,5 +22,10 @@ module Spot2fishClone
     #
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
+    #
+    # config.after_initialize do
+    #   Bullet.enable = true
+    #   Bullet.raise = true
+    # end
   end
 end

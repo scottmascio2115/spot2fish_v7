@@ -16,7 +16,13 @@
           <% end %>
         </div>
         <div class="col-4">
-          <p> test </p>
+          <% if spot.labels.present? %>
+            <% spot.labels.each do |l| %>
+              <span class="badge bg-dark"><%= l.name %></span>
+            <% end %>
+          <% else %>
+            <span class="badge bg-light text-dark">Click Edit to Add Labels to Spot</span>
+          <% end %>
         </div>
       </div>
     </div>

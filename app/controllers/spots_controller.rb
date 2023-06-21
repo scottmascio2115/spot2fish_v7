@@ -4,7 +4,7 @@ class SpotsController < ApplicationController
   before_action :set_spot, only: %i[show edit update destroy]
 
   def index
-    @spots = current_user.spots.ordered
+    @spots = current_user.spots.includes([:labels]).ordered
     @signed_in_users = User.where.not(current_sign_in_at: nil).order(current_sign_in_at: :desc)
   end
 
@@ -64,8 +64,9 @@ class SpotsController < ApplicationController
   end
 
   def add_label_to_spot
-    return true unless params[:spot][:labels].present?
+    labels = params[:spot][:labels]
+    return true unless labels.present? && labels.reject { |element| element.to_i.zero? }.present?
 
-    @spot.labels << current_user.labels.find(params[:spot][:labels])
+    @spot.labels << current_user.labels.find(params[:spot][:labels].reject { |element| element.to_i.zero? })
   end
 end
