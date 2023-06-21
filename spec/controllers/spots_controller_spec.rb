@@ -109,7 +109,7 @@ RSpec.describe SpotsController, type: :controller do
 
       context 'with labels present' do
         before do
-          spot_params[:labels] = [0, label.id, "0"] # Assign label to spot
+          spot_params[:labels] = [0, label.id, '0'] # Assign label to spot
         end
 
         it 'adds the label to the spot' do
