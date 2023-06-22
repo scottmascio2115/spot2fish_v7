@@ -16,6 +16,15 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_09_132413) do
   enable_extension "earthdistance"
   enable_extension "plpgsql"
 
+  create_table "label_spots", force: :cascade do |t|
+    t.bigint "label_id", null: false
+    t.bigint "spot_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["label_id"], name: "index_label_spots_on_label_id"
+    t.index ["spot_id"], name: "index_label_spots_on_spot_id"
+  end
+
   create_table "labels", force: :cascade do |t|
     t.string "name", null: false
     t.string "description"
@@ -24,13 +33,6 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_09_132413) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["user_id"], name: "index_labels_on_user_id"
-  end
-
-  create_table "labels_spots", id: false, force: :cascade do |t|
-    t.bigint "spot_id", null: false
-    t.bigint "label_id", null: false
-    t.index ["label_id", "spot_id"], name: "index_labels_spots_on_label_id_and_spot_id"
-    t.index ["spot_id", "label_id"], name: "index_labels_spots_on_spot_id_and_label_id"
   end
 
   create_table "spots", force: :cascade do |t|
@@ -99,6 +101,8 @@ ActiveRecord::Schema[7.0].define(version: 2023_05_09_132413) do
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
 
+  add_foreign_key "label_spots", "labels"
+  add_foreign_key "label_spots", "spots"
   add_foreign_key "labels", "users"
   add_foreign_key "user_spots", "spots"
   add_foreign_key "user_spots", "users"

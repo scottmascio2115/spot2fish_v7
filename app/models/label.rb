@@ -2,6 +2,7 @@
 
 class Label < ApplicationRecord
   belongs_to :user
-  has_and_belongs_to_many :spots
+  has_many :label_spots, dependent: :destroy
+  has_many :spots, through: :label_spots
   validates :name, presence: true
 end

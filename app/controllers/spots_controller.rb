@@ -31,7 +31,7 @@ class SpotsController < ApplicationController
   def edit; end
 
   def update
-    if @spot.update(spot_params)
+    if @spot.update(spot_params) && add_label_to_spot
       respond_to do |format|
         format.html { redirect_to spots_path, notice: 'Spot was successfully updated.' }
         format.turbo_stream { flash.now[:notice] = 'Spot was successfully updated.' }
@@ -68,7 +68,8 @@ class SpotsController < ApplicationController
     return true unless valid_labels?(labels)
 
     labels = labels.reject { |label| label.to_i.zero? }
-    @spot.labels << current_user.labels.find(labels)
+    @spot.label_ids = current_user.labels.find(labels).pluck(:id)
+    @spot.save
   end
 
   def valid_labels?(labels)

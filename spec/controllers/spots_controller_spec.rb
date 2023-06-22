@@ -163,6 +163,7 @@ RSpec.describe SpotsController, type: :controller do
 
   describe 'PATCH #update' do
     let(:new_name) { 'New Spot Name' }
+    let(:label) { create(:label, user_id: user.id) }
 
     context 'when user is signed in' do
       before { sign_in user }
@@ -183,6 +184,14 @@ RSpec.describe SpotsController, type: :controller do
         it 'renders the edit template' do
           patch :update, params: { id: spot.id, spot: { name: invalid_name } }
           expect(response).to render_template(:edit)
+        end
+      end
+
+      context 'with labels present' do
+        it 'adds the label to the spot' do
+          expect(spot.labels).to be_empty
+          patch :update, params: { id: spot.id, spot: { name: new_name, labels: [0, label.id, '0'] } }
+          expect(spot.labels).to be_present
         end
       end
     end
