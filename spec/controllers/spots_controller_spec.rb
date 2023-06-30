@@ -7,32 +7,73 @@ RSpec.describe SpotsController, type: :controller do
   let(:spot) { create(:spot, user_ids: [user.id]) }
 
   describe 'GET #index' do
-    it 'returns a successful response' do
-      sign_in user
-      get :index
-      expect(response).to be_successful
+    before { sign_in user }
+
+    let(:user)  { create(:user) }
+    let(:label) { create(:label) }
+    let(:spot) { create(:spot) }
+    let(:spot_without_label) { create(:spot) }
+
+    before do
+      user.spots << spot
+      spot.labels << label
+      spot.labels.reload
     end
 
-    it 'renders the index template' do
-      sign_in user
-      get :index
-      expect(response).to render_template(:index)
+    context 'with valid sort_by parameter' do
+      before do
+        get :index, params: { sort_by: label.id }
+      end
+
+      it 'assigns @spots with filtered spots' do
+        expect(assigns(:spots)).to eq([spot])
+      end
+
+      it 'does not assign @spots with spots that dont have label' do
+        expect(assigns(:spots)).not_to include(spot_without_label)
+      end
+
+      it 'renders the turbo stream replace template' do
+        expect(response).to have_http_status(:success)
+        expect(response.body).to include('turbo-stream')
+        expect(response.body).to include('spots')
+        expect(response.body).to include(
+          '<turbo-stream action="replace" target="spots"><template></template></turbo-stream>'
+        )
+      end
     end
 
-    it 'assigns all spots to @spots' do
-      sign_in user
-      get :index
-      expect(assigns(:spots)).to eq([spot])
+    context 'with sort_by parameter as "0"' do
+      before do
+        get :index, params: { sort_by: '0' }
+      end
+
+      it 'assigns @spots with all spots' do
+        expect(assigns(:spots)).to match_array(user.spots.includes(:labels).ordered)
+      end
+
+      it 'renders the turbo stream replace template' do
+        expect(response).to have_http_status(:success)
+        expect(response.body).to include('turbo-stream')
+        expect(response.body).to include('spots')
+        expect(response.body).to include(
+          '<turbo-stream action="replace" target="spots"><template></template></turbo-stream>'
+        )
+      end
     end
 
-    it 'assigns @users with current_sign_in_at and orders them by current_sign_in_at in descending order' do
-      sign_in create(:user)
-      user1 = create(:user, current_sign_in_at: Time.now)
-      user2 = create(:user, current_sign_in_at: Time.now - 1.hour)
+    context 'without sort_by parameter' do
+      before do
+        get :index
+      end
 
-      get :index
+      it 'assigns @spots with all spots' do
+        expect(assigns(:spots)).to match_array(user.spots.includes(:labels).ordered)
+      end
 
-      expect(assigns(:signed_in_users)).to eq([user1, user2])
+      it 'renders the index template' do
+        expect(response).to render_template(:index)
+      end
     end
   end
 
