@@ -3,6 +3,7 @@
 class SpotsController < ApplicationController
   before_action :set_spot, only: %i[show edit update destroy]
 
+  # rubocop:disable Metrics/AbcSize
   def index
     if params[:sort_by] && params[:sort_by] != '0'
       @spots = current_user.spots.joins(:labels).where(labels: { id: params[:sort_by] }).ordered
@@ -14,6 +15,7 @@ class SpotsController < ApplicationController
       @spots = current_user.spots.includes([:labels]).ordered
     end
   end
+  # rubocop:enable Metrics/AbcSize
 
   def show; end
 
