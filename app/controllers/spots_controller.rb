@@ -4,12 +4,12 @@ class SpotsController < ApplicationController
   before_action :set_spot, only: %i[show edit update destroy]
 
   def index
-    if params[:sort_by] && params[:sort_by] != "0"
+    if params[:sort_by] && params[:sort_by] != '0'
       @spots = current_user.spots.joins(:labels).where(labels: { id: params[:sort_by] }).ordered
-      render turbo_stream: turbo_stream.replace("spots", partial: "spots/spots_partial", locals: { spots: @spots })
-    elsif params[:sort_by] == "0"
+      render turbo_stream: turbo_stream.replace('spots', partial: 'spots/spots_partial', locals: { spots: @spots })
+    elsif params[:sort_by] && params[:sort_by] == '0'
       @spots = current_user.spots.includes([:labels]).ordered
-      render turbo_stream: turbo_stream.replace("spots", partial: "spots/spots_partial", locals: { spots: @spots })
+      render turbo_stream: turbo_stream.replace('spots', partial: 'spots/spots_partial', locals: { spots: @spots })
     else
       @spots = current_user.spots.includes([:labels]).ordered
     end

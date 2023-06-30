@@ -1,18 +1,23 @@
 <div class="row">
   <div class="col-6">
-     <%= link_to new_spot_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_spot" } do %>
-       <%= content_tag(:i, "", class: "fas fa-plus-circle ml-2") %> New Spot
-     <% end %>
-     <%= link_to new_users_label_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_user_label" } do %>
-       <%= content_tag(:i, "", class: "fas fa-tag ml-2") %> Labels
-     <% end %>
-
-     <%= turbo_frame_tag 'sort-form' do %>
-       <%= form_with url: spots_path, method: :get do |form| %>
-         <%= form.select :sort_by, options_for_select([["All", 0]] + current_user.labels.pluck(:name, :id), params[:sort_by]), {}, class: 'form-select' %>
-         <%= form.submit 'Sort', class: 'btn btn-primary' %>
-       <% end %>
-     <% end %>
+    <%= link_to new_spot_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_spot" } do %>
+      <%= content_tag(:i, "", class: "fas fa-plus-circle ml-2") %> New Spot
+    <% end %>
+    <%= link_to new_users_label_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_user_label" } do %>
+      <%= content_tag(:i, "", class: "fas fa-tag ml-2") %> Labels
+    <% end %>
+    <%= turbo_frame_tag 'sort-form' do %>
+      <%= form_with url: spots_path, method: :get do |form| %>
+        <div class="row">
+          <div class="col-3">
+            <%= form.select :sort_by, options_for_select([["All My Spots", 0]] + current_user.labels.pluck(:name, :id), params[:sort_by]), {}, class: 'form-select mt-3' %>
+          </div>
+          <div class="col-3">
+            <%= form.submit 'Sort', class: 'btn btn-outline-dark mt-3' %>
+          </div>
+        </div>
+      <% end %>
+    <% end %>
   </div>
   <div class="col-6">
   </div>
