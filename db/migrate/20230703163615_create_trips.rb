@@ -8,12 +8,12 @@ class CreateTrips < ActiveRecord::Migration[6.0]
       t.timestamps
     end
 
-    create_table :trips_users, id: false do |t|
+    create_table :trip_users, id: false do |t|
       t.belongs_to :trip
       t.belongs_to :user
     end
 
-    create_table :spots_trips, id: false do |t|
+    create_table :spot_trips, id: false do |t|
       t.belongs_to :spot
       t.belongs_to :trip
     end

@@ -35,6 +35,13 @@ ActiveRecord::Schema[7.0].define(version: 2023_07_03_163615) do
     t.index ["user_id"], name: "index_labels_on_user_id"
   end
 
+  create_table "spot_trips", id: false, force: :cascade do |t|
+    t.bigint "spot_id"
+    t.bigint "trip_id"
+    t.index ["spot_id"], name: "index_spot_trips_on_spot_id"
+    t.index ["trip_id"], name: "index_spot_trips_on_trip_id"
+  end
+
   create_table "spots", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -72,13 +79,6 @@ ActiveRecord::Schema[7.0].define(version: 2023_07_03_163615) do
     t.index ["long"], name: "index_spots_on_long"
   end
 
-  create_table "spots_trips", id: false, force: :cascade do |t|
-    t.bigint "spot_id"
-    t.bigint "trip_id"
-    t.index ["spot_id"], name: "index_spots_trips_on_spot_id"
-    t.index ["trip_id"], name: "index_spots_trips_on_trip_id"
-  end
-
   create_table "trip_emails", force: :cascade do |t|
     t.string "email", null: false
     t.datetime "created_at", null: false
@@ -87,19 +87,19 @@ ActiveRecord::Schema[7.0].define(version: 2023_07_03_163615) do
     t.index ["trip_id"], name: "index_trip_emails_on_trip_id"
   end
 
+  create_table "trip_users", id: false, force: :cascade do |t|
+    t.bigint "trip_id"
+    t.bigint "user_id"
+    t.index ["trip_id"], name: "index_trip_users_on_trip_id"
+    t.index ["user_id"], name: "index_trip_users_on_user_id"
+  end
+
   create_table "trips", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "start_date", precision: nil, null: false
     t.datetime "end_date", precision: nil, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-  end
-
-  create_table "trips_users", id: false, force: :cascade do |t|
-    t.bigint "trip_id"
-    t.bigint "user_id"
-    t.index ["trip_id"], name: "index_trips_users_on_trip_id"
-    t.index ["user_id"], name: "index_trips_users_on_user_id"
   end
 
   create_table "user_spots", force: :cascade do |t|
