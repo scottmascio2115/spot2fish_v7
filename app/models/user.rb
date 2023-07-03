@@ -4,6 +4,9 @@ class User < ApplicationRecord
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
   has_many :labels
+  has_many :user_trips
+  has_many :trips, through: :user_trips
+
   validates_uniqueness_of :email
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
 
