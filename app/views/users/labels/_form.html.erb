@@ -18,7 +18,7 @@
 </div>
 
 <% if current_user.labels.present? %>
-  <% current_user.labels.each do |label| %>
+  <% current_user.labels.order(created_at: :desc).reload.each do |label| %>
     <%= turbo_frame_tag dom_id(label) do %>
       <div class="card mb-2 mt-3">
         <div class="card-body">

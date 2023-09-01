@@ -2,7 +2,7 @@
 
 require 'application_system_test_case'
 
-class SpotsTest < ApplicationSystemTestCase
+class UsersLabelsTest < ApplicationSystemTestCase
   setup do
     @user1 = users(:fisherman)
     @user2 = users(:admin)
