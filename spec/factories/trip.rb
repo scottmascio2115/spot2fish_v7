@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Assuming you have the Faker and Factory Bot gems installed
 
 FactoryBot.define do

@@ -22,7 +22,6 @@ FactoryBot.create_list(:trip_email, 5, trip_id: t.id)
 t.spots << FactoryBot.create_list(:spot, 5)
 t.users << FactoryBot.create_list(:user, 5)
 
-
 # Create 25 spots for each user
 User.all.each do |user|
   25.times do
