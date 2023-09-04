@@ -34,19 +34,16 @@ class SpotsTest < ApplicationSystemTestCase
     click_link 'My Fishing Fix'
     assert_selector 'a', text: 'My Fishing Fix'
     click_link 'Back to Spots'
+    sleep 1
     assert_equal spots_url, current_url
-  end
-
-  test 'User name is shown in nav when logged in on the spots page' do
-    visit spots_path
-    assert_selector 'nav a', text: @user1.name
   end
 
   test 'can only see your spots' do
     visit spots_path
-    assert_text @spot.name
-    assert_text @user1.name
-    assert_no_text @spot2.name
+    assert_selector 'a', text: @spot.name.titleize
+    assert_text "#{@user1.name.titleize}'s Fishing Spot"
+    assert_no_text @spot2.name.titleize
+    assert_no_text "#{@user2.name.titleize}'s Fishing Spot"
   end
 
   test 'Updating a spot' do
@@ -57,7 +54,13 @@ class SpotsTest < ApplicationSystemTestCase
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
     assert_text 'My updated fishing spot'
+    sleep 1
     assert_equal spots_url, current_url
+  end
+
+  test 'User name is shown in nav when logged in on the spots page' do
+    visit spots_path
+    assert_selector 'nav a', text: @user1.name
   end
 
   test 'Destroying a spot' do
