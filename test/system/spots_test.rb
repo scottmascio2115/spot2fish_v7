@@ -48,12 +48,13 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Updating a spot' do
     visit spots_path
-    click_on 'Edit', match: :first
+    click_on 'edit-spot'
+    sleep 1
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My updated fishing spot'
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
-    assert_text 'My updated fishing spot'
+    assert_text 'My Updated Fishing Spot'
     sleep 1
     assert_equal spots_url, current_url
   end
