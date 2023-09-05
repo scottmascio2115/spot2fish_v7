@@ -48,7 +48,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Updating a spot' do
     visit spots_path
-    click_on 'edit-spot'
+    click_on "edit_spot_#{@spot.id}"
     sleep 1
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My updated fishing spot'
@@ -59,19 +59,20 @@ class SpotsTest < ApplicationSystemTestCase
     assert_equal spots_url, current_url
   end
 
-  test 'User name is shown in nav when logged in on the spots page' do
-    visit spots_path
-    assert_selector 'nav a', text: @user1.name
-  end
-
   test 'Destroying a spot' do
     visit spots_path
-    assert_text @spot.name
+    assert_text @spot.name.titleize
+    click_on "edit_spot_#{@spot.id}"
 
-    click_on 'Delete', match: :first
+    click_on "Delete #{@spot.name.titleize} Fishing Spot", match: :first
     assert_text 'Spot was successfully destroyed.'
     assert_equal spots_url, current_url
     assert_no_text @spot.name
+  end
+
+  test 'User name is shown in nav when logged in on the spots page' do
+    visit spots_path
+    assert_selector 'nav a', text: @user1.name
   end
 
   test 'When there are no spots' do
