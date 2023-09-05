@@ -88,8 +88,12 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'When there are no spots' do
     visit spots_path
-    assert_text @spot.name
-    click_on 'Delete', match: :first
+    assert_text @spot.name.titleize
+    click_on "edit_spot_#{@spot.id}"
+
+    click_on "Delete #{@spot.name.titleize} Fishing Spot", match: :first
+    assert_text 'Spot was successfully destroyed.'
+    assert_equal spots_url, current_url
     assert_no_text @spot.name
     assert_text "You don't have any spots yet!"
   end
