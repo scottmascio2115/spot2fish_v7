@@ -70,6 +70,17 @@ class SpotsTest < ApplicationSystemTestCase
     assert_no_text @spot.name
   end
 
+  test 'Cancelling a new spot' do
+    visit spots_path
+    click_on 'New Spot'
+    fill_in 'Name', with: 'My fishing spot'
+    assert_no_text 'New Spot Form'
+    click_on 'Cancel'
+    assert_equal spots_url, current_url
+    assert_no_text 'My fishing spot'
+    assert_no_text 'Create spot'
+  end
+
   test 'User name is shown in nav when logged in on the spots page' do
     visit spots_path
     assert_selector 'nav a', text: @user1.name
@@ -87,16 +98,5 @@ class SpotsTest < ApplicationSystemTestCase
     @user1.spots.destroy_all
     visit spots_url
     assert_text "You don't have any spots yet!"
-  end
-
-  test 'Cancelling a new spot' do
-    visit spots_path
-    click_on 'New Spot'
-    fill_in 'Name', with: 'My fishing spot'
-    assert_no_text 'New Spot Form'
-    click_on 'Cancel'
-    assert_equal spots_url, current_url
-    assert_no_text 'My fishing spot'
-    assert_no_text 'Create spot'
   end
 end
