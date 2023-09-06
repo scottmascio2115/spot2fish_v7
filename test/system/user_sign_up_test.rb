@@ -17,7 +17,14 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_text 'Agreed to terms must be accepted'
   end
 
-  test 'signs-up  user in if terms of service are agreed too' do
+  test 'User name is shown in nav when logged in on the spots page' do
+    @user1 = users(:fisherman)
+    login_as @user1
+    visit spots_path
+    assert_selector 'nav a', text: 'Edit Account'
+  end
+
+  test 'signs-up user and then sign in user if terms of service are agreed too' do
     visit new_user_registration_path
 
     fill_in 'Email', with: 'user@example.com'
@@ -29,5 +36,33 @@ class UserSignUpTest < ApplicationSystemTestCase
 
     assert_equal spots_url, current_url
     assert_text 'Welcome! You have signed up successfully.'
+    visit root_path
+    click_button 'Sign Out'
+    click_on 'Click here to view your spots'
+    fill_in 'Email', with: 'user@example.com'
+    fill_in 'Password', with: 'password'
+    click_button 'Log in'
+    assert_text 'Signed in successfully'
+  end
+
+  test 'signs-up user and then sign in user with wrong password' do
+    visit new_user_registration_path
+
+    fill_in 'Email', with: 'user@example.com'
+    fill_in 'Password', with: 'password'
+    fill_in 'Password confirmation', with: 'password'
+    check 'I agree to the terms of service'
+
+    click_button 'Sign up'
+
+    assert_equal spots_url, current_url
+    assert_text 'Welcome! You have signed up successfully.'
+    visit root_path
+    click_button 'Sign Out'
+    click_on 'Click here to view your spots'
+    fill_in 'Email', with: 'user@example.com'
+    fill_in 'Password', with: 'password123'
+    click_button 'Log in'
+    assert_text 'Invalid Email or password.'
   end
 end

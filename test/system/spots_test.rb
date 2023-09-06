@@ -81,11 +81,6 @@ class SpotsTest < ApplicationSystemTestCase
     assert_no_text 'Create spot'
   end
 
-  test 'User name is shown in nav when logged in on the spots page' do
-    visit spots_path
-    assert_selector 'nav a', text: @user1.name
-  end
-
   test 'When there are no spots' do
     visit spots_path
     assert_text @spot.name.titleize
