@@ -1,4 +1,3 @@
-
 # frozen_string_literal: true
 
 require 'application_system_test_case'
@@ -50,7 +49,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_no_text 'New Label Form'
     click_on 'Save'
     assert_text 'Label was successfully created.'
-    click_on "Add Labels", match: :first
+    click_on 'Add Labels', match: :first
     check("spot_labels_#{Label.find_by(name: 'Freshwater').id}")
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
