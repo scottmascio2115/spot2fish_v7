@@ -21,7 +21,7 @@
               <span class="badge bg-dark"><%= l.name %></span>
             <% end %>
           <% else %>
-            <%= link_to edit_spot_path(spot), class: "badge bg-light text-dark" do %>
+            <%= link_to edit_spot_path(spot), class: "badge bg-light text-dark", id: "add_labels_#{spot.id}" do %>
               <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Add Labels
             <% end %>
           <% end %>

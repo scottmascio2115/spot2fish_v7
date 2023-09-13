@@ -1,0 +1,62 @@
+
+# frozen_string_literal: true
+
+require 'application_system_test_case'
+
+class UserSignUpTest < ApplicationSystemTestCase
+  test "do it all y'all" do
+    visit new_user_registration_path
+
+    fill_in 'Email', with: 'user@example.com'
+    fill_in 'Password', with: 'password'
+    fill_in 'Password confirmation', with: 'password'
+    check 'I agree to the terms of service'
+
+    click_button 'Sign up'
+
+    assert_equal spots_url, current_url
+    assert_text 'Welcome! You have signed up successfully.'
+    visit root_path
+    click_button 'Sign Out'
+    click_on 'Click here to view your spots'
+    fill_in 'Email', with: 'user@example.com'
+    fill_in 'Password', with: 'password'
+    click_button 'Log in'
+    assert_text 'Signed in successfully'
+    click_on 'New Spot'
+    assert_equal spots_url, current_url
+    fill_in 'Name', with: 'My fishing fix'
+    fill_in 'Details', with: 'Fishing Fix Details'
+    lat_input_field = find('#spot_lat')
+    assert_equal '26.709552148360842', lat_input_field.value
+    long_input_field = find('#spot_long')
+    assert_equal '-82.26318349312675', long_input_field.value
+    assert_no_text 'New Spot Form'
+    click_on 'Save'
+    assert_text 'Spot was successfully created.'
+    assert_selector 'a', text: 'My Fishing Fix'
+    assert_text 'Fishing Fix Details'
+    assert_text '26.709552148360842'
+    assert_text '-82.26318349312675'
+    click_link 'My Fishing Fix'
+    assert_selector 'a', text: 'My Fishing Fix'
+    click_link 'Back to Spots'
+    sleep 1
+    assert_equal spots_url, current_url
+    click_on 'Labels'
+    assert_equal spots_url, current_url
+    fill_in 'Name', with: 'Freshwater'
+    fill_in 'Details', with: 'Fishing Label Details'
+    assert_no_text 'New Label Form'
+    click_on 'Save'
+    assert_text 'Label was successfully created.'
+    click_on "Add Labels", match: :first
+    check("spot_labels_#{Label.find_by(name: 'Freshwater').id}")
+    click_on 'Save'
+    assert_text 'Spot was successfully updated.'
+    assert_text 'Label was successfully created.'
+    sleep 1
+    assert_equal spots_url, current_url
+    assert_text 'Freshwater'
+  end
+end
