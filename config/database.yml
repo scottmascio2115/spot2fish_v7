@@ -81,6 +81,7 @@ test:
 #
 production:
   <<: *default
-  database: spot2fish_clone_production
-  username: spot2fish_clone
-  password: <%= ENV["SPOT2FISH_CLONE_DATABASE_PASSWORD"] %>
+  url: <%= ENV['DATABASE_URL'] %>
+  # database: spot2fish_clone_production
+  # username: spot2fish_clone
+  # password: <%= ENV["SPOT2FISH_CLONE_DATABASE_PASSWORD"] %>
