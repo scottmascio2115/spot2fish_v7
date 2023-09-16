@@ -12,7 +12,7 @@ Rails.application.routes.draw do
 
   root to: 'home#index'
   get '/users', to: redirect('/users/sign_up')
-  get '/terms-and-conditions', to: "home#terms_and_conditions"
-  get '/terms-and-conditions', to: "home#terms_and_conditions"
-  get '/privacy-policy', to: "home#privacy_policy"
+  get '/terms-and-conditions', to: 'home#terms_and_conditions'
+  get '/terms-and-conditions', to: 'home#terms_and_conditions'
+  get '/privacy-policy', to: 'home#privacy_policy'
 end
