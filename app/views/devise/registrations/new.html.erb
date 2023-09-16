@@ -18,7 +18,7 @@
     <div class="form-group">
       <%= f.check_box :agreed_to_terms, class: "form-check-input" %>
       <%= f.label :agreed_to_terms, class: "form-check-label" do %>
-        I agree to the terms of service
+        <%= "I Agree to #{link_to("Terms and Conditions ", terms_and_conditions_path)} and #{link_to 'Privacy Policy', privacy_policy_path}".html_safe %>
       <% end %>
     </div>
 
