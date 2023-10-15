@@ -228,7 +228,7 @@ GEM
     pry-rails (0.3.9)
       pry (>= 0.10.4)
     public_suffix (5.0.1)
-    puma (6.0.0)
+    puma (6.3.1)
       nio4r (~> 2.0)
     racc (1.7.1)
     rack (3.0.8)
@@ -405,7 +405,7 @@ DEPENDENCIES
   moonphases (~> 1.0, >= 1.0.3)
   pg (~> 1.1)
   pry-rails
-  puma (= 6.0)
+  puma (= 6.3.1)
   rails
   rails-controller-testing
   rails-routes
