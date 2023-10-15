@@ -30,7 +30,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     fill_in 'Email', with: 'user@example.com'
     fill_in 'Password', with: 'password'
     fill_in 'Password confirmation', with: 'password'
-    check 'I agree to the terms of service'
+    check 'I Agree to Terms and Conditions and Privacy Policy'
 
     click_button 'Sign up'
 
@@ -57,7 +57,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     fill_in 'Email', with: 'user@example.com'
     fill_in 'Password', with: 'password'
     fill_in 'Password confirmation', with: 'password'
-    check 'I agree to the terms of service'
+    check 'I Agree to Terms and Conditions and Privacy Policy'
 
     click_button 'Sign up'
 
@@ -66,6 +66,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     visit root_path
     click_button 'Sign Out'
     click_on 'Click here to view your spots'
+    sleep 1
     fill_in 'Email', with: 'user@example.com'
     fill_in 'Password', with: 'password123'
     click_button 'Log in'
