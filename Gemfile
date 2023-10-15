@@ -61,10 +61,10 @@ gem 'faker'
 group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem 'capybara'
-  gem 'selenium-webdriver'
-  gem 'webdrivers', '~> 5.0', require: false
   gem 'database_cleaner-active_record'
+  gem 'selenium-webdriver'
   gem 'simplecov', require: false
+  gem 'webdrivers', '~> 5.0', require: false
 end
 
 gem 'brakeman', group: %i[development]
