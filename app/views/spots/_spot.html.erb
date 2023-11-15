@@ -3,9 +3,8 @@
     <div class="card-header"><%= capitalize_name(current_user.name) %>'s Fishing  Spot </div>
     <div class="card-body">
       <div class="row">
-        <div class="col-8">
+        <div class="col-4">
           <h5 class="card-title"><%= link_to capitalize_name(spot.name), spot_path(spot), data: { turbo_frame: "_top" } %></h5>
-          <p class="card-text"><%= spot.text %></p>
           <p class="card-text">Lat: <%= spot.lat %></p>
           <p class="card-text">Lng: <%= spot.long %></p>
           <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-dark mt-2", target: "_blank" do %>
@@ -16,13 +15,22 @@
           <% end %>
         </div>
         <div class="col-4">
+          <% if spot.text.present? %>
+            <p class="card-text"><%= spot.text %></p>
+          <% else %>
+            <%= link_to edit_spot_path(spot), class: "badge bg-light text-dark", id: "add_description_#{spot.id}" do %>
+              <%= content_tag(:i, "", class: "fas fa-plus") %> Add Description
+            <% end %>
+          <% end %>
+        </div>
+        <div class="col-4">
           <% if spot.labels.present? %>
             <% spot.labels.each do |l| %>
               <span class="badge bg-dark"><%= l.name %></span>
             <% end %>
           <% else %>
             <%= link_to edit_spot_path(spot), class: "badge bg-light text-dark", id: "add_labels_#{spot.id}" do %>
-              <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Add Labels
+              <%= content_tag(:i, "", class: "fas fa-plus") %> Add Labels
             <% end %>
           <% end %>
         </div>
