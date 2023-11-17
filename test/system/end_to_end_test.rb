@@ -25,7 +25,6 @@ class UserSignUpTest < ApplicationSystemTestCase
     click_on 'New Spot'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My fishing fix'
-    fill_in 'Details', with: 'Fishing Fix Details'
     lat_input_field = find('#spot_lat')
     assert_equal '26.709552148360842', lat_input_field.value
     long_input_field = find('#spot_long')
@@ -34,9 +33,13 @@ class UserSignUpTest < ApplicationSystemTestCase
     click_on 'Save'
     assert_text 'Spot was successfully created.'
     assert_selector 'a', text: 'My Fishing Fix'
-    assert_text 'Fishing Fix Details'
     assert_text '26.709552148360842'
     assert_text '-82.26318349312675'
+    click_on 'Add Description'
+    fill_in 'Details', with: 'Fishing Fix Details'
+    click_on 'Save'
+    assert_text 'Spot was successfully updated.'
+    assert_text 'Fishing Fix Details'
     click_link 'My Fishing Fix'
     assert_selector 'a', text: 'My Fishing Fix'
     click_link 'Back to Spots'
