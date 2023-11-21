@@ -1,0 +1,9 @@
+<%= link_to sanitize("&larr; Back to spots"), spots_path %>
+
+<div class="header">
+  <h1>New Trips Form</h1>
+</div>
+
+<%= turbo_frame_tag "new_trip" do %>
+  <%= render "form", trip: @trip %>
+<% end %>

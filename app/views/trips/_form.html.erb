@@ -1,0 +1,10 @@
+<div class="card mb-2 mt-3">
+  <div class="card-header"><i class="fas fa-globe"></i> Create Trip </div>
+  <div class="card-body">
+    <%= simple_form_for @trip do |f| %>
+      <%= f.input :name, wrapper: false, label: 'Name', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
+      <%= f.submit "Create", class: "btn btn-outline-dark mb-2 mt-2" %>
+      <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mt-2" %>
+    <% end %>
+  </div>
+</div>
