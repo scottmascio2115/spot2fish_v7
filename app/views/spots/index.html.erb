@@ -20,7 +20,7 @@
     <% end %>
   </div>
   <div class="col-6">
-    <%= link_to new_trip_path, class: "btn btn-outline-dark btn-lg mt-3 float-end", data: { turbo_frame: "new_trip" } do %>
+    <%= link_to new_trip_path, target: '_top', class: "btn btn-outline-dark btn-lg mt-3 float-end" do %>
       <%= content_tag(:i, "", class: "fas fa-globe ml-2") %> New Trip
     <% end %>
   </div>
@@ -38,10 +38,6 @@
     <% end %>
 
     <%= turbo_frame_tag "new_user_label" do %>
-      <div></div>
-    <% end %>
-
-    <%= turbo_frame_tag "new_trip" do %>
       <div></div>
     <% end %>
 
