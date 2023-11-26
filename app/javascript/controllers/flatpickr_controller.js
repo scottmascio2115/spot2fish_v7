@@ -9,11 +9,13 @@ export default class extends Controller {
       enableTime: true,
       minDate: "today",
       altInput: true,
+      minDate: "today",
       dateFormat: "Y-m-d H:i"});
     flatpickr(".end_date", {
       enableTime: true,
       minDate: "today",
       altInput: true,
+      minDate: "today",
       dateFormat: "Y-m-d H:i"});
   }
 }

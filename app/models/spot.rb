@@ -14,4 +14,6 @@ class Spot < ApplicationRecord
   validates :long, presence: true
 
   scope :ordered, -> { order(id: :desc) }
+
+  attr_accessor :ids
 end

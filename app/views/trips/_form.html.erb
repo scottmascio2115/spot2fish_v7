@@ -1,13 +1,15 @@
 <div class="card mb-2 mt-3">
   <div class="card-header"><i class="fas fa-globe"></i> Create Trip </div>
   <div class="card-body">
-    <%= simple_form_for @trip, data: { controller: 'nested-form', nested_form_wrapper_selector_value: '.nested-form-wrapper'} do |f| %>
-      <%# <%= f.input :name, wrapper: false, label: 'Name', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
-      <%# <label class="string optional" for="start_date">Start Date</label>
-      <%# <%= f.text_field :start_date, class: 'start_date', placeholder: 'Select Date..' %>
-      <%# <label class="string optional" for="end_date">End Date</label>
-      <%# <%= f.text_field :end_date, class: 'end_date', placeholder: 'Select Date..' %>
+    <h6 class="card-subtitle mb-2 text-muted">Trip Information</h6>
+    <%= simple_form_for @trip, data: { controller: 'flatpickr nested-form', nested_form_wrapper_selector_value: '.nested-form-wrapper'} do |f| %>
+      <%= f.input :name, wrapper: false, label: 'Name', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
+      <label class="string optional" for="start_date">Start Date</label>
+      <%= f.text_field :start_date, class: 'start_date mr-3 mb-3', placeholder: 'Select Date..' %>
+      <label class="string optional" for="end_date">End Date</label>
+      <%= f.text_field :end_date, class: 'end_date mr-3 mb-3', placeholder: 'Select Date..' %>
 
+      <h6 class="card-subtitle text-muted mr-3 mt-5">Add Fishing Spots</h6>
       <template data-nested-form-target="template">
         <%= f.fields_for :spots, Spot.new, child_index: 'NEW_RECORD' do |spot_fields| %>
           <%= render "spot_form", f: spot_fields %>
@@ -22,10 +24,11 @@
       <!-- Inserted elements will be injected before that target. -->
       <div data-nested-form-target="target"></div>
 
-      <button type="button" data-action="nested-form#add">Add Spot</button>
+      <button type="button" data-action="nested-form#add" class= "btn btn-outline-dark btn-sm mb-2 mt-2 float-end">Add Another Spot</button>
 
-      <%= f.submit "Create", class: "btn btn-outline-dark mb-2 mt-2" %>
-      <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mt-2" %>
+      </br>
+      <%= f.submit "Create Trip", class: "btn btn-outline-dark mb-2 mt-2" %>
+      <%= link_to "Cancel", spots_path, target: '_top', class: "btn btn-light mb-2 mt-2" %>
     <% end %>
   </div>
 </div>
