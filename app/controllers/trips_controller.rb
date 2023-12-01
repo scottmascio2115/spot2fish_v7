@@ -8,12 +8,6 @@ class TripsController < ApplicationController
 
   def create
     @trip = Trip.new(trip_params)
-
-    if @trip.save && add_spots_to_trip(@trip.reload)
-
-    else
-      # Handle unsuccessful creation
-    end
   end
 
   private
@@ -33,7 +27,7 @@ class TripsController < ApplicationController
   end
 
   def spot_ids
-    spot_attributes&.values.map { |param| param.dig(:id) }
+    spot_attributes&.values&.map { |param| param[:id] }
   end
 
   def participant_emails
