@@ -19,11 +19,13 @@ class TripsController < ApplicationController
   private
 
   def trip_params
-    params.require(:trip).permit(
-      :name,
-      :start_date,
-      :end_date,
-    )
+    params.require(:trip).permit(:name, :start_date, :end_date)
+  end
+
+  def add_spots_to_trip(trip)
+    return true unless spot_attributes.present? && spot_ids.reject(&:empty?).present?
+
+    trip.spots.concat(Spot.where(id: spot_ids))
   end
 
   def spot_attributes
@@ -32,13 +34,6 @@ class TripsController < ApplicationController
 
   def spot_ids
     spot_attributes&.values.map { |param| param.dig(:id) }
-  end
-
-  def add_spots_to_trip(trip)
-    return true unless spot_attributes.present?
-    return true unless spot_ids.reject(&:empty?).present?
-
-    trip.spots.concat(Spot.where(id: spot_ids))
   end
 
   def participant_emails
