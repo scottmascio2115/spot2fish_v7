@@ -8,5 +8,9 @@ class Trip < ApplicationRecord
   has_many :trip_emails
 
   accepts_nested_attributes_for :spots, reject_if: :all_blank, allow_destroy: true
-  accepts_nested_attributes_for :spot_trips, reject_if: :all_blank, allow_destroy: true
+  attr_accessor :emails
+
+  validates :name, presence: true
+  validates :start_date, presence: true
+  validates :end_date, presence: true
 end
