@@ -7,10 +7,23 @@ class TripsController < ApplicationController
   end
 
   def create
-    @trip = Trip.new(trip_params)
+    @trip = build_trip
+
+    if @trip.save && add_spots_to_trip(@trip.reload)
+      respond_to do |format|
+        format.html { redirect_to trips_path }
+        format.turbo_stream { flash.now[:notice] = 'Trip was successfully added to spot.' }
+      end
+    else
+      render :new, status: :unprocessable_entity
+    end
   end
 
   private
+
+  def build_trip
+    current_user.trips.build(trip_params.merge(user_ids: [current_user.id]))
+  end
 
   def trip_params
     params.require(:trip).permit(:name, :start_date, :end_date)
@@ -19,7 +32,7 @@ class TripsController < ApplicationController
   def add_spots_to_trip(trip)
     return true unless spot_attributes.present? && spot_ids.reject(&:empty?).present?
 
-    trip.spots.concat(Spot.where(id: spot_ids))
+    trip.spots.concat(current_user.spots.where(id: spot_ids))
   end
 
   def spot_attributes
