@@ -60,5 +60,10 @@ class UserSignUpTest < ApplicationSystemTestCase
     sleep 1
     assert_equal spots_url, current_url
     assert_text 'Freshwater'
+    click_on 'My Trips'
+    assert_text 'New Trip'
+    click_link 'My Spots'
+    sleep 1
+    assert_equal spots_url, current_url
   end
 end

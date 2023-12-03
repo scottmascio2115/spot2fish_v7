@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-# spec/controllers/trips_controller_spec.rb
-
 require 'rails_helper'
 
 RSpec.describe TripsController, type: :controller do
@@ -108,7 +106,16 @@ RSpec.describe TripsController, type: :controller do
       it 'creates a new trip' do
         expect do
           post :create, params: { trip: valid_trip_params }
-        end.to change(Trip, :count).by(1)
+        end.to change(user.trips, :count).by(1)
+      end
+
+      it 'does not add spots to trip' do
+        expect do
+          post :create, params: { trip: valid_trip_params }
+        end.to change(user.trips, :count).by(1)
+
+        created_trip = user.trips.last
+        expect(created_trip.spots).to be_empty
       end
     end
   end
