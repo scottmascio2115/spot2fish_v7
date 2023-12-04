@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 class TripsController < ApplicationController
-
   def index
     @trips = current_user.trips
   end
