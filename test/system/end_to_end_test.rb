@@ -62,6 +62,13 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_text 'Freshwater'
     click_on 'My Trips'
     assert_text 'New Trip'
+    assert_text "You don't have any trips yet!"
+    click_on 'Create Trip'
+    click_on 'Cancel'
+    click_on 'New Trip'
+    click_on 'Cancel'
+    sleep 1
+    assert_equal trips_url, current_url
     click_link 'My Spots'
     sleep 1
     assert_equal spots_url, current_url
