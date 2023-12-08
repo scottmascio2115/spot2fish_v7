@@ -4,6 +4,7 @@ require 'application_system_test_case'
 
 class UserSignUpTest < ApplicationSystemTestCase
   test "do it all y'all" do
+    ## SIGN UP ##
     visit new_user_registration_path
 
     fill_in 'Email', with: 'user@example.com'
@@ -17,11 +18,15 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_text 'Welcome! You have signed up successfully.'
     visit root_path
     click_button 'Sign Out'
+
+    ## LOGIN ##
     click_on 'Click here to view your spots'
     fill_in 'Email', with: 'user@example.com'
     fill_in 'Password', with: 'password'
     click_button 'Log in'
     assert_text 'Signed in successfully'
+
+    ## SPOT CREATION ##
     click_on 'New Spot'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My fishing fix'
@@ -32,19 +37,27 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_no_text 'New Spot Form'
     click_on 'Save'
     assert_text 'Spot was successfully created.'
+
+    ## SPOT INDEX ##
     assert_selector 'a', text: 'My Fishing Fix'
     assert_text '26.709552148360842'
     assert_text '-82.26318349312675'
+
+    ## SPOT EDIT ##
     click_on 'Add Description'
     fill_in 'Details', with: 'Fishing Fix Details'
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
     assert_text 'Fishing Fix Details'
+
+    ## SPOT SHOW ##
     click_link 'My Fishing Fix'
     assert_selector 'a', text: 'My Fishing Fix'
     click_link 'Back to Spots'
     sleep 1
     assert_equal spots_url, current_url
+
+    ## LABEL CREATE ##
     click_on 'Labels'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'Freshwater'
@@ -52,6 +65,8 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_no_text 'New Label Form'
     click_on 'Save'
     assert_text 'Label was successfully created.'
+
+    ## ADD LABEL TO SPOT ##
     click_on 'Add Labels', match: :first
     check("spot_labels_#{Label.find_by(name: 'Freshwater').id}")
     click_on 'Save'
@@ -60,6 +75,8 @@ class UserSignUpTest < ApplicationSystemTestCase
     sleep 1
     assert_equal spots_url, current_url
     assert_text 'Freshwater'
+
+    ## Trip INDEX ##
     click_on 'My Trips'
     assert_text 'New Trip'
     assert_text "You don't have any trips yet!"
