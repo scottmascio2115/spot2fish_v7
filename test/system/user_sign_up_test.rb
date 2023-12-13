@@ -43,7 +43,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     fill_in 'Password', with: 'password'
     click_button 'Log in'
     assert_text 'Signed in successfully'
-    click_on "Edit User Account"
+    click_on 'Edit User Account'
     fill_in 'Password', with: 'password1'
     fill_in 'Password confirmation', with: 'password3'
     fill_in 'Current password', with: 'password3'
