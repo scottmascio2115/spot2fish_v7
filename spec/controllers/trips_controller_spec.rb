@@ -14,6 +14,29 @@ RSpec.describe TripsController, type: :controller do
     end
   end
 
+  describe 'GET #index' do
+    let(:user) { create(:user) }
+    let(:trip1) { create(:trip) }
+    let(:trip2) { create(:trip) }
+
+    before do
+      sign_in user
+      user.trips << [trip1, trip2]
+    end
+
+    it 'assigns the user trips to @trips' do
+      get :index
+
+      expect(assigns(:trips)).to match_array([trip1, trip2])
+    end
+
+    it 'renders the index template' do
+      get :index
+
+      expect(response).to render_template(:index)
+    end
+  end
+
   describe 'POST #create' do
     let(:valid_trip_params) { attributes_for(:trip) }
 
