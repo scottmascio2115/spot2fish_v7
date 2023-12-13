@@ -74,15 +74,15 @@ class SpotsController < ApplicationController
   end
 
   def add_label_to_spot
-    labels = params[:spot][:labels]
-    return true unless valid_labels?(labels)
+    labels = params.dig(:spot, :labels)
+    return true unless labels.present?
 
-    labels = labels.reject { |label| label.to_i.zero? }
-    @spot.label_ids = current_user.labels.find(labels).pluck(:id)
+    if labels.any? { |label| label.to_i.nonzero? }
+      labels = labels.reject { |label| label.to_i.zero? }
+      @spot.label_ids = current_user.labels.find(labels).pluck(:id)
+    else
+      @spot.label_ids = []
+    end
     @spot.save
-  end
-
-  def valid_labels?(labels)
-    labels.present? && labels.any? { |label| label.to_i.nonzero? }
   end
 end

@@ -76,6 +76,15 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_equal spots_url, current_url
     assert_text 'Freshwater'
 
+    ## REMOVE LABEL TO SPOT ##
+    click_on("edit_spot_#{Spot.find_by(name: 'My fishing fix').id}")
+    check("spot_labels_#{Label.find_by(name: 'Freshwater').id}").click
+    click_on 'Save'
+    assert_text 'Spot was successfully updated.'
+    sleep 1
+    assert_equal spots_url, current_url
+    assert_no_text 'Freshwater'
+
     ## Trip INDEX ##
     click_on 'My Trips'
     assert_text 'New Trip'
