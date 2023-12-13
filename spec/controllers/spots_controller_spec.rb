@@ -235,6 +235,16 @@ RSpec.describe SpotsController, type: :controller do
           expect(spot.labels).to be_present
         end
       end
+
+      context 'with labels not present' do
+        it 'removes the label from the spot' do
+          expect(spot.labels).to be_empty
+          patch :update, params: { id: spot.id, spot: { name: new_name, labels: [0, label.id, '0'] } }
+          expect(spot.labels).to be_present
+          patch :update, params: { id: spot.id, spot: { name: new_name, labels: [0, '0'] } }
+          expect(spot.labels.reload).to be_empty
+        end
+      end
     end
 
     context 'when user is not signed in' do

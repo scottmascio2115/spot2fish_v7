@@ -1,0 +1,30 @@
+<%= turbo_frame_tag dom_id(trip) do %>
+  <div class="card mb-2 mt-3">
+    <div class="card-header"><%= capitalize_name(trip.name) %> </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="col-4">
+          <p class="card-text">Start Date: <%= trip.start_date %></p>
+          <p class="card-text">End Date: <%= trip.end_date %></p>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-12">
+          <% if trip.spots.none? %>
+            <div class="empty-state mt-3">
+              <div class="card mb-2">
+                <div class="card-header empty-state__text">
+                  You don't have attached to this trip!
+                </div>
+              </div>
+            </div>
+          <% else %>
+            <%= turbo_frame_tag "spots" do %>
+              <%= render trip.spots %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>

@@ -1,0 +1,29 @@
+<div class="row">
+  <div class="col-6">
+    <%= link_to new_trip_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_trip" } do %>
+      <%= content_tag(:i, "", class: "fas fa-plus-circle ml-2") %> New Trip
+    <% end %>
+  </div>
+  <div class="col-6">
+    <%= link_to spots_path, target: '_top', class: "btn btn-outline-dark btn-lg mt-3 float-end" do %>
+      <%= content_tag(:i, "", class: "fas fa-home ml-2") %> My Spots
+    <% end %>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12">
+    <%= turbo_frame_tag "new_trip" do %>
+
+      <% if @trips.none? %>
+        <%= render "trips/empty_state" %>
+      <% else %>
+        <div></div>
+      <% end %>
+    <% end %>
+
+    <%= turbo_frame_tag "trips" do %>
+      <%= render @trips %>
+    <% end %>
+  </div>
+</div>
