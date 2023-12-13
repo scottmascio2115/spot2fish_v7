@@ -74,15 +74,22 @@ class SpotsController < ApplicationController
   end
 
   def add_label_to_spot
-    labels = params.dig(:spot, :labels)
-    return true unless labels.present?
+    labels = filtered_labels(params.dig(:spot, :labels))
+    assign_spot_label_ids(labels)
+    save_spot
+  end
 
-    if labels.any? { |label| label.to_i.nonzero? }
-      labels = labels.reject { |label| label.to_i.zero? }
-      @spot.label_ids = current_user.labels.find(labels).pluck(:id)
-    else
-      @spot.label_ids = []
-    end
+  def filtered_labels(raw_labels)
+    return [] unless raw_labels.present?
+
+    raw_labels.reject { |label| label.to_i.zero? }
+  end
+
+  def assign_spot_label_ids(filtered_labels)
+    @spot.label_ids = current_user.labels.find(filtered_labels).pluck(:id)
+  end
+
+  def save_spot
     @spot.save
   end
 end
