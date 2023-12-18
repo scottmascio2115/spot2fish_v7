@@ -57,6 +57,17 @@ class UserSignUpTest < ApplicationSystemTestCase
     sleep 1
     assert_equal spots_url, current_url
 
+    ## SPOT EDIT FROM SHOW ##
+    click_link 'My Fishing Fix'
+    click_on 'Edit'
+    fill_in 'Description', with: 'Fishing Fix Edit Details'
+    click_on 'Save'
+    assert_text 'Spot was successfully updated.'
+    assert_text 'Fishing Fix Edit Details'
+    click_link 'Back to Spots'
+    sleep 1
+    assert_equal spots_url, current_url
+
     ## LABEL CREATE ##
     click_on 'Labels'
     assert_equal spots_url, current_url
@@ -77,13 +88,15 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_text 'Freshwater'
 
     ## REMOVE LABEL TO SPOT ##
+    click_link 'My Fishing Fix'
     click_on("edit_spot_#{Spot.find_by(name: 'My fishing fix').id}")
     check("spot_labels_#{Label.find_by(name: 'Freshwater').id}").click
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
+    click_link 'Back to Spots'
     sleep 1
     assert_equal spots_url, current_url
-    assert_no_text 'Freshwater'
+    assert_text 'Add Labels'
 
     ## Trip INDEX ##
     click_on 'My Trips'
