@@ -47,7 +47,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Updating a spot' do
     visit spots_path
-    click_link "#{@spot.name.titleize}"
+    click_link @spot.name.titleize.to_s
     click_on "edit_spot_#{@spot.id}"
     sleep 1
     fill_in 'Name', with: 'My updated fishing spot'
@@ -61,7 +61,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Destroying a spot' do
     visit spots_path
-    click_link "#{@spot.name.titleize}"
+    click_link @spot.name.titleize.to_s
     assert_text @spot.name.titleize
     click_on "edit_spot_#{@spot.id}"
 
@@ -86,7 +86,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'When there are no spots' do
     visit spots_path
-    click_link "#{@spot.name.titleize}"
+    click_link @spot.name.titleize.to_s
     assert_text @spot.name.titleize
     click_on "edit_spot_#{@spot.id}"
 
