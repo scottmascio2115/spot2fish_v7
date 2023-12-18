@@ -1,0 +1,7 @@
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <%= link_to 'Back to Trips', trips_path, class:"breadcrumb-item" %>
+    <li class="breadcrumb-item active" aria-current="page">Current Page</li>
+  </ol>
+</nav>
+<%= render "trip", trip: @trip %>

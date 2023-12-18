@@ -9,9 +9,6 @@
           <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-dark mt-2", target: "_blank" do %>
             <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
           <% end %>
-          <%= link_to edit_spot_path(spot), class: "btn btn-outline-dark mt-2", id: "edit_spot_#{spot.id}" do %>
-            <%= content_tag(:i, "", class: "fas fa-pencil-alt") %> Edit
-          <% end %>
         </div>
         <div class="col-4">
           <% if spot.text.present? %>

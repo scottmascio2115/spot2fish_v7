@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class TripsController < ApplicationController
+  before_action :set_trip, only: %i[show]
+
   def index
     @trips = current_user.trips
   end
@@ -9,6 +11,8 @@ class TripsController < ApplicationController
     @trip = Trip.new
     @trip.spots.build
   end
+
+  def show; end
 
   def create
     @trip = build_trip
@@ -49,5 +53,9 @@ class TripsController < ApplicationController
 
   def participant_emails
     params.dig(:trip, :emails)
+  end
+
+  def set_trip
+    @trip = current_user.trips.find(params[:id])
   end
 end

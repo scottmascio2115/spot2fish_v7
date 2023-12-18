@@ -1,7 +1,7 @@
 <%= turbo_frame_tag dom_id(trip) do %>
   <div class="card mb-2 mt-3">
-    <div class="card-header"><%= capitalize_name(trip.name) %> </div>
     <div class="card-body">
+      <h5 class="card-title"><%= link_to capitalize_name(trip.name), trip_path(trip), data: { turbo_frame: "_top" } %></h5>
       <div class="row">
         <div class="col-4">
           <p class="card-text">Start Date: <%= trip.start_date %></p>

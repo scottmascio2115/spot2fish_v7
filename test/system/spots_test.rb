@@ -47,24 +47,27 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'Updating a spot' do
     visit spots_path
+    click_link "#{@spot.name.titleize}"
     click_on "edit_spot_#{@spot.id}"
     sleep 1
-    assert_equal spots_url, current_url
     fill_in 'Name', with: 'My updated fishing spot'
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
     assert_text 'My Updated Fishing Spot'
+    click_on 'Back to Spots'
     sleep 1
     assert_equal spots_url, current_url
   end
 
   test 'Destroying a spot' do
     visit spots_path
+    click_link "#{@spot.name.titleize}"
     assert_text @spot.name.titleize
     click_on "edit_spot_#{@spot.id}"
 
     click_on "Delete #{@spot.name.titleize} Fishing Spot", match: :first
     assert_text 'Spot was successfully destroyed.'
+    click_on 'Back to Spots'
     assert_equal spots_url, current_url
     assert_no_text @spot.name
   end
@@ -75,6 +78,7 @@ class SpotsTest < ApplicationSystemTestCase
     fill_in 'Name', with: 'My fishing spot'
     assert_no_text 'New Spot Form'
     click_on 'Cancel'
+    click_on 'Back to Spots'
     assert_equal spots_url, current_url
     assert_no_text 'My fishing spot'
     assert_no_text 'Create spot'
@@ -82,6 +86,7 @@ class SpotsTest < ApplicationSystemTestCase
 
   test 'When there are no spots' do
     visit spots_path
+    click_link "#{@spot.name.titleize}"
     assert_text @spot.name.titleize
     click_on "edit_spot_#{@spot.id}"
 
