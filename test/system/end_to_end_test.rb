@@ -45,7 +45,7 @@ class UserSignUpTest < ApplicationSystemTestCase
 
     ## SPOT EDIT ##
     click_on 'Add Description'
-    fill_in 'Details', with: 'Fishing Fix Details'
+    fill_in 'Description', with: 'Fishing Fix Details'
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
     assert_text 'Fishing Fix Details'
@@ -61,7 +61,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     click_on 'Labels'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'Freshwater'
-    fill_in 'Details', with: 'Fishing Label Details'
+    fill_in 'Description', with: 'Fishing Label Details'
     assert_no_text 'New Label Form'
     click_on 'Save'
     assert_text 'Label was successfully created.'

@@ -3,5 +3,5 @@
    - Edit
    - Delete
    - Sort
-[] remove label from spot from edit
+[x] remove label from spot from edit
 [] change details to description or description to details

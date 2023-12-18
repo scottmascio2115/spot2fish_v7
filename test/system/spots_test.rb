@@ -19,7 +19,7 @@ class SpotsTest < ApplicationSystemTestCase
     click_on 'New Spot'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'My fishing fix'
-    fill_in 'Details', with: 'Fishing Fix Details'
+    fill_in 'Description', with: 'Fishing Fix Details'
     lat_input_field = find('#spot_lat')
     assert_equal '26.709552148360842', lat_input_field.value
     long_input_field = find('#spot_long')

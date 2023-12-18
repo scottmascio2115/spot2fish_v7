@@ -17,7 +17,7 @@ class UsersLabelsTest < ApplicationSystemTestCase
     click_on 'Labels'
     assert_equal spots_url, current_url
     fill_in 'Name', with: 'Freshwater'
-    fill_in 'Details', with: 'Fishing Label Details'
+    fill_in 'Description', with: 'Fishing Label Details'
     assert_no_text 'New Label Form'
     click_on 'Save'
     assert_text 'Label was successfully created.'
@@ -32,7 +32,7 @@ class UsersLabelsTest < ApplicationSystemTestCase
     click_on 'Click here to view your spots'
     click_on 'Labels'
     assert_equal spots_url, current_url
-    fill_in 'Details', with: 'Fishing Label Details'
+    fill_in 'Description', with: 'Fishing Label Details'
     assert_no_text 'New Label Form'
     click_on 'Save'
     assert_text 'Name can\'t be blank'
