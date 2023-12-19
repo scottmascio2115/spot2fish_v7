@@ -75,13 +75,13 @@ class SpotsTest < ApplicationSystemTestCase
   test 'Cancelling a new spot' do
     visit spots_path
     click_on 'New Spot'
+    assert_text 'Create Spot: Click Google Map to Set Lat/Long'
     fill_in 'Name', with: 'My fishing spot'
     assert_no_text 'New Spot Form'
     click_on 'Cancel'
-    click_on 'Back to Spots'
     assert_equal spots_url, current_url
     assert_no_text 'My fishing spot'
-    assert_no_text 'Create spot'
+    assert_no_text 'Create Spot: Click Google Map to Set Lat/Long'
   end
 
   test 'When there are no spots' do
@@ -92,6 +92,7 @@ class SpotsTest < ApplicationSystemTestCase
 
     click_on "Delete #{@spot.name.titleize} Fishing Spot", match: :first
     assert_text 'Spot was successfully destroyed.'
+    click_on 'Back to Spots'
     assert_equal spots_url, current_url
     assert_no_text @spot.name
     assert_text "You don't have any spots yet!"
