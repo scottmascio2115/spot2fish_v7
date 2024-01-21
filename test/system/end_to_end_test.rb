@@ -111,5 +111,15 @@ class UserSignUpTest < ApplicationSystemTestCase
     click_link 'My Spots'
     sleep 1
     assert_equal spots_url, current_url
+
+    ## Trip CREATE ##
+    click_on 'My Trips'
+    assert_text 'New Trip'
+    assert_text "You don't have any trips yet!"
+    click_on 'Create Trip'
+    fill_in 'Name', with: 'New fishing trip'
+    fill_in 'Select Start Date..', with: '01/15/2023'
+    fill_in 'Select End Date..', with: '01/15/2025'
+    click_on 'Save'
   end
 end

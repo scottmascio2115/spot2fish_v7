@@ -5,9 +5,9 @@
     <%= simple_form_for @trip, data: { controller: 'flatpickr nested-form', nested_form_wrapper_selector_value: '.nested-form-wrapper'} do |f| %>
       <%= f.input :name, wrapper: false, label: 'Name', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
       <label class="string required" for="start_date"><abbr title="required">*</abbr>Start Date</label>
-      <%= f.text_field :start_date, class: 'start_date mr-3 mb-3', placeholder: 'Select Date..' %>
+      <%= f.text_field :start_date, class: 'start_date mr-3 mb-3', placeholder: 'Select Start Date..' %>
       <label class="string required" for="end_date"> <abbr title="required">*</abbr> End Date</label>
-      <%= f.text_field :end_date, class: 'end_date mr-3 mb-3', placeholder: 'Select Date..' %>
+      <%= f.text_field :end_date, class: 'end_date mr-3 mb-3', placeholder: 'Select End Date..' %>
 
       <h5 class="card-title mr-3 mt-5">Fishing Spots</h5>
       <template data-nested-form-target="template">
@@ -34,7 +34,7 @@
       <%= f.input :emails, as: :text, wrapper: false, label: 'Emails', placeholder: 'You can add email addresses separated by a comma or a space. Each recipient will receive their own personalized invite to the trip.', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
       </br>
       </br>
-      <%= f.submit "Create Trip", class: "btn btn-outline-dark mb-2 mt-2" %>
+      <%= f.submit "Save", class: "btn btn-outline-dark mb-2 mt-2" %>
       <%= link_to "Cancel", trips_path, class: "btn btn-light mb-2 mt-2" %>
     <% end %>
   </div>
