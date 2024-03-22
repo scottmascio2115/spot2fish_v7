@@ -1,0 +1,3 @@
+<%= turbo_stream.prepend "trips", partial: "trips/trip", locals: { trip: @trip } %>
+<%= turbo_stream.update "new_trip", "" %>
+<%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>

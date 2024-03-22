@@ -4,7 +4,7 @@ class TripsController < ApplicationController
   before_action :set_trip, only: %i[show]
 
   def index
-    @trips = current_user.trips
+    @trips = current_user.trips.ordered
   end
 
   def new
@@ -18,9 +18,10 @@ class TripsController < ApplicationController
     @trip = build_trip
 
     if @trip.save && add_spots_to_trip(@trip.reload)
+      flash_message = 'Trip was successfully created.'
       respond_to do |format|
         format.html { redirect_to trips_path }
-        format.turbo_stream { flash.now[:notice] = 'Trip was successfully added to spot.' }
+        format.turbo_stream { flash.now[:notice] = flash_message }
       end
     else
       render :new, status: :unprocessable_entity

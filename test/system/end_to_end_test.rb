@@ -118,8 +118,17 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_text "You don't have any trips yet!"
     click_on 'Create Trip'
     fill_in 'Name', with: 'New fishing trip'
-    fill_in 'Select Start Date..', with: '01/15/2023'
-    fill_in 'Select End Date..', with: '01/15/2025'
     click_on 'Save'
+    sleep 1
+    assert_text "Start date can't be blank and end date can't be blank"
+    sleep 1
+    start_datepicker_input = find('.start_date')
+    start_datepicker_input.click
+    find('.flatpickr-day', text: '23').click
+    end_datepicker_input = find('.end_date')
+    end_datepicker_input.click
+    find('.flatpickr-day', text: '23').click
+    click_on 'Save'
+    assert_text 'Trip was successfully created.'
   end
 end
