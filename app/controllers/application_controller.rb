@@ -3,6 +3,7 @@
 class ApplicationController < ActionController::Base
   before_action :authenticate_user!, unless: :devise_controller?
   before_action :configure_permitted_parameters, if: :devise_controller?
+  rescue_from ActiveRecord::RecordNotFound, with: :record_not_found
 
   def after_database_authentication(resource)
     # This code will be executed after the user has been authenticated
@@ -14,6 +15,10 @@ class ApplicationController < ActionController::Base
   end
 
   protected
+
+  def record_not_found
+    redirect_to spots_path, alert: 'Record not found'
+  end
 
   def configure_permitted_parameters
     devise_parameter_sanitizer.permit(:sign_up, keys: [:agreed_to_terms])

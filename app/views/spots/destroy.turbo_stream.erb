@@ -1,8 +1,3 @@
 <%= turbo_stream.remove dom_id(@spot) %>
 <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
-
-<% unless current_user.spots.exists? %>
-  <%= turbo_stream.update Spot.new do %>
-    <%= render "spots/empty_state" %>
-  <% end %>
-<% end %>
+<%= turbo_stream.prepend "empty_deleted_spot", partial: "spots/deleted_messages" %>

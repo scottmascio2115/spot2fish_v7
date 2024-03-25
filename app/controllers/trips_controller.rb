@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class TripsController < ApplicationController
-  before_action :set_trip, only: %i[show]
+  before_action :set_trip, only: %i[show destroy]
 
   def index
     @trips = current_user.trips.ordered
@@ -29,10 +29,10 @@ class TripsController < ApplicationController
   end
 
   def destroy
-    @spot.destroy
+    @trip.destroy
     respond_to do |format|
-      format.html { redirect_to spots_path, notice: 'Spot was successfully destroyed.' }
-      format.turbo_stream { flash.now[:notice] = 'Spot was successfully destroyed.' }
+      format.html { redirect_to trips_path, notice: 'Trip was successfully destroyed.' }
+      format.turbo_stream { flash.now[:notice] = 'Trip was successfully destroyed.' }
     end
   end
 

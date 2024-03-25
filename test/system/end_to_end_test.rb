@@ -130,5 +130,12 @@ class UserSignUpTest < ApplicationSystemTestCase
     find("span.flatpickr-day[aria-label='#{Date.tomorrow.strftime('%B %d, %Y')}']").click
     click_on 'Save'
     assert_text 'Trip was successfully created.'
+    click_on 'New Fishing Trip'
+    assert_text 'New Fishing Trip'
+
+    ### TRIP DELETE ##
+    click_on 'Delete New Fishing Trip'
+    assert_text 'Trip successfully deleted!'
+    click_on 'My Trips'
   end
 end

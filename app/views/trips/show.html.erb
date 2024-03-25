@@ -4,4 +4,43 @@
     <li class="breadcrumb-item active" aria-current="page">Current Page</li>
   </ol>
 </nav>
-<%= render "trip", trip: @trip %>
+
+<%= turbo_frame_tag dom_id(@trip) do %>
+  <div class="card mb-2 mt-3">
+    <div class="card-body">
+      <h5 class="card-title"><%= link_to capitalize_name(@trip.name), trip_path(@trip), data: { turbo_frame: "_top" } %></h5>
+      <div class="row">
+        <div class="col-4">
+          <p class="card-text">Start Date: <%= @trip.start_date %></p>
+          <p class="card-text">End Date: <%= @trip.end_date %></p>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-12">
+          <% if @trip.spots.none? %>
+            <div class="empty-state mt-3">
+              <div class="card mb-2">
+                <div class="card-header empty-state__text">
+                  You don't have attached to this trip!
+                </div>
+              </div>
+            </div>
+          <% else %>
+            <%= turbo_frame_tag "spots" do %>
+              <%= render @trip.spots %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="float-end">
+    <%= link_to trip_path(@trip), class: "btn btn-danger mt-2", method: :delete, data: { "turbo-method": :delete } do %>
+      <%= content_tag(:i, "", class: "fas fa-trash-alt") %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
+    <% end %>
+  </div>
+  </br>
+  </br>
+<% end %>
+<div id="empty_deleted_trip">
+</div>

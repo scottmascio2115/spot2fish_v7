@@ -1,0 +1,19 @@
+<div class="card mb-2 mt-3">
+  <div class="card-body">
+    <div class="row">
+      <div class="col-4">
+        <h5 class="card-title">Trip successfully deleted!</h5>
+      </div>
+      <div class="col-4">
+        <%= link_to trips_path, target: '_top', class: "btn btn-outline-dark btn-lg mt-3 float-end" do %>
+          <%= content_tag(:i, "", class: "fas fa-globe ml-2") %> My Trips
+        <% end %>
+      </div>
+      <div class="col-4">
+        <%= link_to spots_path, target: '_top', class: "btn btn-outline-dark btn-lg mt-3 float-end" do %>
+          <%= content_tag(:i, "", class: "fas fa-home ml-2") %> My Spots
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
