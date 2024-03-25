@@ -1,0 +1,8 @@
+<%= turbo_stream.remove dom_id(@trip) %>
+<%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
+
+<% unless current_user.trips.exists? %>
+  <%= turbo_stream.update Trip.new do %>
+    <%= render "trips/empty_state" %>
+  <% end %>
+<% end %>

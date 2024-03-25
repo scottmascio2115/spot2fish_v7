@@ -124,10 +124,10 @@ class UserSignUpTest < ApplicationSystemTestCase
     sleep 1
     start_datepicker_input = find('.start_date')
     start_datepicker_input.click
-    find('.flatpickr-day', text: '23').click
+    find("span.flatpickr-day[aria-label='#{Date.today.strftime("%B %d, %Y")}']").click
     end_datepicker_input = find('.end_date')
     end_datepicker_input.click
-    find('.flatpickr-day', text: '23').click
+    find("span.flatpickr-day[aria-label='#{Date.tomorrow.strftime("%B %d, %Y")}']").click
     click_on 'Save'
     assert_text 'Trip was successfully created.'
   end
