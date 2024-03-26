@@ -136,6 +136,26 @@ class UserSignUpTest < ApplicationSystemTestCase
     ### TRIP DELETE ##
     click_on 'Delete New Fishing Trip'
     assert_text 'Trip successfully deleted!'
+
+    ### ADD SPOT TO TRIP ##
     click_on 'My Trips'
+    click_on 'Create Trip'
+    fill_in 'Name', with: 'New fishing trip'
+    click_on 'Save'
+    sleep 1
+    assert_text "Start date can't be blank and end date can't be blank"
+    sleep 1
+    start_datepicker_input = find('.start_date')
+    start_datepicker_input.click
+    find("span.flatpickr-day[aria-label='#{Date.today.strftime('%B %d, %Y')}']").click
+    end_datepicker_input = find('.end_date')
+    end_datepicker_input.click
+    find("span.flatpickr-day[aria-label='#{Date.tomorrow.strftime('%B %d, %Y')}']").click
+    click_on 'Add Spot'
+    select('My fishing fix', from: 'spots-dropdown')
+    click_on 'Save'
+    assert_text 'Trip was successfully created.'
+    assert_text 'New Fishing Trip'
+    assert_text 'My Fishing Fix'
   end
 end
