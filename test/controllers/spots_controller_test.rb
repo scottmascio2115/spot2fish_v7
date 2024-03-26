@@ -62,7 +62,7 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
       delete spot_url(spot, format: :turbo_stream)
     end
     assert_equal Mime[:turbo_stream], response.media_type
-    assert_includes response.body, "You don't have any spots yet!"
+    assert_includes response.body, 'Spot was successfully destroyed.'
     assert_response :success
 
     assert_not_includes users(:fisherman).spots.reload, spot
