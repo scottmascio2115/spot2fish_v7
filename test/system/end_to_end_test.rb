@@ -60,6 +60,7 @@ class UserSignUpTest < ApplicationSystemTestCase
 
     ## SPOT EDIT FROM SHOW ##
     click_link 'My Fishing Fix'
+    sleep 1
     click_on 'Edit'
     sleep 1
     fill_in 'Description', with: 'Fishing Fix Edit Details'
