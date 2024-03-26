@@ -45,6 +45,7 @@ class UserSignUpTest < ApplicationSystemTestCase
 
     ## SPOT EDIT ##
     click_on 'Add Description'
+    sleep 1
     fill_in 'Description', with: 'Fishing Fix Details'
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
@@ -60,6 +61,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     ## SPOT EDIT FROM SHOW ##
     click_link 'My Fishing Fix'
     click_on 'Edit'
+    sleep 1
     fill_in 'Description', with: 'Fishing Fix Edit Details'
     click_on 'Save'
     assert_text 'Spot was successfully updated.'
