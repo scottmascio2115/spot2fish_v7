@@ -4,8 +4,8 @@
       <h5 class="card-title"><%= link_to capitalize_name(trip.name), trip_path(trip), data: { turbo_frame: "_top" } %></h5>
       <div class="row">
         <div class="col-4">
-          <p class="card-text">Start Date: <%= trip.start_date %></p>
-          <p class="card-text">End Date: <%= trip.end_date %></p>
+          <p class="card-text">Start Date: <%= format_time_to_et(trip.start_date) %></p>
+          <p class="card-text">End Date: <%= format_time_to_et(trip.end_date) %></p>
         </div>
       </div>
       <div class="row">
