@@ -1,7 +1,7 @@
 <div class="card mb-2 mt-3">
   <div class="card-header">Create Spot: Click Google Map to Set Lat/Long </div>
   <div class="card-body">
-    <%= simple_form_for spot, html: { class: "form-inline mt-3 mb-3" }  do |f| %>
+    <%= simple_form_for spot, html: { class: "form-inline mt-3 mb-3" }, data: { controller: 'color' }  do |f| %>
       <% if spot.errors.any? %>
         <div class="error-message">
           <%= spot.errors.full_messages.to_sentence.capitalize %>
@@ -12,6 +12,9 @@
         <%= f.input :text, wrapper: false, label: 'Description', input_html: { class: 'form-control mb-3' } %>
         <%= f.input :lat, wrapper: false, label: 'Latitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true, value: '26.709552148360842' } %>
         <%= f.input :long, wrapper: false, label: 'Longitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true, value: '-82.26318349312675' } %>
+        <%= f.input :color, wrapper: false, label: 'Color - Select Color of Spot', as: :select, collection: Spot::HEX_VALUES.values, input_html: { class: 'form-select', onchange: "updateColor(this, 'color_preview')" } %>
+        <div id="color_preview" class="color-preview mt-3" style="background-color: #9FA6B2; width: 50px; height: 50px;border-radius: 10px;"></div>
+        <br>
         <% if current_user.labels.present? %>
           <div class="form-group">
             <%= f.label :labels, class: "control-label" %>
