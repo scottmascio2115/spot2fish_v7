@@ -42,7 +42,13 @@
     <% end %>
 
     <%= turbo_frame_tag "spots" do %>
-      <%= render @spots %>
+      <% @spots.each do |spot| %>
+        <% if spot.color.present? %>
+          <%= render partial: 'spot_with_color', locals: { spot: spot } %>
+        <% else %>
+          <%= render partial: 'spot', locals: { spot: spot } %>
+        <% end %>
+      <% end %>
     <% end %>
 
     <%= paginate @spots %>
