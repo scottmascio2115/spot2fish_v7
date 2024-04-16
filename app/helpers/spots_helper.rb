@@ -7,6 +7,7 @@ module SpotsHelper
 
   def find_color(color)
     return nil unless color
+
     Spot::HEX_VALUES[color.to_sym]
   end
 end

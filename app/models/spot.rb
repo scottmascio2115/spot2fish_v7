@@ -18,13 +18,13 @@ class Spot < ApplicationRecord
   attr_accessor :ids
 
   HEX_VALUES = {
-    "Blue": '#3B71CA',
-    "Gray": '#9FA6B2',
-    "Green": '#14A44D',
-    "Red": '#DC4C64',
-    "Yellow": '#E4A11B',
-    "Light Blue": '#54B4D3',
-    "Light": '#dedde0',
-    "Dark": '#050031'
-  };
+    Blue: '#3B71CA',
+    Gray: '#9FA6B2',
+    Green: '#14A44D',
+    Red: '#DC4C64',
+    Yellow: '#E4A11B',
+    'Light Blue': '#54B4D3',
+    Light: '#dedde0',
+    Dark: '#050031'
+  }.freeze
 end
