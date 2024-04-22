@@ -64,10 +64,13 @@ class SpotsTest < ApplicationSystemTestCase
     click_link @spot.name.titleize.to_s
     assert_text @spot.name.titleize
     click_on "edit_spot_#{@spot.id}"
+    sleep 1
 
     click_on "Delete #{@spot.name.titleize} Fishing Spot", match: :first
+    sleep 1
     assert_text 'Spot was successfully destroyed.'
     click_on 'Back to Spots'
+    sleep 1
     assert_equal spots_url, current_url
     assert_no_text @spot.name
   end
