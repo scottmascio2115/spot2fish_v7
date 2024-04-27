@@ -7,3 +7,9 @@
     <% end %>
   <% end %>
 <% end %>
+
+<% if @spots.none? %>
+  <%= render "spots/no_spots_found" %>
+<% else %>
+  <div></div>
+<% end %>

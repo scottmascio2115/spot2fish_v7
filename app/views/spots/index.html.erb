@@ -10,7 +10,7 @@
       <%= form_with url: spots_path, method: :get do |form| %>
         <div class="row">
           <div class="col-3">
-            <%= form.select :sort_by, options_for_select([["All My Spots", 0]] + current_user.labels.pluck(:name, :id), params[:sort_by]), {}, class: 'form-select mt-3' %>
+            <%= form.select :sort_by, options_for_select([["All My Spots", 0]] + Spot::HEX_VALUES.keys + current_user.labels.pluck(:name, :id), params[:sort_by]), {}, class: 'form-select mt-3' %>
           </div>
           <div class="col-3">
             <%= form.submit 'Sort', class: 'btn btn-outline-dark mt-3' %>
