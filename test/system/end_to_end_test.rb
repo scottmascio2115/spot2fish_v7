@@ -174,6 +174,17 @@ class UserSignUpTest < ApplicationSystemTestCase
     element_color = find("#spot_#{id.id}").first('.card-header').native.style('background-color')
     hex = rgba_to_hex(element_color)
     assert hex, '#54B4D3'
+
+    ### SORT BY COLOR ##
+    click_on 'Back to Spots'
+    select('Blue', from: 'sort_by')
+    click_on 'Sort'
+    sleep 1
+    assert_text 'No Spots Found'
+    select('Light Blue', from: 'sort_by')
+    click_on 'Sort'
+    sleep 1
+    assert_text 'My Fishing Fix'
   end
 end
 
