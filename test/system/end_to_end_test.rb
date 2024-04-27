@@ -160,5 +160,36 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_text 'Trip was successfully created.'
     assert_text 'New Fishing Trip'
     assert_text 'My Fishing Fix'
+
+    ### ADD COLOR TO SPOT ##
+    click_on 'My Spots'
+    sleep 1
+    click_link 'My Fishing Fix'
+    sleep 1
+    click_on 'Edit'
+    sleep 1
+    select('Light Blue', from: 'spot_color')
+    click_on 'Save'
+    id = Spot.find_by_name('My fishing fix')
+    element_color = find("#spot_#{id.id}").first('.card-header').native.style('background-color')
+    hex = rgba_to_hex(element_color)
+    assert hex, '#54B4D3'
   end
+end
+
+def rgba_to_hex(rgba_color)
+  # Parse the RGBA color string to extract individual components
+  matches = rgba_color.match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/)
+  red, green, blue, alpha = matches.captures.map(&:to_i)
+
+  # Convert the red, green, and blue components to hexadecimal
+  hex_color = "##{red.to_s(16).rjust(2, '0')}#{green.to_s(16).rjust(2, '0')}#{blue.to_s(16).rjust(2, '0')}"
+
+  # Append the alpha channel if it's less than 1
+  if alpha != 1
+    alpha_hex = (alpha * 255).round.to_s(16).rjust(2, '0')
+    hex_color += alpha_hex
+  end
+
+  hex_color
 end
