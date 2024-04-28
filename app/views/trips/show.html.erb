@@ -27,7 +27,13 @@
             </div>
           <% else %>
             <%= turbo_frame_tag "spots" do %>
-              <%= render @trip.spots %>
+              <% @trip.spots.each do |spot| %>
+                <% if spot.color.present? %>
+                  <%= render partial: 'spots/spot_with_color', locals: { spot: spot } %>
+                <% else %>
+                  <%= render partial: 'spots/spot', locals: { spot: spot } %>
+                <% end %>
+              <% end %>
             <% end %>
           <% end %>
         </div>
