@@ -90,6 +90,19 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_equal spots_url, current_url
     assert_text 'Freshwater'
 
+    ### SORT BY LABEL ##
+    select('All My Spots', from: 'sort_by')
+    click_on 'Sort'
+    sleep 1
+    assert_text 'My Fishing Fix'
+    click_link 'My Fishing Fix'
+    click_link 'Back to Spots'
+    sleep 1
+    select('Freshwater', from: 'sort_by')
+    click_on 'Sort'
+    sleep 1
+    assert_text 'My Fishing Fix'
+
     ## REMOVE LABEL TO SPOT ##
     click_link 'My Fishing Fix'
     click_on("edit_spot_#{Spot.find_by(name: 'My fishing fix').id}")
