@@ -113,6 +113,12 @@ RSpec.describe TripsController, type: :controller do
         expect(created_trip.spots).to include(spot1, spot2)
       end
 
+      it 'creates a new trip and adds spots to the trip' do
+        expect do
+          post :create, params: { trip: valid_trip_params }
+        end.to change(SpotTrip, :count).by(2)
+      end
+
       it 'adds the trip to current_user.trips' do
         expect do
           post :create, params: { trip: valid_trip_params }
@@ -170,6 +176,12 @@ RSpec.describe TripsController, type: :controller do
       expect do
         post :create, params: valid_params
       end.to change(Trip, :count).by(1)
+    end
+
+    it 'creates a new trip emails' do
+      expect do
+        post :create, params: valid_params
+      end.to change(TripEmail, :count).by(2)
     end
 
     it 'adds emails to the trip' do
