@@ -14,6 +14,7 @@ class TripsController < ApplicationController
 
   def show; end
 
+  # rubocop:disable Metrics/MethodLength
   def create
     @trip = build_trip
 
@@ -22,13 +23,14 @@ class TripsController < ApplicationController
       add_emails_to_trip(@trip.reload)
       flash_message = 'Trip was successfully created.'
       respond_to do |format|
-        format.html { redirect_to trips_path }
+        format.html { redirect_to trips_path, notice: flash_message }
         format.turbo_stream { flash.now[:notice] = flash_message }
       end
     else
       render :new, status: :unprocessable_entity
     end
   end
+  # rubocop:enable Metrics/MethodLength
 
   def destroy
     @trip.destroy

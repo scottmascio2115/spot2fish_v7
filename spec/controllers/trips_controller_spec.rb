@@ -42,6 +42,7 @@ RSpec.describe TripsController, type: :controller do
 
     before { sign_in user }
 
+    ## Create trip
     context 'with valid parameters' do
       it 'creates a new trip and redirects to trips_path' do
         expect do
@@ -81,7 +82,9 @@ RSpec.describe TripsController, type: :controller do
     #   end
     # end
   end
+  ####
 
+  ## Add spots to trip
   describe 'POST #create' do
     let(:user) { create(:user) }
     let(:spot1) { create(:spot) }
@@ -140,6 +143,87 @@ RSpec.describe TripsController, type: :controller do
 
         created_trip = user.trips.last
         expect(created_trip.spots).to be_empty
+      end
+    end
+  end
+  ####
+
+  ## Add emails to trip
+  describe 'POST #create' do
+    before do
+      sign_in user
+    end
+
+    let(:user) { create(:user) }
+    let(:valid_params) do
+      {
+        trip: {
+          name: 'Test Trip',
+          start_date: Date.today,
+          end_date: Date.today + 1.week,
+          emails: 'test1@example.com, test2@example.com'
+        }
+      }
+    end
+
+    it 'creates a new trip' do
+      expect do
+        post :create, params: valid_params
+      end.to change(Trip, :count).by(1)
+    end
+
+    it 'adds emails to the trip' do
+      post :create, params: valid_params
+      expect(assigns(:trip).trip_emails.count).to eq(2)
+    end
+
+    it 'redirects to trips index' do
+      post :create, params: valid_params
+      expect(response).to redirect_to(trips_path)
+    end
+
+    it 'sets a flash notice' do
+      post :create, params: valid_params
+      expect(flash[:notice]).to be_present
+    end
+
+    context 'with invalid email' do
+      let(:invalid_params) do
+        {
+          trip: {
+            name: '',
+            start_date: Date.today,
+            end_date: Date.today + 1.week,
+            emails: 'invalid_email'
+          }
+        }
+      end
+
+      it 'does not add emails to the trip' do
+        post :create, params: invalid_params
+        expect(assigns(:trip).trip_emails.count).to eq(0)
+      end
+    end
+  end
+  ###
+
+  describe 'login' do
+    context 'when not logged in' do
+      let(:valid_params) do
+        {
+          trip: {
+            name: 'Test Trip',
+            start_date: Date.today,
+            end_date: Date.today + 1.week,
+            spots_attributes: [{ name: 'Spot 1' }, { name: 'Spot 2' }],
+            emails: 'test1@example.com, test2@example.com'
+          }
+        }
+      end
+
+      it 'redirects to login page' do
+        post :create, params: valid_params
+        expect(response).to redirect_to(new_user_session_path)
       end
     end
   end
