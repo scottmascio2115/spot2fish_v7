@@ -3,7 +3,5 @@
 class AddUserToTrip
   include SuckerPunch::Job
 
-  def perform(user_email_hash)
-
-  end
+  def perform(user_email_hash); end
 end

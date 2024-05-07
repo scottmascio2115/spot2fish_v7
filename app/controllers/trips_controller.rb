@@ -17,7 +17,8 @@ class TripsController < ApplicationController
   def create
     @trip = build_trip
 
-    if @trip.save && add_spots_to_trip(@trip.reload)
+    if @trip.save
+      add_spots_to_trip(@trip.reload)
       add_emails_to_trip(@trip.reload)
       flash_message = 'Trip was successfully created.'
       respond_to do |format|
@@ -50,7 +51,7 @@ class TripsController < ApplicationController
   def add_spots_to_trip(trip)
     return true unless spot_attributes.present? && spot_ids.reject(&:empty?).present?
 
-    trip.spots.concat(current_user.spots.where(id: spot_ids))
+    trip.spots << current_user.spots.where(id: spot_ids)
   end
 
   def spot_attributes
@@ -61,11 +62,12 @@ class TripsController < ApplicationController
     spot_attributes&.values&.map { |param| param[:id] }
   end
 
+  ## ADD EMAILS TO TRIP
   def add_emails_to_trip(trip)
     return true unless participant_emails.present? && valid_participant_emails?
 
     parsed_participant_emails.each do |email|
-      trip.trip_emails.create(trip_id: trip.id, email: email)
+      trip.trip_emails.create(email:)
     end
   end
 
@@ -89,6 +91,7 @@ class TripsController < ApplicationController
   def participant_emails
     params.dig(:trip, :emails)
   end
+  ###
 
   def set_trip
     @trip = current_user.trips.find(params[:id])

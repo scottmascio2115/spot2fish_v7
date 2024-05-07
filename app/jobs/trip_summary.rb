@@ -7,7 +7,7 @@ class TripSummary
     trip = Trip.find(trip_id)
 
     trip.trip_emails.each do |trip_email|
-      AddUserToTrip.perform_async({user_email: trip_email.email})
+      AddUserToTrip.perform_async({ user_email: trip_email.email })
     end
   end
 end

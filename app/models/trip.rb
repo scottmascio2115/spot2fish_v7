@@ -18,8 +18,6 @@ class Trip < ApplicationRecord
 
   # after_create :send_trip_summary
 
-  private
-
   # def send_welcome_email
   #   TripSummary.perform_async(self.id)
   # end
