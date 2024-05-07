@@ -17,7 +17,8 @@ class TripsController < ApplicationController
   def create
     @trip = build_trip
 
-    if @trip.save && add_spots_to_trip(@trip.reload) && add_emails_to_trip(@trip.reload)
+    if @trip.save && add_spots_to_trip(@trip.reload)
+      add_emails_to_trip(@trip.reload)
       flash_message = 'Trip was successfully created.'
       respond_to do |format|
         format.html { redirect_to trips_path }
