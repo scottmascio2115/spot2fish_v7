@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-class LogJob
+class AddUserToTrip
   include SuckerPunch::Job
 
-  def perform(event)
-    Log.new(event).track
+  def perform(user_email_hash)
+
   end
 end
