@@ -140,10 +140,12 @@ class UserSignUpTest < ApplicationSystemTestCase
     sleep 1
     start_datepicker_input = find('.start_date')
     start_datepicker_input.click
-    find("span.flatpickr-day[aria-label='#{Date.today.strftime('%B %d, %Y')}']").click
+    today = find('span.flatpickr-day.today')
+    today.click
     end_datepicker_input = find('.end_date')
     end_datepicker_input.click
-    find("span.flatpickr-day[aria-label='#{Date.tomorrow.strftime('%B %d, %Y')}']").click
+    next_sibling = today.sibling('span.flatpickr-day.today + span')
+    next_sibling.click
     click_on 'Save'
     assert_text 'Trip was successfully created.'
     click_on 'New Fishing Trip'
@@ -163,10 +165,12 @@ class UserSignUpTest < ApplicationSystemTestCase
     sleep 1
     start_datepicker_input = find('.start_date')
     start_datepicker_input.click
-    find("span.flatpickr-day[aria-label='#{Date.today.strftime('%B %d, %Y')}']").click
+    today = find('span.flatpickr-day.today')
+    today.click
     end_datepicker_input = find('.end_date')
     end_datepicker_input.click
-    find("span.flatpickr-day[aria-label='#{Date.tomorrow.strftime('%B %d, %Y')}']").click
+    next_sibling = today.sibling('span.flatpickr-day.today + span')
+    next_sibling.click
     click_on 'Add Spot'
     select('My fishing fix', from: 'spots-dropdown')
     click_on 'Save'
