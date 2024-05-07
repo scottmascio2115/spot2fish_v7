@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class TripSummary
+class TripSummaryKickoffJob
   include SuckerPunch::Job
 
   def perform(trip_id)
