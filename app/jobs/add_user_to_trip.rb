@@ -17,5 +17,7 @@ class AddUserToTrip
     end
 
     trip.users << user
+
+    ## Send email to user
   end
 end
