@@ -1,7 +1,8 @@
+# frozen_string_literal: true
+
 require 'rails_helper'
 
 RSpec.describe AddUserToTrip, type: :job do
-
   describe '#perform' do
     context 'when user email is provided' do
       let!(:trip_email) { create(:trip_email, email: params[:user_email]) }

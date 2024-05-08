@@ -21,6 +21,6 @@ class Trip < ApplicationRecord
   private
 
   def trip_summary_kickoff_worker
-    TripSummaryKickoffJob.perform_async(self.id)
+    TripSummaryKickoffJob.perform_async(id)
   end
 end

@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+#
+# TripSummaryKickoffJob -> AddUserToTrip -> SendTripSummary
+
 class TripSummaryKickoffJob
   include SuckerPunch::Job
 
