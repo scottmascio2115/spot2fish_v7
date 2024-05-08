@@ -4,6 +4,9 @@ require 'rails_helper'
 
 RSpec.describe TripsController, type: :controller do
   let(:user) { create(:user) }
+  before do
+    allow(TripSummaryKickoffJob).to receive(:perform_async).and_return(nil)
+  end
 
   describe 'GET #new' do
     it 'renders the new template' do
