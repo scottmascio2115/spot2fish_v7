@@ -1,0 +1,4 @@
+# Preview all emails at http://localhost:3000/rails/mailers/trip_summary
+class TripSummaryPreview < ActionMailer::Preview
+
+end

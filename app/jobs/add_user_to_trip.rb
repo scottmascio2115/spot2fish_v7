@@ -18,6 +18,8 @@ class AddUserToTrip
 
     trip.users << user
 
-    ## Send email to user
+    trip.reload.users.each do |user|
+      SendTripSummaryEmail.perform(user.id)
+    end
   end
 end
