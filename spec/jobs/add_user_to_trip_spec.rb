@@ -3,6 +3,9 @@
 require 'rails_helper'
 
 RSpec.describe AddUserToTrip, type: :job do
+  before do
+    allow(TripSummaryMailer).to receive(:summary_email).and_return(double(deliver_now: true))
+  end
   describe '#perform' do
     context 'when user email is provided' do
       let!(:trip_email) { create(:trip_email, email: params[:user_email]) }
