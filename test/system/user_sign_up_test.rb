@@ -21,7 +21,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     @user1 = users(:fisherman)
     login_as @user1
     visit spots_path
-    assert_selector 'nav a', text: "Edit #{@user1.name.titleize} Account"
+    assert_selector 'nav a', text: "#{@user1.name.titleize} Account"
   end
 
   test 'signs-up user and then sign in user if terms of service are agreed too' do
@@ -43,7 +43,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     fill_in 'Password', with: 'password'
     click_button 'Log in'
     assert_text 'Signed in successfully'
-    click_on 'Edit User Account'
+    click_on 'User Account'
     fill_in 'Password', with: 'password1'
     fill_in 'Password confirmation', with: 'password3'
     fill_in 'Current password', with: 'password3'

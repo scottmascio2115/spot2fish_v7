@@ -41,7 +41,7 @@ class SpotsTest < ApplicationSystemTestCase
   test 'can only see your spots' do
     visit spots_path
     assert_selector 'a', text: @spot.name.titleize
-    assert_text "Edit #{@user1.name.titleize} Account"
+    assert_text "#{@user1.name.titleize} Account"
     assert_no_text @spot2.name.titleize
   end
 
