@@ -22,5 +22,8 @@
       <%= f.submit "Update", class: "btn btn-outline-dark mt-1" %>
     </div>
   <% end %>
+  <%= button_to destroy_user_session_path, method: :delete, class:"btn btn-outline-dark mt-1 btn-fixed-width" do %>
+    <%= content_tag(:i, "", class: "fas fa-sign-out-alt") %> Sign Out
+  <% end %>
   <%= link_to "Back", :back, class: "btn btn-light mt-1" %>
 </div>
