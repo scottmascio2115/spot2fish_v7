@@ -5,21 +5,36 @@ class AddUserToTrip
 
   def perform(params)
     email = params[:user_email]
-    trip = TripEmail.find_by(email:)&.trip
+    trip = find_trip_by_email(email)
     return false unless trip
 
-    random_password = SecureRandom.hex(8)
+    user = find_or_create_user(email)
+    add_user_to_trip(trip, user)
+    send_trip_summary_emails(trip)
+  end
 
-    user = User.find_or_create_by(email:) do |u|
+  private
+
+  def find_trip_by_email(email)
+    TripEmail.find_by(email:)&.trip
+  end
+
+  def find_or_create_user(email)
+    User.find_or_create_by(email:) do |u|
+      random_password = SecureRandom.hex(8)
       u.password = random_password
       u.password_confirmation = random_password
       u.agreed_to_terms = true
     end
+  end
 
+  def add_user_to_trip(trip, user)
     trip.users << user
+  end
 
-    trip.reload.users.each do |user|
-      SendTripSummaryEmail.perform(user.id)
+  def send_trip_summary_emails(trip)
+    trip.reload.users.each do |u|
+      SendTripSummaryEmail.perform(u.id)
     end
   end
 end
