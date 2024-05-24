@@ -33,8 +33,6 @@ class AddUserToTrip
   end
 
   def send_trip_summary_emails(trip)
-    trip.reload.users.each do |u|
-      TripSummaryMailer.summary_email({user_id: u.id, trip_id: trip.id}).deliver_now
-    end
+    TripSummaryMailer.summary_email(trip_id: trip.id).deliver_now
   end
 end

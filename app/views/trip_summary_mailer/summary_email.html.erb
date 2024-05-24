@@ -3,56 +3,80 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Spot2Fish Trip Summary</title>
+  <title>Spot2Fish Trip Invitation</title>
   <style>
-    /* Reset styles */
-    body, h1, p {
+    body, h1, h2, p {
       margin: 0;
       padding: 0;
-      color: #000; /* Black color for text */
     }
-    /* Container styles */
+    body {
+      background-color: #f4f4f4;
+      font-family: Arial, sans-serif;
+      color: #333;
+      line-height: 1.6;
+    }
     .container {
       max-width: 600px;
-      margin: 0 auto;
+      margin: 20px auto;
       padding: 20px;
-      font-family: Arial, sans-serif;
-      background-color: #fff; /* White background */
+      background-color: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
-    /* Header styles */
     .header {
       text-align: center;
       margin-bottom: 20px;
     }
     .header h1 {
-      color: #000; /* Black color for text */
+      color: #000;
+      font-size: 24px;
+      margin-bottom: 5px;
     }
-    /* Trip summary styles */
-    .trip-summary {
-      background-color: #fff;
-      border-radius: 8px;
-      padding: 20px;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    .header p {
+      color: #666;
+      font-size: 16px;
     }
-    .trip-summary h2 {
-      color: #000; /* Black color for text */
-      margin-bottom: 10px;
-    }
-    .trip-summary p {
-      color: #000; /* Black color for text */
+    .trip-details, .participants, .spots {
       margin-bottom: 20px;
     }
-    /* Button styles */
+    .trip-details h2, .participants h2, .spots h2 {
+      color: #000;
+      font-size: 20px;
+      border-bottom: 2px solid #eee;
+      padding-bottom: 5px;
+      margin-bottom: 10px;
+    }
+    .trip-details p, .participants p, .spots p {
+      color: #666;
+      font-size: 16px;
+    }
+    .participants ul, .spots ul {
+      list-style: none;
+      padding: 0;
+    }
+    .participants li, .spots li {
+      margin-bottom: 5px;
+      font-size: 16px;
+    }
     .btn {
       display: inline-block;
       padding: 10px 20px;
-      background-color: #000; /* Black background */
+      background-color: #000;
       color: #fff;
       text-decoration: none;
       border-radius: 5px;
+      text-align: center;
+      margin-top: 20px;
     }
     .btn:hover {
-      background-color: #333; /* Darker shade of gray on hover */
+      background-color: #333;
+    }
+    .spot-link {
+      color: #007bff;
+      text-decoration: none;
+    }
+    .spot-link:hover {
+      text-decoration: underline;
     }
   </style>
 </head>
@@ -62,13 +86,38 @@
       <h1>Spot2Fish</h1>
       <p>Your fishing adventure awaits!</p>
     </div>
-    <div class="trip-summary">
-      <h2>Trip Summary</h2>
-      <p><strong>Title:</strong> Trip to Everglades</p>
-      <p><strong>Body:</strong> Join me on a trip to the Everglades on 05/08 - 05/12</p>
+    <div class="trip-details">
+      <h2>You're Invited!</h2>
+      <p><strong>Trip Name:</strong> <%= @trip.name %></p>
+      <p><strong>Start Date:</strong> <%= @trip.start_date.strftime('%B %d, %Y') %></p>
+      <p><strong>End Date:</strong> <%= @trip.end_date.strftime('%B %d, %Y') %></p>
     </div>
-    <p>Don't miss out on this exciting fishing trip! Click below to view details and RSVP.</p>
-    <a href="#" class="btn">View Trip Details</a>
+    <div class="participants">
+      <h2>Participants</h2>
+      <ul>
+        <% @trip.users.each do |user| %>
+          <li><%= user.email %></li>
+        <% end %>
+      </ul>
+    </div>
+    <% if @trip.spots.any? %>
+      <div class="spots">
+        <h2>Fishing Spots</h2>
+        <ul>
+          <% @trip.spots.each do |spot| %>
+            <li>
+              <strong><%= spot.name.titleize %></strong>
+              <br>
+              <a href="https://www.google.com/maps?q=<%= spot.lat %>,<%= spot.long %>" class="spot-link" target="_blank">View on Google Maps</a>
+              <br>
+              <p><%= spot.text %></p>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+    <p>We look forward to seeing you on this exciting trip! Click the button below to view more details and confirm your participation.</p>
+    <a href="<%= trip_url(@trip) %>" class="btn">View Trip Details</a>
   </div>
 </body>
 </html>
