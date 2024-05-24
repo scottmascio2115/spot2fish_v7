@@ -47,6 +47,8 @@ group :development, :test do
   gem 'rspec-rails', '~> 6.0.0'
 end
 
+gem 'rexml', '>= 3.2.7'
+
 group :development do
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem 'web-console'
