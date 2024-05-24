@@ -16,7 +16,15 @@ class User < ApplicationRecord
          :recoverable, :rememberable, :validatable,
          :trackable
 
+  after_create :send_welcome_email
+
   def name
     email.split('@').first.capitalize
+  end
+
+  private
+
+  def send_welcome_email
+    UserWelcomeJob.perform_async(id)
   end
 end
