@@ -5,7 +5,7 @@ class WelcomeEmailer < ApplicationMailer
 
   def send_welcome_email(user_id)
     @user = User.find(user_id)
-    mail(to: @user.email, subject: 'Welcome to Spot2fish')
+    mail(to: @user.email, subject: 'Welcome to Spot2Fish!')
   end
 end
 

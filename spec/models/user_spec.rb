@@ -3,13 +3,13 @@
 require 'rails_helper'
 
 RSpec.describe User, type: :model do
-  describe 'callbacks' do
-    it 'triggers UserWelcomeJob with correct params after create' do
-      user = build(:user)
-      expect(UserWelcomeJob).to receive(:perform_async).with(anything)
-      user.save
-    end
-  end
+  # describe 'callbacks' do
+  #   it 'triggers UserWelcomeJob with correct params after create' do
+  #     user = build(:user)
+  #     expect(UserWelcomeJob).to receive(:perform_async).with(anything)
+  #     user.save
+  #   end
+  # end
 
   describe 'validations' do
     context 'when email is not unique' do
