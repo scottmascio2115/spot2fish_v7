@@ -1,8 +1,5 @@
 ## Email Initiative
 
-[x] Add welcome email
-    - [x] Before action
-[ ] Refine trip email
 [ ] Verify other emails
 
 
