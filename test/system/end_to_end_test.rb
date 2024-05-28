@@ -187,6 +187,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     sleep 1
     select('Light Blue', from: 'spot_color')
     click_on 'Save'
+    sleep 1
     id = Spot.find_by_name('My fishing fix')
     element_color = find("#spot_#{id.id}").first('.card-header').native.style('background-color')
     hex = rgba_to_hex(element_color)
