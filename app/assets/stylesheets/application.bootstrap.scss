@@ -69,21 +69,6 @@ a {
   margin-left: 15px; /* Align logo with the navigation bar */
 }
 
-
-.scroll-container {
-  height: 100vh; /* or any height you want */
-  overflow-y: scroll;
-  scroll-snap-type: y mandatory;
-}
-
 .btn-fixed-width {
   width: 350px;
-}
-
-.scroll-section {
-  height: 100vh; /* or any height you want */
-  overflow-y: scroll;
-  scroll-snap-type: y mandatory;
-  scroll-snap-align: start;
-  scroll-margin-top: 1px; /* or any margin you want */
 }
