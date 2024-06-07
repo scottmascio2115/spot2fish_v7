@@ -10,6 +10,9 @@ class User < ApplicationRecord
   validates_uniqueness_of :email
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
 
+  # Define a virtual attribute for spots_count
+  attr_accessor :spots_count
+
   # Include default devise modules. Others available are:
   # :confirmable, :lockable, :timeoutable and :omniauthable
   devise :database_authenticatable, :registerable,

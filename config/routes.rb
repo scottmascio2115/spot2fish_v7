@@ -18,7 +18,5 @@ Rails.application.routes.draw do
   get '/terms-and-conditions', to: 'home#terms_and_conditions'
   get '/privacy-policy', to: 'home#privacy_policy'
 
-  authenticate :user, ->(u) { u.admin? } do
-    resources :admin, only: [:index]
-  end
+  resources :admin, only: [:index]
 end

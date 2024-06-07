@@ -3,6 +3,8 @@
     "coverage": {
       "/Users/smascio/Projects/spot2fish_clone/spec/controllers/admin_controller_spec.rb": {
         "lines": [
+          null,
+          null,
           1,
           null,
           1,
@@ -806,7 +808,7 @@
           1,
           1,
           null,
-          1,
+          null,
           1,
           null,
           null
@@ -925,6 +927,9 @@
       },
       "/Users/smascio/Projects/spot2fish_clone/app/controllers/admin_controller.rb": {
         "lines": [
+          null,
+          null,
+          1,
           1,
           1,
           1,
@@ -938,6 +943,14 @@
           1,
           2,
           2,
+          null,
+          null,
+          1,
+          1,
+          null,
+          null,
+          null,
+          null,
           null,
           null
         ]
@@ -973,7 +986,7 @@
         ]
       }
     },
-    "timestamp": 1717512222
+    "timestamp": 1717532139
   },
   "Unit Tests": {
     "coverage": {
