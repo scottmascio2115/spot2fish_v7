@@ -17,4 +17,6 @@ Rails.application.routes.draw do
   get '/terms-and-conditions', to: 'home#terms_and_conditions'
   get '/terms-and-conditions', to: 'home#terms_and_conditions'
   get '/privacy-policy', to: 'home#privacy_policy'
+
+  resources :admin, only: [:index]
 end
