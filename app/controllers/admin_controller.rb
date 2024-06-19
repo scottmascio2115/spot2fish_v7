@@ -9,9 +9,7 @@ class AdminController < ApplicationController
     # Admin dashboard actions
   end
 
-  def top_users
-
-  end
+  def top_users; end
 
   def new_users
     @new_users = User.order(created_at: :desc).limit(20)
