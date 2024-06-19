@@ -20,4 +20,34 @@ RSpec.describe AdminController, type: :controller do
       expect(response).to be_successful
     end
   end
+
+  describe 'GET /admin/top_users' do
+    it 'redirects non-admin users' do
+      sign_in user
+      get :top_users
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to match(/Admin: Access Denied/)
+    end
+
+    it 'allows admin users' do
+      sign_in admin
+      get :top_users
+      expect(response).to be_successful
+    end
+  end
+
+  describe 'GET /admin/new_users' do
+    it 'redirects non-admin users' do
+      sign_in user
+      get :new_users
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to match(/Admin: Access Denied/)
+    end
+
+    it 'allows admin users' do
+      sign_in admin
+      get :new_users
+      expect(response).to be_successful
+    end
+  end
 end

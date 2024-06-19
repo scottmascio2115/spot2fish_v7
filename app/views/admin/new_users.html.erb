@@ -1,0 +1,11 @@
+<div class="container mt-4">
+  <h1>Top 20 Newly Created Users</h1>
+  <ul class="list-group">
+    <% @new_users.each do |user| %>
+      <li class="list-group-item">
+        <strong>Email:</strong> <%= user.email %> <br>
+        <strong>Created At:</strong> <%= user.created_at.strftime('%B %d, %Y %I:%M %p %Z') %>
+      </li>
+    <% end %>
+  </ul>
+</div>

@@ -1,15 +1,9 @@
-<div class="container mt-5">
-  <h1 class="mb-4">Top 100 Users by Spots</h1>
-  <div class="row">
-    <% @top_users.each do |user| %>
-      <div class="col-md-4">
-        <div class="card mb-4">
-          <div class="card-body">
-            <h5 class="card-title"><%= user.email %></h5>
-            <p class="card-text">Spots Count: <%= user.spots_count %></p>
-          </div>
-        </div>
-      </div>
-    <% end %>
+<div class="container-fluid bg-dark text-light p-5">
+  <div class="container bg-dark p-5">
+    <h1 class="display-4">Admin Controls</h1>
+    <hr>
+    <p>Why are you here?</p>
+    <%= link_to 'Top Users By Count of Spots', admin_top_users_path, class: 'btn btn-primary' %>
+    <%= link_to 'New Users', admin_new_users_path, class: 'btn btn-primary' %>
   </div>
 </div>

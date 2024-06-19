@@ -19,4 +19,7 @@ Rails.application.routes.draw do
   get '/privacy-policy', to: 'home#privacy_policy'
 
   resources :admin, only: [:index]
+
+  get 'admin/top_users', to: 'admin#top_users'
+  get 'admin/new_users', to: 'admin#new_users'
 end
