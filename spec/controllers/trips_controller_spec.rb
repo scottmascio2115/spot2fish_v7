@@ -60,19 +60,19 @@ RSpec.describe TripsController, type: :controller do
       it 'renders the new template with unprocessable_entity status' do
         post :create, params: { trip: { name: '', start_date: DateTime.now, end_date: DateTime.now } }
         expect(response).to render_template(:new)
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it 'renders the new template with unprocessable_entity status' do
         post :create, params: { trip: { name: 'foo', start_date: '', end_date: DateTime.now } }
         expect(response).to render_template(:new)
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it 'renders the new template with unprocessable_entity status' do
         post :create, params: { trip: { name: 'foo', start_date: DateTime.now, end_date: '' } }
         expect(response).to render_template(:new)
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 
