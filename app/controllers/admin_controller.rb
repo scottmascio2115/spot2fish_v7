@@ -6,7 +6,10 @@ class AdminController < ApplicationController
   before_action :top_users_by_spots, only: :top_users
 
   def index
-    # Admin dashboard actions
+    @spots_count_day = Spot.where(created_at: Time.zone.now.beginning_of_day..Time.zone.now.end_of_day).count
+    @spots_count_week = Spot.where(created_at: Time.zone.now.beginning_of_week..Time.zone.now.end_of_week).count
+    @users_count_day = User.where(created_at: Time.zone.now.beginning_of_day..Time.zone.now.end_of_day).count
+    @users_count_week = User.where(created_at: Time.zone.now.beginning_of_week..Time.zone.now.end_of_week).count
   end
 
   def top_users; end
