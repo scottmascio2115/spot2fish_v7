@@ -4,13 +4,9 @@ class AdminController < ApplicationController
   before_action :authenticate_user!
   before_action :authorize_admin!
   before_action :top_users_by_spots, only: :top_users
+  before_action :set_counts, only: :index
 
-  def index
-    @spots_count_day = Spot.where(created_at: Time.zone.now.beginning_of_day..Time.zone.now.end_of_day).count
-    @spots_count_week = Spot.where(created_at: Time.zone.now.beginning_of_week..Time.zone.now.end_of_week).count
-    @users_count_day = User.where(created_at: Time.zone.now.beginning_of_day..Time.zone.now.end_of_day).count
-    @users_count_week = User.where(created_at: Time.zone.now.beginning_of_week..Time.zone.now.end_of_week).count
-  end
+  def index; end
 
   def top_users; end
 
@@ -36,5 +32,28 @@ class AdminController < ApplicationController
     @top_users.each do |user|
       user.spots_count = user.read_attribute(:spots_count)
     end
+  end
+
+  def set_counts
+    spot_count_day
+    spot_count_week
+    user_count_day
+    user_count_week
+  end
+
+  def spot_count_day
+    @spots_count_day = Spot.where(created_at: Time.zone.now.beginning_of_day..Time.zone.now.end_of_day).count
+  end
+
+  def spot_count_week
+    @spots_count_week = Spot.where(created_at: Time.zone.now.beginning_of_week..Time.zone.now.end_of_week).count
+  end
+
+  def user_count_day
+    @users_count_day = User.where(created_at: Time.zone.now.beginning_of_day..Time.zone.now.end_of_day).count
+  end
+
+  def user_count_week
+    @users_count_week = User.where(created_at: Time.zone.now.beginning_of_week..Time.zone.now.end_of_week).count
   end
 end
