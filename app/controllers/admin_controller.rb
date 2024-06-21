@@ -61,6 +61,6 @@ class AdminController < ApplicationController
   end
 
   def users_last_logged_in
-    @users = User.order(last_sign_in_at: :desc).limit(15)
+    @users = User.where.not(last_sign_in_at: nil).order(last_sign_in_at: :desc).limit(15)
   end
 end
