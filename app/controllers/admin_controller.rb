@@ -5,6 +5,7 @@ class AdminController < ApplicationController
   before_action :authorize_admin!
   before_action :top_users_by_spots, only: :top_users
   before_action :set_counts, only: :index
+  before_action :users_last_logged_in, only: :last_logged_in
 
   def index; end
 
@@ -13,6 +14,8 @@ class AdminController < ApplicationController
   def new_users
     @new_users = User.order(created_at: :desc).limit(20)
   end
+
+  def last_logged_in; end
 
   private
 
@@ -55,5 +58,9 @@ class AdminController < ApplicationController
 
   def user_count_week
     @users_count_week = User.where(created_at: Time.zone.now.beginning_of_week..Time.zone.now.end_of_week).count
+  end
+
+  def users_last_logged_in
+    @users = User.order(last_sign_in_at: :desc).limit(15)
   end
 end
