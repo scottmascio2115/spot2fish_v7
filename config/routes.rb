@@ -23,4 +23,6 @@ Rails.application.routes.draw do
   get 'admin/top_users', to: 'admin#top_users'
   get 'admin/new_users', to: 'admin#new_users'
   get 'admin/last_logged_in', to: 'admin#last_logged_in'
+  get 'ai/fishing_guide', to: 'ai#chat_index'
+  post 'ai/fishing_guide', to: 'ai#chat_completions'
 end

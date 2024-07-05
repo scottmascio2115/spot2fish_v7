@@ -1,0 +1,6 @@
+<% [@question, @response].each do |m| %>
+  <%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: m } %>
+  <%# <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
+<% end %>
+<%#
+<%# <%= turbo_stream.replace "new_chat_message", partial: "ai/new_chat_message", locals: { chat_id: @chat.id}   %>

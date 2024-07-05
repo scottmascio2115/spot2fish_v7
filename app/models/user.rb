@@ -6,6 +6,7 @@ class User < ApplicationRecord
   has_many :labels
   has_many :trip_users
   has_many :trips, through: :trip_users
+  has_many :chats
 
   validates_uniqueness_of :email
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }

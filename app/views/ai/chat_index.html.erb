@@ -1,0 +1,48 @@
+<%= form_with url: ai_fishing_guide_path, method: :post do %>
+  <%= label_tag :prompt, "Ask for fishing tips:" %>
+  <%= text_field_tag :prompt, params[:prompt] %>
+  <%= hidden_field_tag :chat_id, @chat.id %>
+  <%= submit_tag "Get Tips" %>
+<% end %>
+
+<div class="container-fluid vh-100 chat-container">
+  <div class="row h-100">
+    <!-- Chat List -->
+    <div class="col-3 chat-list">
+      <div class="list-group mt-3">
+        <% current_user.chats.last(5).each do |c| %>
+          <%= link_to c.id, admin_top_users_path, class:"list-group-item list-group-item-action" %>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Chat Body -->
+    <div class="col-9 d-flex flex-column">
+      <!-- Chat Header -->
+      <div class="border-bottom p-3">
+        <h3><%= content_tag(:i, "", class: "fas fa-robot") %> Alfred Your A.I. Fishing Guide </h3>
+      </div>
+
+      <!-- Chat Messages -->
+      <%= turbo_frame_tag "chat_messages" do %>
+        <div class="chat-body flex-grow-1 p-3 overflow-auto">
+          <% @chat.messages.each do |m| %>
+            <%= render partial: 'message', locals: { message: m } %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <!-- Input Section -->
+  <div class="navbar navbar-bottom bg-light fixed-bottom">
+    <div class="container">
+      <div class="input-group">
+        <input type="text" class="form-control" placeholder="Type a message..." aria-label="Type a message" id="messageInput">
+        <div class="input-group-append">
+          <button class="btn btn-primary" type="button" id="sendButton">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

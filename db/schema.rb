@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2024_03_28_142657) do
+ActiveRecord::Schema[7.1].define(version: 2024_07_04_150441) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -63,6 +63,13 @@ ActiveRecord::Schema[7.1].define(version: 2024_03_28_142657) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "chats", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_chats_on_user_id"
+  end
+
   create_table "label_spots", force: :cascade do |t|
     t.bigint "label_id", null: false
     t.bigint "spot_id", null: false
@@ -80,6 +87,15 @@ ActiveRecord::Schema[7.1].define(version: 2024_03_28_142657) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["user_id"], name: "index_labels_on_user_id"
+  end
+
+  create_table "messages", force: :cascade do |t|
+    t.bigint "chat_id", null: false
+    t.string "role", null: false
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_messages_on_chat_id"
   end
 
   create_table "spot_trips", id: false, force: :cascade do |t|
@@ -181,9 +197,11 @@ ActiveRecord::Schema[7.1].define(version: 2024_03_28_142657) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "chats", "users"
   add_foreign_key "label_spots", "labels"
   add_foreign_key "label_spots", "spots"
   add_foreign_key "labels", "users"
+  add_foreign_key "messages", "chats"
   add_foreign_key "trip_emails", "trips"
   add_foreign_key "user_spots", "spots"
   add_foreign_key "user_spots", "users"

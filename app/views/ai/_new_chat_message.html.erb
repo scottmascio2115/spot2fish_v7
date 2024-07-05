@@ -1,0 +1,6 @@
+<%= form_with url: ai_fishing_guide_path, method: :post do %>
+  <%= label_tag :prompt, "Ask for fishing tips:" %>
+  <%= text_field_tag :prompt, params[:prompt] %>
+  <%= hidden_field_tag :chat_id, chat_id %>
+  <%= submit_tag "Get Tips" %>
+<% end %>
