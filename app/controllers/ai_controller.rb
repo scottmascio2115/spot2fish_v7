@@ -35,8 +35,6 @@ class AiController < ApplicationController
       @response = @chat.messages.create!(role: 'assistant', content: 'Oops! Something went wrong.')
     end
 
-    respond_to do |format|
-      format.turbo_stream
-    end
+    respond_to(&:turbo_stream)
   end
 end
