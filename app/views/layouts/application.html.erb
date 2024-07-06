@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
-    <script src="https://maps.googleapis.com/maps/api/js?key=<%= Rails.application.credentials.dig(:GOOGLE_KEY) || ENV['GOOGLE_KEY'] %>&libraries=places"></script>
+    <script src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || ENV['GOOGLE_KEY'] %>&libraries=places"></script>
   </head>
 
   <body>
