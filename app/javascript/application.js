@@ -57,7 +57,16 @@ function initMap() {
     },300);
   }
 };
+
 document.addEventListener('turbo:load', function() {
+  const frame = document.getElementById('new_spot');
+  frame.addEventListener('turbo:frame-load', () => {
+    if(document.getElementById('map'))
+    {
+      initMap();
+    };
+  });
+
   const chatBody = document.querySelector('.chat-body');
 
   // Function to scroll smoothly to the bottom of the chat body with delay
