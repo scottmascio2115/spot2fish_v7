@@ -57,41 +57,53 @@ function initMap() {
     },300);
   }
 };
-
 document.addEventListener('turbo:load', function() {
-  const frame = document.getElementById('new_spot');
-  frame.addEventListener('turbo:frame-load', () => {
-    if(document.getElementById('map'))
-    {
+  // Function to initialize map if #map element exists
+  const initMapIfNeeded = () => {
+    const mapElement = document.getElementById('map');
+    if (mapElement) {
       initMap();
-    };
-  });
-
-  const chatBody = document.querySelector('.chat-body');
+    }
+  };
 
   // Function to scroll smoothly to the bottom of the chat body with delay
-  function scrollToBottomSmoothWithDelay(delayInMilliseconds) {
-    setTimeout(function() {
-      chatBody.scroll({
-        top: chatBody.scrollHeight,
-        behavior: 'smooth'
-      });
+  const scrollToBottomSmoothWithDelay = (delayInMilliseconds) => {
+    const chatBody = document.querySelector('.chat-body');
+    setTimeout(() => {
+      if (chatBody) {
+        chatBody.scroll({
+          top: chatBody.scrollHeight,
+          behavior: 'smooth'
+        });
+      }
     }, delayInMilliseconds);
-  }
+  };
 
   // Scroll to bottom initially (optional, if you want to start at the bottom)
   scrollToBottomSmoothWithDelay(100); // Adjust delay time as needed (e.g., 100 milliseconds)
 
   // Watch for changes in the chat body content using MutationObserver
-  const observer = new MutationObserver(function(mutations) {
-    mutations.forEach(function(mutation) {
-      if (mutation.type === 'childList') {
-        scrollToBottomSmoothWithDelay(100); // Scroll to bottom smoothly immediately when new content is added
-      }
+  const observeChatBodyChanges = () => {
+    const chatBody = document.querySelector('.chat-body');
+    if (!chatBody) return;
+
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.type === 'childList') {
+          scrollToBottomSmoothWithDelay(100); // Scroll to bottom smoothly immediately when new content is added
+        }
+      });
     });
-  });
 
-  // Configure the observer to watch for changes in chat body
-  observer.observe(chatBody, { childList: true, subtree: true });
+    observer.observe(chatBody, { childList: true, subtree: true });
+  };
+
+  // Init map if new_spot frame is loaded
+  const newSpotFrame = document.getElementById('new_spot');
+  if (newSpotFrame) {
+    newSpotFrame.addEventListener('turbo:frame-load', initMapIfNeeded);
+  }
+
+  // Observe changes in chat body
+  observeChatBodyChanges();
 });
-
