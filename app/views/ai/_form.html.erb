@@ -1,0 +1,10 @@
+<%= form_with url: ai_fishing_guide_path, method: :post, id: "new-message-form", class: "form-inline" do |form| %>
+  <div class="form-group mb-2">
+    <%= form.label :prompt, "Ask for fishing tips:", class: "sr-only" %>
+    <%= form.text_field :prompt, class: "form-control mr-2", placeholder: "Enter your question", id: "prompt-input" %>
+  </div>
+  <%= form.hidden_field :chat_id, value: @chat.id %>
+  <%= button_tag type: 'submit', class: 'btn btn-danger mb-2' do %>
+    <i class="fas fa-robot"></i> Get Tips
+  <% end %>
+<% end %>

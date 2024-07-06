@@ -1,5 +1,6 @@
 <%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @question } %>
 <%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @response } %>
+<%= turbo_stream.replace "new-message-form", partial: "form", locals: { chat_id: @chat.id } %>
 
   <%# <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
   <%#
