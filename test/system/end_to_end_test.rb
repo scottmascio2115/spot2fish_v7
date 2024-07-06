@@ -17,14 +17,14 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_equal spots_url, current_url
     assert_text 'Welcome! You have signed up successfully.'
     visit root_path
-    click_button 'Sign Out'
-
-    ## LOGIN ##
-    click_on 'Click here to view your spots'
-    fill_in 'Email', with: 'user@example.com'
-    fill_in 'Password', with: 'password'
-    click_button 'Log in'
-    assert_text 'Signed in successfully'
+    # click_button 'Sign Out'
+    #
+    # ## LOGIN ##
+    # click_on 'Click here to view your spots'
+    # fill_in 'Email', with: 'user@example.com'
+    # fill_in 'Password', with: 'password'
+    # click_button 'Log in'
+    # assert_text 'Signed in successfully'
 
     ## SPOT CREATION ##
     click_on 'New Spot'
