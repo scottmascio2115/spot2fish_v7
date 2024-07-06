@@ -6,6 +6,9 @@
     <%= link_to new_users_label_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_user_label" } do %>
       <%= content_tag(:i, "", class: "fas fa-tag ml-2") %> Labels
     <% end %>
+    <%= link_to ai_fishing_guide_path, class: "btn btn-outline-danger btn-lg mt-3" do %>
+      <%= content_tag(:i, "", class: "fas fa-robot") %> Alfred Your A.I. Fishing Guide
+    <% end %>
     <%= turbo_frame_tag 'sort-form' do %>
       <%= form_with url: spots_path, method: :get do |form| %>
         <div class="row">

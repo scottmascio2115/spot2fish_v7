@@ -4,7 +4,7 @@ class AiController < ApplicationController
   before_action :authenticate_user!
 
   def chat_index
-    @chat = current_user.chats.includes(:messages)&.last
+    @chat = current_user.chats&.last
     return @chat if @chat.present?
 
     @chat = current_user.chats.create
