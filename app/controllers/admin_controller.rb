@@ -42,6 +42,31 @@ class AdminController < ApplicationController
     spot_count_week
     user_count_day
     user_count_week
+    message_count
+    message_count_user
+    message_count_assistant
+    message_count_logger
+    message_count_system
+  end
+
+  def message_count
+    @message_count = Message.count
+  end
+
+  def message_count_user
+    @message_count_user = Message.where(role: 'user').count
+  end
+
+  def message_count_assistant
+    @message_count_assistant = Message.where(role: 'assistant').count
+  end
+
+  def message_count_logger
+    @message_count_logger = Message.where(role: 'logger').count
+  end
+
+  def message_count_system
+    @message_count_system = Message.where(role: 'system').count
   end
 
   def spot_count_day

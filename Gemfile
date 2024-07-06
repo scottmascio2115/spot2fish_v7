@@ -33,8 +33,8 @@ gem 'devise', '~> 4.8.1'
 
 gem 'httparty'
 
-gem 'sentry-ruby'
 gem 'sentry-rails'
+gem 'sentry-ruby'
 
 gem 'activerecord-postgres-earthdistance'
 

@@ -61,6 +61,28 @@ RSpec.describe AiController, type: :controller do
       end
     end
 
+    context 'with a prompt exceeding 150 words' do
+      let(:long_prompt) { 'word ' * 200 } # 200 words long
+
+      it 'trims the prompt to 150 words' do
+        post :chat_completions, params: { chat_id: chat.id, prompt: long_prompt }, format: :turbo_stream
+
+        chat.reload
+        expect(chat.messages.where(role: 'user').last.content.split.size).to eq(150)
+      end
+    end
+
+    context 'with a prompt within 150 words' do
+      let(:prompt) { 'Give me fishing tips for beginners.' }
+
+      it 'does not trim the prompt' do
+        post :chat_completions, params: { chat_id: chat.id, prompt: }, format: :turbo_stream
+
+        chat.reload
+        expect(chat.messages.where(role: 'user').last.content).to eq(prompt)
+      end
+    end
+
     context 'when an error occurs' do
       before do
         allow(mock_azure_service).to receive(:generate_text).and_raise(StandardError, 'Something went wrong')

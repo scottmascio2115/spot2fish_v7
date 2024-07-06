@@ -13,10 +13,10 @@ class AiController < ApplicationController
   end
 
   def chat_completions
-    prompt = params[:prompt].presence || 'Give me fishing tips for beginners.'
+    untrimmed_prompt = params[:prompt].presence || 'Give me fishing tips for beginners.'
     @chat = current_user.chats.find(params[:chat_id])
 
-    handle_chat_completions(prompt)
+    handle_chat_completions(trim_to_150_words(untrimmed_prompt))
 
     respond_to(&:turbo_stream)
   end
@@ -55,5 +55,10 @@ class AiController < ApplicationController
   def create_error_messages(prompt)
     @question = @chat.messages.create!(role: 'user', content: prompt)
     @response = @chat.messages.create!(role: 'assistant', content: 'Oops! Something went wrong.')
+  end
+
+  def trim_to_150_words(text)
+    words = text.split
+    words[0...150].join(' ')
   end
 end
