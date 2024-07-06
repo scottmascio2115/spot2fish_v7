@@ -3,38 +3,57 @@
 class AiController < ApplicationController
   before_action :authenticate_user!
 
-  ## index
   def chat_index
     @chat = current_user.chats.includes(:messages)&.last
-    if @chat.present? && @chat.messages.size > 1
-      @chat
-    elsif @chat.present? && @chat.messages.size <= 1
-      @chat
-    else
-      @chat = current_user.chats.create
-      @chat.messages.create!(role: 'system', content: ::AzureService::GROUNDING_PROMPT)
-    end
+    return @chat if @chat.present?
+
+    @chat = current_user.chats.create
+    @chat.messages.create!(role: 'system', content: ::AzureService::GROUNDING_PROMPT)
+    @chat
   end
 
-  ## post
   def chat_completions
     prompt = params[:prompt].presence || 'Give me fishing tips for beginners.'
     @chat = current_user.chats.find(params[:chat_id])
 
-    begin
-      ActiveRecord::Base.transaction do
-        @question = @chat.messages.create!(role: 'user', content: prompt)
-        openai_service = AzureService.new
-        answer = openai_service.generate_text(prompt)
-        @response = @chat.messages.create!(role: 'assistant', content: answer)
-      end
-    rescue StandardError => e
-      Rails.logger.error "Error in chat_completions: #{e.message}"
-      @logger = @chat.messages.create!(role: 'logger', content: "Error in chat_completions: #{e.message}")
-      @question = @chat.messages.create!(role: 'user', content: prompt)
-      @response = @chat.messages.create!(role: 'assistant', content: 'Oops! Something went wrong.')
-    end
+    handle_chat_completions(prompt)
 
     respond_to(&:turbo_stream)
+  end
+
+  private
+
+  def handle_chat_completions(prompt)
+    ActiveRecord::Base.transaction do
+      create_user_message(prompt)
+      answer = generate_answer(prompt)
+      create_assistant_message(answer)
+    end
+  rescue StandardError => e
+    log_error(e.message)
+    create_error_messages(prompt)
+  end
+
+  def create_user_message(prompt)
+    @question = @chat.messages.create!(role: 'user', content: prompt)
+  end
+
+  def generate_answer(prompt)
+    openai_service = AzureService.new
+    openai_service.generate_text(prompt)
+  end
+
+  def create_assistant_message(answer)
+    @response = @chat.messages.create!(role: 'assistant', content: answer)
+  end
+
+  def log_error(message)
+    Rails.logger.error "Error in chat_completions: #{message}"
+    @logger = @chat.messages.create!(role: 'logger', content: "Error in chat_completions: #{message}")
+  end
+
+  def create_error_messages(prompt)
+    @question = @chat.messages.create!(role: 'user', content: prompt)
+    @response = @chat.messages.create!(role: 'assistant', content: 'Oops! Something went wrong.')
   end
 end

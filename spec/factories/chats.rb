@@ -2,5 +2,6 @@
 
 FactoryBot.define do
   factory :chat do
+    user { association :user }
   end
 end

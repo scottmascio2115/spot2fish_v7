@@ -2,5 +2,7 @@
 
 FactoryBot.define do
   factory :message do
+    role { 'logger' }
+    content { Faker::Lorem.sentence }
   end
 end
