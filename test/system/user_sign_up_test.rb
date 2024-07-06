@@ -37,12 +37,12 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_equal spots_url, current_url
     assert_text 'Welcome! You have signed up successfully.'
     visit root_path
-    # click_button 'Sign Out'
-    # click_on 'Click here to view your spots'
-    # fill_in 'Email', with: 'user@example.com'
-    # fill_in 'Password', with: 'password'
-    # click_button 'Log in'
-    # assert_text 'Signed in successfully'
+    click_button 'Sign Out'
+    click_on 'Click here to view your spots'
+    fill_in 'Email', with: 'user@example.com'
+    fill_in 'Password', with: 'password'
+    click_button 'Log in'
+    assert_text 'Signed in successfully'
     click_on 'User Account'
     fill_in 'Password', with: 'password1'
     fill_in 'Password confirmation', with: 'password3'
@@ -64,12 +64,12 @@ class UserSignUpTest < ApplicationSystemTestCase
     assert_equal spots_url, current_url
     assert_text 'Welcome! You have signed up successfully.'
     visit root_path
-    # click_button 'Sign Out'
-    # click_on 'Click here to view your spots'
-    # sleep 1
-    # fill_in 'Email', with: 'user@example.com'
-    # fill_in 'Password', with: 'password123'
-    # click_button 'Log in'
-    # assert_text 'Invalid Email or password.'
+    click_button 'Sign Out'
+    click_on 'Click here to view your spots'
+    sleep 1
+    fill_in 'Email', with: 'user@example.com'
+    fill_in 'Password', with: 'password123'
+    click_button 'Log in'
+    assert_text 'Invalid Email or password.'
   end
 end

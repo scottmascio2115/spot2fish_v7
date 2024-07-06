@@ -14,7 +14,7 @@ class SpotsTest < ApplicationSystemTestCase
   test 'Logged in user create and view new spot' do
     visit root_path
     assert_text 'Click here to view your spots'
-    assert_text 'Alfred Your A.I. Fishing Guide'
+    assert_text 'Sign Out'
     click_on 'Click here to view your spots'
     click_on 'New Spot'
     assert_equal spots_url, current_url

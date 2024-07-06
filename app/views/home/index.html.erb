@@ -2,22 +2,29 @@
   <div class="row justify-content-center align-items-center" style="height: 50vh;">
     <div class="col-md-6 text-center">
       <% if user_signed_in? %>
-        <%= link_to spots_path, class:"btn btn-lg btn-outline-dark mb-5 mt-5 btn-fixed-width" do %>
+        <%= link_to spots_path, class:"btn btn-lg btn-outline-dark mb-2 mt-2 btn-fixed-width" do %>
           <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
         <% end %>
         <br>
-        <%= link_to ai_fishing_guide_path, class:"btn btn-lg btn-outline-danger mb-5 btn-fixed-width" do %>
+         <%= button_to destroy_user_session_path, method: :delete, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
+          <%= content_tag(:i, "", class: "fas fa-sign-out-alt") %> Sign Out
+        <% end %>
+        <%= link_to ai_fishing_guide_path, class:"btn btn-lg btn-outline-danger mb-2 btn-fixed-width" do %>
           <%= content_tag(:i, "", class: "fas fa-robot") %> Alfred Your A.I. Fishing Guide
         <% end %>
         <br>
       <% else %>
-        <%= link_to new_user_session_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" do %>
+        <%= link_to spots_path, class:"btn btn-lg btn-outline-dark mb-2 mt-2 btn-fixed-width" do %>
           <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
         <% end %>
         <br>
+        <%= link_to new_user_registration_path, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
+          <%= content_tag(:i, "", class: "fas fa-user-plus") %> Sign Up
+        <% end %>
         <%= link_to ai_fishing_guide_path, class:"btn btn-lg btn-outline-danger mb-5 btn-fixed-width" do %>
           <%= content_tag(:i, "", class: "fas fa-robot") %> Alfred Your A.I. Fishing Guide
         <% end %>
+        <br>
       <% end %>
       <br>
       <div class='image-container mb-5'>
