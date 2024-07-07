@@ -25,4 +25,5 @@ Rails.application.routes.draw do
   get 'admin/last_logged_in', to: 'admin#last_logged_in'
   get 'ai/fishing_guide', to: 'ai#chat_index'
   post 'ai/fishing_guide', to: 'ai#chat_completions'
+  post 'admin/invoke_welcome_email', to: 'admin#send_welcome_email'
 end
