@@ -19,7 +19,12 @@ class AdminController < ApplicationController
   def last_logged_in; end
 
   def send_welcome_email
-    WelcomeEmailer.send_welcome_email(User.where(email: 'scottmascio@gmail.com').first.id).deliver_now
+    user_id = User.where(email: 'scottmascio@gmail.com').first.id
+    if params[:welcome_email]
+      WelcomeEmailer.send_welcome_email(user_id).deliver_now
+    elsif params[:ai_email]
+      AiMailer.ai_email(user_id).deliver_now
+    end
     redirect_to root_path, notice: 'Custom task successfully executed.'
   end
 

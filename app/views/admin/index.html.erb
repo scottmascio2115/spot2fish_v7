@@ -6,7 +6,10 @@
     <%= link_to 'Top Users By Count of Spots', admin_top_users_path, class: 'btn btn-primary' %>
     <%= link_to 'New Users', admin_new_users_path, class: 'btn btn-primary' %>
     <%= link_to 'Last Logged In', admin_last_logged_in_path, class: 'btn btn-primary' %>
-    <%= button_to "Send welcome email", admin_invoke_welcome_email_path, method: :post, class: "btn btn-primary" %>
+    </br>
+    <%= button_to "Send welcome email", admin_invoke_welcome_email_path, method: :post, params: { welcome_email: 'true' }, class: "btn btn-primary" %>
+    </br>
+    <%= button_to "Send ai email", admin_invoke_welcome_email_path, method: :post, params: { ai_email: 'true' }, class: "btn btn-primary" %>
   </div>
 </div>
 
