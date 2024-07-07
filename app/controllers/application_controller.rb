@@ -24,8 +24,9 @@ class ApplicationController < ActionController::Base
   def ensure_eula!
     return true unless current_user.present?
     return true if current_user.agreed_to_terms?
+
     sign_out(current_user)
-    return redirect_to '/', alert: 'Please agree to terms and conditions.'
+    redirect_to '/', alert: 'Please agree to terms and conditions.'
   end
 
   def record_not_found

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2024_07_04_150441) do
+ActiveRecord::Schema[7.1].define(version: 2024_07_07_223647) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -68,6 +68,13 @@ ActiveRecord::Schema[7.1].define(version: 2024_07_04_150441) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_chats_on_user_id"
+  end
+
+  create_table "dummy_accounts", force: :cascade do |t|
+    t.string "email"
+    t.boolean "email_enrolled", default: true
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "label_spots", force: :cascade do |t|

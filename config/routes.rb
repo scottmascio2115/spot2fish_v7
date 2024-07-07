@@ -27,4 +27,6 @@ Rails.application.routes.draw do
   post 'ai/fishing_guide', to: 'ai#chat_completions'
   post 'admin/invoke_welcome_email', to: 'admin#send_welcome_email'
   get 'sentry_test', to: 'application#sentry_test'
+  post 'email', to: 'home#email'
+  get 'email_enroll', to: 'home#email_enroll'
 end

@@ -22,14 +22,14 @@ class AzureService
     options = {
       headers: {
         'Content-Type' => 'application/json',
-        'api-key' => ENV.fetch('azure_api_key', nil) || Rails.application.credentials.dig(:azure_api_key)
+        'api-key' => ENV.fetch('azure_api_key', nil) || Rails.application.credentials[:azure_api_key]
       },
       body: {
         messages:,
         max_tokens: 150
       }.to_json
     }
-    url = ENV.fetch('azure_url', nil) || Rails.application.credentials.dig(:azure_url)
+    url = ENV.fetch('azure_url', nil) || Rails.application.credentials[:azure_url]
     response = self.class.post(url, options)
     parsed_json = JSON.parse(response.body)
     parsed_json['choices'][0]['message']['content']

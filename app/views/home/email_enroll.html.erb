@@ -1,0 +1,11 @@
+<div class="container mt-5">
+  <h2>Unsubscribe from Emails</h2>
+  <p>Enter your email address below to unsubscribe from the Spot2fish mailing list.</p>
+  <%= form_with url: email_path, method: :post, local: true, class: 'form-inline' do %>
+    <div class="form-group mb-2">
+      <%= label_tag :email, 'Email', class: 'sr-only' %>
+      <%= email_field_tag :email, nil, class: 'form-control', placeholder: 'Enter your email', required: true %>
+    </div>
+    <button type="submit" class="btn btn-primary mb-2">Unsubscribe</button>
+  <% end %>
+</div>
