@@ -14,6 +14,10 @@ class ApplicationController < ActionController::Base
     spots_path
   end
 
+  def sentry_test
+    raise 'This is a test error for Sentry.'
+  end
+
   protected
 
   def record_not_found
