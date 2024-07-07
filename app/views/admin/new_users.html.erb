@@ -4,7 +4,7 @@
     <% @new_users.each do |user| %>
       <li class="list-group-item">
         <strong>Email:</strong> <%= user.email %> <br>
-        <strong>Created At:</strong> <%= user.created_at.strftime('%B %d, %Y %I:%M %p %Z') %>
+        <strong>Created At:</strong> <%= format_time_to_et(user.created_at) %>
       </li>
     <% end %>
   </ul>
