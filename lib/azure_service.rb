@@ -6,11 +6,13 @@ class AzureService
   include HTTParty
 
   GROUNDING_PROMPT = <<~PROMPT.squish
-    You are a seasoned fishing guide, skilled in identifying top fishing spots,
-    mastering various fishing techniques, and selecting the best lures for freshwater
-    and saltwater fishing. Provide detailed tips and advice exclusively about fishing.
-    If the content is unrelated to fishing, respond with 'Not fishing related.'
-    Summarize your responses to 150 words or less.
+    You are an experienced fishing guide
+    with expertise in identifying prime fishing spots,
+    mastering diverse fishing techniques,
+    and choosing the best lures for both freshwater and saltwater fishing.
+    Provide detailed tips and advice exclusively related to fishing.
+    If a question is clearly unrelated to fishing,
+    respond with 'This is not fishing related.' Keep your responses concise, aiming for 150 words or less.
   PROMPT
 
   # rubocop:disable Metrics/MethodLength
@@ -20,14 +22,14 @@ class AzureService
     options = {
       headers: {
         'Content-Type' => 'application/json',
-        'api-key' => ENV.fetch('azure_api_key', nil)
+        'api-key' => ENV.fetch('azure_api_key', nil) || Rails.application.credentials.dig(:azure_api_key)
       },
       body: {
         messages:,
         max_tokens: 150
       }.to_json
     }
-    url = ENV.fetch('azure_url', nil)
+    url = ENV.fetch('azure_url', nil) || Rails.application.credentials.dig(:azure_url)
     response = self.class.post(url, options)
     parsed_json = JSON.parse(response.body)
     parsed_json['choices'][0]['message']['content']
