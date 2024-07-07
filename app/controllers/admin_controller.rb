@@ -2,6 +2,7 @@
 
 class AdminController < ApplicationController
   before_action :authenticate_user!
+  before_action :ensure_eula!
   before_action :authorize_admin!
   before_action :top_users_by_spots, only: :top_users
   before_action :set_counts, only: :index

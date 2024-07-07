@@ -2,6 +2,7 @@
 
 class AiController < ApplicationController
   before_action :authenticate_user!
+  before_action :ensure_eula!
 
   def chat_index
     @chat = current_user.chats&.last

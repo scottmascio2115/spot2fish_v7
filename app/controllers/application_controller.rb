@@ -2,6 +2,7 @@
 
 class ApplicationController < ActionController::Base
   before_action :authenticate_user!, unless: :devise_controller?
+  before_action :ensure_eula!
   before_action :configure_permitted_parameters, if: :devise_controller?
   rescue_from ActiveRecord::RecordNotFound, with: :record_not_found
 
@@ -19,6 +20,13 @@ class ApplicationController < ActionController::Base
   end
 
   protected
+
+  def ensure_eula!
+    return true unless current_user.present?
+    return true if current_user.agreed_to_terms?
+    sign_out(current_user)
+    return redirect_to '/', alert: 'Please agree to terms and conditions.'
+  end
 
   def record_not_found
     redirect_to spots_path, alert: 'Record not found'

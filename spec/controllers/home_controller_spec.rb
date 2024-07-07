@@ -18,5 +18,10 @@ RSpec.describe HomeController, type: :controller do
       expect(controller).to receive(:authenticate_user!).never
       get :index
     end
+
+    it 'skips the eula before action' do
+      expect(controller).to receive(:ensure_eula!).never
+      get :index
+    end
   end
 end
