@@ -19,7 +19,7 @@ class AdminController < ApplicationController
 
   def send_welcome_email
     WelcomeEmailer.send_welcome_email(User.where(email: 'scottmascio@gmail.com').first.id).deliver_now
-    redirect_to root_path, notice: "Custom task successfully executed."
+    redirect_to root_path, notice: 'Custom task successfully executed.'
   end
 
   private

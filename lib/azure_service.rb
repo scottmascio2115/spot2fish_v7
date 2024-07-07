@@ -20,14 +20,14 @@ class AzureService
     options = {
       headers: {
         'Content-Type' => 'application/json',
-        'api-key' => ENV['azure_api_key']
+        'api-key' => ENV.fetch('azure_api_key', nil)
       },
       body: {
         messages:,
         max_tokens: 150
       }.to_json
     }
-    url = ENV['azure_url']
+    url = ENV.fetch('azure_url', nil)
     response = self.class.post(url, options)
     parsed_json = JSON.parse(response.body)
     parsed_json['choices'][0]['message']['content']
