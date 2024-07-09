@@ -15,7 +15,7 @@ class AzureService
     respond with 'This is not fishing related.' Keep your responses concise, aiming for 150 words or less.
   PROMPT
 
-  # rubocop:disable Metrics/MethodLength
+  # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
   def generate_text(message)
     messages = [{ role: 'system', content: GROUNDING_PROMPT }]
     messages << { role: 'user', content: message }
@@ -34,5 +34,5 @@ class AzureService
     parsed_json = JSON.parse(response.body)
     parsed_json['choices'][0]['message']['content']
   end
-  # rubocop:enable Metrics/MethodLength
+  # rubocop:enable Metrics/AbcSize, Metrics/MethodLength
 end
