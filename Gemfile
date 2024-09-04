@@ -23,8 +23,6 @@ gem 'jsbundling-rails'
 # Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]
 gem 'turbo-rails', '~> 1.0'
 
-gem 'bullet'
-
 gem 'simple_form', '~> 5.1.0'
 
 gem 'kaminari'
@@ -86,8 +84,6 @@ gem 'bundle-audit'
 
 # Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]
 gem 'stimulus-rails'
-
-gem 'twitter'
 
 # Bundle and process CSS [https://github.com/rails/cssbundling-rails]
 gem 'cssbundling-rails'
