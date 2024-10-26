@@ -79,7 +79,7 @@ GEM
       public_suffix (>= 2.0.2, < 6.0)
     ast (2.4.2)
     base64 (0.1.2)
-    bcrypt (3.1.19)
+    bcrypt (3.1.20)
     bigdecimal (3.1.8)
     bindex (0.8.1)
     bootsnap (1.16.0)
@@ -116,7 +116,7 @@ GEM
     debug (1.8.0)
       irb (>= 1.5.0)
       reline (>= 0.3.1)
-    devise (4.8.1)
+    devise (4.9.4)
       bcrypt (~> 3.0)
       orm_adapter (~> 0.1)
       railties (>= 4.1.0)
@@ -202,6 +202,7 @@ GEM
     nokogiri (1.16.7)
       mini_portile2 (~> 2.8.2)
       racc (~> 1.4)
+    observer (0.1.2)
     orm_adapter (0.5.0)
     parallel (1.23.0)
     parser (3.2.2.4)
@@ -382,7 +383,7 @@ DEPENDENCIES
   cssbundling-rails
   database_cleaner-active_record
   debug
-  devise (~> 4.8.1)
+  devise (~> 4.9.3)
   factory_bot_rails
   faker
   httparty
@@ -391,6 +392,7 @@ DEPENDENCIES
   kaminari
   letter_opener
   moonphases (~> 1.0, >= 1.0.3)
+  observer
   pg (~> 1.1)
   pry-rails
   puma (~> 6.4, >= 6.4.2)
