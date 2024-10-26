@@ -69,7 +69,7 @@ gem 'faker'
 group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem 'capybara'
-  gem 'database_cleaner-active_record'
+  gem 'database_cleaner-active_record', '~> 2.0'
   gem 'rack-test'
   gem 'selenium-webdriver'
   gem 'simplecov', require: false
