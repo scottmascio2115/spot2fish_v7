@@ -34,6 +34,8 @@ gem 'httparty'
 gem 'sentry-rails'
 gem 'sentry-ruby'
 
+gem 'rack-attack'
+
 gem 'activerecord-postgres-earthdistance'
 
 gem 'moonphases', '~> 1.0', '>= 1.0.3'

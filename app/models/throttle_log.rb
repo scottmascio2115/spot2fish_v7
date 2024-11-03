@@ -1,0 +1,2 @@
+class ThrottleLog < ApplicationRecord
+end

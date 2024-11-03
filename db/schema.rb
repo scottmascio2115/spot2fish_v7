@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2024_07_07_223647) do
+ActiveRecord::Schema[7.2].define(version: 2024_11_03_184352) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -148,6 +148,15 @@ ActiveRecord::Schema[7.1].define(version: 2024_07_07_223647) do
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["long"], name: "index_spots_on_long"
+  end
+
+  create_table "throttle_logs", force: :cascade do |t|
+    t.string "ip"
+    t.string "path"
+    t.string "request_method"
+    t.datetime "timestamp"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "trip_emails", force: :cascade do |t|

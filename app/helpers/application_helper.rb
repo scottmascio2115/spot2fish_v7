@@ -9,6 +9,8 @@ module ApplicationHelper
       'danger'
     when 'warning'
       'warning'
+    when 'error'
+      'danger'
     else
       'info'
     end

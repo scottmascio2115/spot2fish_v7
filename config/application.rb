@@ -14,6 +14,7 @@ module Spot2fishClone
     config.load_defaults 7.0
     config.autoload_paths << Rails.root.join('lib')
     config.eager_load_paths << Rails.root.join('lib')
+    config.autoload_paths += %W(#{Rails.root}/app/errors)
 
     # Configuration for the application, engines, and railties goes here.
     #

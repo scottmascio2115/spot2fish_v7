@@ -11,10 +11,15 @@
           <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-outline-dark mt-2", target: "_blank" do %>
             <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
           <% end %>
+          <br>
+          <%= button_to ai_bait_shops_path(spot_id: spot.id), method: :post, class: "btn btn-outline-danger mt-1" do %>
+            <%= content_tag(:i, "", class: "fas fa-robot") %> Find Bait Shops Near Spot
+          <% end %>
         </div>
         <div class="col-4">
+          <p class="card-text"><%= spot.strategy&.html_safe %></p>
           <% if spot.text.present? %>
-            <p class="card-text"><%= spot.text %></p>
+            <p class="card-text">Text: <%= spot.text %></p>
           <% else %>
             <%= link_to edit_spot_path(spot), class: "badge bg-light text-dark", id: "add_description_#{spot.id}" do %>
               <%= content_tag(:i, "", class: "fas fa-plus") %> Add Description

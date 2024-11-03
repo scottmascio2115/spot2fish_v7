@@ -221,6 +221,8 @@ GEM
       nio4r (~> 2.0)
     racc (1.8.1)
     rack (3.1.8)
+    rack-attack (6.7.0)
+      rack (>= 1.0, < 4)
     rack-session (2.0.0)
       rack (>= 3.0.0)
     rack-test (2.1.0)
@@ -396,6 +398,7 @@ DEPENDENCIES
   pg (~> 1.1)
   pry-rails
   puma (~> 6.4)
+  rack-attack
   rack-test
   rails
   rails-controller-testing

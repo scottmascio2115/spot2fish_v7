@@ -13,6 +13,9 @@
     <div class="col-md-9">
       <div class="p-2">
         <div class="text-danger">
+          <div id="flash" class="flash">
+            <%= render 'layouts/flash_messages' %>
+          </div>
           <h4>Have a Fishing Question?</h4>
           <p class="lead"><%= content_tag(:i, "", class: "fas fa-robot") %> Ask Alfred Your AI Fishing Guide</p>
         </div>
