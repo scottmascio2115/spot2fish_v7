@@ -61,6 +61,14 @@ a {
   border: 0 !important;
 }
 
+#spinner {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1000;
+}
+
 .navbar-brand img {
   height: 50px; /* Adjust to the height of your logo */
   margin-top: -5px; /* Align logo with the navigation bar */

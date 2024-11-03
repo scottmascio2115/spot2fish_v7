@@ -3,7 +3,7 @@
 class AiController < ApplicationController
   before_action :authenticate_user!
   before_action :ensure_eula!
-  after_action :log_ai_usage, only: [:chat_completions, :find_bait_shops]
+  after_action :log_ai_usage, only: %i[chat_completions find_bait_shops]
 
   def chat_index
     @chat = current_user.chats&.last
@@ -22,9 +22,10 @@ class AiController < ApplicationController
     handle_chat_completions(trim_to_150_words(untrimmed_prompt))
 
     respond_to(&:turbo_stream)
-  rescue AiUsageError => e
+  rescue AiUsageError
     @chat = current_user.chats.find(params[:chat_id])
-    @question = @chat.messages.create!(role: 'user', content: params[:prompt].presence || 'Give me fishing tips for beginners.')
+    @question = @chat.messages.create!(role: 'user',
+                                       content: params[:prompt].presence || 'Give me fishing tips for beginners.')
     @response = @chat.messages.create!(role: 'assistant', content: 'You have exceeded your AI usage limit for today.')
   end
 
@@ -52,8 +53,10 @@ class AiController < ApplicationController
   private
 
   def check_ai_usage
-    if ThrottleLog.where(ip: request.remote_ip, path: request.path, request_method: request.method).where('timestamp >= ?', 1.day.ago).count > 100
-      raise AiUsageError.new("You have exceeded your AI usage limit for today.")
+    if ThrottleLog.where(ip: request.remote_ip, path: request.path, request_method: request.method).where(
+      'timestamp >= ?', 1.day.ago
+    ).count > 10
+      raise AiUsageError, 'You have exceeded your AI usage limit for today.'
     end
   end
 

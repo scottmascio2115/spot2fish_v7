@@ -10,6 +10,22 @@ window.$ = $;
 
 import "./controllers"
 
+document.addEventListener('turbo:click', () => {
+  document.getElementById('spinner').style.display = 'block';
+});
+
+document.addEventListener('turbo:before-fetch-request', () => {
+  document.getElementById('spinner').style.display = 'block';
+});
+
+document.addEventListener('turbo:before-fetch-response', () => {
+  document.getElementById('spinner').style.display = 'none';
+});
+
+document.addEventListener('turbo:load', () => {
+  document.getElementById('spinner').style.display = 'none';
+});
+
 function initMap() {
   var myLatLng = {lat: 26.709552148360842, lng: -82.26318349312675};
 

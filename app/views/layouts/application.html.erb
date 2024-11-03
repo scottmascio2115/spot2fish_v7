@@ -19,6 +19,11 @@
       <div id="flash" class="flash">
         <%= render 'layouts/flash_messages' %>
       </div>
+      <div id="spinner" style="display: none;">
+        <div class="spinner-border" role="status" style="width: 5rem; height: 5rem;">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+      </div>
       <%= yield %>
     </div>
   </body>
