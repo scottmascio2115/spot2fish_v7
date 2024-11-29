@@ -69,9 +69,9 @@ Rails.application.configure do
   config.action_mailer.smtp_settings = {
     address: 'smtp.gmail.com',
     port: 587,
-    domain: Rails.application.credentials.domain,
-    user_name: Rails.application.credentials.user_name,
-    password: Rails.application.credentials.password,
+    domain: 'gmail.com',
+    user_name: 'scott@spot2fish.com',
+    password: ENV['password'],
     authentication: 'plain',
     enable_starttls_auto: true
   }
