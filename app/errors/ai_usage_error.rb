@@ -2,6 +2,6 @@
 
 class AiUsageError < StandardError
   def initialize(msg = 'AI usage limit exceeded')
-    super(msg)
+    super
   end
 end

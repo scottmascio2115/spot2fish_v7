@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe AiController, type: :controller do
-  let(:user) { create(:user) }
+  let!(:user) { create(:user) }
   let!(:chat) { create(:chat, user:) }
   let!(:message) { create(:message, chat:) }
 

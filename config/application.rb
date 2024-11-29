@@ -11,7 +11,7 @@ Bundler.require(*Rails.groups)
 module Spot2fishClone
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
-    config.load_defaults 7.0
+    config.load_defaults 8.0
     config.autoload_paths << Rails.root.join('lib')
     config.eager_load_paths << Rails.root.join('lib')
     config.autoload_paths += %W(#{Rails.root}/app/errors)
