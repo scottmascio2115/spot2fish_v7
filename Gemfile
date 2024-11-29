@@ -6,7 +6,7 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 ruby '3.3.2'
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-gem 'rails', '~> 8.0.0'
+gem 'rails'
 
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
 gem 'sprockets-rails'
@@ -27,7 +27,7 @@ gem 'simple_form', '~> 5.1.0'
 
 gem 'kaminari'
 
-gem 'devise', '~> 4.9.3'
+gem 'devise', '~> 4.9'
 
 gem 'httparty'
 
