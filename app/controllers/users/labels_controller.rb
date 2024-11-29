@@ -8,11 +8,9 @@ module Users
       @labels = current_user.labels
     end
 
-    def edit
-    end
+    def edit; end
 
-    def update
-    end
+    def update; end
 
     def show; end
 
