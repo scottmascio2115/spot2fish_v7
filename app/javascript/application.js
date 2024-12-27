@@ -72,7 +72,27 @@ function initMap() {
       $('#spot_long').css("color","black");
     },300);
   }
+
+  // Add Places Autocomplete
+  const input = document.getElementById('pac-input');
+  const autocomplete = new google.maps.places.Autocomplete(input);
+  autocomplete.bindTo('bounds', map);
+
+  autocomplete.addListener('place_changed', function() {
+    const place = autocomplete.getPlace();
+    if (!place.geometry || !place.geometry.location) {
+      console.log("No details available for input: '" + place.name + "'");
+      return;
+    }
+
+    // Move map to the searched location
+    map.setCenter(place.geometry.location);
+    map.setZoom(15);
+
+    placeMarker(place.geometry.location, map);
+  });
 };
+
 document.addEventListener('turbo:load', function() {
   // Function to initialize map if #map element exists
   const initMapIfNeeded = () => {

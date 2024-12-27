@@ -6,5 +6,18 @@
 
 <%= turbo_frame_tag "new_spot" do %>
   <%= render "form", spot: @spot %>
+  <div class="row mb-3">
+    <div class="col-md-12">
+      <span id="pac-input-description" class="text-muted small">
+        Enter a location to search and center the map:
+      </span>
+      <input
+        id="pac-input"
+        class="form-control mt-2"
+        type="text"
+        placeholder="Search for a location"
+      />
+    </div>
+  </div>
   <div id="map" style="max-height: 45vh;"></div>
 <% end %>
