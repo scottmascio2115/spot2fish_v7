@@ -2,20 +2,20 @@
 
 # rails test:system:chrome
 
-namespace :test do
-  namespace :system do
-    task chrome: :environment do |_task, _args|
-      ENV['DRIVER'] = 'chrome'
-      Rake::Task['test:system'].invoke
+namespace :send_email do
+  desc 'Send AI email'
+  task :ai_email_to_users do
+    User.each do |u|
+      AiMailer.ai_email(u.id).deliver_now
     end
   end
 end
-#
-# namespace :test do
-#   namespace :all do
-#     sh 'bundle exec rubocop -A'
-#     sh 'bin/rspec'
-#     Rake::Task['test:system'].invoke
-#     Rake::Task['test'].invoke
+
+# namespace :send_email do
+#   desc 'Prints "something" five times'
+#   task :ai_email_to_dummy_users do
+#     DummyUser.each do |u|
+#       AiMailer.ai_email(user.id).deliver_now
+#     end
 #   end
 # end
