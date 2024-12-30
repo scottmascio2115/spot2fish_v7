@@ -28,6 +28,10 @@ class AdminController < ApplicationController
     redirect_to root_path, notice: 'Custom task successfully executed.'
   end
 
+  def messages
+    @messages = Message.order(created_at: :desc)
+  end
+
   private
 
   def authorize_admin!
