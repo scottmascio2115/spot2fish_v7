@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2024_11_29_150728) do
+ActiveRecord::Schema[8.0].define(version: 2024_12_31_185446) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -73,6 +73,12 @@ ActiveRecord::Schema[8.0].define(version: 2024_11_29_150728) do
   create_table "dummy_accounts", force: :cascade do |t|
     t.string "email"
     t.boolean "email_enrolled", default: true
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "email_prospects", force: :cascade do |t|
+    t.string "email"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
   end
