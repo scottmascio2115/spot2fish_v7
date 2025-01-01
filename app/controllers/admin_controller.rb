@@ -32,6 +32,20 @@ class AdminController < ApplicationController
     @messages = Message.order(created_at: :desc)
   end
 
+  def create_email_prospect
+    @prospect = EmailProspect.new(email_prospect_params)
+    if @prospect.save
+      redirect_to admin_index_path, notice: 'Email Prospect Created.'
+    else
+      redirect_to admin_index_path, alert: @prospect.errors.full_messages.to_sentence.to_s
+    end
+  end
+
+  def email_prospects_index
+    @prospect = EmailProspect.new
+    @prospects = EmailProspect.order(created_at: :desc)
+  end
+
   private
 
   def authorize_admin!
@@ -102,5 +116,9 @@ class AdminController < ApplicationController
 
   def users_last_logged_in
     @users = User.where.not(last_sign_in_at: nil).order(last_sign_in_at: :desc).limit(15)
+  end
+
+  def email_prospect_params
+    params.require(:email_prospect).permit(:email)
   end
 end

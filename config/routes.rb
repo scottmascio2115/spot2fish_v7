@@ -24,6 +24,8 @@ Rails.application.routes.draw do
   get 'admin/new_users', to: 'admin#new_users'
   get 'admin/last_logged_in', to: 'admin#last_logged_in'
   get 'admin/messages', to: 'admin#messages'
+  post 'admin/email_prospect', to: 'admin#create_email_prospect'
+  get 'admin/email_prospects', to: 'admin#email_prospects_index'
   get 'ai/fishing_guide', to: 'ai#chat_index'
   post 'ai/fishing_guide', to: 'ai#chat_completions'
   post 'ai/bait_shops', to: 'ai#find_bait_shops'

@@ -2,7 +2,7 @@
 
 class TripSummaryMailerPreview < ActionMailer::Preview
   def summary_email
-    TripSummaryMailer.summary_email.deliver_now
+    TripSummaryMailer.summary_email(1).deliver_now
   end
 end
 
