@@ -49,6 +49,7 @@
                 <tr>
                   <th>#</th>
                   <th>Email</th>
+                  <th>Email Enrolled?</th>
                   <th>Created At</th>
                 </tr>
               </thead>
@@ -57,6 +58,7 @@
                   <tr>
                     <td><%= index + 1 %></td>
                     <td><%= prospect.email %></td>
+                    <td><%= prospect.email_enrolled? %></td>
                     <td><%= prospect.created_at.strftime("%B %d, %Y %I:%M %p") %></td>
                   </tr>
                 <% end %>
