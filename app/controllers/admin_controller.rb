@@ -37,7 +37,7 @@ class AdminController < ApplicationController
     if @prospect.save
       redirect_to admin_index_path, notice: 'Email Prospect Created.'
     else
-      redirect_to admin_index_path, alert: "#{@prospect.errors.full_messages.to_sentence}"
+      redirect_to admin_index_path, alert: @prospect.errors.full_messages.to_sentence.to_s
     end
   end
 

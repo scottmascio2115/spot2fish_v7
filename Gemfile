@@ -49,7 +49,7 @@ group :development, :test do
   gem 'letter_opener'
   gem 'pry-rails'
   gem 'rails-controller-testing'
-  gem 'rspec-rails', '~> 6.0.0'
+  gem 'rspec-rails', '~> 7.0.0'
 end
 
 gem 'rexml', '>= 3.2.7'
