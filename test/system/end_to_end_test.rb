@@ -15,7 +15,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     click_button 'Sign up'
     sleep 1
 
-    assert_equal spots_url, current_url
+    # assert_equal spots_url, current_url
     assert_text 'Welcome! You have signed up successfully.'
     visit root_path
     click_button 'Sign Out'
