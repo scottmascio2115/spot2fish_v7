@@ -13,6 +13,7 @@ class UserSignUpTest < ApplicationSystemTestCase
     check 'I Agree to Terms and Conditions and Privacy Policy'
 
     click_button 'Sign up'
+    sleep 1
 
     assert_equal spots_url, current_url
     assert_text 'Welcome! You have signed up successfully.'
