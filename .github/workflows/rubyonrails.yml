@@ -48,11 +48,6 @@ jobs:
         run: bin/rspec
       - name: Run System Tests
         run: bundle exec rails test:system
-      - name: Create Coverage Artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: code-coverage
-          path: coverage/
 
   lint:
     runs-on: ubuntu-latest
