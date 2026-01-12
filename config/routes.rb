@@ -35,4 +35,7 @@ Rails.application.routes.draw do
   get 'sentry_test', to: 'application#sentry_test'
   post 'email', to: 'home#email'
   get 'email_enroll', to: 'home#email_enroll'
+
+  # Sitemap
+  get 'sitemap.xml', to: 'sitemap#index', defaults: { format: 'xml' }
 end
