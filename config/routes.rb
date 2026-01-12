@@ -12,6 +12,8 @@ Rails.application.routes.draw do
 
   resources :trips
 
+  resources :blog_posts, only: [:index, :show], path: 'blog'
+
   root to: 'home#index'
   get '/users', to: redirect('/users/sign_up')
   get '/terms-and-conditions', to: 'home#terms_and_conditions'

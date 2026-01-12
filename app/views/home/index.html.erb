@@ -10,6 +10,10 @@
           <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
         <% end %>
         <br>
+        <%= link_to blog_posts_path, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
+          <%= content_tag(:i, "", class: "fas fa-newspaper") %> Blog Posts
+        <% end %>
+        <br>
          <%= button_to destroy_user_session_path, method: :delete, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
           <%= content_tag(:i, "", class: "fas fa-sign-out-alt") %> Sign Out
         <% end %>
@@ -20,6 +24,10 @@
       <% else %>
         <%= link_to spots_path, class:"btn btn-lg btn-outline-dark mb-2 mt-2 btn-fixed-width" do %>
           <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
+        <% end %>
+        <br>
+        <%= link_to blog_posts_path, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
+          <%= content_tag(:i, "", class: "fas fa-newspaper") %> Blog Posts
         <% end %>
         <br>
         <%= link_to new_user_registration_path, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>

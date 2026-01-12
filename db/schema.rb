@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_01_01_162443) do
+ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -63,6 +63,36 @@ ActiveRecord::Schema[8.0].define(version: 2025_01_01_162443) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "blog_posts", force: :cascade do |t|
+    t.string "title", null: false
+    t.text "content", null: false
+    t.string "slug", null: false
+    t.date "published_date", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["published_date"], name: "index_blog_posts_on_published_date"
+    t.index ["slug"], name: "index_blog_posts_on_slug", unique: true
+  end
+
+  create_table "catches", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "spot_id", null: false
+    t.bigint "fish_id", null: false
+    t.float "weight"
+    t.float "length"
+    t.string "bait_used"
+    t.datetime "caught_at", null: false
+    t.string "weather_conditions"
+    t.text "notes"
+    t.boolean "public", default: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["caught_at"], name: "index_catches_on_caught_at"
+    t.index ["fish_id"], name: "index_catches_on_fish_id"
+    t.index ["spot_id"], name: "index_catches_on_spot_id"
+    t.index ["user_id"], name: "index_catches_on_user_id"
+  end
+
   create_table "chats", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.datetime "created_at", null: false
@@ -75,6 +105,22 @@ ActiveRecord::Schema[8.0].define(version: 2025_01_01_162443) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "email_enrolled", default: true, null: false
+  end
+
+  create_table "fishes", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "scientific_name"
+    t.string "water_type"
+    t.text "description"
+    t.string "image_url"
+    t.string "common_baits"
+    t.string "typical_size_range"
+    t.string "fishing_techniques"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_fishes_on_name", unique: true
+    t.index ["scientific_name"], name: "index_fishes_on_scientific_name", unique: true, where: "(scientific_name IS NOT NULL)"
+    t.index ["water_type"], name: "index_fishes_on_water_type"
   end
 
   create_table "label_spots", force: :cascade do |t|
@@ -213,6 +259,9 @@ ActiveRecord::Schema[8.0].define(version: 2025_01_01_162443) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "catches", "fishes"
+  add_foreign_key "catches", "spots"
+  add_foreign_key "catches", "users"
   add_foreign_key "chats", "users"
   add_foreign_key "label_spots", "labels"
   add_foreign_key "label_spots", "spots"

@@ -29,3 +29,36 @@ User.all.each do |user|
     user.labels << FactoryBot.create(:label)
   end
 end
+
+puts "\n== Seeding blog posts =="
+
+blog_posts_data = [
+  {
+    title: 'Best Fishing Ponds in Tampa Bay: A Local Angler\'s Guide',
+    slug: 'best-fishing-ponds-tampa-bay',
+    published_date: Date.new(2026, 1, 15),
+    content: File.read(Rails.root.join('docs', 'spot2fish_blog_post.md'))
+  },
+  {
+    title: 'Fishing Resources for Tampa Bay Anglers',
+    slug: 'fishing-resources-tampa-bay',
+    published_date: Date.new(2026, 1, 10),
+    content: File.read(Rails.root.join('docs', 'spot2fish_resources_page.md'))
+  },
+  {
+    title: 'Understanding Pond Ecosystems: What Every Angler Should Know',
+    slug: 'understanding-pond-ecosystems',
+    published_date: Date.new(2026, 1, 5),
+    content: File.read(Rails.root.join('docs', 'spot2fish_ecosystem_guide.md'))
+  }
+]
+
+blog_posts_data.each do |data|
+  BlogPost.find_or_create_by!(slug: data[:slug]) do |post|
+    post.title = data[:title]
+    post.content = data[:content]
+    post.published_date = data[:published_date]
+  end
+end
+
+puts "Created #{BlogPost.count} blog posts"
