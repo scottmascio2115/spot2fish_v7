@@ -10,7 +10,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
-    <script src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places"></script>
+    <% if controller_name == 'spots' %>
+      <script async defer src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places"></script>
+    <% end %>
   </head>
 
   <body>
@@ -19,7 +21,7 @@
       <div id="flash" class="flash">
         <%= render 'layouts/flash_messages' %>
       </div>
-      <div id="spinner" style="display: none;">
+      <div id="spinner">
         <div class="spinner-border" role="status" style="width: 5rem; height: 5rem;">
           <span class="visually-hidden">Loading...</span>
         </div>

@@ -1,6 +1,19 @@
 @import 'bootstrap/scss/bootstrap';
 @import 'bootstrap-icons/font/bootstrap-icons';
 
+/* Prevent horizontal shift when scrollbar appears */
+html {
+  scrollbar-gutter: stable;
+  overflow-y: scroll; /* Fallback for older browsers */
+}
+
+/* Use auto overflow for browsers that support scrollbar-gutter */
+@supports (scrollbar-gutter: stable) {
+  html {
+    overflow-y: auto;
+  }
+}
+
 .error-message {
   width: 100%;
   color: red;
@@ -10,6 +23,20 @@
 
 .turbo-progress-bar {
   background: red;
+}
+
+/* Flash messages - prevent layout shift when removed */
+#flash {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  pointer-events: none;
+
+  .alert {
+    pointer-events: auto;
+  }
 }
 
 #map {
@@ -67,6 +94,14 @@ a {
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+#spinner.show {
+  opacity: 1;
+  visibility: visible;
 }
 
 .navbar-brand img {

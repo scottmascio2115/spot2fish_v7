@@ -1,6 +1,6 @@
 <div class="row mt-4">
   <div class="col-12">
-    <%= link_to blog_posts_path, class: "btn btn-outline-dark mb-3" do %>
+    <%= link_to blog_posts_path, class: "btn btn-outline-dark mb-3", data: { turbo_frame: "_top" } do %>
       <%= content_tag(:i, "", class: "fas fa-arrow-left") %> Back to Blog
     <% end %>
   </div>
@@ -20,7 +20,7 @@
           </span>
         </p>
         <div class="blog-content">
-          <%= markdown(@blog_post.content) %>
+          <%= markdown(@blog_post.content, strip_first_heading: true) %>
         </div>
       </div>
     </article>

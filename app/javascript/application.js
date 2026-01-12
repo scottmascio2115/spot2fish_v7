@@ -11,19 +11,23 @@ window.$ = $;
 import "./controllers"
 
 document.addEventListener('turbo:click', () => {
-  document.getElementById('spinner').style.display = 'block';
+  const spinner = document.getElementById('spinner');
+  if (spinner) spinner.classList.add('show');
 });
 
 document.addEventListener('turbo:before-fetch-request', () => {
-  document.getElementById('spinner').style.display = 'block';
+  const spinner = document.getElementById('spinner');
+  if (spinner) spinner.classList.add('show');
 });
 
 document.addEventListener('turbo:before-fetch-response', () => {
-  document.getElementById('spinner').style.display = 'none';
+  const spinner = document.getElementById('spinner');
+  if (spinner) spinner.classList.remove('show');
 });
 
 document.addEventListener('turbo:load', () => {
-  document.getElementById('spinner').style.display = 'none';
+  const spinner = document.getElementById('spinner');
+  if (spinner) spinner.classList.remove('show');
 });
 
 function initMap() {
@@ -94,10 +98,10 @@ function initMap() {
 };
 
 document.addEventListener('turbo:load', function() {
-  // Function to initialize map if #map element exists
+  // Function to initialize map if #map element exists and Google Maps is loaded
   const initMapIfNeeded = () => {
     const mapElement = document.getElementById('map');
-    if (mapElement) {
+    if (mapElement && typeof google !== 'undefined' && google.maps) {
       initMap();
     }
   };

@@ -9,10 +9,8 @@
 
 <div class="row">
   <div class="col-12">
-    <%= turbo_frame_tag "blog_posts" do %>
-      <% @blog_posts.each do |blog_post| %>
-        <%= render partial: 'blog_post_card', locals: { blog_post: blog_post } %>
-      <% end %>
+    <% @blog_posts.each do |blog_post| %>
+      <%= render partial: 'blog_post_card', locals: { blog_post: blog_post } %>
     <% end %>
   </div>
 </div>

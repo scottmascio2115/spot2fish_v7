@@ -1,7 +1,14 @@
 # frozen_string_literal: true
 
 module BlogPostsHelper
-  def markdown(text)
+  def markdown(text, strip_first_heading: false)
+    # Strip first H1 heading if requested (to avoid duplicate titles)
+    content = if strip_first_heading
+                text.sub(/^#\s+.+$\n*/, '')
+              else
+                text
+              end
+
     options = {
       filter_html: false,
       hard_wrap: true,
@@ -20,6 +27,6 @@ module BlogPostsHelper
     renderer = Redcarpet::Render::HTML.new(options)
     markdown_processor = Redcarpet::Markdown.new(renderer, extensions)
 
-    markdown_processor.render(text).html_safe
+    markdown_processor.render(content).html_safe
   end
 end

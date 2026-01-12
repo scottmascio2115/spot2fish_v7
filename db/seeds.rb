@@ -36,7 +36,7 @@ blog_posts_data = [
   {
     title: 'Best Fishing Ponds in Tampa Bay: A Local Angler\'s Guide',
     slug: 'best-fishing-ponds-tampa-bay',
-    published_date: Date.new(2026, 1, 15),
+    published_date: Date.new(2026, 1, 1),
     content: File.read(Rails.root.join('docs', 'spot2fish_blog_post.md'))
   },
   {

@@ -12,7 +12,7 @@
     <p class="card-text">
       <%= truncate(strip_tags(markdown(blog_post.content)), length: 200) %>
     </p>
-    <%= link_to blog_post_path(blog_post), class: "btn btn-outline-dark" do %>
+    <%= link_to blog_post_path(blog_post), class: "btn btn-outline-dark", data: { turbo_frame: "_top" } do %>
       <%= content_tag(:i, "", class: "fas fa-book-open") %> Read More
     <% end %>
   </div>
