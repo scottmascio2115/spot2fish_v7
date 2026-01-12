@@ -1,4 +1,7 @@
+# frozen_string_literal: true
+
 xml.instruct!
+# rubocop:disable Metrics/BlockLength
 xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do
   # Home page
   xml.url do
@@ -34,3 +37,4 @@ xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do
     xml.priority 0.7
   end
 end
+# rubocop:enable Metrics/BlockLength

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module BlogPostsHelper
+  # rubocop:disable Metrics/MethodLength
   def markdown(text, strip_first_heading: false)
     # Strip first H1 heading if requested (to avoid duplicate titles)
     content = if strip_first_heading
@@ -29,4 +30,5 @@ module BlogPostsHelper
 
     markdown_processor.render(content).html_safe
   end
+  # rubocop:enable Metrics/MethodLength
 end
