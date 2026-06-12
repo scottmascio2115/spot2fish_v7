@@ -1,11 +1,11 @@
 <% if message&.role == 'user' %>
-  <div class="alert alert-info align-self-end" role="alert">
-    <h6 class="mt-0"> <%= content_tag(:i, "", class: "fas fa-user") %></h6>
+  <div class="m3-chat-bubble m3-chat-bubble--user">
+    <h6 class="mt-0"><%= m3_icon('person') %></h6>
     <%= message.content %>
   </div>
 <% elsif message&.role == 'assistant' %>
-  <div class="alert alert-warning align-self-start" role="alert">
-    <h6 class="mt-0 text-danger"> <%= content_tag(:i, "", class: "fas fa-robot") %></h6>
+  <div class="m3-chat-bubble m3-chat-bubble--assistant">
+    <h6 class="mt-0"><%= m3_icon('smart_toy') %></h6>
     <%= message.content %>
   </div>
 <% end %>

@@ -41,8 +41,8 @@
     </div>
   </div>
   <div class="float-end">
-    <%= link_to trip_path(@trip), class: "btn btn-danger mt-2", method: :delete, data: { "turbo-method": :delete } do %>
-      <%= content_tag(:i, "", class: "fas fa-trash-alt") %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
+    <%= link_to trip_path(@trip), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete, data: { "turbo-method": :delete } do %>
+      <%= m3_icon('delete') %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
     <% end %>
   </div>
   </br>

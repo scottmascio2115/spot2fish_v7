@@ -23,8 +23,6 @@ gem 'jsbundling-rails'
 # Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]
 gem 'turbo-rails', '~> 1.0'
 
-gem 'simple_form', '~> 5.1.0'
-
 gem 'kaminari'
 
 gem 'devise', '~> 4.9'

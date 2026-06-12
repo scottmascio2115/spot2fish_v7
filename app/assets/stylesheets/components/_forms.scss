@@ -1,0 +1,137 @@
+// Form layout + native inputs that must stay native (Google Places
+// autocomplete, flatpickr dates) styled to match md-outlined-text-field.
+md-outlined-text-field,
+md-outlined-select {
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+// Constrain form column widths so fields don't stretch edge to edge
+.m3-form {
+  max-width: 640px;
+}
+
+.m3-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+
+  @media (max-width: 576px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Color select + live preview swatch side by side
+.m3-color-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+
+  md-outlined-select {
+    flex: 1;
+  }
+}
+
+// Label checkboxes in a responsive grid
+.m3-checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+}
+
+// Nested form rows (trip spots) as bordered sub-cards
+.m3-nested-row {
+  padding: 1rem 1rem 0.5rem;
+  margin-top: 1rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-high);
+
+  md-outlined-text-field,
+  md-outlined-select {
+    margin-bottom: 0.5rem;
+  }
+}
+
+.m3-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.m3-field-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3-input {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background-color: transparent;
+  font-family: var(--md-sys-typescale-font);
+  font-size: 1rem;
+  color: var(--md-sys-color-on-surface);
+
+  &::placeholder {
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &:hover {
+    border-color: var(--md-sys-color-on-surface);
+  }
+
+  &:focus {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: -2px;
+    border-color: transparent;
+  }
+}
+
+.m3-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+// Error-colored filled button (AI features use the red accent)
+md-filled-button.md-error {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-icon-color: var(--md-sys-color-on-error);
+  --md-filled-button-hover-icon-color: var(--md-sys-color-on-error);
+  --md-filled-button-focus-icon-color: var(--md-sys-color-on-error);
+  --md-filled-button-pressed-icon-color: var(--md-sys-color-on-error);
+}
+
+// Map-click feedback on the readonly lat/long fields
+@keyframes m3-pulse {
+  0% { background-color: var(--md-sys-color-primary-container); }
+  100% { background-color: transparent; }
+}
+
+.m3-pulse {
+  animation: m3-pulse 0.5s ease;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+}
+
+.color-preview {
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+}

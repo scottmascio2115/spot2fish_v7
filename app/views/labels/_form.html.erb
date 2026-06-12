@@ -1,10 +1,12 @@
 <div class="card mb-2 mt-3">
-  <div class="card-header"><i class="fas fa-tag"></i> Add Label to Spot </div>
+  <div class="card-header"><%= m3_icon('sell') %> Add Label to Spot</div>
   <div class="card-body">
-    <%= simple_form_for @spot, url: spot_labels_path(@spot), method: :post do |f| %>
-      <%= f.input :labels, wrapper: false, label: false, as: :select, collection: @labels, prompt: 'Select a Label', input_html: { class: 'form-control' } %>
-      <%= f.submit "Add", class: "btn btn-outline-dark mb-2 mt-2" %>
-      <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mt-2" %>
+    <%= form_with model: @spot, url: spot_labels_path(@spot), method: :post, builder: MaterialFormBuilder do |f| %>
+      <%= f.md_select :labels, @labels, label: 'Label', prompt: 'Select a Label' %>
+      <div class="d-flex align-items-center gap-2 mt-3">
+        <%= f.md_submit "Add" %>
+        <%= link_to "Cancel", spots_path, class: "m3-btn m3-btn--text" %>
+      </div>
     <% end %>
   </div>
 </div>

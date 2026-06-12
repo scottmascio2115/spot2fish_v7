@@ -3,21 +3,21 @@
 require 'rails_helper'
 
 RSpec.describe ApplicationHelper, type: :helper do
-  describe '#bootstrap_alert_class' do
+  describe '#flash_css_class' do
     it 'returns the correct class for notice' do
-      expect(bootstrap_alert_class('notice')).to eq('success')
+      expect(flash_css_class('notice')).to eq('success')
     end
 
     it 'returns the correct class for alert' do
-      expect(bootstrap_alert_class('alert')).to eq('danger')
+      expect(flash_css_class('alert')).to eq('error')
     end
 
     it 'returns the correct class for warning' do
-      expect(bootstrap_alert_class('warning')).to eq('warning')
+      expect(flash_css_class('warning')).to eq('warning')
     end
 
     it 'returns the default class for unknown types' do
-      expect(bootstrap_alert_class('unknown')).to eq('info')
+      expect(flash_css_class('unknown')).to eq('info')
     end
   end
 end

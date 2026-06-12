@@ -1,0 +1,65 @@
+// AI chat bubbles (replaces alert-info/alert-warning in ai views)
+.m3-chat-bubble {
+  max-width: 85%;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  border-radius: var(--md-sys-shape-corner-large);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+.m3-chat-bubble--user {
+  margin-left: auto;
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-bottom-right-radius: var(--md-sys-shape-corner-extra-small);
+}
+
+.m3-chat-bubble--assistant {
+  margin-right: auto;
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  border-bottom-left-radius: var(--md-sys-shape-corner-extra-small);
+}
+
+.chat-body {
+  overflow-y: auto;
+}
+
+.m3-chat-layout {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.m3-chat-window {
+  height: 55vh;
+  min-height: 320px;
+  padding: 1rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large) var(--md-sys-shape-corner-large) 0 0;
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.m3-chat-input {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-top: none;
+  border-radius: 0 0 var(--md-sys-shape-corner-large) var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container-high);
+
+  md-outlined-text-field {
+    flex: 1;
+    margin-bottom: 0;
+  }
+}
+
+.m3-chat-disclaimer {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  text-align: center;
+}

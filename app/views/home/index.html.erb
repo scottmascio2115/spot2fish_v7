@@ -2,81 +2,68 @@
   <%= render 'layouts/flash_messages' %>
 </div>
 
-<div class="mt-5 container bg-light rounded">
-  <div class="row justify-content-center align-items-center" style="height: 50vh;">
-    <div class="col-md-6 text-center">
-      <% if user_signed_in? %>
-        <%= link_to spots_path, class:"btn btn-lg btn-outline-dark mb-2 mt-2 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
-        <% end %>
-        <br>
-        <%= link_to blog_posts_path, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-newspaper") %> Blog Posts
-        <% end %>
-        <br>
-        <%= link_to ai_fishing_guide_path, class:"btn btn-lg btn-outline-danger mb-2 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-robot") %> Alfred Your A.I. Fishing Guide
-        <% end %>
-        <br>
-         <%= button_to destroy_user_session_path, method: :delete, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-sign-out-alt") %> Sign Out
-        <% end %>
-        <br>
-      <% else %>
-        <%= link_to spots_path, class:"btn btn-lg btn-outline-dark mb-2 mt-2 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-hand-pointer") %> Click here to view your spots
-        <% end %>
-        <br>
-        <%= link_to blog_posts_path, class:"btn btn-lg btn-outline-dark mb-2 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-newspaper") %> Blog Posts
-        <% end %>
-        <br>
-        <%= link_to ai_fishing_guide_path, class:"btn btn-lg btn-outline-danger mb-2 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-robot") %> Alfred Your A.I. Fishing Guide
-        <% end %>
-        <br>
-        <%= link_to new_user_registration_path, class:"btn btn-lg btn-outline-dark mb-5 btn-fixed-width" do %>
-          <%= content_tag(:i, "", class: "fas fa-user-plus") %> Sign Up
-        <% end %>
-        <br>
+<div class="page-container">
+  <section class="m3-hero">
+    <div class="m3-hero__logo image-container">
+      <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish logo">
+    </div>
+    <h1 class="m3-hero__title md-typescale-display-small">Never lose a fishing spot again</h1>
+    <p class="m3-hero__subtitle">
+      Save your favorite fishing spots from Google Maps, organize them with colors and labels,
+      plan trips with friends, and get advice from Alfred — your A.I. fishing guide.
+    </p>
+    <div class="m3-hero__actions">
+      <%= link_to spots_path, class: "m3-btn m3-btn--filled m3-btn--large" do %>
+        <%= m3_icon('location_on') %> View Your Spots
       <% end %>
-      <br>
-      <div class='image-container mb-5'>
-        <img src="<%= asset_path('logo_black.png') %>" class="mx-auto d-block">
+      <% if user_signed_in? %>
+        <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--tonal m3-btn--large" do %>
+          <%= m3_icon('smart_toy') %> Ask Alfred
+        <% end %>
+      <% else %>
+        <%= link_to new_user_registration_path, class: "m3-btn m3-btn--tonal m3-btn--large" do %>
+          <%= m3_icon('person_add') %> Sign Up Free
+        <% end %>
+      <% end %>
+    </div>
+    <div class="m3-hero__actions mt-3">
+      <%= link_to blog_posts_path, class: "m3-btn m3-btn--text" do %>
+        <%= m3_icon('newspaper') %> Blog Posts
+      <% end %>
+      <% if user_signed_in? %>
+        <%= button_to destroy_user_session_path, method: :delete, class: "m3-btn m3-btn--text" do %>
+          <%= m3_icon('logout') %> Sign Out
+        <% end %>
+      <% else %>
+        <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--text m3-btn--error" do %>
+          <%= m3_icon('smart_toy') %> Try Alfred A.I.
+        <% end %>
+      <% end %>
+    </div>
+  </section>
+
+  <div class="row">
+    <div class="col-md-4">
+      <div class="m3-stat-card m3-stat-card--quote">
+        <p class="mb-1">"Only way I save fishing spots that I find on Google Maps"</p>
+        <p class="mb-0"><strong>— Scott M.</strong></p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="m3-stat-card">
+        <div class="m3-stat-card__value"><%= User.count %></div>
+        <div class="m3-stat-card__label">Total Users</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="m3-stat-card">
+        <div class="m3-stat-card__value"><%= Spot.count %></div>
+        <div class="m3-stat-card__label">Total Spots</div>
       </div>
     </div>
   </div>
 
-  <div class="row mt-5">
-    <div class="col-md-4 mt-5 mb-3">
-      <div class="card">
-        <div class="card-body">
-          <h5 class="card-title">What people say...</h5>
-          <p class="card-text"><strong>"Only way I save fishing spots that I find on Google Maps"</strong> - Scott M.</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4 mt-5 mb-3">
-      <div class="card">
-        <div class="card-body">
-          <h5 class="card-title">Total Users</h5>
-          <p class="card-text"><%= User.count %></p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4 mt-5 mb-3">
-      <div class="card">
-        <div class="card-body">
-          <h5 class="card-title">Total Spots</h5>
-          <p class="card-text"><%= Spot.count %></p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="row justify-content-center align-items-center" style="height: 50vh;">
-    <div class="col-md-6 text-center">
-      <iframe allow="autoplay; encrypted-media" frameborder="0" height="460" width="760" src="https://www.youtube.com/embed/VKieO1LZz6w?autoplay=0"></iframe>
-    </div>
+  <div class="m3-video-card">
+    <iframe allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/VKieO1LZz6w?autoplay=0" title="Spot2Fish demo video"></iframe>
   </div>
 </div>

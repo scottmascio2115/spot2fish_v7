@@ -15,3 +15,6 @@ application.register("color", ColorController)
 
 import NestedForm from 'stimulus-rails-nested-form'
 application.register('nested-form', NestedForm)
+
+import ThemeController from "./theme_controller.js"
+application.register("theme", ThemeController)

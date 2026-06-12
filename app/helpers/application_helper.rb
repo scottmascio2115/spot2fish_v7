@@ -1,16 +1,14 @@
 # frozen_string_literal: true
 
 module ApplicationHelper
-  def bootstrap_alert_class(type)
+  def flash_css_class(type)
     case type
     when 'notice'
       'success'
-    when 'alert'
-      'danger'
+    when 'alert', 'error'
+      'error'
     when 'warning'
       'warning'
-    when 'error'
-      'danger'
     else
       'info'
     end

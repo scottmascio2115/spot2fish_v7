@@ -9,22 +9,22 @@
         <%= form_with model: @prospect, url: admin_email_prospect_path, html: { class: 'needs-validation' }, local: true do |form| %>
           <div class="mb-3">
             <%= form.label :email, "Email Address", class: "form-label" %>
-            <%= form.text_field :email, class: "form-control", placeholder: "Enter your email", required: true %>
+            <%= form.text_field :email, class: "m3-input", placeholder: "Enter your email", required: true %>
           </div>
 
           <div class="d-grid gap-2">
-            <%= form.submit "Submit", class: "btn btn-primary" %>
+            <%= form.submit "Submit", class: "m3-btn m3-btn--filled" %>
           </div>
         <% end %>
 
         <% if flash[:notice] %>
-          <div class="alert alert-success mt-3">
+          <div class="m3-banner m3-banner--warning mt-3" style="background-color: var(--app-color-success-container); color: var(--app-color-on-success-container);">
             <%= flash[:notice] %>
           </div>
         <% end %>
 
         <% if flash[:alert] %>
-          <div class="alert alert-danger mt-3">
+          <div class="error-message mt-3">
             <%= flash[:alert] %>
           </div>
         <% end %>
@@ -38,14 +38,14 @@
 
   <div class="row justify-content-center">
     <div class="col-md-8">
-      <div class="card shadow">
-        <div class="card-header text-center bg-primary text-white">
+      <div class="card">
+        <div class="card-header text-center" style="background-color: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary);">
           <h4>Email Prospect List</h4>
         </div>
         <div class="card-body">
           <% if @prospects.any? %>
-            <table class="table table-striped">
-              <thead class="table-dark">
+            <table class="m3-table">
+              <thead>
                 <tr>
                   <th>#</th>
                   <th>Email</th>

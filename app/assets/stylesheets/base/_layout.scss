@@ -1,0 +1,137 @@
+@use 'sass:map';
+
+// Containers
+.container,
+.container-fluid {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+.container {
+  max-width: 1140px;
+}
+
+// Main page surface wrapping yielded content (replaces .container.bg-light.rounded)
+.page-container {
+  max-width: 1140px;
+  width: 100%;
+  margin-inline: auto;
+  margin-block: 1rem 2rem;
+  padding: 1.5rem;
+  background-color: var(--md-sys-color-surface-container);
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+// Grid — Bootstrap-compatible class names backed by CSS grid.
+// .col-N spans at all sizes; .col-md-N spans at >=768px, full width below.
+.row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+
+  > * {
+    grid-column: span 12;
+    min-width: 0;
+  }
+}
+
+// Plain .col-N spans at >=576px and stacks below; .col-md-N at >=768px
+@media (min-width: 576px) {
+  @for $i from 1 through 12 {
+    .row > .col-#{$i} {
+      grid-column: span #{$i};
+    }
+  }
+}
+
+@media (min-width: 768px) {
+  @for $i from 1 through 12 {
+    .row > .col-md-#{$i} {
+      grid-column: span #{$i};
+    }
+  }
+}
+
+// CSS grid can't center partial-width tracks, so centered rows fall back to flex
+.row.justify-content-center {
+  display: flex;
+  flex-wrap: wrap;
+
+  > * {
+    width: 100%;
+  }
+
+  @media (min-width: 768px) {
+    > .col-md-4 { width: 33.333%; }
+    > .col-md-6 { width: 50%; }
+    > .col-md-8 { width: 66.667%; }
+  }
+}
+
+// Spacing utilities (Bootstrap scale: 0, .25, .5, 1, 1.5, 3 rem)
+$spacers: (0: 0, 1: 0.25rem, 2: 0.5rem, 3: 1rem, 4: 1.5rem, 5: 3rem);
+
+@each $key, $value in $spacers {
+  .mt-#{$key} { margin-top: $value !important; }
+  .mb-#{$key} { margin-bottom: $value !important; }
+  .ms-#{$key} { margin-left: $value !important; }
+  .me-#{$key} { margin-right: $value !important; }
+  .mx-#{$key} { margin-left: $value !important; margin-right: $value !important; }
+  .my-#{$key} { margin-top: $value !important; margin-bottom: $value !important; }
+  .p-#{$key}  { padding: $value !important; }
+  .pt-#{$key} { padding-top: $value !important; }
+  .pb-#{$key} { padding-bottom: $value !important; }
+  .gap-#{$key} { gap: $value !important; }
+}
+
+// Display / flex
+.d-flex { display: flex !important; }
+.d-grid { display: grid !important; }
+.d-block { display: block !important; }
+.d-none { display: none !important; }
+.flex-column { flex-direction: column !important; }
+.justify-content-center { justify-content: center !important; }
+.justify-content-between { justify-content: space-between !important; }
+.justify-content-end { justify-content: flex-end !important; }
+.align-items-center { align-items: center !important; }
+.float-end { float: right !important; }
+.float-start { float: left !important; }
+.w-100 { width: 100% !important; }
+
+// Text
+.text-center { text-align: center !important; }
+.text-end { text-align: right !important; }
+.text-start { text-align: left !important; }
+.text-muted { color: var(--md-sys-color-on-surface-variant) !important; }
+.text-white { color: #FFFFFF !important; }
+.text-light { color: #F5F5F5 !important; }
+.text-dark { color: #212121 !important; }
+.fw-bold { font-weight: 700 !important; }
+
+.rounded { border-radius: var(--md-sys-shape-corner-medium) !important; }
+.border { border: 1px solid var(--md-sys-color-outline-variant) !important; }
+
+.min-vh-50 { min-height: 50vh; }
+
+.text-primary-token { color: var(--md-sys-color-primary) !important; }
+
+// Simple list (replaces .list-group)
+.m3-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container);
+  overflow: hidden;
+}
+
+.m3-list__item {
+  padding: 0.75rem 1rem;
+
+  + .m3-list__item {
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+  }
+}

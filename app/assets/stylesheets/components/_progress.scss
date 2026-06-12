@@ -1,0 +1,19 @@
+#spinner {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+
+  md-circular-progress {
+    --md-circular-progress-size: 5rem;
+  }
+}
+
+#spinner.show {
+  opacity: 1;
+  visibility: visible;
+}

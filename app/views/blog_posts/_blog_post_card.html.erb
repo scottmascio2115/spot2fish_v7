@@ -5,15 +5,15 @@
     </h5>
     <p class="card-text">
       <small class="text-muted">
-        <%= content_tag(:i, "", class: "fas fa-calendar") %>
+        <%= m3_icon('calendar_month') %>
         Published: <%= blog_post.published_date.strftime("%B %d, %Y") %>
       </small>
     </p>
     <p class="card-text">
       <%= truncate(strip_tags(markdown(blog_post.content)), length: 200) %>
     </p>
-    <%= link_to blog_post_path(blog_post), class: "btn btn-outline-dark", data: { turbo_frame: "_top" } do %>
-      <%= content_tag(:i, "", class: "fas fa-book-open") %> Read More
+    <%= link_to blog_post_path(blog_post), class: "m3-btn m3-btn--outlined", data: { turbo_frame: "_top" } do %>
+      <%= m3_icon('menu_book') %> Read More
     <% end %>
   </div>
 </div>

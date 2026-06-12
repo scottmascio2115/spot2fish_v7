@@ -1,25 +1,28 @@
-<nav class="navbar navbar-expand-lg navbar-light">
-  <div class="navbar-header">
-    <a class="navbar-brand" href="/">
-      <img src="<%= asset_path('logo_black.png') %>">
-    </a>
-  </div>
-  <div class="container-fluid">
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
-        <% if user_signed_in? %>
-          <li class="nav-item">
-            <%= link_to "#{capitalize_name(current_user.name)} Account", edit_user_registration_path, class: "nav-link" %>
-          </li>
-        <% else %>
-          <li class="nav-item">
-            <%= link_to "Sign In", new_user_session_path, class: "nav-link" %>
-          </li>
-        <% end %>
-      </ul>
-    </div>
-  </div>
-</nav>
+<header class="m3-app-bar">
+  <a class="m3-app-bar__logo" href="/">
+    <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish">
+  </a>
+  <nav class="m3-app-bar__nav" aria-label="Primary">
+    <%= link_to spots_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'spots'}" do %>
+      <span class="material-symbols-outlined">location_on</span><span>Spots</span>
+    <% end %>
+    <%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}" do %>
+      <span class="material-symbols-outlined">public</span><span>Trips</span>
+    <% end %>
+    <%= link_to blog_posts_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'blog_posts'}" do %>
+      <span class="material-symbols-outlined">newspaper</span><span>Blog</span>
+    <% end %>
+    <%= link_to ai_fishing_guide_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'ai'}" do %>
+      <span class="material-symbols-outlined">smart_toy</span><span>Alfred AI</span>
+    <% end %>
+  </nav>
+  <div class="m3-app-bar__spacer"></div>
+  <% if user_signed_in? %>
+    <%= link_to "#{capitalize_name(current_user.name)} Account", edit_user_registration_path, class: "m3-btn m3-btn--text" %>
+  <% else %>
+    <%= link_to "Sign In", new_user_session_path, class: "m3-btn m3-btn--text" %>
+  <% end %>
+  <md-icon-button type="button" data-controller="theme" data-action="click->theme#toggle" aria-label="Toggle dark mode">
+    <md-icon data-theme-target="icon">dark_mode</md-icon>
+  </md-icon-button>
+</header>

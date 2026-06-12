@@ -6,7 +6,7 @@
       <% @messages.each do |message| %>
         <div class="mb-3">
           <div class="d-flex justify-content-between">
-            <strong class="text-primary"><%= message.role.capitalize %></strong>
+            <strong class="text-primary-token"><%= message.role.capitalize %></strong>
             <small class="text-muted"><%= message.created_at.strftime("%B %d, %Y %I:%M %p") %></small>
           </div>
           <p class="mb-0"><%= message.content %></p>

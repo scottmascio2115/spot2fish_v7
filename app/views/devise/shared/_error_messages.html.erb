@@ -1,11 +1,10 @@
 <% if resource.errors.any? %>
   <div id="error_explanation">
-    <div>
-      <% resource.errors.full_messages.each do | message| %>
-        <div class="alert alert-danger mt-3" data-controller="removals">
-          <%= message %>
-        </div>
-      <% end %>
-    </div>
+    <% resource.errors.full_messages.each do |message| %>
+      <%# Form errors stay visible (no removals auto-fade) so users can read them %>
+      <div class="error-message">
+        <%= message %>
+      </div>
+    <% end %>
   </div>
 <% end %>

@@ -1,23 +1,23 @@
-<div class="container-fluid bg-dark text-light p-5">
-  <div class="container bg-dark p-5">
-    <h1 class="display-4">Admin Controls</h1>
+<div class="container-fluid p-5">
+  <div class="container p-3">
+    <h1 class="md-typescale-headline-large">Admin Controls</h1>
     <hr>
     <p>Why are you here?</p>
-    <%= link_to 'Top Users By Count of Spots', admin_top_users_path, class: 'btn btn-primary' %>
-    <%= link_to 'New Users', admin_new_users_path, class: 'btn btn-primary' %>
-    <%= link_to 'Last Logged In', admin_last_logged_in_path, class: 'btn btn-primary' %>
-    <%= link_to 'Email Prospects', admin_email_prospects_path, class: 'btn btn-primary' %>
+    <%= link_to 'Top Users By Count of Spots', admin_top_users_path, class: 'm3-btn m3-btn--filled' %>
+    <%= link_to 'New Users', admin_new_users_path, class: 'm3-btn m3-btn--filled' %>
+    <%= link_to 'Last Logged In', admin_last_logged_in_path, class: 'm3-btn m3-btn--filled' %>
+    <%= link_to 'Email Prospects', admin_email_prospects_path, class: 'm3-btn m3-btn--filled' %>
     </br>
-    <%= button_to "Send welcome email", admin_invoke_welcome_email_path, method: :post, params: { welcome_email: 'true' }, class: "btn btn-primary" %>
+    <%= button_to "Send welcome email", admin_invoke_welcome_email_path, method: :post, params: { welcome_email: 'true' }, class: "m3-btn m3-btn--filled" %>
     </br>
-    <%= button_to "Send ai email", admin_invoke_welcome_email_path, method: :post, params: { ai_email: 'true' }, class: "btn btn-primary" %>
+    <%= button_to "Send ai email", admin_invoke_welcome_email_path, method: :post, params: { ai_email: 'true' }, class: "m3-btn m3-btn--filled" %>
   </div>
 </div>
 
 <div class="container mt-5">
   <div class="row">
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Spots Created Today</div>
         <div class="card-body">
           <h5 class="card-title"><%= @spots_count_day %> spots</h5>
@@ -25,7 +25,7 @@
       </div>
     </div>
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Spots Created This Week</div>
         <div class="card-body">
           <h5 class="card-title"><%= @spots_count_week %> spots</h5>
@@ -38,7 +38,7 @@
 <div class="container mt-5">
   <div class="row">
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Users Created Today</div>
         <div class="card-body">
           <h5 class="card-title"><%= @users_count_day %> users</h5>
@@ -46,7 +46,7 @@
       </div>
     </div>
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Users Created This Week</div>
         <div class="card-body">
           <h5 class="card-title"><%= @users_count_week %> users</h5>
@@ -54,16 +54,16 @@
       </div>
     </div>
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Message Count</div>
         <div class="card-body">
           <h5 class="card-title"><%= @message_count %> messages</h5>
-          <%= link_to 'All Mesasges', admin_messages_path, class: 'btn btn-primary' %>
+          <%= link_to 'All Mesasges', admin_messages_path, class: 'm3-btn m3-btn--filled' %>
         </div>
       </div>
     </div>
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Message Count User</div>
         <div class="card-body">
           <h5 class="card-title"><%= @message_count_user %> messages</h5>
@@ -71,7 +71,7 @@
       </div>
     </div>
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Message Count Assistant</div>
         <div class="card-body">
           <h5 class="card-title"><%= @message_count_assistant %> messages</h5>
@@ -79,7 +79,7 @@
       </div>
     </div>
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Message Count Logger</div>
         <div class="card-body">
           <h5 class="card-title"><%= @message_count_logger %> messages</h5>
@@ -87,7 +87,7 @@
       </div>
     </div>
     <div class="col-md-6">
-      <div class="card text-white bg-info mb-3" style="max-width: 18rem;">
+      <div class="card mb-3" style="max-width: 18rem;">
         <div class="card-header">Message Count System</div>
         <div class="card-body">
           <h5 class="card-title"><%= @message_count_system %> messages</h5>

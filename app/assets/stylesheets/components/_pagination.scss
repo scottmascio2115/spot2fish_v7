@@ -1,0 +1,42 @@
+// Styles kaminari's default markup (<nav class="pagination"> with span.page links)
+nav.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+
+  span {
+    display: inline-flex;
+  }
+
+  a,
+  span.current,
+  span.gap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 0.625rem;
+    border-radius: var(--md-sys-shape-corner-full);
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+  }
+
+  a:hover {
+    background-color: var(--md-sys-color-surface-container-highest);
+  }
+
+  span.current {
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font-weight: 500;
+  }
+
+  span.gap {
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}

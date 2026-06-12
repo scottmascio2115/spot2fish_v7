@@ -1,0 +1,124 @@
+/* Prevent horizontal shift when scrollbar appears */
+html {
+  scrollbar-gutter: stable;
+  overflow-y: scroll; /* Fallback for older browsers */
+}
+
+@supports (scrollbar-gutter: stable) {
+  html {
+    overflow-y: auto;
+  }
+}
+
+* ,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--md-sys-typescale-font);
+  font-size: 1rem;
+  line-height: 1.5;
+  background-color: var(--md-sys-color-background);
+  color: var(--md-sys-color-on-background);
+}
+
+a {
+  color: var(--md-sys-color-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+img {
+  max-width: 100%;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  margin: 1rem 0;
+}
+
+.turbo-progress-bar {
+  background: var(--md-sys-color-secondary);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.material-symbols-outlined {
+  font-size: 1.25em;
+  vertical-align: -0.25em;
+  line-height: 1;
+}
+
+/* Layout placeholders while custom elements upgrade (avoids first-paint jump) */
+md-outlined-text-field:not(:defined),
+md-outlined-select:not(:defined) {
+  display: block;
+  min-height: 56px;
+}
+
+md-filled-button:not(:defined),
+md-outlined-button:not(:defined),
+md-text-button:not(:defined) {
+  display: inline-block;
+  min-height: 40px;
+}
+
+md-checkbox:not(:defined) {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+}
+
+.fade {
+  transition: opacity 0.5s;
+}
+
+.fade.show {
+  opacity: 1;
+}
+
+.fade.fade {
+  opacity: 0;
+}
+
+.image-container {
+  position: relative;
+  display: inline-block;
+}
+
+.image-container img {
+  transition: transform 0.5s ease;
+}
+
+.image-container:hover img,
+.image-container:active img {
+  transform: rotate(360deg);
+}
+
+#map {
+  height: 45%;
+}

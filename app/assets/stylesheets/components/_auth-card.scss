@@ -1,0 +1,39 @@
+// Centered card layout for Devise pages
+.m3-auth-card {
+  max-width: 420px;
+  margin: 2rem auto;
+  padding: 2rem;
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large);
+  box-shadow: var(--m3-elevation-1);
+  text-align: center;
+
+  form {
+    text-align: left;
+  }
+
+  md-filled-button {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+}
+
+.m3-auth-card__logo {
+  height: 72px;
+  margin-bottom: 0.75rem;
+}
+
+.m3-auth-card__title {
+  margin-bottom: 1.5rem;
+}
+
+.m3-auth-card__links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}

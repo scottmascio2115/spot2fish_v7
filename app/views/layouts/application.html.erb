@@ -6,8 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
+    <%= render "layouts/theme_script" %>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
     <% if controller_name == 'spots' %>
@@ -17,14 +22,12 @@
 
   <body>
     <%= render "layouts/nav_bar" %>
-    <div class="container bg-light rounded">
+    <div class="page-container">
       <div id="flash" class="flash">
         <%= render 'layouts/flash_messages' %>
       </div>
       <div id="spinner">
-        <div class="spinner-border" role="status" style="width: 5rem; height: 5rem;">
-          <span class="visually-hidden">Loading...</span>
-        </div>
+        <md-circular-progress indeterminate aria-label="Loading"></md-circular-progress>
       </div>
       <%= yield %>
     </div>

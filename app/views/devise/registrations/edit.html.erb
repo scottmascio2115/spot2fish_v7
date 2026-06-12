@@ -1,29 +1,20 @@
-<div class="container">
-  <h2>Edit User</h2>
-  <%= form_for(resource, as: resource_name, url: registration_path(resource_name), html: { method: :put, data: { turbo: false } } ) do |f| %>
+<div class="m3-auth-card">
+  <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish" class="m3-auth-card__logo">
+  <h2 class="md-typescale-headline-small m3-auth-card__title">Edit your account</h2>
+  <%= form_for(resource, as: resource_name, url: registration_path(resource_name), builder: MaterialFormBuilder, html: { method: :put, data: { turbo: false } }) do |f| %>
     <%= render "devise/shared/error_messages", resource: resource %>
-    <div class="form-group">
-      <%= f.label :email %>
-      <%= f.email_field :email, class: "form-control", required: true %>
-    </div>
-    <div class="form-group">
-      <%= f.label :password %>
-      <%= f.password_field :password, class: "form-control", autocomplete: "off" %>
-    </div>
-    <div class="form-group">
-      <%= f.label :password_confirmation %>
-      <%= f.password_field :password_confirmation, class: "form-control", autocomplete: "off" %>
-    </div>
-    <div class="form-group">
-      <%= f.label :current_password %>
-      <%= f.password_field :current_password, class: "form-control", autocomplete: "off" %>
-    </div>
-    <div class="actions">
-      <%= f.submit "Update", class: "btn btn-outline-dark mt-1" %>
-    </div>
+    <%= f.md_text_field :email, label: 'Email', type: 'email', required: true, autocomplete: 'email' %>
+    <%= f.md_text_field :password, label: 'Password', type: 'password', autocomplete: 'new-password',
+                        supporting_text: 'Leave blank if you don\'t want to change it' %>
+    <%= f.md_text_field :password_confirmation, label: 'Password confirmation', type: 'password', autocomplete: 'new-password' %>
+    <%= f.md_text_field :current_password, label: 'Current password', type: 'password', autocomplete: 'current-password',
+                        supporting_text: 'We need your current password to confirm your changes' %>
+    <%= f.md_submit "Update" %>
   <% end %>
-  <%= button_to destroy_user_session_path, method: :delete, class:"btn btn-outline-dark mt-1 btn-fixed-width" do %>
-    <%= content_tag(:i, "", class: "fas fa-sign-out-alt") %> Sign Out
-  <% end %>
-  <%= link_to "Back", :back, class: "btn btn-light mt-1" %>
+  <div class="m3-auth-card__links">
+    <%= button_to destroy_user_session_path, method: :delete, class: "m3-btn m3-btn--outlined" do %>
+      <%= m3_icon('logout') %> Sign Out
+    <% end %>
+    <%= link_to "Back", :back, class: "m3-btn m3-btn--text" %>
+  </div>
 </div>

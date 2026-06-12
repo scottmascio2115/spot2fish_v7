@@ -1,0 +1,67 @@
+// Recolor flatpickr with M3 tokens (light + dark follow automatically).
+.flatpickr-calendar {
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--m3-elevation-2);
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+.flatpickr-months .flatpickr-month,
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-weekdays,
+span.flatpickr-weekday {
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  fill: var(--md-sys-color-on-surface);
+}
+
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month {
+  color: var(--md-sys-color-on-surface-variant);
+  fill: var(--md-sys-color-on-surface-variant);
+}
+
+.flatpickr-day {
+  color: var(--md-sys-color-on-surface);
+
+  &:hover {
+    background: var(--md-sys-color-surface-container-highest);
+    border-color: var(--md-sys-color-surface-container-highest);
+  }
+
+  &.today {
+    border-color: var(--md-sys-color-primary);
+  }
+
+  &.selected,
+  &.selected:hover {
+    background: var(--md-sys-color-primary);
+    border-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+  }
+
+  &.flatpickr-disabled,
+  &.prevMonthDay,
+  &.nextMonthDay {
+    color: var(--md-sys-color-on-surface-variant);
+    opacity: 0.5;
+  }
+}
+
+.flatpickr-time {
+  background: var(--md-sys-color-surface-container);
+
+  input,
+  .flatpickr-time-separator,
+  .flatpickr-am-pm {
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+  }
+
+  input:hover,
+  .flatpickr-am-pm:hover,
+  input:focus,
+  .flatpickr-am-pm:focus {
+    background: var(--md-sys-color-surface-container-high);
+  }
+}

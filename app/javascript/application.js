@@ -1,14 +1,7 @@
 // Entry point for the build script in your package.json
 import "@hotwired/turbo-rails"
 import "./controllers"
-import * as bootstrap from "bootstrap"
-import "@fortawesome/fontawesome-free/js/all";
-
-import $ from 'jquery';
-window.jQuery = $;
-window.$ = $;
-
-import "./controllers"
+import "./material"
 
 document.addEventListener('turbo:click', () => {
   const spinner = document.getElementById('spinner');
@@ -30,6 +23,16 @@ document.addEventListener('turbo:load', () => {
   if (spinner) spinner.classList.remove('show');
 });
 
+function setCoordinateField(id, value) {
+  const field = document.getElementById(id);
+  if (!field) return;
+  field.value = value;
+  // Restart the pulse animation so repeated map clicks flash every time
+  field.classList.remove('m3-pulse');
+  void field.offsetWidth;
+  field.classList.add('m3-pulse');
+}
+
 function initMap() {
   var myLatLng = {lat: 26.709552148360842, lng: -82.26318349312675};
 
@@ -44,8 +47,8 @@ function initMap() {
     map: map
   });
 
-  $('#spot_lat').val(myLatLng.lat);
-  $('#spot_long').val(myLatLng.lng);
+  setCoordinateField('spot_lat', myLatLng.lat);
+  setCoordinateField('spot_long', myLatLng.lng);
 
   map.addListener('click', function(e) {
     placeMarker(e.latLng, map);
@@ -61,20 +64,8 @@ function initMap() {
       map: map
     });
     map.panTo(position);
-    $('#spot_lat').val(position.lat());
-    $('#spot_long').val(position.lng());
-
-    $('#spot_lat').css("background-color","#C76969");
-    $('#spot_long').css("background-color","#C76969");
-    $('#spot_lat').css("color","#ffffff");
-    $('#spot_long').css("color","#ffffff");
-
-    setTimeout(function(){
-      $('#spot_lat').css("background-color","#ffffff");
-      $('#spot_long').css("background-color","#ffffff");
-      $('#spot_lat').css("color","black");
-      $('#spot_long').css("color","black");
-    },300);
+    setCoordinateField('spot_lat', position.lat());
+    setCoordinateField('spot_long', position.lng());
   }
 
   // Add Places Autocomplete
