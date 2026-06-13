@@ -61,6 +61,13 @@ RSpec.describe AiController, type: :controller do
         chat.reload
         expect(chat.messages.last(2).map(&:role)).to eq(%w[user assistant])
       end
+
+      it 'logs usage with the signed-in user_id' do
+        expect do
+          post :chat_completions, params:, format: :turbo_stream
+        end.to change(ThrottleLog, :count).by(1)
+        expect(ThrottleLog.last.user_id).to eq(user.id)
+      end
     end
 
     context 'with a prompt exceeding 150 words' do
@@ -232,6 +239,22 @@ RSpec.describe AiController, type: :controller do
         expect(assigns(:question)).to be_a(Message).and(be_new_record)
         expect(assigns(:response).content).to eq('Try the flats at dawn.')
         expect(assigns(:guest_prompts_left)).to eq(AiController::GUEST_PROMPT_LIMIT - 1)
+      end
+
+      # Regression guard: log_ai_usage is the first place a guest request touches
+      # the user_id column. Before throttle_logs.user_id existed, this 500'd with
+      # ActiveModel::UnknownAttributeError. Exercise the real ThrottleLog.create.
+      it 'logs usage as a ThrottleLog with a nil user_id and succeeds' do
+        expect do
+          post :chat_completions, params: { prompt: 'Where to fish?' }, format: :turbo_stream
+        end.to change(ThrottleLog, :count).by(1)
+
+        expect(response).to have_http_status(:ok)
+        log = ThrottleLog.last
+        expect(log.user_id).to be_nil
+        expect(log.path).to include('/ai/fishing_guide')
+        expect(log.request_method).to eq('POST')
+        expect(log.ip).to be_present
       end
 
       context 'when the free limit is exhausted' do

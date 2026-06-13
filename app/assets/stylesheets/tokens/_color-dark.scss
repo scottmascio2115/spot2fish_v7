@@ -54,5 +54,11 @@ html[data-theme='dark'] {
   --app-color-warning-container: #8D6E00;
   --app-color-on-warning-container: #FFF8E1;
 
+  // Skipper brand accent — dark scheme. Mirrors the M3 tertiary family (AA-compliant).
+  --app-color-skipper: #80DEEA;
+  --app-color-on-skipper: #00363D;
+  --app-color-skipper-container: #00838F;
+  --app-color-on-skipper-container: #E0F7FA;
+
   color-scheme: dark;
 }

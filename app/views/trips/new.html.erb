@@ -1,4 +1,6 @@
-<%= link_to sanitize("&larr; Back to spots"), spots_path %>
+<%= link_to spots_path, class: "m3-btn m3-btn--text" do %>
+  <%= m3_icon('arrow_back') %> Back to spots
+<% end %>
 
 <div class="header">
   <h1>New Trips Form</h1>

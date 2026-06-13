@@ -10,8 +10,8 @@
             <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "m3-btn m3-btn--outlined", target: "_blank" do %>
               <%= m3_icon('public') %> View on Map
             <% end %>
-            <%= button_to ai_bait_shops_path(spot_id: spot.id), method: :post, class: "m3-btn m3-btn--outlined m3-btn--error" do %>
-              <%= m3_icon('smart_toy') %> Skipper: Find Bait Shops
+            <%= button_to ai_bait_shops_path(spot_id: spot.id), method: :post, class: "m3-btn m3-btn--outlined m3-btn--skipper" do %>
+              <%= m3_icon('smart_toy') %> Find Bait Shops Nearby
             <% end %>
           </div>
         </div>

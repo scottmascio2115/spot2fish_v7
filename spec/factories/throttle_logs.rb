@@ -2,9 +2,14 @@
 
 FactoryBot.define do
   factory :throttle_log do
-    ip { 'MyString' }
-    path { 'MyString' }
-    request_method { 'MyString' }
-    timestamp { '2024-11-03 13:43:53' }
+    ip { '1.2.3.4' }
+    path { '/ai/fishing_guide' }
+    request_method { 'POST' }
+    timestamp { Time.current }
+    user_id { nil } # guest usage by default
+
+    trait :for_user do
+      user_id { create(:user).id }
+    end
   end
 end

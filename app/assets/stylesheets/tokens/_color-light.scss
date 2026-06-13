@@ -54,4 +54,12 @@
   --app-color-on-warning: #212121;
   --app-color-warning-container: #FFECB3;
   --app-color-on-warning-container: #7A5C00;
+
+  // Skipper brand accent (the A.I. guide). Cyan, distinct from primary blue and
+  // tonal teal so Skipper actions read as "special" without colliding with the
+  // destructive-red error token. Mirrors the M3 tertiary family (AA-compliant).
+  --app-color-skipper: #00838F;
+  --app-color-on-skipper: #FFFFFF;
+  --app-color-skipper-container: #B2EBF2;
+  --app-color-on-skipper-container: #006064;
 }

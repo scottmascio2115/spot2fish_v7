@@ -1,0 +1,103 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Authentication', type: :system, js: true do
+  describe 'signing up' do
+    it 'creates an account and lands on the spots page' do
+      visit new_user_registration_path
+
+      fill_in_md 'user_email', with: 'newangler@example.com'
+      fill_in_md 'user_password', with: 'password'
+      fill_in_md 'user_password_confirmation', with: 'password'
+      check_md 'user[agreed_to_terms]', '1'
+      click_md_button 'Sign up'
+
+      expect(page).to have_current_path(spots_path)
+      expect(User.find_by(email: 'newangler@example.com')).to be_present
+    end
+
+    it 'rejects sign up without agreeing to the terms' do
+      visit new_user_registration_path
+
+      fill_in_md 'user_email', with: 'noterms@example.com'
+      fill_in_md 'user_password', with: 'password'
+      fill_in_md 'user_password_confirmation', with: 'password'
+      click_md_button 'Sign up'
+
+      expect(page).to have_content('must be accepted')
+      expect(User.find_by(email: 'noterms@example.com')).to be_nil
+    end
+  end
+
+  describe 'signing in' do
+    let!(:user) { create(:user, email: 'angler@example.com', password: 'password') }
+
+    it 'logs in with valid credentials' do
+      visit new_user_session_path
+
+      fill_in_md 'user_email', with: user.email
+      fill_in_md 'user_password', with: 'password'
+      click_md_button 'Log in'
+
+      expect(page).to have_current_path(spots_path)
+    end
+
+    it 'rejects invalid credentials' do
+      visit new_user_session_path
+
+      fill_in_md 'user_email', with: user.email
+      fill_in_md 'user_password', with: 'wrong-password'
+      click_md_button 'Log in'
+
+      # Failed login re-renders the sign-in page rather than reaching /spots.
+      expect(page).to have_current_path(new_user_session_path)
+      expect(page).to have_css('md-filled-button', text: 'Log in')
+    end
+  end
+
+  describe 'signing out' do
+    let(:user) { create(:user) }
+
+    it 'logs the user out' do
+      sign_in_as(user)
+      visit edit_user_registration_path
+
+      click_button 'Sign Out'
+
+      expect(page).to have_current_path(root_path)
+      visit spots_path
+      expect(page).to have_current_path(new_user_session_path)
+    end
+  end
+
+  describe 'requesting a password reset' do
+    let!(:user) { create(:user, email: 'forgot@example.com') }
+
+    it 'sends reset instructions' do
+      visit new_user_password_path
+
+      fill_in_md 'user_email', with: user.email
+      click_md_button 'Send me reset password instructions'
+
+      expect(page).to have_content('reset your password')
+    end
+  end
+
+  describe 'editing the account' do
+    let(:user) { create(:user, password: 'password') }
+
+    it 'updates the email with the correct current password' do
+      sign_in_as(user)
+      visit edit_user_registration_path
+
+      fill_in_md 'user_email', with: 'updated@example.com'
+      fill_in_md 'user_current_password', with: 'password'
+      click_md_button 'Update'
+
+      # Devise redirects to the root path on a successful update.
+      expect(page).to have_current_path(root_path)
+      expect(user.reload.email).to eq('updated@example.com')
+    end
+  end
+end

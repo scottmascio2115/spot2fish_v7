@@ -40,19 +40,20 @@
     color: var(--md-sys-color-on-secondary-container);
   }
 
-  // Flagship feature link reads as a highlighted pill even when inactive
+  // Flagship feature link (Skipper) reads as a highlighted pill even when inactive,
+  // using the Skipper brand accent to match the Skipper CTAs across the app.
   &--feature {
-    background-color: var(--md-sys-color-primary-container);
-    color: var(--md-sys-color-on-primary-container);
+    background-color: var(--app-color-skipper-container);
+    color: var(--app-color-on-skipper-container);
 
     &:hover {
-      background-color: var(--md-sys-color-primary-container);
+      background-color: var(--app-color-skipper-container);
       filter: brightness(0.96);
     }
 
     &.active {
-      background-color: var(--md-sys-color-primary);
-      color: var(--md-sys-color-on-primary);
+      background-color: var(--app-color-skipper);
+      color: var(--app-color-on-skipper);
     }
   }
 

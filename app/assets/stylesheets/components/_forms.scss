@@ -105,17 +105,17 @@ md-outlined-select {
   font-size: 0.9375rem;
 }
 
-// Error-colored filled button (AI features use the red accent)
-md-filled-button.md-error {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-  --md-filled-button-hover-label-text-color: var(--md-sys-color-on-error);
-  --md-filled-button-focus-label-text-color: var(--md-sys-color-on-error);
-  --md-filled-button-pressed-label-text-color: var(--md-sys-color-on-error);
-  --md-filled-button-icon-color: var(--md-sys-color-on-error);
-  --md-filled-button-hover-icon-color: var(--md-sys-color-on-error);
-  --md-filled-button-focus-icon-color: var(--md-sys-color-on-error);
-  --md-filled-button-pressed-icon-color: var(--md-sys-color-on-error);
+// Skipper-accented filled button (the A.I. guide submit, etc.)
+md-filled-button.md-skipper {
+  --md-filled-button-container-color: var(--app-color-skipper);
+  --md-filled-button-label-text-color: var(--app-color-on-skipper);
+  --md-filled-button-hover-label-text-color: var(--app-color-on-skipper);
+  --md-filled-button-focus-label-text-color: var(--app-color-on-skipper);
+  --md-filled-button-pressed-label-text-color: var(--app-color-on-skipper);
+  --md-filled-button-icon-color: var(--app-color-on-skipper);
+  --md-filled-button-hover-icon-color: var(--app-color-on-skipper);
+  --md-filled-button-focus-icon-color: var(--app-color-on-skipper);
+  --md-filled-button-pressed-icon-color: var(--app-color-on-skipper);
 }
 
 // Map-click feedback on the readonly lat/long fields

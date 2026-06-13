@@ -85,6 +85,19 @@
   --_on-accent: var(--md-sys-color-on-error);
 }
 
+// Skipper (A.I. guide) brand accent. Use for Skipper actions across the app so
+// they read as the flagship feature; never reuse --error for non-destructive CTAs.
+.m3-btn--skipper {
+  --_accent: var(--app-color-skipper);
+  --_on-accent: var(--app-color-on-skipper);
+}
+
+// Tonal Skipper variant — softer secondary emphasis using the container pair.
+.m3-btn--skipper.m3-btn--tonal {
+  background: var(--app-color-skipper-container);
+  color: var(--app-color-on-skipper-container);
+}
+
 .m3-btn--large {
   min-height: 48px;
   padding: 0.625rem 2rem;

@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+require 'capybara/rspec'
+require 'selenium-webdriver'
+
+# Headless Chrome for `js: true` system specs. Relies on Selenium Manager
+# (bundled with selenium-webdriver 4.11+) to resolve the chromedriver binary,
+# so we deliberately do NOT require 'webdrivers' here.
+Capybara.register_driver :selenium_chrome_headless do |app|
+  options = Selenium::WebDriver::Chrome::Options.new
+  options.add_argument('--headless=new')
+  options.add_argument('--disable-gpu')
+  options.add_argument('--no-sandbox')
+  options.add_argument('--disable-dev-shm-usage')
+  options.add_argument('--window-size=1400,1400')
+
+  Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
+end
+
+Capybara.javascript_driver = :selenium_chrome_headless
+Capybara.default_max_wait_time = 5
+Capybara.disable_animation = true
+Capybara.server = :puma, { Silent: true }
+
+RSpec.configure do |config|
+  # Plain system specs run without JS (rack_test); tag a spec `js: true` to get
+  # a real browser. Most of this app's forms are @material/web custom elements
+  # that only work under a JS driver, so form-driven specs must use `js: true`.
+  config.before(:each, type: :system) do
+    driven_by :rack_test
+  end
+
+  config.before(:each, type: :system, js: true) do
+    driven_by :selenium_chrome_headless
+  end
+end

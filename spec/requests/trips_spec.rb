@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Trips', type: :request do
+  let(:user) { create(:user) }
+
+  let(:base_attrs) do
+    { name: 'Weekend Trip', start_date: '2026-07-01 08:00', end_date: '2026-07-02 17:00' }
+  end
+
+  describe 'authentication guard' do
+    it 'redirects a guest to sign in' do
+      get trips_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
+  context 'when signed in' do
+    before { sign_in user }
+
+    describe 'GET /trips' do
+      it 'lists the user trips' do
+        create(:trip, users: [user], name: 'Keys Run')
+        get trips_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Keys Run')
+      end
+    end
+
+    describe 'POST /trips' do
+      it 'creates a trip without spots or emails' do
+        expect { post trips_path, params: { trip: base_attrs } }.to change(user.trips, :count).by(1)
+        expect(response).to redirect_to(trips_path)
+      end
+
+      it 'adds valid participant emails' do
+        post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, b@example.com') }
+
+        expect(user.trips.last.trip_emails.pluck(:email)).to match_array(%w[a@example.com b@example.com])
+      end
+
+      it 'skips all emails when any one is invalid' do
+        post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, not-an-email') }
+
+        expect(user.trips.last.trip_emails).to be_empty
+      end
+
+      it 'attaches an existing spot' do
+        spot = create(:spot, users: [user])
+        post trips_path, params: { trip: base_attrs.merge(spots_attributes: { '0' => { id: spot.id } }) }
+
+        expect(user.trips.last.spots).to include(spot)
+      end
+
+      it 'rejects a trip without a name' do
+        post trips_path, params: { trip: base_attrs.merge(name: '') }
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
+    describe 'DELETE /trips/:id' do
+      it 'destroys the trip' do
+        trip = create(:trip, users: [user])
+        expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
+      end
+    end
+  end
+end

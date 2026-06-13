@@ -1,7 +1,9 @@
 <div class="row">
   <div class="col-6">
-    <%= link_to new_trip_path, class: "m3-btn m3-btn--outlined mt-3", data: { turbo_frame: "new_trip" } do %>
-      <%= m3_icon('add_circle') %> New Trip
+    <% unless @trips.none? %>
+      <%= link_to new_trip_path, class: "m3-btn m3-btn--outlined mt-3", data: { turbo_frame: "new_trip" } do %>
+        <%= m3_icon('add_circle') %> New Trip
+      <% end %>
     <% end %>
   </div>
   <div class="col-6">

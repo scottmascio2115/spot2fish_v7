@@ -17,10 +17,13 @@ class Spot < ApplicationRecord
 
   attr_accessor :ids
 
-  # Material Design 500-series palette. Keys are stored in spots.color, so
-  # they must not change; hex values are resolved at render time.
+  # User-pickable spot swatches. Keys are stored in spots.color, so they must
+  # not change; hex values are resolved at render time. Values align with the
+  # M3 theme tokens where a clear equivalent exists (Blue → primary #1976D2,
+  # Green → success, Red → error, Yellow → warning); the rest stay distinct,
+  # nameable colors for the picker.
   HEX_VALUES = {
-    Blue: '#2196F3',
+    Blue: '#1976D2',
     Gray: '#9E9E9E',
     Green: '#4CAF50',
     Red: '#F44336',

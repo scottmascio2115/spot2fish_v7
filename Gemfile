@@ -73,9 +73,9 @@ group :test do
   gem 'capybara'
   gem 'database_cleaner-active_record', '~> 2.0'
   gem 'rack-test'
-  gem 'selenium-webdriver'
+  gem 'selenium-webdriver', '>= 4.11'
   gem 'simplecov', require: false
-  gem 'webdrivers', '~> 5.0', require: false
+  gem 'webmock'
 end
 
 gem 'brakeman', group: %i[development]
