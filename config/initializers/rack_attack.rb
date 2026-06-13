@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+# Network-level throttling for the AI endpoints. This stops rapid bursts before
+# they ever reach AiController/Azure, complementing the per-user daily limits in
+# AiController and the Azure-side budget/quota (see docs/azure_cost_controls.md).
+class Rack::Attack
+  AI_PATH_PREFIX = '/ai'
+
+  def self.ai_request?(req)
+    req.post? && req.path.start_with?(AI_PATH_PREFIX)
+  end
+
+  # Per-IP burst limit on AI POSTs.
+  throttle('ai/ip', limit: 15, period: 1.hour) do |req|
+    req.ip if ai_request?(req)
+  end
+
+  # Global safety net: cap total AI POSTs/minute across all clients so a
+  # distributed flood can't run up the Azure bill faster than we can react.
+  throttle('ai/global', limit: 60, period: 1.minute) do |req|
+    'ai-global' if ai_request?(req)
+  end
+
+  self.throttled_responder = lambda do |_req|
+    [429, { 'Content-Type' => 'text/plain' },
+     ["Whoa, easy there — Skipper needs a breather. Please try again shortly.\n"]]
+  end
+end

@@ -85,6 +85,32 @@ RSpec.describe AiController, type: :controller do
       end
     end
 
+    context 'conversation history' do
+      it 'sends the recent user/assistant messages (with the new prompt) to Azure' do
+        create(:message, chat:, role: 'user', content: 'Best lure for bass?')
+        create(:message, chat:, role: 'assistant', content: 'A spinnerbait.')
+
+        post :chat_completions, params:, format: :turbo_stream
+
+        expect(mock_azure_service).to have_received(:generate_text) do |history|
+          expect(history).to all(include(role: be_in(%w[user assistant])))
+          expect(history.last).to eq(role: 'user', content: 'Give me fishing tips for beginners.')
+          expect(history.map { |m| m[:content] }).to include('Best lure for bass?', 'A spinnerbait.')
+        end
+      end
+
+      it 'caps history to MAX_HISTORY_MESSAGES and excludes system/logger rows' do
+        10.times { |i| create(:message, chat:, role: 'user', content: "q#{i}") }
+
+        post :chat_completions, params:, format: :turbo_stream
+
+        expect(mock_azure_service).to have_received(:generate_text) do |history|
+          expect(history.size).to eq(AiController::MAX_HISTORY_MESSAGES)
+          expect(history.map { |m| m[:role] }).not_to include('system', 'logger')
+        end
+      end
+    end
+
     context 'when an error occurs' do
       before do
         allow(mock_azure_service).to receive(:generate_text).and_raise(StandardError, 'Something went wrong')
@@ -143,6 +169,38 @@ RSpec.describe AiController, type: :controller do
           chat.messages.where(role: 'assistant').last.content
         ).to eq('You have exceeded your AI usage limit for today.')
       end
+    end
+  end
+
+  describe 'per-user usage limits' do
+    let(:mock_azure_service) do
+      instance_double(AzureService, generate_text: 'Here are some fishing tips.')
+    end
+
+    before { allow(AzureService).to receive(:new).and_return(mock_azure_service) }
+
+    it 'blocks the user once their own daily limit is reached' do
+      AiController::USER_PROMPT_LIMIT.times do
+        ThrottleLog.create!(user_id: user.id, ip: '1.2.3.4', path: '/ai/fishing_guide',
+                            request_method: 'POST', timestamp: Time.current)
+      end
+
+      post :chat_completions, params: { chat_id: chat.id, prompt: 'More tips' }, format: :turbo_stream
+
+      expect(chat.messages.where(role: 'assistant').last.content)
+        .to eq('You have exceeded your AI usage limit for today.')
+    end
+
+    it 'does not count another user sharing the same IP against this user' do
+      other = create(:user)
+      AiController::USER_PROMPT_LIMIT.times do
+        ThrottleLog.create!(user_id: other.id, ip: '1.2.3.4', path: '/ai/fishing_guide',
+                            request_method: 'POST', timestamp: Time.current)
+      end
+
+      post :chat_completions, params: { chat_id: chat.id, prompt: 'My turn' }, format: :turbo_stream
+
+      expect(chat.messages.where(role: 'assistant').last.content).to eq('Here are some fishing tips.')
     end
   end
 

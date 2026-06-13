@@ -5,6 +5,14 @@ class AiController < ApplicationController
   # per IP per day (tracked via ThrottleLog), then a signup wall.
   GUEST_PROMPT_LIMIT = 3
   USER_PROMPT_LIMIT = 10
+  # App-wide ceiling across all users/IPs in a rolling 24h window. A backstop
+  # against distributed abuse that per-user limits can't catch. The hard cap on
+  # spend still lives in Azure (budget + deployment quota) — see
+  # docs/azure_cost_controls.md.
+  GLOBAL_DAILY_PROMPT_LIMIT = 1_000
+  # Number of recent user/assistant messages sent to Azure as context so Skipper
+  # can follow up coherently while keeping token usage (and cost) bounded.
+  MAX_HISTORY_MESSAGES = 6
 
   skip_before_action :authenticate_user!, only: %i[chat_index chat_completions]
   after_action :log_ai_usage, only: %i[chat_completions find_bait_shops]
@@ -90,12 +98,19 @@ class AiController < ApplicationController
     params[:prompt].presence || 'Give me fishing tips for beginners.'
   end
 
+  # Only invoked for signed-in flows, so current_user is always present here.
   def check_ai_usage
-    if ThrottleLog.where(ip: request.remote_ip, path: request.path, request_method: request.method).where(
-      'timestamp >= ?', 1.day.ago
-    ).count > USER_PROMPT_LIMIT
-      raise AiUsageError, 'You have exceeded your AI usage limit for today.'
-    end
+    raise AiUsageError, 'Skipper is at capacity right now — please try again later.' if global_prompts_used >= GLOBAL_DAILY_PROMPT_LIMIT
+    raise AiUsageError, 'You have exceeded your AI usage limit for today.' if user_prompts_used >= USER_PROMPT_LIMIT
+  end
+
+  def user_prompts_used
+    ThrottleLog.where(user_id: current_user.id)
+               .where('timestamp >= ?', 1.day.ago).count
+  end
+
+  def global_prompts_used
+    ThrottleLog.where('timestamp >= ?', 1.day.ago).count
   end
 
   def log_ai_usage
@@ -103,6 +118,7 @@ class AiController < ApplicationController
 
     ThrottleLog.create(
       ip: request.remote_ip,
+      user_id: current_user&.id,
       path: request.path,
       request_method: request.method,
       timestamp: Time.current
@@ -122,7 +138,7 @@ class AiController < ApplicationController
   def handle_chat_completions(prompt)
     ActiveRecord::Base.transaction do
       create_user_message(prompt)
-      answer = generate_answer(prompt)
+      answer = generate_answer
       create_assistant_message(answer)
     end
   rescue StandardError => e
@@ -134,9 +150,18 @@ class AiController < ApplicationController
     @question = @chat.messages.create!(role: 'user', content: prompt)
   end
 
-  def generate_answer(prompt)
-    openai_service = AzureService.new
-    openai_service.generate_text(prompt)
+  # Sends the recent conversation (including the just-created user message) so
+  # Skipper has context for follow-ups. AzureService prepends the system prompt.
+  def generate_answer
+    AzureService.new.generate_text(conversation_history)
+  end
+
+  def conversation_history
+    @chat.messages
+         .where(role: %w[user assistant])
+         .order(:created_at)
+         .last(MAX_HISTORY_MESSAGES)
+         .map { |m| { role: m.role, content: m.content } }
   end
 
   def create_assistant_message(answer)

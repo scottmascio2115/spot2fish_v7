@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_12_184812) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -98,6 +98,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_chats_on_user_id"
+  end
+
+  create_table "device_tokens", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "token", null: false
+    t.string "platform", default: "ios", null: false
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token"], name: "index_device_tokens_on_token", unique: true
+    t.index ["user_id", "token"], name: "index_device_tokens_on_user_id_and_token", unique: true
+    t.index ["user_id"], name: "index_device_tokens_on_user_id"
   end
 
   create_table "email_prospects", force: :cascade do |t|
@@ -203,6 +215,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.datetime "timestamp"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["ip", "path", "timestamp"], name: "index_throttle_logs_on_ip_and_path_and_timestamp"
+    t.index ["timestamp"], name: "index_throttle_logs_on_timestamp"
+    t.index ["user_id", "timestamp"], name: "index_throttle_logs_on_user_id_and_timestamp"
   end
 
   create_table "trip_emails", force: :cascade do |t|
@@ -263,6 +279,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
   add_foreign_key "catches", "spots"
   add_foreign_key "catches", "users"
   add_foreign_key "chats", "users"
+  add_foreign_key "device_tokens", "users"
   add_foreign_key "label_spots", "labels"
   add_foreign_key "label_spots", "spots"
   add_foreign_key "labels", "users"
