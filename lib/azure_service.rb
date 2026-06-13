@@ -6,7 +6,7 @@ class AzureService
   include HTTParty
 
   GROUNDING_PROMPT = <<~PROMPT.squish
-    You are an experienced fishing guide
+    You are Skipper, an experienced fishing guide
     with expertise in identifying prime fishing spots,
     mastering diverse fishing techniques,
     and choosing the best lures for both freshwater and saltwater fishing.

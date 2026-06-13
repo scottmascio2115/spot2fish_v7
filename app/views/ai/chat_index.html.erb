@@ -1,39 +1,41 @@
+<% content_for :meta_description, 'Ask Skipper, the free A.I. fishing guide — where to fish, what lure to throw, and how to rig it. 3 free questions, no account needed.' %>
 <div class="m3-chat-layout">
   <div id="flash" class="flash">
     <%= render 'layouts/flash_messages' %>
   </div>
 
   <div class="text-center mb-3">
-    <h4 class="md-typescale-headline-small mb-1">Have a Fishing Question?</h4>
-    <p class="text-muted mb-2"><%= m3_icon('smart_toy') %> Ask Alfred — Your A.I. Fishing Guide</p>
-    <div class="m3-banner m3-banner--warning">
-      <%= m3_icon('warning') %>
-      <strong>This page is in beta!</strong> It will undergo changes and improvements.
-    </div>
+    <h4 class="md-typescale-headline-small mb-1">Ask Skipper</h4>
+    <p class="text-muted mb-2"><%= m3_icon('smart_toy') %> Your A.I. Fishing Guide — where to fish, what to throw, how to rig it</p>
+    <% unless user_signed_in? %>
+      <%= render 'ai/guest_banner' %>
+    <% end %>
   </div>
 
   <div class="chat-body m3-chat-window">
     <%= turbo_frame_tag "chat_messages" do %>
-      <% if @chat.messages.count > 1 %>
+      <% if user_signed_in? && @chat.messages.count > 1 %>
         <% @chat.messages.order(created_at: :asc).each do |m| %>
           <%= render partial: 'message', locals: { message: m } %>
         <% end %>
       <% else %>
         <div class="m3-chat-bubble m3-chat-bubble--assistant">
           <h6 class="mt-0"><%= m3_icon('smart_toy') %></h6>
-          Ask Alfred where to go fishing? What lure to use? How to cast a baitcaster? Anything fishing related!
+          Ahoy! I'm Skipper, your A.I. fishing guide. Ask me where to go fishing, what lure to use,
+          how to cast a baitcaster — anything fishing related. Try one of the questions below to get started!
         </div>
       <% end %>
     <% end %>
   </div>
-  <%= form_with url: ai_fishing_guide_path, method: :post, id: "new-message-form" do |form| %>
-    <div class="m3-chat-input">
-      <md-outlined-text-field label="Ask for fishing tips" placeholder="Enter your question" name="prompt" id="prompt-input" required></md-outlined-text-field>
-      <%= form.hidden_field :chat_id, value: @chat.id %>
-      <md-filled-button type="submit" class="md-error">
-        <md-icon slot="icon">smart_toy</md-icon> Ask
-      </md-filled-button>
-    </div>
-    <p class="m3-chat-disclaimer">Alfred is powered by OpenAI GPT and can make mistakes. Check important info.</p>
+  <% show_suggestions = user_signed_in? ? @chat.messages.count <= 1 : @guest_prompts_left.positive? %>
+  <% if show_suggestions %>
+    <%= render 'ai/suggestions' %>
   <% end %>
+  <%= render 'form' %>
+  <p class="m3-chat-disclaimer">
+    Skipper is powered by A.I. and can make mistakes — check important info.
+    <% if user_signed_in? %>
+      This page is in beta and will keep improving.
+    <% end %>
+  </p>
 </div>

@@ -1,3 +1,4 @@
+<% content_for :meta_description, 'Skipper, your free A.I. fishing guide — ask 3 questions free, no account needed. Save the fishing spots you find on Google Maps so you never lose them.' %>
 <div id="flash" class="flash">
   <%= render 'layouts/flash_messages' %>
 </div>
@@ -7,23 +8,18 @@
     <div class="m3-hero__logo image-container">
       <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish logo">
     </div>
-    <h1 class="m3-hero__title md-typescale-display-small">Never lose a fishing spot again</h1>
+    <h1 class="m3-hero__title md-typescale-display-small">Your A.I. fishing guide. Your secret spots.</h1>
     <p class="m3-hero__subtitle">
-      Save your favorite fishing spots from Google Maps, organize them with colors and labels,
-      plan trips with friends, and get advice from Alfred — your A.I. fishing guide.
+      Ask Skipper anything — where they're biting, what to throw, how to rig it.
+      <strong>3 free questions, no account needed.</strong>
+      Then save the spots you find on Google Maps so you never lose them.
     </p>
     <div class="m3-hero__actions">
-      <%= link_to spots_path, class: "m3-btn m3-btn--filled m3-btn--large" do %>
-        <%= m3_icon('location_on') %> View Your Spots
+      <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--filled m3-btn--large" do %>
+        <%= m3_icon('smart_toy') %> Ask Skipper
       <% end %>
-      <% if user_signed_in? %>
-        <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--tonal m3-btn--large" do %>
-          <%= m3_icon('smart_toy') %> Ask Alfred
-        <% end %>
-      <% else %>
-        <%= link_to new_user_registration_path, class: "m3-btn m3-btn--tonal m3-btn--large" do %>
-          <%= m3_icon('person_add') %> Sign Up Free
-        <% end %>
+      <%= link_to spots_path, class: "m3-btn m3-btn--tonal m3-btn--large" do %>
+        <%= m3_icon('location_on') %> Save Spots from Google Maps
       <% end %>
     </div>
     <div class="m3-hero__actions mt-3">
@@ -35,8 +31,8 @@
           <%= m3_icon('logout') %> Sign Out
         <% end %>
       <% else %>
-        <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--text m3-btn--error" do %>
-          <%= m3_icon('smart_toy') %> Try Alfred A.I.
+        <%= link_to new_user_registration_path, class: "m3-btn m3-btn--text" do %>
+          <%= m3_icon('person_add') %> Sign Up Free
         <% end %>
       <% end %>
     </div>

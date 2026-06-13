@@ -1,8 +1,11 @@
 <%= form_with url: ai_fishing_guide_path, method: :post, id: "new-message-form" do |form| %>
-  <md-outlined-text-field label="Ask for fishing tips" placeholder="Enter your question" name="prompt" id="prompt-input"></md-outlined-text-field>
-  <%= form.hidden_field :chat_id, value: @chat.id %>
-  <md-filled-button type="submit" class="md-error mb-2">
-    <md-icon slot="icon">smart_toy</md-icon> Get Tips
-  </md-filled-button>
-  <p class="text-muted md-typescale-body-medium">Alfred is powered by OpenAI GPT and can make mistakes. Check important info.</p>
+  <div class="m3-chat-input">
+    <md-outlined-text-field label="Ask Skipper" placeholder="Enter your question" name="prompt" id="prompt-input" required></md-outlined-text-field>
+    <% if @chat %>
+      <%= form.hidden_field :chat_id, value: @chat.id %>
+    <% end %>
+    <md-filled-button type="submit" class="md-error">
+      <md-icon slot="icon">smart_toy</md-icon> Ask
+    </md-filled-button>
+  </div>
 <% end %>

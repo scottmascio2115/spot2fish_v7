@@ -94,7 +94,7 @@ RSpec.describe AiController, type: :controller do
         post :chat_completions, params:, format: :turbo_stream
         chat.reload
         expect(chat.messages.last(3).map(&:role)).to eq(%w[logger user assistant])
-        expect(chat.messages.last.content).to eq('Oops! Something went wrong.')
+        expect(chat.messages.last.content).to eq('Skipper hit a snag answering that one — please try again.')
       end
     end
   end
@@ -142,6 +142,54 @@ RSpec.describe AiController, type: :controller do
         expect(
           chat.messages.where(role: 'assistant').last.content
         ).to eq('You have exceeded your AI usage limit for today.')
+      end
+    end
+  end
+
+  describe 'guest access (not signed in)' do
+    let(:mock_azure_service) do
+      instance_double(AzureService, generate_text: 'Try the flats at dawn.')
+    end
+
+    before do
+      sign_out user
+      allow(controller).to receive(:authenticate_user!).and_call_original
+      allow(AzureService).to receive(:new).and_return(mock_azure_service)
+    end
+
+    describe 'GET #chat_index' do
+      it 'allows guests and exposes remaining free prompts' do
+        get :chat_index
+        expect(response).to have_http_status(:ok)
+        expect(assigns(:chat)).to be_nil
+        expect(assigns(:guest_prompts_left)).to eq(AiController::GUEST_PROMPT_LIMIT)
+      end
+    end
+
+    describe 'POST #chat_completions' do
+      it 'answers with transient (unsaved) messages and does not create a Chat' do
+        expect do
+          post :chat_completions, params: { prompt: 'Where to fish?' }, format: :turbo_stream
+        end.not_to(change(Chat, :count))
+        expect(assigns(:question)).to be_a(Message).and(be_new_record)
+        expect(assigns(:response).content).to eq('Try the flats at dawn.')
+        expect(assigns(:guest_prompts_left)).to eq(AiController::GUEST_PROMPT_LIMIT - 1)
+      end
+
+      context 'when the free limit is exhausted' do
+        before { allow(controller).to receive(:guest_prompts_left).and_return(0) }
+
+        it 'shows the signup wall instead of an answer' do
+          post :chat_completions, params: { prompt: 'One more?' }, format: :turbo_stream
+          expect(assigns(:signup_wall)).to be(true)
+          expect(assigns(:response)).to be_nil
+        end
+
+        it 'does not log usage when the wall is shown' do
+          expect do
+            post :chat_completions, params: { prompt: 'One more?' }, format: :turbo_stream
+          end.not_to(change(ThrottleLog, :count))
+        end
       end
     end
   end

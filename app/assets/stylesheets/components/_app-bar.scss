@@ -40,6 +40,22 @@
     color: var(--md-sys-color-on-secondary-container);
   }
 
+  // Flagship feature link reads as a highlighted pill even when inactive
+  &--feature {
+    background-color: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+
+    &:hover {
+      background-color: var(--md-sys-color-primary-container);
+      filter: brightness(0.96);
+    }
+
+    &.active {
+      background-color: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+    }
+  }
+
   .material-symbols-outlined {
     font-size: 1.25rem;
   }

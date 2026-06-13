@@ -4,6 +4,13 @@
     <title>Spot2fish</title>
     <%= favicon_link_tag 'logo_black.png' %>
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <% meta_description = content_for?(:meta_description) ? yield(:meta_description) : 'Skipper, your free A.I. fishing guide — plus save your fishing spots straight from Google Maps with Spot2Fish.' %>
+    <meta name="description" content="<%= meta_description %>">
+    <meta property="og:title" content="Spot2Fish — A.I. Fishing Guide & Secret Spot Saver">
+    <meta property="og:description" content="<%= meta_description %>">
+    <meta property="og:image" content="<%= image_url('logo_black.png') %>">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <%= render "layouts/theme_script" %>

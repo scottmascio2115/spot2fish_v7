@@ -6,7 +6,7 @@ class AiMailer < ApplicationMailer
   def ai_email(user_id)
     @user = User.find(user_id)
     mail(to: @user.email,
-         subject: 'Spot2fish - 🎣 Introducing Alfred Your AI Fishing Guide by Spot2fish 🌊')
+         subject: 'Spot2fish - 🎣 Introducing Skipper Your AI Fishing Guide by Spot2fish 🌊')
   end
 end
 

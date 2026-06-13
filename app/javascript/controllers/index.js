@@ -18,3 +18,6 @@ application.register('nested-form', NestedForm)
 
 import ThemeController from "./theme_controller.js"
 application.register("theme", ThemeController)
+
+import SuggestionController from "./suggestion_controller.js"
+application.register("suggestion", SuggestionController)

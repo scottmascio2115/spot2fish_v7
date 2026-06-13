@@ -12,8 +12,8 @@
     <%= link_to blog_posts_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'blog_posts'}" do %>
       <span class="material-symbols-outlined">newspaper</span><span>Blog</span>
     <% end %>
-    <%= link_to ai_fishing_guide_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'ai'}" do %>
-      <span class="material-symbols-outlined">smart_toy</span><span>Alfred AI</span>
+    <%= link_to ai_fishing_guide_path, class: "m3-app-bar__nav-link m3-app-bar__nav-link--feature #{'active' if controller_name == 'ai'}" do %>
+      <span class="material-symbols-outlined">smart_toy</span><span>Skipper AI</span>
     <% end %>
   </nav>
   <div class="m3-app-bar__spacer"></div>

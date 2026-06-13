@@ -1,11 +1,17 @@
 # frozen_string_literal: true
 
 class AiController < ApplicationController
-  before_action :authenticate_user!
-  before_action :ensure_eula!
+  # Guests may try Skipper without an account: GUEST_PROMPT_LIMIT prompts
+  # per IP per day (tracked via ThrottleLog), then a signup wall.
+  GUEST_PROMPT_LIMIT = 3
+  USER_PROMPT_LIMIT = 10
+
+  skip_before_action :authenticate_user!, only: %i[chat_index chat_completions]
   after_action :log_ai_usage, only: %i[chat_completions find_bait_shops]
 
   def chat_index
+    return @guest_prompts_left = guest_prompts_left unless user_signed_in?
+
     @chat = current_user.chats&.last
     return @chat if @chat.present?
 
@@ -15,18 +21,7 @@ class AiController < ApplicationController
   end
 
   def chat_completions
-    check_ai_usage
-    untrimmed_prompt = params[:prompt].presence || 'Give me fishing tips for beginners.'
-    @chat = current_user.chats.find(params[:chat_id])
-
-    handle_chat_completions(trim_to_150_words(untrimmed_prompt))
-
-    respond_to(&:turbo_stream)
-  rescue AiUsageError
-    @chat = current_user.chats.find(params[:chat_id])
-    @question = @chat.messages.create!(role: 'user',
-                                       content: params[:prompt].presence || 'Give me fishing tips for beginners.')
-    @response = @chat.messages.create!(role: 'assistant', content: 'You have exceeded your AI usage limit for today.')
+    user_signed_in? ? user_chat_completions : guest_chat_completions
   end
 
   def find_bait_shops
@@ -52,15 +47,60 @@ class AiController < ApplicationController
 
   private
 
+  def user_chat_completions
+    check_ai_usage
+    @chat = current_user.chats.find(params[:chat_id])
+
+    handle_chat_completions(trim_to_150_words(untrimmed_prompt))
+
+    respond_to(&:turbo_stream)
+  rescue AiUsageError
+    @chat = current_user.chats.find(params[:chat_id])
+    @question = @chat.messages.create!(role: 'user', content: untrimmed_prompt)
+    @response = @chat.messages.create!(role: 'assistant', content: 'You have exceeded your AI usage limit for today.')
+  end
+
+  def guest_chat_completions
+    if guest_prompts_left < 1
+      @signup_wall = true
+    else
+      prompt = trim_to_150_words(untrimmed_prompt)
+      @question = Message.new(role: 'user', content: prompt)
+      @response = Message.new(role: 'assistant', content: guest_answer(prompt))
+    end
+    # log_ai_usage runs after render, so subtract the prompt being served now
+    @guest_prompts_left = @signup_wall ? 0 : guest_prompts_left - 1
+    respond_to(&:turbo_stream)
+  end
+
+  def guest_answer(prompt)
+    AzureService.new.generate_text(prompt)
+  rescue StandardError => e
+    Rails.logger.error "Error in guest chat_completions: #{e.message}"
+    'Skipper is busy helping another angler right now — please try again in a moment.'
+  end
+
+  def guest_prompts_left
+    used = ThrottleLog.where(ip: request.remote_ip, path: request.path, request_method: 'POST')
+                      .where('timestamp >= ?', 1.day.ago).count
+    [GUEST_PROMPT_LIMIT - used, 0].max
+  end
+
+  def untrimmed_prompt
+    params[:prompt].presence || 'Give me fishing tips for beginners.'
+  end
+
   def check_ai_usage
     if ThrottleLog.where(ip: request.remote_ip, path: request.path, request_method: request.method).where(
       'timestamp >= ?', 1.day.ago
-    ).count > 10
+    ).count > USER_PROMPT_LIMIT
       raise AiUsageError, 'You have exceeded your AI usage limit for today.'
     end
   end
 
   def log_ai_usage
+    return if @signup_wall
+
     ThrottleLog.create(
       ip: request.remote_ip,
       path: request.path,
@@ -110,7 +150,7 @@ class AiController < ApplicationController
 
   def create_error_messages(prompt)
     @question = @chat.messages.create!(role: 'user', content: prompt)
-    @response = @chat.messages.create!(role: 'assistant', content: 'Oops! Something went wrong.')
+    @response = @chat.messages.create!(role: 'assistant', content: 'Skipper hit a snag answering that one — please try again.')
   end
 
   def trim_to_150_words(text)

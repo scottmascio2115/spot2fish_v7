@@ -1,7 +1,11 @@
-<%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @question } %>
-<%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @response } %>
-<%= turbo_stream.replace "new-message-form", partial: "form", locals: { chat_id: @chat.id } %>
-
-  <%# <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
-  <%#
-  <%# <%= turbo_stream.replace "new_chat_message", partial: "ai/new_chat_message", locals: { chat_id: @chat.id}   %>
+<% if @signup_wall %>
+  <%= turbo_stream.append "chat_messages", partial: "ai/signup_wall" %>
+<% else %>
+  <%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @question } %>
+  <%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @response } %>
+  <%= turbo_stream.replace "new-message-form", partial: "form" %>
+<% end %>
+<% unless user_signed_in? %>
+  <%= turbo_stream.replace "guest-trial-banner", partial: "ai/guest_banner" %>
+<% end %>
+<%= turbo_stream.remove "chat-suggestions" %>
