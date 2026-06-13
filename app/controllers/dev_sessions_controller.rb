@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+# Development-only helper to sign in without a password.
+# Routes are only mounted in the development environment (see config/routes.rb).
+class DevSessionsController < ApplicationController
+  skip_before_action :authenticate_user!
+  skip_before_action :ensure_eula!
+
+  def create
+    return head(:forbidden) unless Rails.env.development?
+
+    user = params[:admin].present? ? find_or_create_admin : find_or_create_user
+    user.update!(agreed_to_terms: true) unless user.agreed_to_terms?
+    sign_in(user)
+    redirect_to after_sign_in_path_for(user), notice: "Signed in as #{user.email} (#{user.admin? ? 'admin' : 'user'})"
+  end
+
+  private
+
+  def find_or_create_admin
+    User.where(admin: true).first || create_dev_user('admin@spot2fish.com', admin: true)
+  end
+
+  def find_or_create_user
+    User.where(admin: false).first || create_dev_user('user@spot2fish.com', admin: false)
+  end
+
+  def create_dev_user(email, admin:)
+    User.create!(
+      email: email,
+      password: 'password',
+      admin: admin,
+      agreed_to_terms: true
+    )
+  end
+end

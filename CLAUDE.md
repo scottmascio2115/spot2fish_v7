@@ -1,0 +1,42 @@
+# Spot2Fish
+
+Rails app for anglers: save fishing spots, group them into trips, and chat with "Skipper" — an AI fishing guide backed by Azure OpenAI.
+
+## Stack
+
+- Ruby 3.3.2, Rails (edge), PostgreSQL
+- Auth: Devise (`User#admin` boolean gates admin features)
+- Frontend: ERB + Material Design 3 SCSS, esbuild + Sass (no Node framework)
+- Background: ActiveJob, Redis
+- AI: `AzureService` (Azure OpenAI) — see `app/controllers/ai_controller.rb`
+- Errors: Sentry. Tests: RSpec + FactoryBot. Throttling: rack-attack
+
+## Commands
+
+```bash
+bin/dev            # run app (web + js/css watchers, see Procfile.dev)
+bin/rspec          # run tests
+bin/rubocop        # lint
+bin/brakeman       # security scan
+bin/rails db:seed  # seed dev data (users below, all password "password")
+yarn build         # bundle JS;  yarn build:css for SCSS
+```
+
+## Layout
+
+- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message` (AI), join models (`user_spot`, `spot_trip`, `label_spot`, `trip_user`)
+- `app/controllers/ai_controller.rb` — Skipper chat + bait-shop lookup; prompt limits as constants (guest/user/global daily caps)
+- `app/jobs/` — trip summary kickoff, welcome email, add-user-to-trip
+- `app/services/` (AzureService) — AI calls; hard spend caps live in Azure, see `docs/azure_cost_controls.md`
+
+## Conventions
+
+- `# frozen_string_literal: true` at the top of every Ruby file
+- Match existing Material `m3-btn m3-btn--{filled,outlined,tonal,text}` classes in views
+- `ApplicationController` enforces `authenticate_user!` + `ensure_eula!` (terms agreement) globally; skip explicitly when needed
+- AI cost controls are deliberate — preserve guest/user/global prompt limits when touching `AiController`
+
+## Dev login
+
+In development only, `/users/sign_in` shows "Log in as admin / user" buttons
+(passwordless) → `DevSessionsController` via `POST /dev/login`. Not mounted in production.

@@ -10,4 +10,14 @@
     <%= f.md_submit "Log in" %>
   <% end %>
   <%= render "devise/shared/links" %>
+
+  <% if Rails.env.development? %>
+    <div class="m3-dev-login">
+      <p class="text-muted">Dev quick login (no password)</p>
+      <%= button_to "Log in as admin", dev_login_path, params: { admin: true },
+            class: "m3-btn m3-btn--filled mb-2", data: { turbo: false } %>
+      <%= button_to "Log in as user", dev_login_path,
+            class: "m3-btn m3-btn--outlined", data: { turbo: false } %>
+    </div>
+  <% end %>
 </div>

@@ -3,6 +3,10 @@
 Rails.application.routes.draw do
   devise_for :users
 
+  if Rails.env.development?
+    post 'dev/login', to: 'dev_sessions#create', as: :dev_login
+  end
+
   namespace :users do
     resources :labels
   end
