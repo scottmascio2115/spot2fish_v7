@@ -14,36 +14,38 @@ RSpec.describe 'Spots', type: :system, js: true do
 
       fill_in_md 'spot_name', with: 'Honey Hole'
       fill_in_md 'spot_text', with: 'Reds stack up on the flat at dawn.'
-      select_md 'spot_color', value: 'Blue'
       click_md_button 'Save'
 
       expect(page).to have_content('Honey Hole')
       expect(user.spots.reload.last.name).to eq('Honey Hole')
     end
+  end
 
-    it 'attaches a selected label' do
-      label = create(:label, user: user, name: 'Topwater')
-
-      visit spots_path
-      click_link 'New Spot'
-
-      fill_in_md 'spot_name', with: 'Mangrove Edge'
-      check_md 'spot[labels][]', label.id
-      click_md_button 'Save'
-
-      expect(page).to have_content('Mangrove Edge')
-      expect(user.spots.reload.last.labels).to include(label)
+  describe 'searching and sorting spots' do
+    before do
+      create(:spot, users: [user], name: 'Bass Cove')
+      create(:spot, users: [user], name: 'Trout Run')
     end
 
-    it 'updates the color preview when a color is chosen' do
-      visit new_spot_path
+    it 'filters the list by name as you type' do
+      visit spots_path
 
-      select_md 'spot_color', value: 'Blue'
+      fill_in 'q', with: 'Bass'
 
-      preview_color = page.evaluate_script(
-        "getComputedStyle(document.getElementById('color_preview')).backgroundColor"
-      )
-      expect(preview_color).to eq('rgb(25, 118, 210)') # Spot::HEX_VALUES[:Blue] => #1976D2
+      expect(page).to have_content('Bass Cove')
+      expect(page).to have_no_content('Trout Run')
+    end
+
+    it 'reorders the list when sort is changed' do
+      visit spots_path
+
+      # Newest first by default: Trout Run (created last) precedes Bass Cove.
+      expect(page.body.index('Trout Run')).to be < page.body.index('Bass Cove')
+
+      select 'Oldest first', from: 'sort'
+
+      expect(page).to have_content('Bass Cove')
+      expect(page.body.index('Bass Cove')).to be < page.body.index('Trout Run')
     end
   end
 

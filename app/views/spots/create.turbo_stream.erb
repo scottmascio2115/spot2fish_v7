@@ -1,7 +1,3 @@
-<% if @spot.color.present? %>
-  <%= turbo_stream.prepend "spots", partial: "spots/spot_with_color", locals: { spot: @spot } %>
-<% else %>
-  <%= turbo_stream.prepend "spots", partial: "spots/spot", locals: { spot: @spot } %>
-<% end %>
+<%= turbo_stream.prepend "spots", partial: "spots/spot", locals: { spot: @spot } %>
 <%= turbo_stream.update "new_spot", "" %>
 <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>

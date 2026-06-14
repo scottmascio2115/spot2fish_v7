@@ -1,9 +1,0 @@
-<%= link_to sanitize("&larr; Back to spots"), spots_path %>
-
-<div class="header">
-  <h1>New Spot Label Form</h1>
-</div>
-
-<%= turbo_frame_tag "new_label" do %>
-  <%= render "form" %>
-<% end %>

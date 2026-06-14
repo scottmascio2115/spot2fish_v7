@@ -3,12 +3,12 @@
     <div class="card-body m3-empty-state">
       <span class="material-symbols-outlined">add_location_alt</span>
       <h5 class="md-typescale-title-medium mb-1">No spots saved yet</h5>
-      <p class="text-muted mb-3">Click anywhere on the Google Map and we save the pin — name it, color it, and it's yours forever.</p>
+      <p class="text-muted mb-3">Click anywhere on the Google Map and we save the pin — name it and it's yours forever.</p>
       <div class="d-flex justify-content-center gap-2">
         <%= link_to new_spot_path, class: "m3-btn m3-btn--filled" do %>
           <%= m3_icon('add_circle') %> Create Your First Spot
         <% end %>
-        <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--text m3-btn--skipper" do %>
+        <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--text m3-btn--skipper", data: { turbo_frame: "_top" } do %>
           <%= m3_icon('smart_toy') %> Ask Skipper Where to Fish
         <% end %>
       </div>

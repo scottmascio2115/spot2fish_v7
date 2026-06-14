@@ -3,7 +3,6 @@
 class User < ApplicationRecord
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
-  has_many :labels
   has_many :trip_users
   has_many :trips, through: :trip_users
   has_many :chats

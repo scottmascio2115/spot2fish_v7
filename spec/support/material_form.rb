@@ -5,7 +5,7 @@
 # <md-checkbox>, <md-filled-button>) are form-associated custom elements, so we
 # set their JS `.value`/`.checked` property (which mirrors into the submitted
 # form data via ElementInternals) and dispatch input/change events so Stimulus
-# controllers (e.g. the color preview) react as they would for a real user.
+# controllers react as they would for a real user.
 #
 # Only usable under a JS driver (js: true). Locators are the Rails field id
 # (e.g. 'spot_name') or any CSS selector.
@@ -15,15 +15,15 @@ module MaterialFormHelpers
     set_value(el, with)
   end
 
-  # Selects an option by its underlying value (e.g. a color key like "Blue" or a
-  # record id). The visible <md-select-option> headline text is not the value.
+  # Selects an option by its underlying value (e.g. a record id). The visible
+  # <md-select-option> headline text is not the value.
   def select_md(locator, value:)
     el = find_md(locator)
     set_value(el, value)
   end
 
   # Checkboxes carry no id (the form builder omits it), so target by name +
-  # value — e.g. check_md("spot[labels][]", label.id).
+  # value — e.g. check_md("user[agreed_to_terms]", "1").
   def check_md(name, value)
     el = find("md-checkbox[name='#{name}'][value='#{value}']", visible: :all)
     page.execute_script(<<~JS, el)

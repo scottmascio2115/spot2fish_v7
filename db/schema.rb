@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_12_184812) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_13_213813) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -135,25 +135,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_12_184812) do
     t.index ["water_type"], name: "index_fishes_on_water_type"
   end
 
-  create_table "label_spots", force: :cascade do |t|
-    t.bigint "label_id", null: false
-    t.bigint "spot_id", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["label_id"], name: "index_label_spots_on_label_id"
-    t.index ["spot_id"], name: "index_label_spots_on_spot_id"
-  end
-
-  create_table "labels", force: :cascade do |t|
-    t.string "name", null: false
-    t.string "description"
-    t.string "color"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
-    t.index ["user_id"], name: "index_labels_on_user_id"
-  end
-
   create_table "messages", force: :cascade do |t|
     t.bigint "chat_id", null: false
     t.string "role", null: false
@@ -202,7 +183,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_12_184812) do
     t.string "picture_content_type"
     t.integer "picture_file_size"
     t.datetime "picture_updated_at"
-    t.string "color"
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["long"], name: "index_spots_on_long"
@@ -280,9 +260,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_12_184812) do
   add_foreign_key "catches", "users"
   add_foreign_key "chats", "users"
   add_foreign_key "device_tokens", "users"
-  add_foreign_key "label_spots", "labels"
-  add_foreign_key "label_spots", "spots"
-  add_foreign_key "labels", "users"
   add_foreign_key "messages", "chats"
   add_foreign_key "trip_emails", "trips"
   add_foreign_key "user_spots", "spots"

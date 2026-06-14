@@ -3,19 +3,24 @@
     <%= link_to new_spot_path, class: "m3-btn m3-btn--filled mt-3", data: { turbo_frame: "new_spot" } do %>
       <%= m3_icon('add_circle') %> New Spot
     <% end %>
-    <%= link_to new_users_label_path, class: "m3-btn m3-btn--outlined mt-3", data: { turbo_frame: "new_user_label" } do %>
-      <%= m3_icon('sell') %> Labels
-    <% end %>
     <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--outlined m3-btn--skipper mt-3" do %>
       <%= m3_icon('smart_toy') %> Ask Skipper
     <% end %>
-    <%= turbo_frame_tag 'sort-form' do %>
-      <%= form_with url: spots_path, method: :get do |form| %>
-        <div class="d-flex align-items-center gap-2 mt-3">
-          <%= form.select :sort_by, options_for_select([["All My Spots", 0]] + Spot::HEX_VALUES.keys + current_user.labels.pluck(:name, :id), params[:sort_by]), {}, class: 'm3-input mb-0', style: 'width: auto; min-height: 40px; padding: 0.375rem 1rem;' %>
-          <%= form.button 'Sort', class: 'm3-btn m3-btn--tonal' %>
-        </div>
-      <% end %>
+    <%= form_with url: spots_path, method: :get,
+                  data: { turbo_frame: "spots", controller: "spot-search" } do |form| %>
+      <div class="d-flex align-items-center gap-2 mt-3">
+        <%= form.search_field :q, value: params[:q], placeholder: "Search spots…",
+                              class: "m3-input mb-0",
+                              style: "min-height: 40px; padding: 0.375rem 1rem;",
+                              data: { action: "input->spot-search#debouncedSubmit" } %>
+        <%= form.select :sort,
+              options_for_select([["Newest first", "newest"], ["Oldest first", "oldest"]],
+                                 params[:sort] || "newest"),
+              {}, class: "m3-input mb-0",
+              style: "width: auto; min-height: 40px; padding: 0.375rem 1rem;",
+              data: { action: "change->spot-search#submit" } %>
+        <noscript><%= form.button "Apply", class: "m3-btn m3-btn--tonal" %></noscript>
+      </div>
     <% end %>
   </div>
   <div class="col-6">
@@ -29,27 +34,13 @@
   <div class="col-12">
     <%= turbo_frame_tag "new_spot" do %>
 
-      <% if @spots.none? %>
+      <% if @spots.none? && params[:q].blank? %>
         <%= render "spots/empty_state" %>
       <% else %>
         <div></div>
       <% end %>
     <% end %>
 
-    <%= turbo_frame_tag "new_user_label" do %>
-      <div></div>
-    <% end %>
-
-    <%= turbo_frame_tag "spots" do %>
-      <% @spots.each do |spot| %>
-        <% if spot.color.present? %>
-          <%= render partial: 'spot_with_color', locals: { spot: spot } %>
-        <% else %>
-          <%= render partial: 'spot', locals: { spot: spot } %>
-        <% end %>
-      <% end %>
-    <% end %>
-
-    <%= paginate @spots %>
+    <%= render "spots/spots_partial", spots: @spots %>
   </div>
 </div>

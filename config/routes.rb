@@ -7,12 +7,7 @@ Rails.application.routes.draw do
     post 'dev/login', to: 'dev_sessions#create', as: :dev_login
   end
 
-  namespace :users do
-    resources :labels
-  end
-  resources :spots do
-    resources :labels
-  end
+  resources :spots
 
   resources :trips
 

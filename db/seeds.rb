@@ -26,7 +26,6 @@ t.users << FactoryBot.create_list(:user, 5)
 User.all.each do |user|
   25.times do
     user.spots << FactoryBot.create(:spot)
-    user.labels << FactoryBot.create(:label)
   end
 end
 

@@ -1,8 +1,7 @@
 <div class="card mb-2 mt-3">
   <div class="card-header"><%= m3_icon('add_location_alt') %> Create Spot: Click Google Map to Set Lat/Long</div>
   <div class="card-body">
-    <%= form_with model: spot, builder: MaterialFormBuilder, html: { class: 'm3-form' },
-                  data: { controller: 'color', color_hex_values_value: Spot::HEX_VALUES.to_json } do |f| %>
+    <%= form_with model: spot, builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
       <% if spot.errors.any? %>
         <div class="error-message">
           <%= spot.errors.full_messages.to_sentence.capitalize %>
@@ -16,25 +15,6 @@
         <%= f.md_text_field :long, label: 'Longitude (click map to set)', readonly: true,
                                    value: spot.long || '-82.26318349312675' %>
       </div>
-      <div class="m3-color-row">
-        <%= f.md_select :color, Spot::HEX_VALUES.keys, label: 'Select Color of Spot',
-                                data: { action: 'change->color#updateColor' } %>
-        <div id="color_preview" class="color-preview" data-color-target="colorPreview"
-             style="background-color: <%= spot.color.present? ? find_color(spot.color) : Spot::HEX_VALUES[:Red] %>;"></div>
-      </div>
-      <% if current_user.labels.present? %>
-        <div class="mt-2">
-          <span class="m3-field-label">Labels</span>
-          <div class="m3-checkbox-grid">
-            <% current_user.labels.each do |option| %>
-              <%= f.md_checkbox :labels, option.name.strip, value: option.id,
-                                checked: option.in?(spot.labels), multiple: true %>
-            <% end %>
-          </div>
-        </div>
-      <% else %>
-        <span class="m3-chip m3-chip--error mt-3">No Labels to Add - Create Your First Label By Clicking Labels</span>
-      <% end %>
       <div class="m3-form-actions">
         <%= f.md_submit "Save" %>
         <%= link_to "Cancel", spots_path, class: "m3-btn m3-btn--text" %>

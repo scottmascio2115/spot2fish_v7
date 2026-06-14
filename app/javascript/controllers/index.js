@@ -10,8 +10,8 @@ application.register("removals", RemovalsController)
 import FlatpickrController from "./flatpickr_controller.js"
 application.register("flatpickr", FlatpickrController)
 
-import ColorController from "./color_controller.js"
-application.register("color", ColorController)
+import SpotSearchController from "./spot_search_controller.js"
+application.register("spot-search", SpotSearchController)
 
 import NestedForm from 'stimulus-rails-nested-form'
 application.register('nested-form', NestedForm)

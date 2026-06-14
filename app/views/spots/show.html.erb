@@ -19,23 +19,12 @@
             <%= m3_icon('edit') %> Edit
           <% end %>
         </div>
-        <div class="col-4">
+        <div class="col-8">
           <% if @spot.text.present? %>
             <p class="card-text"><%= @spot.text %></p>
           <% else %>
             <%= link_to edit_spot_path(@spot), class: "m3-chip", id: "add_description_#{@spot.id}" do %>
               <%= m3_icon('add') %> Add Description
-            <% end %>
-          <% end %>
-        </div>
-        <div class="col-4">
-          <% if @spot.labels.present? %>
-            <% @spot.labels.each do |l| %>
-              <span class="m3-chip"><%= l.name %></span>
-            <% end %>
-          <% else %>
-            <%= link_to edit_spot_path(@spot), class: "m3-chip", id: "add_labels_#{@spot.id}" do %>
-              <%= m3_icon('add') %> Add Labels
             <% end %>
           <% end %>
         </div>

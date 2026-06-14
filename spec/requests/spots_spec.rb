@@ -27,9 +27,15 @@ RSpec.describe 'Spots', type: :request do
         expect(response.body).not_to include('Someone Elses Spot')
       end
 
-      it 'filters via the sort dropdown' do
-        get spots_path, params: { sort_by: '0' }
+      it 'filters by name and sorts via params' do
+        create(:spot, users: [user], name: 'Bass Cove')
+        create(:spot, users: [user], name: 'Trout Run')
+
+        get spots_path, params: { q: 'bass', sort: 'oldest' }
+
         expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Bass Cove')
+        expect(response.body).not_to include('Trout Run')
       end
 
       it 'paginates at 100 per page' do
@@ -44,19 +50,12 @@ RSpec.describe 'Spots', type: :request do
 
     describe 'POST /spots' do
       let(:valid_params) do
-        { spot: { name: 'New Spot', text: 'Great fishing', lat: '26.7', long: '-82.2', color: 'Blue' } }
+        { spot: { name: 'New Spot', text: 'Great fishing', lat: '26.7', long: '-82.2' } }
       end
 
       it 'creates a spot and redirects to the index' do
         expect { post spots_path, params: valid_params }.to change(user.spots, :count).by(1)
         expect(response).to redirect_to(spots_path)
-      end
-
-      it 'attaches selected labels' do
-        label = create(:label, user: user)
-        post spots_path, params: valid_params.deep_merge(spot: { labels: [label.id.to_s] })
-
-        expect(user.spots.last.labels).to include(label)
       end
 
       it 'rejects a spot without a name' do
