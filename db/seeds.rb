@@ -29,37 +29,86 @@ User.all.each do |user|
   end
 end
 
-# Fishing Crew demo data: the two named anglers follow each other and each
-# share a public spot so the Discover feed has something to show in dev.
-fisherman = User.find_by(email: 'fisherman@spot2fish.com')
-fisherwoman = User.find_by(email: 'fisherwoman@spot2fish.com')
-if fisherman && fisherwoman
-  fisherman.follow(fisherwoman)
-  fisherwoman.follow(fisherman)
-  fisherman.spots << FactoryBot.create(:spot, :public, name: 'Mangrove Flats')
-  fisherwoman.spots << FactoryBot.create(:spot, :public, name: 'Sunset Pier')
+# == Fishing Crew demo data ==
+# Build a small social graph so Discover, profiles, and spot sharing all have
+# something to show in development.
+puts "\n== Seeding Fishing Crew (follows, public & shared spots) =="
+
+FLAGSHIP_EMAILS = %w[fisherman@spot2fish.com fisherwoman@spot2fish.com].freeze
+
+named = User.where(email: FLAGSHIP_EMAILS + %w[admin@spot2fish.com local@spot2fish.com]).to_a
+extras = User.where.not(id: named.map(&:id)).limit(6).to_a
+crew = named + extras
+flagships = User.where(email: FLAGSHIP_EMAILS).to_a
+
+# Mutual follows between every crew member and the two flagship anglers (and the
+# flagships with each other). "Follow" surfaces the followed angler's public
+# spots in Discover; following back lets the flagship share private spots.
+flagships.each do |star|
+  crew.each do |user|
+    next if user == star
+
+    user.follow(star)
+    star.follow(user)
+  end
 end
 
+# Make roughly a third of each crew member's spots public so they appear in the
+# Discover feed of their followers.
+crew.each do |user|
+  user.spots.order(:id).each_with_index do |spot, index|
+    spot.update!(visibility: :public_spot) if (index % 3).zero?
+  end
+end
+
+# Each flagship shares a couple of "honey hole" spots with anglers it follows,
+# exercising the shared visibility level and the SpotShare grants.
+flagships.each do |star|
+  recipients = star.following.limit(3).pluck(:id)
+  next if recipients.empty?
+
+  star.spots.order(:id).offset(8).limit(2).each do |spot|
+    spot.update!(visibility: :shared, shared_user_ids: recipients)
+  end
+end
+
+# A couple of clearly-named public spots for tidy demos.
+User.find_by(email: 'fisherman@spot2fish.com')
+    &.spots&.<<(FactoryBot.create(:spot, :public, name: 'Mangrove Flats'))
+User.find_by(email: 'fisherwoman@spot2fish.com')
+    &.spots&.<<(FactoryBot.create(:spot, :public, name: 'Sunset Pier'))
+
+puts "  Follows: #{Follow.count} · " \
+     "public spots: #{Spot.public_spots.count} · " \
+     "shared grants: #{SpotShare.count}"
+
 puts "\n== Seeding blog posts =="
+
+# Long-form blog content lives in docs/*.md. Those files may be absent in some
+# checkouts, so fall back to a placeholder rather than crashing the seed.
+read_doc = lambda do |filename, title|
+  path = Rails.root.join('docs', filename)
+  File.exist?(path) ? File.read(path) : "# #{title}\n\n_Full article coming soon._"
+end
 
 blog_posts_data = [
   {
     title: 'Best Fishing Ponds in Tampa Bay: A Local Angler\'s Guide',
     slug: 'best-fishing-ponds-tampa-bay',
     published_date: Date.new(2026, 1, 1),
-    content: File.read(Rails.root.join('docs', 'spot2fish_blog_post.md'))
+    content: read_doc.call('spot2fish_blog_post.md', 'Best Fishing Ponds in Tampa Bay')
   },
   {
     title: 'Fishing Resources for Tampa Bay Anglers',
     slug: 'fishing-resources-tampa-bay',
     published_date: Date.new(2026, 1, 10),
-    content: File.read(Rails.root.join('docs', 'spot2fish_resources_page.md'))
+    content: read_doc.call('spot2fish_resources_page.md', 'Fishing Resources for Tampa Bay Anglers')
   },
   {
     title: 'Understanding Pond Ecosystems: What Every Angler Should Know',
     slug: 'understanding-pond-ecosystems',
     published_date: Date.new(2026, 1, 5),
-    content: File.read(Rails.root.join('docs', 'spot2fish_ecosystem_guide.md'))
+    content: read_doc.call('spot2fish_ecosystem_guide.md', 'Understanding Pond Ecosystems')
   }
 ]
 
