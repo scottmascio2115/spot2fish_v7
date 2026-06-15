@@ -7,6 +7,16 @@ class User < ApplicationRecord
   has_many :trips, through: :trip_users
   has_many :chats
 
+  # One-way follow graph
+  has_many :active_follows, class_name: 'Follow', foreign_key: :follower_id, dependent: :destroy
+  has_many :passive_follows, class_name: 'Follow', foreign_key: :followed_id, dependent: :destroy
+  has_many :following, through: :active_follows, source: :followed
+  has_many :followers, through: :passive_follows, source: :follower
+
+  # Spots other anglers have shared with me
+  has_many :spot_shares, dependent: :destroy
+  has_many :shared_spots, through: :spot_shares, source: :spot
+
   validates_uniqueness_of :email
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
 
@@ -23,6 +33,20 @@ class User < ApplicationRecord
 
   def name
     email.split('@').first.capitalize
+  end
+
+  def follow(user)
+    return if user == self || user.blank?
+
+    active_follows.find_or_create_by(followed: user)
+  end
+
+  def unfollow(user)
+    active_follows.where(followed: user).destroy_all
+  end
+
+  def following?(user)
+    following.exists?(user.id)
   end
 
   private

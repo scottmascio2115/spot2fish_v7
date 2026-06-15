@@ -120,5 +120,6 @@ md-checkbox:not(:defined) {
 }
 
 #map {
-  height: 45%;
+  height: 45vh;
+  min-height: 320px;
 }

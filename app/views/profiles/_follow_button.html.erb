@@ -1,0 +1,13 @@
+<%= turbo_frame_tag "follow_button_#{user.id}" do %>
+  <% if current_user.following?(user) %>
+    <%= button_to unfollow_profile_path(user), method: :delete,
+                  class: "m3-btn m3-btn--tonal", id: "unfollow_#{user.id}" do %>
+      <%= m3_icon('person_remove') %> Following
+    <% end %>
+  <% else %>
+    <%= button_to follow_profile_path(user), method: :post,
+                  class: "m3-btn m3-btn--filled", id: "follow_#{user.id}" do %>
+      <%= m3_icon('person_add') %> Follow
+    <% end %>
+  <% end %>
+<% end %>

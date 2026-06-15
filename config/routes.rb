@@ -11,6 +11,11 @@ Rails.application.routes.draw do
 
   resources :trips
 
+  get 'discover', to: 'discover#index'
+  resources :profiles, only: %i[index show]
+  post   'profiles/:id/follow', to: 'follows#create',  as: :follow_profile
+  delete 'profiles/:id/follow', to: 'follows#destroy', as: :unfollow_profile
+
   resources :blog_posts, only: [:index, :show], path: 'blog'
 
   root to: 'home#index'

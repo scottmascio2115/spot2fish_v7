@@ -33,10 +33,24 @@ function setCoordinateField(id, value) {
   field.classList.add('m3-pulse');
 }
 
+// Shared map state, declared at module scope (esbuild bundles this file as a
+// strict IIFE, so these must be explicit rather than implicit globals).
+let map, previousMarker;
+
 function initMap() {
+  const mapElement = document.getElementById('map');
+  // Google's async loader calls this once the API is ready; bail out unless the
+  // map container is on the page (it only renders on the New/Edit spot pages).
+  if (!mapElement || typeof google === 'undefined' || !google.maps) return;
+  // Guard against re-initializing the same element (callback + turbo:load +
+  // turbo:frame-load can all fire). A fresh frame load brings a fresh element
+  // without this flag, so the map still re-inits after Turbo navigations.
+  if (mapElement.dataset.mapInitialized === 'true') return;
+  mapElement.dataset.mapInitialized = 'true';
+
   var myLatLng = {lat: 26.709552148360842, lng: -82.26318349312675};
 
-  map = new google.maps.Map(document.getElementById('map'), {
+  map = new google.maps.Map(mapElement, {
     center: myLatLng,
     zoom: 10,
     mapTypeId: 'hybrid'
@@ -88,15 +102,25 @@ function initMap() {
   });
 };
 
-document.addEventListener('turbo:load', function() {
-  // Function to initialize map if #map element exists and Google Maps is loaded
-  const initMapIfNeeded = () => {
-    const mapElement = document.getElementById('map');
-    if (mapElement && typeof google !== 'undefined' && google.maps) {
-      initMap();
-    }
-  };
+// Expose initMap so the Google Maps async loader (&callback=initMap) can invoke
+// it once the API has finished loading on a full page load.
+window.initMap = initMap;
 
+// Initialize the map whenever #map appears and the Google API is already loaded.
+// initMap() itself no-ops if #map is absent or already initialized.
+function initMapIfNeeded() {
+  if (typeof google !== 'undefined' && google.maps) initMap();
+}
+
+// Cover every way the #map container can appear:
+//  - first full page load -> Google's &callback=initMap fires
+//  - Turbo full-page navigation -> turbo:load
+//  - Turbo frame navigation (e.g. "New Spot" loads the form into the
+//    new_spot frame on the spots index) -> turbo:frame-load
+document.addEventListener('turbo:load', initMapIfNeeded);
+document.addEventListener('turbo:frame-load', initMapIfNeeded);
+
+document.addEventListener('turbo:load', function() {
   // Function to scroll smoothly to the bottom of the chat body with delay
   const scrollToBottomSmoothWithDelay = (delayInMilliseconds) => {
     const chatBody = document.querySelector('.chat-body');
@@ -128,12 +152,6 @@ document.addEventListener('turbo:load', function() {
 
     observer.observe(chatBody, { childList: true, subtree: true });
   };
-
-  // Init map if new_spot frame is loaded
-  const newSpotFrame = document.getElementById('new_spot');
-  if (newSpotFrame) {
-    newSpotFrame.addEventListener('turbo:frame-load', initMapIfNeeded);
-  }
 
   // Observe changes in chat body
   observeChatBodyChanges();

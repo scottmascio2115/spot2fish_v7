@@ -1,0 +1,35 @@
+<div class="row">
+  <div class="col-12">
+    <h1 class="md-typescale-headline-medium mt-3">Discover</h1>
+    <p class="text-muted">
+      <% if @reference %>
+        Public spots near you.
+      <% else %>
+        Public spots from anglers you follow.
+      <% end %>
+    </p>
+    <%= link_to profiles_path, class: "m3-btn m3-btn--outlined mb-3" do %>
+      <%= m3_icon('group') %> Find Anglers
+    <% end %>
+  </div>
+</div>
+
+<% if @spots.any? %>
+  <% @spots.each do |spot| %>
+    <%= render partial: 'spots/spot', locals: { spot: spot } %>
+  <% end %>
+  <%= paginate @spots %>
+<% else %>
+  <div class="empty-state mt-3">
+    <div class="card mb-2">
+      <div class="card-body m3-empty-state">
+        <span class="material-symbols-outlined">travel_explore</span>
+        <h5 class="md-typescale-title-medium mb-1">Nothing here yet</h5>
+        <p class="text-muted mb-3">Follow some anglers to see their public spots in your feed.</p>
+        <%= link_to profiles_path, class: "m3-btn m3-btn--filled" do %>
+          <%= m3_icon('group') %> Find Anglers to Follow
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>

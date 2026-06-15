@@ -9,14 +9,18 @@
     <div class="card-body">
       <div class="row">
         <div class="col-4">
+          <% dlat = @spot.display_lat(current_user); dlong = @spot.display_long(current_user) %>
           <h5 class="card-title"><%= link_to capitalize_name(@spot.name), spot_path(@spot), data: { turbo_frame: "_top" } %></h5>
-          <p class="card-text">Lat: <%= @spot.lat %></p>
-          <p class="card-text">Lng: <%= @spot.long %></p>
-          <%= link_to "https://www.google.com/maps/search/?api=1&query=#{@spot.lat},#{@spot.long}", class: "m3-btn m3-btn--outlined mt-2", target: "_blank" do %>
+          <p class="card-text"><%= visibility_badge(@spot) %></p>
+          <p class="card-text">Lat: <%= dlat %></p>
+          <p class="card-text">Lng: <%= dlong %></p>
+          <%= link_to "https://www.google.com/maps/search/?api=1&query=#{dlat},#{dlong}", class: "m3-btn m3-btn--outlined mt-2", target: "_blank" do %>
             <%= m3_icon('public') %> View on Map
           <% end %>
-          <%= link_to edit_spot_path(@spot), class: "m3-btn m3-btn--outlined mt-2", id: "edit_spot_#{@spot.id}" do %>
-            <%= m3_icon('edit') %> Edit
+          <% if @spot.owned_by?(current_user) %>
+            <%= link_to edit_spot_path(@spot), class: "m3-btn m3-btn--outlined mt-2", id: "edit_spot_#{@spot.id}" do %>
+              <%= m3_icon('edit') %> Edit
+            <% end %>
           <% end %>
         </div>
         <div class="col-8">

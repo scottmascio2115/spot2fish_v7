@@ -40,12 +40,14 @@ RSpec.describe 'Spots', type: :system, js: true do
       visit spots_path
 
       # Newest first by default: Trout Run (created last) precedes Bass Cove.
-      expect(page.body.index('Trout Run')).to be < page.body.index('Bass Cove')
+      expect(page).to have_text(/Trout Run[\s\S]*Bass Cove/)
 
       select 'Oldest first', from: 'sort'
 
-      expect(page).to have_content('Bass Cove')
-      expect(page.body.index('Bass Cove')).to be < page.body.index('Trout Run')
+      # Regex match on the page text retries until the turbo-frame re-renders in
+      # the new order — have_content('Bass Cove') would pass instantly (it was
+      # already present) and race the reorder.
+      expect(page).to have_text(/Bass Cove[\s\S]*Trout Run/)
     end
   end
 

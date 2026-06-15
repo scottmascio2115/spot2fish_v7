@@ -21,3 +21,6 @@ application.register("theme", ThemeController)
 
 import SuggestionController from "./suggestion_controller.js"
 application.register("suggestion", SuggestionController)
+
+import VisibilityController from "./visibility_controller.js"
+application.register("visibility", VisibilityController)

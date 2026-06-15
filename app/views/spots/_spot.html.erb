@@ -5,13 +5,23 @@
       <div class="row">
         <div class="col-md-4">
           <h5 class="m3-spot-card__title"><%= link_to capitalize_name(spot.name), spot_path(spot), data: { turbo_frame: "_top" } %></h5>
-          <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= spot.lat.round(5) %>, <%= spot.long.round(5) %></p>
+          <% dlat = spot.display_lat(current_user); dlong = spot.display_long(current_user) %>
+          <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= dlat.to_f.round(5) %>, <%= dlong.to_f.round(5) %></p>
+          <p class="m3-spot-card__meta"><%= visibility_badge(spot) %><%= " · #{spot_distance_label(spot)}" if spot_distance_label(spot) %></p>
+          <% owner = spot.users.first %>
+          <% unless spot.owned_by?(current_user) %>
+            <% if owner %>
+              <p class="m3-spot-card__meta"><%= m3_icon('person') %> <%= link_to capitalize_name(owner.name), profile_path(owner) %></p>
+            <% end %>
+          <% end %>
           <div class="m3-spot-card__actions">
-            <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "m3-btn m3-btn--outlined", target: "_blank" do %>
+            <%= link_to "https://www.google.com/maps/search/?api=1&query=#{dlat},#{dlong}", class: "m3-btn m3-btn--outlined", target: "_blank" do %>
               <%= m3_icon('public') %> View on Map
             <% end %>
-            <%= button_to ai_bait_shops_path(spot_id: spot.id), method: :post, class: "m3-btn m3-btn--outlined m3-btn--skipper" do %>
-              <%= m3_icon('smart_toy') %> Find Bait Shops Nearby
+            <% if spot.owned_by?(current_user) %>
+              <%= button_to ai_bait_shops_path(spot_id: spot.id), method: :post, class: "m3-btn m3-btn--outlined m3-btn--skipper" do %>
+                <%= m3_icon('smart_toy') %> Find Bait Shops Nearby
+              <% end %>
             <% end %>
           </div>
         </div>
@@ -19,7 +29,7 @@
           <p class="card-text"><%= spot.strategy&.html_safe %></p>
           <% if spot.text.present? %>
             <p class="card-text"><%= spot.text %></p>
-          <% else %>
+          <% elsif spot.owned_by?(current_user) %>
             <%= link_to edit_spot_path(spot), class: "m3-chip", id: "add_description_#{spot.id}" do %>
               <%= m3_icon('add') %> Add Description
             <% end %>

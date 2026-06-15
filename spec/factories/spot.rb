@@ -18,8 +18,7 @@ FactoryBot.define do
     state { Faker::Address.state }
     address { Faker::Address.street_address }
     country { Faker::Address.country }
-    private { Faker::Boolean.boolean(true_ratio: 0.8) }
-    public { Faker::Boolean.boolean(true_ratio: 0.2) }
+    visibility { :private_spot }
     saltwater { Faker::Boolean.boolean }
     freshwater { Faker::Boolean.boolean }
     strategy { Faker::Lorem.sentences(number: 3).join(' ') }
@@ -31,5 +30,13 @@ FactoryBot.define do
     picture_updated_at { Faker::Time.between(from: '2021-01-01', to: '2023-12-31', format: :default) }
     lat { Faker::Address.latitude }
     long { Faker::Address.longitude }
+
+    trait :public do
+      visibility { :public_spot }
+    end
+
+    trait :shared do
+      visibility { :shared }
+    end
   end
 end

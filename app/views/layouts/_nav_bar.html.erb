@@ -9,6 +9,12 @@
     <%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}" do %>
       <span class="material-symbols-outlined">public</span><span>Trips</span>
     <% end %>
+    <%= link_to discover_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'discover'}" do %>
+      <span class="material-symbols-outlined">travel_explore</span><span>Discover</span>
+    <% end %>
+    <%= link_to profiles_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'profiles'}" do %>
+      <span class="material-symbols-outlined">group</span><span>Anglers</span>
+    <% end %>
     <%= link_to blog_posts_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'blog_posts'}" do %>
       <span class="material-symbols-outlined">newspaper</span><span>Blog</span>
     <% end %>

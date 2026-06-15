@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_13_213813) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_14_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -135,6 +135,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_13_213813) do
     t.index ["water_type"], name: "index_fishes_on_water_type"
   end
 
+  create_table "follows", force: :cascade do |t|
+    t.bigint "follower_id", null: false
+    t.bigint "followed_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["followed_id"], name: "index_follows_on_followed_id"
+    t.index ["follower_id", "followed_id"], name: "index_follows_on_follower_id_and_followed_id", unique: true
+    t.index ["follower_id"], name: "index_follows_on_follower_id"
+  end
+
   create_table "messages", force: :cascade do |t|
     t.bigint "chat_id", null: false
     t.string "role", null: false
@@ -142,6 +152,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_13_213813) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["chat_id"], name: "index_messages_on_chat_id"
+  end
+
+  create_table "spot_shares", force: :cascade do |t|
+    t.bigint "spot_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["spot_id", "user_id"], name: "index_spot_shares_on_spot_id_and_user_id", unique: true
+    t.index ["spot_id"], name: "index_spot_shares_on_spot_id"
+    t.index ["user_id"], name: "index_spot_shares_on_user_id"
   end
 
   create_table "spot_trips", id: false, force: :cascade do |t|
@@ -172,8 +192,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_13_213813) do
     t.string "state"
     t.string "address"
     t.string "country"
-    t.boolean "private", default: true
-    t.boolean "public", default: false
     t.boolean "saltwater"
     t.boolean "freshwater"
     t.text "strategy"
@@ -183,9 +201,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_13_213813) do
     t.string "picture_content_type"
     t.integer "picture_file_size"
     t.datetime "picture_updated_at"
+    t.integer "visibility", default: 0, null: false
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["long"], name: "index_spots_on_long"
+    t.index ["visibility"], name: "index_spots_on_visibility"
   end
 
   create_table "throttle_logs", force: :cascade do |t|
@@ -260,7 +280,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_13_213813) do
   add_foreign_key "catches", "users"
   add_foreign_key "chats", "users"
   add_foreign_key "device_tokens", "users"
+  add_foreign_key "follows", "users", column: "followed_id"
+  add_foreign_key "follows", "users", column: "follower_id"
   add_foreign_key "messages", "chats"
+  add_foreign_key "spot_shares", "spots"
+  add_foreign_key "spot_shares", "users"
   add_foreign_key "trip_emails", "trips"
   add_foreign_key "user_spots", "spots"
   add_foreign_key "user_spots", "users"

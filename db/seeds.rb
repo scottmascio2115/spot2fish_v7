@@ -29,6 +29,17 @@ User.all.each do |user|
   end
 end
 
+# Fishing Crew demo data: the two named anglers follow each other and each
+# share a public spot so the Discover feed has something to show in dev.
+fisherman = User.find_by(email: 'fisherman@spot2fish.com')
+fisherwoman = User.find_by(email: 'fisherwoman@spot2fish.com')
+if fisherman && fisherwoman
+  fisherman.follow(fisherwoman)
+  fisherwoman.follow(fisherman)
+  fisherman.spots << FactoryBot.create(:spot, :public, name: 'Mangrove Flats')
+  fisherwoman.spots << FactoryBot.create(:spot, :public, name: 'Sunset Pier')
+end
+
 puts "\n== Seeding blog posts =="
 
 blog_posts_data = [

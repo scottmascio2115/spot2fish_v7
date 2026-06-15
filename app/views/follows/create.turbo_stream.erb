@@ -1,0 +1,3 @@
+<%= turbo_stream.replace "follow_button_#{@target.id}" do %>
+  <%= render partial: 'profiles/follow_button', locals: { user: @target } %>
+<% end %>
