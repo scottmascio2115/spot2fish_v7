@@ -1,0 +1,95 @@
+# Content pools for the starter-feed backfill. The rake task composes these into
+# varied, dated posts authored by the official accounts. Keep entries original —
+# do NOT paste in third-party article or video text. Links are attribution-only:
+# they point readers to the source; they never reproduce it.
+#
+# National mix: saltwater + freshwater species, coasts + lakes + rivers.
+
+species:
+  - snook
+  - redfish
+  - speckled trout
+  - tarpon
+  - flounder
+  - sheepshead
+  - black drum
+  - striped bass
+  - bluefish
+  - fluke
+  - largemouth bass
+  - smallmouth bass
+  - crappie
+  - rainbow trout
+  - brown trout
+  - calico bass
+  - halibut
+  - yellowtail
+  - chinook salmon
+  - steelhead
+
+locations:
+  - the mangrove flats
+  - the pier
+  - the back bay
+  - the grass flats
+  - the residential canals
+  - the nearshore reefs
+  - the bridge pilings
+  - the oyster bars at low tide
+  - the surf line
+  - the jetty
+  - the rocky point
+  - the main-lake points
+  - the creek channel
+  - the submerged timber
+  - the tailwater
+  - the riffles
+  - the kelp line
+  - the deep weed edge
+
+baits:
+  - live shrimp under a popping cork
+  - a soft plastic jerkbait
+  - cut bait on the bottom
+  - a gold spoon
+  - free-lined live bait
+  - a topwater walker at first light
+  - a jig bounced along the bottom
+  - a chartreuse paddletail
+  - a deep-diving crankbait
+  - a drifted egg pattern
+  - a clouser minnow on the swing
+  - bucktail tipped with pork
+
+reports:
+  - "Bite was on before sunrise around %<location>s — %<species>s crushing %<bait>s. Tight lines out there. 🎣"
+  - "Incoming tide turned the %<species>s on at %<location>s today. %<bait_cap>s did the damage."
+  - "Slow morning until the wind laid down, then %<location>s lit up with %<species>s on %<bait>s."
+  - "Released a beautiful %<species>s from %<location>s this afternoon. Catch and release, folks!"
+  - "If you're heading out this weekend, try %<bait>s around %<location>s — the %<species>s are stacked."
+  - "Water cleared up nicely after the front. %<species>s feeding hard near %<location>s on %<bait>s."
+  - "Quick before-work session at %<location>s paid off — solid %<species>s on %<bait>s."
+  - "Found a school of %<species>s working %<location>s. %<bait_cap>s was the ticket once I matched the size."
+
+tips:
+  - "Tip: match your leader to the structure. Heavier fluoro around bridge pilings and oyster bars saves fish."
+  - "Reminder: check the current size and bag limits before you keep anything. Regulations change seasonally."
+  - "Tip: the hour around a tide change is prime. Plan your spot rotation around moving water, not the clock."
+  - "Tip: downsize your bait when the bite gets tough — a smaller profile often turns lookers into biters."
+  - "Conservation note: pinch your barbs and keep fish wet. A quick photo and clean release goes a long way."
+
+# Attribution-only resource links. Provider is derived automatically (YouTube/Vimeo
+# embed; everything else renders a link card). Real fishing videos live in videos.yml.
+links:
+  - url: https://www.takemefishing.org/how-to-fish/
+    title: "How to Fish — beginner guides from Take Me Fishing"
+  - url: https://www.takemefishing.org/saltwater-fishing/
+    title: "Saltwater fishing basics — Take Me Fishing"
+  - url: https://www.takemefishing.org/freshwater-fishing/
+    title: "Freshwater fishing basics — Take Me Fishing"
+  - url: https://myfwc.com/fishing/saltwater/recreational/
+    title: "Florida saltwater recreational regulations — FWC"
+  - url: https://www.bassresource.com/fishing/
+    title: "Bass fishing articles & tactics — BassResource"
+  - url: https://saltstrong.com/articles/
+    title: "Inshore fishing tips — Salt Strong"

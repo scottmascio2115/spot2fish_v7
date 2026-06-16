@@ -17,9 +17,8 @@ RSpec.describe 'Discover', type: :request do
   context 'when signed in' do
     before { sign_in user }
 
-    describe 'GET /discover (following feed)' do
-      it 'shows public spots from followed anglers only' do
-        user.follow(followed)
+    describe 'GET /discover (public feed)' do
+      it 'shows public spots from anyone, even anglers you do not follow' do
         create(:spot, :public, users: [followed], name: 'Followed Public')
         create(:spot, users: [followed], name: 'Followed Private')
         create(:spot, :public, users: [stranger], name: 'Stranger Public')
@@ -28,18 +27,37 @@ RSpec.describe 'Discover', type: :request do
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('Followed Public')
+        expect(response.body).to include('Stranger Public')
         expect(response.body).not_to include('Followed Private')
-        expect(response.body).not_to include('Stranger Public')
       end
 
-      it 'falls back to an empty state with no follows' do
+      it 'shows posts from official accounts without following them' do
+        official = create(:user, :official, display_name: 'Spot2Fish Guides')
+        create(:post, user: official, body: 'Official tip of the day')
+        create(:post, user: stranger, body: 'Just some random angler')
+
+        get discover_path
+
+        expect(response.body).to include('Official tip of the day')
+        expect(response.body).not_to include('Just some random angler')
+      end
+
+      it 'suggests official accounts to follow' do
+        create(:user, :official, display_name: 'Tampa Bay Reports')
+
+        get discover_path
+
+        expect(response.body).to include('Suggested anglers')
+        expect(response.body).to include('Tampa Bay Reports')
+      end
+
+      it 'falls back to an empty state when there is no public content' do
         get discover_path
 
         expect(response.body).to include('Find Anglers to Follow')
       end
 
-      it 'excludes a followed angler non-public (shared/private) spots' do
-        user.follow(followed)
+      it 'excludes shared/private spots from the public feed' do
         create(:spot, :shared, users: [followed], name: 'Shared Only')
         create(:spot, users: [followed], name: 'Private Only')
 
@@ -50,7 +68,6 @@ RSpec.describe 'Discover', type: :request do
       end
 
       it 'shows approximate (rounded) coordinates for a public spot in the feed' do
-        user.follow(followed)
         create(:spot, :public, users: [followed], name: 'Reef', lat: 26.712345, long: -82.263210)
 
         get discover_path

@@ -20,6 +20,10 @@ bin/rubocop        # lint
 bin/brakeman       # security scan
 bin/rails db:seed  # seed dev data (users below, all password "password")
 yarn build         # bundle JS;  yarn build:css for SCSS
+
+rake starter_feed:backfill      # (re)seed official personas, posts & public spots — idempotent
+rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE_API_KEY)
+# Editing/refreshing starter-feed content: docs/starter_feed.md
 ```
 
 ## Layout

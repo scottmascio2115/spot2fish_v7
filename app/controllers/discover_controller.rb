@@ -1,31 +1,43 @@
 # frozen_string_literal: true
 
-# Discover feed: public spots from anglers the current user follows. When the
-# browser supplies lat/lng (geolocation), switches to distance-sorted public
-# spots from anyone nearby.
+# Discover feed: a public surface for anglers you don't follow yet. Shows posts
+# from the curated official accounts merged with public spots from anyone, so a
+# brand-new user always has something to browse. When the browser supplies
+# lat/lng (geolocation), switches to distance-sorted public spots nearby.
 class DiscoverController < ApplicationController
   RADIUS_METERS = 80_467 # ~50 miles
+  SUGGESTED_LIMIT = 5
 
   def index
     @reference = reference_coords
-    @spots = @reference ? nearby_spots : following_feed
+    @suggested = suggested_anglers
+    @items = Kaminari.paginate_array(discover_items).page(params[:page]).per(20)
   end
 
   private
 
-  def following_feed
-    Spot.public_spots
-        .joins(:user_spots)
-        .where(user_spots: { user_id: current_user.following.ids })
-        .ordered
-        .page(params[:page]).per(30)
+  def discover_items
+    return nearby_spots.to_a if @reference
+
+    (official_posts.to_a + public_spots.to_a).sort_by(&:created_at).reverse
+  end
+
+  def official_posts
+    Post.where(user_id: User.official.select(:id)).includes(:user).with_attached_photo
+  end
+
+  def public_spots
+    Spot.public_spots.includes(:users).ordered
   end
 
   def nearby_spots
     Spot.public_spots
         .where.not(id: current_user.spots.select(:id))
         .near(@reference[:lat], @reference[:lng], RADIUS_METERS)
-        .page(params[:page]).per(30)
+  end
+
+  def suggested_anglers
+    User.official.where.not(id: current_user.id).limit(SUGGESTED_LIMIT)
   end
 
   def reference_coords

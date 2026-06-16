@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_16_000003) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_16_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -242,9 +242,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_16_000003) do
     t.integer "picture_file_size"
     t.datetime "picture_updated_at"
     t.integer "visibility", default: 0, null: false
+    t.string "seed_key"
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["long"], name: "index_spots_on_long"
+    t.index ["seed_key"], name: "index_spots_on_seed_key", unique: true
     t.index ["visibility"], name: "index_spots_on_visibility"
   end
 

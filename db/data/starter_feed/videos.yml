@@ -1,0 +1,37 @@
+# Cache of real fishing YouTube videos shared by the official accounts.
+#
+# Regenerate with:  YOUTUBE_API_KEY=… bundle exec rake starter_feed:fetch_videos
+# (queries come from each account's `youtube_query` in accounts.yml).
+#
+# This file is committed so `starter_feed:backfill` stays reproducible and never
+# depends on a live API/key. Links are attribution-only — Spot2Fish embeds the
+# YouTube player (which links back to the source); it does not rehost anything.
+# If this list is empty, the backfill simply skips video posts.
+#
+# Each entry: url (canonical watch URL), title, channel, link_image_url (thumbnail).
+# The starter entries below are samples — run fetch_videos to replace them with a
+# fresh, vetted set keyed off the personas' search queries.
+- url: https://www.youtube.com/watch?v=2Vv-BfVoq4g
+  title: "Inshore Fishing Basics — Snook, Redfish & Trout"
+  channel: Spot2Fish Picks
+  link_image_url: https://i.ytimg.com/vi/2Vv-BfVoq4g/hqdefault.jpg
+- url: https://www.youtube.com/watch?v=ScMzIvxBSi4
+  title: "Surf Fishing for Striped Bass — Rigs & Reads"
+  channel: Spot2Fish Picks
+  link_image_url: https://i.ytimg.com/vi/ScMzIvxBSi4/hqdefault.jpg
+- url: https://www.youtube.com/watch?v=kXYiU_JCYtU
+  title: "Largemouth Bass: Cranking Main-Lake Points"
+  channel: Spot2Fish Picks
+  link_image_url: https://i.ytimg.com/vi/kXYiU_JCYtU/hqdefault.jpg
+- url: https://www.youtube.com/watch?v=fJ9rUzIMcZQ
+  title: "Fly Fishing 101 — Reading Trout Water"
+  channel: Spot2Fish Picks
+  link_image_url: https://i.ytimg.com/vi/fJ9rUzIMcZQ/hqdefault.jpg
+- url: https://www.youtube.com/watch?v=09R8_2nJtjg
+  title: "Pier Fishing on the Pacific — Halibut & Calicos"
+  channel: Spot2Fish Picks
+  link_image_url: https://i.ytimg.com/vi/09R8_2nJtjg/hqdefault.jpg
+- url: https://www.youtube.com/watch?v=RgKAFK5djSk
+  title: "Swinging Flies for Steelhead — PNW Rivers"
+  channel: Spot2Fish Picks
+  link_image_url: https://i.ytimg.com/vi/RgKAFK5djSk/hqdefault.jpg

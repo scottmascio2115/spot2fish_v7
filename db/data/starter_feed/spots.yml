@@ -1,0 +1,237 @@
+# Real, publicly accessible fishing spots (piers, jetties, inlets, public lakes &
+# rivers) seeded as public_spot Spots owned by the matching official persona.
+# Coordinates point at the public access point, not a private "honey hole" —
+# Spot#display_lat/long already rounds public coords for non-owners.
+#
+# Consumed by StarterFeed::Backfill#upsert_spots. owner_email must match an
+# account in accounts.yml.
+- name: Navarre Beach Fishing Pier
+  city: Navarre
+  state: FL
+  country: USA
+  lat: 30.3760
+  long: -86.8574
+  saltwater: true
+  freshwater: false
+  owner_email: jake.marsh@spot2fish.com
+  strategy: Gulf pier — king mackerel and Spanish off the end, pompano and whiting in the trough.
+- name: Skyway Fishing Pier State Park
+  city: St. Petersburg
+  state: FL
+  country: USA
+  lat: 27.6203
+  long: -82.6557
+  saltwater: true
+  freshwater: false
+  owner_email: jake.marsh@spot2fish.com
+  strategy: Lighted night fishing for snook and mangrove snapper; tarpon roll the channel in summer.
+- name: Sebastian Inlet
+  city: Melbourne Beach
+  state: FL
+  country: USA
+  lat: 27.8597
+  long: -80.4472
+  saltwater: true
+  freshwater: false
+  owner_email: jake.marsh@spot2fish.com
+  strategy: Fish the outgoing tide along the jetty for snook, redfish, and flounder.
+- name: Bob Hall Pier
+  city: Corpus Christi
+  state: TX
+  country: USA
+  lat: 27.5803
+  long: -97.2172
+  saltwater: true
+  freshwater: false
+  owner_email: rosa.delgado@spot2fish.com
+  strategy: Free-line live croaker for trout and reds; bull reds show up in the fall run.
+- name: Galveston Fishing Pier
+  city: Galveston
+  state: TX
+  country: USA
+  lat: 29.2835
+  long: -94.7890
+  saltwater: true
+  freshwater: false
+  owner_email: rosa.delgado@spot2fish.com
+  strategy: Popping cork and live shrimp for speckled trout; cut bait on bottom for drum.
+- name: South Padre Island — Laguna Madre
+  city: South Padre Island
+  state: TX
+  country: USA
+  lat: 26.1070
+  long: -97.1690
+  saltwater: true
+  freshwater: false
+  owner_email: rosa.delgado@spot2fish.com
+  strategy: Wade the grass flats at first light for trout and tailing reds.
+- name: Montauk Point
+  city: Montauk
+  state: NY
+  country: USA
+  lat: 41.0712
+  long: -71.8573
+  saltwater: true
+  freshwater: false
+  owner_email: steve.conway@spot2fish.com
+  strategy: Bucktail the rips for striped bass; blitzes of blues and albies in the fall.
+- name: Cape Cod Canal
+  city: Bourne
+  state: MA
+  country: USA
+  lat: 41.7700
+  long: -70.5150
+  saltwater: true
+  freshwater: false
+  owner_email: steve.conway@spot2fish.com
+  strategy: Fish the breaking tide with pencil poppers and jigs for big striped bass.
+- name: Sandy Hook
+  city: Highlands
+  state: NJ
+  country: USA
+  lat: 40.4612
+  long: -73.9968
+  saltwater: true
+  freshwater: false
+  owner_email: steve.conway@spot2fish.com
+  strategy: Surfcast clam and bunker for stripers; fluke on the bayside drifts in summer.
+- name: Lake Fork
+  city: Quitman
+  state: TX
+  country: USA
+  lat: 32.8460
+  long: -95.5660
+  saltwater: false
+  freshwater: true
+  owner_email: lena.brooks@spot2fish.com
+  strategy: Trophy largemouth water — work crankbaits on points and flip the timber.
+- name: Lake Guntersville
+  city: Guntersville
+  state: AL
+  country: USA
+  lat: 34.3580
+  long: -86.2930
+  saltwater: false
+  freshwater: true
+  owner_email: lena.brooks@spot2fish.com
+  strategy: Grass-lake bass factory — lipless cranks over the hydrilla, frogs on the mats.
+- name: Lake Okeechobee
+  city: Okeechobee
+  state: FL
+  country: USA
+  lat: 26.9400
+  long: -80.7990
+  saltwater: false
+  freshwater: true
+  owner_email: lena.brooks@spot2fish.com
+  strategy: Punch the reeds for big largemouth; speck fishing heats up in winter.
+- name: South Platte River — Deckers
+  city: Deckers
+  state: CO
+  country: USA
+  lat: 39.2700
+  long: -105.2520
+  saltwater: false
+  freshwater: true
+  owner_email: hank.powell@spot2fish.com
+  strategy: Tailwater trout — small midges and BWO nymphs through the riffles.
+- name: Provo River — Middle
+  city: Heber City
+  state: UT
+  country: USA
+  lat: 40.3550
+  long: -111.5030
+  saltwater: false
+  freshwater: true
+  owner_email: hank.powell@spot2fish.com
+  strategy: Sight-fish browns to dry flies in summer; nymph the runs the rest of the year.
+- name: Madison River
+  city: Ennis
+  state: MT
+  country: USA
+  lat: 45.4800
+  long: -111.5300
+  saltwater: false
+  freshwater: true
+  owner_email: hank.powell@spot2fish.com
+  strategy: Wade the riffle-run-pool water; salmonfly hatch in late June is the highlight.
+- name: Santa Monica Pier
+  city: Santa Monica
+  state: CA
+  country: USA
+  lat: 34.0084
+  long: -118.4987
+  saltwater: true
+  freshwater: false
+  owner_email: maya.tanaka@spot2fish.com
+  strategy: No-license pier — sabikis for mackerel and jacksmelt, bait on bottom for halibut.
+- name: Pacifica Pier
+  city: Pacifica
+  state: CA
+  country: USA
+  lat: 37.6280
+  long: -122.4940
+  saltwater: true
+  freshwater: false
+  owner_email: maya.tanaka@spot2fish.com
+  strategy: Seasonal crab and striped bass; jacksmelt and perch on light tackle.
+- name: Shelter Island Pier
+  city: San Diego
+  state: CA
+  country: USA
+  lat: 32.7130
+  long: -117.2280
+  saltwater: true
+  freshwater: false
+  owner_email: maya.tanaka@spot2fish.com
+  strategy: Bay pier for spotted bay bass, halibut, and bonefish on the incoming tide.
+- name: Venice Jetties
+  city: Venice
+  state: LA
+  country: USA
+  lat: 29.3500
+  long: -89.6100
+  saltwater: true
+  freshwater: false
+  owner_email: boone.thibodeaux@spot2fish.com
+  strategy: Bull reds along the rocks; trout in the passes on a moving tide.
+- name: Grand Isle
+  city: Grand Isle
+  state: LA
+  country: USA
+  lat: 29.2360
+  long: -89.9870
+  saltwater: true
+  freshwater: false
+  owner_email: boone.thibodeaux@spot2fish.com
+  strategy: Surf and marsh edges for reds, drum, and sheepshead around the bridges.
+- name: Columbia River — Astoria
+  city: Astoria
+  state: OR
+  country: USA
+  lat: 46.1870
+  long: -123.8310
+  saltwater: false
+  freshwater: true
+  owner_email: sam.okafor@spot2fish.com
+  strategy: Troll herring for fall chinook; anchor the tide lines on the big incoming push.
+- name: Deschutes River
+  city: Maupin
+  state: OR
+  country: USA
+  lat: 45.1750
+  long: -121.0810
+  saltwater: false
+  freshwater: true
+  owner_email: sam.okafor@spot2fish.com
+  strategy: Swing flies for summer steelhead; redside trout on the salmonfly hatch.
+- name: Edmonds Fishing Pier
+  city: Edmonds
+  state: WA
+  country: USA
+  lat: 47.8130
+  long: -122.3870
+  saltwater: true
+  freshwater: false
+  owner_email: sam.okafor@spot2fish.com
+  strategy: Puget Sound pier — salmon on Buzz Bombs in season, perch and squid year round.

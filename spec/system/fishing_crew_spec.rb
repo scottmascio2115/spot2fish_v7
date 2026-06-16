@@ -23,7 +23,7 @@ RSpec.describe 'Fishing Crew', type: :system, js: true do
       expect(page).to have_content('Mangrove Flats')
     end
 
-    it 'unfollows again, removing the angler from the feed' do
+    it 'unfollows again, but public spots stay on the public Discover surface' do
       create(:spot, :public, users: [angler], name: 'Mangrove Flats')
       me.follow(angler)
 
@@ -31,8 +31,10 @@ RSpec.describe 'Fishing Crew', type: :system, js: true do
       click_button 'Following'
       expect(page).to have_button('Follow')
 
+      # Discover is a public discovery surface: public spots remain visible to
+      # everyone regardless of who you follow.
       visit discover_path
-      expect(page).to have_no_content('Mangrove Flats')
+      expect(page).to have_content('Mangrove Flats')
     end
   end
 

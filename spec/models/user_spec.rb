@@ -48,6 +48,41 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe 'official accounts' do
+    it '.official returns only official accounts' do
+      official = create(:user, :official)
+      create(:user)
+      expect(User.official).to contain_exactly(official)
+    end
+
+    describe '#follow_official_accounts' do
+      it 'follows every official account except itself' do
+        official_a = create(:user, :official)
+        official_b = create(:user, :official)
+        create(:user) # a non-official account should be ignored
+        newbie = create(:user)
+
+        newbie.follow_official_accounts
+
+        expect(newbie.following).to contain_exactly(official_a, official_b)
+      end
+
+      it 'does not duplicate follows when run twice' do
+        create(:user, :official)
+        newbie = create(:user)
+
+        newbie.follow_official_accounts
+        expect { newbie.follow_official_accounts }.not_to change(Follow, :count)
+      end
+
+      it 'never self-follows an official account' do
+        official = create(:user, :official)
+        official.follow_official_accounts
+        expect(official.following).to be_empty
+      end
+    end
+  end
+
   context 'terms of service' do
     subject(:user) { build(:user, agreed_to_terms: false) }
 

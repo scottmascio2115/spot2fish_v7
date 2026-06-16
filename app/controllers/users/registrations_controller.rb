@@ -10,7 +10,7 @@ module Users
         return
       end
 
-      super
+      super { |user| user.follow_official_accounts if user.persisted? }
     end
 
     private

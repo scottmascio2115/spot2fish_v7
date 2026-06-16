@@ -13,6 +13,10 @@ FactoryBot.define do
       admin { true }
     end
 
+    trait :official do
+      official { true }
+    end
+
     trait :not_agreed_to_terms do
       agreed_to_terms { false }
     end

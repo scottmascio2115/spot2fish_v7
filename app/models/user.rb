@@ -46,6 +46,14 @@ class User < ApplicationRecord
 
   after_create :send_welcome_email
 
+  # Curated, clearly-labeled Spot2Fish accounts (e.g. "Spot2Fish Guides").
+  # New users auto-follow these on signup and they seed the Discover feed.
+  scope :official, -> { where(official: true) }
+
+  def self.official_accounts
+    official.order(:id)
+  end
+
   def name
     return display_name if display_name.present?
 
@@ -68,6 +76,13 @@ class User < ApplicationRecord
 
   def following?(user)
     following.exists?(user.id)
+  end
+
+  # Connect a brand-new angler to the curated official accounts so their feed
+  # is populated from day one. Follow uniqueness + the self-follow guard above
+  # make this safe to call repeatedly.
+  def follow_official_accounts
+    User.official.where.not(id: id).find_each { |account| follow(account) }
   end
 
   def age

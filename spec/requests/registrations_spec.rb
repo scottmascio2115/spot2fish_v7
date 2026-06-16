@@ -29,4 +29,15 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(response).to redirect_to(root_path)
     expect(User.find_by(email: 'angler@example.com')).to be_nil
   end
+
+  it 'auto-follows the official accounts so a new angler has a populated feed' do
+    official_a = create(:user, :official)
+    official_b = create(:user, :official)
+    create(:user) # non-official account should not be auto-followed
+
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    new_user = User.find_by(email: 'angler@example.com')
+    expect(new_user.following).to contain_exactly(official_a, official_b)
+  end
 end

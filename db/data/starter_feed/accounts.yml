@@ -1,0 +1,39 @@
+# Curated Spot2Fish starter-feed accounts. These are official/editorial personas
+# operated by Spot2Fish (flagged `official`, badged in-app, auto-followed on signup)
+# — a cast of named "house anglers" covering different regions and fisheries so a
+# brand-new user lands in a varied, lively feed. They are not real individuals.
+#
+# Consumed by StarterFeed::Backfill#upsert_accounts (email/display_name/bio) and
+# StarterFeed::YoutubeFetcher (youtube_query → real fishing videos in videos.yml).
+- email: jake.marsh@spot2fish.com
+  display_name: Captain Jake Marsh
+  bio: Gulf Coast inshore guide chasing snook, redfish & tarpon across the flats. Official Spot2Fish angler.
+  youtube_query: gulf coast inshore fishing snook redfish tarpon
+- email: rosa.delgado@spot2fish.com
+  display_name: Reelin' Rosa Delgado
+  bio: Texas bay rat — speckled trout, reds, and flounder from Galveston to the Laguna. Official Spot2Fish angler.
+  youtube_query: texas bay fishing speckled trout redfish wade fishing
+- email: steve.conway@spot2fish.com
+  display_name: Striper Steve Conway
+  bio: Northeast surfcaster. Striped bass, bluefish, and fluke from the suds. Official Spot2Fish angler.
+  youtube_query: striped bass surf fishing northeast blues fluke
+- email: lena.brooks@spot2fish.com
+  display_name: Lakeside Lena Brooks
+  bio: Southern bass lakes — largemouth, smallmouth, and slab crappie year round. Official Spot2Fish angler.
+  youtube_query: largemouth bass fishing lake techniques crappie
+- email: hank.powell@spot2fish.com
+  display_name: Highcountry Hank Powell
+  bio: Rocky Mountain fly fisher chasing wild trout in cold, clear water. Official Spot2Fish angler.
+  youtube_query: fly fishing rocky mountains trout dry fly nymphing
+- email: maya.tanaka@spot2fish.com
+  display_name: Pacific Maya Tanaka
+  bio: SoCal pier & kelp angler — calico bass, halibut, and yellowtail off the coast. Official Spot2Fish angler.
+  youtube_query: southern california pier fishing calico bass halibut yellowtail
+- email: boone.thibodeaux@spot2fish.com
+  display_name: Bayou Boone Thibodeaux
+  bio: Louisiana marsh rat. Bull reds, black drum, and sheepshead in the bayou. Official Spot2Fish angler.
+  youtube_query: louisiana marsh fishing redfish black drum sheepshead
+- email: sam.okafor@spot2fish.com
+  display_name: Salmon Sam Okafor
+  bio: Pacific Northwest river angler — chinook, coho, and steelhead on the swing. Official Spot2Fish angler.
+  youtube_query: pacific northwest river salmon steelhead fishing
