@@ -29,7 +29,7 @@
         <button type="button" class="m3-btn m3-btn--text" data-action="file-preview#reset">
           <%= m3_icon('close') %> Clear
         </button>
-        <%= f.md_submit 'Share' %>
+        <%= f.md_submit 'Share', data: { turbo_submits_with: 'Sharing…' } %>
       </div>
     <% end %>
   </div>

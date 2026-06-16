@@ -1,81 +1,115 @@
 # frozen_string_literal: true
 
 module StarterFeed
-  # Fetches real, embeddable fishing videos from the YouTube Data API v3 using the
-  # per-persona search queries in accounts.yml, and returns rows shaped for
-  # db/data/starter_feed/videos.yml. The result is cached to that file by the
-  # `starter_feed:fetch_videos` rake task so the backfill never needs a live key.
+  # Fetches real, embeddable fishing videos from the YouTube Data API v3 and
+  # returns rows shaped for db/data/starter_feed/videos.yml. The result is cached
+  # to that file by the `starter_feed:fetch_videos` rake task so the backfill
+  # never needs a live key.
   #
-  # Ensuring results are actually fishing-related (search relevance alone is not
-  # enough — keyword matches surface cooking/music/vlog noise) is layered:
-  #   1. an optional channel allowlist (most reliable: only known fishing channels);
-  #   2. a keyword relevance filter on each result's own title/description;
-  #   3. safeSearch=strict + English relevance on the query itself.
-  # The committed videos.yml is the final human-review gate before anything ships.
+  # Source of videos (in order of preference):
+  #   1. a curated list of trusted fishing personalities (channel handles) — videos
+  #      are pulled directly from those channels, a mix of their latest uploads and
+  #      most popular videos, so content comes only from creators you vouch for;
+  #   2. otherwise, a keyword search of each persona's youtube_query (accounts.yml).
+  # Either way a keyword relevance filter (FISHING_TERMS) and safeSearch=strict are
+  # applied, and the committed videos.yml is the final human-review gate.
   #
   # We link to the canonical watch URL — Spot2Fish embeds YouTube's own player
   # (attribution back to source), it does not rehost the video.
   class YoutubeFetcher
     SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search'
+    CHANNELS_URL = 'https://www.googleapis.com/youtube/v3/channels'
     DATA_DIR = Rails.root.join('db/data/starter_feed')
-    PER_QUERY = 3
+    PER_CHANNEL = 3
+    ORDERS = %w[date viewCount].freeze # "mix": recent uploads + greatest hits
     OPEN_TIMEOUT = 5
     READ_TIMEOUT = 5
 
     # A result is kept only if its title/description actually reads like fishing.
-    FISHING_TERMS = /
-      \b(
-        fish(ing|erman|ermen)? | angl(er|ing) | catch | tackle | bait | lure | reel | rod |
-        cast(ing)? | trout | bass | redfish | snook | tarpon | salmon | steelhead | walleye |
-        crappie | catfish | flounder | halibut | inshore | offshore | surfcast | jig |
-        fly[\s-]?fishing | saltwater | freshwater | kayak\sfish
-      )\b
-    /ix
+    FISHING_TERMS = /\b(fish(ing|erman|ermen)?|angl(er|ing)|catch|tackle|bait|lure|reel|rod|
+      cast(ing)?|trout|bass|redfish|snook|tarpon|salmon|steelhead|walleye|crappie|catfish|
+      flounder|halibut|inshore|offshore|surfcast|jig|fly[\s-]?fishing|saltwater|freshwater)\b/ix
 
     def self.run(...)
       new(...).run
     end
 
-    # channel_ids: optional allowlist of YouTube channel IDs (UC…). When present,
-    # only videos from those channels are kept.
-    def initialize(api_key: ENV.fetch('YOUTUBE_API_KEY', nil), per_query: PER_QUERY,
-                   channel_ids: nil, logger: nil)
+    # personalities: optional array of trusted channels to source from. Each entry
+    # is a handle string ("@LandSharkOutdoors") or a hash ({ 'handle' => '@…' }).
+    # When present, videos are pulled directly from those channels; otherwise the
+    # fetcher falls back to the per-persona keyword queries in accounts.yml.
+    def initialize(api_key: ENV.fetch('YOUTUBE_API_KEY', nil), per_channel: PER_CHANNEL,
+                   personalities: nil, logger: nil)
       raise ArgumentError, 'YOUTUBE_API_KEY is required' if api_key.blank?
 
       @api_key = api_key
-      @per_query = per_query
-      @channel_ids = Array(channel_ids).presence
+      @per_channel = per_channel
+      @handles = normalize_handles(personalities)
       @logger = logger
+      @channel_ids = {}
     end
 
     def run
-      queries.flat_map { |query| search(query) }.uniq { |video| video['url'] }
+      videos =
+        if @handles.any?
+          @handles.flat_map { |handle| videos_for(handle) }
+        else
+          queries.flat_map { |query| search({ q: query }, query) }
+        end
+      videos.uniq { |video| video['url'] }
     end
 
     private
+
+    def normalize_handles(personalities)
+      Array(personalities).filter_map do |entry|
+        handle = entry.is_a?(Hash) ? entry['handle'] || entry[:handle] : entry
+        handle.to_s.strip.presence
+      end.uniq
+    end
+
+    # Pull a mix of recent + popular videos from one trusted channel.
+    def videos_for(handle)
+      channel_id = resolve_channel_id(handle)
+      return [] if channel_id.blank?
+
+      results = ORDERS.flat_map do |order|
+        search({ channelId: channel_id, order: order }, "#{handle} (#{order})")
+      end
+      results.uniq { |video| video['url'] }
+    end
+
+    def resolve_channel_id(handle)
+      @channel_ids.fetch(handle) do
+        response = HTTParty.get(CHANNELS_URL, query: { key: @api_key, part: 'id', forHandle: handle },
+                                              open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
+        id = response.success? ? response.parsed_response.dig('items', 0, 'id') : nil
+        log("  Could not resolve #{handle.inspect}; skipping") if id.blank?
+        @channel_ids[handle] = id
+      end
+    end
 
     def queries
       accounts = YAML.safe_load_file(DATA_DIR.join('accounts.yml'))
       accounts.filter_map { |account| account['youtube_query'].presence }.uniq
     end
 
-    def search(query)
-      log("Fetching videos for: #{query}")
-      response = HTTParty.get(SEARCH_URL, query: search_params(query),
+    def search(params, label)
+      log("Fetching videos: #{label}")
+      response = HTTParty.get(SEARCH_URL, query: base_params.merge(params),
                                           open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
       unless response.success?
-        log("  YouTube API returned #{response.code} for #{query.inspect}; skipping")
+        log("  YouTube API returned #{response.code} for #{label}; skipping")
         return []
       end
 
       Array(response.parsed_response['items']).filter_map { |item| build_video(item) }
     end
 
-    def search_params(query)
+    def base_params
       {
-        key: @api_key, q: query, part: 'snippet', type: 'video',
-        videoEmbeddable: 'true', safeSearch: 'strict', relevanceLanguage: 'en',
-        maxResults: @per_query
+        key: @api_key, part: 'snippet', type: 'video', videoEmbeddable: 'true',
+        safeSearch: 'strict', relevanceLanguage: 'en', maxResults: @per_channel
       }
     end
 
@@ -84,7 +118,7 @@ module StarterFeed
       return if video_id.blank?
 
       snippet = item['snippet'] || {}
-      return unless allowed_channel?(snippet) && fishing_related?(snippet)
+      return unless fishing_related?(snippet)
 
       {
         'url' => "https://www.youtube.com/watch?v=#{video_id}",
@@ -92,12 +126,6 @@ module StarterFeed
         'channel' => snippet['channelTitle'],
         'link_image_url' => snippet.dig('thumbnails', 'high', 'url')
       }.compact
-    end
-
-    def allowed_channel?(snippet)
-      return true if @channel_ids.nil?
-
-      @channel_ids.include?(snippet['channelId'])
     end
 
     def fishing_related?(snippet)

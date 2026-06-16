@@ -1,3 +1,8 @@
 <%= turbo_stream.replace dom_id(@reportable, :report) do %>
   <%= render 'shared/report_button', reportable: @reportable %>
 <% end %>
+<%= turbo_stream.prepend 'flash' do %>
+  <div class="m3-snackbar m3-snackbar--success" data-controller="removals" role="status">
+    Thanks — this content has been reported for review.
+  </div>
+<% end %>

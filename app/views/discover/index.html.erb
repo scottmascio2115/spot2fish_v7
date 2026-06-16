@@ -8,9 +8,22 @@
         Fresh posts and public spots from across the Spot2Fish community.
       <% end %>
     </p>
-    <%= link_to profiles_path, class: "m3-btn m3-btn--outlined mb-3" do %>
-      <%= m3_icon('group') %> Find Anglers
-    <% end %>
+    <div class="d-flex flex-wrap gap-2 mb-3" data-controller="geolocation"
+         data-geolocation-url-value="<%= discover_path %>">
+      <%= link_to profiles_path, class: "m3-btn m3-btn--outlined" do %>
+        <%= m3_icon('group') %> Find Anglers
+      <% end %>
+      <% if @reference %>
+        <%= link_to discover_path, class: "m3-btn m3-btn--text" do %>
+          <%= m3_icon('public') %> Show everything
+        <% end %>
+      <% else %>
+        <button type="button" class="m3-btn m3-btn--outlined"
+                data-geolocation-target="button" data-action="geolocation#locate">
+          <%= m3_icon('my_location') %> Use my location
+        </button>
+      <% end %>
+    </div>
   </div>
 </div>
 

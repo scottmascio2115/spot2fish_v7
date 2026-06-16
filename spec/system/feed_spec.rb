@@ -37,7 +37,7 @@ RSpec.describe 'Feed', type: :system, js: true do
       end
     end
 
-    it 'shares a web link as a card that subscribes for the async unfurl' do
+    it 'shares a web link as a loading card that subscribes for the async unfurl' do
       allow(UnfurlLinkJob).to receive(:perform_async)
       visit feed_path
 
@@ -45,12 +45,26 @@ RSpec.describe 'Feed', type: :system, js: true do
       click_md_button 'Share'
 
       expect(page).to have_css('.m3-post-card__link-card')
+      expect(page).to have_content('Loading preview…')
       expect(page).to have_content('example.com')
       expect(page).to have_css('turbo-cable-stream-source', visible: :all)
 
       post = me.posts.reload.last
       expect(page).to have_css("#link_post_#{post.id}")
       expect(UnfurlLinkJob).to have_received(:perform_async).with(post.id)
+    end
+
+    it 'embeds a YouTube link as a video player instead of a link card' do
+      visit feed_path
+
+      fill_in_md 'post_link_url', with: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+      click_md_button 'Share'
+
+      expect(page).to have_css('.m3-post-card__embed iframe')
+      expect(page).to have_no_css('.m3-post-card__link-card')
+
+      post = me.posts.reload.last
+      expect(post.link_provider).to eq('youtube')
     end
 
     it 'shows an inline error and stays on the feed when the post is empty' do
@@ -163,6 +177,7 @@ RSpec.describe 'Feed', type: :system, js: true do
         expect(page).to have_text('Reported')
       end
 
+      expect(page).to have_css('.m3-snackbar', text: 'reported for review')
       expect(page).to have_current_path(feed_path)
       expect(Report.count).to eq(1)
       expect(Report.last.reason).to eq('Spam')
@@ -179,6 +194,16 @@ RSpec.describe 'Feed', type: :system, js: true do
         expect(page).to have_text('Reported')
         expect(page).to have_no_button('Report')
       end
+    end
+  end
+
+  describe 'an empty feed' do
+    it 'guides the angler to both Find Anglers and Discover' do
+      visit feed_path
+
+      expect(page).to have_content('Your feed is quiet')
+      expect(page).to have_link('Find Anglers', href: profiles_path)
+      expect(page).to have_link('Explore Discover', href: discover_path)
     end
   end
 

@@ -8,6 +8,13 @@
             allowfullscreen
             referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
+<% elsif post.link_provider == 'web' && post.link_title.blank? %>
+  <div class="m3-post-card__link-card m3-post-card__link-card--loading" aria-busy="true">
+    <div class="m3-post-card__link-text">
+      <span class="m3-post-card__link-title">Loading preview…</span>
+      <span class="m3-post-card__link-host"><%= m3_icon('link') %> <%= link_host(post.link_url) %></span>
+    </div>
+  </div>
 <% else %>
   <%= link_to post.link_url, target: '_blank', rel: 'noopener noreferrer nofollow',
               class: 'm3-post-card__link-card' do %>

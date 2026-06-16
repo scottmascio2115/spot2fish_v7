@@ -1,0 +1,24 @@
+# Trusted YouTube fishing personalities to source starter-feed videos from.
+#
+# `rake starter_feed:fetch_videos` pulls a mix of each channel's latest uploads
+# and most popular videos (filtered to fishing-related, embeddable, safe-search)
+# and writes the results to videos.yml.
+#
+# Each entry: `name` (a human label, for your reference) and `handle` (the channel
+# handle, the @… in its URL — e.g. youtube.com/@SaltStrong → "@SaltStrong").
+#
+# CURATE THIS LIST. Add the creators you trust and remove the rest. Handles are
+# resolved to channel IDs at fetch time; any handle that can't be resolved is
+# logged and skipped, so a wrong handle never breaks the run — but double-check
+# them (a channel's handle often differs from its display name). If this list is
+# empty, fetch_videos falls back to keyword search of accounts.yml youtube_query.
+- name: Salt Strong
+  handle: "@SaltStrong"
+- name: LandShark Outdoors
+  handle: "@LandsharkOutdoors"
+- name: Tactical Bassin'
+  handle: "@TacticalBassin"
+- name: Fishing with Rod
+  handle: "@fishingwithrod"
+- name: Monster Mike Fishing
+  handle: "@MonsterMikeFishing"

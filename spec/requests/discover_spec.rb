@@ -102,6 +102,21 @@ RSpec.describe 'Discover', type: :request do
 
         expect(response).to have_http_status(:ok)
       end
+
+      it 'offers a "Use my location" control on the default feed' do
+        get discover_path
+
+        expect(response.body).to include('data-controller="geolocation"')
+        expect(response.body).to include('Use my location')
+      end
+
+      it 'switches to the near-you view and offers a way back when given coordinates' do
+        get discover_path, params: { lat: 26.701, lng: -82.261 }
+
+        expect(response.body).to include('Public spots near you')
+        expect(response.body).to include('Show everything')
+        expect(response.body).not_to include('Use my location')
+      end
     end
   end
 end

@@ -141,6 +141,40 @@ RSpec.describe 'Fishing Crew', type: :system, js: true do
     end
   end
 
+  describe 'official accounts on Discover' do
+    it 'surfaces posts from official accounts to a brand-new angler who follows nobody' do
+      official = create(:user, :official, email: 'guides@spot2fish.com')
+      create(:post, user: official, body: 'Where the bite is on this week')
+
+      visit discover_path
+
+      expect(page).to have_content('Where the bite is on this week')
+      expect(page).to have_content('Suggested anglers')
+    end
+  end
+
+  describe 'finding public spots near me' do
+    it 'uses the browser location to switch Discover to nearby public spots' do
+      create(:spot, :public, users: [angler], name: 'Nearby Pier', lat: 26.70, long: -82.26)
+      create(:spot, :public, users: [angler], name: 'Distant Lake', lat: 47.60, long: -122.33)
+
+      visit discover_path
+      # Stub the geolocation API so the test is deterministic and needs no real
+      # permission prompt; the Stimulus controller reads navigator.geolocation at click time.
+      page.execute_script(<<~JS)
+        navigator.geolocation.getCurrentPosition = function (success) {
+          success({ coords: { latitude: 26.701, longitude: -82.261 } })
+        }
+      JS
+
+      click_button 'Use my location'
+
+      expect(page).to have_content('Public spots near you')
+      expect(page).to have_content('Nearby Pier')
+      expect(page).to have_no_content('Distant Lake')
+    end
+  end
+
   describe 'spot visibility enforcement' do
     it 'keeps another angler private spot out of reach' do
       private_spot = create(:spot, users: [angler], name: 'Hidden Hole')

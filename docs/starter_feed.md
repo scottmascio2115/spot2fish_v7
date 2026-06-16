@@ -57,11 +57,13 @@ re-composes existing posts from the new pools (same `seed_key`, updated body). T
 feed, just raise `COUNT`.
 
 ### Videos
-Two ways to keep them current:
+Three ways to keep them current:
 
-- **From the API (recommended):** adjust each persona's `youtube_query` in `accounts.yml`
-  if you want different topics, then run `starter_feed:fetch_videos` to rewrite `videos.yml`,
-  and `starter_feed:backfill` to attach the new set to posts.
+- **From trusted personalities (recommended):** curate `personalities.yml` with the fishing
+  creators you trust, then run `starter_feed:fetch_videos` to rewrite `videos.yml`, and
+  `starter_feed:backfill` to attach the new set to posts (see below).
+- **By keyword:** if `personalities.yml` is empty, `fetch_videos` falls back to a keyword
+  search of each persona's `youtube_query` in `accounts.yml` — adjust those to steer topics.
 - **By hand:** edit `videos.yml` directly. Each entry needs `url` (a canonical
   `https://www.youtube.com/watch?v=…` watch URL), and optionally `title`, `channel`, and
   `link_image_url` (thumbnail). YouTube links embed automatically — no unfurl step.
@@ -69,34 +71,38 @@ Two ways to keep them current:
 > Re-running `fetch_videos` **overwrites** `videos.yml` and stamps it with the generation
 > date. Commit the regenerated file so seeding stays reproducible across environments.
 
-#### Keeping the API results actually fishing-related
+#### Trusted personalities (`personalities.yml`)
 
-YouTube search ranks by relevance to your query text, but a keyword match isn't a guarantee
-the video *is* about fishing — cooking, music, and vlog noise can slip in. `YoutubeFetcher`
-layers several filters so what lands in `videos.yml` is on-topic:
+The most reliable way to keep seeded videos fishing-related is to pull them straight from
+creators you trust, rather than searching all of YouTube. List those channels in
+`db/data/starter_feed/personalities.yml`:
 
-1. **Channel allowlist (most reliable).** Restrict results to known fishing channels. Pass
-   their channel IDs (the `UC…` value from a channel's URL) to `fetch_videos`:
+```yaml
+- name: Salt Strong          # a label for your reference
+  handle: "@SaltStrong"      # the @… from the channel's URL
+```
 
-   ```bash
-   YOUTUBE_API_KEY=… \
-   YOUTUBE_CHANNEL_IDS=UCxxxxxxxx,UCyyyyyyyy \
-   bundle exec rake starter_feed:fetch_videos
-   ```
+`fetch_videos` resolves each handle to its channel ID and pulls a **mix** of that channel's
+latest uploads (`order=date`) and most popular videos (`order=viewCount`):
 
-   When set, only videos from those channels are kept. Build the list from channels you trust
-   (e.g. the personas' real-world inspirations) and grow it over time.
+```bash
+YOUTUBE_API_KEY=… bundle exec rake starter_feed:fetch_videos
+```
 
-2. **Keyword relevance filter (always on).** Every result is dropped unless its own title or
-   description matches `YoutubeFetcher::FISHING_TERMS` (fishing/angler/bass/trout/tackle/etc.).
-   Add terms there if you find a fishery the regex misses.
+Notes:
+- Use the channel **handle** (the `@name` in `youtube.com/@name`), which can differ from the
+  display name. A handle that can't be resolved is logged and skipped — it never breaks the run,
+  but verify your handles so you actually get that creator's videos.
+- An empty/absent file falls back to keyword search (above).
 
-3. **Query constraints.** Searches run with `safeSearch=strict` and `relevanceLanguage=en`, and
-   the per-persona `youtube_query` strings in `accounts.yml` already lead with fishing terms —
-   tighten those queries to steer topics.
+#### Extra safeguards (always on)
 
-4. **Human review.** Because `videos.yml` is committed, scan it (titles/channels) before
-   committing — it's the final gate, and lets you delete anything that still looks off.
+1. **Keyword relevance filter.** Every result is dropped unless its title/description matches
+   `YoutubeFetcher::FISHING_TERMS` (fishing/angler/bass/trout/tackle/etc.) — a safety net even
+   for trusted channels. Add terms there if a fishery is missed.
+2. **Query constraints.** All requests use `safeSearch=strict` and `relevanceLanguage=en`.
+3. **Human review.** Because `videos.yml` is committed, scan it (titles/channels) before
+   committing — the final gate to delete anything that still looks off.
 
 ### Spots
 Edit `spots.yml` — add/remove entries. Each needs `name`, `lat`, `long`, and an

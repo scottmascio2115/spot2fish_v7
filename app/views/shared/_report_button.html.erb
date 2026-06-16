@@ -19,7 +19,8 @@
               include_blank: 'Select a reason',
               id: dom_id(reportable, :report_reason),
               class: 'm3-report__select' %>
-        <button type="submit" class="m3-btn m3-btn--text m3-report-btn">
+        <button type="submit" class="m3-btn m3-btn--text m3-report-btn"
+                data-turbo-submits-with="Reporting…">
           <%= m3_icon('flag') %> Submit report
         </button>
       <% end %>

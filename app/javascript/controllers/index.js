@@ -27,3 +27,6 @@ application.register("visibility", VisibilityController)
 
 import FilePreviewController from "./file_preview_controller.js"
 application.register("file-preview", FilePreviewController)
+
+import GeolocationController from "./geolocation_controller.js"
+application.register("geolocation", GeolocationController)
