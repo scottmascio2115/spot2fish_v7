@@ -132,6 +132,33 @@ RSpec.describe 'Feed', type: :system, js: true do
     end
   end
 
+  describe 'a busy, ranked feed' do
+    # The feed is ranked (recency + engagement + per-login jitter) rather than
+    # strictly chronological, so the key user-facing guarantee is that the order
+    # stays stable within a session: paging through never drops or duplicates an
+    # item. Cross-login reshuffling is covered deterministically in the request
+    # spec (it depends on Devise :trackable stamping current_sign_in_at).
+    it 'shows every followed post exactly once across paginated pages' do
+      me.follow(angler)
+      markers = Array.new(25) { |i| format('CrewPost %02d', i) }
+      markers.each { |m| create(:post, user: angler, body: m) }
+
+      visit feed_path
+      expect(page).to have_css('#feed_items')
+      page_one = markers.select { |m| page.text.include?(m) }
+
+      visit feed_path(page: 2)
+      expect(page).to have_css('#feed_items')
+      page_two = markers.select { |m| page.text.include?(m) }
+
+      # 20 per page, so the 25 posts split across two pages with no overlap.
+      expect(page_one.size).to eq(20)
+      expect(page_two.size).to eq(5)
+      expect(page_one & page_two).to be_empty
+      expect((page_one + page_two).sort).to eq(markers.sort)
+    end
+  end
+
   describe 'liking a feed item' do
     it 'toggles a post like on and back off, updating the count' do
       post = create(:post, user: me, body: 'Nice snook today')

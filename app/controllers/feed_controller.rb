@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-# Home feed: a chronological merge of posts (from you and anglers you follow),
-# spots shared directly with you, and public spots from anglers you follow.
+# Home feed: a ranked merge of posts (from you and anglers you follow), spots
+# shared directly with you, and public spots from anglers you follow. Items are
+# scored by recency + engagement with a per-login random jitter (see FeedRanker)
+# so the feed reorders each login while staying stable within a session.
 class FeedController < ApplicationController
   def index
     @post = current_user.posts.build
@@ -11,7 +13,27 @@ class FeedController < ApplicationController
   private
 
   def feed_items
-    (feed_posts.to_a + feed_spots.to_a).sort_by(&:created_at).reverse
+    posts = feed_posts.to_a
+    spots = feed_spots.to_a
+    FeedRanker.new(posts + spots, seed: feed_seed, like_counts: like_counts(posts, spots)).ranked
+  end
+
+  # Stable within a session, rotates each login. Falls back to a constant when
+  # current_sign_in_at is blank (keeps order deterministic for that edge case).
+  def feed_seed
+    current_user.current_sign_in_at.to_i ^ current_user.id
+  end
+
+  def like_counts(posts, spots)
+    grouped_likes('Post', posts.map(&:id)).merge(grouped_likes('Spot', spots.map(&:id)))
+  end
+
+  def grouped_likes(type, ids)
+    return {} if ids.empty?
+
+    Like.where(likeable_type: type, likeable_id: ids)
+        .group(:likeable_id).count
+        .transform_keys { |id| [type, id] }
   end
 
   def feed_posts

@@ -51,5 +51,33 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).to include('Share your first post')
       expect(response.body).to include('Find Anglers')
     end
+
+    it 'keeps a stable order within a session but reorders on a new login' do
+      user.follow(followed)
+      markers = Array.new(18) { |i| format('CREWPOST-%02d', i) }
+      markers.each { |m| create(:post, user: followed, body: m) }
+
+      # Warm-up request lets Devise :trackable stamp current_sign_in_at for this
+      # session; afterwards we control it to simulate distinct logins.
+      get feed_path
+
+      user.update_columns(current_sign_in_at: 3.days.ago)
+      get feed_path
+      first_order = feed_order(response.body, markers)
+
+      # Same session / same login -> identical ordering (pagination safety).
+      get feed_path
+      expect(feed_order(response.body, markers)).to eq(first_order)
+
+      # A new login changes current_sign_in_at, reseeding the jitter.
+      user.update_columns(current_sign_in_at: 1.hour.ago)
+      get feed_path
+      expect(feed_order(response.body, markers)).not_to eq(first_order)
+    end
+  end
+
+  # Order of known markers by their first appearance in the rendered HTML.
+  def feed_order(body, markers)
+    markers.sort_by { |m| body.index(m) || Float::INFINITY }
   end
 end
