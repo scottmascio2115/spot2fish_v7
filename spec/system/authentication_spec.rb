@@ -4,16 +4,17 @@ require 'rails_helper'
 
 RSpec.describe 'Authentication', type: :system, js: true do
   describe 'signing up' do
-    it 'creates an account and lands on the spots page' do
+    it 'creates an account and lands on the feed' do
       visit new_user_registration_path
 
       fill_in_md 'user_email', with: 'newangler@example.com'
       fill_in_md 'user_password', with: 'password'
       fill_in_md 'user_password_confirmation', with: 'password'
+      fill_in_md 'user_birthdate', with: 20.years.ago.to_date.to_s
       check_md 'user[agreed_to_terms]', '1'
       click_md_button 'Sign up'
 
-      expect(page).to have_current_path(spots_path)
+      expect(page).to have_current_path(feed_path)
       expect(User.find_by(email: 'newangler@example.com')).to be_present
     end
 
@@ -23,10 +24,26 @@ RSpec.describe 'Authentication', type: :system, js: true do
       fill_in_md 'user_email', with: 'noterms@example.com'
       fill_in_md 'user_password', with: 'password'
       fill_in_md 'user_password_confirmation', with: 'password'
+      fill_in_md 'user_birthdate', with: 20.years.ago.to_date.to_s
       click_md_button 'Sign up'
 
       expect(page).to have_content('must be accepted')
       expect(User.find_by(email: 'noterms@example.com')).to be_nil
+    end
+
+    it 'turns away an under-13 applicant without creating an account' do
+      visit new_user_registration_path
+
+      fill_in_md 'user_email', with: 'tooyoung@example.com'
+      fill_in_md 'user_password', with: 'password'
+      fill_in_md 'user_password_confirmation', with: 'password'
+      fill_in_md 'user_birthdate', with: 10.years.ago.to_date.to_s
+      check_md 'user[agreed_to_terms]', '1'
+      click_md_button 'Sign up'
+
+      expect(page).to have_current_path(root_path)
+      expect(page).to have_css('#flash', text: 'not eligible to create an account', visible: :all)
+      expect(User.find_by(email: 'tooyoung@example.com')).to be_nil
     end
   end
 
@@ -40,7 +57,7 @@ RSpec.describe 'Authentication', type: :system, js: true do
       fill_in_md 'user_password', with: 'password'
       click_md_button 'Log in'
 
-      expect(page).to have_current_path(spots_path)
+      expect(page).to have_current_path(feed_path)
     end
 
     it 'rejects invalid credentials' do

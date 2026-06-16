@@ -1,0 +1,41 @@
+<%= turbo_frame_tag dom_id(post) do %>
+  <div class="card m3-post-card">
+    <div class="card-body">
+      <div class="m3-post-card__header">
+        <div class="m3-post-card__author">
+          <%= link_to profile_path(post.user) do %>
+            <%= avatar_tag(post.user, size: 44) %>
+          <% end %>
+          <span class="m3-post-card__author-info">
+            <%= link_to capitalize_name(post.user.name), profile_path(post.user), class: 'm3-post-card__name' %>
+            <%= link_to post_path(post), class: 'm3-post-card__meta', data: { turbo_frame: '_top' } do %>
+              <%= time_ago_in_words(post.created_at) %> ago
+            <% end %>
+          </span>
+        </div>
+        <% if post.user == current_user %>
+          <%= button_to post_path(post), method: :delete,
+                        class: 'm3-btn m3-btn--text m3-post-card__delete',
+                        aria: { label: 'Delete post' },
+                        form: { data: { turbo_confirm: 'Delete this post?' } } do %>
+            <%= m3_icon('delete') %>
+          <% end %>
+        <% end %>
+      </div>
+
+      <% if post.body.present? %>
+        <div class="m3-post-card__body"><%= simple_format(post.body) %></div>
+      <% end %>
+      <% if post.photo.attached? %>
+        <%= image_tag post.photo, class: 'm3-post-card__photo', alt: 'Post photo', loading: 'lazy' %>
+      <% end %>
+
+      <div class="m3-post-card__actions">
+        <%= render 'shared/like_button', likeable: post %>
+        <% unless post.user == current_user %>
+          <%= render 'shared/report_button', reportable: post %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>

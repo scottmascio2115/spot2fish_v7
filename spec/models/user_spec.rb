@@ -59,4 +59,50 @@ RSpec.describe User, type: :model do
       expect(user).to be_valid
     end
   end
+
+  describe 'COPPA age gate' do
+    it 'requires a birthdate for self-service sign-up' do
+      user = build(:user, birthdate: nil, age_gated: true)
+      expect(user).not_to be_valid
+      expect(user.errors[:birthdate]).to include("can't be blank")
+    end
+
+    it 'exempts system-created accounts from the birthdate requirement' do
+      user = build(:user, birthdate: nil)
+      expect(user).to be_valid
+    end
+
+    it 'rejects applicants under the minimum age' do
+      user = build(:user, birthdate: (User::MIN_AGE - 1).years.ago.to_date)
+      expect(user).not_to be_valid
+      expect(user.errors[:base]).to include('You must be at least 13 years old to use Spot2fish.')
+    end
+
+    it 'accepts an applicant who turns the minimum age today' do
+      user = build(:user, birthdate: User::MIN_AGE.years.ago.to_date)
+      expect(user).to be_valid
+    end
+
+    it 'rejects an applicant who is one day short of the minimum age' do
+      user = build(:user, birthdate: User::MIN_AGE.years.ago.to_date + 1)
+      expect(user).not_to be_valid
+    end
+
+    it 'does not re-validate age when updating an existing record' do
+      user = create(:user, birthdate: 30.years.ago.to_date)
+      user.update_column(:birthdate, nil)
+      user.display_name = 'Angler'
+      expect(user.save).to be true
+    end
+  end
+
+  describe '#age' do
+    it 'returns nil when birthdate is blank' do
+      expect(build(:user, birthdate: nil).age).to be_nil
+    end
+
+    it 'computes whole years since birthdate' do
+      expect(build(:user, birthdate: 20.years.ago.to_date).age).to eq(20)
+    end
+  end
 end

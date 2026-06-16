@@ -1,0 +1,12 @@
+<% if @post.persisted? %>
+  <%= turbo_stream.prepend 'feed_items' do %>
+    <%= render 'feed/item', item: @post %>
+  <% end %>
+  <%= turbo_stream.replace 'post_composer' do %>
+    <%= render 'feed/composer', post: current_user.posts.build %>
+  <% end %>
+<% else %>
+  <%= turbo_stream.replace 'post_composer' do %>
+    <%= render 'feed/composer', post: @post %>
+  <% end %>
+<% end %>

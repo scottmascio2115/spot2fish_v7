@@ -1,0 +1,136 @@
+// Feed post cards: author row, body text, optional photo, and an action row
+// with like + report controls.
+.m3-post-card {
+  margin: 1rem 0;
+
+  .card-body {
+    padding: 1.25rem;
+  }
+}
+
+.m3-post-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.m3-post-card__author {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.m3-post-card__author-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.m3-post-card__name {
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.m3-post-card__meta {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.m3-post-card__body {
+  margin: 0.75rem 0;
+  color: var(--md-sys-color-on-surface);
+  white-space: pre-wrap;
+}
+
+.m3-post-card__photo {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  margin: 0.5rem 0;
+}
+
+.m3-post-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+
+  form {
+    display: inline-flex;
+  }
+}
+
+// Like button: fills the heart and tints when the viewer has liked the item.
+.m3-like-btn .material-symbols-outlined {
+  font-size: 1.125rem;
+}
+
+.m3-like-btn--active {
+  color: var(--md-sys-color-primary);
+
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+.m3-report-btn {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+// Static "Reported" state shown once the viewer has flagged the item.
+.m3-report-btn--done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.6;
+  cursor: default;
+  pointer-events: none;
+}
+
+// Report disclosure: a one-click summary that expands to an optional reason.
+.m3-report {
+  summary {
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker { display: none; }
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container-low);
+  }
+
+  &__label {
+    font: var(--md-sys-typescale-body-small);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &__select {
+    padding: 0.5rem;
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 8px;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+  }
+}

@@ -82,6 +82,40 @@ puts "  Follows: #{Follow.count} · " \
      "public spots: #{Spot.public_spots.count} · " \
      "shared grants: #{SpotShare.count}"
 
+puts "\n== Seeding feed posts, profiles & likes =="
+
+# Give the flagship anglers a display name + bio so profiles read nicely.
+{
+  'fisherman@spot2fish.com' => ['Captain Joe', 'Inshore guide chasing snook and redfish on the flats.'],
+  'fisherwoman@spot2fish.com' => ['Marina Reyes', 'Offshore junkie. Will trade reef coordinates for coffee.']
+}.each do |email, (display_name, bio)|
+  User.find_by(email: email)&.update!(display_name: display_name, bio: bio)
+end
+
+POST_BODIES = [
+  'Tight lines this morning — the bite was on before sunrise. 🎣',
+  'Anyone else having luck with live shrimp this week?',
+  'Found a new honey hole. Sharing the spot with my crew only. 🤫',
+  'Released a beautiful 32" redfish today. Catch and release, folks!',
+  'Wind finally laid down. Heading offshore tomorrow — who is in?'
+].freeze
+
+crew.each_with_index do |user, index|
+  body = POST_BODIES[index % POST_BODIES.length]
+  user.posts.create!(body: body, created_at: index.hours.ago)
+end
+
+# Sprinkle a few likes across the seeded posts.
+Post.order(:id).each do |post|
+  crew.first(3).each do |liker|
+    next if liker == post.user
+
+    liker.likes.find_or_create_by(likeable: post)
+  end
+end
+
+puts "  Posts: #{Post.count} · likes: #{Like.count}"
+
 puts "\n== Seeding blog posts =="
 
 # Long-form blog content lives in docs/*.md. Those files may be absent in some

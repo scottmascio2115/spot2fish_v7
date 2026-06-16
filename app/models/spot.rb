@@ -12,6 +12,8 @@ class Spot < ApplicationRecord
   has_many :trips, through: :spot_trips
   has_many :spot_shares, dependent: :destroy
   has_many :shared_users, through: :spot_shares, source: :user
+  has_many :likes, as: :likeable, dependent: :destroy
+  has_many :reports, as: :reportable, dependent: :destroy
   acts_as_geolocated lat: 'lat', lng: 'long'
 
   # private_spot=0, shared=1, public_spot=2 (`private`/`public` are Ruby keywords)

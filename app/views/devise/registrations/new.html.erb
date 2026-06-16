@@ -7,6 +7,7 @@
     <%= f.md_text_field :email, label: 'Email', type: 'email', required: true, autocomplete: 'email' %>
     <%= f.md_text_field :password, label: 'Password', type: 'password', required: true, autocomplete: 'new-password' %>
     <%= f.md_text_field :password_confirmation, label: 'Password confirmation', type: 'password', required: true, autocomplete: 'new-password' %>
+    <%= f.md_text_field :birthdate, label: 'Date of birth', type: 'date', required: true, autocomplete: 'bday' %>
 
     <%= f.md_checkbox :agreed_to_terms do %>
       <%= "I Agree to #{link_to("Terms and Conditions ", terms_and_conditions_path)} and #{link_to 'Privacy Policy', privacy_policy_path}".html_safe %>

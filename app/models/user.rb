@@ -6,6 +6,10 @@ class User < ApplicationRecord
   has_many :trip_users
   has_many :trips, through: :trip_users
   has_many :chats
+  has_many :posts, dependent: :destroy
+  has_many :likes, dependent: :destroy
+  has_many :reports, dependent: :destroy
+  has_one_attached :avatar
 
   # One-way follow graph
   has_many :active_follows, class_name: 'Follow', foreign_key: :follower_id, dependent: :destroy
@@ -17,8 +21,19 @@ class User < ApplicationRecord
   has_many :spot_shares, dependent: :destroy
   has_many :shared_spots, through: :spot_shares, source: :spot
 
+  # Minimum age to create an account (COPPA: we exclude under-13s).
+  MIN_AGE = 13
+
+  # Set on self-service sign-up to enforce the age gate. System-created
+  # accounts (e.g. trip invites) leave this false and are exempt from the
+  # birthdate requirement; the minimum-age check still runs whenever a
+  # birthdate is present.
+  attr_accessor :age_gated
+
   validates_uniqueness_of :email
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
+  validates :birthdate, presence: true, if: :age_gated
+  validate :meets_minimum_age
 
   # Define a virtual attribute for spots_count
   attr_accessor :spots_count
@@ -32,7 +47,13 @@ class User < ApplicationRecord
   after_create :send_welcome_email
 
   def name
+    return display_name if display_name.present?
+
     email.split('@').first.capitalize
+  end
+
+  def liked?(likeable)
+    likes.exists?(likeable: likeable)
   end
 
   def follow(user)
@@ -49,7 +70,22 @@ class User < ApplicationRecord
     following.exists?(user.id)
   end
 
+  def age
+    return nil if birthdate.blank?
+
+    today = Date.current
+    years = today.year - birthdate.year
+    years -= 1 if ([today.month, today.day] <=> [birthdate.month, birthdate.day]).negative?
+    years
+  end
+
   private
+
+  def meets_minimum_age
+    return if birthdate.blank?
+
+    errors.add(:base, "You must be at least #{MIN_AGE} years old to use Spot2fish.") if age < MIN_AGE
+  end
 
   def send_welcome_email
     UserWelcomeJob.perform_async(id) unless Rails.env.test?

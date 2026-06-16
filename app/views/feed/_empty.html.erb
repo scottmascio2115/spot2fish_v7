@@ -1,0 +1,12 @@
+<div class="empty-state mt-3">
+  <div class="card mb-2">
+    <div class="card-body m3-empty-state">
+      <span class="material-symbols-outlined">dynamic_feed</span>
+      <h5 class="md-typescale-title-medium mb-1">Your feed is quiet</h5>
+      <p class="text-muted mb-3">Share your first post using the composer above, or follow anglers to see theirs here.</p>
+      <%= link_to profiles_path, class: "m3-btn m3-btn--filled" do %>
+        <%= m3_icon('group') %> Find Anglers
+      <% end %>
+    </div>
+  </div>
+</div>

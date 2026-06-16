@@ -1,0 +1,17 @@
+<div class="m3-feed">
+  <h1 class="md-typescale-headline-medium mt-3">Feed</h1>
+
+  <%= render 'feed/composer', post: @post %>
+
+  <div id="feed_items" class="m3-feed__items">
+    <% @items.each do |item| %>
+      <%= render 'feed/item', item: item %>
+    <% end %>
+  </div>
+
+  <% if @items.none? %>
+    <%= render 'feed/empty' %>
+  <% end %>
+
+  <%= paginate @items %>
+</div>

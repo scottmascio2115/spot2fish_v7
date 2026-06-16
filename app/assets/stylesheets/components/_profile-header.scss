@@ -1,0 +1,47 @@
+// Facebook-style profile header: avatar, name, follow stats, and bio.
+.m3-profile-header {
+  margin-top: 1rem;
+}
+
+.m3-profile-header__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.m3-profile-header__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.m3-profile-header__bio {
+  margin-top: 0.25rem;
+  color: var(--md-sys-color-on-surface);
+  white-space: pre-wrap;
+}
+
+.m3-profile-header__action {
+  flex: 0 0 auto;
+}
+
+.m3-profile-header__stat {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.m3-profile-edit__avatar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 600px) {
+  .m3-profile-header__top {
+    flex-direction: column;
+  }
+}

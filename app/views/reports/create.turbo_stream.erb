@@ -1,0 +1,3 @@
+<%= turbo_stream.replace dom_id(@reportable, :report) do %>
+  <%= render 'shared/report_button', reportable: @reportable %>
+<% end %>

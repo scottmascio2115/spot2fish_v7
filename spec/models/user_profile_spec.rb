@@ -1,0 +1,25 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe User, type: :model do
+  describe '#name' do
+    it 'prefers the display name when set' do
+      expect(build(:user, display_name: 'Captain Ahab').name).to eq('Captain Ahab')
+    end
+
+    it 'falls back to the capitalized email handle' do
+      expect(build(:user, display_name: nil, email: 'reelbig@example.com').name).to eq('Reelbig')
+    end
+  end
+
+  describe '#liked?' do
+    it 'is true once the user likes the item' do
+      user = create(:user)
+      post = create(:post)
+      expect(user.liked?(post)).to be(false)
+      create(:like, user: user, likeable: post)
+      expect(user.liked?(post)).to be(true)
+    end
+  end
+end

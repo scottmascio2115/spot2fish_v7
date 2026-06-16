@@ -30,7 +30,8 @@ class DevSessionsController < ApplicationController
       email: email,
       password: 'password',
       admin: admin,
-      agreed_to_terms: true
+      agreed_to_terms: true,
+      birthdate: Date.new(1990, 1, 1)
     )
   end
 end

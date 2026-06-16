@@ -1,25 +1,40 @@
-<div class="row">
-  <div class="col-12 mt-3">
-    <div class="d-flex align-items-center justify-content-between">
-      <div>
+<div class="card m3-profile-header mt-3">
+  <div class="card-body">
+    <div class="m3-profile-header__top">
+      <%= avatar_tag(@user, size: 96) %>
+      <div class="m3-profile-header__info">
         <h1 class="md-typescale-headline-medium mb-0"><%= capitalize_name(@user.name) %></h1>
-        <p class="text-muted mb-0">
-          <%= m3_icon('group') %> <%= @user.followers.count %> followers ·
-          <%= @user.following.count %> following
+        <p class="text-muted mb-1">
+          <%= m3_icon('group') %>
+          <%= link_to followers_profile_path(@user), class: 'm3-profile-header__stat' do %>
+            <%= @user.followers.count %> followers
+          <% end %> ·
+          <%= link_to following_profile_path(@user), class: 'm3-profile-header__stat' do %>
+            <%= @user.following.count %> following
+          <% end %>
         </p>
+        <% if @user.bio.present? %>
+          <p class="m3-profile-header__bio mb-0"><%= @user.bio %></p>
+        <% end %>
       </div>
-      <% if @user != current_user %>
-        <%= render partial: 'profiles/follow_button', locals: { user: @user } %>
-      <% end %>
+      <div class="m3-profile-header__action">
+        <% if @user == current_user %>
+          <%= link_to edit_my_profile_path, class: 'm3-btn m3-btn--outlined' do %>
+            <%= m3_icon('edit') %> Edit profile
+          <% end %>
+        <% else %>
+          <%= render partial: 'profiles/follow_button', locals: { user: @user } %>
+        <% end %>
+      </div>
     </div>
   </div>
 </div>
 
-<h2 class="md-typescale-title-medium mt-4">Public spots</h2>
-<% if @spots.any? %>
-  <% @spots.each do |spot| %>
-    <%= render partial: 'spots/spot', locals: { spot: spot } %>
+<h2 class="md-typescale-title-medium mt-4">Posts &amp; public spots</h2>
+<% if @items.any? %>
+  <% @items.each do |item| %>
+    <%= render 'feed/item', item: item %>
   <% end %>
 <% else %>
-  <p class="text-muted">No public spots shared yet.</p>
+  <p class="text-muted">Nothing shared yet.</p>
 <% end %>

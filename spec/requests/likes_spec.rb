@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Likes', type: :request do
+  let(:user) { create(:user) }
+
+  before { sign_in user }
+
+  it 'likes a post' do
+    target = create(:post)
+    expect do
+      post likes_path, params: { likeable_type: 'Post', likeable_id: target.id }
+    end.to change(target.likes, :count).by(1)
+  end
+
+  it 'is idempotent — liking twice keeps a single like' do
+    target = create(:post)
+    2.times { post likes_path, params: { likeable_type: 'Post', likeable_id: target.id } }
+    expect(target.likes.count).to eq(1)
+  end
+
+  it 'unlikes via the like id' do
+    like = create(:like, user: user)
+    expect do
+      delete like_path(like)
+    end.to change(Like, :count).by(-1)
+  end
+
+  it 'likes a public spot' do
+    spot = create(:spot, :public)
+    expect do
+      post likes_path, params: { likeable_type: 'Spot', likeable_id: spot.id }
+    end.to change(spot.likes, :count).by(1)
+  end
+
+  it 'refuses to like a spot the user cannot view' do
+    hidden = create(:spot, name: 'Private Reef')
+    expect do
+      post likes_path, params: { likeable_type: 'Spot', likeable_id: hidden.id }
+    end.not_to change(Like, :count)
+    expect(hidden.likes.count).to eq(0)
+  end
+
+  it 'rejects an unsupported likeable type' do
+    expect do
+      post likes_path, params: { likeable_type: 'User', likeable_id: user.id }
+    end.not_to change(Like, :count)
+  end
+end

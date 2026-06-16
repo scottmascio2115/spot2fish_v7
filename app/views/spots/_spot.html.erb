@@ -23,6 +23,10 @@
                 <%= m3_icon('smart_toy') %> Find Bait Shops Nearby
               <% end %>
             <% end %>
+            <%= render 'shared/like_button', likeable: spot %>
+            <% unless spot.owned_by?(current_user) %>
+              <%= render 'shared/report_button', reportable: spot %>
+            <% end %>
           </div>
         </div>
         <div class="col-md-8">

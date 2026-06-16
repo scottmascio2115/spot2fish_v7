@@ -24,3 +24,6 @@ application.register("suggestion", SuggestionController)
 
 import VisibilityController from "./visibility_controller.js"
 application.register("visibility", VisibilityController)
+
+import FilePreviewController from "./file_preview_controller.js"
+application.register("file-preview", FilePreviewController)

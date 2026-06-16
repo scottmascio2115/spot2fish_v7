@@ -52,6 +52,31 @@ RSpec.describe 'Fishing Crew', type: :system, js: true do
     end
   end
 
+  describe 'browsing a crew from the profile counts' do
+    it 'navigates from the following and followers counts to the angler lists' do
+      fan = create(:user, email: 'fan@example.com')
+      fan.follow(angler)
+      angler.follow(me)
+
+      visit profile_path(angler)
+
+      click_link '1 following'
+      expect(page).to have_content('Following')
+      expect(page).to have_link(href: profile_path(me))
+
+      visit profile_path(angler)
+      click_link '1 followers'
+      expect(page).to have_content('Followers')
+      expect(page).to have_link(href: profile_path(fan))
+    end
+
+    it 'shows an empty state for an angler with no followers' do
+      visit profile_path(angler)
+      click_link '0 followers'
+      expect(page).to have_content('No followers yet.')
+    end
+  end
+
   describe 'following from a profile page' do
     it 'follows an angler and shows their public spots' do
       create(:spot, :public, users: [angler], name: 'Pier Light')

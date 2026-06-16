@@ -48,4 +48,39 @@ RSpec.describe 'Profiles', type: :request do
       expect(response.body).not_to include("unfollow_#{user.id}")
     end
   end
+
+  describe 'GET /profiles/:id/followers' do
+    it 'lists the anglers following the user' do
+      fan = create(:user, email: 'fan@example.com')
+      fan.follow(other)
+
+      get followers_profile_path(other)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Followers')
+      expect(response.body).to include(profile_path(fan))
+    end
+
+    it 'shows an empty message when there are no followers' do
+      get followers_profile_path(other)
+      expect(response.body).to include('No followers yet.')
+    end
+  end
+
+  describe 'GET /profiles/:id/following' do
+    it 'lists the anglers the user follows' do
+      other.follow(user)
+
+      get following_profile_path(other)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Following')
+      expect(response.body).to include(profile_path(user))
+    end
+
+    it 'shows an empty message when not following anyone' do
+      get following_profile_path(other)
+      expect(response.body).to include('Not following anyone yet.')
+    end
+  end
 end

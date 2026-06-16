@@ -12,7 +12,7 @@ class ApplicationController < ActionController::Base
   end
 
   def after_sign_in_path_for(_resource)
-    spots_path
+    feed_path
   end
 
   def sentry_test
@@ -34,6 +34,6 @@ class ApplicationController < ActionController::Base
   end
 
   def configure_permitted_parameters
-    devise_parameter_sanitizer.permit(:sign_up, keys: [:agreed_to_terms])
+    devise_parameter_sanitizer.permit(:sign_up, keys: %i[agreed_to_terms birthdate])
   end
 end

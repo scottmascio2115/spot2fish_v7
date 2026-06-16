@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'User registration COPPA age gate', type: :request do
+  def sign_up_params(birthdate:)
+    {
+      user: {
+        email: 'angler@example.com',
+        password: 'password',
+        password_confirmation: 'password',
+        agreed_to_terms: '1',
+        birthdate: birthdate
+      }
+    }
+  end
+
+  it 'creates an account for an applicant who meets the minimum age' do
+    expect do
+      post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    end.to change(User, :count).by(1)
+  end
+
+  it 'turns away an under-13 applicant without creating a user' do
+    expect do
+      post user_registration_path, params: sign_up_params(birthdate: 10.years.ago.to_date.to_s)
+    end.not_to change(User, :count)
+
+    expect(response).to redirect_to(root_path)
+    expect(User.find_by(email: 'angler@example.com')).to be_nil
+  end
+end

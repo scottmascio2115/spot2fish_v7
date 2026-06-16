@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
-  devise_for :users
+  devise_for :users, controllers: { registrations: 'users/registrations' }
 
   if Rails.env.development?
     post 'dev/login', to: 'dev_sessions#create', as: :dev_login
@@ -11,13 +11,27 @@ Rails.application.routes.draw do
 
   resources :trips
 
+  get 'feed', to: 'feed#index'
+  resources :posts, only: %i[show create destroy]
+  resources :likes, only: %i[create destroy]
+  resources :reports, only: %i[create]
+
   get 'discover', to: 'discover#index'
-  resources :profiles, only: %i[index show]
+  resource  :profile, only: %i[edit update], as: :my_profile, path: 'me'
+  resources :profiles, only: %i[index show] do
+    member do
+      get :followers
+      get :following
+    end
+  end
   post   'profiles/:id/follow', to: 'follows#create',  as: :follow_profile
   delete 'profiles/:id/follow', to: 'follows#destroy', as: :unfollow_profile
 
   resources :blog_posts, only: [:index, :show], path: 'blog'
 
+  authenticated :user do
+    root to: 'feed#index', as: :authenticated_root
+  end
   root to: 'home#index'
   get '/users', to: redirect('/users/sign_up')
   get '/terms-and-conditions', to: 'home#terms_and_conditions'

@@ -1,0 +1,32 @@
+<div id="post_composer" class="card m3-feed__composer mb-3">
+  <div class="card-body">
+    <%= form_with model: post, url: posts_path, builder: MaterialFormBuilder,
+                  html: { class: 'm3-form', data: { controller: 'file-preview' } } do |f| %>
+      <% if post.errors.any? %>
+        <div class="error-message">
+          <%= post.errors.full_messages.to_sentence.capitalize %>
+        </div>
+      <% end %>
+      <div class="m3-composer__row">
+        <%= avatar_tag(current_user, size: 44) %>
+        <%= f.md_textarea :body, label: 'Share something with your crew…', rows: 2,
+                          data: { file_preview_target: 'body' } %>
+      </div>
+      <div class="m3-composer__preview" data-file-preview-target="preview" hidden>
+        <%= image_tag '', alt: '', class: 'm3-composer__preview-img', data: { file_preview_target: 'image' } %>
+        <span class="m3-composer__preview-name" data-file-preview-target="name"></span>
+      </div>
+      <div class="m3-composer__actions">
+        <label class="m3-btn m3-btn--text m3-composer__photo">
+          <%= m3_icon('image') %> Photo
+          <%= f.file_field :photo, accept: 'image/*', class: 'visually-hidden',
+                           data: { file_preview_target: 'input', action: 'change->file-preview#preview' } %>
+        </label>
+        <button type="button" class="m3-btn m3-btn--text" data-action="file-preview#reset">
+          <%= m3_icon('close') %> Clear
+        </button>
+        <%= f.md_submit 'Share' %>
+      </div>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,16 @@
+<div class="card m3-spot-card mb-2">
+  <div class="card-body d-flex align-items-center justify-content-between">
+    <div>
+      <h5 class="m3-spot-card__title mb-0">
+        <%= link_to capitalize_name(angler.name), profile_path(angler) %>
+      </h5>
+      <p class="m3-spot-card__meta mb-0">
+        <%= m3_icon('group') %> <%= angler.followers.count %> followers ·
+        <%= m3_icon('location_on') %> <%= angler.spots.public_spots.count %> public spots
+      </p>
+    </div>
+    <% unless angler == current_user %>
+      <%= render partial: 'profiles/follow_button', locals: { user: angler } %>
+    <% end %>
+  </div>
+</div>

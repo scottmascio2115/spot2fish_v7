@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_14_000003) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_15_000005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -145,6 +145,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_14_000003) do
     t.index ["follower_id"], name: "index_follows_on_follower_id"
   end
 
+  create_table "likes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "likeable_type", null: false
+    t.bigint "likeable_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["likeable_type", "likeable_id"], name: "index_likes_on_likeable"
+    t.index ["user_id", "likeable_type", "likeable_id"], name: "index_likes_on_user_and_likeable", unique: true
+    t.index ["user_id"], name: "index_likes_on_user_id"
+  end
+
   create_table "messages", force: :cascade do |t|
     t.bigint "chat_id", null: false
     t.string "role", null: false
@@ -152,6 +163,28 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_14_000003) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["chat_id"], name: "index_messages_on_chat_id"
+  end
+
+  create_table "posts", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_posts_on_created_at"
+    t.index ["user_id"], name: "index_posts_on_user_id"
+  end
+
+  create_table "reports", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "reportable_type", null: false
+    t.bigint "reportable_id", null: false
+    t.text "reason"
+    t.integer "status", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable"
+    t.index ["user_id", "reportable_type", "reportable_id"], name: "index_reports_on_user_and_reportable", unique: true
+    t.index ["user_id"], name: "index_reports_on_user_id"
   end
 
   create_table "spot_shares", force: :cascade do |t|
@@ -269,6 +302,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_14_000003) do
     t.string "last_sign_in_ip"
     t.boolean "agreed_to_terms", default: false
     t.boolean "email_enrolled", default: true
+    t.string "display_name"
+    t.text "bio"
+    t.date "birthdate"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
@@ -282,7 +318,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_14_000003) do
   add_foreign_key "device_tokens", "users"
   add_foreign_key "follows", "users", column: "followed_id"
   add_foreign_key "follows", "users", column: "follower_id"
+  add_foreign_key "likes", "users"
   add_foreign_key "messages", "chats"
+  add_foreign_key "posts", "users"
+  add_foreign_key "reports", "users"
   add_foreign_key "spot_shares", "spots"
   add_foreign_key "spot_shares", "users"
   add_foreign_key "trip_emails", "trips"

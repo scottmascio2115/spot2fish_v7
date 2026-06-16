@@ -1,0 +1,73 @@
+// Home feed: a centered single column with a post composer on top.
+.m3-feed {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.m3-feed__composer {
+  margin-top: 1rem;
+
+  .m3-composer__row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+
+    md-outlined-text-field {
+      flex: 1;
+    }
+  }
+
+  .m3-composer__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 0.75rem;
+  }
+
+  .m3-composer__photo {
+    cursor: pointer;
+  }
+
+  .m3-composer__preview {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .m3-composer__preview-img {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  .m3-composer__preview-name {
+    font-size: 0.8125rem;
+    color: var(--md-sys-color-on-surface-variant);
+    word-break: break-all;
+  }
+}
+
+// Round avatar shared by nav, cards, and profile header.
+.m3-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  background-color: var(--md-sys-color-surface-variant);
+  overflow: hidden;
+}
+
+.m3-avatar--initial {
+  color: var(--md-sys-color-on-primary);
+  background-color: var(--md-sys-color-primary);
+  font-weight: 600;
+  text-align: center;
+}

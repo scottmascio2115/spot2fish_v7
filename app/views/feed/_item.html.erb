@@ -1,0 +1,5 @@
+<% if item.is_a?(Post) %>
+  <%= render 'posts/post', post: item %>
+<% else %>
+  <%= render 'spots/spot', spot: item %>
+<% end %>

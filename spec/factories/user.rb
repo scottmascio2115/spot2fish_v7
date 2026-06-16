@@ -7,6 +7,7 @@ FactoryBot.define do
     password_confirmation { 'password' }
     agreed_to_terms { true }
     email_enrolled { true }
+    birthdate { 25.years.ago.to_date }
 
     trait :admin do
       admin { true }
