@@ -33,8 +33,57 @@ RSpec.describe 'Posts', type: :request do
         expect(response).to have_http_status(:unprocessable_entity)
         expect(response.media_type).to eq('text/vnd.turbo-stream.html')
         expect(response.body).to include('post_composer')
-        expect(response.body).to include('Post must have text or a photo')
+        expect(response.body).to include('Post must have text, a photo, or a link')
       end
+
+      it 'creates a link-only post and enqueues unfurling for a web link' do
+        allow(UnfurlLinkJob).to receive(:perform_async)
+        expect do
+          post posts_path, params: { post: { link_url: 'https://example.com/article' } }
+        end.to change(user.posts, :count).by(1)
+        expect(UnfurlLinkJob).to have_received(:perform_async).with(user.posts.last.id)
+        expect(user.posts.last.link_provider).to eq('web')
+      end
+
+      it 'does not enqueue unfurling for a video link' do
+        allow(UnfurlLinkJob).to receive(:perform_async)
+        post posts_path, params: { post: { link_url: 'https://youtu.be/dQw4w9WgXcQ' } }
+        expect(UnfurlLinkJob).not_to have_received(:perform_async)
+        expect(user.posts.last.link_provider).to eq('youtube')
+      end
+    end
+  end
+
+  describe 'feed rendering of links' do
+    before { sign_in user }
+
+    it 'renders a youtube post as a privacy-friendly embed iframe' do
+      create(:post, user: user, body: 'Watch this', link_url: 'https://youtu.be/dQw4w9WgXcQ')
+      get feed_path
+      expect(response.body).to include('youtube-nocookie.com/embed/dQw4w9WgXcQ')
+      expect(response.body).to include('<iframe')
+    end
+
+    it 'renders a blog post as a link card, not an iframe' do
+      create(:post, user: user, body: 'Read this', link_url: 'https://example.com/post',
+                    link_title: 'A Great Read')
+      get feed_path
+      expect(response.body).to include('m3-post-card__link-card')
+      expect(response.body).to include('A Great Read')
+    end
+
+    it 'subscribes a not-yet-unfurled web link to its turbo stream for the async update' do
+      post = create(:post, user: user, body: 'Read this', link_url: 'https://example.com/post')
+      get feed_path
+      expect(response.body).to include("id=\"#{ActionController::Base.helpers.dom_id(post, :link)}\"")
+      expect(response.body).to include('turbo-cable-stream-source')
+    end
+
+    it 'does not subscribe once a web link has been unfurled' do
+      create(:post, user: user, body: 'Read this', link_url: 'https://example.com/post',
+                    link_title: 'A Great Read')
+      get feed_path
+      expect(response.body).not_to include('turbo-cable-stream-source')
     end
   end
 

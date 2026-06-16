@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe EmbeddableLink do
+  describe '#provider and #embed_url' do
+    it 'recognizes a youtu.be short link' do
+      link = described_class.new('https://youtu.be/dQw4w9WgXcQ')
+      expect(link.provider).to eq('youtube')
+      expect(link.embed_url).to eq('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    end
+
+    it 'recognizes a full youtube watch link' do
+      link = described_class.new('https://www.youtube.com/watch?v=abc123&t=10s')
+      expect(link.provider).to eq('youtube')
+      expect(link.embed_url).to eq('https://www.youtube-nocookie.com/embed/abc123')
+    end
+
+    it 'recognizes a vimeo link' do
+      link = described_class.new('https://vimeo.com/123456789')
+      expect(link.provider).to eq('vimeo')
+      expect(link.embed_url).to eq('https://player.vimeo.com/video/123456789')
+    end
+
+    it 'treats other http links as web with no embed' do
+      link = described_class.new('https://example.com/blog/post')
+      expect(link.provider).to eq('web')
+      expect(link.embed_url).to be_nil
+      expect(link.video?).to be(false)
+    end
+  end
+
+  describe '#valid?' do
+    it 'rejects non-http schemes' do
+      expect(described_class.new('javascript:alert(1)')).not_to be_valid
+      expect(described_class.new('ftp://example.com').valid?).to be(false)
+    end
+
+    it 'rejects blank and malformed urls' do
+      expect(described_class.new('').valid?).to be(false)
+      expect(described_class.new('http://').valid?).to be(false)
+    end
+
+    it 'accepts a well-formed https url' do
+      expect(described_class.new('https://example.com')).to be_valid
+    end
+  end
+end

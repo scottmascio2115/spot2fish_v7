@@ -12,6 +12,10 @@
         <%= f.md_textarea :body, label: 'Share something with your crew…', rows: 2,
                           data: { file_preview_target: 'body' } %>
       </div>
+      <div class="m3-composer__row">
+        <%= f.md_text_field :link_url, label: 'Add a link (fishing video or blog)',
+                            type: 'url', supporting_text: 'Optional — YouTube/Vimeo links embed automatically' %>
+      </div>
       <div class="m3-composer__preview" data-file-preview-target="preview" hidden>
         <%= image_tag '', alt: '', class: 'm3-composer__preview-img', data: { file_preview_target: 'image' } %>
         <span class="m3-composer__preview-name" data-file-preview-target="name"></span>

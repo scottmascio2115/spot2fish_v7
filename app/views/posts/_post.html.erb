@@ -24,10 +24,18 @@
       </div>
 
       <% if post.body.present? %>
-        <div class="m3-post-card__body"><%= simple_format(post.body) %></div>
+        <div class="m3-post-card__body"><%= linkify(post.body) %></div>
       <% end %>
       <% if post.photo.attached? %>
         <%= image_tag post.photo, class: 'm3-post-card__photo', alt: 'Post photo', loading: 'lazy' %>
+      <% end %>
+      <% if post.link? %>
+        <div id="<%= dom_id(post, :link) %>">
+          <%= render 'posts/link', post: post %>
+        </div>
+        <% if post.link_provider == 'web' && post.link_title.blank? %>
+          <%= turbo_stream_from post %>
+        <% end %>
       <% end %>
 
       <div class="m3-post-card__actions">

@@ -13,10 +13,34 @@ RSpec.describe Post, type: :model do
     expect(post).to be_valid
   end
 
-  it 'is invalid without a body or a photo' do
+  it 'is invalid without a body, a photo, or a link' do
     post = build(:post, body: nil)
     expect(post).not_to be_valid
-    expect(post.errors[:base]).to include('Post must have text or a photo')
+    expect(post.errors[:base]).to include('Post must have text, a photo, or a link')
+  end
+
+  describe 'links' do
+    it 'is valid with only a link and no body' do
+      expect(build(:post, body: nil, link_url: 'https://example.com/article')).to be_valid
+    end
+
+    it 'rejects a non-http(s) link' do
+      post = build(:post, link_url: 'javascript:alert(1)')
+      expect(post).not_to be_valid
+      expect(post.errors[:link_url]).to include('must be a valid http(s) URL')
+    end
+
+    it 'derives the youtube provider and an embed url on save' do
+      post = create(:post, link_url: 'https://youtu.be/dQw4w9WgXcQ')
+      expect(post.link_provider).to eq('youtube')
+      expect(post.video_embed_url).to eq('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    end
+
+    it 'classifies a blog link as a web card with no embed url' do
+      post = create(:post, link_url: 'https://example.com/blog/post')
+      expect(post.link_provider).to eq('web')
+      expect(post.video_embed_url).to be_nil
+    end
   end
 
   describe '.ordered' do

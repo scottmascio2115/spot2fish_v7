@@ -10,6 +10,7 @@ class PostsController < ApplicationController
   def create
     @post = current_user.posts.build(post_params)
     if @post.save
+      UnfurlLinkJob.perform_async(@post.id) if @post.link_provider == 'web'
       respond_with_shared_post
     else
       respond_with_invalid_post
@@ -45,6 +46,6 @@ class PostsController < ApplicationController
   end
 
   def post_params
-    params.require(:post).permit(:body, :photo)
+    params.require(:post).permit(:body, :photo, :link_url)
   end
 end

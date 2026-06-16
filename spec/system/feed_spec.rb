@@ -37,13 +37,29 @@ RSpec.describe 'Feed', type: :system, js: true do
       end
     end
 
+    it 'shares a web link as a card that subscribes for the async unfurl' do
+      allow(UnfurlLinkJob).to receive(:perform_async)
+      visit feed_path
+
+      fill_in_md 'post_link_url', with: 'https://example.com/great-read'
+      click_md_button 'Share'
+
+      expect(page).to have_css('.m3-post-card__link-card')
+      expect(page).to have_content('example.com')
+      expect(page).to have_css('turbo-cable-stream-source', visible: :all)
+
+      post = me.posts.reload.last
+      expect(page).to have_css("#link_post_#{post.id}")
+      expect(UnfurlLinkJob).to have_received(:perform_async).with(post.id)
+    end
+
     it 'shows an inline error and stays on the feed when the post is empty' do
       visit feed_path
 
       click_md_button 'Share'
 
       within '#post_composer' do
-        expect(page).to have_content('Post must have text or a photo')
+        expect(page).to have_content('Post must have text, a photo, or a link')
       end
       expect(page).to have_current_path(feed_path)
       expect(me.posts.reload).to be_empty
