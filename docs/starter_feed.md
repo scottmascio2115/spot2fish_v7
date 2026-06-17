@@ -59,10 +59,11 @@ feed, just raise `COUNT`.
 ### Videos
 Three ways to keep them current:
 
-- **From trusted personalities (recommended):** curate `personalities.yml` with the fishing
-  creators you trust, then run `starter_feed:fetch_videos` to rewrite `videos.yml`, and
-  `starter_feed:backfill` to attach the new set to posts (see below).
-- **By keyword:** if `personalities.yml` is empty, `fetch_videos` falls back to a keyword
+- **From trusted personalities (recommended):** curate `personalities.yml` and/or
+  `top_fishing_channels.yml` with the fishing creators you trust, then run
+  `starter_feed:fetch_videos` to rewrite `videos.yml`, and `starter_feed:backfill` to attach
+  the new set to posts (see below). `fetch_videos` reads both files and merges them.
+- **By keyword:** if both channel files are empty, `fetch_videos` falls back to a keyword
   search of each persona's `youtube_query` in `accounts.yml` — adjust those to steer topics.
 - **By hand:** edit `videos.yml` directly. Each entry needs `url` (a canonical
   `https://www.youtube.com/watch?v=…` watch URL), and optionally `title`, `channel`, and
@@ -94,6 +95,23 @@ Notes:
   display name. A handle that can't be resolved is logged and skipped — it never breaks the run,
   but verify your handles so you actually get that creator's videos.
 - An empty/absent file falls back to keyword search (above).
+
+#### Bulk channel list (`top_fishing_channels.yml`)
+
+`db/data/starter_feed/top_fishing_channels.yml` is a larger pool of creators (originally
+scraped from Feedspot's fishing-channel ranking) that `fetch_videos` reads **in addition to**
+`personalities.yml`. Its entries identify channels by **`channel_id`** (the `UC…` id) instead
+of a handle:
+
+```yaml
+- name: BlacktipH                       # a label for your reference
+  channel_id: UCL0L7RQ8mrO10OLRlWPoq6A  # the UC… id (used as-is, no API resolution)
+```
+
+A `UC…` id is used directly (one fewer API call and immune to handle changes); an entry may
+still use `handle:` instead, which is resolved like `personalities.yml`. Curate freely — add or
+remove channels to taste. Note: ~75 channels × 2 orderings is a sizable chunk of the daily
+YouTube Data API search quota, so run `fetch_videos` deliberately.
 
 #### Extra safeguards (always on)
 

@@ -19,6 +19,7 @@ module StarterFeed
   class YoutubeFetcher
     SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search'
     CHANNELS_URL = 'https://www.googleapis.com/youtube/v3/channels'
+    CHANNEL_ID = /\AUC[A-Za-z0-9_-]{22}\z/ # a YouTube channel id, usable directly
     DATA_DIR = Rails.root.join('db/data/starter_feed')
     PER_CHANNEL = 3
     ORDERS = %w[date viewCount].freeze # "mix": recent uploads + greatest hits
@@ -35,24 +36,25 @@ module StarterFeed
     end
 
     # personalities: optional array of trusted channels to source from. Each entry
-    # is a handle string ("@LandSharkOutdoors") or a hash ({ 'handle' => '@…' }).
-    # When present, videos are pulled directly from those channels; otherwise the
-    # fetcher falls back to the per-persona keyword queries in accounts.yml.
+    # identifies a channel by a `channel_id` ("UC…", used as-is) or a `handle`
+    # ("@…", resolved at fetch time), as a bare string or a hash. When present,
+    # videos come from those channels; otherwise the fetcher falls back to the
+    # per-persona keyword queries in accounts.yml.
     def initialize(api_key: ENV.fetch('YOUTUBE_API_KEY', nil), per_channel: PER_CHANNEL,
                    personalities: nil, logger: nil)
       raise ArgumentError, 'YOUTUBE_API_KEY is required' if api_key.blank?
 
       @api_key = api_key
       @per_channel = per_channel
-      @handles = normalize_handles(personalities)
+      @identifiers = normalize_identifiers(personalities)
       @logger = logger
       @channel_ids = {}
     end
 
     def run
       videos =
-        if @handles.any?
-          @handles.flat_map { |handle| videos_for(handle) }
+        if @identifiers.any?
+          @identifiers.flat_map { |identifier| videos_for(identifier) }
         else
           queries.flat_map { |query| search({ q: query }, query) }
         end
@@ -61,31 +63,36 @@ module StarterFeed
 
     private
 
-    def normalize_handles(personalities)
+    def normalize_identifiers(personalities)
       Array(personalities).filter_map do |entry|
-        handle = entry.is_a?(Hash) ? entry['handle'] || entry[:handle] : entry
-        handle.to_s.strip.presence
+        entry = entry.symbolize_keys if entry.is_a?(Hash)
+        identifier = entry.is_a?(Hash) ? entry[:channel_id] || entry[:handle] : entry
+        identifier.to_s.strip.presence
       end.uniq
     end
 
     # Pull a mix of recent + popular videos from one trusted channel.
-    def videos_for(handle)
-      channel_id = resolve_channel_id(handle)
+    def videos_for(identifier)
+      channel_id = resolve_channel_id(identifier)
       return [] if channel_id.blank?
 
       results = ORDERS.flat_map do |order|
-        search({ channelId: channel_id, order: order }, "#{handle} (#{order})")
+        search({ channelId: channel_id, order: order }, "#{identifier} (#{order})")
       end
       results.uniq { |video| video['url'] }
     end
 
-    def resolve_channel_id(handle)
-      @channel_ids.fetch(handle) do
-        response = HTTParty.get(CHANNELS_URL, query: { key: @api_key, part: 'id', forHandle: handle },
+    # A "UC…" id is already a channel id (no API call); anything else is treated as
+    # a handle and resolved via the channels endpoint.
+    def resolve_channel_id(identifier)
+      return identifier if identifier.match?(CHANNEL_ID)
+
+      @channel_ids.fetch(identifier) do
+        response = HTTParty.get(CHANNELS_URL, query: { key: @api_key, part: 'id', forHandle: identifier },
                                               open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
         id = response.success? ? response.parsed_response.dig('items', 0, 'id') : nil
-        log("  Could not resolve #{handle.inspect}; skipping") if id.blank?
-        @channel_ids[handle] = id
+        log("  Could not resolve #{identifier.inspect}; skipping") if id.blank?
+        @channel_ids[identifier] = id
       end
     end
 

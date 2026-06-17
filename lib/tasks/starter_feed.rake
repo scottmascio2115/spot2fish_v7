@@ -8,9 +8,13 @@ namespace :starter_feed do
   end
 
   desc 'Refresh db/data/starter_feed/videos.yml from the YouTube Data API. Requires YOUTUBE_API_KEY. ' \
-       'Sources from the trusted channels in personalities.yml (falls back to keyword search if empty).'
+       'Sources from the trusted channels in personalities.yml + top_fishing_channels.yml ' \
+       '(falls back to keyword search if both are empty).'
   task fetch_videos: :environment do
-    personalities = YAML.safe_load_file(StarterFeed::YoutubeFetcher::DATA_DIR.join('personalities.yml'))
+    personalities = %w[personalities.yml top_fishing_channels.yml].flat_map do |file|
+      path = StarterFeed::YoutubeFetcher::DATA_DIR.join(file)
+      path.exist? ? Array(YAML.safe_load_file(path)) : []
+    end
     videos = StarterFeed::YoutubeFetcher.new(personalities: personalities,
                                              logger: ->(message) { puts message }).run
     path = StarterFeed::YoutubeFetcher::DATA_DIR.join('videos.yml')

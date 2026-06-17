@@ -92,6 +92,16 @@ RSpec.describe StarterFeed::YoutubeFetcher do
       expect(fetcher.run.map { |video| video['url'] }).to eq(['https://www.youtube.com/watch?v=abc123'])
     end
 
+    it 'uses a channel_id directly, without resolving it via the channels endpoint' do
+      described_class.new(api_key: 'test-key',
+                          personalities: [{ 'channel_id' => 'UCdirect0000000000000000' }]).run
+
+      expect(HTTParty).not_to have_received(:get).with(described_class::CHANNELS_URL, anything)
+      expect(HTTParty).to have_received(:get).with(
+        described_class::SEARCH_URL, hash_including(query: hash_including(channelId: 'UCdirect0000000000000000'))
+      ).at_least(:once)
+    end
+
     context 'when a handle cannot be resolved' do
       let(:channel_payload) { { 'items' => [] } }
 
