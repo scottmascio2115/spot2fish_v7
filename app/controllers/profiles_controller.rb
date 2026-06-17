@@ -47,8 +47,8 @@ class ProfilesController < ApplicationController
 
   # A user's public timeline: their posts and public spots, newest first.
   def profile_items(user)
-    posts = user.posts.includes(:user).with_attached_photo.to_a
-    spots = user.spots.public_spots.to_a
+    posts = user.posts.not_under_review.includes(:user).with_attached_photo.to_a
+    spots = user.spots.public_spots.not_under_review.to_a
     (posts + spots).sort_by(&:created_at).reverse
   end
 

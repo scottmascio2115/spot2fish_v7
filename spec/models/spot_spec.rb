@@ -3,6 +3,30 @@
 require 'rails_helper'
 
 RSpec.describe Spot, type: :model do
+  describe '.not_under_review' do
+    it 'excludes spots with a pending report and re-includes them once dismissed' do
+      clean = create(:spot)
+      reported = create(:spot)
+      report = create(:report, reportable: reported)
+
+      expect(Spot.not_under_review).to contain_exactly(clean)
+
+      report.dismissed!
+      expect(Spot.not_under_review).to contain_exactly(clean, reported)
+    end
+  end
+
+  describe '#under_review?' do
+    it 'is true only while a pending report exists' do
+      spot = create(:spot)
+      expect(spot).not_to be_under_review
+      report = create(:report, reportable: spot)
+      expect(spot.reload).to be_under_review
+      report.dismissed!
+      expect(spot.reload).not_to be_under_review
+    end
+  end
+
   describe 'validations' do
     it 'requires a name' do
       spot = Spot.new(name: nil)

@@ -38,11 +38,11 @@ class FeedController < ApplicationController
 
   def feed_posts
     author_ids = current_user.following.ids << current_user.id
-    Post.where(user_id: author_ids).includes(:user).with_attached_photo
+    Post.where(user_id: author_ids).not_under_review.includes(:user).with_attached_photo
   end
 
   def feed_spots
-    Spot.where(id: feed_spot_ids).includes(:users)
+    Spot.where(id: feed_spot_ids).not_under_review.includes(:users)
   end
 
   def feed_spot_ids

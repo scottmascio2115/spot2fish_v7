@@ -1,7 +1,13 @@
 <div class="m3-feed">
   <h1 class="md-typescale-headline-medium mt-3">Feed</h1>
 
-  <%= render 'feed/composer', post: @post %>
+  <% if current_user.posting_suspended? %>
+    <div class="m3-snackbar m3-snackbar--warning mb-3" role="status">
+      Your account is under review while reported content is checked. You can't post new content right now.
+    </div>
+  <% else %>
+    <%= render 'feed/composer', post: @post %>
+  <% end %>
 
   <div id="feed_items" class="m3-feed__items">
     <% @items.each do |item| %>

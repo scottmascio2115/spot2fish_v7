@@ -51,6 +51,10 @@ class User < ApplicationRecord
   # New users auto-follow these on signup and they seed the Discover feed.
   scope :official, -> { where(official: true) }
 
+  # An angler with this many distinct items (posts + spots) currently under
+  # review is blocked from posting until an admin clears them below the line.
+  POSTING_SUSPENSION_THRESHOLD = 3
+
   def self.official_accounts
     official.order(:id)
   end
@@ -95,7 +99,19 @@ class User < ApplicationRecord
     years
   end
 
+  # Blocked from creating new posts/spots while too many of their items are
+  # flagged. Auto-lifts once an admin resolves reports below the threshold.
+  def posting_suspended?
+    under_review_content_count >= POSTING_SUSPENSION_THRESHOLD
+  end
+
   private
+
+  # Distinct posts and spots authored by this user that have a pending report.
+  def under_review_content_count
+    posts.joins(:reports).where(reports: { status: :pending }).distinct.count +
+      spots.joins(:reports).where(reports: { status: :pending }).distinct.count
+  end
 
   def meets_minimum_age
     return if birthdate.blank?

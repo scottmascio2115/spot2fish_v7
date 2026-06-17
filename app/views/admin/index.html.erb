@@ -7,6 +7,7 @@
     <%= link_to 'New Users', admin_new_users_path, class: 'm3-btn m3-btn--filled' %>
     <%= link_to 'Last Logged In', admin_last_logged_in_path, class: 'm3-btn m3-btn--filled' %>
     <%= link_to 'Email Prospects', admin_email_prospects_path, class: 'm3-btn m3-btn--filled' %>
+    <%= link_to "Reported Content (#{@pending_reports_count})", admin_reports_path, class: 'm3-btn m3-btn--filled' %>
     </br>
     <%= button_to "Send welcome email", admin_invoke_welcome_email_path, method: :post, params: { welcome_email: 'true' }, class: "m3-btn m3-btn--filled" %>
     </br>

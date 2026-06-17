@@ -3,6 +3,28 @@
 require 'rails_helper'
 
 RSpec.describe Post, type: :model do
+  describe '.not_under_review' do
+    it 'excludes posts with a pending report and re-includes them once dismissed' do
+      clean = create(:post)
+      reported = create(:post)
+      report = create(:report, reportable: reported)
+
+      expect(Post.not_under_review).to contain_exactly(clean)
+
+      report.dismissed!
+      expect(Post.not_under_review).to contain_exactly(clean, reported)
+    end
+  end
+
+  describe '#under_review?' do
+    it 'is true only while a pending report exists' do
+      post = create(:post)
+      expect(post).not_to be_under_review
+      create(:report, reportable: post)
+      expect(post.reload).to be_under_review
+    end
+  end
+
   it 'is valid with a body' do
     expect(build(:post, body: 'Caught a big one')).to be_valid
   end

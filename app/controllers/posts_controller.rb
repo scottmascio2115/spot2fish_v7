@@ -4,6 +4,7 @@
 # delete your own.
 class PostsController < ApplicationController
   before_action :set_post, only: %i[show destroy]
+  before_action :block_suspended_poster, only: %i[create]
 
   def show; end
 

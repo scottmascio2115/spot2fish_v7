@@ -27,6 +27,17 @@ RSpec.describe 'Posts', type: :request do
         end.not_to change(Post, :count)
       end
 
+      it 'blocks a suspended user from posting' do
+        3.times { create(:report, reportable: create(:post, user: user)) }
+
+        expect do
+          post posts_path, params: { post: { body: 'Sneaky post' } }
+        end.not_to change(Post, :count)
+        expect(response).to redirect_to(feed_path)
+        follow_redirect!
+        expect(response.body).to include('under review')
+      end
+
       it 're-renders the composer inline (422) with the error when a turbo submit is empty' do
         post posts_path, params: { post: { body: '' } },
                          headers: { 'Accept' => 'text/vnd.turbo-stream.html' }

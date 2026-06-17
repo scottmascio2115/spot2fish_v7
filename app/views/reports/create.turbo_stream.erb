@@ -1,8 +1,7 @@
-<%= turbo_stream.replace dom_id(@reportable, :report) do %>
-  <%= render 'shared/report_button', reportable: @reportable %>
-<% end %>
+<%# The reported item is now hidden from feeds, so drop it from the page too. %>
+<%= turbo_stream.remove dom_id(@reportable) %>
 <%= turbo_stream.prepend 'flash' do %>
   <div class="m3-snackbar m3-snackbar--success" data-controller="removals" role="status">
-    Thanks — this content has been reported for review.
+    Thanks — this content has been reported and hidden while we review it.
   </div>
 <% end %>

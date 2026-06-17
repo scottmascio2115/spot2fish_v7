@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Spot < ApplicationRecord
+  include Reportable
+
   # Degrees of latitude/longitude to round to when showing a public spot to a
   # non-owner. ~0.01° ≈ 0.7 mi, enough to obscure a "honey hole" while keeping
   # the spot findable in the general area.
@@ -13,7 +15,6 @@ class Spot < ApplicationRecord
   has_many :spot_shares, dependent: :destroy
   has_many :shared_users, through: :spot_shares, source: :user
   has_many :likes, as: :likeable, dependent: :destroy
-  has_many :reports, as: :reportable, dependent: :destroy
   acts_as_geolocated lat: 'lat', lng: 'long'
 
   # private_spot=0, shared=1, public_spot=2 (`private`/`public` are Ruby keywords)

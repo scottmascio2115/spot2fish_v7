@@ -76,6 +76,7 @@ class AdminController < ApplicationController
     message_count_assistant
     message_count_logger
     message_count_system
+    @pending_reports_count = Report.pending.count
   end
 
   def message_count

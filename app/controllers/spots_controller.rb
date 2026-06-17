@@ -3,6 +3,7 @@
 class SpotsController < ApplicationController
   before_action :set_spot, only: %i[edit update destroy]
   before_action :set_viewable_spot, only: %i[show]
+  before_action :block_suspended_poster, only: %i[create]
 
   def index
     @spots = current_user.spots
@@ -60,11 +61,14 @@ class SpotsController < ApplicationController
   end
 
   # Viewing: anyone the spot is visible to (owner, shared-with, or public).
+  # A reported spot is hidden from everyone but its owner and admins until
+  # an admin reviews it, so direct links can't reach it either.
   def set_viewable_spot
     @spot = Spot.find(params[:id])
-    return if @spot.viewable_by?(current_user)
+    return redirect_to spots_path, alert: 'That spot is private.' unless @spot.viewable_by?(current_user)
+    return if !@spot.under_review? || @spot.owned_by?(current_user) || current_user.admin?
 
-    redirect_to spots_path, alert: 'That spot is private.'
+    redirect_to spots_path, alert: 'That spot is under review.'
   end
 
   def spot_params

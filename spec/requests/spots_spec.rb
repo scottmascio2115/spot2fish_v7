@@ -80,5 +80,39 @@ RSpec.describe 'Spots', type: :request do
         expect { delete spot_path(spot) }.to change(Spot, :count).by(-1)
       end
     end
+
+    describe 'moderation' do
+      it 'blocks a suspended user from creating a spot' do
+        3.times { create(:report, reportable: create(:post, user: user)) }
+
+        expect do
+          post spots_path, params: { spot: { name: 'Blocked Spot', lat: '26.7', long: '-82.2' } }
+        end.not_to change(Spot, :count)
+        expect(response).to redirect_to(feed_path)
+        follow_redirect!
+        expect(response.body).to include('under review')
+      end
+
+      it 'hides an under-review spot from a non-owner direct link' do
+        spot = create(:spot, :public, users: [create(:user)], name: 'Flagged Reef')
+        create(:report, reportable: spot)
+
+        get spot_path(spot)
+
+        expect(response).to redirect_to(spots_path)
+        follow_redirect!
+        expect(response.body).to include('under review')
+      end
+
+      it 'still lets the owner view their own under-review spot' do
+        spot = create(:spot, :public, users: [user], name: 'My Flagged Reef')
+        create(:report, reportable: spot)
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('My Flagged Reef')
+      end
+    end
   end
 end

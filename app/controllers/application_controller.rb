@@ -33,6 +33,22 @@ class ApplicationController < ActionController::Base
     redirect_to spots_path, alert: 'Record not found'
   end
 
+  # Shared guard for create actions: anglers with too many reported items are
+  # blocked from posting new content or spots until an admin reviews them.
+  def block_suspended_poster
+    return unless current_user&.posting_suspended?
+
+    message = 'Your account is under review while reported content is checked. ' \
+              "You can't post new content right now."
+    respond_to do |format|
+      format.turbo_stream do
+        flash.now[:alert] = message
+        render turbo_stream: turbo_stream.prepend('flash', partial: 'layouts/flash_messages')
+      end
+      format.html { redirect_back fallback_location: feed_path, alert: message }
+    end
+  end
+
   def configure_permitted_parameters
     devise_parameter_sanitizer.permit(:sign_up, keys: %i[agreed_to_terms birthdate])
   end

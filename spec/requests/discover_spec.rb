@@ -67,6 +67,21 @@ RSpec.describe 'Discover', type: :request do
         expect(response.body).not_to include('Private Only')
       end
 
+      it 'hides reported public spots and reported official posts' do
+        official = create(:user, :official, display_name: 'Spot2Fish Guides')
+        create(:report, reportable: create(:post, user: official, body: 'Flagged official tip'), user: user)
+        create(:post, user: official, body: 'Clean official tip')
+        create(:report, reportable: create(:spot, :public, users: [stranger], name: 'Flagged Public'), user: user)
+        create(:spot, :public, users: [stranger], name: 'Clean Public')
+
+        get discover_path
+
+        expect(response.body).to include('Clean official tip')
+        expect(response.body).to include('Clean Public')
+        expect(response.body).not_to include('Flagged official tip')
+        expect(response.body).not_to include('Flagged Public')
+      end
+
       it 'shows approximate (rounded) coordinates for a public spot in the feed' do
         create(:spot, :public, users: [followed], name: 'Reef', lat: 26.712345, long: -82.263210)
 

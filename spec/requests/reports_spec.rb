@@ -33,13 +33,13 @@ RSpec.describe 'Reports', type: :request do
     expect(Report.where(reportable: target, user: user).count).to eq(1)
   end
 
-  it 'responds with a turbo stream that swaps the report button in place' do
+  it 'responds with a turbo stream that removes the now-hidden item from the page' do
     target = create(:post)
     post reports_path, params: { reportable_type: 'Post', reportable_id: target.id },
                        as: :turbo_stream
     expect(response.media_type).to eq('text/vnd.turbo-stream.html')
-    expect(response.body).to include(ActionView::RecordIdentifier.dom_id(target, :report))
-    expect(response.body).to include('Reported')
+    expect(response.body).to include("target=\"#{ActionView::RecordIdentifier.dom_id(target)}\"")
+    expect(response.body).to include('action="remove"')
   end
 
   it 'rejects an unsupported reportable type' do

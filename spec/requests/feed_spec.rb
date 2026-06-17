@@ -45,6 +45,23 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).not_to include('Followed Private Reef')
     end
 
+    it 'hides reported posts and spots until they are reviewed' do
+      user.follow(followed)
+      reported_post = create(:post, user: followed, body: 'Reported angler post')
+      create(:post, user: followed, body: 'Clean angler post')
+      reported_spot = create(:spot, :public, users: [followed], name: 'Reported Reef')
+      create(:spot, :public, users: [followed], name: 'Clean Reef')
+      create(:report, reportable: reported_post, user: user)
+      create(:report, reportable: reported_spot, user: user)
+
+      get feed_path
+
+      expect(response.body).to include('Clean angler post')
+      expect(response.body).to include('Clean Reef')
+      expect(response.body).not_to include('Reported angler post')
+      expect(response.body).not_to include('Reported Reef')
+    end
+
     it 'renders an empty state that points to both composing and following' do
       get feed_path
       expect(response.body).to include('Your feed is quiet')

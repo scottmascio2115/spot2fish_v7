@@ -4,10 +4,11 @@
 # and/or an optional link (a fishing video or blog). Video links to allowlisted
 # providers render as embeds; other links render as link cards.
 class Post < ApplicationRecord
+  include Reportable
+
   belongs_to :user
   has_one_attached :photo
   has_many :likes, as: :likeable, dependent: :destroy
-  has_many :reports, as: :reportable, dependent: :destroy
   has_many :comments, dependent: :destroy
 
   validate :body_photo_or_link_present

@@ -23,15 +23,16 @@ class DiscoverController < ApplicationController
   end
 
   def official_posts
-    Post.where(user_id: User.official.select(:id)).includes(:user).with_attached_photo
+    Post.where(user_id: User.official.select(:id)).not_under_review.includes(:user).with_attached_photo
   end
 
   def public_spots
-    Spot.public_spots.includes(:users).ordered
+    Spot.public_spots.not_under_review.includes(:users).ordered
   end
 
   def nearby_spots
     Spot.public_spots
+        .not_under_review
         .where.not(id: current_user.spots.select(:id))
         .near(@reference[:lat], @reference[:lng], RADIUS_METERS)
   end

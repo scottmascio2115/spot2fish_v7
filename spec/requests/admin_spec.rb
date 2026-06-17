@@ -17,6 +17,12 @@ RSpec.describe 'Admin', type: :request do
       follow_redirect!
       expect(response.body).to include('Admin: Access Denied')
     end
+
+    it 'gates the reports queue behind admin access' do
+      sign_in create(:user)
+      get admin_reports_path
+      expect(response).to redirect_to(root_path)
+    end
   end
 
   context 'as an admin' do
@@ -62,6 +68,69 @@ RSpec.describe 'Admin', type: :request do
 
         expect(WelcomeEmailer).to have_received(:send_welcome_email)
         expect(response).to redirect_to(root_path)
+      end
+    end
+
+    describe 'moderation' do
+      it 'renders the reports queue' do
+        create(:report, reportable: create(:post))
+        get admin_reports_path
+        expect(response).to have_http_status(:ok)
+      end
+
+      it 'allows content by dismissing its pending reports' do
+        post = create(:post)
+        report = create(:report, reportable: post)
+
+        put_allow = lambda do
+          post admin_reports_allow_path,
+               params: { reportable_type: 'Post', reportable_id: post.id }
+        end
+        put_allow.call
+
+        expect(report.reload).to be_dismissed
+        expect(Post.not_under_review).to include(post)
+        expect(response).to redirect_to(admin_reports_path)
+      end
+
+      it 'deletes reported content' do
+        reported = create(:post)
+        create(:report, reportable: reported)
+
+        expect do
+          post admin_reports_remove_path,
+               params: { reportable_type: 'Post', reportable_id: reported.id }
+        end.to change(Post, :count).by(-1)
+
+        expect(response).to redirect_to(admin_reports_path)
+      end
+
+      it 'allows a reported spot by dismissing its pending reports' do
+        spot = create(:spot)
+        report = create(:report, reportable: spot)
+
+        post admin_reports_allow_path,
+             params: { reportable_type: 'Spot', reportable_id: spot.id }
+
+        expect(report.reload).to be_dismissed
+        expect(Spot.not_under_review).to include(spot)
+      end
+
+      it 'deletes a reported spot' do
+        spot = create(:spot)
+        create(:report, reportable: spot)
+
+        expect do
+          post admin_reports_remove_path,
+               params: { reportable_type: 'Spot', reportable_id: spot.id }
+        end.to change(Spot, :count).by(-1)
+      end
+
+      it 'rejects an unknown reportable type' do
+        post admin_reports_allow_path,
+             params: { reportable_type: 'User', reportable_id: create(:user).id }
+
+        expect(response).to redirect_to(spots_path)
       end
     end
   end

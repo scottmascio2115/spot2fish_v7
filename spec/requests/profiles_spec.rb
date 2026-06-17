@@ -31,6 +31,20 @@ RSpec.describe 'Profiles', type: :request do
       expect(response.body).not_to include('Secret Hole')
     end
 
+    it 'hides reported posts and spots from the profile timeline' do
+      create(:report, reportable: create(:post, user: other, body: 'Flagged update'), user: user)
+      create(:post, user: other, body: 'Clean update')
+      create(:report, reportable: create(:spot, :public, users: [other], name: 'Flagged Spot'), user: user)
+      create(:spot, :public, users: [other], name: 'Clean Spot')
+
+      get profile_path(other)
+
+      expect(response.body).to include('Clean update')
+      expect(response.body).to include('Clean Spot')
+      expect(response.body).not_to include('Flagged update')
+      expect(response.body).not_to include('Flagged Spot')
+    end
+
     it 'shows a Follow button on another angler profile' do
       get profile_path(other)
       expect(response.body).to include("follow_#{other.id}")

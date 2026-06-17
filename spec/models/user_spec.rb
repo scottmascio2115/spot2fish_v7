@@ -131,6 +131,34 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe '#posting_suspended?' do
+    let(:user) { create(:user) }
+
+    it 'is false below three reported items' do
+      2.times { create(:report, reportable: create(:post, user: user)) }
+      expect(user).not_to be_posting_suspended
+    end
+
+    it 'counts reported posts and spots toward the threshold' do
+      2.times { create(:report, reportable: create(:post, user: user)) }
+      create(:report, reportable: create(:spot, users: [user]))
+      expect(user).to be_posting_suspended
+    end
+
+    it 'ignores extra reports on the same item (distinct items only)' do
+      post = create(:post, user: user)
+      3.times { create(:report, reportable: post, user: create(:user)) }
+      expect(user).not_to be_posting_suspended
+    end
+
+    it 'auto-lifts once reports are resolved below the threshold' do
+      reports = Array.new(3) { create(:report, reportable: create(:post, user: user)) }
+      expect(user).to be_posting_suspended
+      reports.first.dismissed!
+      expect(user).not_to be_posting_suspended
+    end
+  end
+
   describe '#age' do
     it 'returns nil when birthdate is blank' do
       expect(build(:user, birthdate: nil).age).to be_nil
