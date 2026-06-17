@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe Comment, type: :model do
+  it 'is valid with a body, a post, and a user' do
+    expect(build(:comment, body: 'Nice catch!')).to be_valid
+  end
+
+  it 'is invalid without a body' do
+    comment = build(:comment, body: nil)
+    expect(comment).not_to be_valid
+    expect(comment.errors[:body]).to include("can't be blank")
+  end
+
+  it 'is invalid when the body is too long' do
+    expect(build(:comment, body: 'a' * 1001)).not_to be_valid
+  end
+
+  it 'destroys dependent likes when destroyed' do
+    comment = create(:comment)
+    create(:like, likeable: comment)
+    expect { comment.destroy }.to change(Like, :count).by(-1)
+  end
+
+  it 'is destroyed when its post is destroyed' do
+    comment = create(:comment)
+    expect { comment.post.destroy }.to change(Comment, :count).by(-1)
+  end
+
+  describe '.most_liked' do
+    it 'orders by like count descending' do
+      post = create(:post)
+      popular = create(:comment, post: post)
+      quiet = create(:comment, post: post)
+      create_list(:like, 2, likeable: popular)
+      create(:like, likeable: quiet)
+
+      expect(post.comments.most_liked).to eq([popular, quiet])
+    end
+
+    it 'breaks ties by newest first' do
+      post = create(:post)
+      older = create(:comment, post: post, created_at: 2.hours.ago)
+      newer = create(:comment, post: post, created_at: 1.minute.ago)
+
+      expect(post.comments.most_liked).to eq([newer, older])
+    end
+  end
+end

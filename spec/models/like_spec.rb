@@ -12,6 +12,18 @@ RSpec.describe Like, type: :model do
     expect(build(:like, likeable: spot)).to be_valid
   end
 
+  it 'likes a comment (polymorphic)' do
+    comment = create(:comment)
+    expect(build(:like, likeable: comment)).to be_valid
+  end
+
+  it 'prevents a user from liking the same comment twice' do
+    comment = create(:comment)
+    user = create(:user)
+    create(:like, user: user, likeable: comment)
+    expect(build(:like, user: user, likeable: comment)).not_to be_valid
+  end
+
   it 'prevents a user from liking the same item twice' do
     post = create(:post)
     user = create(:user)

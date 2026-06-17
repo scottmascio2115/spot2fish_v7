@@ -44,6 +44,10 @@
           <%= render 'shared/report_button', reportable: post %>
         <% end %>
       </div>
+
+      <div id="<%= dom_id(post, :comments) %>">
+        <%= render 'comments/section', post: post %>
+      </div>
     </div>
   </div>
 <% end %>

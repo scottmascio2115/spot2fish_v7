@@ -12,7 +12,9 @@ Rails.application.routes.draw do
   resources :trips
 
   get 'feed', to: 'feed#index'
-  resources :posts, only: %i[show create destroy]
+  resources :posts, only: %i[show create destroy] do
+    resources :comments, only: %i[index create destroy]
+  end
   resources :likes, only: %i[create destroy]
   resources :reports, only: %i[create]
 

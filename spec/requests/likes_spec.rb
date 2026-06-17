@@ -42,6 +42,19 @@ RSpec.describe 'Likes', type: :request do
     expect(hidden.likes.count).to eq(0)
   end
 
+  it 'likes a comment' do
+    comment = create(:comment)
+    expect do
+      post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }
+    end.to change(comment.likes, :count).by(1)
+  end
+
+  it 'is idempotent — liking a comment twice keeps a single like' do
+    comment = create(:comment)
+    2.times { post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id } }
+    expect(comment.likes.count).to eq(1)
+  end
+
   it 'rejects an unsupported likeable type' do
     expect do
       post likes_path, params: { likeable_type: 'User', likeable_id: user.id }

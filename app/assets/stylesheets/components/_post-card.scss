@@ -205,3 +205,100 @@
     color: var(--md-sys-color-on-surface);
   }
 }
+
+// Comments: a count header, the top-N comment thread (most-liked first), a
+// "load more" control, and an inline composer.
+.m3-comments {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--md-sys-color-on-surface-variant);
+
+    .material-symbols-outlined {
+      font-size: 1rem;
+    }
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__more {
+    margin: 0.25rem 0;
+  }
+
+  &__form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+
+    md-outlined-text-field {
+      flex: 1;
+    }
+  }
+}
+
+.m3-comment {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+
+  &__avatar {
+    flex-shrink: 0;
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  &__name {
+    font-weight: 500;
+    font-size: 0.875rem;
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__meta {
+    font-size: 0.75rem;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &__body {
+    font-size: 0.875rem;
+    color: var(--md-sys-color-on-surface);
+    white-space: pre-wrap;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+
+    .m3-like-btn .material-symbols-outlined {
+      font-size: 1rem;
+    }
+  }
+
+  &__delete {
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}
