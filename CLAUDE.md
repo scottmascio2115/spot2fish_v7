@@ -28,10 +28,11 @@ rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE
 
 ## Layout
 
-- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message` (AI), join models (`user_spot`, `spot_trip`, `label_spot`, `trip_user`)
+- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message` (AI); social: `Post`, `Like`, `Report`, `Follow`, `SpotShare`; join models (`user_spot`, `spot_trip`, `label_spot`, `trip_user`)
+- `app/controllers/feed_controller.rb` — home "Fishing Crew" feed (posts + spots from anglers you follow); `discover_controller.rb` is the public/chronological surface
 - `app/controllers/ai_controller.rb` — Skipper chat + bait-shop lookup; prompt limits as constants (guest/user/global daily caps)
 - `app/jobs/` — trip summary kickoff, welcome email, add-user-to-trip
-- `app/services/` (AzureService) — AI calls; hard spend caps live in Azure, see `docs/azure_cost_controls.md`
+- `app/services/feed_ranker.rb` — scores feed items by recency + engagement + per-login jitter; `azure_service.rb` — AI calls (hard spend caps in Azure, see `docs/azure_cost_controls.md`)
 
 ## Conventions
 
@@ -39,6 +40,7 @@ rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE
 - Match existing Material `m3-btn m3-btn--{filled,outlined,tonal,text}` classes in views
 - `ApplicationController` enforces `authenticate_user!` + `ensure_eula!` (terms agreement) globally; skip explicitly when needed
 - AI cost controls are deliberate — preserve guest/user/global prompt limits when touching `AiController`
+- Feed order must be deterministic per (user, login) — `FeedRanker`'s seed comes from `current_sign_in_at` so it rotates each login but stays stable across the session's in-memory Kaminari pages; don't reseed per request
 
 ## Dev login
 
