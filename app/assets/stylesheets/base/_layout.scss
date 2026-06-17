@@ -1,4 +1,5 @@
 @use 'sass:map';
+@use '../tokens/breakpoints' as bp;
 
 // Containers
 .container,
@@ -21,6 +22,12 @@
   padding: 1.5rem;
   background-color: var(--md-sys-color-surface-container);
   border-radius: var(--md-sys-shape-corner-medium);
+
+  // Reclaim horizontal space on phones so content isn't squeezed.
+  @include bp.down(sm) {
+    margin-block: 0.5rem 1.5rem;
+    padding: 1rem;
+  }
 }
 
 // Grid — Bootstrap-compatible class names backed by CSS grid.
@@ -37,8 +44,8 @@
   }
 }
 
-// Plain .col-N spans at >=576px and stacks below; .col-md-N at >=768px
-@media (min-width: 576px) {
+// Plain .col-N spans at >=sm and stacks below; .col-md-N at >=md
+@include bp.up(sm) {
   @for $i from 1 through 12 {
     .row > .col-#{$i} {
       grid-column: span #{$i};
@@ -46,7 +53,7 @@
   }
 }
 
-@media (min-width: 768px) {
+@include bp.up(md) {
   @for $i from 1 through 12 {
     .row > .col-md-#{$i} {
       grid-column: span #{$i};
@@ -63,7 +70,7 @@
     width: 100%;
   }
 
-  @media (min-width: 768px) {
+  @include bp.up(md) {
     > .col-md-4 { width: 33.333%; }
     > .col-md-6 { width: 50%; }
     > .col-md-8 { width: 66.667%; }

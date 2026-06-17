@@ -1,3 +1,5 @@
+@use '../tokens/breakpoints' as bp;
+
 // Form layout + native inputs that must stay native (Google Places
 // autocomplete, flatpickr dates) styled to match md-outlined-text-field.
 md-outlined-text-field,
@@ -16,7 +18,7 @@ md-outlined-select {
   grid-template-columns: 1fr 1fr;
   gap: 0 1rem;
 
-  @media (max-width: 576px) {
+  @include bp.down(sm) {
     grid-template-columns: 1fr;
   }
 }

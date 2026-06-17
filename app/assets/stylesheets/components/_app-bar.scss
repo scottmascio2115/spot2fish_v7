@@ -1,3 +1,5 @@
+@use '../tokens/breakpoints' as bp;
+
 // Custom M3 top app bar (@material/web has no stable app bar component).
 .m3-app-bar {
   position: sticky;
@@ -62,51 +64,35 @@
   }
 }
 
-@media (max-width: 700px) {
+// Hamburger button: hidden on desktop, shown below the drawer threshold.
+.m3-app-bar__menu {
+  display: none;
+}
+
+// Below md the inline link row is replaced by the slide-in nav drawer.
+@include bp.down(md) {
   .m3-app-bar {
     gap: 0.125rem;
     padding: 0.5rem 0.5rem;
   }
 
-  // Icons-only on phones.
-  .m3-app-bar__nav-link span:not(.material-symbols-outlined) {
-    display: none;
+  .m3-app-bar__menu {
+    display: inline-flex;
   }
 
-  // The full set of links can't fit a phone row, so rather than crush every
-  // link, let the primary nav take the available space and scroll horizontally
-  // — each link keeps its full tap target. The logo, account avatar and theme
-  // toggle stay pinned (they don't shrink).
   .m3-app-bar__nav {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin-left: 0.25rem;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none; // Firefox
-
-    &::-webkit-scrollbar {
-      display: none; // WebKit/Blink
-    }
-  }
-
-  .m3-app-bar__nav-link {
-    flex: 0 0 auto;
-  }
-
-  // The spacer is unneeded once the nav fills the row.
-  .m3-app-bar__spacer {
-    display: none;
-  }
-
-  // Avatar alone identifies the account; the name label would eat the row.
-  .m3-app-bar__account span {
     display: none;
   }
 
   .m3-app-bar__logo img {
     height: 38px;
+  }
+}
+
+// On the smallest screens the avatar alone identifies the account.
+@include bp.down(sm) {
+  .m3-app-bar__account span {
+    display: none;
   }
 }
 

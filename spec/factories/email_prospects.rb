@@ -2,6 +2,6 @@
 
 FactoryBot.define do
   factory :email_prospect do
-    email { 'MyString' }
+    sequence(:email) { |n| "prospect#{n}@example.com" }
   end
 end

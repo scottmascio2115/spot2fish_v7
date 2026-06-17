@@ -30,3 +30,6 @@ application.register("file-preview", FilePreviewController)
 
 import GeolocationController from "./geolocation_controller.js"
 application.register("geolocation", GeolocationController)
+
+import NavDrawerController from "./nav_drawer_controller.js"
+application.register("nav-drawer", NavDrawerController)

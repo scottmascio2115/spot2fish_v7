@@ -1,3 +1,5 @@
+@use '../tokens/breakpoints' as bp;
+
 // Facebook-style profile header: avatar, name, follow stats, and bio.
 .m3-profile-header {
   margin-top: 1rem;
@@ -40,7 +42,7 @@
   margin-bottom: 1rem;
 }
 
-@media (max-width: 600px) {
+@include bp.down(sm) {
   .m3-profile-header__top {
     flex-direction: column;
   }

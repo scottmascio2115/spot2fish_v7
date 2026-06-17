@@ -1,29 +1,19 @@
-<header class="m3-app-bar">
+<header class="m3-app-bar" data-controller="nav-drawer">
+  <md-icon-button
+    type="button"
+    class="m3-app-bar__menu"
+    data-action="click->nav-drawer#open"
+    data-nav-drawer-target="toggle"
+    aria-label="Open navigation menu"
+    aria-controls="nav-drawer"
+    aria-expanded="false">
+    <md-icon>menu</md-icon>
+  </md-icon-button>
   <a class="m3-app-bar__logo" href="/">
     <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish">
   </a>
   <nav class="m3-app-bar__nav" aria-label="Primary">
-    <%= link_to feed_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'feed'}" do %>
-      <span class="material-symbols-outlined">dynamic_feed</span><span>Feed</span>
-    <% end %>
-    <%= link_to spots_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'spots'}" do %>
-      <span class="material-symbols-outlined">location_on</span><span>Spots</span>
-    <% end %>
-    <%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}" do %>
-      <span class="material-symbols-outlined">public</span><span>Trips</span>
-    <% end %>
-    <%= link_to discover_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'discover'}" do %>
-      <span class="material-symbols-outlined">travel_explore</span><span>Discover</span>
-    <% end %>
-    <%= link_to profiles_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'profiles'}" do %>
-      <span class="material-symbols-outlined">group</span><span>Anglers</span>
-    <% end %>
-    <%= link_to blog_posts_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'blog_posts'}" do %>
-      <span class="material-symbols-outlined">newspaper</span><span>Blog</span>
-    <% end %>
-    <%= link_to ai_fishing_guide_path, class: "m3-app-bar__nav-link m3-app-bar__nav-link--feature #{'active' if controller_name == 'ai'}" do %>
-      <span class="material-symbols-outlined">smart_toy</span><span>Skipper AI</span>
-    <% end %>
+    <%= render "layouts/nav_links" %>
   </nav>
   <div class="m3-app-bar__spacer"></div>
   <% if user_signed_in? %>
@@ -36,4 +26,18 @@
   <md-icon-button type="button" data-controller="theme" data-action="click->theme#toggle" aria-label="Toggle dark mode">
     <md-icon data-theme-target="icon">dark_mode</md-icon>
   </md-icon-button>
+
+  <%# Mobile slide-in navigation drawer (hidden at >=md via CSS). %>
+  <div class="m3-nav-drawer__scrim" data-nav-drawer-target="scrim" data-action="click->nav-drawer#close" hidden></div>
+  <nav id="nav-drawer" class="m3-nav-drawer" data-nav-drawer-target="drawer" aria-label="Primary" aria-hidden="true">
+    <div class="m3-nav-drawer__head">
+      <span class="m3-nav-drawer__title">Menu</span>
+      <md-icon-button type="button" data-action="click->nav-drawer#close" aria-label="Close navigation menu">
+        <md-icon>close</md-icon>
+      </md-icon-button>
+    </div>
+    <div class="m3-nav-drawer__nav">
+      <%= render "layouts/nav_links" %>
+    </div>
+  </nav>
 </header>

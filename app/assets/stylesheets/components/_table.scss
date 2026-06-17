@@ -1,3 +1,11 @@
+// Wrap wide tables so they scroll horizontally on phones instead of forcing
+// the whole page to overflow. Apply to a div wrapping the <table>.
+.m3-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .m3-table,
 table.table {
   width: 100%;

@@ -1,19 +1,21 @@
 <div class="container mt-5">
     <h1>Last Logged In Users</h1>
-    <table class="m3-table">
-      <thead>
-        <tr>
-          <th>Email</th>
-          <th>Last Login Time</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @users.each do |user| %>
+    <div class="m3-table-wrap">
+      <table class="m3-table">
+        <thead>
           <tr>
-            <td><%= user.email %></td>
-            <td><%= user.last_sign_in_at.strftime('%B %d, %Y %H:%M') if user.last_sign_in_at %></td>
+            <th>Email</th>
+            <th>Last Login Time</th>
           </tr>
-        <% end %>
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <% @users.each do |user| %>
+            <tr>
+              <td><%= user.email %></td>
+              <td><%= user.last_sign_in_at.strftime('%B %d, %Y %H:%M') if user.last_sign_in_at %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
   </div>

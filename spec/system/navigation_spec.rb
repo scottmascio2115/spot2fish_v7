@@ -34,7 +34,7 @@ RSpec.describe 'Navigation', type: :system, js: true do
     it 'links to every top-level surface from any page' do
       visit feed_path
 
-      within 'header.m3-app-bar nav' do
+      within 'header.m3-app-bar nav.m3-app-bar__nav' do
         expect(page).to have_link(href: feed_path)
         expect(page).to have_link(href: spots_path)
         expect(page).to have_link(href: trips_path)
@@ -42,6 +42,30 @@ RSpec.describe 'Navigation', type: :system, js: true do
         expect(page).to have_link(href: profiles_path)
         expect(page).to have_link(href: ai_fishing_guide_path)
       end
+    end
+  end
+
+  describe 'the mobile nav drawer' do
+    # Resize after the js driver is active (the global before hook switches the
+    # driver to Selenium). Restore afterwards so later specs see a desktop window.
+    before { page.driver.browser.manage.window.resize_to(390, 800) }
+    after  { page.driver.browser.manage.window.resize_to(1400, 1400) }
+
+    it 'opens from the hamburger and closes after navigating' do
+      visit feed_path
+
+      # Inline desktop nav is hidden at this width; the drawer starts closed.
+      expect(page).to have_no_css('.m3-nav-drawer.is-open')
+
+      find('md-icon-button.m3-app-bar__menu').click
+      expect(page).to have_css('.m3-nav-drawer.is-open')
+
+      within '.m3-nav-drawer' do
+        click_link(href: spots_path)
+      end
+
+      expect(page).to have_current_path(spots_path)
+      expect(page).to have_no_css('.m3-nav-drawer.is-open')
     end
   end
 end

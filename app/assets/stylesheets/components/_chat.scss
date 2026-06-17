@@ -33,7 +33,9 @@
 }
 
 .m3-chat-window {
-  height: 55vh;
+  // dvh tracks the *visible* viewport so the input row stays reachable when
+  // mobile browser chrome (address bar) is showing.
+  height: 55dvh;
   min-height: 320px;
   padding: 1rem;
   border: 1px solid var(--md-sys-color-outline-variant);

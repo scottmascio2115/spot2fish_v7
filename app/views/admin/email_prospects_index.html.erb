@@ -44,26 +44,28 @@
         </div>
         <div class="card-body">
           <% if @prospects.any? %>
-            <table class="m3-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Email</th>
-                  <th>Email Enrolled?</th>
-                  <th>Created At</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% @prospects.each_with_index do |prospect, index| %>
+            <div class="m3-table-wrap">
+              <table class="m3-table">
+                <thead>
                   <tr>
-                    <td><%= index + 1 %></td>
-                    <td><%= prospect.email %></td>
-                    <td><%= prospect.email_enrolled? %></td>
-                    <td><%= prospect.created_at.strftime("%B %d, %Y %I:%M %p") %></td>
+                    <th>#</th>
+                    <th>Email</th>
+                    <th>Email Enrolled?</th>
+                    <th>Created At</th>
                   </tr>
-                <% end %>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  <% @prospects.each_with_index do |prospect, index| %>
+                    <tr>
+                      <td><%= index + 1 %></td>
+                      <td><%= prospect.email %></td>
+                      <td><%= prospect.email_enrolled? %></td>
+                      <td><%= prospect.created_at.strftime("%B %d, %Y %I:%M %p") %></td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
           <% else %>
             <p class="text-center text-muted">No email prospects found.</p>
           <% end %>
