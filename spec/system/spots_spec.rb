@@ -64,6 +64,22 @@ RSpec.describe 'Spots', type: :system, js: true do
     end
   end
 
+  describe 'viewing a spot' do
+    it 'names the spot in the breadcrumb and shows its details' do
+      spot = create(:spot, users: [user], name: 'Sunset Point', text: 'Reds on the falling tide.')
+
+      visit spot_path(spot)
+
+      within 'nav[aria-label="breadcrumb"]' do
+        expect(page).to have_link('Back to Spots', href: spots_path)
+        expect(page).to have_content('Sunset Point')
+        expect(page).to have_no_content('Current Page')
+      end
+      expect(page).to have_content('Reds on the falling tide.')
+      expect(page).to have_link('View on Map')
+    end
+  end
+
   describe 'deleting a spot' do
     it 'removes the spot' do
       spot = create(:spot, users: [user], name: 'Throwaway Spot')

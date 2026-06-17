@@ -63,17 +63,61 @@
 }
 
 @media (max-width: 700px) {
+  .m3-app-bar {
+    gap: 0.125rem;
+    padding: 0.5rem 0.5rem;
+  }
+
+  // Icons-only on phones.
   .m3-app-bar__nav-link span:not(.material-symbols-outlined) {
     display: none;
+  }
+
+  // The full set of links can't fit a phone row, so rather than crush every
+  // link, let the primary nav take the available space and scroll horizontally
+  // — each link keeps its full tap target. The logo, account avatar and theme
+  // toggle stay pinned (they don't shrink).
+  .m3-app-bar__nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; // Firefox
+
+    &::-webkit-scrollbar {
+      display: none; // WebKit/Blink
+    }
+  }
+
+  .m3-app-bar__nav-link {
+    flex: 0 0 auto;
+  }
+
+  // The spacer is unneeded once the nav fills the row.
+  .m3-app-bar__spacer {
+    display: none;
+  }
+
+  // Avatar alone identifies the account; the name label would eat the row.
+  .m3-app-bar__account span {
+    display: none;
+  }
+
+  .m3-app-bar__logo img {
+    height: 38px;
   }
 }
 
 .m3-app-bar__logo {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0; // never let the row squeeze the logo into a sliver
 
   img {
     height: 50px;
+    width: auto; // preserve aspect ratio when space is tight
   }
 }
 
@@ -81,8 +125,13 @@
   flex: 1;
 }
 
+.m3-app-bar__account {
+  flex-shrink: 0;
+}
+
 .m3-app-bar md-icon-button {
   --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
+  flex-shrink: 0;
 }
 
 // The logo artwork is black; invert it so it stays visible on dark surfaces

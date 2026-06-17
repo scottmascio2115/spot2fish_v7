@@ -1,7 +1,7 @@
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb">
     <%= link_to 'Back to Spots', spots_path, class: "breadcrumb-item" %>
-    <li class="breadcrumb-item active" aria-current="page">Current Page</li>
+    <li class="breadcrumb-item active" aria-current="page"><%= capitalize_name(@spot.name) %></li>
   </ol>
 </nav>
 <%= turbo_frame_tag dom_id(@spot) do %>
