@@ -1,0 +1,49 @@
+<%# Admin dashboard sidebar. `aria-current` marks the active page; styling lives
+    in components/_admin.scss. %>
+<aside class="admin__sidebar" aria-label="Admin sections">
+  <nav class="admin-nav">
+    <% nav_link = ->(label, path) {
+         link_to label, path,
+                 class: "admin-nav__link#{' admin-nav__link--active' if current_page?(path)}",
+                 'aria-current': (current_page?(path) ? 'page' : nil)
+       } %>
+
+    <div class="admin-nav__group">
+      <span class="admin-nav__heading">Overview</span>
+      <%= nav_link.call('Dashboard', admin_root_path) %>
+    </div>
+
+    <div class="admin-nav__group">
+      <span class="admin-nav__heading">Analytics</span>
+      <%= nav_link.call('AI Usage', admin_ai_usage_path) %>
+      <%= nav_link.call('Engagement', admin_engagement_path) %>
+      <%= nav_link.call('Funnel & Retention', admin_funnel_path) %>
+      <%= nav_link.call('Growth & Moderation', admin_growth_path) %>
+    </div>
+
+    <div class="admin-nav__group">
+      <span class="admin-nav__heading">People</span>
+      <%= nav_link.call('Top Users', admin_top_users_path) %>
+      <%= nav_link.call('New Users', admin_new_users_path) %>
+      <%= nav_link.call('Last Logged In', admin_last_logged_in_path) %>
+    </div>
+
+    <div class="admin-nav__group">
+      <span class="admin-nav__heading">Content</span>
+      <%= link_to admin_reports_path,
+                  class: "admin-nav__link#{' admin-nav__link--active' if current_page?(admin_reports_path)}",
+                  'aria-current': (current_page?(admin_reports_path) ? 'page' : nil) do %>
+        <span>Reported Content</span>
+        <% if @admin_pending_reports.to_i.positive? %>
+          <span class="admin-nav__badge"><%= @admin_pending_reports %></span>
+        <% end %>
+      <% end %>
+      <%= nav_link.call('Chat Messages', admin_messages_path) %>
+    </div>
+
+    <div class="admin-nav__group">
+      <span class="admin-nav__heading">Marketing</span>
+      <%= nav_link.call('Email Prospects', admin_email_prospects_path) %>
+    </div>
+  </nav>
+</aside>

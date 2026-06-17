@@ -1,0 +1,247 @@
+// Admin dashboard chrome: sidebar layout, metric cards, chart panels, funnel
+// and table helpers. Reuses the shared M3 color tokens; introduces no new
+// design language beyond layout scaffolding.
+
+.admin {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+
+  @media (max-width: 900px) {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem 0.75rem 3rem;
+  }
+}
+
+// ---- Sidebar -------------------------------------------------------------
+
+.admin__sidebar {
+  flex: 0 0 230px;
+  position: sticky;
+  top: 1.5rem;
+
+  @media (max-width: 900px) {
+    position: static;
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1rem;
+  border-radius: 16px;
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+
+  @media (max-width: 900px) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
+}
+
+.admin-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.admin-nav__heading {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 0 0.75rem;
+  margin-bottom: 0.25rem;
+}
+
+.admin-nav__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--md-sys-color-surface-container-high);
+  }
+
+  &--active {
+    background-color: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-weight: 600;
+  }
+}
+
+.admin-nav__badge {
+  min-width: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-align: center;
+  color: var(--md-sys-color-on-error);
+  background-color: var(--md-sys-color-error);
+}
+
+// ---- Main column ---------------------------------------------------------
+
+.admin__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-header {
+  margin-bottom: 1.5rem;
+
+  h1 {
+    margin: 0 0 0.25rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}
+
+.admin-section {
+  margin-bottom: 2.5rem;
+
+  &__title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+// ---- Metric cards --------------------------------------------------------
+
+.admin-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.admin-metric {
+  padding: 1.25rem;
+  border-radius: 16px;
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+
+  &__label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--md-sys-color-on-surface-variant);
+    margin-bottom: 0.4rem;
+  }
+
+  &__value {
+    font-size: 1.9rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  &__sub {
+    display: block;
+    font-size: 0.8rem;
+    margin-top: 0.35rem;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &--accent {
+    background-color: var(--md-sys-color-primary);
+    border-color: var(--md-sys-color-primary);
+
+    .admin-metric__label,
+    .admin-metric__value,
+    .admin-metric__sub {
+      color: var(--md-sys-color-on-primary);
+    }
+  }
+}
+
+// ---- Chart panels --------------------------------------------------------
+
+.admin-chart {
+  padding: 1.25rem;
+  border-radius: 16px;
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  margin-bottom: 1.25rem;
+
+  &__title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0 0 0.25rem;
+  }
+
+  &__hint {
+    font-size: 0.8rem;
+    color: var(--md-sys-color-on-surface-variant);
+    margin: 0 0 1rem;
+  }
+}
+
+.admin-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
+}
+
+// ---- Funnel --------------------------------------------------------------
+
+.admin-funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.admin-funnel__row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.admin-funnel__label {
+  flex: 0 0 130px;
+  font-size: 0.9rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.admin-funnel__track {
+  flex: 1 1 auto;
+  height: 32px;
+  border-radius: 8px;
+  background-color: var(--md-sys-color-surface-container-high);
+  overflow: hidden;
+}
+
+.admin-funnel__bar {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 8px;
+  background-color: var(--md-sys-color-primary);
+}
+
+.admin-funnel__value {
+  flex: 0 0 120px;
+  text-align: right;
+  font-size: 0.85rem;
+  color: var(--md-sys-color-on-surface-variant);
+}

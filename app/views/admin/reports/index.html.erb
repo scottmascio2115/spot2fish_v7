@@ -3,7 +3,6 @@
     <h1 class="md-typescale-headline-large">Reported Content</h1>
     <hr>
     <p>Items hidden from feeds until you allow or delete them.</p>
-    <%= link_to 'Back to Admin', admin_index_path, class: 'm3-btn m3-btn--text' %>
 
     <% if @reported_items.empty? %>
       <p class="mt-4">Nothing to review — the queue is empty. 🎣</p>
@@ -42,11 +41,11 @@
             </ul>
           </details>
 
-          <%= button_to 'Allow', admin_reports_allow_path,
+          <%= button_to 'Allow', allow_admin_reports_path,
                         params: { reportable_type: reportable.class.name, reportable_id: reportable.id },
                         class: 'm3-btn m3-btn--tonal',
                         form: { class: 'd-inline-block' } %>
-          <%= button_to 'Delete', admin_reports_remove_path,
+          <%= button_to 'Delete', remove_admin_reports_path,
                         params: { reportable_type: reportable.class.name, reportable_id: reportable.id },
                         class: 'm3-btn m3-btn--filled',
                         form: { class: 'd-inline-block', data: { turbo_confirm: 'Permanently delete this content?' } } %>

@@ -33,6 +33,7 @@ rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE
 - `app/controllers/ai_controller.rb` — Skipper chat + bait-shop lookup; prompt limits as constants (guest/user/global daily caps)
 - `app/jobs/` — trip summary kickoff, welcome email, add-user-to-trip
 - `app/services/feed_ranker.rb` — scores feed items by recency + engagement + per-login jitter; `azure_service.rb` — AI calls (hard spend caps in Azure, see `docs/azure_cost_controls.md`)
+- `app/controllers/admin/` — admin dashboard, namespaced under `Admin::` and gated by `Admin::BaseController` (admin auth + `layout "admin"`): `dashboard` (KPIs/charts + user-list & message utility pages), `analytics` (AI usage, engagement, funnel/retention, growth/moderation), `reports` (moderation queue), `email_prospects`. `app/services/admin_metrics.rb` holds every aggregation (Chartkick-ready). Charts use the `chartkick` gem + Chart.js (imported in `application.js`); AI-usage trends read `ThrottleLog`, bounded by its prune window
 
 ## Conventions
 

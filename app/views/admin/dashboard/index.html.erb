@@ -1,0 +1,64 @@
+<% kpis = @metrics.kpis %>
+
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Dashboard</h1>
+  <p>App health at a glance — growth, AI usage, and the moderation queue.</p>
+</header>
+
+<section class="admin-section">
+  <div class="admin-metric-grid">
+    <div class="admin-metric">
+      <span class="admin-metric__label">Total Anglers</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(kpis[:total_users]) %></span>
+      <span class="admin-metric__sub">+<%= kpis[:new_users_today] %> today · +<%= kpis[:new_users_week] %> this week</span>
+    </div>
+    <div class="admin-metric">
+      <span class="admin-metric__label">Total Spots</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(kpis[:total_spots]) %></span>
+      <span class="admin-metric__sub">+<%= kpis[:new_spots_today] %> today · +<%= kpis[:new_spots_week] %> this week</span>
+    </div>
+    <div class="admin-metric">
+      <span class="admin-metric__label">Total Posts</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(kpis[:total_posts]) %></span>
+    </div>
+    <div class="admin-metric">
+      <span class="admin-metric__label">Skipper Prompts</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(kpis[:skipper_prompts]) %></span>
+      <span class="admin-metric__sub">lifetime user messages</span>
+    </div>
+    <div class="admin-metric admin-metric--accent">
+      <span class="admin-metric__label">AI Prompts (24h)</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(kpis[:prompts_today]) %></span>
+      <span class="admin-metric__sub"><%= @metrics.global_cap_pct %>% of <%= number_with_delimiter(@metrics.global_cap_limit) %>/day cap</span>
+    </div>
+    <%= link_to admin_reports_path, class: 'admin-metric', style: 'text-decoration: none;' do %>
+      <span class="admin-metric__label">Pending Reports</span>
+      <span class="admin-metric__value"><%= kpis[:pending_reports] %></span>
+      <span class="admin-metric__sub">review queue &rsaquo;</span>
+    <% end %>
+  </div>
+</section>
+
+<section class="admin-section">
+  <div class="admin-chart-grid">
+    <div class="admin-chart">
+      <h2 class="admin-chart__title">New Anglers</h2>
+      <p class="admin-chart__hint">Sign-ups per day, last 30 days.</p>
+      <%= line_chart @metrics.new_users_per_day, colors: ['#1b6ef3'], library: { plugins: { legend: { display: false } } } %>
+    </div>
+    <div class="admin-chart">
+      <h2 class="admin-chart__title">AI Prompts</h2>
+      <p class="admin-chart__hint">Skipper + bait-shop prompts per day (bounded by log retention).</p>
+      <%= area_chart @metrics.prompts_per_day, colors: ['#00897b'], library: { plugins: { legend: { display: false } } } %>
+    </div>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2 class="admin-section__title">Tools</h2>
+  <div class="admin-chart">
+    <p class="admin-chart__hint">Preview transactional emails — sent to your own account (<%= current_user.email %>).</p>
+    <%= button_to 'Send welcome email', admin_invoke_welcome_email_path, method: :post, params: { welcome_email: 'true' }, class: 'm3-btn m3-btn--tonal' %>
+    <%= button_to 'Send AI email', admin_invoke_welcome_email_path, method: :post, params: { ai_email: 'true' }, class: 'm3-btn m3-btn--tonal' %>
+  </div>
+</section>

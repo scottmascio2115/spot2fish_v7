@@ -2,10 +2,9 @@
 
 module Admin
   # Moderation queue for flagged content. Inherits the admin auth gate from
-  # AdminController; each row is a reported Post/Spot with its pending reports.
-  class ReportsController < AdminController
-    skip_before_action :set_counts, raise: false
-
+  # Admin::BaseController; each row is a reported Post/Spot with its pending
+  # reports.
+  class ReportsController < BaseController
     REPORTABLE_TYPES = %w[Post Spot].freeze
 
     def index

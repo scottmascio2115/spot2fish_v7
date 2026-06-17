@@ -25,6 +25,10 @@ gem 'turbo-rails', '~> 1.0'
 
 gem 'kaminari'
 
+# Admin dashboard charts + Postgres-friendly time-series grouping
+gem 'chartkick'
+gem 'groupdate'
+
 gem 'devise', '~> 4.9'
 
 gem 'httparty'

@@ -1,0 +1,59 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Growth & Moderation</h1>
+  <p>New content over time and the current moderation load.</p>
+</header>
+
+<section class="admin-section">
+  <div class="admin-chart-grid">
+    <div class="admin-chart">
+      <h2 class="admin-chart__title">New Anglers per Day</h2>
+      <p class="admin-chart__hint">Last 30 days.</p>
+      <%= line_chart @metrics.new_users_per_day, colors: ['#1b6ef3'], library: { plugins: { legend: { display: false } } } %>
+    </div>
+    <div class="admin-chart">
+      <h2 class="admin-chart__title">New Spots per Day</h2>
+      <p class="admin-chart__hint">Last 30 days.</p>
+      <%= line_chart @metrics.new_spots_per_day, colors: ['#00897b'], library: { plugins: { legend: { display: false } } } %>
+    </div>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2 class="admin-section__title">Moderation</h2>
+  <div class="admin-metric-grid">
+    <%= link_to admin_reports_path, class: 'admin-metric', style: 'text-decoration: none;' do %>
+      <span class="admin-metric__label">Pending Reports</span>
+      <span class="admin-metric__value"><%= @metrics.pending_reports_count %></span>
+      <span class="admin-metric__sub">review queue &rsaquo;</span>
+    <% end %>
+  </div>
+
+  <div class="admin-chart" style="margin-top: 1.25rem;">
+    <h2 class="admin-chart__title">Reports per Day</h2>
+    <p class="admin-chart__hint">Last 30 days.</p>
+    <%= column_chart @metrics.reports_per_day, colors: ['#e53935'], library: { plugins: { legend: { display: false } } } %>
+  </div>
+
+  <div class="admin-chart">
+    <h2 class="admin-chart__title">Currently Suspended Anglers</h2>
+    <% suspended = @metrics.suspended_users %>
+    <% if suspended.any? %>
+      <p class="admin-chart__hint">Over the posting-suspension threshold of <%= User::POSTING_SUSPENSION_THRESHOLD %> flagged items.</p>
+      <div class="m3-table-wrap">
+        <table class="m3-table">
+          <thead><tr><th>User</th><th>Flagged items</th></tr></thead>
+          <tbody>
+            <% suspended.each do |user, count| %>
+              <tr>
+                <td><%= link_to capitalize_name(user.name), profile_path(user) %></td>
+                <td><%= count %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="admin-chart__hint">No anglers are currently suspended. 🎣</p>
+    <% end %>
+  </div>
+</section>

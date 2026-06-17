@@ -1,0 +1,28 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Engagement</h1>
+  <p>Who's active and how much they're interacting.</p>
+</header>
+
+<section class="admin-section">
+  <h2 class="admin-section__title">Active anglers</h2>
+  <% snapshot = @metrics.active_users_snapshot %>
+  <div class="admin-metric-grid">
+    <% snapshot.each do |label, count| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= number_with_delimiter(count) %></span>
+      </div>
+    <% end %>
+  </div>
+  <p class="admin-chart__hint" style="margin-top: 0.75rem;">
+    Snapshot of users whose last sign-in falls in each window (Devise stores only the latest sign-in, so this is point-in-time, not a historical curve).
+  </p>
+</section>
+
+<section class="admin-section">
+  <div class="admin-chart">
+    <h2 class="admin-chart__title">Interactions per Day</h2>
+    <p class="admin-chart__hint">Likes, posts, comments, and follows over the last 30 days.</p>
+    <%= line_chart @metrics.engagement_series, colors: ['#e53935', '#1b6ef3', '#8e24aa', '#00897b'] %>
+  </div>
+</section>

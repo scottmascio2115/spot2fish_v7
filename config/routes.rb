@@ -40,21 +40,36 @@ Rails.application.routes.draw do
   get '/terms-and-conditions', to: 'home#terms_and_conditions'
   get '/privacy-policy', to: 'home#privacy_policy'
 
-  resources :admin, only: [:index]
+  namespace :admin do
+    root to: 'dashboard#index'
 
-  get 'admin/top_users', to: 'admin#top_users'
-  get 'admin/new_users', to: 'admin#new_users'
-  get 'admin/last_logged_in', to: 'admin#last_logged_in'
-  get 'admin/messages', to: 'admin#messages'
-  post 'admin/email_prospect', to: 'admin#create_email_prospect'
-  get 'admin/email_prospects', to: 'admin#email_prospects_index'
-  get 'admin/reports', to: 'admin/reports#index'
-  post 'admin/reports/allow', to: 'admin/reports#allow'
-  post 'admin/reports/remove', to: 'admin/reports#remove'
+    # Analytics surfaces
+    get :ai_usage, to: 'analytics#ai_usage'
+    get :engagement, to: 'analytics#engagement'
+    get :funnel, to: 'analytics#funnel'
+    get :growth, to: 'analytics#growth'
+
+    # Utility / user-list pages
+    get :top_users, to: 'dashboard#top_users'
+    get :new_users, to: 'dashboard#new_users'
+    get :last_logged_in, to: 'dashboard#last_logged_in'
+    get :messages, to: 'dashboard#messages'
+
+    resources :email_prospects, only: %i[index create]
+
+    resources :reports, only: [:index] do
+      collection do
+        post :allow
+        post :remove
+      end
+    end
+
+    post :invoke_welcome_email, to: 'dashboard#send_welcome_email'
+  end
+
   get 'ai/fishing_guide', to: 'ai#chat_index'
   post 'ai/fishing_guide', to: 'ai#chat_completions'
   post 'ai/bait_shops', to: 'ai#find_bait_shops'
-  post 'admin/invoke_welcome_email', to: 'admin#send_welcome_email'
   get 'sentry_test', to: 'application#sentry_test'
   post 'email', to: 'home#email'
   get 'email_enroll', to: 'home#email_enroll'

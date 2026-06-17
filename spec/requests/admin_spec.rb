@@ -5,13 +5,13 @@ require 'rails_helper'
 RSpec.describe 'Admin', type: :request do
   describe 'authorization' do
     it 'redirects a guest to sign in' do
-      get admin_index_path
+      get admin_root_path
       expect(response).to redirect_to(new_user_session_path)
     end
 
     it 'redirects a non-admin to the root with an alert' do
       sign_in create(:user)
-      get admin_index_path
+      get admin_root_path
 
       expect(response).to redirect_to(root_path)
       follow_redirect!
@@ -23,6 +23,12 @@ RSpec.describe 'Admin', type: :request do
       get admin_reports_path
       expect(response).to redirect_to(root_path)
     end
+
+    it 'gates the analytics pages behind admin access' do
+      sign_in create(:user)
+      get admin_ai_usage_path
+      expect(response).to redirect_to(root_path)
+    end
   end
 
   context 'as an admin' do
@@ -32,42 +38,43 @@ RSpec.describe 'Admin', type: :request do
 
     describe 'dashboards' do
       it 'renders every admin page' do
-        [admin_index_path, admin_top_users_path, admin_new_users_path,
-         admin_last_logged_in_path, admin_messages_path, admin_email_prospects_path].each do |path|
+        [admin_root_path, admin_ai_usage_path, admin_engagement_path,
+         admin_funnel_path, admin_growth_path, admin_top_users_path,
+         admin_new_users_path, admin_last_logged_in_path, admin_messages_path,
+         admin_email_prospects_path].each do |path|
           get path
           expect(response).to have_http_status(:ok), "expected #{path} to be OK"
         end
       end
     end
 
-    describe 'POST /admin/email_prospect' do
+    describe 'POST /admin/email_prospects' do
       it 'creates a valid prospect' do
         expect do
-          post admin_email_prospect_path, params: { email_prospect: { email: 'lead@example.com' } }
+          post admin_email_prospects_path, params: { email_prospect: { email: 'lead@example.com' } }
         end.to change(EmailProspect, :count).by(1)
 
-        expect(response).to redirect_to(admin_index_path)
+        expect(response).to redirect_to(admin_email_prospects_path)
       end
 
       it 'rejects an invalid prospect' do
         expect do
-          post admin_email_prospect_path, params: { email_prospect: { email: '' } }
+          post admin_email_prospects_path, params: { email_prospect: { email: '' } }
         end.not_to change(EmailProspect, :count)
 
-        expect(response).to redirect_to(admin_index_path)
+        expect(response).to redirect_to(admin_email_prospects_path)
       end
     end
 
     describe 'POST /admin/invoke_welcome_email' do
-      it 'triggers the welcome mailer' do
-        create(:user, email: 'scottmascio@gmail.com')
+      it 'triggers the welcome mailer for the signed-in admin' do
         mailer = double(deliver_now: true)
-        allow(WelcomeEmailer).to receive(:send_welcome_email).and_return(mailer)
+        allow(WelcomeEmailer).to receive(:send_welcome_email).with(admin.id).and_return(mailer)
 
         post admin_invoke_welcome_email_path, params: { welcome_email: 'true' }
 
-        expect(WelcomeEmailer).to have_received(:send_welcome_email)
-        expect(response).to redirect_to(root_path)
+        expect(WelcomeEmailer).to have_received(:send_welcome_email).with(admin.id)
+        expect(response).to redirect_to(admin_root_path)
       end
     end
 
@@ -82,11 +89,8 @@ RSpec.describe 'Admin', type: :request do
         post = create(:post)
         report = create(:report, reportable: post)
 
-        put_allow = lambda do
-          post admin_reports_allow_path,
-               params: { reportable_type: 'Post', reportable_id: post.id }
-        end
-        put_allow.call
+        post allow_admin_reports_path,
+             params: { reportable_type: 'Post', reportable_id: post.id }
 
         expect(report.reload).to be_dismissed
         expect(Post.not_under_review).to include(post)
@@ -98,7 +102,7 @@ RSpec.describe 'Admin', type: :request do
         create(:report, reportable: reported)
 
         expect do
-          post admin_reports_remove_path,
+          post remove_admin_reports_path,
                params: { reportable_type: 'Post', reportable_id: reported.id }
         end.to change(Post, :count).by(-1)
 
@@ -109,7 +113,7 @@ RSpec.describe 'Admin', type: :request do
         spot = create(:spot)
         report = create(:report, reportable: spot)
 
-        post admin_reports_allow_path,
+        post allow_admin_reports_path,
              params: { reportable_type: 'Spot', reportable_id: spot.id }
 
         expect(report.reload).to be_dismissed
@@ -121,13 +125,13 @@ RSpec.describe 'Admin', type: :request do
         create(:report, reportable: spot)
 
         expect do
-          post admin_reports_remove_path,
+          post remove_admin_reports_path,
                params: { reportable_type: 'Spot', reportable_id: spot.id }
         end.to change(Spot, :count).by(-1)
       end
 
       it 'rejects an unknown reportable type' do
-        post admin_reports_allow_path,
+        post allow_admin_reports_path,
              params: { reportable_type: 'User', reportable_id: create(:user).id }
 
         expect(response).to redirect_to(spots_path)

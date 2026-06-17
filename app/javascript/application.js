@@ -3,6 +3,14 @@ import "@hotwired/turbo-rails"
 import "./controllers"
 import "./material"
 
+// Admin dashboard charts. Chartkick reads the JSON payloads emitted by the
+// chartkick gem's view helpers and (re)renders them on turbo:load, so admin
+// charts survive Turbo navigations without extra wiring.
+import Chartkick from "chartkick"
+import { Chart } from "chart.js/auto"
+Chartkick.use(Chart)
+window.Chartkick = Chartkick
+
 document.addEventListener('turbo:click', () => {
   const spinner = document.getElementById('spinner');
   if (spinner) spinner.classList.add('show');
