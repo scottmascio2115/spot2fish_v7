@@ -4,10 +4,10 @@
 <%= link_to feed_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'feed'}", data: { action: "nav-drawer#close" } do %>
   <span class="material-symbols-outlined">dynamic_feed</span><span>Feed</span>
 <% end %>
-<%= link_to spots_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'spots'}", data: { action: "nav-drawer#close" } do %>
+<%= link_to spots_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'spots'}", data: { action: "nav-drawer#close", tour: "spots" } do %>
   <span class="material-symbols-outlined">location_on</span><span>Spots</span>
 <% end %>
-<%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}", data: { action: "nav-drawer#close" } do %>
+<%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}", data: { action: "nav-drawer#close", tour: "trips" } do %>
   <span class="material-symbols-outlined">public</span><span>Trips</span>
 <% end %>
 <%= link_to discover_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'discover'}", data: { action: "nav-drawer#close" } do %>

@@ -29,5 +29,8 @@
 @use 'components/forms';
 @use 'components/admin';
 
+@use 'shepherd.js/dist/css/shepherd';
+@use 'components/tour';
+
 @use 'flatpickr/dist/flatpickr';
 @use 'vendor/flatpickr-theme';

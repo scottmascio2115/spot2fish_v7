@@ -21,6 +21,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%# Onboarding-tour runtime (Shepherd + Abraham globals). Loaded without defer so
+        the globals exist before the body-end abraham_tour scripts run during parse. %>
+    <%= javascript_include_tag "abraham", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
     <% if controller_name == 'spots' %>
       <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
@@ -38,5 +41,8 @@
       </div>
       <%= yield %>
     </div>
+    <%# Renders inline Shepherd tour scripts for the current controller/action
+        (config/tours/**) for signed-in users; no-op when no tour is defined. %>
+    <%= abraham_tour if user_signed_in? && Rails.configuration.x.onboarding_tour_enabled %>
   </body>
 </html>

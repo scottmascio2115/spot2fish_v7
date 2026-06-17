@@ -1,6 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
+    abraham (2.6.1)
     actioncable (8.0.2)
       actionpack (= 8.0.2)
       activesupport (= 8.0.2)
@@ -407,6 +408,7 @@ PLATFORMS
   x86_64-linux
 
 DEPENDENCIES
+  abraham
   activerecord-postgres-earthdistance
   bootsnap
   brakeman

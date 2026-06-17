@@ -1,0 +1,87 @@
+// Material 3 skin for the Shepherd.js onboarding tour (Abraham gem).
+// Base structure/positioning comes from shepherd.js/dist/css/shepherd (imported in
+// application.scss); here we restyle the surface to match the app's MD3 tokens.
+// The `.s2f-tour` class is applied via config/abraham.yml `tour_options`.
+
+.shepherd-element.s2f-tour {
+  max-width: 22rem;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--m3-elevation-3);
+
+  .shepherd-arrow::before {
+    background-color: var(--md-sys-color-surface-container-high);
+  }
+
+  .shepherd-content {
+    border-radius: inherit;
+    padding: 1.25rem;
+  }
+
+  .shepherd-header {
+    padding: 0;
+    background: transparent;
+  }
+
+  .shepherd-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  .shepherd-text {
+    margin-top: 0.5rem;
+    padding: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  .shepherd-cancel-icon {
+    color: var(--md-sys-color-on-surface-variant);
+
+    &:hover {
+      color: var(--md-sys-color-on-surface);
+    }
+  }
+
+  .shepherd-footer {
+    padding: 1rem 0 0;
+    gap: 0.5rem;
+  }
+
+  // Buttons mirror the app's m3-btn--filled / m3-btn--text styling.
+  .shepherd-button {
+    margin: 0;
+    padding: 0.5rem 1.25rem;
+    border-radius: var(--md-sys-shape-corner-full);
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: filter 0.15s ease;
+
+    &:not(:disabled):hover {
+      filter: brightness(0.93);
+      background-color: var(--md-sys-color-primary);
+    }
+  }
+
+  .shepherd-button.shepherd-button-secondary {
+    background-color: transparent;
+    color: var(--md-sys-color-primary);
+
+    &:not(:disabled):hover {
+      background-color: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      filter: none;
+    }
+  }
+}
+
+// Dim the page behind the tour with the M3 scrim.
+.shepherd-modal-overlay-container {
+  opacity: 0.32;
+}

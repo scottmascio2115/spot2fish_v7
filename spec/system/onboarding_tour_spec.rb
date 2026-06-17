@@ -1,0 +1,115 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# The `:onboarding` tag flips the master switch back on for these examples; it's
+# off for every other system spec (spec/support/onboarding_tour.rb).
+RSpec.describe 'Onboarding tour', :onboarding, type: :system, js: true do
+  let(:me) { create(:user, email: 'newangler@example.com') }
+  let(:guide) { create(:user, email: 'guide@example.com') }
+
+  before do
+    # Give the feed a card so the "Your feed" step has something to anchor to
+    # (real new users auto-follow the official accounts, which seed starter posts).
+    me.follow(guide)
+    create(:post, user: guide, body: 'Chartreuse jig at first light.')
+    sign_in_as(me)
+  end
+
+  # Titles of each step the angler actually sees, advancing via the primary
+  # (rightmost) button until it reads "Done". Steps whose target is hidden at the
+  # current viewport (the app-bar nav on mobile) are skipped by Shepherd and never
+  # appear here.
+  def walk_tour
+    titles = []
+    20.times do
+      element = find('.shepherd-element', wait: 5)
+      titles << element.find('.shepherd-title').text
+      break if advance(element) == 'Done'
+
+      sleep 0.2
+    end
+    titles
+  end
+
+  # Clicks the step's primary (rightmost) button and returns its label.
+  def advance(element)
+    button = element.all('.shepherd-footer .shepherd-button').last
+    label = button.text
+    button.click
+    label
+  end
+
+  def wait_until(timeout: 5)
+    deadline = Time.current + timeout
+    until yield
+      raise 'Condition not met in time' if Time.current > deadline
+
+      sleep 0.1
+    end
+  end
+
+  def completed_intro?
+    AbrahamHistory.exists?(creator_id: me.id, controller_name: 'feed',
+                           action_name: 'index', tour_name: 'skipper_intro')
+  end
+
+  across_viewports do
+    it 'walks the angler through the right steps for the viewport and records completion' do
+      visit feed_path
+      expect(page).to have_css('.shepherd-element.s2f-tour', text: 'Welcome aboard!')
+
+      titles = walk_tour
+
+      expected =
+        if mobile?
+          # Skipper / Spots / Trips live behind the drawer on phones and are skipped.
+          ['Welcome aboard!', 'Share with your crew', 'Your feed', 'Your profile']
+        else
+          ['Welcome aboard!', 'Share with your crew', 'Your feed',
+           'Ask Skipper', 'Save your spots', 'Plan trips', 'Your profile']
+        end
+      expect(titles).to eq(expected)
+
+      expect(page).to have_no_css('.shepherd-element')
+      wait_until { completed_intro? }
+
+      # Completion is read back on the next visit, so the tour does not reappear.
+      visit feed_path
+      expect(page).to have_css('#feed_items')
+      expect(page).to have_no_css('.shepherd-element')
+    end
+
+    it 'closes without recording completion when the angler picks "Later"' do
+      visit feed_path
+      expect(page).to have_css('.shepherd-element', text: 'Welcome aboard!')
+
+      click_button 'Later'
+
+      expect(page).to have_no_css('.shepherd-element')
+      expect(completed_intro?).to be(false)
+    end
+
+    it 'exits mid-tour without recording completion' do
+      visit feed_path
+      expect(page).to have_css('.shepherd-element', text: 'Welcome aboard!')
+      click_button 'Continue'
+      expect(page).to have_css('.shepherd-element', text: 'Share with your crew')
+
+      click_button 'Exit'
+
+      expect(page).to have_no_css('.shepherd-element')
+      expect(completed_intro?).to be(false)
+    end
+
+    it 'never shows the tour to an angler who has already completed it' do
+      AbrahamHistory.create!(creator_id: me.id, controller_name: 'feed',
+                             action_name: 'index', tour_name: 'skipper_intro')
+
+      visit feed_path
+
+      expect(page).to have_css('#feed_items')
+      expect(page).to have_no_css('.shepherd-element')
+    end
+  end
+end
