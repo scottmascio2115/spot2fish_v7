@@ -30,6 +30,20 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(User.find_by(email: 'angler@example.com')).to be_nil
   end
 
+  it 'renders the landing page inline with errors when sign-up is invalid' do
+    params = sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    params[:user][:password_confirmation] = 'different'
+
+    expect do
+      post user_registration_path, params: params
+    end.not_to change(User, :count)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('match Password')
+    # The landing page (not the standalone Devise form) was rendered.
+    expect(response.body).to include('data-controller="auth-toggle"')
+  end
+
   it 'auto-follows the official accounts so a new angler has a populated feed' do
     official_a = create(:user, :official)
     official_b = create(:user, :official)

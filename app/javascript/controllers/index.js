@@ -33,3 +33,6 @@ application.register("geolocation", GeolocationController)
 
 import NavDrawerController from "./nav_drawer_controller.js"
 application.register("nav-drawer", NavDrawerController)
+
+import AuthToggleController from "./auth_toggle_controller.js"
+application.register("auth-toggle", AuthToggleController)

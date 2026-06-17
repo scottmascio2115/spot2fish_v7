@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Landing page', type: :system, js: true do
+  across_viewports do
+    let(:login_tab) { find("button[data-panel='login'][data-auth-toggle-target='tab']") }
+
+    it 'shows the hero with the sign-up panel by default and toggles to log in' do
+      visit root_path
+
+      expect(page).to have_content('Your A.I. fishing guide.')
+      expect(page).to have_css("[data-auth-toggle-target='panel'][data-panel='signup']:not([hidden])")
+      expect(page).to have_css("[data-auth-toggle-target='panel'][data-panel='login'][hidden]", visible: :all)
+
+      login_tab.click
+
+      expect(page).to have_css("[data-auth-toggle-target='panel'][data-panel='login']:not([hidden])")
+      expect(page).to have_css("[data-auth-toggle-target='panel'][data-panel='signup'][hidden]", visible: :all)
+    end
+
+    it 'lets a visitor sign up inline and lands on the feed' do
+      visit root_path
+
+      fill_in_md 'signup_user_email', with: 'inline-signup@example.com'
+      fill_in_md 'signup_user_password', with: 'password'
+      fill_in_md 'signup_user_password_confirmation', with: 'password'
+      fill_in_md 'signup_user_birthdate', with: 20.years.ago.to_date.to_s
+      check_md 'user[agreed_to_terms]', '1'
+      click_md_button 'Sign up'
+
+      expect(page).to have_current_path(feed_path)
+      expect(User.find_by(email: 'inline-signup@example.com')).to be_present
+    end
+
+    it 'shows sign-up validation errors inline on the landing page' do
+      visit root_path
+
+      fill_in_md 'signup_user_email', with: 'mismatch@example.com'
+      fill_in_md 'signup_user_password', with: 'password'
+      fill_in_md 'signup_user_password_confirmation', with: 'different'
+      fill_in_md 'signup_user_birthdate', with: 20.years.ago.to_date.to_s
+      check_md 'user[agreed_to_terms]', '1'
+      click_md_button 'Sign up'
+
+      expect(page).to have_content("doesn't match Password")
+      expect(User.find_by(email: 'mismatch@example.com')).to be_nil
+    end
+
+    describe 'with an existing angler' do
+      let!(:user) { create(:user, email: 'angler@example.com', password: 'password') }
+
+      it 'logs in inline and lands on the feed' do
+        visit root_path
+        login_tab.click
+
+        fill_in_md 'login_user_email', with: user.email
+        fill_in_md 'login_user_password', with: 'password'
+        click_md_button 'Log in'
+
+        expect(page).to have_current_path(feed_path)
+      end
+
+      it 'shows an inline flash for bad login credentials' do
+        visit root_path
+        login_tab.click
+
+        fill_in_md 'login_user_email', with: user.email
+        fill_in_md 'login_user_password', with: 'wrong-password'
+        click_md_button 'Log in'
+
+        expect(page).to have_current_path(root_path, ignore_query: true)
+        expect(page).to have_css('#flash', text: 'Invalid', visible: :all)
+        expect(page).to have_css("[data-auth-toggle-target='panel'][data-panel='login']:not([hidden])")
+      end
+    end
+  end
+end

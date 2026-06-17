@@ -1,65 +1,150 @@
-<% content_for :meta_description, 'Skipper, your free A.I. fishing guide — ask 3 questions free, no account needed. Save the fishing spots you find on Google Maps so you never lose them.' %>
+<% content_for :meta_description, 'Skipper, your free A.I. fishing guide — ask 3 questions free, no account needed. Save fishing spots you find on Google Maps so you never lose them.' %>
+
+<%# Robust defaults so this template renders both from HomeController#index and %>
+<%# from Users::RegistrationsController (which re-renders it on a failed sign-up). %>
+<% signup_resource = @signup_resource || User.new %>
+<% login_resource  = @login_resource  || User.new %>
+<% auth_tab = signup_resource.errors.any? ? 'signup' : (params[:auth] == 'login' ? 'login' : 'signup') %>
+<% auth_scroll = signup_resource.errors.any? || params[:auth] == 'login' %>
+
 <div id="flash" class="flash">
   <%= render 'layouts/flash_messages' %>
 </div>
 
-<div class="page-container">
-  <section class="m3-hero">
-    <div class="m3-hero__logo image-container">
-      <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish logo">
-    </div>
-    <h1 class="m3-hero__title md-typescale-display-small">Your A.I. fishing guide. Your secret spots.</h1>
-    <p class="m3-hero__subtitle">
-      Ask Skipper anything — where they're biting, what to throw, how to rig it.
-      <strong>3 free questions, no account needed.</strong>
-      Then save the spots you find on Google Maps so you never lose them.
-    </p>
-    <div class="m3-hero__actions">
-      <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--filled m3-btn--skipper m3-btn--large" do %>
-        <%= m3_icon('smart_toy') %> Ask Skipper
-      <% end %>
-      <%= link_to spots_path, class: "m3-btn m3-btn--tonal m3-btn--large" do %>
-        <%= m3_icon('location_on') %> Save Spots from Google Maps
-      <% end %>
-    </div>
-    <div class="m3-hero__actions mt-3">
-      <%= link_to blog_posts_path, class: "m3-btn m3-btn--text" do %>
-        <%= m3_icon('newspaper') %> Blog Posts
-      <% end %>
-      <% if user_signed_in? %>
-        <%= button_to destroy_user_session_path, method: :delete, class: "m3-btn m3-btn--text" do %>
-          <%= m3_icon('logout') %> Sign Out
+<div class="m3-landing" data-controller="auth-toggle" data-auth-toggle-mode-value="<%= auth_tab %>" data-auth-toggle-scroll-value="<%= auth_scroll %>">
+  <header class="m3-landing-topbar">
+    <a href="<%= root_path %>" class="m3-landing-topbar__brand">
+      <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish">
+    </a>
+    <button type="button" class="m3-btn m3-btn--text" data-action="click->auth-toggle#showLogin">
+      Log in
+    </button>
+  </header>
+
+  <section class="m3-landing-hero">
+    <div class="m3-landing-hero__copy">
+      <span class="m3-chip m3-chip--primary">
+        <%= m3_icon('bolt') %> 3 free questions — no account needed
+      </span>
+      <h1 class="md-typescale-display-small m3-landing-hero__title">
+        Your A.I. fishing guide.<br>Your secret spots.
+      </h1>
+      <p class="m3-landing-hero__subtitle">
+        Ask Skipper anything — where they're biting, what to throw, how to rig it.
+        Then save the spots you find on Google Maps so you never lose them.
+      </p>
+
+      <ul class="m3-value-list">
+        <li><%= m3_icon('smart_toy') %> Instant answers from Skipper, your A.I. guide</li>
+        <li><%= m3_icon('location_on') %> Save spots straight from Google Maps</li>
+        <li><%= m3_icon('groups') %> Plan trips and share with your fishing crew</li>
+      </ul>
+
+      <div class="m3-landing-hero__actions">
+        <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--skipper m3-btn--tonal m3-btn--large" do %>
+          <%= m3_icon('smart_toy') %> Ask Skipper free
         <% end %>
-      <% else %>
-        <%= link_to new_user_registration_path, class: "m3-btn m3-btn--text" do %>
-          <%= m3_icon('person_add') %> Sign Up Free
-        <% end %>
-      <% end %>
+      </div>
+
+      <p class="m3-landing-hero__trust">
+        Trusted by <strong><%= User.count %></strong> anglers ·
+        <strong><%= Spot.count %></strong> spots saved
+      </p>
+    </div>
+
+    <div class="m3-auth-panel" data-auth-toggle-target="card">
+      <div class="m3-auth-panel__tabs" role="tablist" aria-label="Sign up or log in">
+        <button type="button" class="m3-auth-panel__tab" role="tab" data-panel="signup"
+                data-auth-toggle-target="tab" data-action="click->auth-toggle#show">
+          Sign up free
+        </button>
+        <button type="button" class="m3-auth-panel__tab" role="tab" data-panel="login"
+                data-auth-toggle-target="tab" data-action="click->auth-toggle#show">
+          Log in
+        </button>
+      </div>
+
+      <div class="m3-auth-panel__body" role="tabpanel" data-panel="signup" data-auth-toggle-target="panel">
+        <h2 class="md-typescale-headline-small mb-1">Create your free account</h2>
+        <p class="text-muted mb-3">Unlimited Skipper questions and unlimited saved spots — free.</p>
+        <%= render "home/signup_form", resource: signup_resource, namespace: 'signup' %>
+      </div>
+
+      <div class="m3-auth-panel__body" role="tabpanel" data-panel="login" data-auth-toggle-target="panel" hidden>
+        <h2 class="md-typescale-headline-small mb-1">Welcome back</h2>
+        <p class="text-muted mb-3">Pick up right where you left off.</p>
+        <%= render "home/login_form", resource: login_resource, namespace: 'login' %>
+        <div class="m3-auth-panel__links">
+          <%= link_to "Forgot your password?", new_user_password_path, class: "m3-btn m3-btn--text" %>
+        </div>
+      </div>
     </div>
   </section>
 
-  <div class="row">
-    <div class="col-md-4">
-      <div class="m3-stat-card m3-stat-card--quote">
-        <p class="mb-1">"Only way I save fishing spots that I find on Google Maps"</p>
-        <p class="mb-0"><strong>— Scott M.</strong></p>
-      </div>
+  <section class="m3-landing-section">
+    <h2 class="md-typescale-headline-medium text-center mb-4">Everything you need on the water</h2>
+    <div class="m3-feature-grid">
+      <article class="m3-card m3-feature-card">
+        <span class="m3-feature-card__icon m3-feature-card__icon--skipper"><%= m3_icon('smart_toy') %></span>
+        <h3 class="md-typescale-title-large">Ask Skipper</h3>
+        <p>Your A.I. fishing guide. Get tackle, technique, and timing advice in seconds — your first 3 questions are free.</p>
+      </article>
+      <article class="m3-card m3-feature-card">
+        <span class="m3-feature-card__icon"><%= m3_icon('location_on') %></span>
+        <h3 class="md-typescale-title-large">Save your spots</h3>
+        <p>Drop a pin from Google Maps and keep your honey holes organized with labels — never lose a spot again.</p>
+      </article>
+      <article class="m3-card m3-feature-card">
+        <span class="m3-feature-card__icon"><%= m3_icon('groups') %></span>
+        <h3 class="md-typescale-title-large">Trips &amp; crew</h3>
+        <p>Group spots into trips, follow other anglers, and share the action with your fishing crew.</p>
+      </article>
     </div>
-    <div class="col-md-4">
-      <div class="m3-stat-card">
-        <div class="m3-stat-card__value"><%= User.count %></div>
-        <div class="m3-stat-card__label">Total Users</div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="m3-stat-card">
-        <div class="m3-stat-card__value"><%= Spot.count %></div>
-        <div class="m3-stat-card__label">Total Spots</div>
-      </div>
-    </div>
-  </div>
+  </section>
 
-  <div class="m3-video-card">
-    <iframe allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/VKieO1LZz6w?autoplay=0" title="Spot2Fish demo video"></iframe>
-  </div>
+  <section class="m3-landing-section">
+    <div class="row">
+      <div class="col-md-6">
+        <div class="m3-stat-card m3-stat-card--quote">
+          <p class="mb-1">"Only way I save fishing spots that I find on Google Maps"</p>
+          <p class="mb-0"><strong>— Scott M.</strong></p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="m3-stat-card">
+          <div class="m3-stat-card__value"><%= User.count %></div>
+          <div class="m3-stat-card__label">Anglers</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="m3-stat-card">
+          <div class="m3-stat-card__value"><%= Spot.count %></div>
+          <div class="m3-stat-card__label">Spots Saved</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="m3-landing-section">
+    <div class="m3-video-card">
+      <iframe allow="autoplay; encrypted-media" src="https://www.youtube.com/embed/VKieO1LZz6w?autoplay=0" title="Spot2Fish demo video"></iframe>
+    </div>
+  </section>
+
+  <section class="m3-landing-cta">
+    <h2 class="md-typescale-headline-medium mb-2">Ready to find your next spot?</h2>
+    <p class="mb-4">Create a free account and start asking Skipper today.</p>
+    <button type="button" class="m3-btn m3-btn--filled m3-btn--large" data-action="click->auth-toggle#showSignup">
+      <%= m3_icon('person_add') %> Create your free account
+    </button>
+  </section>
+
+  <footer class="m3-landing-footer">
+    <nav class="m3-landing-footer__links">
+      <%= link_to 'Blog', blog_posts_path %>
+      <%= link_to 'Terms', terms_and_conditions_path %>
+      <%= link_to 'Privacy', privacy_policy_path %>
+    </nav>
+    <p class="m3-landing-footer__copy">&copy; <%= Date.current.year %> Spot2Fish</p>
+  </footer>
 </div>

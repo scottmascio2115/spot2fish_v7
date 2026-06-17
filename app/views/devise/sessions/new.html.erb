@@ -2,22 +2,6 @@
   <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish" class="m3-auth-card__logo">
   <h2 class="md-typescale-headline-small mb-1">Welcome back</h2>
   <p class="text-muted mb-3">Unlimited Skipper questions and unlimited saved spots.</p>
-  <%= form_for(resource, as: resource_name, url: session_path(resource_name), builder: MaterialFormBuilder, data: { turbo: false }) do |f| %>
-    <%= render "devise/shared/error_messages", resource: resource %>
-    <%= f.md_text_field :email, label: 'Email', type: 'email', required: true, autocomplete: 'email' %>
-    <%= f.md_text_field :password, label: 'Password', type: 'password', required: true, autocomplete: 'current-password' %>
-    <%= f.md_checkbox :remember_me, 'Remember me' %>
-    <%= f.md_submit "Log in" %>
-  <% end %>
+  <%= render "home/login_form", resource: resource %>
   <%= render "devise/shared/links" %>
-
-  <% if Rails.env.development? %>
-    <div class="m3-dev-login">
-      <p class="text-muted">Dev quick login (no password)</p>
-      <%= button_to "Log in as admin", dev_login_path, params: { admin: true },
-            class: "m3-btn m3-btn--filled mb-2", data: { turbo: false } %>
-      <%= button_to "Log in as user", dev_login_path,
-            class: "m3-btn m3-btn--outlined", data: { turbo: false } %>
-    </div>
-  <% end %>
 </div>

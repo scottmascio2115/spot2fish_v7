@@ -2,19 +2,6 @@
   <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish" class="m3-auth-card__logo">
   <h2 class="md-typescale-headline-small mb-1">Create your free account</h2>
   <p class="text-muted mb-3">Unlimited Skipper questions and unlimited saved spots — free.</p>
-  <%= form_for(resource, as: resource_name, url: registration_path(resource_name), builder: MaterialFormBuilder, data: { turbo: false }) do |f| %>
-    <%= render "devise/shared/error_messages", resource: resource %>
-    <%= f.md_text_field :email, label: 'Email', type: 'email', required: true, autocomplete: 'email' %>
-    <%= f.md_text_field :password, label: 'Password', type: 'password', required: true, autocomplete: 'new-password' %>
-    <%= f.md_text_field :password_confirmation, label: 'Password confirmation', type: 'password', required: true, autocomplete: 'new-password' %>
-    <%= f.md_text_field :birthdate, label: 'Date of birth', type: 'date', required: true, autocomplete: 'bday' %>
-
-    <%= f.md_checkbox :agreed_to_terms do %>
-      <%= "I Agree to #{link_to("Terms and Conditions ", terms_and_conditions_path)} and #{link_to 'Privacy Policy', privacy_policy_path}".html_safe %>
-    <% end %>
-
-    <%= f.md_submit "Sign up" %>
-  <% end %>
-
+  <%= render "home/signup_form", resource: resource %>
   <%= render "devise/shared/links" %>
 </div>

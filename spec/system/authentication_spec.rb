@@ -68,9 +68,10 @@ RSpec.describe 'Authentication', type: :system, js: true do
         fill_in_md 'user_password', with: 'wrong-password'
         click_md_button 'Log in'
 
-        # Failed login re-renders the sign-in page rather than reaching /spots.
-        expect(page).to have_current_path(new_user_session_path)
-        expect(page).to have_css('md-filled-button', text: 'Log in')
+        # Failed logins bounce back to the landing page (login tab) with an
+        # inline flash rather than the standalone sign-in page.
+        expect(page).to have_current_path(root_path, ignore_query: true)
+        expect(page).to have_css('#flash', text: 'Invalid', visible: :all)
       end
     end
 

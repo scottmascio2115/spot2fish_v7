@@ -15,6 +15,17 @@ module Users
 
     private
 
+    # On a failed sign-up, re-render the landing page (with the invalid resource)
+    # so field errors show inline instead of bouncing to a separate auth page.
+    # Only the create action diverts; `new`/`edit`/`update` fall through to Devise
+    # (Devise's `new` also calls respond_with with an unpersisted resource).
+    def respond_with(resource, _opts = {})
+      return super unless action_name == 'create' && !resource.persisted?
+
+      @signup_resource = resource
+      render template: 'home/index', layout: 'home'
+    end
+
     def build_resource(hash = {})
       super
       resource.age_gated = true
