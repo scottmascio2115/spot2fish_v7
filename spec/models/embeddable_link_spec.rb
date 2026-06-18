@@ -16,6 +16,26 @@ RSpec.describe EmbeddableLink do
       expect(link.embed_url).to eq('https://www.youtube-nocookie.com/embed/abc123')
     end
 
+    it 'recognizes a youtube shorts link' do
+      link = described_class.new('https://www.youtube.com/shorts/7nkZ6WE4AKg')
+      expect(link.provider).to eq('youtube')
+      expect(link.video?).to be(true)
+      expect(link.embed_url).to eq('https://www.youtube-nocookie.com/embed/7nkZ6WE4AKg')
+    end
+
+    it 'recognizes other path-based youtube links (embed, live, v)' do
+      %w[embed live v].each do |prefix|
+        link = described_class.new("https://www.youtube.com/#{prefix}/7nkZ6WE4AKg")
+        expect(link.embed_url).to eq('https://www.youtube-nocookie.com/embed/7nkZ6WE4AKg')
+      end
+    end
+
+    it 'ignores a youtube path it cannot extract an id from' do
+      link = described_class.new('https://www.youtube.com/results?search_query=fishing')
+      expect(link.provider).to eq('youtube')
+      expect(link.embed_url).to be_nil
+    end
+
     it 'recognizes a vimeo link' do
       link = described_class.new('https://vimeo.com/123456789')
       expect(link.provider).to eq('vimeo')

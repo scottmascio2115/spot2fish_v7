@@ -48,12 +48,23 @@ class EmbeddableLink
     "https://www.youtube-nocookie.com/embed/#{id}" if id.present?
   end
 
+  # YouTube video id, across the URL shapes we accept: youtu.be/ID,
+  # /watch?v=ID, and the path-based forms /shorts/ID, /embed/ID, /live/ID, /v/ID.
   def youtube_id
-    if host == 'youtu.be'
-      @uri.path.delete_prefix('/').presence
-    else
-      Rack::Utils.parse_query(@uri.query)['v'].presence
-    end
+    return path_segments.first if host == 'youtu.be'
+
+    Rack::Utils.parse_query(@uri.query)['v'].presence || youtube_path_id
+  end
+
+  PATH_ID_PREFIXES = %w[shorts embed live v].freeze
+
+  def youtube_path_id
+    segments = path_segments
+    segments[1] if PATH_ID_PREFIXES.include?(segments.first)
+  end
+
+  def path_segments
+    @uri.path.split('/').reject(&:empty?)
   end
 
   def vimeo_embed_url
