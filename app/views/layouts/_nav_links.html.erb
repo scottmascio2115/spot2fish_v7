@@ -7,6 +7,9 @@
 <%= link_to spots_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'spots'}", data: { action: "nav-drawer#close", tour: "spots" } do %>
   <span class="material-symbols-outlined">location_on</span><span>Spots</span>
 <% end %>
+<%= link_to catches_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'catches'}", data: { action: "nav-drawer#close" } do %>
+  <span class="material-symbols-outlined">phishing</span><span>Catches</span>
+<% end %>
 <%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}", data: { action: "nav-drawer#close", tour: "trips" } do %>
   <span class="material-symbols-outlined">public</span><span>Trips</span>
 <% end %>

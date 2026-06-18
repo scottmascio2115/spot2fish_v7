@@ -55,6 +55,27 @@ RSpec.describe 'Likes', type: :request do
     expect(comment.likes.count).to eq(1)
   end
 
+  it 'likes a public catch' do
+    catch = create(:catch, :public)
+    expect do
+      post likes_path, params: { likeable_type: 'Catch', likeable_id: catch.id }
+    end.to change(catch.likes, :count).by(1)
+  end
+
+  it 'lets the owner like their own private catch' do
+    catch = create(:catch, user: user)
+    expect do
+      post likes_path, params: { likeable_type: 'Catch', likeable_id: catch.id }
+    end.to change(catch.likes, :count).by(1)
+  end
+
+  it 'refuses to like another angler\'s private catch' do
+    hidden = create(:catch)
+    expect do
+      post likes_path, params: { likeable_type: 'Catch', likeable_id: hidden.id }
+    end.not_to change(Like, :count)
+  end
+
   it 'rejects an unsupported likeable type' do
     expect do
       post likes_path, params: { likeable_type: 'User', likeable_id: user.id }

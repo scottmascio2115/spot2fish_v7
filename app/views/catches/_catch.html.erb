@@ -1,0 +1,49 @@
+<%= turbo_frame_tag dom_id(catch) do %>
+  <% owns = catch.user_id == current_user.id %>
+  <div class="card m3-spot-card">
+    <div class="m3-spot-card__band"></div>
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-4">
+          <h5 class="m3-spot-card__title">
+            <%= link_to capitalize_name(catch.fish.name), catch_path(catch), data: { turbo_frame: "_top" } %>
+          </h5>
+          <p class="m3-spot-card__meta">
+            <%= m3_icon('scale') %>
+            <%= catch.weight.present? ? "#{catch.weight} lb" : "—" %><%= " · #{catch.length} in" if catch.length.present? %>
+          </p>
+          <p class="m3-spot-card__meta"><%= m3_icon('calendar_month') %> <%= catch.caught_at.strftime('%b %-d, %Y') %></p>
+          <% if owns %>
+            <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= link_to capitalize_name(catch.spot.name), spot_path(catch.spot) %></p>
+          <% else %>
+            <p class="m3-spot-card__meta"><%= m3_icon('person') %> <%= link_to capitalize_name(catch.user.name), profile_path(catch.user) %></p>
+          <% end %>
+          <div class="m3-spot-card__actions">
+            <%= render 'shared/like_button', likeable: catch %>
+            <% if owns %>
+              <%= link_to edit_catch_path(catch), class: "m3-btn m3-btn--outlined", id: "edit_catch_#{catch.id}" do %>
+                <%= m3_icon('edit') %> Edit
+              <% end %>
+            <% else %>
+              <%= render 'shared/report_button', reportable: catch %>
+            <% end %>
+          </div>
+        </div>
+        <div class="col-md-8">
+          <% if catch.photo.attached? %>
+            <%= image_tag catch.photo, class: "img-fluid rounded mb-2", alt: catch.fish.name %>
+          <% end %>
+          <% if catch.bait_used.present? %>
+            <p class="m3-spot-card__meta"><%= m3_icon('phishing') %> <%= catch.bait_used %></p>
+          <% end %>
+          <% if catch.weather_conditions.present? %>
+            <p class="m3-spot-card__meta"><%= m3_icon('partly_cloudy_day') %> <%= catch.weather_conditions %></p>
+          <% end %>
+          <% if catch.notes.present? %>
+            <p class="card-text"><%= catch.notes %></p>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>

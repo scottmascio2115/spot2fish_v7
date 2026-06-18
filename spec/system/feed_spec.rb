@@ -192,8 +192,37 @@ RSpec.describe 'Feed', type: :system, js: true do
       end
     end
 
+    describe 'catches in the feed' do
+      it "shows a followed angler's public catch and lets you like it" do
+        me.follow(angler)
+        spot = create(:spot, users: [angler], name: 'Tarpon Alley')
+        catch = create(:catch, :public, user: angler, spot: spot,
+                                        fish: create(:fish, name: 'Trophy Tarpon'))
+        visit feed_path
+
+        expect(page).to have_content('Trophy Tarpon')
+
+        within "#like_catch_#{catch.id}" do
+          find('button').click
+        end
+
+        within("#like_catch_#{catch.id}") { expect(page).to have_content('1') }
+        expect(catch.likes.reload.count).to eq(1)
+        expect(me.liked?(catch)).to be(true)
+      end
+
+      it 'hides a private catch from a followed angler' do
+        me.follow(angler)
+        create(:catch, user: angler, fish: create(:fish, name: 'Secret Sturgeon'))
+
+        visit feed_path
+
+        expect(page).to have_no_content('Secret Sturgeon')
+      end
+    end
+
     describe 'reporting another angler post' do
-      it 'swaps the button to a Reported state in place without leaving the feed' do
+      it 'removes the reported post from the feed in place, without leaving the page' do
         me.follow(angler)
         post = create(:post, user: angler, body: 'Questionable content')
         visit feed_path
@@ -202,26 +231,15 @@ RSpec.describe 'Feed', type: :system, js: true do
           find('summary', text: 'Report').click
           select 'Spam', from: 'reason'
           click_button 'Submit report'
-          expect(page).to have_text('Reported')
         end
 
-        expect(page).to have_css('.m3-snackbar', text: 'reported for review')
+        # The turbo stream removes the whole post card (a reported item is hidden
+        # pending review), so assert at the page level — re-entering the now-gone
+        # `within` scope would race the removal (same discipline as the like specs).
+        expect(page).to have_css('.m3-snackbar', text: 'reported and hidden')
+        expect(page).to have_no_css("#post_#{post.id}")
         expect(page).to have_current_path(feed_path)
-        expect(Report.count).to eq(1)
-        expect(Report.last.reason).to eq('Spam')
-      end
-
-      it 'still shows the Reported state after a reload' do
-        me.follow(angler)
-        post = create(:post, user: angler, body: 'Questionable content')
-        create(:report, user: me, reportable: post)
-
-        visit feed_path
-
-        within "#report_post_#{post.id}" do
-          expect(page).to have_text('Reported')
-          expect(page).to have_no_button('Report')
-        end
+        expect(Report.last).to have_attributes(reportable: post, reason: 'Spam')
       end
     end
 

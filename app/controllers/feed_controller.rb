@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 # Home feed: a ranked merge of posts (from you and anglers you follow), spots
-# shared directly with you, and public spots from anglers you follow. Items are
-# scored by recency + engagement with a per-login random jitter (see FeedRanker)
-# so the feed reorders each login while staying stable within a session.
+# shared directly with you, public spots from anglers you follow, and public
+# catches from you and anglers you follow. Items are scored by recency +
+# engagement with a per-login random jitter (see FeedRanker) so the feed
+# reorders each login while staying stable within a session.
 class FeedController < ApplicationController
   def index
     @post = current_user.posts.build
@@ -13,9 +14,11 @@ class FeedController < ApplicationController
   private
 
   def feed_items
-    posts = feed_posts.to_a
-    spots = feed_spots.to_a
-    FeedRanker.new(posts + spots, seed: feed_seed, like_counts: like_counts(posts, spots)).ranked
+    posts   = feed_posts.to_a
+    spots   = feed_spots.to_a
+    catches = feed_catches.to_a
+    FeedRanker.new(posts + spots + catches, seed: feed_seed,
+                                            like_counts: like_counts(posts, spots, catches)).ranked
   end
 
   # Stable within a session, rotates each login. Falls back to a constant when
@@ -24,8 +27,10 @@ class FeedController < ApplicationController
     current_user.current_sign_in_at.to_i ^ current_user.id
   end
 
-  def like_counts(posts, spots)
-    grouped_likes('Post', posts.map(&:id)).merge(grouped_likes('Spot', spots.map(&:id)))
+  def like_counts(posts, spots, catches)
+    grouped_likes('Post', posts.map(&:id))
+      .merge(grouped_likes('Spot', spots.map(&:id)))
+      .merge(grouped_likes('Catch', catches.map(&:id)))
   end
 
   def grouped_likes(type, ids)
@@ -43,6 +48,12 @@ class FeedController < ApplicationController
 
   def feed_spots
     Spot.where(id: feed_spot_ids).not_under_review.includes(:users)
+  end
+
+  def feed_catches
+    author_ids = current_user.following.ids << current_user.id
+    Catch.where(user_id: author_ids).shared_publicly.not_under_review
+         .includes(:user, :fish, :spot).with_attached_photo
   end
 
   def feed_spot_ids

@@ -155,3 +155,32 @@ blog_posts_data.each do |data|
 end
 
 puts "Created #{BlogPost.count} blog posts"
+
+# == Fish species catalog + demo catches ==
+puts "\n== Seeding fish species & demo catches =="
+
+YAML.safe_load_file(Rails.root.join('db/data/fish_species.yml')).each do |attrs|
+  Fish.find_or_initialize_by(name: attrs['name']).update!(attrs.except('name'))
+end
+puts "Seeded #{Fish.count} fish species"
+
+# Give anglers who own spots a handful of catches so the logbook and feed have
+# something to show. A couple are public so they surface in the Fishing Crew feed.
+baits = ['Spinnerbait', 'Live shrimp', 'Crankbait', 'Plastic worm', 'Topwater plug']
+User.joins(:spots).distinct.find_each do |angler|
+  next if angler.catches.exists?
+
+  angler.spots.limit(3).each_with_index do |spot, i|
+    angler.catches.create!(
+      spot: spot,
+      fish: Fish.order('RANDOM()').first,
+      weight: (1.0 + (rand * 8)).round(1),
+      length: rand(8..31).to_f,
+      bait_used: baits.sample,
+      caught_at: rand(60).days.ago,
+      weather_conditions: ['Sunny, light wind', 'Overcast', 'Falling pressure after rain'].sample,
+      public: i.zero?
+    )
+  end
+end
+puts "Seeded #{Catch.count} demo catches"

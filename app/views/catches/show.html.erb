@@ -1,0 +1,10 @@
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <%= link_to 'Back to Catches', catches_path, class: "breadcrumb-item" %>
+    <li class="breadcrumb-item active" aria-current="page"><%= capitalize_name(@catch.fish.name) %></li>
+  </ol>
+</nav>
+
+<%= render partial: 'catch', locals: { catch: @catch } %>
+
+<div id="empty_deleted_catch"></div>

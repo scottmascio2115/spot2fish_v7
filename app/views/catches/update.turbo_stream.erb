@@ -1,0 +1,2 @@
+<%= turbo_stream.replace @catch, partial: "catches/catch", locals: { catch: @catch } %>
+<%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>

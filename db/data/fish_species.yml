@@ -1,0 +1,153 @@
+# Common North American game fish, loaded by `rake catches:seed_fishes`
+# (idempotent, keyed on name). Edit freely — re-running the task upserts by name.
+---
+- name: Largemouth Bass
+  scientific_name: Micropterus salmoides
+  water_type: freshwater
+  common_baits: Plastic worms, crankbaits, spinnerbaits, jigs
+  typical_size_range: 1-10 lbs
+  fishing_techniques: Flipping, pitching, topwater at dawn and dusk
+- name: Smallmouth Bass
+  scientific_name: Micropterus dolomieu
+  water_type: freshwater
+  common_baits: Tube jigs, crayfish imitations, drop-shot rigs
+  typical_size_range: 1-6 lbs
+  fishing_techniques: Drop-shotting rocky structure, finesse plastics
+- name: Bluegill
+  scientific_name: Lepomis macrochirus
+  water_type: freshwater
+  common_baits: Worms, crickets, small jigs
+  typical_size_range: 0.25-1 lb
+  fishing_techniques: Bobber fishing near beds and cover
+- name: Black Crappie
+  scientific_name: Pomoxis nigromaculatus
+  water_type: freshwater
+  common_baits: Minnows, marabou jigs, small spinners
+  typical_size_range: 0.5-2 lbs
+  fishing_techniques: Spider rigging, jigging around brush piles
+- name: Channel Catfish
+  scientific_name: Ictalurus punctatus
+  water_type: freshwater
+  common_baits: Cut bait, nightcrawlers, stink bait
+  typical_size_range: 2-20 lbs
+  fishing_techniques: Bottom fishing, drifting cut bait
+- name: Walleye
+  scientific_name: Sander vitreus
+  water_type: freshwater
+  common_baits: Jigs tipped with minnows, crankbaits, nightcrawler harnesses
+  typical_size_range: 1-10 lbs
+  fishing_techniques: Trolling crankbaits, jigging at dawn and dusk
+- name: Northern Pike
+  scientific_name: Esox lucius
+  water_type: freshwater
+  common_baits: Spoons, large spinnerbaits, swimbaits
+  typical_size_range: 3-20 lbs
+  fishing_techniques: Casting weed edges, dead-baiting in cold water
+- name: Muskellunge
+  scientific_name: Esox masquinongy
+  water_type: freshwater
+  common_baits: Large bucktails, jerkbaits, topwater
+  typical_size_range: 10-40 lbs
+  fishing_techniques: Casting and trolling large lures, figure-eight at boatside
+- name: Yellow Perch
+  scientific_name: Perca flavescens
+  water_type: freshwater
+  common_baits: Minnows, worms, small jigs
+  typical_size_range: 0.25-1.5 lbs
+  fishing_techniques: Light tackle near bottom, ice fishing
+- name: Rainbow Trout
+  scientific_name: Oncorhynchus mykiss
+  water_type: freshwater
+  common_baits: Flies, spinners, PowerBait, salmon eggs
+  typical_size_range: 0.5-8 lbs
+  fishing_techniques: Fly fishing, drifting bait, trolling lakes
+- name: Brown Trout
+  scientific_name: Salmo trutta
+  water_type: freshwater
+  common_baits: Streamers, minnows, spinners
+  typical_size_range: 1-12 lbs
+  fishing_techniques: Fly fishing undercut banks, night fishing for big browns
+- name: Brook Trout
+  scientific_name: Salvelinus fontinalis
+  water_type: freshwater
+  common_baits: Dry flies, small spinners, worms
+  typical_size_range: 0.25-3 lbs
+  fishing_techniques: Fly fishing cold mountain streams
+- name: Lake Trout
+  scientific_name: Salvelinus namaycush
+  water_type: freshwater
+  common_baits: Spoons, tube jigs, large minnows
+  typical_size_range: 3-30 lbs
+  fishing_techniques: Deep trolling, vertical jigging
+- name: Chinook Salmon
+  scientific_name: Oncorhynchus tshawytscha
+  water_type: both
+  common_baits: Spoons, plugs, cut herring, roe
+  typical_size_range: 10-40 lbs
+  fishing_techniques: Downrigger trolling, drift fishing rivers
+- name: Coho Salmon
+  scientific_name: Oncorhynchus kisutch
+  water_type: both
+  common_baits: Spinners, spoons, flies, roe
+  typical_size_range: 4-15 lbs
+  fishing_techniques: Trolling, casting estuaries and rivers
+- name: Striped Bass
+  scientific_name: Morone saxatilis
+  water_type: both
+  common_baits: Live eels, bunker, swimbaits, topwater plugs
+  typical_size_range: 5-40 lbs
+  fishing_techniques: Surf casting, trolling, live-lining
+- name: Common Carp
+  scientific_name: Cyprinus carpio
+  water_type: freshwater
+  common_baits: Corn, dough balls, boilies
+  typical_size_range: 3-30 lbs
+  fishing_techniques: Bottom fishing with hair rigs, chumming
+- name: White Bass
+  scientific_name: Morone chrysops
+  water_type: freshwater
+  common_baits: Small jigs, spoons, inline spinners
+  typical_size_range: 0.5-3 lbs
+  fishing_techniques: Casting into schooling fish, spring spawning runs
+- name: Red Drum
+  scientific_name: Sciaenops ocellatus
+  water_type: saltwater
+  common_baits: Cut mullet, shrimp, gold spoons, soft plastics
+  typical_size_range: 2-40 lbs
+  fishing_techniques: Sight casting flats, bottom fishing inlets
+- name: Spotted Seatrout
+  scientific_name: Cynoscion nebulosus
+  water_type: saltwater
+  common_baits: Live shrimp, soft plastics under popping corks
+  typical_size_range: 1-8 lbs
+  fishing_techniques: Working grass flats, popping-cork rigs
+- name: Common Snook
+  scientific_name: Centropomus undecimalis
+  water_type: saltwater
+  common_baits: Live pilchards, jigs, swimbaits
+  typical_size_range: 3-25 lbs
+  fishing_techniques: Casting docks, bridges, and mangrove edges at night
+- name: Tarpon
+  scientific_name: Megalops atlanticus
+  water_type: saltwater
+  common_baits: Live crabs, mullet, large flies
+  typical_size_range: 40-150 lbs
+  fishing_techniques: Sight fishing passes, fly fishing flats
+- name: Flounder
+  scientific_name: Paralichthys lethostigma
+  water_type: saltwater
+  common_baits: Live minnows, finger mullet, soft plastics
+  typical_size_range: 1-8 lbs
+  fishing_techniques: Slow bottom dragging around structure and channels
+- name: Bluefish
+  scientific_name: Pomatomus saltatrix
+  water_type: saltwater
+  common_baits: Cut bunker, metal jigs, topwater plugs
+  typical_size_range: 2-15 lbs
+  fishing_techniques: Surf casting blitzes, trolling
+- name: Mahi-mahi
+  scientific_name: Coryphaena hippurus
+  water_type: saltwater
+  common_baits: Trolled ballyhoo, squid, live bait near weed lines
+  typical_size_range: 5-30 lbs
+  fishing_techniques: Trolling offshore weed lines and floating debris

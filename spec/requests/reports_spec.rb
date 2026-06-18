@@ -42,6 +42,14 @@ RSpec.describe 'Reports', type: :request do
     expect(response.body).to include('action="remove"')
   end
 
+  it 'reports a public catch' do
+    target = create(:catch, :public)
+    expect do
+      post reports_path, params: { reportable_type: 'Catch', reportable_id: target.id, reason: 'Spam' }
+    end.to change(Report, :count).by(1)
+    expect(Report.last.reportable).to eq(target)
+  end
+
   it 'rejects an unsupported reportable type' do
     expect do
       post reports_path, params: { reportable_type: 'User', reportable_id: user.id }

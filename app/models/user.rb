@@ -10,6 +10,7 @@ class User < ApplicationRecord
   has_many :likes, dependent: :destroy
   has_many :reports, dependent: :destroy
   has_many :comments, dependent: :destroy
+  has_many :catches, dependent: :destroy
   has_one_attached :avatar
 
   # One-way follow graph

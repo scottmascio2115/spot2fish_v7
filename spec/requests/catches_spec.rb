@@ -1,0 +1,139 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Catches', type: :request do
+  let(:user) { create(:user) }
+  let(:fish) { create(:fish, name: 'Largemouth Bass') }
+  let(:spot) { create(:spot, users: [user], name: 'Secret Lake') }
+
+  describe 'authentication guard' do
+    it 'redirects a guest to sign in' do
+      get catches_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
+  context 'when signed in' do
+    before { sign_in user }
+
+    describe 'GET /catches' do
+      it 'lists only the current user catches' do
+        create(:catch, user: user, fish: fish, spot: spot)
+        create(:catch, user: create(:user))
+
+        get catches_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Largemouth Bass')
+      end
+    end
+
+    describe 'GET /catches/new' do
+      it 'renders the log-a-catch form' do
+        spot
+        fish
+        get new_catch_path
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Log a Catch')
+      end
+    end
+
+    describe 'GET /catches/:id/edit' do
+      it 'renders the edit form for an owned catch' do
+        catch = create(:catch, user: user, fish: fish, spot: spot)
+        get edit_catch_path(catch)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe 'POST /catches' do
+      let(:valid_params) do
+        { catch: { fish_id: fish.id, spot_id: spot.id, weight: '3.2', length: '15',
+                   bait_used: 'Crankbait', caught_at: 1.day.ago.strftime('%Y-%m-%dT%H:%M') } }
+      end
+
+      it 'logs a catch and redirects to the index' do
+        expect { post catches_path, params: valid_params }.to change(user.catches, :count).by(1)
+        expect(response).to redirect_to(catches_path)
+      end
+
+      it 'rejects a catch on a spot the user does not own' do
+        others_spot = create(:spot, users: [create(:user)])
+
+        expect do
+          post catches_path, params: { catch: { fish_id: fish.id, spot_id: others_spot.id,
+                                                caught_at: 1.day.ago.strftime('%Y-%m-%dT%H:%M') } }
+        end.not_to change(Catch, :count)
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+
+      it 'rejects a catch without a caught_at' do
+        post catches_path, params: { catch: { fish_id: fish.id, spot_id: spot.id, caught_at: '' } }
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
+    describe 'PATCH /catches/:id' do
+      it 'updates the catch' do
+        catch = create(:catch, user: user, fish: fish, spot: spot, notes: 'old')
+        patch catch_path(catch), params: { catch: { notes: 'new notes' } }
+
+        expect(response).to redirect_to(catches_path)
+        expect(catch.reload.notes).to eq('new notes')
+      end
+
+      it 'will not update another angler\'s catch' do
+        catch = create(:catch, user: create(:user), notes: 'original')
+        patch catch_path(catch), params: { catch: { notes: 'hijack' } }
+
+        expect(response).to redirect_to(spots_path)
+        expect(catch.reload.notes).to eq('original')
+      end
+    end
+
+    describe 'DELETE /catches/:id' do
+      it 'destroys the catch' do
+        catch = create(:catch, user: user, fish: fish, spot: spot)
+        expect { delete catch_path(catch) }.to change(Catch, :count).by(-1)
+      end
+    end
+
+    describe 'GET /catches/:id (visibility)' do
+      it 'hides another angler\'s private catch' do
+        catch = create(:catch, user: create(:user))
+        get catch_path(catch)
+        expect(response).to redirect_to(catches_path)
+      end
+
+      it 'shows another angler\'s public catch' do
+        catch = create(:catch, :public, user: create(:user), fish: fish)
+        get catch_path(catch)
+        expect(response).to have_http_status(:ok)
+      end
+
+      it 'hides an under-review public catch from a non-owner' do
+        catch = create(:catch, :public, user: create(:user), fish: fish)
+        create(:report, reportable: catch)
+
+        get catch_path(catch)
+
+        expect(response).to redirect_to(catches_path)
+        follow_redirect!
+        expect(response.body).to include('under review')
+      end
+    end
+
+    describe 'moderation' do
+      it 'blocks a suspended user from logging a catch' do
+        3.times { create(:report, reportable: create(:post, user: user)) }
+
+        expect do
+          post catches_path, params: { catch: { fish_id: fish.id, spot_id: spot.id,
+                                                caught_at: 1.day.ago.strftime('%Y-%m-%dT%H:%M') } }
+        end.not_to change(Catch, :count)
+        expect(response).to redirect_to(feed_path)
+      end
+    end
+  end
+end

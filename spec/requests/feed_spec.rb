@@ -45,6 +45,33 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).not_to include('Followed Private Reef')
     end
 
+    it 'shows public catches from the user and followed anglers, not private ones or strangers' do
+      user.follow(followed)
+      create(:catch, :public, user: user, fish: create(:fish, name: 'My Walleye'))
+      create(:catch, :public, user: followed, fish: create(:fish, name: 'Crew Pike'))
+      create(:catch, user: followed, fish: create(:fish, name: 'Crew Private Bass'))
+      create(:catch, :public, user: stranger, fish: create(:fish, name: 'Stranger Trout'))
+
+      get feed_path
+
+      expect(response.body).to include('My Walleye')
+      expect(response.body).to include('Crew Pike')
+      expect(response.body).not_to include('Crew Private Bass')
+      expect(response.body).not_to include('Stranger Trout')
+    end
+
+    it 'hides a reported public catch until it is reviewed' do
+      user.follow(followed)
+      reported = create(:catch, :public, user: followed, fish: create(:fish, name: 'Reported Marlin'))
+      create(:catch, :public, user: followed, fish: create(:fish, name: 'Clean Snapper'))
+      create(:report, reportable: reported, user: user)
+
+      get feed_path
+
+      expect(response.body).to include('Clean Snapper')
+      expect(response.body).not_to include('Reported Marlin')
+    end
+
     it 'hides reported posts and spots until they are reviewed' do
       user.follow(followed)
       reported_post = create(:post, user: followed, body: 'Reported angler post')

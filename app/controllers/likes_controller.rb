@@ -2,7 +2,7 @@
 
 # Toggle likes on feed items. Likes are polymorphic over Post, Spot, and Comment.
 class LikesController < ApplicationController
-  LIKEABLE_TYPES = %w[Post Spot Comment].freeze
+  LIKEABLE_TYPES = %w[Post Spot Comment Catch].freeze
 
   def create
     @likeable = find_likeable(params[:likeable_type], params[:likeable_id])
@@ -23,7 +23,7 @@ class LikesController < ApplicationController
     raise ActiveRecord::RecordNotFound unless LIKEABLE_TYPES.include?(type)
 
     record = type.constantize.find(id)
-    raise ActiveRecord::RecordNotFound if record.is_a?(Spot) && !record.viewable_by?(current_user)
+    raise ActiveRecord::RecordNotFound if record.respond_to?(:viewable_by?) && !record.viewable_by?(current_user)
 
     record
   end

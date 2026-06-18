@@ -1,5 +1,8 @@
-<% if item.is_a?(Post) %>
+<% case item
+   when Post %>
   <%= render 'posts/post', post: item %>
+<% when Catch %>
+  <%= render 'catches/catch', catch: item %>
 <% else %>
   <%= render 'spots/spot', spot: item %>
 <% end %>

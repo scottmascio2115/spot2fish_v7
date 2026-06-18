@@ -9,6 +9,8 @@ Rails.application.routes.draw do
 
   resources :spots
 
+  resources :catches
+
   resources :trips
 
   get 'feed', to: 'feed#index'
