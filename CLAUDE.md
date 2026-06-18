@@ -28,11 +28,12 @@ rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE
 
 ## Layout
 
-- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message` (AI); social: `Post`, `Like`, `Report`, `Follow`, `SpotShare`; join models (`user_spot`, `spot_trip`, `label_spot`, `trip_user`)
-- `app/controllers/feed_controller.rb` — home "Fishing Crew" feed (posts + spots from anglers you follow); `discover_controller.rb` is the public/chronological surface
+- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message` (AI); catch log: `Catch` (a landed fish at one of your spots), `Fish` (seeded/admin species catalog, table `fishes`); social: `Post`, `Like`, `Report`, `Follow`, `SpotShare`; join models (`user_spot`, `spot_trip`, `label_spot`, `trip_user`). `Post`, `Spot`, and `Catch` share the `Reportable` concern (flag + auto-hide repeat-offender content)
+- `app/controllers/catches_controller.rb` — angler logbook; catches are private by default, marking one `public` surfaces it in the feed (like/flag like posts & spots). Owner-scoped edits; `catch_params` never trusts a `spot_id` you don't own
+- `app/controllers/feed_controller.rb` — home "Fishing Crew" feed (public posts + spots + catches from anglers you follow); `discover_controller.rb` is the public/chronological surface
 - `app/controllers/ai_controller.rb` — Skipper chat + bait-shop lookup; prompt limits as constants (guest/user/global daily caps)
-- `app/jobs/` — trip summary kickoff, welcome email, add-user-to-trip
-- `app/services/feed_ranker.rb` — scores feed items by recency + engagement + per-login jitter; `azure_service.rb` — AI calls (hard spend caps in Azure, see `docs/azure_cost_controls.md`)
+- `app/jobs/` — trip summary kickoff, welcome email, add-user-to-trip, link unfurl
+- `app/services/feed_ranker.rb` — scores feed items by recency + engagement + per-login jitter; `lib/azure_service.rb` (`AzureService`) — AI calls (hard spend caps in Azure, see `docs/azure_cost_controls.md`)
 - `app/controllers/admin/` — admin dashboard, namespaced under `Admin::` and gated by `Admin::BaseController` (admin auth + `layout "admin"`): `dashboard` (KPIs/charts + user-list & message utility pages), `analytics` (AI usage, engagement, funnel/retention, growth/moderation), `reports` (moderation queue), `email_prospects`. `app/services/admin_metrics.rb` holds every aggregation (Chartkick-ready). Charts use the `chartkick` gem + Chart.js (imported in `application.js`); AI-usage trends read `ThrottleLog`, bounded by its prune window
 - Onboarding tour — `abraham` gem (Shepherd.js) shows a guided feed walkthrough once per user. Steps live in `config/tours/feed/index.en.yml`; completion is tracked in `abraham_histories` (`AbrahamHistory`, `creator_id`). The gem's Sprockets/Turbolinks runtime is replaced by a Turbo-aware esbuild bundle (`app/javascript/abraham.js`, loaded non-deferred so the `Shepherd`/`Abraham`/`Cookies` globals exist before the body-end `abraham_tour` scripts). `app/views/application/_abraham.html.erb` overrides the gem partial to skip steps whose target isn't visible (mobile). MD3 skin in `components/_tour.scss`. Gated by `config.x.onboarding_tour_enabled` (off in system specs except `:onboarding`)
 
