@@ -32,6 +32,27 @@ RSpec.describe 'Moderation', type: :system, js: true do
         expect(page).to have_no_content('Questionable catch claim')
       end
 
+      it 'hides a comment from the feed once reported' do
+        post = create(:post, user: me)
+        comment = create(:comment, post: post, user: angler, body: 'Buy followers cheap!!')
+
+        visit feed_path
+        expect(page).to have_content('Buy followers cheap!!')
+
+        within "##{dom_id(comment)}" do
+          find('summary', text: 'Report').click
+          select 'Spam', from: dom_id(comment, :report_reason)
+          click_button 'Submit report'
+        end
+
+        expect(page).to have_content('reported and hidden')
+        expect(page).to have_no_content('Buy followers cheap!!')
+
+        visit feed_path
+        expect(page).to have_no_content('Buy followers cheap!!')
+        expect(page).to have_content('0 comments')
+      end
+
       it 'hides a spot from the feed once reported' do
         me.follow(angler)
         spot = create(:spot, :public, users: [angler], name: 'Sketchy Honey Hole')

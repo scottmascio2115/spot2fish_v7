@@ -28,6 +28,25 @@ RSpec.describe Comment, type: :model do
     expect { comment.post.destroy }.to change(Comment, :count).by(-1)
   end
 
+  describe 'reporting (Reportable)' do
+    it 'is under review once reported and excluded from .not_under_review' do
+      comment = create(:comment)
+      create(:report, reportable: comment)
+
+      expect(comment).to be_under_review
+      expect(Comment.not_under_review).not_to include(comment)
+    end
+
+    it 'reappears in .not_under_review once its reports are resolved' do
+      comment = create(:comment)
+      report = create(:report, reportable: comment)
+      report.update!(status: :dismissed)
+
+      expect(comment.reload).not_to be_under_review
+      expect(Comment.not_under_review).to include(comment)
+    end
+  end
+
   describe '.most_liked' do
     it 'orders by like count descending' do
       post = create(:post)

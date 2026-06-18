@@ -10,6 +10,9 @@
     <div class="m3-comment__body"><%= linkify(comment.body) %></div>
     <div class="m3-comment__actions">
       <%= render 'shared/like_button', likeable: comment %>
+      <% unless comment.user == current_user %>
+        <%= render 'shared/report_button', reportable: comment %>
+      <% end %>
       <% if comment.user == current_user || comment.post.user == current_user %>
         <%= button_to post_comment_path(comment.post, comment), method: :delete,
                       class: 'm3-btn m3-btn--text m3-comment__delete',

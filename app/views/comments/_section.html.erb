@@ -1,4 +1,4 @@
-<% comments = post.comments.most_liked.page(1).per(CommentsController::PER_PAGE) %>
+<% comments = post.comments.not_under_review.most_liked.page(1).per(CommentsController::PER_PAGE) %>
 <div class="m3-comments">
   <%= render 'comments/count', post: post %>
 

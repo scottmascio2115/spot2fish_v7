@@ -130,6 +130,56 @@ RSpec.describe 'Admin', type: :request do
         end.to change(Spot, :count).by(-1)
       end
 
+      it 'renders the queue with reported catches and comments without erroring' do
+        create(:report, reportable: create(:catch))
+        create(:report, reportable: create(:comment))
+
+        get admin_reports_path
+        expect(response).to have_http_status(:ok)
+      end
+
+      it 'allows a reported catch by dismissing its pending reports' do
+        landed = create(:catch)
+        report = create(:report, reportable: landed)
+
+        post allow_admin_reports_path,
+             params: { reportable_type: 'Catch', reportable_id: landed.id }
+
+        expect(report.reload).to be_dismissed
+        expect(Catch.not_under_review).to include(landed)
+      end
+
+      it 'deletes a reported catch' do
+        landed = create(:catch)
+        create(:report, reportable: landed)
+
+        expect do
+          post remove_admin_reports_path,
+               params: { reportable_type: 'Catch', reportable_id: landed.id }
+        end.to change(Catch, :count).by(-1)
+      end
+
+      it 'allows a reported comment by dismissing its pending reports' do
+        comment = create(:comment)
+        report = create(:report, reportable: comment)
+
+        post allow_admin_reports_path,
+             params: { reportable_type: 'Comment', reportable_id: comment.id }
+
+        expect(report.reload).to be_dismissed
+        expect(Comment.not_under_review).to include(comment)
+      end
+
+      it 'deletes a reported comment' do
+        comment = create(:comment)
+        create(:report, reportable: comment)
+
+        expect do
+          post remove_admin_reports_path,
+               params: { reportable_type: 'Comment', reportable_id: comment.id }
+        end.to change(Comment, :count).by(-1)
+      end
+
       it 'rejects an unknown reportable type' do
         post allow_admin_reports_path,
              params: { reportable_type: 'User', reportable_id: create(:user).id }

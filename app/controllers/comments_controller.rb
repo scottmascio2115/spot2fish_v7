@@ -8,7 +8,7 @@ class CommentsController < ApplicationController
   before_action :set_post, only: %i[index create]
 
   def index
-    @comments = @post.comments.most_liked.page(params[:page]).per(PER_PAGE)
+    @comments = @post.comments.not_under_review.most_liked.page(params[:page]).per(PER_PAGE)
     respond_to do |format|
       format.turbo_stream
       format.html { redirect_to post_path(@post) }

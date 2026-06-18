@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # Report offensive/inappropriate feed content. Reports are polymorphic over
-# Post and Spot and are reviewed by admins.
+# Post, Spot, Catch and Comment and are reviewed by admins.
 class ReportsController < ApplicationController
-  REPORTABLE_TYPES = %w[Post Spot Catch].freeze
+  REPORTABLE_TYPES = %w[Post Spot Catch Comment].freeze
 
   def create
     @reportable = find_reportable(params[:reportable_type], params[:reportable_id])

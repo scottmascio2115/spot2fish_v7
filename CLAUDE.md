@@ -28,7 +28,7 @@ rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE
 
 ## Layout
 
-- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message` (AI); catch log: `Catch` (a landed fish at one of your spots), `Fish` (seeded/admin species catalog, table `fishes`); social: `Post`, `Like`, `Report`, `Follow`, `SpotShare`; join models (`user_spot`, `spot_trip`, `label_spot`, `trip_user`). `Post`, `Spot`, and `Catch` share the `Reportable` concern (flag + auto-hide repeat-offender content)
+- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message` (AI); catch log: `Catch` (a landed fish at one of your spots), `Fish` (seeded/admin species catalog, table `fishes`); social: `Post`, `Like`, `Report`, `Follow`, `SpotShare`; join models (`user_spot`, `spot_trip`, `label_spot`, `trip_user`). `Post`, `Spot`, `Catch`, and `Comment` share the `Reportable` concern — any feed-visible content is flag-able and auto-hidden the moment it's reported until an admin reviews it (see `Admin::ReportsController` queue + `app/helpers/reports_helper.rb`)
 - `app/controllers/catches_controller.rb` — angler logbook; catches are private by default, marking one `public` surfaces it in the feed (like/flag like posts & spots). Owner-scoped edits; `catch_params` never trusts a `spot_id` you don't own
 - `app/controllers/feed_controller.rb` — home "Fishing Crew" feed (public posts + spots + catches from anglers you follow); `discover_controller.rb` is the public/chronological surface
 - `app/controllers/ai_controller.rb` — Skipper chat + bait-shop lookup; prompt limits as constants (guest/user/global daily caps)

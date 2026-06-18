@@ -2,10 +2,10 @@
 
 module Admin
   # Moderation queue for flagged content. Inherits the admin auth gate from
-  # Admin::BaseController; each row is a reported Post/Spot with its pending
-  # reports.
+  # Admin::BaseController; each row is a reported Post/Spot/Catch/Comment with
+  # its pending reports.
   class ReportsController < BaseController
-    REPORTABLE_TYPES = %w[Post Spot].freeze
+    REPORTABLE_TYPES = %w[Post Spot Catch Comment].freeze
 
     def index
       @reported_items = Report.pending

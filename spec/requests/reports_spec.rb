@@ -50,6 +50,14 @@ RSpec.describe 'Reports', type: :request do
     expect(Report.last.reportable).to eq(target)
   end
 
+  it 'reports a comment' do
+    target = create(:comment)
+    expect do
+      post reports_path, params: { reportable_type: 'Comment', reportable_id: target.id, reason: 'Spam' }
+    end.to change(Report, :count).by(1)
+    expect(Report.last.reportable).to eq(target)
+  end
+
   it 'rejects an unsupported reportable type' do
     expect do
       post reports_path, params: { reportable_type: 'User', reportable_id: user.id }
