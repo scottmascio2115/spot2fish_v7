@@ -23,9 +23,15 @@ RSpec.describe Comment, type: :model do
     expect { comment.destroy }.to change(Like, :count).by(-1)
   end
 
-  it 'is destroyed when its post is destroyed' do
+  it 'is destroyed when its commentable is destroyed' do
     comment = create(:comment)
-    expect { comment.post.destroy }.to change(Comment, :count).by(-1)
+    expect { comment.commentable.destroy }.to change(Comment, :count).by(-1)
+  end
+
+  it 'can be attached to a spot' do
+    comment = create(:comment, :on_spot)
+    expect(comment.commentable).to be_a(Spot)
+    expect { comment.commentable.destroy }.to change(Comment, :count).by(-1)
   end
 
   describe 'reporting (Reportable)' do
@@ -50,8 +56,8 @@ RSpec.describe Comment, type: :model do
   describe '.most_liked' do
     it 'orders by like count descending' do
       post = create(:post)
-      popular = create(:comment, post: post)
-      quiet = create(:comment, post: post)
+      popular = create(:comment, commentable: post)
+      quiet = create(:comment, commentable: post)
       create_list(:like, 2, likeable: popular)
       create(:like, likeable: quiet)
 
@@ -60,8 +66,8 @@ RSpec.describe Comment, type: :model do
 
     it 'breaks ties by newest first' do
       post = create(:post)
-      older = create(:comment, post: post, created_at: 2.hours.ago)
-      newer = create(:comment, post: post, created_at: 1.minute.ago)
+      older = create(:comment, commentable: post, created_at: 2.hours.ago)
+      newer = create(:comment, commentable: post, created_at: 1.minute.ago)
 
       expect(post.comments.most_liked).to eq([newer, older])
     end

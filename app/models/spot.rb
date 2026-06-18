@@ -15,8 +15,22 @@ class Spot < ApplicationRecord
   has_many :spot_shares, dependent: :destroy
   has_many :shared_users, through: :spot_shares, source: :user
   has_many :likes, as: :likeable, dependent: :destroy
+  has_many :comments, as: :commentable, dependent: :destroy
   has_many :catches, dependent: :destroy
   acts_as_geolocated lat: 'lat', lng: 'long'
+
+  # Fill the human-readable location columns from the coordinates. Region-level
+  # only (city/state/country) so it's safe to show even for a public "honey
+  # hole" whose exact coords we deliberately round for non-owners.
+  reverse_geocoded_by :lat, :long do |spot, results|
+    if (geo = results.first)
+      spot.city ||= geo.city
+      spot.state ||= geo.state
+      spot.country ||= geo.country
+    end
+  end
+
+  after_commit :enqueue_geocode, on: %i[create update], if: :should_geocode?
 
   # private_spot=0, shared=1, public_spot=2 (`private`/`public` are Ruby keywords)
   enum :visibility, { private_spot: 0, shared: 1, public_spot: 2 }
@@ -76,9 +90,27 @@ class Spot < ApplicationRecord
     exact_location_for?(viewer) ? long : long.to_f.round(APPROX_LOCATION_PRECISION)
   end
 
+  # Best human-readable location, e.g. "Tampa, FL". Falls back to the free-text
+  # location/address columns, then to nothing (callers show coords instead).
+  def location_label
+    city_state = [city, state].select(&:present?).join(', ')
+    city_state.presence || location.presence || address.presence
+  end
+
   private
 
   def exact_location_for?(viewer)
     owned_by?(viewer) || (viewer.present? && spot_shares.exists?(user_id: viewer.id))
+  end
+
+  # Geocode only when we have coordinates but no city yet, and the coordinates
+  # are new/changed — avoids hammering Nominatim on unrelated saves.
+  def should_geocode?
+    lat.present? && long.present? && city.blank? &&
+      (saved_change_to_lat? || saved_change_to_long? || previously_new_record?)
+  end
+
+  def enqueue_geocode
+    GeocodeSpotJob.perform_async(id)
   end
 end

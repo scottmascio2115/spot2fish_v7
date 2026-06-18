@@ -33,7 +33,7 @@ RSpec.describe 'Comments', type: :system, js: true do
 
     it 'toggles a like on a comment, updating the count' do
       post = create(:post, user: me)
-      comment = create(:comment, post: post, user: angler, body: 'Tight lines!')
+      comment = create(:comment, commentable: post, user: angler, body: 'Tight lines!')
       visit feed_path
 
       within "#like_comment_#{comment.id}" do
@@ -50,9 +50,9 @@ RSpec.describe 'Comments', type: :system, js: true do
 
     it 'shows two comments and reveals the rest via load more' do
       post = create(:post, user: me)
-      create(:comment, post: post, body: 'First comment')
-      create(:comment, post: post, body: 'Second comment')
-      create(:comment, post: post, body: 'Third comment')
+      create(:comment, commentable: post, body: 'First comment')
+      create(:comment, commentable: post, body: 'Second comment')
+      create(:comment, commentable: post, body: 'Third comment')
       visit feed_path
 
       within "#post_#{post.id}" do
@@ -68,8 +68,8 @@ RSpec.describe 'Comments', type: :system, js: true do
 
     it 'orders comments by like count, most liked first, after reload' do
       post = create(:post, user: me)
-      create(:comment, post: post, body: 'Quiet comment')
-      popular = create(:comment, post: post, body: 'Popular comment')
+      create(:comment, commentable: post, body: 'Quiet comment')
+      popular = create(:comment, commentable: post, body: 'Popular comment')
       create(:like, likeable: popular, user: angler)
       visit feed_path
 
@@ -82,7 +82,7 @@ RSpec.describe 'Comments', type: :system, js: true do
     it 'lets the comment author delete their own comment' do
       post = create(:post, user: angler)
       me.follow(angler)
-      comment = create(:comment, post: post, user: me, body: 'My own comment')
+      comment = create(:comment, commentable: post, user: me, body: 'My own comment')
       visit feed_path
 
       within "##{ActionView::RecordIdentifier.dom_id(comment)}" do
@@ -94,7 +94,7 @@ RSpec.describe 'Comments', type: :system, js: true do
 
     it 'lets the post owner moderate a comment left by someone else' do
       post = create(:post, user: me)
-      comment = create(:comment, post: post, user: angler, body: 'Someone elses comment')
+      comment = create(:comment, commentable: post, user: angler, body: 'Someone elses comment')
       visit feed_path
 
       expect(page).to have_content('1 comment')

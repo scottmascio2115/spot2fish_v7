@@ -1,0 +1,57 @@
+import { Controller } from "@hotwired/stimulus"
+import L from "leaflet"
+
+// Renders a small, non-interactive Leaflet map pinning a single spot, using
+// free OpenStreetMap tiles (no API key). The coordinates passed in are already
+// privacy-adjusted server-side (rounded for non-owners), so this controller
+// just plots whatever lat/lng it's given. A circleMarker is used instead of the
+// default image marker so esbuild doesn't need Leaflet's icon image assets.
+export default class extends Controller {
+  static values = {
+    lat: Number,
+    lng: Number,
+    zoom: { type: Number, default: 12 }
+  }
+
+  connect() {
+    // Stimulus defaults a missing Number value to 0, so check presence too.
+    if (!this.hasLatValue || !this.hasLngValue) return
+    if (!Number.isFinite(this.latValue) || !Number.isFinite(this.lngValue)) return
+
+    this.map = L.map(this.element, {
+      center: [this.latValue, this.lngValue],
+      zoom: this.zoomValue,
+      zoomControl: false,
+      scrollWheelZoom: false,
+      dragging: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+      attributionControl: true
+    })
+
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(this.map)
+
+    L.circleMarker([this.latValue, this.lngValue], {
+      radius: 8,
+      color: "#ffffff",
+      weight: 2,
+      fillColor: "#1565c0",
+      fillOpacity: 1
+    }).addTo(this.map)
+
+    // The card may be hidden/animating when the map mounts; recalculate size
+    // once it's laid out so tiles don't render grey.
+    requestAnimationFrame(() => this.map.invalidateSize())
+  }
+
+  disconnect() {
+    if (this.map) {
+      this.map.remove()
+      this.map = null
+    }
+  }
+}

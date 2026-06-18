@@ -36,7 +36,7 @@ RSpec.describe 'Comments', type: :request do
     before { sign_in user }
 
     it 'returns the requested page of comments as a turbo stream' do
-      create_list(:comment, 3, post: post_record)
+      create_list(:comment, 3, commentable: post_record)
       get post_comments_path(post_record, page: 2),
           headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
       expect(response).to have_http_status(:ok)
@@ -49,7 +49,7 @@ RSpec.describe 'Comments', type: :request do
     before { sign_in user }
 
     it "lets the comment's author delete it" do
-      comment = create(:comment, post: post_record, user: user)
+      comment = create(:comment, commentable: post_record, user: user)
       expect do
         delete post_comment_path(post_record, comment)
       end.to change(Comment, :count).by(-1)
@@ -57,16 +57,46 @@ RSpec.describe 'Comments', type: :request do
 
     it 'lets the post owner moderate a comment by someone else' do
       owned_post = create(:post, user: user)
-      comment = create(:comment, post: owned_post)
+      comment = create(:comment, commentable: owned_post)
       expect do
         delete post_comment_path(owned_post, comment)
       end.to change(Comment, :count).by(-1)
     end
 
     it 'forbids an unrelated user from deleting a comment' do
-      comment = create(:comment, post: post_record)
+      comment = create(:comment, commentable: post_record)
       expect do
         delete post_comment_path(post_record, comment)
+      end.not_to change(Comment, :count)
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  describe 'comments on a spot' do
+    let(:owner) { create(:user) }
+    let(:spot) { create(:spot, :public, users: [owner]) }
+
+    it 'creates a comment on the spot for the current user' do
+      sign_in user
+      expect do
+        post spot_comments_path(spot), params: { comment: { body: 'Nice honey hole!' } }
+      end.to change(spot.comments, :count).by(1)
+      expect(spot.comments.last.user).to eq(user)
+    end
+
+    it 'lets the spot owner moderate a comment by someone else' do
+      sign_in owner
+      comment = create(:comment, commentable: spot, user: user)
+      expect do
+        delete spot_comment_path(spot, comment)
+      end.to change(Comment, :count).by(-1)
+    end
+
+    it 'forbids an unrelated user from deleting a spot comment' do
+      sign_in user
+      comment = create(:comment, commentable: spot, user: owner)
+      expect do
+        delete spot_comment_path(spot, comment)
       end.not_to change(Comment, :count)
       expect(response).to have_http_status(:forbidden)
     end

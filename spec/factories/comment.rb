@@ -3,7 +3,11 @@
 FactoryBot.define do
   factory :comment do
     association :user
-    association :post
+    association :commentable, factory: :post
     body { Faker::Lorem.sentence }
+
+    trait :on_spot do
+      association :commentable, factory: :spot
+    end
   end
 end

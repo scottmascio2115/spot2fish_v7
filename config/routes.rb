@@ -7,7 +7,9 @@ Rails.application.routes.draw do
     post 'dev/login', to: 'dev_sessions#create', as: :dev_login
   end
 
-  resources :spots
+  resources :spots do
+    resources :comments, only: %i[index create destroy]
+  end
 
   resources :catches
 

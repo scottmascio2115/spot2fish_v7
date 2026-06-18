@@ -6,7 +6,10 @@
         <div class="col-md-4">
           <h5 class="m3-spot-card__title"><%= link_to capitalize_name(spot.name), spot_path(spot), data: { turbo_frame: "_top" } %></h5>
           <% dlat = spot.display_lat(current_user); dlong = spot.display_long(current_user) %>
-          <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= dlat.to_f.round(5) %>, <%= dlong.to_f.round(5) %></p>
+          <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= spot_location_label(spot) %></p>
+          <% if spot.location_label.present? %>
+            <p class="m3-spot-card__meta m3-spot-card__coords"><%= dlat.to_f.round(5) %>, <%= dlong.to_f.round(5) %></p>
+          <% end %>
           <p class="m3-spot-card__meta"><%= visibility_badge(spot) %><%= " · #{spot_distance_label(spot)}" if spot_distance_label(spot) %></p>
           <% owner = spot.users.first %>
           <% unless spot.owned_by?(current_user) %>
@@ -30,6 +33,12 @@
           </div>
         </div>
         <div class="col-md-8">
+          <% if dlat.present? && dlong.present? %>
+            <div class="m3-spot-map"
+                 data-controller="map"
+                 data-map-lat-value="<%= dlat %>"
+                 data-map-lng-value="<%= dlong %>"></div>
+          <% end %>
           <p class="card-text"><%= spot.strategy&.html_safe %></p>
           <% if spot.text.present? %>
             <p class="card-text"><%= spot.text %></p>
@@ -39,6 +48,10 @@
             <% end %>
           <% end %>
         </div>
+      </div>
+
+      <div id="<%= dom_id(spot, :comments) %>">
+        <%= render 'comments/section', commentable: spot %>
       </div>
     </div>
   </div>

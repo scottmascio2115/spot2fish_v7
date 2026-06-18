@@ -1,4 +1,4 @@
-<div id="<%= dom_id(post, :comments_count) %>" class="m3-comments__count">
+<div id="<%= dom_id(commentable, :comments_count) %>" class="m3-comments__count">
   <%= m3_icon('mode_comment') %>
-  <%= pluralize(post.comments.not_under_review.count, 'comment') %>
+  <%= pluralize(commentable.comments.not_under_review.count, 'comment') %>
 </div>

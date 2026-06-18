@@ -13,8 +13,8 @@
       <% unless comment.user == current_user %>
         <%= render 'shared/report_button', reportable: comment %>
       <% end %>
-      <% if comment.user == current_user || comment.post.user == current_user %>
-        <%= button_to post_comment_path(comment.post, comment), method: :delete,
+      <% if can_delete_comment?(comment) %>
+        <%= button_to polymorphic_path([comment.commentable, comment]), method: :delete,
                       class: 'm3-btn m3-btn--text m3-comment__delete',
                       aria: { label: 'Delete comment' },
                       form: { data: { turbo_confirm: 'Delete this comment?' } } do %>

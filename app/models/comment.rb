@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# A user-authored comment on a Post. Comments are likeable (polymorphic Like)
-# and surface in popularity order under their post. Like posts/spots/catches,
-# a comment is hidden from the feed the moment it's reported, until an admin
-# reviews it (see Reportable).
+# A user-authored comment on a commentable (Post or Spot). Comments are likeable
+# (polymorphic Like) and surface in popularity order under their parent. Like
+# posts/spots/catches, a comment is hidden from the feed the moment it's
+# reported, until an admin reviews it (see Reportable).
 class Comment < ApplicationRecord
   include Reportable
 
-  belongs_to :post
+  belongs_to :commentable, polymorphic: true
   belongs_to :user
   has_many :likes, as: :likeable, dependent: :destroy
 

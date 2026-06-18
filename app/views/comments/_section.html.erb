@@ -1,12 +1,12 @@
-<% comments = post.comments.not_under_review.most_liked.page(1).per(CommentsController::PER_PAGE) %>
+<% comments = commentable.comments.not_under_review.most_liked.page(1).per(CommentsController::PER_PAGE) %>
 <div class="m3-comments">
-  <%= render 'comments/count', post: post %>
+  <%= render 'comments/count', commentable: commentable %>
 
-  <div id="<%= dom_id(post, :comments_list) %>" class="m3-comments__list">
+  <div id="<%= dom_id(commentable, :comments_list) %>" class="m3-comments__list">
     <%= render partial: 'comments/comment', collection: comments, as: :comment %>
   </div>
 
-  <%= render 'comments/load_more', post: post, comments: comments %>
+  <%= render 'comments/load_more', commentable: commentable, comments: comments %>
 
-  <%= render 'comments/form', post: post %>
+  <%= render 'comments/form', commentable: commentable %>
 </div>

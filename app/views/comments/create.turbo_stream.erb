@@ -1,15 +1,15 @@
 <% if @comment.persisted? %>
-  <%= turbo_stream.prepend dom_id(@post, :comments_list) do %>
+  <%= turbo_stream.prepend dom_id(@commentable, :comments_list) do %>
     <%= render 'comments/comment', comment: @comment %>
   <% end %>
-  <%= turbo_stream.replace dom_id(@post, :comments_count) do %>
-    <%= render 'comments/count', post: @post %>
+  <%= turbo_stream.replace dom_id(@commentable, :comments_count) do %>
+    <%= render 'comments/count', commentable: @commentable %>
   <% end %>
-  <%= turbo_stream.replace dom_id(@post, :comment_form) do %>
-    <%= render 'comments/form', post: @post %>
+  <%= turbo_stream.replace dom_id(@commentable, :comment_form) do %>
+    <%= render 'comments/form', commentable: @commentable %>
   <% end %>
 <% else %>
-  <%= turbo_stream.replace dom_id(@post, :comment_form) do %>
-    <%= render 'comments/form', post: @post, comment: @comment %>
+  <%= turbo_stream.replace dom_id(@commentable, :comment_form) do %>
+    <%= render 'comments/form', commentable: @commentable, comment: @comment %>
   <% end %>
 <% end %>

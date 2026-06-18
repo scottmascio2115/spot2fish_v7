@@ -37,6 +37,22 @@ RSpec.describe SpotsHelper, type: :helper do
     end
   end
 
+  describe '#spot_location_label' do
+    let(:viewer) { build(:user) }
+
+    it 'prefers the human-readable city and state' do
+      spot = build(:spot, city: 'Tampa', state: 'FL')
+      expect(helper.spot_location_label(spot, viewer)).to eq('Tampa, FL')
+    end
+
+    it 'falls back to rounded display coordinates when no place name is known' do
+      spot = build(:spot, city: nil, state: nil, location: nil, address: nil,
+                          lat: 27.6206, long: -82.6557)
+      # viewer is not the owner, so coordinates are rounded for privacy.
+      expect(helper.spot_location_label(spot, viewer)).to eq('27.62, -82.66')
+    end
+  end
+
   describe '#spot_distance_label' do
     it 'returns nil when the spot has no distance attribute' do
       expect(helper.spot_distance_label(build(:spot))).to be_nil

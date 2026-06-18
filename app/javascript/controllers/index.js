@@ -4,35 +4,35 @@
 
 import { application } from "./application"
 
-import RemovalsController from "./removals_controller.js"
-application.register("removals", RemovalsController)
+import AuthToggleController from "./auth_toggle_controller"
+application.register("auth-toggle", AuthToggleController)
 
-import FlatpickrController from "./flatpickr_controller.js"
-application.register("flatpickr", FlatpickrController)
-
-import SpotSearchController from "./spot_search_controller.js"
-application.register("spot-search", SpotSearchController)
-
-import NestedForm from 'stimulus-rails-nested-form'
-application.register('nested-form', NestedForm)
-
-import ThemeController from "./theme_controller.js"
-application.register("theme", ThemeController)
-
-import SuggestionController from "./suggestion_controller.js"
-application.register("suggestion", SuggestionController)
-
-import VisibilityController from "./visibility_controller.js"
-application.register("visibility", VisibilityController)
-
-import FilePreviewController from "./file_preview_controller.js"
+import FilePreviewController from "./file_preview_controller"
 application.register("file-preview", FilePreviewController)
 
-import GeolocationController from "./geolocation_controller.js"
+import FlatpickrController from "./flatpickr_controller"
+application.register("flatpickr", FlatpickrController)
+
+import GeolocationController from "./geolocation_controller"
 application.register("geolocation", GeolocationController)
 
-import NavDrawerController from "./nav_drawer_controller.js"
+import MapController from "./map_controller"
+application.register("map", MapController)
+
+import NavDrawerController from "./nav_drawer_controller"
 application.register("nav-drawer", NavDrawerController)
 
-import AuthToggleController from "./auth_toggle_controller.js"
-application.register("auth-toggle", AuthToggleController)
+import RemovalsController from "./removals_controller"
+application.register("removals", RemovalsController)
+
+import SpotSearchController from "./spot_search_controller"
+application.register("spot-search", SpotSearchController)
+
+import SuggestionController from "./suggestion_controller"
+application.register("suggestion", SuggestionController)
+
+import ThemeController from "./theme_controller"
+application.register("theme", ThemeController)
+
+import VisibilityController from "./visibility_controller"
+application.register("visibility", VisibilityController)

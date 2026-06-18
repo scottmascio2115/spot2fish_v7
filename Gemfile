@@ -40,6 +40,9 @@ gem 'rack-attack'
 
 gem 'activerecord-postgres-earthdistance'
 
+# Reverse-geocode spot coordinates into city/state for human-readable labels
+gem 'geocoder'
+
 gem 'moonphases', '~> 1.0', '>= 1.0.3'
 
 gem 'sucker_punch', '~> 3.0'

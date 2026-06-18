@@ -47,6 +47,34 @@ RSpec.describe Spot, type: :model do
     end
   end
 
+  describe '#location_label' do
+    it 'prefers city + state' do
+      spot = build(:spot, city: 'Tampa', state: 'FL', location: 'somewhere')
+      expect(spot.location_label).to eq('Tampa, FL')
+    end
+
+    it 'falls back to the free-text location, then address' do
+      expect(build(:spot, city: nil, state: nil, location: 'Boca Grande Pass').location_label)
+        .to eq('Boca Grande Pass')
+      expect(build(:spot, city: nil, state: nil, location: nil, address: '1 Pier Rd').location_label)
+        .to eq('1 Pier Rd')
+    end
+  end
+
+  describe 'reverse geocoding' do
+    it 'enqueues GeocodeSpotJob when created without a city' do
+      allow(GeocodeSpotJob).to receive(:perform_async)
+      spot = create(:spot, city: nil, lat: 27.95, long: -82.46)
+      expect(GeocodeSpotJob).to have_received(:perform_async).with(spot.id)
+    end
+
+    it 'does not enqueue when a city is already present' do
+      allow(GeocodeSpotJob).to receive(:perform_async)
+      create(:spot, city: 'Tampa', lat: 27.95, long: -82.46)
+      expect(GeocodeSpotJob).not_to have_received(:perform_async)
+    end
+  end
+
   describe '.search_by_name' do
     let!(:bass_spot) { create(:spot, name: 'Bass Cove') }
     let!(:trout_spot) { create(:spot, name: 'Trout Run') }

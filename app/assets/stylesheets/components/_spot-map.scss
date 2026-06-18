@@ -1,0 +1,15 @@
+// Mini-map embedded on a spot card. Fixed height, rounded to match the card's
+// other media. Pointer events stay off so the static map never hijacks scroll.
+.m3-spot-map {
+  height: 160px;
+  width: 100%;
+  margin-bottom: 0.75rem;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--md-sys-color-surface-variant);
+  z-index: 0; // keep Leaflet panes beneath card chrome/menus
+}
+
+.m3-spot-map .leaflet-control-attribution {
+  font-size: 0.625rem;
+}

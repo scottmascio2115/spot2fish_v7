@@ -34,3 +34,6 @@
 
 @use 'flatpickr/dist/flatpickr';
 @use 'vendor/flatpickr-theme';
+
+@use 'leaflet/dist/leaflet';
+@use 'components/spot-map';

@@ -23,6 +23,14 @@ module SpotsHelper
     end
   end
 
+  # Human-readable place for a spot, e.g. "Tampa, FL". Region-level only, so it's
+  # safe for public spots whose exact coords we round. Falls back to the rounded
+  # coordinate string the card already shows when no place name is known.
+  def spot_location_label(spot, viewer = current_user)
+    spot.location_label.presence ||
+      "#{spot.display_lat(viewer)}, #{spot.display_long(viewer)}"
+  end
+
   # Distance label for Discover cards. `selecting_distance_from` adds a
   # `distance` attribute (meters) to each spot when a reference point is given.
   def spot_distance_label(spot)

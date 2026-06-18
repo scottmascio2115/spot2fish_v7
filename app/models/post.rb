@@ -9,7 +9,7 @@ class Post < ApplicationRecord
   belongs_to :user
   has_one_attached :photo
   has_many :likes, as: :likeable, dependent: :destroy
-  has_many :comments, dependent: :destroy
+  has_many :comments, as: :commentable, dependent: :destroy
 
   validate :body_photo_or_link_present
   validate :link_url_is_http, if: -> { link_url.present? }

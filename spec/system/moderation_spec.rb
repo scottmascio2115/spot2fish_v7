@@ -34,7 +34,7 @@ RSpec.describe 'Moderation', type: :system, js: true do
 
       it 'hides a comment from the feed once reported' do
         post = create(:post, user: me)
-        comment = create(:comment, post: post, user: angler, body: 'Buy followers cheap!!')
+        comment = create(:comment, commentable: post, user: angler, body: 'Buy followers cheap!!')
 
         visit feed_path
         expect(page).to have_content('Buy followers cheap!!')
