@@ -125,3 +125,7 @@ gem 'bootsnap', require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 # gem "image_processing", "~> 1.2"
+
+# Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
+# filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)
+gem 'azure-storage-blob', '~> 2.0', require: false
