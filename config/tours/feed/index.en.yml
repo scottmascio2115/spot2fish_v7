@@ -35,12 +35,18 @@ skipper_intro:
         element: "[data-tour='spots']"
         placement: "bottom"
     6:
+      title: "Log your catch"
+      text: "Keep a private logbook of every fish you land — species, weight, bait, and conditions. Mark one public to share it with your crew."
+      attachTo:
+        element: "[data-tour='catches']"
+        placement: "bottom"
+    7:
       title: "Plan trips"
       text: "Group spots into trips and bring your crew along for the ride."
       attachTo:
         element: "[data-tour='trips']"
         placement: "bottom"
-    7:
+    8:
       title: "Your profile"
       text: "Find your spots, trips, and posts here whenever you need them. Tight lines!"
       attachTo:

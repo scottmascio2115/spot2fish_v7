@@ -67,7 +67,7 @@ RSpec.describe 'Onboarding tour', :onboarding, type: :system, js: true do
           ['Welcome aboard!', 'Share with your crew', 'Your feed', 'Your profile']
         else
           ['Welcome aboard!', 'Share with your crew', 'Your feed',
-           'Ask Skipper', 'Save your spots', 'Plan trips', 'Your profile']
+           'Ask Skipper', 'Save your spots', 'Log your catch', 'Plan trips', 'Your profile']
         end
       expect(titles).to eq(expected)
 
