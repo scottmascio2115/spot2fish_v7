@@ -27,7 +27,7 @@ RSpec.describe 'Landing page', type: :system, js: true do
       expect(page).to have_content('Discover spots')
     end
 
-    it 'lets a visitor sign up inline and lands on the feed' do
+    it 'lets a visitor sign up inline and prompts them to confirm their email' do
       visit root_path
 
       fill_in_md 'signup_user_email', with: 'inline-signup@example.com'
@@ -37,8 +37,14 @@ RSpec.describe 'Landing page', type: :system, js: true do
       check_md 'user[agreed_to_terms]', '1'
       click_md_button 'Sign up'
 
-      expect(page).to have_current_path(feed_path)
-      expect(User.find_by(email: 'inline-signup@example.com')).to be_present
+      # Confirmation is required (allow_unconfirmed_access_for = 0): the new,
+      # unconfirmed account is created but not signed in, so we stay on the
+      # landing page with a "check your email" prompt rather than the feed.
+      expect(page).to have_current_path(root_path)
+      expect(page).to have_content('confirmation link')
+      new_user = User.find_by(email: 'inline-signup@example.com')
+      expect(new_user).to be_present
+      expect(new_user).not_to be_confirmed
     end
 
     it 'shows sign-up validation errors inline on the landing page' do
