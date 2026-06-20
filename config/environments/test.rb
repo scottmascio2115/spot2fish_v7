@@ -6,6 +6,13 @@
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 
+  # Cloudflare Turnstile verifies live against Cloudflare's API, and its keys now
+  # live in committed credentials. Force it OFF in tests (blank ENV wins over the
+  # credentials lookup) so specs neither hit the network nor render the widget.
+  # Specs that exercise the bot-gate stub TurnstileVerifier directly.
+  ENV['TURNSTILE_SITE_KEY'] = ''
+  ENV['TURNSTILE_SECRET_KEY'] = ''
+
   # While tests run files are not watched, reloading is not necessary.
   config.enable_reloading = false
 

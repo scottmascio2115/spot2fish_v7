@@ -52,6 +52,42 @@ RSpec.describe 'Authentication', type: :system, js: true do
       end
     end
 
+    describe 'confirming your email' do
+      it 'blocks login until the emailed confirmation link is followed' do
+        ActionMailer::Base.deliveries.clear
+
+        visit new_user_registration_path
+        fill_in_md 'user_email', with: 'rookie@example.com'
+        fill_in_md 'user_password', with: 'password'
+        fill_in_md 'user_password_confirmation', with: 'password'
+        fill_in_md 'user_birthdate', with: 20.years.ago.to_date.to_s
+        check_md 'user[agreed_to_terms]', '1'
+        click_md_button 'Sign up'
+        expect(page).to have_current_path(root_path)
+
+        # The unconfirmed account can't sign in yet.
+        sign_in_via_form('rookie@example.com')
+        expect(page).to have_content('confirm your email address before continuing')
+
+        # Follow the confirmation link from the email (path only — Capybara runs
+        # on its own port, so strip the host from the absolute URL in the body).
+        link = ActionMailer::Base.deliveries.last.body.encoded[%r{/users/confirmation\?confirmation_token=[^"\s]+}]
+        visit link
+        expect(page).to have_content('successfully confirmed')
+
+        # Now the angler can get in.
+        sign_in_via_form('rookie@example.com')
+        expect(page).to have_current_path(feed_path)
+      end
+
+      def sign_in_via_form(email, password: 'password')
+        visit new_user_session_path
+        fill_in_md 'user_email', with: email
+        fill_in_md 'user_password', with: password
+        click_md_button 'Log in'
+      end
+    end
+
     describe 'signing in' do
       let!(:user) { create(:user, email: 'angler@example.com', password: 'password') }
 

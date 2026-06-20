@@ -3,13 +3,38 @@
 require 'rails_helper'
 
 RSpec.describe User, type: :model do
-  # describe 'callbacks' do
-  #   it 'triggers UserWelcomeJob with correct params after create' do
-  #     user = build(:user)
-  #     expect(UserWelcomeJob).to receive(:perform_async).with(anything)
-  #     user.save
-  #   end
-  # end
+  describe 'email confirmation (:confirmable)' do
+    it 'leaves a new account unconfirmed and blocked from authenticating' do
+      user = create(:user, :unconfirmed)
+
+      expect(user).not_to be_confirmed
+      expect(user.active_for_authentication?).to be(false)
+    end
+
+    it 'unblocks authentication once the email is confirmed' do
+      user = create(:user, :unconfirmed)
+
+      user.confirm
+
+      expect(user).to be_confirmed
+      expect(user.active_for_authentication?).to be(true)
+    end
+  end
+
+  describe 'welcome email' do
+    it 'is sent only after the angler confirms their email' do
+      user = create(:user, :unconfirmed)
+
+      expect(user).to receive(:send_welcome_email)
+      user.confirm
+    end
+
+    it 'is not sent on account creation alone' do
+      expect_any_instance_of(described_class).not_to receive(:send_welcome_email)
+
+      create(:user, :unconfirmed)
+    end
+  end
 
   describe 'validations' do
     context 'when email is not unique' do

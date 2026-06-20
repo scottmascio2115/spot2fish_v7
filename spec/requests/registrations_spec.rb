@@ -72,6 +72,19 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(new_user).not_to be_confirmed
   end
 
+  it 'emails confirmation instructions with a tokenized link on signup' do
+    ActionMailer::Base.deliveries.clear
+
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    mail = ActionMailer::Base.deliveries.last
+    expect(mail).to be_present
+    expect(mail.subject).to eq('Confirmation instructions')
+    expect(mail.from).to eq(['scott@spot2fish.com'])
+    expect(mail.to).to eq(['angler@example.com'])
+    expect(mail.body.encoded).to match(%r{/users/confirmation\?confirmation_token=\w})
+  end
+
   it 'auto-follows the official accounts so a new angler has a populated feed' do
     official_a = create(:user, :official)
     official_b = create(:user, :official)

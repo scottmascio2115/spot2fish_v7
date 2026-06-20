@@ -14,8 +14,13 @@ FactoryBot.define do
       admin { true }
     end
 
+    # An unconfirmed account. Skips Devise's create-time confirmation email so
+    # unit/model specs don't render the mailer (whose scoped URL helpers only
+    # bind through the real router); the confirmation email itself is covered by
+    # the signup request spec, which does go through the router.
     trait :unconfirmed do
       confirmed_at { nil }
+      after(:build, &:skip_confirmation_notification!)
     end
 
     trait :official do
