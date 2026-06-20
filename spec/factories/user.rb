@@ -27,6 +27,10 @@ FactoryBot.define do
       official { true }
     end
 
+    trait :smoke_test do
+      smoke_test { true }
+    end
+
     trait :founder do
       founder { true }
       official { true }

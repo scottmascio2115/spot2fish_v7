@@ -17,10 +17,42 @@ module Users
     private
 
     def verify_turnstile!
+      return if smoke_login_bypass?
       return if TurnstileVerifier.verify(params['cf-turnstile-response'], remoteip: request.remote_ip)
 
       redirect_to root_path(auth: 'login'),
                   alert: 'Please complete the verification challenge and try again.'
+    end
+
+    # Lets the dedicated smoke-test account log in without solving Turnstile.
+    # Requires BOTH a constant-time match on the shared secret header AND that
+    # the login is for the configured smoke email, so a leaked token only ever
+    # grants the throwaway account — nothing else. Inert unless both env vars
+    # are set (they are not in normal prod/dev/test).
+    def smoke_login_bypass?
+      return false unless smoke_secret && smoke_email
+      return false unless valid_smoke_token? && smoke_email_login?
+
+      Rails.logger.warn("[smoke] Turnstile bypass used for #{smoke_email} from #{request.remote_ip}")
+      true
+    end
+
+    # ENV first, then committed credentials — mirrors TurnstileVerifier.
+    def smoke_secret
+      ENV['SMOKE_TEST_TOKEN'].presence || Rails.application.credentials.SMOKE_TEST_TOKEN.presence
+    end
+
+    def smoke_email
+      ENV['SMOKE_TEST_EMAIL'].presence || Rails.application.credentials.SMOKE_TEST_EMAIL.presence
+    end
+
+    def valid_smoke_token?
+      provided = request.headers['X-Smoke-Test-Token'].to_s
+      ActiveSupport::SecurityUtils.secure_compare(provided, smoke_secret)
+    end
+
+    def smoke_email_login?
+      params.dig(:user, :email).to_s.strip.casecmp?(smoke_email.strip)
     end
   end
 end

@@ -8,7 +8,7 @@ class ProfilesController < ApplicationController
   # Anglers directory: rank every other angler as a "who's who" browse
   # (popularity- and profile-richness-led), so ghost accounts sink to the bottom.
   def index
-    candidates = User.where.not(id: current_user.id).with_attached_avatar.to_a
+    candidates = User.real.where.not(id: current_user.id).with_attached_avatar.to_a
     ranked = AnglerRanker.rank(candidates, viewer: current_user, seed: ranking_seed, profile: :directory)
     @users = Kaminari.paginate_array(ranked).page(params[:page]).per(30)
     @angler_stats = directory_stats(@users)

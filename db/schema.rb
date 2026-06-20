@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_20_000002) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_20_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -350,11 +350,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_20_000002) do
     t.datetime "confirmation_sent_at"
     t.string "unconfirmed_email"
     t.boolean "founder", default: false, null: false
+    t.boolean "smoke_test", default: false, null: false
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["founder"], name: "index_users_on_founder"
     t.index ["official"], name: "index_users_on_official"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+    t.index ["smoke_test"], name: "index_users_on_smoke_test"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"

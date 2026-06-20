@@ -32,11 +32,12 @@ class DiscoverController < ApplicationController
   end
 
   def public_spots
-    Spot.public_spots.not_under_review.includes(:users).ordered
+    Spot.public_spots.not_smoke_owned.not_under_review.includes(:users).ordered
   end
 
   def nearby_spots
     Spot.public_spots
+        .not_smoke_owned
         .not_under_review
         .where.not(id: current_user.spots.select(:id))
         .near(@reference[:lat], @reference[:lng], RADIUS_METERS)
@@ -56,7 +57,7 @@ class DiscoverController < ApplicationController
   # Anglers the viewer doesn't follow yet, ranked by the discovery profile.
   def fresh_anglers
     exclude = current_user.following.ids << current_user.id
-    pool = User.where.not(id: exclude).with_attached_avatar.to_a
+    pool = User.real.where.not(id: exclude).with_attached_avatar.to_a
     AnglerRanker.rank(pool, viewer: current_user, seed: ranking_seed ^ DISCOVERY_SALT,
                             profile: :discovery)
   end

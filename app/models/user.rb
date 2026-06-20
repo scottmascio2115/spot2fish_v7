@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class User < ApplicationRecord
+  include SmokeAccount
+
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
   has_many :trip_users

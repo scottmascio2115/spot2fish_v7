@@ -42,6 +42,10 @@ class Spot < ApplicationRecord
   scope :ordered, -> { order(id: :desc) } # newest first (default)
   scope :oldest_first, -> { order(id: :asc) }
   scope :public_spots, -> { where(visibility: :public_spot) }
+  # Hides spots owned by automated smoke-test accounts from public surfaces.
+  scope :not_smoke_owned, lambda {
+    where.not(id: joins(:user_spots).where(user_spots: { user_id: User.smoke_accounts }).select('spots.id'))
+  }
   scope :search_by_name, lambda { |query|
     query.present? ? where('name ILIKE ?', "%#{sanitize_sql_like(query)}%") : all
   }
