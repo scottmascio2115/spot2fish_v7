@@ -21,5 +21,9 @@ RSpec.describe WelcomeEmailer, type: :mailer do
       expect(mail.body.encoded).to match('Ask Skipper Your First Question')
       expect(mail.body.encoded).to match('Save Your First Spot from Google Maps')
     end
+
+    it 'includes an unsubscribe link' do
+      expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
+    end
   end
 end

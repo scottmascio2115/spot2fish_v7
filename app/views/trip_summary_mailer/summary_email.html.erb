@@ -121,9 +121,7 @@
     <p>If this is your first time to Spot2fish use the <strong>reset password link </strong>on the sign in page to request a password</strong></p>
     <br>
     <a href="<%= trip_url(@trip) %>" class="btn">View Trip Details</a>
-    <div>
-      <small><a href="https://www.spot2fish.com/email_enroll">Unsubscribe</a></small>
-    </div>
+    <%= render 'layouts/email_footer' %>
   </div>
 </body>
 </html>

@@ -20,6 +20,10 @@ RSpec.describe EngagementMailer, type: :mailer do
       expect(body).to match('Marlin Mike')
       expect(body).to include("https://www.spot2fish.com/profiles/#{follower.id}")
     end
+
+    it 'includes an unsubscribe link' do
+      expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
+    end
   end
 
   describe 'new_comment' do
@@ -40,6 +44,10 @@ RSpec.describe EngagementMailer, type: :mailer do
       expect(body).to match('Reel Deal')
       expect(body).to match('What a slab!')
       expect(body).to include("https://www.spot2fish.com/posts/#{post.id}")
+    end
+
+    it 'includes an unsubscribe link' do
+      expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
     end
   end
 end

@@ -23,5 +23,17 @@ RSpec.describe FeatureAnnouncementMailer, type: :mailer do
       expect(body).to include('https://www.spot2fish.com/catches')
       expect(body).to include('https://www.spot2fish.com/discover')
     end
+
+    it 'includes an unsubscribe link' do
+      expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
+    end
+
+    it 'embeds the Spot2Fish logo inline and references it' do
+      logo = mail.attachments.find { |a| a.filename == 'logo_black.png' }
+      expect(logo).to be_present
+      expect(logo.inline?).to be true
+      expect(logo.content_type).to start_with('image/')
+      expect(mail.body.encoded).to include('cid:')
+    end
   end
 end

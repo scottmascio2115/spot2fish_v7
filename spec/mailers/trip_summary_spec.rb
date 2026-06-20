@@ -39,6 +39,10 @@ RSpec.describe TripSummaryMailer, type: :mailer do
       expect(mail.body.encoded).to match('View on Google Maps')
     end
 
+    it 'includes an unsubscribe link' do
+      expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
+    end
+
     context 'when there are no spots' do
       before do
         trip.spots.destroy_all

@@ -7,6 +7,9 @@
 class FeatureAnnouncementMailer < ApplicationMailer
   def announce(user_id)
     @user = User.find(user_id)
+    # Embed the logo inline (CID) so it renders without a configured asset_host.
+    attachments.inline['logo_black.png'] =
+      Rails.root.join('app/assets/images/logo_black.png').read
     mail(to: @user.email, subject: "🎣 What's new on Spot2Fish — meet your crew")
   end
 end

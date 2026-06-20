@@ -25,12 +25,39 @@
       text-align: center;
       margin-bottom: 24px;
     }
+    .header img {
+      width: 96px;
+      height: 96px;
+      margin-bottom: 16px;
+    }
     .header h1 {
       font-size: 24px;
       margin-bottom: 10px;
     }
     .header p {
       font-size: 16px;
+    }
+    .hero {
+      text-align: center;
+      margin: 0 0 32px;
+    }
+    .hero a {
+      display: inline-block;
+      padding: 16px 40px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #FFFFFF;
+      background-color: #00838F; /* Skipper accent */
+      text-decoration: none;
+      border-radius: 6px;
+    }
+    .nudge {
+      text-align: center;
+      margin: 8px 0 24px;
+    }
+    .nudge p {
+      font-size: 16px;
+      margin-bottom: 14px;
     }
     .feature {
       margin-bottom: 28px;
@@ -61,18 +88,18 @@
     .cta a:hover {
       background-color: #006064;
     }
-    .footer {
-      text-align: center;
-      margin-top: 24px;
-      color: #757575;
-    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
+      <%= image_tag attachments['logo_black.png'].url, alt: 'Spot2Fish', width: 96, height: 96, style: 'width:96px;height:96px;' %>
       <h1>🎣 Your Fishing Crew is growing</h1>
       <p>Hey <%= @user.name %> — Spot2Fish has come a long way since you joined. Here's what's new on the water.</p>
+    </div>
+
+    <div class="hero">
+      <a href="https://www.spot2fish.com/">Open your feed →</a>
     </div>
 
     <div class="feature">
@@ -107,10 +134,14 @@
       </div>
     </div>
 
-    <div class="footer">
-      <p>Tight lines,<br>The Spot2Fish crew</p>
-      <small><a href="https://www.spot2fish.com/email_enroll">Unsubscribe</a></small>
+    <div class="nudge">
+      <p>Your crew is waiting — follow a few anglers and your feed comes alive with their spots and catches.</p>
+      <div class="cta">
+        <a href="https://www.spot2fish.com/discover">Find your crew</a>
+      </div>
     </div>
+
+    <%= render 'layouts/email_footer' %>
   </div>
 </body>
 </html>

@@ -58,11 +58,6 @@
     .cta a:hover {
       background-color: #006064;
     }
-    .footer {
-      text-align: center;
-      margin-top: 24px;
-      color: #757575;
-    }
   </style>
 </head>
 <body>
@@ -78,10 +73,7 @@
     <div class="cta">
       <a href="https://www.spot2fish.com/posts/<%= @post.id %>">View the conversation</a>
     </div>
-    <div class="footer">
-      <p>Tight lines,<br>The Spot2Fish crew</p>
-      <small><a href="https://www.spot2fish.com/email_enroll">Unsubscribe</a></small>
-    </div>
+    <%= render 'layouts/email_footer' %>
   </div>
 </body>
 </html>
