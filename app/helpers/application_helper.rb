@@ -16,12 +16,24 @@ module ApplicationHelper
   end
 
   # Badge marking a curated, system-run account as an official Spot2Fish Guide.
-  # Renders nothing for ordinary anglers.
+  # Renders nothing for ordinary anglers, nor for the founder (who wears the
+  # founder badge instead, so a single chip shows rather than two).
   def guide_badge(user)
+    return if user.founder?
     return unless user.official?
 
     content_tag(:span, class: 'm3-chip m3-chip--guide', title: 'Official Spot2Fish account') do
       safe_join([m3_icon('verified'), 'Spot2Fish Guide'], ' ')
+    end
+  end
+
+  # Unique badge marking the Spot2Fish founder's account. Renders nothing for
+  # everyone else.
+  def founder_badge(user)
+    return unless user.founder?
+
+    content_tag(:span, class: 'm3-chip m3-chip--founder', title: 'Spot2Fish founder') do
+      safe_join([m3_icon('workspace_premium'), 'Founder'], ' ')
     end
   end
 

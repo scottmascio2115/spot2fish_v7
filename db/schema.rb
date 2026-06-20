@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_19_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_20_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -102,7 +102,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_19_000001) do
     t.index ["caught_at"], name: "index_catches_on_caught_at"
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"
+    t.index ["user_id", "caught_at"], name: "index_catches_on_user_id_and_caught_at"
     t.index ["user_id"], name: "index_catches_on_user_id"
+    t.index ["user_id"], name: "index_catches_on_user_id_public", where: "(public = true)"
   end
 
   create_table "chats", force: :cascade do |t|
@@ -213,6 +215,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_19_000001) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable"
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_pending_on_reportable", where: "(status = 0)"
     t.index ["user_id", "reportable_type", "reportable_id"], name: "index_reports_on_user_and_reportable", unique: true
     t.index ["user_id"], name: "index_reports_on_user_id"
   end
@@ -346,8 +349,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_19_000001) do
     t.datetime "confirmed_at"
     t.datetime "confirmation_sent_at"
     t.string "unconfirmed_email"
+    t.boolean "founder", default: false, null: false
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["founder"], name: "index_users_on_founder"
     t.index ["official"], name: "index_users_on_official"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end

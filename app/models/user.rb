@@ -64,6 +64,14 @@ class User < ApplicationRecord
   # New users auto-follow these on signup and they seed the Discover feed.
   scope :official, -> { where(official: true) }
 
+  # The founder's account — wears a unique "Founder" badge and is the first
+  # account to follow every angler. There is only ever one in practice.
+  scope :founder, -> { where(founder: true) }
+
+  def self.founder_account
+    founder.order(:id).first
+  end
+
   # An angler with this many distinct items (posts + spots) currently under
   # review is blocked from posting until an admin clears them below the line.
   POSTING_SUSPENSION_THRESHOLD = 3

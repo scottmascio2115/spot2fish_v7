@@ -40,5 +40,20 @@ RSpec.describe ApplicationHelper, type: :helper do
     it 'renders nothing for an ordinary angler' do
       expect(helper.guide_badge(build_stubbed(:user, official: false))).to be_nil
     end
+
+    it 'defers to the founder badge for the founder' do
+      expect(helper.guide_badge(build_stubbed(:user, founder: true, official: true))).to be_nil
+    end
+  end
+
+  describe '#founder_badge' do
+    it 'badges the founder account' do
+      expect(helper.founder_badge(build_stubbed(:user, founder: true)))
+        .to include('Founder')
+    end
+
+    it 'renders nothing for a non-founder' do
+      expect(helper.founder_badge(build_stubbed(:user, founder: false))).to be_nil
+    end
   end
 end

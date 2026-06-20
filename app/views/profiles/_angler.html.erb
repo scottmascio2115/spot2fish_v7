@@ -7,6 +7,7 @@
       <div class="m3-angler-card__body">
         <h5 class="m3-spot-card__title m3-angler-card__name mb-0">
           <%= link_to capitalize_name(angler.name), profile_path(angler) %>
+          <%= founder_badge(angler) %>
           <%= guide_badge(angler) %>
         </h5>
 

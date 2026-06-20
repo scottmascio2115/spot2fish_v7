@@ -7,6 +7,7 @@
   <%= f.md_text_field :email, label: 'Email', type: 'email', required: true, autocomplete: 'email' %>
   <%= f.md_text_field :password, label: 'Password', type: 'password', required: true, autocomplete: 'current-password' %>
   <%= f.md_checkbox :remember_me, 'Remember me' %>
+  <%= render 'shared/turnstile' %>
   <%= f.md_submit "Log in" %>
 <% end %>
 

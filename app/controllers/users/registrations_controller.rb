@@ -20,10 +20,17 @@ module Users
         return respond_with(resource)
       end
 
-      super { |user| user.follow_official_accounts if user.persisted? }
+      super { |user| connect_new_angler(user) if user.persisted? }
     end
 
     private
+
+    # Seed the new angler's social graph: they follow the founder + guides, and
+    # the founder becomes the first account to follow them back.
+    def connect_new_angler(user)
+      user.follow_official_accounts
+      User.founder_account&.follow(user)
+    end
 
     def turnstile_verified?
       TurnstileVerifier.verify(params['cf-turnstile-response'], remoteip: request.remote_ip)

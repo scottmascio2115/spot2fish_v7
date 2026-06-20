@@ -2,8 +2,9 @@
     and fishing styles. Mirrors the chips on the profile page (profiles/_angler).
     Renders nothing when the user has no labels worth showing. %>
 <% limit ||= 3 %>
-<% if user.official? || user.experience_level.present? || user.fishing_styles.any? %>
+<% if user.founder? || user.official? || user.experience_level.present? || user.fishing_styles.any? %>
   <span class="m3-author-labels">
+    <%= founder_badge(user) %>
     <%= guide_badge(user) %>
     <% if user.experience_level.present? %>
       <span class="m3-chip m3-chip--primary"><%= m3_icon('military_tech') %> <%= user.experience_level %></span>

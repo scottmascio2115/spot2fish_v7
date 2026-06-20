@@ -14,6 +14,10 @@ class Rack::Attack
     req.post? && req.path == '/users'
   end
 
+  def self.login_request?(req)
+    req.post? && req.path == '/users/sign_in'
+  end
+
   # Per-IP burst limit on AI POSTs.
   throttle('ai/ip', limit: 15, period: 1.hour) do |req|
     req.ip if ai_request?(req)
@@ -29,6 +33,18 @@ class Rack::Attack
   # if it gets past the signup Turnstile/honeypot.
   throttle('registrations/ip', limit: 5, period: 1.hour) do |req|
     req.ip if registration_request?(req)
+  end
+
+  # Per-IP cap on login attempts: blunts automated password guessing from one
+  # source before it ever reaches Devise/Warden.
+  throttle('logins/ip', limit: 10, period: 20.minutes) do |req|
+    req.ip if login_request?(req)
+  end
+
+  # Per-email cap: stops slow, distributed credential stuffing against a single
+  # account even when each attempt comes from a different IP.
+  throttle('logins/email', limit: 5, period: 20.minutes) do |req|
+    req.params.dig('user', 'email').to_s.downcase.strip.presence if login_request?(req)
   end
 
   self.throttled_responder = lambda do |_req|

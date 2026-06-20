@@ -55,3 +55,16 @@
     font-size: 1.125rem;
   }
 }
+
+// Founder's account badge — distinct primary (blue) accent so it stands apart
+// from the cyan guide chip.
+.m3-chip--founder {
+  gap: 0.25rem;
+  border-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+
+  .material-symbols-outlined {
+    font-size: 1.125rem;
+  }
+}

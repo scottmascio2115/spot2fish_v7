@@ -27,6 +27,11 @@ FactoryBot.define do
       official { true }
     end
 
+    trait :founder do
+      founder { true }
+      official { true }
+    end
+
     trait :not_agreed_to_terms do
       agreed_to_terms { false }
     end

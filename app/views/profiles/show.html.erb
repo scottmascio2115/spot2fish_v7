@@ -5,6 +5,7 @@
       <div class="m3-profile-header__info">
         <div class="m3-profile-header__name">
           <h1 class="md-typescale-headline-medium mb-0"><%= capitalize_name(@user.name) %></h1>
+          <%= founder_badge(@user) %>
           <%= guide_badge(@user) %>
         </div>
         <p class="text-muted mb-1">
