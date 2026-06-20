@@ -4,16 +4,30 @@ module Users
   # Custom Devise registrations controller that enforces the COPPA age gate:
   # applicants under MIN_AGE are turned away before any account or PII is stored.
   class RegistrationsController < Devise::RegistrationsController
+    # Honeypot trap (gem fills params[:subtitle]); bots that complete it are
+    # silently rejected before we do any real work.
+    invisible_captcha only: [:create], honeypot: :subtitle
+
     def create
       if too_young?
         redirect_to root_path, alert: "Sorry, you're not eligible to create an account."
         return
       end
 
+      unless turnstile_verified?
+        build_resource(sign_up_params)
+        resource.errors.add(:base, 'Please complete the verification challenge and try again.')
+        return respond_with(resource)
+      end
+
       super { |user| user.follow_official_accounts if user.persisted? }
     end
 
     private
+
+    def turnstile_verified?
+      TurnstileVerifier.verify(params['cf-turnstile-response'], remoteip: request.remote_ip)
+    end
 
     # On a failed sign-up, re-render the landing page (with the invalid resource)
     # so field errors show inline instead of bouncing to a separate auth page.

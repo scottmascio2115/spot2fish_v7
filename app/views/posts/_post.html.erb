@@ -1,5 +1,6 @@
 <%= turbo_frame_tag dom_id(post) do %>
   <div class="card m3-post-card">
+    <div class="m3-post-card__band"></div>
     <div class="card-body">
       <div class="m3-post-card__header">
         <div class="m3-post-card__author">
@@ -11,6 +12,7 @@
             <%= link_to post_path(post), class: 'm3-post-card__meta', data: { turbo_frame: '_top' } do %>
               <%= time_ago_in_words(post.created_at) %> ago
             <% end %>
+            <%= render 'shared/author_labels', user: post.user %>
           </span>
         </div>
         <% if post.user == current_user %>

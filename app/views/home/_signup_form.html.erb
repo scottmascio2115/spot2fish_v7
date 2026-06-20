@@ -13,5 +13,9 @@
     <%= "I Agree to #{link_to("Terms and Conditions ", terms_and_conditions_path)} and #{link_to 'Privacy Policy', privacy_policy_path}".html_safe %>
   <% end %>
 
+  <%# Honeypot: hidden trap field bots fill in but humans never see. %>
+  <%= invisible_captcha :subtitle %>
+  <%= render 'shared/turnstile' %>
+
   <%= f.md_submit "Sign up" %>
 <% end %>

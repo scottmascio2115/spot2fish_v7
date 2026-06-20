@@ -10,11 +10,18 @@ RSpec.describe 'Feed', type: :system, js: true do
 
     before { sign_in_as(me) }
 
+    # The composer starts collapsed behind a "New post" trigger; expand it before
+    # interacting with the form fields.
+    def open_composer
+      find('.m3-composer__trigger').click
+    end
+
     describe 'composing a post' do
       it 'shares a post that appears in the feed and on the profile' do
         visit feed_path
         expect(page).to have_content('Your feed is quiet')
 
+        open_composer
         fill_in_md 'post_body', with: 'First cast of the season!'
         click_md_button 'Share'
 
@@ -27,6 +34,7 @@ RSpec.describe 'Feed', type: :system, js: true do
 
       it 'previews a selected photo in the composer before posting' do
         visit feed_path
+        open_composer
 
         within '#post_composer' do
           expect(page).to have_css('.m3-composer__preview', visible: :hidden)
@@ -42,6 +50,7 @@ RSpec.describe 'Feed', type: :system, js: true do
         allow(UnfurlLinkJob).to receive(:perform_async)
         visit feed_path
 
+        open_composer
         fill_in_md 'post_link_url', with: 'https://example.com/great-read'
         click_md_button 'Share'
 
@@ -58,6 +67,7 @@ RSpec.describe 'Feed', type: :system, js: true do
       it 'embeds a YouTube link as a video player instead of a link card' do
         visit feed_path
 
+        open_composer
         fill_in_md 'post_link_url', with: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
         click_md_button 'Share'
 
@@ -71,6 +81,7 @@ RSpec.describe 'Feed', type: :system, js: true do
       it 'shows an inline error and stays on the feed when the post is empty' do
         visit feed_path
 
+        open_composer
         click_md_button 'Share'
 
         within '#post_composer' do
@@ -82,6 +93,7 @@ RSpec.describe 'Feed', type: :system, js: true do
 
       it 'clears a half-written post and its photo with the Clear button' do
         visit feed_path
+        open_composer
 
         fill_in_md 'post_body', with: 'Draft I will discard'
         attach_file 'post_photo', Rails.root.join('spec/fixtures/files/sample.png'), make_visible: true
@@ -130,6 +142,36 @@ RSpec.describe 'Feed', type: :system, js: true do
         expect(page).to have_no_content('Stranger post')
         expect(page).to have_no_content('Stranger Public Reef')
         expect(page).to have_no_content('Followed Private Reef')
+      end
+    end
+
+    describe 'author profile labels on cards' do
+      it "shows a followed angler's guide badge, experience, and fishing styles on their post" do
+        me.follow(angler)
+        angler.update!(official: true, experience_level: 'Advanced',
+                       fishing_styles: %w[Fly Spin Saltwater])
+        post = create(:post, user: angler, body: 'Dialed in the flats today')
+
+        visit feed_path
+
+        within "#post_#{post.id}" do
+          within '.m3-author-labels' do
+            expect(page).to have_content('Spot2Fish Guide')
+            expect(page).to have_content('Advanced')
+            expect(page).to have_content('Fly')
+            expect(page).to have_content('Spin')
+            expect(page).to have_content('Saltwater')
+          end
+        end
+      end
+
+      it 'renders no labels container for an author with no profile labels' do
+        me.follow(angler)
+        post = create(:post, user: angler, body: 'Just a plain report')
+
+        visit feed_path
+
+        within("#post_#{post.id}") { expect(page).to have_no_css('.m3-author-labels') }
       end
     end
 

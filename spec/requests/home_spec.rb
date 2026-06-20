@@ -9,6 +9,14 @@ RSpec.describe 'Home', type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    it 'calls out the social/community features' do
+      get root_path
+
+      expect(response.body).to include('a fishing crew')
+      expect(response.body).to include('Follow your crew')
+      expect(response.body).to include('Discover spots')
+    end
+
     it 'renders for a signed-in user' do
       sign_in create(:user)
       get root_path

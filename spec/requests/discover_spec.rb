@@ -42,8 +42,30 @@ RSpec.describe 'Discover', type: :request do
         expect(response.body).not_to include('Just some random angler')
       end
 
-      it 'suggests official accounts to follow' do
-        create(:user, :official, display_name: 'Tampa Bay Reports')
+      it 'suggests fresh anglers you do not follow yet' do
+        create(:user, display_name: 'Fresh Face')
+
+        get discover_path
+
+        expect(response.body).to include('Suggested anglers')
+        expect(response.body).to include('Fresh Face')
+      end
+
+      it 'excludes anglers you already follow from the suggestions' do
+        followed_already = create(:user, display_name: 'Old Friend')
+        create(:user, display_name: 'New Angler')
+        user.follow(followed_already)
+
+        get discover_path
+
+        expect(response.body).to include('New Angler')
+        expect(response.body).not_to include('Old Friend')
+      end
+
+      it 'falls back to official accounts when you already follow everyone' do
+        official = create(:user, :official, display_name: 'Tampa Bay Reports')
+        user.follow(stranger) # the only non-official other angler
+        user.follow(official)
 
         get discover_path
 

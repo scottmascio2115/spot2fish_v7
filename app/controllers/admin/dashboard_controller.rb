@@ -29,15 +29,24 @@ module Admin
       @messages = Message.order(created_at: :desc)
     end
 
-    # Fires the welcome / AI demo emails to the signed-in admin so they can
-    # preview them — no hardcoded recipient.
+    # Fires the welcome / AI demo / announcement emails to the signed-in admin so
+    # they can preview them — no hardcoded recipient.
     def send_welcome_email
-      if params[:welcome_email]
-        WelcomeEmailer.send_welcome_email(current_user.id).deliver_now
-      elsif params[:ai_email]
-        AiMailer.ai_email(current_user.id).deliver_now
-      end
+      mail = preview_email_for(current_user.id)
+      mail&.deliver_now
       redirect_to admin_root_path, notice: 'Email sent to your account.'
+    end
+
+    private
+
+    def preview_email_for(user_id)
+      if params[:welcome_email]
+        WelcomeEmailer.send_welcome_email(user_id)
+      elsif params[:ai_email]
+        AiMailer.ai_email(user_id)
+      elsif params[:announcement]
+        FeatureAnnouncementMailer.announce(user_id)
+      end
     end
   end
 end

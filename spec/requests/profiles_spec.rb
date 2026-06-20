@@ -17,6 +17,41 @@ RSpec.describe 'Profiles', type: :request do
       expect(response.body).to include('Angler')
       expect(response.body).not_to include('me@example.com')
     end
+
+    it 'ranks a popular, complete angler above an empty ghost account' do
+      star = create(:user, display_name: 'Star Angler', bio: 'Tournament pro.',
+                           experience_level: 'Pro / Guide', fishing_styles: %w[Fly Bass])
+      create(:user, display_name: 'Ghost Angler')
+      create_list(:user, 5).each { |fan| fan.follow(star) }
+
+      get profiles_path
+
+      expect(response.body.index('Star Angler')).to be < response.body.index('Ghost Angler')
+    end
+
+    it 'shows rich detail and a guide badge for official anglers' do
+      create(:user, :official, display_name: 'Captain Official',
+                               bio: 'Your friendly neighborhood guide.',
+                               favorite_species: 'Tarpon', home_water: 'Boca Grande')
+
+      get profiles_path
+
+      expect(response.body).to include('Spot2Fish Guide')
+      expect(response.body).to include('Captain Official')
+      expect(response.body).to include('Your friendly neighborhood guide.')
+      expect(response.body).to include('Tarpon')
+      expect(response.body).to include('catches')
+      expect(response.body).to include('Angler since')
+    end
+
+    it 'does not badge ordinary anglers as guides' do
+      create(:user, display_name: 'Regular Rick')
+
+      get profiles_path
+
+      expect(response.body).to include('Regular Rick')
+      expect(response.body).not_to include('Spot2Fish Guide')
+    end
   end
 
   describe 'GET /profiles/:id' do
@@ -60,6 +95,13 @@ RSpec.describe 'Profiles', type: :request do
       get profile_path(user)
       expect(response.body).not_to include("follow_#{user.id}")
       expect(response.body).not_to include("unfollow_#{user.id}")
+    end
+
+    it 'badges an official account as a Spot2Fish Guide' do
+      guide = create(:user, :official, display_name: 'Official Olivia')
+
+      get profile_path(guide)
+      expect(response.body).to include('Spot2Fish Guide')
     end
   end
 

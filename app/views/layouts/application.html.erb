@@ -28,6 +28,9 @@
     <% if controller_name == 'spots' %>
       <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
     <% end %>
+    <% if turnstile_configured? %>
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <% end %>
   </head>
 
   <body>

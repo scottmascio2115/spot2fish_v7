@@ -38,6 +38,9 @@ gem 'sentry-ruby'
 
 gem 'rack-attack'
 
+# Honeypot/timing spam trap for bot-prone forms (e.g. signup)
+gem 'invisible_captcha'
+
 gem 'activerecord-postgres-earthdistance'
 
 # Reverse-geocode spot coordinates into city/state for human-readable labels

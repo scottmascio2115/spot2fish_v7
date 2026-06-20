@@ -8,9 +8,14 @@ FactoryBot.define do
     agreed_to_terms { true }
     email_enrolled { true }
     birthdate { 25.years.ago.to_date }
+    confirmed_at { Time.current } # :confirmable is on; factory users are usable by default
 
     trait :admin do
       admin { true }
+    end
+
+    trait :unconfirmed do
+      confirmed_at { nil }
     end
 
     trait :official do

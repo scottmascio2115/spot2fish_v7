@@ -34,6 +34,21 @@ md-outlined-select {
   }
 }
 
+// Borderless grouping for a set of related fields (e.g. fishing styles).
+.m3-form-fieldset {
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}
+
 // Label checkboxes in a responsive grid
 .m3-checkbox-grid {
   display: grid;

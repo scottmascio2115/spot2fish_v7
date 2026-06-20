@@ -274,29 +274,4 @@ RSpec.describe AiController, type: :controller do
       end
     end
   end
-
-  describe 'POST #find_bait_shops' do
-    let(:user) { create(:user) }
-    let(:spot) { create(:spot, user_ids: [user.id]) }
-
-    context 'when the spot is updated successfully' do
-      it 'updates the strategy and shows a success notice' do
-        allow_any_instance_of(AzureService).to receive(:generate_text).and_return('Updated strategy')
-        post :find_bait_shops, params: { spot_id: spot.id }, format: :turbo_stream
-        expect(spot.reload.strategy).to eq('Updated strategy')
-        expect(flash.now[:notice]).to eq('Spot was successfully updated.')
-      end
-    end
-
-    context 'when an AI usage error occurs' do
-      before do
-        allow(controller).to receive(:check_ai_usage).and_raise(AiUsageError.new('AI limit reached'))
-      end
-
-      it 'shows an error message' do
-        post :find_bait_shops, params: { spot_id: spot.id }, format: :turbo_stream
-        expect(flash.now[:error]).to include('AI limit reached')
-      end
-    end
-  end
 end

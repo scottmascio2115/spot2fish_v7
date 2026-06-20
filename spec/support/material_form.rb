@@ -25,12 +25,11 @@ module MaterialFormHelpers
   # Checkboxes carry no id (the form builder omits it), so target by name +
   # value — e.g. check_md("user[agreed_to_terms]", "1").
   def check_md(name, value)
-    el = find("md-checkbox[name='#{name}'][value='#{value}']", visible: :all)
-    page.execute_script(<<~JS, el)
-      const el = arguments[0];
-      el.checked = true;
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    JS
+    set_checkbox(name, value, true)
+  end
+
+  def uncheck_md(name, value)
+    set_checkbox(name, value, false)
   end
 
   def click_md_button(text)
@@ -38,6 +37,15 @@ module MaterialFormHelpers
   end
 
   private
+
+  def set_checkbox(name, value, checked)
+    el = find("md-checkbox[name='#{name}'][value='#{value}']", visible: :all)
+    page.execute_script(<<~JS, el, checked)
+      const el = arguments[0];
+      el.checked = arguments[1];
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    JS
+  end
 
   def set_value(el, value)
     page.execute_script(<<~JS, el, value.to_s)

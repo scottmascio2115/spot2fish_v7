@@ -7,6 +7,9 @@ import { application } from "./application"
 import AuthToggleController from "./auth_toggle_controller"
 application.register("auth-toggle", AuthToggleController)
 
+import ComposerController from "./composer_controller"
+application.register("composer", ComposerController)
+
 import FilePreviewController from "./file_preview_controller"
 application.register("file-preview", FilePreviewController)
 
@@ -33,6 +36,9 @@ application.register("suggestion", SuggestionController)
 
 import ThemeController from "./theme_controller"
 application.register("theme", ThemeController)
+
+import TurnstileController from "./turnstile_controller"
+application.register("turnstile", TurnstileController)
 
 import VisibilityController from "./visibility_controller"
 application.register("visibility", VisibilityController)

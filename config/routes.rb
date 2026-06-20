@@ -73,7 +73,6 @@ Rails.application.routes.draw do
 
   get 'ai/fishing_guide', to: 'ai#chat_index'
   post 'ai/fishing_guide', to: 'ai#chat_completions'
-  post 'ai/bait_shops', to: 'ai#find_bait_shops'
   get 'sentry_test', to: 'application#sentry_test'
   post 'email', to: 'home#email'
   get 'email_enroll', to: 'home#email_enroll'

@@ -26,6 +26,15 @@ class User < ApplicationRecord
   # Minimum age to create an account (COPPA: we exclude under-13s).
   MIN_AGE = 13
 
+  # Angler profile vocabularies. Kept as plain constants (like MIN_AGE) so the
+  # edit form, validations, and any display can share one source of truth.
+  FISHING_STYLES = %w[
+    Fly Spin Baitcasting Trolling Surf Ice Kayak
+    Bass Saltwater Freshwater Tenkara Centerpin
+  ].freeze
+
+  EXPERIENCE_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Pro / Guide'].freeze
+
   # Set on self-service sign-up to enforce the age gate. System-created
   # accounts (e.g. trip invites) leave this false and are exempt from the
   # birthdate requirement; the minimum-age check still runs whenever a
@@ -36,6 +45,11 @@ class User < ApplicationRecord
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
   validates :birthdate, presence: true, if: :age_gated
   validate :meets_minimum_age
+  validates :experience_level, inclusion: { in: EXPERIENCE_LEVELS }, allow_blank: true
+
+  # Drop blanks and anything outside the known vocabulary so an edited form (or
+  # crafted params) can't persist junk into the array column.
+  before_validation :sanitize_fishing_styles
 
   # Define a virtual attribute for spots_count
   attr_accessor :spots_count
@@ -44,9 +58,7 @@ class User < ApplicationRecord
   # :confirmable, :lockable, :timeoutable and :omniauthable
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable,
-         :trackable
-
-  after_create :send_welcome_email
+         :trackable, :confirmable
 
   # Curated, clearly-labeled Spot2Fish accounts (e.g. "Spot2Fish Guides").
   # New users auto-follow these on signup and they seed the Discover feed.
@@ -106,7 +118,19 @@ class User < ApplicationRecord
     under_review_content_count >= POSTING_SUSPENSION_THRESHOLD
   end
 
+  # Whether the angler has filled in any of the optional profile details, used
+  # to decide if the "About this angler" block is worth rendering.
+  def angler_details?
+    bio.present? || experience_level.present? || favorite_species.present? ||
+      home_water.present? || fishing_styles.present?
+  end
+
   private
+
+  def sanitize_fishing_styles
+    self.fishing_styles = Array(fishing_styles).map { |s| s.to_s.strip }
+                                               .reject(&:blank?) & FISHING_STYLES
+  end
 
   # Distinct posts and spots authored by this user that have a pending report.
   def under_review_content_count
@@ -118,6 +142,12 @@ class User < ApplicationRecord
     return if birthdate.blank?
 
     errors.add(:base, "You must be at least #{MIN_AGE} years old to use Spot2fish.") if age < MIN_AGE
+  end
+
+  # Devise hook: fires once the email is confirmed. We welcome anglers only after
+  # they verify (real humans), not on raw account creation.
+  def after_confirmation
+    send_welcome_email
   end
 
   def send_welcome_email

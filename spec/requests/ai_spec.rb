@@ -8,8 +8,7 @@ RSpec.describe 'AI fishing guide', type: :request do
 
   before do
     azure = instance_double(AzureService,
-                            generate_text: 'Reds bite at dawn near the mangroves.',
-                            lat_long_to_address: { address: '123 Test Rd' })
+                            generate_text: 'Reds bite at dawn near the mangroves.')
     allow(AzureService).to receive(:new).and_return(azure)
   end
 
@@ -28,6 +27,29 @@ RSpec.describe 'AI fishing guide', type: :request do
       post ai_fishing_guide_path, params: { prompt: 'one more?' }, headers: turbo_headers
 
       expect(response.body).to include('free questions for today')
+    end
+
+    it 'shows an at-capacity notice (no Azure call) once the global limit is hit' do
+      allow_any_instance_of(AiController).to receive(:global_prompts_used)
+        .and_return(AiController::GLOBAL_DAILY_PROMPT_LIMIT)
+
+      expect(AzureService).not_to receive(:new)
+      expect do
+        post ai_fishing_guide_path, params: { prompt: 'busy?' }, headers: turbo_headers
+      end.not_to change(ThrottleLog, :count)
+
+      expect(response.body).to include('swamped')
+    end
+
+    it 'rejects the request (no Azure call, no usage logged) when Turnstile fails' do
+      allow(TurnstileVerifier).to receive(:verify).and_return(false)
+
+      expect(AzureService).not_to receive(:new)
+      expect do
+        post ai_fishing_guide_path, params: { prompt: 'bot here' }, headers: turbo_headers
+      end.not_to change(ThrottleLog, :count)
+
+      expect(response.body).to include('verify').and include('human')
     end
   end
 
@@ -51,20 +73,6 @@ RSpec.describe 'AI fishing guide', type: :request do
       post ai_fishing_guide_path, params: { prompt: 'too many', chat_id: chat.id }, headers: turbo_headers
 
       expect(response.body).to include('exceeded your AI usage limit')
-    end
-  end
-
-  describe 'find bait shops' do
-    let(:user) { create(:user) }
-    let(:spot) { create(:spot, users: [user]) }
-
-    before { sign_in user }
-
-    it 'updates the spot strategy with the AI response' do
-      post ai_bait_shops_path, params: { spot_id: spot.id }, headers: turbo_headers
-
-      expect(response).to have_http_status(:ok)
-      expect(spot.reload.strategy).to eq('Reds bite at dawn near the mangroves.')
     end
   end
 end

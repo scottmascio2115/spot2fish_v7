@@ -83,6 +83,28 @@ RSpec.describe 'Feed spot card', type: :system, js: true do
       expect(comment.likes.reload.count).to eq(1)
     end
 
+    it "shows the owner's silhouette avatar when they have no photo" do
+      spot
+      visit feed_path
+
+      within "#spot_#{spot.id} .m3-spot-card__author" do
+        expect(page).to have_css('.m3-avatar--placeholder')
+        expect(page).to have_content('Mike')
+      end
+    end
+
+    it "shows the owner's profile labels (experience and fishing styles) on the spot card" do
+      angler.update!(experience_level: 'Pro / Guide', fishing_styles: %w[Saltwater Surf])
+      spot
+      visit feed_path
+
+      within "#spot_#{spot.id} .m3-author-labels" do
+        expect(page).to have_content('Pro / Guide')
+        expect(page).to have_content('Saltwater')
+        expect(page).to have_content('Surf')
+      end
+    end
+
     it 'lets the comment author delete their own comment on the spot' do
       comment = create(:comment, commentable: spot, user: me, body: 'Adding this to my list.')
       visit feed_path

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What's new on Spot2Fish</title>
+  <style>
+    body, h1, h2, h3, p, a {
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #212121;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid #E0E0E0;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .header h1 {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+    .header p {
+      font-size: 16px;
+    }
+    .feature {
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #EEEEEE;
+    }
+    .feature h2 {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+    .feature p {
+      font-size: 16px;
+      margin-bottom: 14px;
+    }
+    .cta {
+      text-align: center;
+      margin-top: 12px;
+    }
+    .cta a {
+      display: inline-block;
+      padding: 13px 24px;
+      font-size: 16px;
+      color: #FFFFFF;
+      background-color: #00838F; /* Skipper accent */
+      text-decoration: none;
+      border-radius: 5px;
+    }
+    .cta a:hover {
+      background-color: #006064;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 24px;
+      color: #757575;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎣 Your Fishing Crew is growing</h1>
+      <p>Hey <%= @user.name %> — Spot2Fish has come a long way since you joined. Here's what's new on the water.</p>
+    </div>
+
+    <div class="feature">
+      <h2>🤖 Skipper, your A.I. fishing guide</h2>
+      <p>Not sure where they're biting, what lure to throw, or how to rig it? Just ask Skipper. Your account includes unlimited questions — like having a guide in your pocket.</p>
+      <div class="cta">
+        <a href="https://www.spot2fish.com/ai/fishing_guide">Ask Skipper a question</a>
+      </div>
+    </div>
+
+    <div class="feature">
+      <h2>🌊 Your Fishing Crew feed</h2>
+      <p>Follow other anglers and your home feed fills up with their posts, public spots, and catches. Like and comment to keep the stoke going — it's the crew, right there on your screen.</p>
+      <div class="cta">
+        <a href="https://www.spot2fish.com/" style="background-color: #1976D2;">Open your feed</a>
+      </div>
+    </div>
+
+    <div class="feature">
+      <h2>🐟 Catch Log</h2>
+      <p>Log every fish you land — species, weight, bait, weather, photos. Catches stay private by default, but mark one public to share the win with your crew in the feed.</p>
+      <div class="cta">
+        <a href="https://www.spot2fish.com/catches" style="background-color: #1976D2;">Log a catch</a>
+      </div>
+    </div>
+
+    <div class="feature">
+      <h2>👤 Angler profiles &amp; discovery</h2>
+      <p>Add your experience level, fishing styles, and home waters to your profile — then discover anglers who fish like you do and build out your crew.</p>
+      <div class="cta">
+        <a href="https://www.spot2fish.com/discover" style="background-color: #1976D2;">Find your crew</a>
+      </div>
+    </div>
+
+    <div class="footer">
+      <p>Tight lines,<br>The Spot2Fish crew</p>
+      <small><a href="https://www.spot2fish.com/email_enroll">Unsubscribe</a></small>
+    </div>
+  </div>
+</body>
+</html>

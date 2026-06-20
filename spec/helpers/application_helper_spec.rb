@@ -20,4 +20,25 @@ RSpec.describe ApplicationHelper, type: :helper do
       expect(flash_css_class('unknown')).to eq('info')
     end
   end
+
+  describe '#avatar_tag' do
+    it 'renders a silhouette placeholder when the user has no avatar' do
+      html = helper.avatar_tag(build_stubbed(:user, display_name: 'Reel Deal'))
+
+      expect(html).to include('m3-avatar--placeholder')
+      expect(html).to include('title="Reel Deal"')
+      expect(html).to include('person') # the m3-icon glyph
+    end
+  end
+
+  describe '#guide_badge' do
+    it 'badges an official account as a Spot2Fish Guide' do
+      expect(helper.guide_badge(build_stubbed(:user, official: true)))
+        .to include('Spot2Fish Guide')
+    end
+
+    it 'renders nothing for an ordinary angler' do
+      expect(helper.guide_badge(build_stubbed(:user, official: false))).to be_nil
+    end
+  end
 end

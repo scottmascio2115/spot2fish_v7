@@ -8,4 +8,7 @@
       <md-icon slot="icon">smart_toy</md-icon> Ask
     </md-filled-button>
   </div>
+  <% unless user_signed_in? %>
+    <%= render 'shared/turnstile' %>
+  <% end %>
 <% end %>

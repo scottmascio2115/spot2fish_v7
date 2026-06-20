@@ -40,7 +40,11 @@ module StarterFeed
       load_yaml('accounts.yml').map do |attrs|
         user = User.find_or_initialize_by(email: attrs.fetch('email'))
         assign_new_credentials(user) if user.new_record?
-        user.update!(official: true, display_name: attrs['display_name'], bio: attrs['bio'])
+        user.update!(official: true, display_name: attrs['display_name'], bio: attrs['bio'],
+                     experience_level: attrs['experience_level'],
+                     favorite_species: attrs['favorite_species'],
+                     home_water: attrs['home_water'],
+                     fishing_styles: Array(attrs['fishing_styles']))
         user
       end
     end
@@ -50,6 +54,7 @@ module StarterFeed
       user.password = password
       user.password_confirmation = password
       user.agreed_to_terms = true
+      user.skip_confirmation! # seeded official personas are pre-verified
     end
 
     def upsert_posts(accounts)

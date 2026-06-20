@@ -154,11 +154,31 @@ html[data-theme='dark'] .m3-landing-topbar__brand img {
   }
 }
 
+// Centered intro paragraph beneath a section heading.
+.m3-landing-section__lead {
+  max-width: 44rem;
+  margin: 0 auto 2rem;
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 1.0625rem;
+}
+
 // Feature trio.
 .m3-feature-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 1.25rem;
+
+  @include bp.down(md) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Community section: two wider cards, centered.
+.m3-feature-grid--social {
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 820px;
+  margin-inline: auto;
 
   @include bp.down(md) {
     grid-template-columns: 1fr;

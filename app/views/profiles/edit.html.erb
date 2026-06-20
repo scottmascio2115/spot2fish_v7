@@ -20,7 +20,26 @@
 
           <%= f.md_text_field :display_name, label: 'Display name',
                               supporting_text: 'Shown instead of your email handle.' %>
-          <%= f.md_textarea :bio, label: 'Bio', rows: 3 %>
+          <%= f.md_textarea :bio, label: 'About me', rows: 3 %>
+
+          <%= f.md_select :experience_level, User::EXPERIENCE_LEVELS,
+                          label: 'Experience level', prompt: 'Prefer not to say' %>
+          <%= f.md_text_field :favorite_species, label: 'Favorite species',
+                              supporting_text: 'e.g. Largemouth bass, Brook trout.' %>
+          <%= f.md_text_field :home_water, label: 'Home waters',
+                              supporting_text: 'Your go-to lake, river, or coastline.' %>
+
+          <fieldset class="m3-form-fieldset">
+            <legend>Preferred fishing styles</legend>
+            <div class="m3-checkbox-grid">
+              <%# Empty entry so unchecking every box still submits an (empty) array. %>
+              <%= hidden_field_tag 'user[fishing_styles][]', '' %>
+              <% User::FISHING_STYLES.each do |style| %>
+                <%= f.md_checkbox :fishing_styles, style, multiple: true, value: style,
+                                  checked: @user.fishing_styles.include?(style) %>
+              <% end %>
+            </div>
+          </fieldset>
 
           <div class="m3-form-actions">
             <%= f.md_submit 'Save profile' %>

@@ -15,8 +15,12 @@ RSpec.describe 'Authentication', type: :system, js: true do
         check_md 'user[agreed_to_terms]', '1'
         click_md_button 'Sign up'
 
-        expect(page).to have_current_path(feed_path)
-        expect(User.find_by(email: 'newangler@example.com')).to be_present
+        # :confirmable is on — the account is created but unconfirmed, and the
+        # user is held at the landing page until they verify their email.
+        expect(page).to have_current_path(root_path)
+        new_user = User.find_by(email: 'newangler@example.com')
+        expect(new_user).to be_present
+        expect(new_user).not_to be_confirmed
       end
 
       it 'rejects sign up without agreeing to the terms' do

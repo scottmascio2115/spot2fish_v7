@@ -5,8 +5,13 @@
 # brand-new user always has something to browse. When the browser supplies
 # lat/lng (geolocation), switches to distance-sorted public spots nearby.
 class DiscoverController < ApplicationController
+  include RankingSeed
+
   RADIUS_METERS = 80_467 # ~50 miles
   SUGGESTED_LIMIT = 5
+  # Mixed into the ranking seed so Discover's jitter dimension differs from the
+  # Anglers directory's for the same viewer/login (distinct results).
+  DISCOVERY_SALT = 0x5D15C0
 
   def index
     @reference = reference_coords
@@ -37,8 +42,23 @@ class DiscoverController < ApplicationController
         .near(@reference[:lat], @reference[:lng], RADIUS_METERS)
   end
 
+  # Tailored "fresh faces": rank anglers you don't follow yet by the discovery
+  # profile (relevance + activity, heavy rotation). Backfills with official
+  # accounts if you already follow nearly everyone, so the rail is never empty.
   def suggested_anglers
-    User.official.where.not(id: current_user.id).limit(SUGGESTED_LIMIT)
+    # Only fall back to official accounts when there are no fresh faces at all, so
+    # an angler who already follows everyone still sees a populated rail.
+    fresh = fresh_anglers
+    fresh = User.official.where.not(id: current_user.id).to_a if fresh.empty?
+    fresh.first(SUGGESTED_LIMIT)
+  end
+
+  # Anglers the viewer doesn't follow yet, ranked by the discovery profile.
+  def fresh_anglers
+    exclude = current_user.following.ids << current_user.id
+    pool = User.where.not(id: exclude).with_attached_avatar.to_a
+    AnglerRanker.rank(pool, viewer: current_user, seed: ranking_seed ^ DISCOVERY_SALT,
+                            profile: :discovery)
   end
 
   def reference_coords

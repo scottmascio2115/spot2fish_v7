@@ -14,17 +14,15 @@
           <% owner = spot.users.first %>
           <% unless spot.owned_by?(current_user) %>
             <% if owner %>
-              <p class="m3-spot-card__meta"><%= m3_icon('person') %> <%= link_to capitalize_name(owner.name), profile_path(owner) %></p>
+              <%= link_to profile_path(owner), class: 'm3-spot-card__author' do %>
+                <%= avatar_tag(owner, size: 24) %><span><%= capitalize_name(owner.name) %></span>
+              <% end %>
+              <%= render 'shared/author_labels', user: owner %>
             <% end %>
           <% end %>
           <div class="m3-spot-card__actions">
             <%= link_to "https://www.google.com/maps/search/?api=1&query=#{dlat},#{dlong}", class: "m3-btn m3-btn--outlined", target: "_blank" do %>
               <%= m3_icon('public') %> View on Map
-            <% end %>
-            <% if spot.owned_by?(current_user) %>
-              <%= button_to ai_bait_shops_path(spot_id: spot.id), method: :post, class: "m3-btn m3-btn--outlined m3-btn--skipper" do %>
-                <%= m3_icon('smart_toy') %> Find Bait Shops Nearby
-              <% end %>
             <% end %>
             <%= render 'shared/like_button', likeable: spot %>
             <% unless spot.owned_by?(current_user) %>

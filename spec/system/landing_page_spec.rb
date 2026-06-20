@@ -19,6 +19,14 @@ RSpec.describe 'Landing page', type: :system, js: true do
       expect(page).to have_css("[data-auth-toggle-target='panel'][data-panel='signup'][hidden]", visible: :all)
     end
 
+    it 'calls out the angler community features' do
+      visit root_path
+
+      expect(page).to have_content('a fishing crew')
+      expect(page).to have_content('Follow your crew')
+      expect(page).to have_content('Discover spots')
+    end
+
     it 'lets a visitor sign up inline and lands on the feed' do
       visit root_path
 

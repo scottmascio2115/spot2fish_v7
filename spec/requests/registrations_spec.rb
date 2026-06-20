@@ -44,6 +44,34 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(response.body).to include('data-controller="auth-toggle"')
   end
 
+  it 'rejects a submission that trips the honeypot without creating a user' do
+    params = sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    params[:subtitle] = 'gotcha, bot'
+
+    expect do
+      post user_registration_path, params: params
+    end.not_to change(User, :count)
+  end
+
+  it 'rejects sign-up when Turnstile verification fails' do
+    allow(TurnstileVerifier).to receive(:verify).and_return(false)
+
+    expect do
+      post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    end.not_to change(User, :count)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('verification challenge')
+  end
+
+  it 'creates an unconfirmed account that cannot be used until email is verified' do
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    new_user = User.find_by(email: 'angler@example.com')
+    expect(new_user).to be_present
+    expect(new_user).not_to be_confirmed
+  end
+
   it 'auto-follows the official accounts so a new angler has a populated feed' do
     official_a = create(:user, :official)
     official_b = create(:user, :official)

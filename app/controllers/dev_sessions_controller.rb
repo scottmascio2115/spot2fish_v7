@@ -31,7 +31,8 @@ class DevSessionsController < ApplicationController
       password: 'password',
       admin: admin,
       agreed_to_terms: true,
-      birthdate: Date.new(1990, 1, 1)
+      birthdate: Date.new(1990, 1, 1),
+      confirmed_at: Time.current
     )
   end
 end

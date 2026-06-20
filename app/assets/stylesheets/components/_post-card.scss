@@ -8,6 +8,12 @@
   }
 }
 
+// Thin accent band on top, matching spot/catch cards so every feed card looks alike.
+.m3-post-card__band {
+  height: 6px;
+  background-color: var(--md-sys-color-outline-variant);
+}
+
 .m3-post-card__header {
   display: flex;
   align-items: center;

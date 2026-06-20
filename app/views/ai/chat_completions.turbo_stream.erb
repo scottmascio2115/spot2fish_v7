@@ -1,5 +1,13 @@
 <% if @signup_wall %>
   <%= turbo_stream.append "chat_messages", partial: "ai/signup_wall" %>
+<% elsif @at_capacity %>
+  <%= turbo_stream.append "chat_messages", partial: "ai/notice",
+      locals: { text: "Skipper is swamped right now — please try again a little later." } %>
+  <%= turbo_stream.replace "new-message-form", partial: "form" %>
+<% elsif @turnstile_failed %>
+  <%= turbo_stream.append "chat_messages", partial: "ai/notice",
+      locals: { text: "We couldn't verify you're human — please try again." } %>
+  <%= turbo_stream.replace "new-message-form", partial: "form" %>
 <% else %>
   <%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @question } %>
   <%= turbo_stream.append "chat_messages", partial: "ai/message", locals: { message: @response } %>

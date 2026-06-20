@@ -92,16 +92,5 @@ RSpec.describe 'Spots', type: :system, js: true do
         expect(Spot.exists?(spot.id)).to be(false)
       end
     end
-
-    describe 'finding bait shops' do
-      it 'updates the spot with the AI response' do
-        create(:spot, users: [user], name: 'Bait Test Spot', strategy: nil)
-
-        visit spots_path
-        click_button 'Find Bait Shops Nearby'
-
-        expect(page).to have_content('Stubbed Skipper answer')
-      end
-    end
   end
 end

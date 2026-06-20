@@ -47,8 +47,10 @@ Rails.application.configure do
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
 
-  # Replace the default in-process memory cache store with a durable alternative.
-  # config.cache_store = :mem_cache_store
+  # Use Redis so the cache (and Rack::Attack's throttle counters that ride on it)
+  # is shared across dynos/processes — an in-process store would let each dyno
+  # keep its own counts, defeating the global AI rate limit.
+  config.cache_store = :redis_cache_store, { url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/1') }
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
   # config.active_job.queue_adapter = :resque
@@ -77,7 +79,7 @@ Rails.application.configure do
     enable_starttls_auto: true
   }
 
-  config.action_mailer.default_url_options = { host: 'integration-spot2fish-61f44ccc9b1c.herokuapp.com/' }
+  config.action_mailer.default_url_options = { host: 'integration-spot2fish-61f44ccc9b1c.herokuapp.com' }
 
   # Specify outgoing SMTP server. Remember to add smtp/* credentials via rails credentials:edit.
   # config.action_mailer.smtp_settings = {

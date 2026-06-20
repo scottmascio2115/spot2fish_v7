@@ -1,17 +1,38 @@
 # frozen_string_literal: true
 
 module ApplicationHelper
-  # Round avatar for a user: their uploaded photo, or an initial fallback.
+  # Round avatar for a user: their uploaded photo, or a silhouette fallback.
   def avatar_tag(user, size: 40)
     dimension = "width:#{size}px;height:#{size}px"
     if user.avatar.attached?
       image_tag user.avatar, class: 'm3-avatar', style: dimension, alt: user.name
     else
-      content_tag(:span, user.name.first.upcase,
-                  class: 'm3-avatar m3-avatar--initial',
-                  style: "#{dimension};line-height:#{size}px;font-size:#{(size * 0.45).round}px",
-                  'aria-hidden': true)
+      content_tag(:span, class: 'm3-avatar m3-avatar--placeholder',
+                         style: "#{dimension};font-size:#{(size * 0.62).round}px",
+                         'aria-hidden': true, title: user.name) do
+        m3_icon('person', css: 'm3-avatar__icon')
+      end
     end
+  end
+
+  # Badge marking a curated, system-run account as an official Spot2Fish Guide.
+  # Renders nothing for ordinary anglers.
+  def guide_badge(user)
+    return unless user.official?
+
+    content_tag(:span, class: 'm3-chip m3-chip--guide', title: 'Official Spot2Fish account') do
+      safe_join([m3_icon('verified'), 'Spot2Fish Guide'], ' ')
+    end
+  end
+
+  # True when a Cloudflare Turnstile site key is configured — gates rendering of
+  # the widget and its loader script so dev/test (no keys) stay friction-free.
+  def turnstile_configured?
+    TurnstileVerifier.configured?
+  end
+
+  def turnstile_site_key
+    TurnstileVerifier.site_key
   end
 
   def flash_css_class(type)

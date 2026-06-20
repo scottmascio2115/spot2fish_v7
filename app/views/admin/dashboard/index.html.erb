@@ -48,7 +48,7 @@
     </div>
     <div class="admin-chart">
       <h2 class="admin-chart__title">AI Prompts</h2>
-      <p class="admin-chart__hint">Skipper + bait-shop prompts per day (bounded by log retention).</p>
+      <p class="admin-chart__hint">Skipper prompts per day (bounded by log retention).</p>
       <%= area_chart @metrics.prompts_per_day, colors: ['#00897b'], library: { plugins: { legend: { display: false } } } %>
     </div>
   </div>
@@ -60,5 +60,6 @@
     <p class="admin-chart__hint">Preview transactional emails — sent to your own account (<%= current_user.email %>).</p>
     <%= button_to 'Send welcome email', admin_invoke_welcome_email_path, method: :post, params: { welcome_email: 'true' }, class: 'm3-btn m3-btn--tonal' %>
     <%= button_to 'Send AI email', admin_invoke_welcome_email_path, method: :post, params: { ai_email: 'true' }, class: 'm3-btn m3-btn--tonal' %>
+    <%= button_to 'Send feature announcement', admin_invoke_welcome_email_path, method: :post, params: { announcement: 'true' }, class: 'm3-btn m3-btn--tonal' %>
   </div>
 </section>

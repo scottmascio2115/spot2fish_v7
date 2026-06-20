@@ -15,7 +15,7 @@ class AiController < ApplicationController
   MAX_HISTORY_MESSAGES = 6
 
   skip_before_action :authenticate_user!, only: %i[chat_index chat_completions]
-  after_action :log_ai_usage, only: %i[chat_completions find_bait_shops]
+  after_action :log_ai_usage, only: %i[chat_completions]
 
   def chat_index
     return @guest_prompts_left = guest_prompts_left unless user_signed_in?
@@ -30,27 +30,6 @@ class AiController < ApplicationController
 
   def chat_completions
     user_signed_in? ? user_chat_completions : guest_chat_completions
-  end
-
-  def find_bait_shops
-    check_ai_usage
-    @spot = current_user.spots.find(params[:spot_id])
-    openai_service = AzureService.new
-    if @spot.update(strategy: openai_service.generate_text(prompt(openai_service, @spot.lat, @spot.long)))
-      respond_to do |format|
-        format.turbo_stream { flash.now[:notice] = 'Spot was successfully updated.' }
-      end
-    else
-      @spot.update(strategy: 'Oops! Something went wrong.')
-      respond_to do |format|
-        format.turbo_stream { flash.now[:error] = 'Something went wrong.' }
-      end
-    end
-  rescue AiUsageError => e
-    @spot = current_user.spots.find(params[:spot_id])
-    respond_to do |format|
-      format.turbo_stream { flash.now[:error] = "Something went wrong. #{e.message}" }
-    end
   end
 
   private
@@ -69,16 +48,37 @@ class AiController < ApplicationController
   end
 
   def guest_chat_completions
-    if guest_prompts_left < 1
-      @signup_wall = true
-    else
-      prompt = trim_to_150_words(untrimmed_prompt)
-      @question = Message.new(role: 'user', content: prompt)
-      @response = Message.new(role: 'assistant', content: guest_answer(prompt))
-    end
-    # log_ai_usage runs after render, so subtract the prompt being served now
-    @guest_prompts_left = @signup_wall ? 0 : guest_prompts_left - 1
+    @guest_prompts_left = guest_prompts_left
+    serve_guest_answer unless block_guest_request
     respond_to(&:turbo_stream)
+  end
+
+  # Sets the flag for why a guest request is turned away before reaching Azure
+  # (returns truthy), or nil when the request may proceed. The global-capacity
+  # check is the backstop against distributed guest floods that per-IP limits
+  # can't catch — and that the signed-in `check_ai_usage` path never sees.
+  def block_guest_request
+    if @guest_prompts_left < 1
+      @guest_prompts_left = 0
+      @signup_wall = true
+    elsif global_prompts_used >= GLOBAL_DAILY_PROMPT_LIMIT
+      @at_capacity = true
+    elsif !verify_turnstile
+      @turnstile_failed = true
+    end
+  end
+
+  def serve_guest_answer
+    prompt = trim_to_150_words(untrimmed_prompt)
+    @question = Message.new(role: 'user', content: prompt)
+    @response = Message.new(role: 'assistant', content: guest_answer(prompt))
+    @served = true
+    # log_ai_usage runs after render, so subtract the prompt being served now
+    @guest_prompts_left -= 1
+  end
+
+  def verify_turnstile
+    TurnstileVerifier.verify(params['cf-turnstile-response'], remoteip: request.remote_ip)
   end
 
   def guest_answer(prompt)
@@ -114,7 +114,9 @@ class AiController < ApplicationController
   end
 
   def log_ai_usage
-    return if @signup_wall
+    # Don't bill a prompt against the limits when we never called Azure: guest
+    # request blocked by the signup wall, global capacity, or failed Turnstile.
+    return if @signup_wall || @at_capacity || @turnstile_failed
 
     ThrottleLog.create(
       ip: request.remote_ip,
@@ -123,16 +125,6 @@ class AiController < ApplicationController
       request_method: request.method,
       timestamp: Time.current
     )
-  end
-
-  def prompt(service, lat, long)
-    r = service.lat_long_to_address(lat, long)
-    address = r[:address]
-    if address
-      "You are an expert travel agent specializing in fishing trips. My current location is #{address}. Please find a bait shop within 25 miles from that location. Respond with one bait shop and be concise responding in 60 words or less. Add html tags to highlight the shop name and location. If a bait shop cannot be found respond with 'bait shop not found within 25 miles'."
-    else
-      "You are an expert travel agent specializing in fishing trips. My current location is latitude: #{lat}, longitude: #{long}. Please find a bait shop within 25 miles from that location. Respond with one bait shop and be concise responding in 60 words or less. If a bait shop cannot be found respond with 'bait shop not found within 25 miles'."
-    end
   end
 
   def handle_chat_completions(prompt)

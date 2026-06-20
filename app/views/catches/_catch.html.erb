@@ -16,7 +16,10 @@
           <% if owns %>
             <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= link_to capitalize_name(catch.spot.name), spot_path(catch.spot) %></p>
           <% else %>
-            <p class="m3-spot-card__meta"><%= m3_icon('person') %> <%= link_to capitalize_name(catch.user.name), profile_path(catch.user) %></p>
+            <%= link_to profile_path(catch.user), class: 'm3-spot-card__author' do %>
+              <%= avatar_tag(catch.user, size: 24) %><span><%= capitalize_name(catch.user.name) %></span>
+            <% end %>
+            <%= render 'shared/author_labels', user: catch.user %>
           <% end %>
           <div class="m3-spot-card__actions">
             <%= render 'shared/like_button', likeable: catch %>

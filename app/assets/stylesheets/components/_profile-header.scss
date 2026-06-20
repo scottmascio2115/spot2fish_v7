@@ -16,10 +16,26 @@
   min-width: 0;
 }
 
+// Name row with the optional Spot2Fish Guide badge alongside it.
+.m3-profile-header__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
 .m3-profile-header__bio {
   margin-top: 0.25rem;
   color: var(--md-sys-color-on-surface);
   white-space: pre-wrap;
+}
+
+// Angler "About" chips (experience level + preferred fishing styles).
+.m3-profile-about__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
 }
 
 .m3-profile-header__action {

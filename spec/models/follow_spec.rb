@@ -24,4 +24,42 @@ RSpec.describe Follow, type: :model do
 
     expect(dup).not_to be_valid
   end
+
+  # The notification callback is guarded by `unless Rails.env.test?`, so each
+  # example pre-creates its users under the normal test guard, then flips the env
+  # only for the follow it's asserting on (otherwise user-creation would fire real
+  # async welcome-email jobs).
+  describe 'first-follower notification' do
+    it 'emails the followed member on their very first follower' do
+      followed = create(:user)
+      follower = create(:user)
+
+      allow(Rails.env).to receive(:test?).and_return(false)
+      expect(FirstFollowerEmailJob).to receive(:perform_async)
+
+      create(:follow, follower: follower, followed: followed)
+    end
+
+    it 'does not email again on a second follower' do
+      followed = create(:user)
+      first    = create(:user)
+      second   = create(:user)
+      create(:follow, follower: first, followed: followed)
+
+      allow(Rails.env).to receive(:test?).and_return(false)
+      expect(FirstFollowerEmailJob).not_to receive(:perform_async)
+
+      create(:follow, follower: second, followed: followed)
+    end
+
+    it 'does not email a member who opted out of emails' do
+      followed = create(:user, email_enrolled: false)
+      follower = create(:user)
+
+      allow(Rails.env).to receive(:test?).and_return(false)
+      expect(FirstFollowerEmailJob).not_to receive(:perform_async)
+
+      create(:follow, follower: follower, followed: followed)
+    end
+  end
 end

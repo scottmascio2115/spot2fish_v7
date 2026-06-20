@@ -6,6 +6,8 @@
 # engagement with a per-login random jitter (see FeedRanker) so the feed
 # reorders each login while staying stable within a session.
 class FeedController < ApplicationController
+  include RankingSeed
+
   def index
     @post = current_user.posts.build
     @items = Kaminari.paginate_array(feed_items).page(params[:page]).per(20)
@@ -17,14 +19,8 @@ class FeedController < ApplicationController
     posts   = feed_posts.to_a
     spots   = feed_spots.to_a
     catches = feed_catches.to_a
-    FeedRanker.new(posts + spots + catches, seed: feed_seed,
+    FeedRanker.new(posts + spots + catches, seed: ranking_seed,
                                             like_counts: like_counts(posts, spots, catches)).ranked
-  end
-
-  # Stable within a session, rotates each login. Falls back to a constant when
-  # current_sign_in_at is blank (keeps order deterministic for that edge case).
-  def feed_seed
-    current_user.current_sign_in_at.to_i ^ current_user.id
   end
 
   def like_counts(posts, spots, catches)
