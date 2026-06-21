@@ -36,7 +36,9 @@ jobs:
         with:
           bundler-cache: true
       - name: Brakeman static analysis
-        run: bin/brakeman --no-pager -q
+        # Use the locked gem directly (not bin/brakeman, which forces
+        # --ensure-latest and would fail CI whenever a newer Brakeman ships).
+        run: bundle exec brakeman --no-pager -q
       - name: Dependency vulnerability scan
         run: bin/bundle-audit check --update
 
