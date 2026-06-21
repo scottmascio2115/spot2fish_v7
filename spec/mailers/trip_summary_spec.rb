@@ -33,8 +33,11 @@ RSpec.describe TripSummaryMailer, type: :mailer do
       expect(mail.body.encoded).to match('Trip to Everglades')
       expect(mail.body.encoded).to match('May 08, 2024')
       expect(mail.body.encoded).to match('May 12, 2024')
-      expect(mail.body.encoded).to match(user.email)
-      expect(mail.body.encoded).to match(other_user.email)
+      # Participants are listed by display name only — never their email address.
+      expect(mail.body.encoded).to match(Regexp.escape(user.name))
+      expect(mail.body.encoded).to match(Regexp.escape(other_user.name))
+      expect(mail.body.encoded).not_to include(user.email)
+      expect(mail.body.encoded).not_to include(other_user.email)
       expect(mail.body.encoded).to match('Fishing Spot 1')
       expect(mail.body.encoded).to match('View on Google Maps')
     end

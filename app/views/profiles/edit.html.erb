@@ -19,7 +19,7 @@
           </div>
 
           <%= f.md_text_field :display_name, label: 'Display name',
-                              supporting_text: 'Shown instead of your email handle.' %>
+                              supporting_text: 'Shown publicly instead of your "Angler #" tag. Your email stays private.' %>
           <%= f.md_textarea :bio, label: 'About me', rows: 3 %>
 
           <%= f.md_select :experience_level, User::EXPERIENCE_LEVELS,

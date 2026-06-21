@@ -85,9 +85,7 @@ class User < ApplicationRecord
   end
 
   def name
-    return display_name if display_name.present?
-
-    email.split('@').first.capitalize
+    display_name.presence || "Angler ##{id}"
   end
 
   def liked?(likeable)

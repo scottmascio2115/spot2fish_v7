@@ -8,6 +8,11 @@
           <%= founder_badge(@user) %>
           <%= guide_badge(@user) %>
         </div>
+        <% if @user == current_user && @user.display_name.blank? %>
+          <%= link_to edit_my_profile_path, class: 'm3-btn m3-btn--text' do %>
+            <%= m3_icon('add') %> Add your name
+          <% end %>
+        <% end %>
         <p class="text-muted mb-1">
           <%= m3_icon('group') %>
           <%= link_to followers_profile_path(@user), class: 'm3-profile-header__stat' do %>

@@ -66,10 +66,15 @@ RSpec.describe User, type: :model do
   end
 
   describe '#name' do
-    let(:user) { create(:user, email: 'john.doe@example.com') }
+    it 'returns the display_name when present' do
+      user = create(:user, display_name: 'Reel Big Fish')
+      expect(user.name).to eq('Reel Big Fish')
+    end
 
-    it 'returns the capitalized email username' do
-      expect(user.name).to eq('John.doe')
+    it 'falls back to a generic angler tag (never the email) when display_name is blank' do
+      user = create(:user, display_name: nil, email: 'john.doe@example.com')
+      expect(user.name).to eq("Angler ##{user.id}")
+      expect(user.name).not_to include('john')
     end
   end
 
