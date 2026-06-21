@@ -8,7 +8,7 @@ require 'rails_helper'
 RSpec.describe 'Feed spot card', type: :system, js: true do
   across_viewports do
     let(:me)     { create(:user, email: 'me@example.com') }
-    let(:angler) { create(:user, email: 'mike@example.com') }
+    let(:angler) { create(:user, email: 'mike@example.com', display_name: 'Mike') }
 
     # A public spot owned by someone `me` follows, so it surfaces in the feed.
     let(:spot) do

@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe 'Fishing Crew', type: :system, js: true do
   across_viewports do
     let(:me)     { create(:user, email: 'me@example.com') }
-    let(:angler) { create(:user, email: 'mike@example.com') }
+    let(:angler) { create(:user, email: 'mike@example.com', display_name: 'Mike') }
 
     before { sign_in_as(me) }
 

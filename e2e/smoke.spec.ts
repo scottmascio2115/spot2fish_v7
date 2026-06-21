@@ -23,6 +23,20 @@ test.describe('authenticated', () => {
     await expect(page).toHaveURL(/\/feed/);
     await expect(page).not.toHaveURL(/sign_in/);
   });
+
+  // Read-only GETs for the newer surfaces — confirm they render for an
+  // authenticated angler instead of erroring or bouncing to sign-in.
+  for (const [name, path, pattern] of [
+    ['trophy case', '/trophies', /\/trophies/],
+    ['catch logbook', '/catches', /\/catches/],
+    ['profile editor', '/me/edit', /\/me\/edit/],
+  ] as const) {
+    test(`${name} loads for the smoke account`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL(pattern);
+      await expect(page).not.toHaveURL(/sign_in/);
+    });
+  }
 });
 
 // Ephemeral write flow against production. OFF by default — opt in with

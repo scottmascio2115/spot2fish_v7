@@ -24,7 +24,9 @@ RSpec.describe TripSummaryMailer, type: :mailer do
 
     it 'renders the headers' do
       expect(mail.subject).to eq('Spot2Fish - You are invited to a fishing trip!')
-      expect(mail.to).to eq([user.email, other_user.email])
+      # Recipient order isn't guaranteed (no ORDER BY on trip.users), so compare
+      # as a set rather than asserting a specific order.
+      expect(mail.to).to match_array([user.email, other_user.email])
       expect(mail.from).to eq(['scott@spot2fish.com'])
     end
 
