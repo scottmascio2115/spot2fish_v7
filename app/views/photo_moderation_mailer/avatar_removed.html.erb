@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your profile photo was removed</title>
+  <style>
+    body, h1, h2, p, a { margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #212121;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid #E0E0E0;
+    }
+    .header { text-align: center; margin-bottom: 20px; }
+    .header h1 { font-size: 24px; margin-bottom: 10px; }
+    .content p { font-size: 16px; margin-bottom: 10px; }
+    .notice {
+      margin: 16px 0;
+      padding: 14px 16px;
+      background-color: #FFF3E0;
+      border-left: 4px solid #E65100;
+      border-radius: 4px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚠️ Your profile photo was removed</h1>
+    </div>
+    <div class="content">
+      <p>Hi <%= @recipient.name %>,</p>
+      <p>
+        The profile photo you uploaded to Spot2Fish was automatically screened and
+        deemed inappropriate, so we've removed it. Your profile now shows the
+        default silhouette.
+      </p>
+      <div class="notice">
+        <p style="margin: 0;">
+          You can upload a new profile photo any time — just make sure it follows
+          our community guidelines.
+        </p>
+      </div>
+      <p>
+        If you believe this was a mistake, please reach out and we'll take another
+        look.
+      </p>
+    </div>
+    <%= render 'layouts/email_footer' %>
+  </div>
+</body>
+</html>

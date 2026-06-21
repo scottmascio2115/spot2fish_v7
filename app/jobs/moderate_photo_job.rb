@@ -45,6 +45,9 @@ class ModeratePhotoJob
       Sentry.capture_message(
         "Auto-purged unsafe #{record.class.name}##{record.id} #{attachment_name}: #{result.summary}"
       )
+      # Only Users (avatars) have an address to notify; other non-reportable
+      # attachments are purged silently.
+      AvatarModerationNotificationJob.perform_async(record.id) if record.is_a?(User)
     end
   end
 

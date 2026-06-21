@@ -227,11 +227,13 @@ $trophy-bronze-soft: #f0d9bf;
 // Catch-form hint nudging anglers to photograph trophy-worthy catches.
 .m3-catch-form__trophy-hint {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.3rem;
 
   .material-symbols-outlined {
+    flex-shrink: 0;
     font-size: 1.1rem;
+    line-height: inherit;
     color: $trophy-gold;
   }
 }

@@ -14,6 +14,7 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
     allow(ModeratePhotoJob).to receive(:perform_async)
     allow(ContentModerationService).to receive(:configured?).and_return(true)
     allow(ReportNotificationJob).to receive(:perform_async)
+    allow(AvatarModerationNotificationJob).to receive(:perform_async)
     allow(Sentry).to receive(:capture_message)
     allow(Sentry).to receive(:capture_exception)
   end
@@ -82,6 +83,18 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       stub_service(unsafe)
       expect { run }.not_to change(Report, :count)
       expect(Sentry).to have_received(:capture_message).with(/Auto-purged unsafe User/)
+    end
+
+    it 'emails the user that their avatar was removed' do
+      stub_service(unsafe)
+      run
+      expect(AvatarModerationNotificationJob).to have_received(:perform_async).with(record.id)
+    end
+
+    it 'does not email when the avatar is safe' do
+      stub_service(safe)
+      run
+      expect(AvatarModerationNotificationJob).not_to have_received(:perform_async)
     end
   end
 
