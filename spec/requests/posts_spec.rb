@@ -62,6 +62,19 @@ RSpec.describe 'Posts', type: :request do
         expect(UnfurlLinkJob).not_to have_received(:perform_async)
         expect(user.posts.last.link_provider).to eq('youtube')
       end
+
+      it 'enqueues photo moderation when a post is created with a photo', :photo_moderation do
+        allow(ModeratePhotoJob).to receive(:perform_async)
+        post posts_path,
+             params: { post: { body: 'My catch', photo: fixture_file_upload('sample.png', 'image/png') } }
+        expect(ModeratePhotoJob).to have_received(:perform_async).with('Post', user.posts.last.id, 'photo')
+      end
+
+      it 'does not enqueue photo moderation for a text-only post', :photo_moderation do
+        allow(ModeratePhotoJob).to receive(:perform_async)
+        post posts_path, params: { post: { body: 'No photo here' } }
+        expect(ModeratePhotoJob).not_to have_received(:perform_async)
+      end
     end
   end
 
@@ -95,6 +108,39 @@ RSpec.describe 'Posts', type: :request do
                     link_title: 'A Great Read')
       get feed_path
       expect(response.body).not_to include('turbo-cable-stream-source')
+    end
+  end
+
+  describe 'GET /posts/:id (visibility of reported posts)' do
+    before { sign_in user }
+
+    it 'shows a post that is not under review' do
+      visible = create(:post, user: user, body: 'A clean post')
+      get post_path(visible)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('A clean post')
+    end
+
+    it 'hides a reported post from other members behind a redirect' do
+      reported = create(:post, body: 'Reported post')
+      create(:report, reportable: reported)
+      get post_path(reported)
+      expect(response).to redirect_to(feed_path)
+    end
+
+    it 'still lets the author view their own reported post' do
+      own = create(:post, user: user, body: 'My flagged post')
+      create(:report, reportable: own)
+      get post_path(own)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'lets an admin view a reported post for moderation' do
+      sign_in create(:user, :admin)
+      reported = create(:post, body: 'Reported post')
+      create(:report, reportable: reported)
+      get post_path(reported)
+      expect(response).to have_http_status(:ok)
     end
   end
 

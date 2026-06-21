@@ -37,6 +37,14 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('Log a Catch')
       end
+
+      it 'tells anglers a photo is required for Trophy Case eligibility' do
+        spot
+        fish
+        get new_catch_path
+        expect(response.body).to match(/only catches with a photo/i)
+        expect(response.body).to include('m3-catch-form__trophy-hint')
+      end
     end
 
     describe 'GET /catches/:id/edit' do
@@ -71,6 +79,21 @@ RSpec.describe 'Catches', type: :request do
       it 'rejects a catch without a caught_at' do
         post catches_path, params: { catch: { fish_id: fish.id, spot_id: spot.id, caught_at: '' } }
         expect(response).to have_http_status(:unprocessable_entity)
+      end
+
+      it 'enqueues photo moderation when a catch is logged with a photo', :photo_moderation do
+        allow(ModeratePhotoJob).to receive(:perform_async)
+        params = valid_params.deep_merge(catch: { photo: fixture_file_upload('sample.png', 'image/png') })
+
+        post catches_path, params: params
+
+        expect(ModeratePhotoJob).to have_received(:perform_async).with('Catch', user.catches.last.id, 'photo')
+      end
+
+      it 'does not enqueue photo moderation for a photoless catch', :photo_moderation do
+        allow(ModeratePhotoJob).to receive(:perform_async)
+        post catches_path, params: valid_params
+        expect(ModeratePhotoJob).not_to have_received(:perform_async)
       end
     end
 

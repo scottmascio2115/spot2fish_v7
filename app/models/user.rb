@@ -2,6 +2,7 @@
 
 class User < ApplicationRecord
   include SmokeAccount
+  include PhotoModeratable
 
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
@@ -14,6 +15,7 @@ class User < ApplicationRecord
   has_many :comments, dependent: :destroy
   has_many :catches, dependent: :destroy
   has_one_attached :avatar
+  moderates_photo :avatar
 
   # One-way follow graph
   has_many :active_follows, class_name: 'Follow', foreign_key: :follower_id, dependent: :destroy

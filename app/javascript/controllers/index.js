@@ -7,6 +7,9 @@ import { application } from "./application"
 import AuthToggleController from "./auth_toggle_controller"
 application.register("auth-toggle", AuthToggleController)
 
+import ComboboxController from "./combobox_controller"
+application.register("combobox", ComboboxController)
+
 import ComposerController from "./composer_controller"
 application.register("composer", ComposerController)
 

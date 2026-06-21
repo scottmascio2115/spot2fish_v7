@@ -13,6 +13,10 @@ Rails.application.routes.draw do
 
   resources :catches
 
+  resources :trophies, only: %i[index show] do
+    resources :comments, only: %i[index create destroy]
+  end
+
   resources :trips
 
   get 'feed', to: 'feed#index'

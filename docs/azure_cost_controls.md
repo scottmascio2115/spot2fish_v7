@@ -36,6 +36,37 @@ In **Azure Cost Management → Budgets → Add**:
 - Keep Azure's **content filtering** at default or stricter to block abusive
   prompt patterns.
 
+## Image moderation (Azure AI Content Safety)
+
+Uploaded photos (post photos, catch photos, profile avatars) are screened for
+offensive content — sexual, violent, hateful, self-harm imagery — by
+`ContentModerationService`, which calls **Azure AI Content Safety's
+`image:analyze` API**. This is a *separate* Azure resource from the OpenAI
+deployment above, with its own endpoint and key; it does not touch Skipper or the
+prompt caps. It only checks for unsafe content, **not** whether a photo is
+fishing-related.
+
+How it works: on a new upload, `PhotoModeratable` (mixed into `Post`, `Catch`,
+`User`) enqueues `ModeratePhotoJob`. On a failure the job reuses the existing
+report pipeline — `Post`/`Catch` get an auto-filed system `Report` (hidden via
+`not_under_review`, surfaced in `Admin::ReportsController`), while a flagged
+avatar is purged back to the default silhouette.
+
+Setup:
+
+- Create a **Content Safety** resource in Azure and set `content_safety_url` and
+  `content_safety_api_key` (env or Rails credentials), mirroring `azure_url` /
+  `azure_api_key`. Never commit them.
+- It **fails open**: with no keys configured (development, test, CI),
+  `ContentModerationService.configured?` is false and moderation is skipped, so
+  uploads aren't blocked. Enforcement only kicks in once the keys are set.
+- Auto-filed reports need an owner: ensure at least one `User` with `admin: true`
+  exists (the lowest-id admin owns them).
+- `content_safety_threshold` (default `4`) tunes strictness — Content Safety
+  severities are `0/2/4/6`; lower = stricter, higher = more permissive.
+- Content Safety is billed per image analyzed; like the OpenAI resource, set a
+  Cost Management budget + alerts (item 2) on its resource group.
+
 ## App-side knobs (for reference)
 
 - `AiController::USER_PROMPT_LIMIT` — per-user prompts / 24h.

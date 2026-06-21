@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_20_000003) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_20_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -312,6 +312,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_20_000003) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "trophies", force: :cascade do |t|
+    t.bigint "fish_id", null: false
+    t.bigint "catch_id", null: false
+    t.integer "category", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["catch_id"], name: "index_trophies_on_catch_id"
+    t.index ["fish_id", "category"], name: "index_trophies_on_fish_id_and_category", unique: true
+    t.index ["fish_id"], name: "index_trophies_on_fish_id"
+  end
+
   create_table "user_spots", force: :cascade do |t|
     t.bigint "spot_id", null: false
     t.bigint "user_id", null: false
@@ -376,6 +387,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_20_000003) do
   add_foreign_key "spot_shares", "spots"
   add_foreign_key "spot_shares", "users"
   add_foreign_key "trip_emails", "trips"
+  add_foreign_key "trophies", "catches"
+  add_foreign_key "trophies", "fishes"
   add_foreign_key "user_spots", "spots"
   add_foreign_key "user_spots", "users"
 end

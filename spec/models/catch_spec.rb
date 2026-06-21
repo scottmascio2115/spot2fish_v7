@@ -94,4 +94,16 @@ RSpec.describe Catch, type: :model do
       expect { catch.spot.destroy }.to change(described_class, :count).by(-1)
     end
   end
+
+  describe 'species association and measurement units' do
+    it 'belongs to a fish (the species it competes as in the trophy case)' do
+      fish = create(:fish)
+      expect(create(:catch, fish: fish).fish).to eq(fish)
+    end
+
+    it 'documents imperial measurement units (inches / pounds)' do
+      expect(described_class::LENGTH_UNIT).to eq('in')
+      expect(described_class::WEIGHT_UNIT).to eq('lb')
+    end
+  end
 end

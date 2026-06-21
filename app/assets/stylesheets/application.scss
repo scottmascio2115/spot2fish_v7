@@ -15,6 +15,7 @@
 @use 'components/spot-card';
 @use 'components/feed';
 @use 'components/post-card';
+@use 'components/trophy-case';
 @use 'components/profile-header';
 @use 'components/card';
 @use 'components/snackbar';
@@ -27,6 +28,7 @@
 @use 'components/blog';
 @use 'components/progress';
 @use 'components/forms';
+@use 'components/combobox';
 @use 'components/admin';
 
 @use 'shepherd.js/dist/css/shepherd';

@@ -4,6 +4,8 @@
 # elements (ElementInternals), so giving them standard Rails field names
 # makes params arrive exactly as they would from native inputs.
 class MaterialFormBuilder < ActionView::Helpers::FormBuilder
+  include ComboboxFields
+
   def md_text_field(attribute, label: nil, type: nil, supporting_text: nil, **options)
     attrs = base_field_attrs(attribute, label, options)
     attrs[:type] = type if type

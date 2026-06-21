@@ -16,7 +16,7 @@ RSpec.describe 'Catches', type: :system, js: true do
         click_link 'Log a Catch'
 
         select_md 'catch_spot_id', value: spot.id
-        select_md 'catch_fish_id', value: fish.id
+        select_combobox 'catch_fish_id', label: 'Largemouth Bass'
         fill_in_md 'catch_weight', with: '4.5'
         fill_in_md 'catch_length', with: '18'
         fill_in_md 'catch_bait_used', with: 'Spinnerbait'

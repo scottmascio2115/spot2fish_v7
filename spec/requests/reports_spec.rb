@@ -5,7 +5,11 @@ require 'rails_helper'
 RSpec.describe 'Reports', type: :request do
   let(:user) { create(:user) }
 
-  before { sign_in user }
+  before do
+    sign_in user
+    # Keep the async notifier deterministic; specific examples assert on it.
+    allow(ReportNotificationJob).to receive(:perform_async)
+  end
 
   it 'reports a post' do
     target = create(:post)
@@ -62,5 +66,38 @@ RSpec.describe 'Reports', type: :request do
     expect do
       post reports_path, params: { reportable_type: 'User', reportable_id: user.id }
     end.not_to change(Report, :count)
+  end
+
+  describe 'notifying the content author that it is under review' do
+    it 'emails the author the first time their content is reported' do
+      target = create(:post)
+      post reports_path, params: { reportable_type: 'Post', reportable_id: target.id }
+      expect(ReportNotificationJob).to have_received(:perform_async).with('Post', target.id)
+    end
+
+    it 'notifies for catches and comments too' do
+      catch_target = create(:catch, :public)
+      post reports_path, params: { reportable_type: 'Catch', reportable_id: catch_target.id }
+      expect(ReportNotificationJob).to have_received(:perform_async).with('Catch', catch_target.id)
+    end
+
+    it 'does not notify again once the content is already under review' do
+      target = create(:post)
+      create(:report, reportable: target) # another member already flagged it
+      post reports_path, params: { reportable_type: 'Post', reportable_id: target.id }
+      expect(ReportNotificationJob).not_to have_received(:perform_async)
+    end
+
+    it 'does not notify when an author reports their own content' do
+      own_post = create(:post, user: user)
+      post reports_path, params: { reportable_type: 'Post', reportable_id: own_post.id }
+      expect(ReportNotificationJob).not_to have_received(:perform_async)
+    end
+
+    it 'does not notify for reported trophies (auto-awarded, not authored)' do
+      trophy = create(:trophy)
+      post reports_path, params: { reportable_type: 'Trophy', reportable_id: trophy.id }
+      expect(ReportNotificationJob).not_to have_received(:perform_async)
+    end
   end
 end

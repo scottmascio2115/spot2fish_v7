@@ -16,11 +16,12 @@ class FeedController < ApplicationController
   private
 
   def feed_items
-    posts   = feed_posts.to_a
-    spots   = feed_spots.to_a
-    catches = feed_catches.to_a
-    FeedRanker.new(posts + spots + catches, seed: ranking_seed,
-                                            like_counts: like_counts(posts, spots, catches)).ranked
+    posts    = feed_posts.to_a
+    spots    = feed_spots.to_a
+    catches  = feed_catches.to_a
+    trophies = feed_trophies.to_a
+    FeedRanker.new(posts + spots + catches + trophies, seed: ranking_seed,
+                                                       like_counts: like_counts(posts, spots, catches)).ranked
   end
 
   def like_counts(posts, spots, catches)
@@ -50,6 +51,16 @@ class FeedController < ApplicationController
     author_ids = current_user.following.ids << current_user.id
     Catch.where(user_id: author_ids).shared_publicly.not_under_review
          .includes(:user, :fish, :spot).with_attached_photo
+  end
+
+  # Trophies won by you or anglers you follow. Eager-load species, the winning
+  # catch + its photo, the angler and the comment thread so the trophy card (and
+  # its private-spot redaction) renders without N+1s.
+  def feed_trophies
+    author_ids = current_user.following.ids << current_user.id
+    Trophy.not_under_review
+          .joins(:catch).where(catches: { user_id: author_ids })
+          .includes(:fish, comments: :user, catch: [:user, :spot, { photo_attachment: :blob }])
   end
 
   def feed_spot_ids

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your content is under review</title>
+  <style>
+    body, h1, h2, p, a { margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #212121;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid #E0E0E0;
+    }
+    .header { text-align: center; margin-bottom: 20px; }
+    .header h1 { font-size: 24px; margin-bottom: 10px; }
+    .content p { font-size: 16px; margin-bottom: 10px; }
+    .notice {
+      margin: 16px 0;
+      padding: 14px 16px;
+      background-color: #FFF3E0;
+      border-left: 4px solid #E65100;
+      border-radius: 4px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚠️ Your <%= @content_label %> is under review</h1>
+    </div>
+    <div class="content">
+      <p>Hi <%= @recipient.name %>,</p>
+      <p>
+        Your <%= @content_label %> on Spot2Fish was reported by another member, so
+        we've temporarily hidden it from public view while our team reviews it.
+      </p>
+      <div class="notice">
+        <p style="margin: 0;">
+          If the <%= @content_label %> is found to violate our community guidelines —
+          or if several of your items are reported —
+          <strong>your account could be suspended</strong>.
+          You won't be able to post new content while your account is under review.
+        </p>
+      </div>
+      <p>
+        If you believe this was a mistake, no action is needed — an admin will take
+        a look and restore your <%= @content_label %> if everything checks out.
+      </p>
+    </div>
+    <%= render 'layouts/email_footer' %>
+  </div>
+</body>
+</html>

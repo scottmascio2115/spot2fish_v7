@@ -1,0 +1,53 @@
+// Searchable combobox (e.g. the catch-form species picker). A wrapper around an
+// md-outlined-text-field search box with a filterable listbox dropped beneath it,
+// styled as an MD3 menu surface. The text field keeps its own MD3 styling; this
+// only positions the wrapper and skins the option list.
+.m3-combobox {
+  position: relative;
+
+  md-outlined-text-field {
+    width: 100%;
+  }
+}
+
+.m3-combobox__list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  max-height: 16rem;
+  overflow-y: auto;
+  background: var(--md-sys-color-surface-container);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.m3-combobox__option {
+  padding: 0.625rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+
+  // `is-active` = keyboard cursor; hover = pointer. Both use the same tint.
+  &:hover,
+  &.is-active {
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  &.is-selected {
+    color: var(--md-sys-color-primary);
+    font-weight: 600;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}

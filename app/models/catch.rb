@@ -6,17 +6,37 @@
 # and, via Reportable, flagged and auto-hidden like posts and spots).
 class Catch < ApplicationRecord
   include Reportable
+  include PhotoModeratable
+
+  # Measurement units. The app is imperial: `length` is in inches, `weight` in
+  # pounds. Stored as plain floats; these constants are the one place the
+  # convention is documented and the labels the UI/Trophy read from.
+  LENGTH_UNIT = 'in'
+  WEIGHT_UNIT = 'lb'
 
   belongs_to :user
   belongs_to :spot
   belongs_to :fish
 
   has_one_attached :photo
+  moderates_photo :photo
   has_many :likes, as: :likeable, dependent: :destroy
+  # A trophy points at its winning catch (FK NOT NULL). Destroying that catch
+  # clears the trophy in the same transaction (avoids an FK violation); the
+  # after_commit hook then re-awards the species from the surviving catches.
+  has_many :trophies, dependent: :destroy
 
   validates :caught_at, presence: true
   validates :weight, numericality: { greater_than: 0 }, allow_nil: true
   validates :length, numericality: { greater_than: 0 }, allow_nil: true
+
+  # A catch competes for its species' length/weight trophies, so re-award on
+  # every change. We hook `after_save`/`after_destroy` (not after_commit) so the
+  # award runs in the same transaction as the catch — and because `has_one_attached`
+  # is declared above, ActiveStorage has already persisted the photo attachment by
+  # the time the awarder's `joins(:photo_attachment)` eligibility check runs.
+  after_save :reevaluate_trophies
+  after_destroy :reevaluate_trophies
 
   scope :ordered, -> { order(caught_at: :desc) }
   scope :shared_publicly, -> { where(public: true) }
@@ -28,5 +48,17 @@ class Catch < ApplicationRecord
 
   def viewable_by?(user)
     public? || (user.present? && user_id == user.id)
+  end
+
+  private
+
+  # Re-award the current species, plus the previous one if the catch was moved to
+  # a different species (so the old species doesn't keep a stale trophy).
+  def reevaluate_trophies
+    TrophyAwarder.reevaluate_for(fish_id)
+    return unless saved_change_to_fish_id?
+
+    previous = fish_id_before_last_save
+    TrophyAwarder.reevaluate_for(previous) if previous
   end
 end

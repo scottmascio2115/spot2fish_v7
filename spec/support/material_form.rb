@@ -22,6 +22,17 @@ module MaterialFormHelpers
     set_value(el, value)
   end
 
+  # Drives the searchable combobox (md_combobox): types the option label into the
+  # search box (which filters the list) and clicks the matching option, just like
+  # a user. `locator` is the hidden field id (e.g. 'catch_fish_id').
+  def select_combobox(locator, label:)
+    hidden = find_md(locator)
+    combobox = hidden.find(:xpath, "./ancestor::div[contains(concat(' ', @class, ' '), ' m3-combobox ')]")
+    input = combobox.find("md-outlined-text-field[data-combobox-target='input']", visible: :all)
+    set_value(input, label)
+    combobox.find("li[role='option']", exact_text: label).click
+  end
+
   # Checkboxes carry no id (the form builder omits it), so target by name +
   # value — e.g. check_md("user[agreed_to_terms]", "1").
   def check_md(name, value)
@@ -47,8 +58,8 @@ module MaterialFormHelpers
     JS
   end
 
-  def set_value(el, value)
-    page.execute_script(<<~JS, el, value.to_s)
+  def set_value(element, value)
+    page.execute_script(<<~JS, element, value.to_s)
       const el = arguments[0];
       el.value = arguments[1];
       el.dispatchEvent(new Event('input', { bubbles: true }));

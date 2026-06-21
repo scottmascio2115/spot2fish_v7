@@ -13,5 +13,12 @@ FactoryBot.define do
     trait :public do
       public { true }
     end
+
+    # A catch with a photo attached — the gate for trophy eligibility.
+    trait :with_photo do
+      after(:build) do |catch|
+        catch.photo.attach(io: StringIO.new('img'), filename: 'catch.png', content_type: 'image/png')
+      end
+    end
   end
 end

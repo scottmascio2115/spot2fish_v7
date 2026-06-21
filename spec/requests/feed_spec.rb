@@ -72,6 +72,46 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).not_to include('Reported Marlin')
     end
 
+    describe 'awarded trophies in the feed (item 7)' do
+      # weight: nil keeps it to a single (length) trophy so assertions are clean.
+      def award_for(angler, fish_name:, spot:, length: 30.0)
+        fish = create(:fish, name: fish_name)
+        create(:catch, :with_photo, user: angler, fish: fish, spot: spot, length: length, weight: nil)
+      end
+
+      it 'surfaces a trophy won by a followed angler' do
+        user.follow(followed)
+        spot = create(:spot, name: 'Public Lake', visibility: :public_spot, users: [followed])
+        award_for(followed, fish_name: 'Trophy Muskie', spot: spot, length: 44)
+
+        get feed_path
+
+        expect(response.body).to include('Trophy Muskie')
+        expect(response.body).to include('earned a trophy')
+      end
+
+      it 'redacts a private spot on a trophy in the feed (DESIGN DECISION 3)' do
+        user.follow(followed)
+        spot = create(:spot, name: 'Hidden Cove', visibility: :private_spot, users: [followed])
+        award_for(followed, fish_name: 'Private Pike', spot: spot)
+
+        get feed_path
+
+        expect(response.body).to include('Private Pike')
+        expect(response.body).to include('Private spot')
+        expect(response.body).not_to include('Hidden Cove')
+      end
+
+      it "does not surface a stranger's trophy" do
+        spot = create(:spot, visibility: :public_spot, users: [stranger])
+        award_for(stranger, fish_name: 'Stranger Bass Trophy', spot: spot)
+
+        get feed_path
+
+        expect(response.body).not_to include('Stranger Bass Trophy')
+      end
+    end
+
     it 'hides reported posts and spots until they are reviewed' do
       user.follow(followed)
       reported_post = create(:post, user: followed, body: 'Reported angler post')

@@ -69,6 +69,8 @@ class CommentsController < ApplicationController
         Post.find(params[:post_id])
       elsif params[:spot_id]
         Spot.find(params[:spot_id])
+      elsif params[:trophy_id]
+        Trophy.find(params[:trophy_id])
       else
         raise ActiveRecord::RecordNotFound
       end

@@ -3,7 +3,8 @@
 # User-authored feed posts: create from the feed composer, view permalink, and
 # delete your own.
 class PostsController < ApplicationController
-  before_action :set_post, only: %i[show destroy]
+  before_action :set_viewable_post, only: %i[show]
+  before_action :set_post, only: %i[destroy]
   before_action :block_suspended_poster, only: %i[create]
 
   def show; end
@@ -44,6 +45,15 @@ class PostsController < ApplicationController
 
   def set_post
     @post = Post.find(params[:id])
+  end
+
+  # Viewing a post permalink: a reported post is hidden from everyone but its
+  # author and admins until an admin reviews it, so direct links can't reach it.
+  def set_viewable_post
+    @post = Post.find(params[:id])
+    return if !@post.under_review? || @post.user_id == current_user.id || current_user.admin?
+
+    redirect_to feed_path, alert: 'That post is under review.'
   end
 
   def post_params

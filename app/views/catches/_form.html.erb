@@ -17,8 +17,7 @@
         <div class="m3-form-row">
           <%= f.md_select :spot_id, @spots, label: 'Where did you catch it?', prompt: 'Choose a spot',
                           required: true %>
-          <%= f.md_select :fish_id, @fishes, label: 'What did you catch?', prompt: 'Choose a species',
-                          required: true %>
+          <%= f.md_combobox :fish_id, @fishes, label: 'What did you catch?', prompt: 'Search species…' %>
         </div>
 
         <div class="m3-form-row">
@@ -51,6 +50,12 @@
           </label>
           <%= f.md_checkbox :public, 'Share this catch with your crew' %>
         </div>
+
+        <p class="text-muted small mb-2 m3-catch-form__trophy-hint">
+          <%= m3_icon('emoji_events') %>
+          Add a photo to enter this catch in the <%= link_to 'Trophy Case', trophies_path %> —
+          only catches with a photo can hold a length or weight record for their species.
+        </p>
 
         <div class="m3-form-actions">
           <%= f.md_submit 'Save catch' %>

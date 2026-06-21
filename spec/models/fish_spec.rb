@@ -30,4 +30,24 @@ RSpec.describe Fish, type: :model do
     expect(fish.destroy).to be_falsey
     expect(fish.errors[:base]).to be_present
   end
+
+  # Fish IS the species catalog the Trophy Case is keyed on (table `fishes`),
+  # seeded from db/data/fish_species.yml by db/seeds.rb.
+  describe 'species catalog seed' do
+    let(:seed) { YAML.safe_load_file(Rails.root.join('db/data/fish_species.yml')) }
+
+    it 'lists a healthy spread of freshwater and saltwater species' do
+      expect(seed.size).to be >= 20
+    end
+
+    it 'has globally unique species names' do
+      names = seed.map { |attrs| attrs['name'] }
+      expect(names.uniq.size).to eq(names.size)
+    end
+
+    it 'upserts every catalog entry into the fishes table' do
+      seed.each { |attrs| Fish.find_or_initialize_by(name: attrs['name']).update!(attrs.except('name')) }
+      expect(Fish.count).to eq(seed.size)
+    end
+  end
 end

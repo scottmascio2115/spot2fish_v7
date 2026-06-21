@@ -5,9 +5,11 @@
 # providers render as embeds; other links render as link cards.
 class Post < ApplicationRecord
   include Reportable
+  include PhotoModeratable
 
   belongs_to :user
   has_one_attached :photo
+  moderates_photo :photo
   has_many :likes, as: :likeable, dependent: :destroy
   has_many :comments, as: :commentable, dependent: :destroy
 

@@ -20,4 +20,11 @@ module Reportable
   def under_review?
     reports.pending.exists?
   end
+
+  # The member who authored this content — the one notified when it's reported.
+  # Most reportables belong to a single `user`; a Spot has many owners, so fall
+  # back to its first owner.
+  def content_author
+    respond_to?(:user) ? user : users.first
+  end
 end
