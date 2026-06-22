@@ -18,7 +18,10 @@ Capybara.register_driver :selenium_chrome_headless do |app|
 end
 
 Capybara.javascript_driver = :selenium_chrome_headless
-Capybara.default_max_wait_time = 5
+# CI runners are slower and headless Chrome cold-starts add latency, so JS specs
+# (form submit -> Devise redirect -> feed render) can exceed the local 5s budget.
+# Give CI more headroom to avoid flaky timeouts without slowing local runs.
+Capybara.default_max_wait_time = ENV['CI'].present? ? 10 : 5
 Capybara.disable_animation = true
 Capybara.server = :puma, { Silent: true }
 

@@ -12,4 +12,13 @@ RSpec.configure do |config|
     example.run
     Rails.configuration.x.photo_moderation_enabled = original
   end
+
+  # `enabled?` also requires `configured?` (Azure Content Safety credentials).
+  # Those live in Rails credentials, which decrypt locally but NOT in CI (no
+  # master key), so the opted-in specs would silently skip enqueueing there.
+  # Force `configured?` true for tagged specs so they exercise the feature
+  # regardless of whether credentials are present in the environment.
+  config.before(:each, :photo_moderation) do
+    allow(ContentModerationService).to receive(:configured?).and_return(true)
+  end
 end
