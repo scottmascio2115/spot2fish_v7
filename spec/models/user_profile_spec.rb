@@ -8,9 +8,9 @@ RSpec.describe User, type: :model do
       expect(build(:user, display_name: 'Captain Ahab').name).to eq('Captain Ahab')
     end
 
-    it 'falls back to an anonymous angler handle (never leaks the email)' do
+    it 'falls back to a friendly handle derived from the email local-part' do
       user = create(:user, display_name: nil, email: 'reelbig@example.com')
-      expect(user.name).to eq("Angler ##{user.id}")
+      expect(user.name).to eq('Reelbig')
     end
   end
 

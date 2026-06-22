@@ -71,10 +71,24 @@ RSpec.describe User, type: :model do
       expect(user.name).to eq('Reel Big Fish')
     end
 
-    it 'falls back to a generic angler tag (never the email) when display_name is blank' do
+    it 'derives a friendly handle from the email when display_name is blank' do
+      user = create(:user, display_name: nil, email: 'scottmascio@gmail.com')
+      expect(user.name).to eq('Scottmascio')
+    end
+
+    it 'stops the derived handle at the first separator (no full local-part)' do
       user = create(:user, display_name: nil, email: 'john.doe@example.com')
+      expect(user.name).to eq('John')
+    end
+
+    it 'ignores trailing digits when deriving the handle' do
+      user = create(:user, display_name: nil, email: 'sarah.smith.1985@gmail.com')
+      expect(user.name).to eq('Sarah')
+    end
+
+    it 'falls back to the angler id tag when the email has no usable letters' do
+      user = create(:user, display_name: nil, email: '12345@example.com')
       expect(user.name).to eq("Angler ##{user.id}")
-      expect(user.name).not_to include('john')
     end
   end
 

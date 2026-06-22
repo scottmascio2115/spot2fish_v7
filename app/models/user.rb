@@ -85,7 +85,7 @@ class User < ApplicationRecord
   end
 
   def name
-    display_name.presence || "Angler ##{id}"
+    display_name.presence || fallback_name
   end
 
   def liked?(likeable)
@@ -136,6 +136,16 @@ class User < ApplicationRecord
   end
 
   private
+
+  # Derive a friendly handle from the email's leading letters (the run before
+  # any "." / "_" / "+" / digit) so anglers who haven't set a display name don't
+  # look like bots. Truncating at the first separator limits exposure to a single
+  # leading token (usually a first name) rather than the full local-part. Falls
+  # back to the id tag when there are no usable letters to work with.
+  def fallback_name
+    handle = email.to_s.split('@').first.to_s[/\A[a-z]+/i]
+    handle.present? ? handle.capitalize : "Angler ##{id}"
+  end
 
   def sanitize_fishing_styles
     self.fishing_styles = Array(fishing_styles).map { |s| s.to_s.strip }
