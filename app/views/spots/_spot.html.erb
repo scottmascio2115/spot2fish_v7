@@ -14,7 +14,7 @@
           <% owner = spot.users.first %>
           <% unless spot.owned_by?(current_user) %>
             <% if owner %>
-              <%= link_to profile_path(owner), class: 'm3-spot-card__author' do %>
+              <%= link_to profile_path(owner), class: 'm3-spot-card__author', data: { turbo_frame: '_top' } do %>
                 <%= avatar_tag(owner, size: 24) %><span><%= capitalize_name(owner.name) %></span>
               <% end %>
               <%= render 'shared/author_labels', user: owner %>

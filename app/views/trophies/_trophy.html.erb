@@ -32,7 +32,7 @@
     <% end %>
 
     <div class="m3-trophy-card__body">
-      <%= link_to profile_path(trophy.angler), class: 'm3-trophy-card__angler' do %>
+      <%= link_to profile_path(trophy.angler), class: 'm3-trophy-card__angler', data: { turbo_frame: '_top' } do %>
         <%= avatar_tag(trophy.angler, size: 28) %>
         <span><%= capitalize_name(trophy.angler.name) %></span>
       <% end %>

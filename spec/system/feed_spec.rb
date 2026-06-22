@@ -285,6 +285,42 @@ RSpec.describe 'Feed', type: :system, js: true do
       end
     end
 
+    describe "opening an angler's profile from a feed card" do
+      # Feed cards are each wrapped in a turbo frame; the author links must set
+      # data-turbo-frame="_top" or the click is swallowed by the frame and never
+      # navigates. These exercise the full click-through.
+      before { me.follow(angler) }
+
+      it 'navigates from a post card author to their profile' do
+        post = create(:post, user: angler, body: 'First cast of season!')
+        visit feed_path
+
+        within("#post_#{post.id}") { find('.m3-post-card__name').click }
+
+        expect(page).to have_current_path(profile_path(angler))
+      end
+
+      it 'navigates from a spot card author to their profile' do
+        spot = create(:spot, :public, users: [angler], name: 'Skyway Pier')
+        visit feed_path
+
+        within("#spot_#{spot.id}") { find('.m3-spot-card__author').click }
+
+        expect(page).to have_current_path(profile_path(angler))
+      end
+
+      it 'navigates from a catch card author to their profile' do
+        spot = create(:spot, users: [angler], name: 'Tarpon Alley')
+        catch = create(:catch, :public, user: angler, spot: spot,
+                                        fish: create(:fish, name: 'Trophy Tarpon'))
+        visit feed_path
+
+        within("#catch_#{catch.id}") { find('.m3-spot-card__author').click }
+
+        expect(page).to have_current_path(profile_path(angler))
+      end
+    end
+
     describe 'an empty feed' do
       it 'guides the angler to both Find Anglers and Discover' do
         visit feed_path

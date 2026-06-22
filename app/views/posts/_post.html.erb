@@ -4,11 +4,11 @@
     <div class="card-body">
       <div class="m3-post-card__header">
         <div class="m3-post-card__author">
-          <%= link_to profile_path(post.user) do %>
+          <%= link_to profile_path(post.user), data: { turbo_frame: '_top' } do %>
             <%= avatar_tag(post.user, size: 44) %>
           <% end %>
           <span class="m3-post-card__author-info">
-            <%= link_to capitalize_name(post.user.name), profile_path(post.user), class: 'm3-post-card__name' %>
+            <%= link_to capitalize_name(post.user.name), profile_path(post.user), class: 'm3-post-card__name', data: { turbo_frame: '_top' } %>
             <%= link_to post_path(post), class: 'm3-post-card__meta', data: { turbo_frame: '_top' } do %>
               <%= time_ago_in_words(post.created_at) %> ago
             <% end %>
