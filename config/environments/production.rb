@@ -50,7 +50,13 @@ Rails.application.configure do
   # Use Redis so the cache (and Rack::Attack's throttle counters that ride on it)
   # is shared across dynos/processes — an in-process store would let each dyno
   # keep its own counts, defeating the global AI rate limit.
-  config.cache_store = :redis_cache_store, { url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/1') }
+  redis_url = ENV.fetch('REDIS_URL', 'redis://localhost:6379/1')
+  cache_options = { url: redis_url }
+  # Heroku Redis serves TLS (rediss://) with a self-signed cert chain, so skip
+  # peer verification or the cache (and the Rack::Attack counters riding on it)
+  # silently fail to connect.
+  cache_options[:ssl_params] = { verify_mode: OpenSSL::SSL::VERIFY_NONE } if redis_url.start_with?('rediss://')
+  config.cache_store = :redis_cache_store, cache_options
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
   # config.active_job.queue_adapter = :resque
