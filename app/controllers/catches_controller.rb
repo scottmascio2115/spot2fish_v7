@@ -11,7 +11,7 @@ class CatchesController < ApplicationController
 
   def index
     @catches = current_user.catches
-                           .includes(:fish, :spot)
+                           .includes(:fish, :spot, :likes)
                            .ordered
                            .page(params[:page]).per(20)
   end

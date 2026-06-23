@@ -28,11 +28,13 @@ class DiscoverController < ApplicationController
   end
 
   def official_posts
-    Post.where(user_id: User.official.select(:id)).not_under_review.includes(:user).with_attached_photo
+    Post.where(user_id: User.official.select(:id)).not_under_review
+        .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo
   end
 
   def public_spots
-    Spot.public_spots.not_smoke_owned.not_under_review.includes(:users).ordered
+    Spot.public_spots.not_smoke_owned.not_under_review
+        .includes(:likes, users: { avatar_attachment: :blob }).ordered
   end
 
   def nearby_spots

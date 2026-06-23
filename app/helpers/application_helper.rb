@@ -59,4 +59,26 @@ module ApplicationHelper
       'info'
     end
   end
+
+  # Has the viewer already reported this record? Memoized per request and grouped
+  # by reportable type, so a page of cards costs one query per type instead of
+  # one `reports.exists?` per card (avoids an N+1 in the feed/discover cards).
+  def reported_by_current_user?(reportable)
+    return false unless current_user
+
+    @reported_ids ||= Hash.new do |cache, type|
+      cache[type] = current_user.reports.where(reportable_type: type).pluck(:reportable_id).to_set
+    end
+    @reported_ids[reportable.class.name].include?(reportable.id)
+  end
+
+  # Does the viewer already follow this author? Memoized per request so a page of
+  # author bylines costs a single `following.ids` query instead of one
+  # `following?` lookup per card.
+  def following_author?(author)
+    return false unless current_user
+
+    @following_author_ids ||= current_user.following.ids.to_set
+    @following_author_ids.include?(author.id)
+  end
 end

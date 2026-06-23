@@ -10,6 +10,7 @@ class SpotsController < ApplicationController
     @spots = current_user.spots
                          .search_by_name(params[:q])
                          .sorted(params[:sort])
+                         .includes(:likes, users: { avatar_attachment: :blob })
                          .page(params[:page]).per(100)
   end
 

@@ -9,7 +9,9 @@ class CommentsController < ApplicationController
   before_action :set_commentable, only: %i[index create]
 
   def index
-    @comments = @commentable.comments.not_under_review.most_liked.page(params[:page]).per(PER_PAGE)
+    @comments = @commentable.comments.not_under_review.most_liked
+                            .includes(:likes, user: { avatar_attachment: :blob })
+                            .page(params[:page]).per(PER_PAGE)
     respond_to do |format|
       format.turbo_stream
       format.html { redirect_to @commentable }

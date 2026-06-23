@@ -40,17 +40,19 @@ class FeedController < ApplicationController
 
   def feed_posts
     author_ids = current_user.following.ids << current_user.id
-    Post.where(user_id: author_ids).not_under_review.includes(:user).with_attached_photo
+    Post.where(user_id: author_ids).not_under_review
+        .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo
   end
 
   def feed_spots
-    Spot.where(id: feed_spot_ids).not_under_review.includes(:users)
+    Spot.where(id: feed_spot_ids).not_under_review
+        .includes(:likes, users: { avatar_attachment: :blob })
   end
 
   def feed_catches
     author_ids = current_user.following.ids << current_user.id
     Catch.where(user_id: author_ids).shared_publicly.not_under_review
-         .includes(:user, :fish, :spot).with_attached_photo
+         .includes(:likes, :fish, :spot, user: { avatar_attachment: :blob }).with_attached_photo
   end
 
   # Trophies won by you or anglers you follow. Eager-load species, the winning
@@ -60,7 +62,8 @@ class FeedController < ApplicationController
     author_ids = current_user.following.ids << current_user.id
     Trophy.not_under_review
           .joins(:catch).where(catches: { user_id: author_ids })
-          .includes(:fish, comments: :user, catch: [:user, :spot, { photo_attachment: :blob }])
+          .includes(:fish, comments: :user,
+                           catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }])
   end
 
   def feed_spot_ids

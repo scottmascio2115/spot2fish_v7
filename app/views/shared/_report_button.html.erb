@@ -1,5 +1,5 @@
 <%= turbo_frame_tag dom_id(reportable, :report) do %>
-  <% if current_user.reports.exists?(reportable: reportable) %>
+  <% if reported_by_current_user?(reportable) %>
     <span class="m3-btn m3-btn--text m3-report-btn m3-report-btn--done" aria-disabled="true">
       <%= m3_icon('flag') %> Reported
     </span>
