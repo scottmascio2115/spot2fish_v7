@@ -4,16 +4,19 @@
 # email before they're usable — a key defense against bot/throwaway-email signups.
 class AddConfirmableToUsers < ActiveRecord::Migration[8.0]
   def up
-    add_column :users, :confirmation_token, :string
-    add_column :users, :confirmed_at, :datetime
-    add_column :users, :confirmation_sent_at, :datetime
-    add_column :users, :unconfirmed_email, :string
-    add_index :users, :confirmation_token, unique: true
+    # Guarded so the migration is safe on databases where Devise confirmable
+    # columns/index already exist (e.g. a legacy schema carried over from an
+    # earlier incarnation of the app).
+    add_column :users, :confirmation_token, :string unless column_exists?(:users, :confirmation_token)
+    add_column :users, :confirmed_at, :datetime unless column_exists?(:users, :confirmed_at)
+    add_column :users, :confirmation_sent_at, :datetime unless column_exists?(:users, :confirmation_sent_at)
+    add_column :users, :unconfirmed_email, :string unless column_exists?(:users, :unconfirmed_email)
+    add_index :users, :confirmation_token, unique: true unless index_exists?(:users, :confirmation_token)
 
     # Treat every existing account as already confirmed so enabling :confirmable
     # doesn't lock out current users.
     User.reset_column_information
-    User.update_all(confirmed_at: Time.current)
+    User.where(confirmed_at: nil).update_all(confirmed_at: Time.current)
   end
 
   def down
