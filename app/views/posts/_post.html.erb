@@ -30,7 +30,7 @@
         <div class="m3-post-card__body"><%= linkify(post.body) %></div>
       <% end %>
       <% if post.photo.attached? %>
-        <%= image_tag web_image(post.photo, resize_to_limit: [1600, 1600]), class: 'm3-post-card__photo', alt: 'Post photo', loading: 'lazy' %>
+        <%= zoomable_image_tag post.photo, class: 'm3-post-card__photo', alt: 'Post photo', loading: 'lazy' %>
       <% end %>
       <% if post.link? %>
         <div id="<%= dom_id(post, :link) %>">

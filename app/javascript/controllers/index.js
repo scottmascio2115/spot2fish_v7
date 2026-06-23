@@ -22,6 +22,9 @@ application.register("flatpickr", FlatpickrController)
 import GeolocationController from "./geolocation_controller"
 application.register("geolocation", GeolocationController)
 
+import LightboxController from "./lightbox_controller"
+application.register("lightbox", LightboxController)
+
 import MapController from "./map_controller"
 application.register("map", MapController)
 

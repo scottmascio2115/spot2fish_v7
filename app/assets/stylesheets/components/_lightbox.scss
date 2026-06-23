@@ -1,0 +1,67 @@
+// Full-screen image viewer opened by the `lightbox` Stimulus controller.
+// Rendered as a native <dialog> (showModal), so it lives in the top layer and
+// the close button / backdrop sit above all page chrome.
+
+// Hint that an image is clickable to zoom.
+.m3-zoomable {
+  cursor: zoom-in;
+}
+
+.m3-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  z-index: 2000; // only matters in the non-modal fallback path
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.88);
+  }
+
+  // <dialog> is display:none until open; only lay it out once shown.
+  &[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.m3-lightbox__img {
+  max-width: 96vw;
+  max-height: 92dvh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--md-sys-shape-corner-medium);
+  box-shadow: var(--m3-elevation-3);
+  cursor: zoom-out;
+}
+
+.m3-lightbox__close {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 28px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(0, 0, 0, 0.7);
+  }
+}

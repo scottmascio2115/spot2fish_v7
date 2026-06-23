@@ -17,6 +17,17 @@ module ApplicationHelper
     attachment.variant(**options)
   end
 
+  # Renders a content photo that opens full-screen when clicked (or Enter'd).
+  # Wraps web_image (HEIC->JPEG) and wires the lightbox Stimulus controller,
+  # which lives on <body>.
+  def zoomable_image_tag(attachment, resize_to_limit: [1600, 1600], **options)
+    options[:class]    = [options[:class], 'm3-zoomable'].compact.join(' ')
+    options[:tabindex] = 0
+    options[:role]     = 'button'
+    options[:data]     = (options[:data] || {}).merge(action: 'click->lightbox#open keydown.enter->lightbox#open')
+    image_tag web_image(attachment, resize_to_limit: resize_to_limit), **options
+  end
+
   # Round avatar for a user: their uploaded photo, or a silhouette fallback.
   def avatar_tag(user, size: 40)
     dimension = "width:#{size}px;height:#{size}px"
