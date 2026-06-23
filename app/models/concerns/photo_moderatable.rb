@@ -18,6 +18,10 @@ module PhotoModeratable
   included do
     class_attribute :moderated_attachment, instance_writer: false
 
+    # Trusted seeding paths (e.g. StarterFeed::Backfill attaching official persona
+    # avatars) set this to skip moderation for house assets we already vouch for.
+    attr_accessor :skip_photo_moderation
+
     # ActiveStorage populates `attachment_changes` during save and clears it on
     # commit, so we capture the intent in after_save and enqueue in after_commit
     # (once the blob is durably persisted and has an id to download).
@@ -34,7 +38,8 @@ module PhotoModeratable
   private
 
   def capture_photo_moderation_change
-    @photo_moderation_pending = attachment_changes.key?(moderated_attachment)
+    @photo_moderation_pending =
+      !skip_photo_moderation && attachment_changes.key?(moderated_attachment)
   end
 
   def enqueue_photo_moderation

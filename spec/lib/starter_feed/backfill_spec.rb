@@ -54,6 +54,30 @@ RSpec.describe StarterFeed::Backfill do
     expect(counts.call).to eq(before)
   end
 
+  it 'attaches each persona their committed avatar' do
+    backfill.run
+
+    accounts = User.official
+    expect(accounts).to all(satisfy { |user| user.avatar.attached? })
+  end
+
+  it 'does not re-attach or duplicate avatars on a re-run' do
+    backfill.run
+    avatar_count = -> { ActiveStorage::Attachment.where(record_type: 'User', name: 'avatar').count }
+    before = avatar_count.call
+    expect(before).to be_positive
+
+    described_class.new(count: 12).run
+
+    expect(avatar_count.call).to eq(before)
+  end
+
+  it 'skips photo moderation for the trusted seed avatars', :photo_moderation do
+    expect(ModeratePhotoJob).not_to receive(:perform_async)
+
+    backfill.run
+  end
+
   it 'only seeds likes from official accounts onto official posts' do
     backfill.run
 

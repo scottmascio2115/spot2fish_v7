@@ -40,13 +40,18 @@ module StarterFeed
       load_yaml('accounts.yml').map do |attrs|
         user = User.find_or_initialize_by(email: attrs.fetch('email'))
         assign_new_credentials(user) if user.new_record?
-        user.update!(official: true, display_name: attrs['display_name'], bio: attrs['bio'],
-                     experience_level: attrs['experience_level'],
-                     favorite_species: attrs['favorite_species'],
-                     home_water: attrs['home_water'],
-                     fishing_styles: Array(attrs['fishing_styles']))
+        user.update!(profile_attributes(attrs))
+        AvatarFetcher.attach_to(user)
         user
       end
+    end
+
+    def profile_attributes(attrs)
+      { official: true, display_name: attrs['display_name'], bio: attrs['bio'],
+        experience_level: attrs['experience_level'],
+        favorite_species: attrs['favorite_species'],
+        home_water: attrs['home_water'],
+        fishing_styles: Array(attrs['fishing_styles']) }
     end
 
     def assign_new_credentials(user)

@@ -23,6 +23,7 @@ yarn build         # bundle JS;  yarn build:css for SCSS
 
 rake starter_feed:backfill      # (re)seed official personas, posts & public spots — idempotent
 rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE_API_KEY)
+rake starter_feed:fetch_avatars # (re)generate the committed persona avatar PNGs (DiceBear); FORCE=1 to overwrite
 # Editing/refreshing starter-feed content: docs/starter_feed.md
 ```
 
