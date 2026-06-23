@@ -46,15 +46,25 @@ module MaterialFormHelpers
   def click_md_button(text)
     button = find('md-filled-button', text: text, match: :first)
     await_upgrade(button)
-    # Dispatch the click via JS rather than Selenium's pointer click. On these
-    # LitElement buttons a native pointer click intermittently fails to invoke
-    # the host's click handler (so the form never submits) — worst right after a
-    # Turbo navigation. el.click() calls the handler directly and still fires a
-    # real bubbling click event, so Stimulus-action buttons keep working too.
-    page.driver.browser.execute_script('arguments[0].click();', button.native)
+    page.driver.browser.execute_script(SUBMIT_OR_CLICK_JS, button.native)
   end
 
   private
+
+  # Submit-aware activation for @material/web buttons. For a form-associated
+  # submit button we call form.requestSubmit(): it runs native validation and
+  # fires the `submit` event Turbo listens for, independent of the LitElement's
+  # internal click->submit plumbing (which intermittently no-ops right after a
+  # Turbo navigation, leaving the form silently unsubmitted). The custom element
+  # can't be passed as requestSubmit's submitter (it's not a native submit
+  # button), so we submit without one — fine for these single-submit forms.
+  # Non-form or type="button" buttons keep el.click() so Stimulus-action buttons
+  # still work.
+  SUBMIT_OR_CLICK_JS = <<~JS
+    const el = arguments[0];
+    if (el.form && el.type !== 'button') { el.form.requestSubmit(); }
+    else { el.click(); }
+  JS
 
   # Sets the property, dispatches events, then reports whether the value has
   # reached the *form* (not just the element). Returns true only once the form

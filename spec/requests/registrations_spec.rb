@@ -82,7 +82,7 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(mail.subject).to eq('Confirmation instructions')
     expect(mail.from).to eq(['scott@spot2fish.com'])
     expect(mail.to).to eq(['angler@example.com'])
-    expect(mail.body.encoded).to match(%r{/users/confirmation\?confirmation_token=\w})
+    expect(mail.body.encoded).to match(%r{/users/confirmation\?confirmation_token=[\w-]})
   end
 
   it 'auto-follows the official accounts so a new angler has a populated feed' do

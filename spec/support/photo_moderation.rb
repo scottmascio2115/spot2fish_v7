@@ -19,6 +19,11 @@ RSpec.configure do |config|
   # Force `configured?` true for tagged specs so they exercise the feature
   # regardless of whether credentials are present in the environment.
   config.before(:each, :photo_moderation) do
+    # Self-sufficient setup for tagged specs: force credentials present AND the
+    # master switch on, rather than relying on the around hook's metadata branch
+    # to flip the switch. (Safe for the fail-open job test, which re-stubs
+    # configured? false so enabled? still computes to false.)
     allow(ContentModerationService).to receive(:configured?).and_return(true)
+    Rails.configuration.x.photo_moderation_enabled = true
   end
 end
