@@ -1,0 +1,310 @@
+// Feed post cards: author row, body text, optional photo, and an action row
+// with like + report controls.
+.m3-post-card {
+  margin: 1rem 0;
+
+  .card-body {
+    padding: 1.25rem;
+  }
+}
+
+// Thin accent band on top, matching spot/catch cards so every feed card looks alike.
+.m3-post-card__band {
+  height: 6px;
+  background-color: var(--md-sys-color-outline-variant);
+}
+
+.m3-post-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.m3-post-card__author {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.m3-post-card__author-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.m3-post-card__name {
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.m3-post-card__meta {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.m3-post-card__body {
+  margin: 0.75rem 0;
+  color: var(--md-sys-color-on-surface);
+  white-space: pre-wrap;
+}
+
+.m3-post-card__photo {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  margin: 0.5rem 0;
+}
+
+// Embedded video (YouTube/Vimeo) rendered in a responsive 16:9 frame.
+.m3-post-card__embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 0.5rem 0;
+  border-radius: 12px;
+  overflow: hidden;
+
+  iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+}
+
+// Rich link card for non-video links (fishing blogs, articles).
+.m3-post-card__link-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0.5rem 0;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: var(--md-sys-color-surface-container-low);
+
+  &:hover {
+    background: var(--md-sys-color-surface-container);
+  }
+}
+
+.m3-post-card__link-image {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+}
+
+.m3-post-card__link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+}
+
+.m3-post-card__link-title {
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-post-card__link-desc {
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3-post-card__link-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+
+  .material-symbols-outlined {
+    font-size: 1rem;
+  }
+}
+
+.m3-post-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+
+  form {
+    display: inline-flex;
+  }
+}
+
+// Like button: fills the heart and tints when the viewer has liked the item.
+.m3-like-btn .material-symbols-outlined {
+  font-size: 1.125rem;
+}
+
+.m3-like-btn--active {
+  color: var(--md-sys-color-primary);
+
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+.m3-report-btn {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+// Static "Reported" state shown once the viewer has flagged the item.
+.m3-report-btn--done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.6;
+  cursor: default;
+  pointer-events: none;
+}
+
+// Report disclosure: a one-click summary that expands to an optional reason.
+.m3-report {
+  summary {
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker { display: none; }
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container-low);
+  }
+
+  &__label {
+    font: var(--md-sys-typescale-body-small);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &__select {
+    padding: 0.5rem;
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 8px;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+// Comments: a count header, the top-N comment thread (most-liked first), a
+// "load more" control, and an inline composer.
+.m3-comments {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--md-sys-color-on-surface-variant);
+
+    .material-symbols-outlined {
+      font-size: 1rem;
+    }
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__more {
+    margin: 0.25rem 0;
+  }
+
+  &__form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+
+    md-outlined-text-field {
+      flex: 1;
+    }
+  }
+}
+
+.m3-comment {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+
+  &__avatar {
+    flex-shrink: 0;
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  &__name {
+    font-weight: 500;
+    font-size: 0.875rem;
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__meta {
+    font-size: 0.75rem;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &__body {
+    font-size: 0.875rem;
+    color: var(--md-sys-color-on-surface);
+    white-space: pre-wrap;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+
+    .m3-like-btn .material-symbols-outlined {
+      font-size: 1rem;
+    }
+  }
+
+  &__delete {
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}

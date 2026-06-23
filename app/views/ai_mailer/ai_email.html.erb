@@ -3,107 +3,96 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Exciting News for Fishing Enthusiasts!</title>
-  <!-- Bootstrap CSS -->
-  <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
-  <!-- Font Awesome for icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+  <title>Introducing Skipper, your AI fishing guide</title>
   <style>
+    body, h1, h2, h3, p, a {
+      margin: 0;
+      padding: 0;
+    }
     body {
       font-family: Arial, sans-serif;
-      background-color: #f8f9fa;
-      padding: 20px;
+      background-color: #FFFFFF;
+      color: #212121;
+      line-height: 1.6;
     }
-    .email-container {
+    .container {
       max-width: 600px;
       margin: 0 auto;
-      background-color: #fff;
-      padding: 30px;
-      border-radius: 8px;
-      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      padding: 20px;
+      border: 1px solid #E0E0E0;
     }
     .header {
       text-align: center;
-      margin-bottom: 20px;
+      margin-bottom: 24px;
     }
     .header h1 {
-      color: #007bff;
-      font-size: 28px;
-      font-weight: bold;
+      font-size: 24px;
+      margin-bottom: 10px;
     }
-    .subheader {
-      margin-bottom: 30px;
-      color: #6c757d;
+    .header p {
+      font-size: 16px;
     }
-    .features {
-      margin-bottom: 30px;
+    .content {
+      margin-bottom: 20px;
     }
-    .features h3 {
-      color: #007bff;
-      font-size: 22px;
-      margin-bottom: 15px;
+    .content h2 {
+      font-size: 20px;
+      margin-bottom: 10px;
     }
-    .features ul {
-      list-style-type: none;
-      padding-left: 0;
+    .content p {
+      font-size: 16px;
+      margin-bottom: 10px;
     }
-    .features ul li {
+    .content ul {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 14px;
+    }
+    .content li {
+      font-size: 16px;
       margin-bottom: 10px;
     }
     .cta {
       text-align: center;
-      margin-top: 30px;
+      margin-top: 20px;
     }
     .cta a {
       display: inline-block;
-      padding: 12px 24px;
-      background-color: #007bff;
-      color: #fff;
+      padding: 15px 25px;
+      font-size: 18px;
+      color: #FFFFFF;
+      background-color: #00838F; /* Skipper accent */
       text-decoration: none;
       border-radius: 5px;
-      transition: background-color 0.3s ease;
     }
     .cta a:hover {
-      background-color: #0056b3;
-    }
-    .footer {
-      margin-top: 30px;
-      text-align: center;
-      color: #6c757d;
-      font-size: 14px;
+      background-color: #006064; /* Skipper accent, darker */
     }
   </style>
 </head>
 <body>
-  <div class="email-container">
+  <div class="container">
     <div class="header">
-      <h1><i class="fas fa-robot"></i> Introducing Alfred Your</h1>
-      <h1>AI Fishing Guide!</h1>
+      <h1>🤖 Introducing Skipper, your AI fishing guide</h1>
+      <p>Hey <%= @user.name %> — meet Skipper, your new AI fishing guide from Spot2Fish.</p>
     </div>
-    <div class="subheader">
-      <p>Hey Spot2fish community!</p>
-      <p>Are you passionate about fishing but sometimes struggle with finding the perfect spot, technique, or lure? Meet Alfred, your new AI fishing guide from Spot2fish! <i class="fas fa-fish"></i></p>
-    </div>
-    <div class="features">
-      <h3><i class="fas fa-robot"></i> Alfred is Happy to Help You With:</h3>
+    <div class="content">
+      <p>Passionate about fishing but sometimes struggle to find the perfect spot, technique, or lure? Just ask Skipper. 🐟</p>
+      <h2>Skipper is happy to help you with:</h2>
       <ul>
-        <li><strong>Spot Recommendations:</strong> Discover the hottest fishing spots near you.</li>
-        <li><strong>Technique Advice:</strong> Learn new fishing techniques and improve your skills.</li>
-        <li><strong>Lure Selection:</strong> Get expert recommendations on the best lure for your fishing goals.</li>
+        <li><strong>Spot recommendations:</strong> Discover the hottest fishing spots near you.</li>
+        <li><strong>Technique advice:</strong> Learn new fishing techniques and improve your skills.</li>
+        <li><strong>Lure selection:</strong> Get expert recommendations on the best lure for your goals.</li>
       </ul>
-      <p>Don't let uncertainty keep you from enjoying the perfect fishing experience. With Alfred by Spot2fish, you'll fish smarter, not harder! <i class="fas fa-rocket"></i></p>
+      <p>Don't let uncertainty keep you from the perfect fishing experience. With Skipper, you'll fish smarter, not harder. 🚀</p>
     </div>
     <div class="cta">
-      <a href="https://www.spot2fish.com/ai/fishing_guide">Ready to elevate your fishing game? Ask Alfred today!</a>
+      <a href="https://www.spot2fish.com/ai/fishing_guide">Ask Skipper a question</a>
     </div>
-    <div class="footer">
-      <p><strong>Alfred is in beta!</strong> It will undergo changes and improvements.</p>
-      <p>#Fishing #Spot2fish #AI #AlfredYourAIFishingGuide #FishingTips #OutdoorAdventure #TechInnovation</p>
+    <div class="content" style="margin-top: 24px; text-align: center; color: #757575;">
+      <p><strong>Skipper is in beta</strong> — it will keep changing and improving.</p>
     </div>
-    <div>
-      <small><a href="https://www.spot2fish.com/email_enroll">Unsubscribe</a></small>
-    </div>
+    <%= render 'layouts/email_footer' %>
   </div>
 </body>
 </html>
-

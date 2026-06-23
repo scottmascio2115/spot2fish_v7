@@ -1,0 +1,38 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Funnel & Retention</h1>
+  <p>How far new anglers get, and whether they come back.</p>
+</header>
+
+<section class="admin-section">
+  <h2 class="admin-section__title">Activation funnel</h2>
+  <div class="admin-chart">
+    <p class="admin-chart__hint">Distinct users reaching each stage, as a share of all sign-ups.</p>
+    <div class="admin-funnel">
+      <% @metrics.activation_funnel.each do |label, count, pct| %>
+        <div class="admin-funnel__row">
+          <span class="admin-funnel__label"><%= label %></span>
+          <div class="admin-funnel__track">
+            <div class="admin-funnel__bar" style="width: <%= pct %>%;"></div>
+          </div>
+          <span class="admin-funnel__value"><%= number_with_delimiter(count) %> (<%= pct %>%)</span>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</section>
+
+<section class="admin-section">
+  <h2 class="admin-section__title">Retention</h2>
+  <div class="admin-metric-grid">
+    <div class="admin-metric admin-metric--accent">
+      <span class="admin-metric__label">Returning Users</span>
+      <span class="admin-metric__value"><%= @metrics.returning_user_pct %>%</span>
+      <span class="admin-metric__sub">signed in more than once</span>
+    </div>
+  </div>
+  <div class="admin-chart" style="margin-top: 1.25rem;">
+    <h2 class="admin-chart__title">Sign-in Count Distribution</h2>
+    <p class="admin-chart__hint">How many times anglers have logged in.</p>
+    <%= column_chart @metrics.sign_in_count_distribution, colors: ['#1b6ef3'], library: { plugins: { legend: { display: false } } } %>
+  </div>
+</section>

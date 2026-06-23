@@ -1,0 +1,141 @@
+// Spot cards: thin color accent band on top instead of full colored
+// header/footer bands; structured body with actions + chips rows.
+.m3-spot-card {
+  margin: 1rem 0;
+
+  .card-body {
+    padding: 1.25rem;
+  }
+}
+
+.m3-spot-card__band {
+  height: 6px;
+  background-color: var(--md-sys-color-outline-variant);
+}
+
+.m3-spot-card__title {
+  margin-bottom: 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+
+  a {
+    color: var(--md-sys-color-on-surface);
+
+    &:hover {
+      color: var(--md-sys-color-primary);
+    }
+  }
+}
+
+.m3-spot-card__meta {
+  margin-bottom: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+// Angler directory card: avatar alongside the name/stats/chips column.
+.m3-angler-card__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.m3-angler-card__avatar {
+  flex: 0 0 auto;
+}
+
+.m3-angler-card__body {
+  min-width: 0;
+}
+
+// Name + guide badge on one line.
+.m3-angler-card__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// Inline stat row (followers · following · spots · catches).
+.m3-angler-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .material-symbols-outlined {
+    font-size: 1rem;
+  }
+}
+
+.m3-angler-card__bio {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-angler-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+
+  .material-symbols-outlined {
+    font-size: 1rem;
+  }
+}
+
+.m3-angler-card__joined {
+  opacity: 0.85;
+}
+
+// Author line on shared spot/catch cards: avatar (or silhouette) + linked name.
+.m3-spot-card__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: none;
+
+  &:hover span {
+    text-decoration: underline;
+  }
+}
+
+// Raw coordinates shown beneath a human-readable place name: dimmer + tighter.
+.m3-spot-card__coords {
+  margin-top: -0.5rem;
+  font-size: 0.6875rem;
+  opacity: 0.7;
+}
+
+.m3-spot-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  form {
+    display: inline-flex;
+  }
+}
+
+.m3-spot-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.375rem;
+}

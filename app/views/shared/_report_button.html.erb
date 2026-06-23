@@ -1,0 +1,29 @@
+<%= turbo_frame_tag dom_id(reportable, :report) do %>
+  <% if reported_by_current_user?(reportable) %>
+    <span class="m3-btn m3-btn--text m3-report-btn m3-report-btn--done" aria-disabled="true">
+      <%= m3_icon('flag') %> Reported
+    </span>
+  <% else %>
+    <details class="m3-report">
+      <summary class="m3-btn m3-btn--text m3-report-btn" aria-label="Report">
+        <%= m3_icon('flag') %> Report
+      </summary>
+      <%= form_with url: reports_path, method: :post, class: 'm3-report__form' do %>
+        <%= hidden_field_tag :reportable_type, reportable.class.name %>
+        <%= hidden_field_tag :reportable_id, reportable.id %>
+        <label class="m3-report__label" for="<%= dom_id(reportable, :report_reason) %>">
+          Why are you reporting this? (optional)
+        </label>
+        <%= select_tag :reason,
+              options_for_select(['Spam', 'Harassment or bullying', 'Inappropriate content', 'Other']),
+              include_blank: 'Select a reason',
+              id: dom_id(reportable, :report_reason),
+              class: 'm3-report__select' %>
+        <button type="submit" class="m3-btn m3-btn--text m3-report-btn"
+                data-turbo-submits-with="Reporting…">
+          <%= m3_icon('flag') %> Submit report
+        </button>
+      <% end %>
+    </details>
+  <% end %>
+<% end %>

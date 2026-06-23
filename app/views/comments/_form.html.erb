@@ -1,0 +1,10 @@
+<% comment = local_assigns.fetch(:comment, Comment.new) %>
+<%= turbo_frame_tag dom_id(commentable, :comment_form) do %>
+  <%= form_with model: [commentable, comment], builder: MaterialFormBuilder, class: 'm3-comments__form' do |f| %>
+    <% if comment.errors.any? %>
+      <div class="error-message"><%= comment.errors.full_messages.to_sentence.capitalize %></div>
+    <% end %>
+    <%= f.md_text_field :body, label: 'Add a comment…', id: "comment_body_#{dom_id(commentable)}" %>
+    <%= f.md_submit 'Comment', data: { turbo_submits_with: 'Posting…' } %>
+  <% end %>
+<% end %>

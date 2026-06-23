@@ -1,15 +1,11 @@
 <%= turbo_frame_tag "spots" do %>
-  <% @spots.each do |spot| %>
-    <% if spot.color.present? %>
-      <%= render partial: 'spot_with_color', locals: { spot: spot } %>
-    <% else %>
-      <%= render partial: 'spot', locals: { spot: spot } %>
-    <% end %>
+  <% spots.each do |spot| %>
+    <%= render partial: 'spot', locals: { spot: spot } %>
   <% end %>
-<% end %>
 
-<% if @spots.none? %>
-  <%= render "spots/no_spots_found" %>
-<% else %>
-  <div></div>
+  <%= paginate spots %>
+
+  <% if spots.none? && params[:q].present? %>
+    <%= render "spots/no_spots_found" %>
+  <% end %>
 <% end %>

@@ -1,5 +1,7 @@
-<p>Welcome <%= @email %>!</p>
-
-<p>You can confirm your account email through the link below:</p>
-
-<p><%= link_to 'Confirm my account to Spot2fish', confirmation_url(@resource, confirmation_token: @token) %></p>
+<div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif; background-color: #FFFFFF; color: #212121; line-height: 1.6;">
+  <h3 style="color: #212121;">Welcome <%= @email %>!</h3>
+  <p>You can confirm your account email through the link below:</p>
+  <div style="text-align: center; margin-top: 20px;">
+    <a href="<%= confirmation_url(@resource, confirmation_token: @token) %>" style="display: inline-block; padding: 15px 25px; font-size: 18px; color: #FFFFFF; background-color: #1976D2; text-decoration: none; border-radius: 5px;">Confirm my account</a>
+  </div>
+</div>

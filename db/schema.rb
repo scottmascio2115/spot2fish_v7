@@ -10,11 +10,23 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_22_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "abraham_histories", id: :serial, force: :cascade do |t|
+    t.string "controller_name"
+    t.string "action_name"
+    t.string "tour_name"
+    t.integer "creator_id", null: false
+    t.datetime "created_at", precision: nil, null: false
+    t.datetime "updated_at", precision: nil, null: false
+    t.index ["created_at"], name: "index_abraham_histories_on_created_at"
+    t.index ["creator_id"], name: "index_abraham_histories_on_creator_id"
+    t.index ["updated_at"], name: "index_abraham_histories_on_updated_at"
+  end
 
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
@@ -63,20 +75,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
-  create_table "blog_posts", force: :cascade do |t|
-    t.string "title", null: false
-    t.text "content", null: false
-    t.string "slug", null: false
-    t.date "published_date", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["published_date"], name: "index_blog_posts_on_published_date"
-    t.index ["slug"], name: "index_blog_posts_on_slug", unique: true
-  end
-
   create_table "catches", force: :cascade do |t|
     t.bigint "user_id", null: false
-    t.bigint "spot_id", null: false
+    t.bigint "spot_id"
     t.bigint "fish_id", null: false
     t.float "weight"
     t.float "length"
@@ -90,7 +91,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.index ["caught_at"], name: "index_catches_on_caught_at"
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"
+    t.index ["user_id", "caught_at"], name: "index_catches_on_user_id_and_caught_at"
     t.index ["user_id"], name: "index_catches_on_user_id"
+    t.index ["user_id"], name: "index_catches_on_user_id_public", where: "(public = true)"
   end
 
   create_table "chats", force: :cascade do |t|
@@ -98,6 +101,29 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_chats_on_user_id"
+  end
+
+  create_table "comments", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "commentable_type", null: false
+    t.bigint "commentable_id", null: false
+    t.index ["commentable_type", "commentable_id"], name: "index_comments_on_commentable"
+    t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "device_tokens", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "token", null: false
+    t.string "platform", default: "ios", null: false
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token"], name: "index_device_tokens_on_token", unique: true
+    t.index ["user_id", "token"], name: "index_device_tokens_on_user_id_and_token", unique: true
+    t.index ["user_id"], name: "index_device_tokens_on_user_id"
   end
 
   create_table "email_prospects", force: :cascade do |t|
@@ -123,23 +149,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.index ["water_type"], name: "index_fishes_on_water_type"
   end
 
-  create_table "label_spots", force: :cascade do |t|
-    t.bigint "label_id", null: false
-    t.bigint "spot_id", null: false
+  create_table "follows", force: :cascade do |t|
+    t.bigint "follower_id", null: false
+    t.bigint "followed_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["label_id"], name: "index_label_spots_on_label_id"
-    t.index ["spot_id"], name: "index_label_spots_on_spot_id"
+    t.index ["followed_id"], name: "index_follows_on_followed_id"
+    t.index ["follower_id", "followed_id"], name: "index_follows_on_follower_id_and_followed_id", unique: true
+    t.index ["follower_id"], name: "index_follows_on_follower_id"
   end
 
-  create_table "labels", force: :cascade do |t|
-    t.string "name", null: false
-    t.string "description"
-    t.string "color"
+  create_table "likes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "likeable_type", null: false
+    t.bigint "likeable_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
-    t.index ["user_id"], name: "index_labels_on_user_id"
+    t.index ["likeable_type", "likeable_id"], name: "index_likes_on_likeable"
+    t.index ["user_id", "likeable_type", "likeable_id"], name: "index_likes_on_user_and_likeable", unique: true
+    t.index ["user_id"], name: "index_likes_on_user_id"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -149,6 +177,46 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["chat_id"], name: "index_messages_on_chat_id"
+  end
+
+  create_table "posts", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "link_url"
+    t.string "link_provider"
+    t.string "link_title"
+    t.text "link_description"
+    t.string "link_image_url"
+    t.string "seed_key"
+    t.index ["created_at"], name: "index_posts_on_created_at"
+    t.index ["seed_key"], name: "index_posts_on_seed_key", unique: true
+    t.index ["user_id"], name: "index_posts_on_user_id"
+  end
+
+  create_table "reports", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "reportable_type", null: false
+    t.bigint "reportable_id", null: false
+    t.text "reason"
+    t.integer "status", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable"
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_pending_on_reportable", where: "(status = 0)"
+    t.index ["user_id", "reportable_type", "reportable_id"], name: "index_reports_on_user_and_reportable", unique: true
+    t.index ["user_id"], name: "index_reports_on_user_id"
+  end
+
+  create_table "spot_shares", force: :cascade do |t|
+    t.bigint "spot_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["spot_id", "user_id"], name: "index_spot_shares_on_spot_id_and_user_id", unique: true
+    t.index ["spot_id"], name: "index_spot_shares_on_spot_id"
+    t.index ["user_id"], name: "index_spot_shares_on_user_id"
   end
 
   create_table "spot_trips", id: false, force: :cascade do |t|
@@ -179,8 +247,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.string "state"
     t.string "address"
     t.string "country"
-    t.boolean "private", default: true
-    t.boolean "public", default: false
     t.boolean "saltwater"
     t.boolean "freshwater"
     t.text "strategy"
@@ -190,10 +256,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.string "picture_content_type"
     t.integer "picture_file_size"
     t.datetime "picture_updated_at"
-    t.string "color"
+    t.integer "visibility", default: 0, null: false
+    t.string "seed_key"
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["long"], name: "index_spots_on_long"
+    t.index ["seed_key"], name: "index_spots_on_seed_key", unique: true
+    t.index ["visibility"], name: "index_spots_on_visibility"
   end
 
   create_table "throttle_logs", force: :cascade do |t|
@@ -203,6 +272,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.datetime "timestamp"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["ip", "path", "timestamp"], name: "index_throttle_logs_on_ip_and_path_and_timestamp"
+    t.index ["timestamp"], name: "index_throttle_logs_on_timestamp"
+    t.index ["user_id", "timestamp"], name: "index_throttle_logs_on_user_id_and_timestamp"
   end
 
   create_table "trip_emails", force: :cascade do |t|
@@ -226,6 +299,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.datetime "end_date", precision: nil, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "trophies", force: :cascade do |t|
+    t.bigint "fish_id", null: false
+    t.bigint "catch_id", null: false
+    t.integer "category", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["catch_id"], name: "index_trophies_on_catch_id"
+    t.index ["fish_id", "category"], name: "index_trophies_on_fish_id_and_category", unique: true
+    t.index ["fish_id"], name: "index_trophies_on_fish_id"
   end
 
   create_table "user_spots", force: :cascade do |t|
@@ -253,21 +337,47 @@ ActiveRecord::Schema[8.0].define(version: 2026_01_12_002150) do
     t.string "last_sign_in_ip"
     t.boolean "agreed_to_terms", default: false
     t.boolean "email_enrolled", default: true
+    t.string "display_name"
+    t.text "bio"
+    t.date "birthdate"
+    t.boolean "official", default: false, null: false
+    t.string "experience_level"
+    t.string "favorite_species"
+    t.string "home_water"
+    t.string "fishing_styles", default: [], null: false, array: true
+    t.string "confirmation_token"
+    t.datetime "confirmed_at"
+    t.datetime "confirmation_sent_at"
+    t.string "unconfirmed_email"
+    t.boolean "founder", default: false, null: false
+    t.boolean "smoke_test", default: false, null: false
+    t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["founder"], name: "index_users_on_founder"
+    t.index ["official"], name: "index_users_on_official"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+    t.index ["smoke_test"], name: "index_users_on_smoke_test"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "catches", "fishes"
-  add_foreign_key "catches", "spots"
+  add_foreign_key "catches", "spots", on_delete: :nullify
   add_foreign_key "catches", "users"
   add_foreign_key "chats", "users"
-  add_foreign_key "label_spots", "labels"
-  add_foreign_key "label_spots", "spots"
-  add_foreign_key "labels", "users"
+  add_foreign_key "comments", "users"
+  add_foreign_key "device_tokens", "users"
+  add_foreign_key "follows", "users", column: "followed_id"
+  add_foreign_key "follows", "users", column: "follower_id"
+  add_foreign_key "likes", "users"
   add_foreign_key "messages", "chats"
+  add_foreign_key "posts", "users"
+  add_foreign_key "reports", "users"
+  add_foreign_key "spot_shares", "spots"
+  add_foreign_key "spot_shares", "users"
   add_foreign_key "trip_emails", "trips"
+  add_foreign_key "trophies", "catches"
+  add_foreign_key "trophies", "fishes"
   add_foreign_key "user_spots", "spots"
   add_foreign_key "user_spots", "users"
 end

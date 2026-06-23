@@ -5,7 +5,10 @@ class HomeController < ApplicationController
   skip_before_action :ensure_eula!
   layout 'home'
 
-  def index; end
+  def index
+    @signup_resource ||= User.new
+    @login_resource = User.new
+  end
 
   def email
     user = User.find_by(email: params[:email])

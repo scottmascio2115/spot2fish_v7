@@ -1,0 +1,315 @@
+# Common North American game fish, loaded by `rake catches:seed_fishes`
+# (idempotent, keyed on name). Edit freely — re-running the task upserts by name.
+---
+- name: Largemouth Bass
+  scientific_name: Micropterus salmoides
+  water_type: freshwater
+  common_baits: Plastic worms, crankbaits, spinnerbaits, jigs
+  typical_size_range: 1-10 lbs
+  fishing_techniques: Flipping, pitching, topwater at dawn and dusk
+- name: Smallmouth Bass
+  scientific_name: Micropterus dolomieu
+  water_type: freshwater
+  common_baits: Tube jigs, crayfish imitations, drop-shot rigs
+  typical_size_range: 1-6 lbs
+  fishing_techniques: Drop-shotting rocky structure, finesse plastics
+- name: Bluegill
+  scientific_name: Lepomis macrochirus
+  water_type: freshwater
+  common_baits: Worms, crickets, small jigs
+  typical_size_range: 0.25-1 lb
+  fishing_techniques: Bobber fishing near beds and cover
+- name: Black Crappie
+  scientific_name: Pomoxis nigromaculatus
+  water_type: freshwater
+  common_baits: Minnows, marabou jigs, small spinners
+  typical_size_range: 0.5-2 lbs
+  fishing_techniques: Spider rigging, jigging around brush piles
+- name: Channel Catfish
+  scientific_name: Ictalurus punctatus
+  water_type: freshwater
+  common_baits: Cut bait, nightcrawlers, stink bait
+  typical_size_range: 2-20 lbs
+  fishing_techniques: Bottom fishing, drifting cut bait
+- name: Walleye
+  scientific_name: Sander vitreus
+  water_type: freshwater
+  common_baits: Jigs tipped with minnows, crankbaits, nightcrawler harnesses
+  typical_size_range: 1-10 lbs
+  fishing_techniques: Trolling crankbaits, jigging at dawn and dusk
+- name: Northern Pike
+  scientific_name: Esox lucius
+  water_type: freshwater
+  common_baits: Spoons, large spinnerbaits, swimbaits
+  typical_size_range: 3-20 lbs
+  fishing_techniques: Casting weed edges, dead-baiting in cold water
+- name: Muskellunge
+  scientific_name: Esox masquinongy
+  water_type: freshwater
+  common_baits: Large bucktails, jerkbaits, topwater
+  typical_size_range: 10-40 lbs
+  fishing_techniques: Casting and trolling large lures, figure-eight at boatside
+- name: Yellow Perch
+  scientific_name: Perca flavescens
+  water_type: freshwater
+  common_baits: Minnows, worms, small jigs
+  typical_size_range: 0.25-1.5 lbs
+  fishing_techniques: Light tackle near bottom, ice fishing
+- name: Rainbow Trout
+  scientific_name: Oncorhynchus mykiss
+  water_type: freshwater
+  common_baits: Flies, spinners, PowerBait, salmon eggs
+  typical_size_range: 0.5-8 lbs
+  fishing_techniques: Fly fishing, drifting bait, trolling lakes
+- name: Brown Trout
+  scientific_name: Salmo trutta
+  water_type: freshwater
+  common_baits: Streamers, minnows, spinners
+  typical_size_range: 1-12 lbs
+  fishing_techniques: Fly fishing undercut banks, night fishing for big browns
+- name: Brook Trout
+  scientific_name: Salvelinus fontinalis
+  water_type: freshwater
+  common_baits: Dry flies, small spinners, worms
+  typical_size_range: 0.25-3 lbs
+  fishing_techniques: Fly fishing cold mountain streams
+- name: Lake Trout
+  scientific_name: Salvelinus namaycush
+  water_type: freshwater
+  common_baits: Spoons, tube jigs, large minnows
+  typical_size_range: 3-30 lbs
+  fishing_techniques: Deep trolling, vertical jigging
+- name: Chinook Salmon
+  scientific_name: Oncorhynchus tshawytscha
+  water_type: both
+  common_baits: Spoons, plugs, cut herring, roe
+  typical_size_range: 10-40 lbs
+  fishing_techniques: Downrigger trolling, drift fishing rivers
+- name: Coho Salmon
+  scientific_name: Oncorhynchus kisutch
+  water_type: both
+  common_baits: Spinners, spoons, flies, roe
+  typical_size_range: 4-15 lbs
+  fishing_techniques: Trolling, casting estuaries and rivers
+- name: Striped Bass
+  scientific_name: Morone saxatilis
+  water_type: both
+  common_baits: Live eels, bunker, swimbaits, topwater plugs
+  typical_size_range: 5-40 lbs
+  fishing_techniques: Surf casting, trolling, live-lining
+- name: Common Carp
+  scientific_name: Cyprinus carpio
+  water_type: freshwater
+  common_baits: Corn, dough balls, boilies
+  typical_size_range: 3-30 lbs
+  fishing_techniques: Bottom fishing with hair rigs, chumming
+- name: White Bass
+  scientific_name: Morone chrysops
+  water_type: freshwater
+  common_baits: Small jigs, spoons, inline spinners
+  typical_size_range: 0.5-3 lbs
+  fishing_techniques: Casting into schooling fish, spring spawning runs
+- name: Red Drum
+  scientific_name: Sciaenops ocellatus
+  water_type: saltwater
+  common_baits: Cut mullet, shrimp, gold spoons, soft plastics
+  typical_size_range: 2-40 lbs
+  fishing_techniques: Sight casting flats, bottom fishing inlets
+- name: Spotted Seatrout
+  scientific_name: Cynoscion nebulosus
+  water_type: saltwater
+  common_baits: Live shrimp, soft plastics under popping corks
+  typical_size_range: 1-8 lbs
+  fishing_techniques: Working grass flats, popping-cork rigs
+- name: Common Snook
+  scientific_name: Centropomus undecimalis
+  water_type: saltwater
+  common_baits: Live pilchards, jigs, swimbaits
+  typical_size_range: 3-25 lbs
+  fishing_techniques: Casting docks, bridges, and mangrove edges at night
+- name: Tarpon
+  scientific_name: Megalops atlanticus
+  water_type: saltwater
+  common_baits: Live crabs, mullet, large flies
+  typical_size_range: 40-150 lbs
+  fishing_techniques: Sight fishing passes, fly fishing flats
+- name: Flounder
+  scientific_name: Paralichthys lethostigma
+  water_type: saltwater
+  common_baits: Live minnows, finger mullet, soft plastics
+  typical_size_range: 1-8 lbs
+  fishing_techniques: Slow bottom dragging around structure and channels
+- name: Bluefish
+  scientific_name: Pomatomus saltatrix
+  water_type: saltwater
+  common_baits: Cut bunker, metal jigs, topwater plugs
+  typical_size_range: 2-15 lbs
+  fishing_techniques: Surf casting blitzes, trolling
+- name: Mahi-mahi
+  scientific_name: Coryphaena hippurus
+  water_type: saltwater
+  common_baits: Trolled ballyhoo, squid, live bait near weed lines
+  typical_size_range: 5-30 lbs
+  fishing_techniques: Trolling offshore weed lines and floating debris
+- name: Redear Sunfish
+  scientific_name: Lepomis microlophus
+  water_type: freshwater
+  common_baits: Red worms, grubs, small jigs near the bottom
+  typical_size_range: 0.25-2 lbs
+  fishing_techniques: Bottom fishing over shell beds, spring bedding areas
+- name: Green Sunfish
+  scientific_name: Lepomis cyanellus
+  water_type: freshwater
+  common_baits: Worms, crickets, tiny spinners
+  typical_size_range: 0.1-0.75 lb
+  fishing_techniques: Casting small baits around cover and rip-rap
+- name: Pumpkinseed
+  scientific_name: Lepomis gibbosus
+  water_type: freshwater
+  common_baits: Worms, small jigs, garden hackle under a bobber
+  typical_size_range: 0.1-0.75 lb
+  fishing_techniques: Bobber fishing weedy shallows
+- name: Blue Catfish
+  scientific_name: Ictalurus furcatus
+  water_type: freshwater
+  common_baits: Fresh cut shad, skipjack, live bait
+  typical_size_range: 3-50 lbs
+  fishing_techniques: Drifting and anchoring cut bait on river channels
+- name: Flathead Catfish
+  scientific_name: Pylodictis olivaris
+  water_type: freshwater
+  common_baits: Live bluegill, large shiners, goldfish
+  typical_size_range: 5-60 lbs
+  fishing_techniques: Live-baiting near deep cover and log jams at night
+- name: Black Bullhead
+  scientific_name: Ameiurus melas
+  water_type: freshwater
+  common_baits: Nightcrawlers, chicken liver, stink bait
+  typical_size_range: 0.5-3 lbs
+  fishing_techniques: Bottom fishing ponds and slow rivers after dark
+- name: Sauger
+  scientific_name: Sander canadensis
+  water_type: freshwater
+  common_baits: Jigs tipped with minnows, blade baits
+  typical_size_range: 0.75-4 lbs
+  fishing_techniques: Vertical jigging tailwaters and river channels
+- name: Bowfin
+  scientific_name: Amia calva
+  water_type: freshwater
+  common_baits: Cut bait, live shiners, soft plastics
+  typical_size_range: 3-12 lbs
+  fishing_techniques: Bottom fishing backwaters and swamps
+- name: Longnose Gar
+  scientific_name: Lepisosteus osseus
+  water_type: freshwater
+  common_baits: Live shiners, cut bait, rope lures
+  typical_size_range: 3-25 lbs
+  fishing_techniques: Float-rigging live bait, frayed-rope lures near the surface
+- name: White Crappie
+  scientific_name: Pomoxis annularis
+  water_type: freshwater
+  common_baits: Minnows, marabou jigs, small spinners
+  typical_size_range: 0.5-2 lbs
+  fishing_techniques: Spider rigging and dock shooting around brush
+- name: Cutthroat Trout
+  scientific_name: Oncorhynchus clarkii
+  water_type: freshwater
+  common_baits: Dry flies, nymphs, small spinners
+  typical_size_range: 0.5-6 lbs
+  fishing_techniques: Fly fishing mountain streams and stillwaters
+- name: White Sturgeon
+  scientific_name: Acipenser transmontanus
+  water_type: both
+  common_baits: Cut shad, salmon roe, lamprey, ghost shrimp
+  typical_size_range: 20-200 lbs
+  fishing_techniques: Heavy bottom fishing deep river holes
+- name: Sheepshead
+  scientific_name: Archosargus probatocephalus
+  water_type: saltwater
+  common_baits: Fiddler crabs, shrimp, sand fleas
+  typical_size_range: 1-10 lbs
+  fishing_techniques: Fishing tight to pilings, jetties, and reefs
+- name: Black Drum
+  scientific_name: Pogonias cromis
+  water_type: saltwater
+  common_baits: Blue crab, shrimp, clams
+  typical_size_range: 5-50 lbs
+  fishing_techniques: Bottom fishing channels, bridges, and oyster bars
+- name: Spanish Mackerel
+  scientific_name: Scomberomorus maculatus
+  water_type: saltwater
+  common_baits: Small spoons, Gotcha plugs, live shrimp
+  typical_size_range: 1-8 lbs
+  fishing_techniques: Casting and trolling fast through feeding schools
+- name: King Mackerel
+  scientific_name: Scomberomorus cavalla
+  water_type: saltwater
+  common_baits: Live menhaden, ribbonfish, trolled spoons
+  typical_size_range: 8-50 lbs
+  fishing_techniques: Slow-trolling live bait with stinger rigs
+- name: Cobia
+  scientific_name: Rachycentron canadum
+  water_type: saltwater
+  common_baits: Live eels, large jigs, pinfish
+  typical_size_range: 15-80 lbs
+  fishing_techniques: Sight casting to buoys, rays, and structure
+- name: Wahoo
+  scientific_name: Acanthocybium solandri
+  water_type: saltwater
+  common_baits: High-speed trolling lures, rigged ballyhoo
+  typical_size_range: 15-100 lbs
+  fishing_techniques: High-speed trolling near offshore drop-offs
+- name: Permit
+  scientific_name: Trachinotus falcatus
+  water_type: saltwater
+  common_baits: Live crabs, shrimp, crab-pattern flies
+  typical_size_range: 5-40 lbs
+  fishing_techniques: Sight fishing flats and wrecks
+- name: Bonefish
+  scientific_name: Albula vulpes
+  water_type: saltwater
+  common_baits: Live shrimp, small jigs, flies
+  typical_size_range: 2-12 lbs
+  fishing_techniques: Sight casting shallow tropical flats
+- name: Florida Pompano
+  scientific_name: Trachinotus carolinus
+  water_type: saltwater
+  common_baits: Sand fleas, shrimp, pompano jigs
+  typical_size_range: 1-5 lbs
+  fishing_techniques: Surf fishing troughs and sandbars
+- name: Pacific Halibut
+  scientific_name: Hippoglossus stenolepis
+  water_type: saltwater
+  common_baits: Herring, octopus, large jigs
+  typical_size_range: 15-200 lbs
+  fishing_techniques: Bottom fishing deep gravel flats
+- name: Lingcod
+  scientific_name: Ophiodon elongatus
+  water_type: saltwater
+  common_baits: Swimbaits, large jigs, live greenling
+  typical_size_range: 5-40 lbs
+  fishing_techniques: Jigging rocky reefs and pinnacles
+- name: Black Rockfish
+  scientific_name: Sebastes melanops
+  water_type: saltwater
+  common_baits: Shrimp flies, swimbaits, jigs
+  typical_size_range: 1-10 lbs
+  fishing_techniques: Jigging and drifting over rocky structure
+- name: Greater Amberjack
+  scientific_name: Seriola dumerili
+  water_type: saltwater
+  common_baits: Live blue runners, large jigs, butterfly jigs
+  typical_size_range: 15-90 lbs
+  fishing_techniques: Vertical jigging and live-baiting deep wrecks
+- name: Yellowtail Snapper
+  scientific_name: Ocyurus chrysurus
+  water_type: saltwater
+  common_baits: Cut bait chum, shrimp, small jigs
+  typical_size_range: 1-8 lbs
+  fishing_techniques: Chumming and drifting light leaders over reefs
+- name: Mangrove Snapper
+  scientific_name: Lutjanus griseus
+  water_type: saltwater
+  common_baits: Live shrimp, pilchards, cut bait
+  typical_size_range: 1-10 lbs
+  fishing_techniques: Fishing structure, docks, and reefs with light leaders

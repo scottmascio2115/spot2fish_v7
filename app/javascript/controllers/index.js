@@ -4,14 +4,44 @@
 
 import { application } from "./application"
 
-import RemovalsController from "./removals_controller.js"
-application.register("removals", RemovalsController)
+import AuthToggleController from "./auth_toggle_controller"
+application.register("auth-toggle", AuthToggleController)
 
-import FlatpickrController from "./flatpickr_controller.js"
+import ComboboxController from "./combobox_controller"
+application.register("combobox", ComboboxController)
+
+import ComposerController from "./composer_controller"
+application.register("composer", ComposerController)
+
+import FilePreviewController from "./file_preview_controller"
+application.register("file-preview", FilePreviewController)
+
+import FlatpickrController from "./flatpickr_controller"
 application.register("flatpickr", FlatpickrController)
 
-import ColorController from "./color_controller.js"
-application.register("color", ColorController)
+import GeolocationController from "./geolocation_controller"
+application.register("geolocation", GeolocationController)
 
-import NestedForm from 'stimulus-rails-nested-form'
-application.register('nested-form', NestedForm)
+import MapController from "./map_controller"
+application.register("map", MapController)
+
+import NavDrawerController from "./nav_drawer_controller"
+application.register("nav-drawer", NavDrawerController)
+
+import RemovalsController from "./removals_controller"
+application.register("removals", RemovalsController)
+
+import SpotSearchController from "./spot_search_controller"
+application.register("spot-search", SpotSearchController)
+
+import SuggestionController from "./suggestion_controller"
+application.register("suggestion", SuggestionController)
+
+import ThemeController from "./theme_controller"
+application.register("theme", ThemeController)
+
+import TurnstileController from "./turnstile_controller"
+application.register("turnstile", TurnstileController)
+
+import VisibilityController from "./visibility_controller"
+application.register("visibility", VisibilityController)

@@ -1,0 +1,127 @@
+@use '../tokens/breakpoints' as bp;
+
+// Custom M3 top app bar (@material/web has no stable app bar component).
+.m3-app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  background-color: var(--md-sys-color-surface-container);
+  box-shadow: var(--m3-elevation-1);
+}
+
+.m3-app-bar__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.75rem;
+}
+
+.m3-app-bar__nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background-color: var(--md-sys-color-surface-container-highest);
+    text-decoration: none;
+  }
+
+  &.active {
+    background-color: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+
+  // Flagship feature link (Skipper) reads as a highlighted pill even when inactive,
+  // using the Skipper brand accent to match the Skipper CTAs across the app.
+  &--feature {
+    background-color: var(--app-color-skipper-container);
+    color: var(--app-color-on-skipper-container);
+
+    &:hover {
+      background-color: var(--app-color-skipper-container);
+      filter: brightness(0.96);
+    }
+
+    &.active {
+      background-color: var(--app-color-skipper);
+      color: var(--app-color-on-skipper);
+    }
+  }
+
+  .material-symbols-outlined {
+    font-size: 1.25rem;
+  }
+}
+
+// Hamburger button: hidden on desktop, shown below the drawer threshold.
+.m3-app-bar__menu {
+  display: none;
+}
+
+// Below md the inline link row is replaced by the slide-in nav drawer.
+@include bp.down(md) {
+  .m3-app-bar {
+    gap: 0.125rem;
+    padding: 0.5rem 0.5rem;
+  }
+
+  .m3-app-bar__menu {
+    display: inline-flex;
+  }
+
+  .m3-app-bar__nav {
+    display: none;
+  }
+
+  .m3-app-bar__logo img {
+    height: 38px;
+  }
+}
+
+// On the smallest screens the avatar alone identifies the account.
+@include bp.down(sm) {
+  .m3-app-bar__account span {
+    display: none;
+  }
+}
+
+.m3-app-bar__logo {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0; // never let the row squeeze the logo into a sliver
+
+  img {
+    height: 50px;
+    width: auto; // preserve aspect ratio when space is tight
+  }
+}
+
+.m3-app-bar__spacer {
+  flex: 1;
+}
+
+.m3-app-bar__account {
+  flex-shrink: 0;
+}
+
+.m3-app-bar md-icon-button {
+  --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
+  flex-shrink: 0;
+}
+
+// The logo artwork is black; invert it so it stays visible on dark surfaces
+html[data-theme='dark'] .m3-app-bar__logo img,
+html[data-theme='dark'] .image-container img {
+  filter: invert(1);
+}

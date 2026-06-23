@@ -1,0 +1,54 @@
+# Onboarding tour shown on the Feed (feed#index) to signed-in users who haven't
+# completed it. The first step is intentionally unattached so the tour always
+# starts; nav-anchored steps auto-skip when their target isn't visible (e.g. the
+# desktop app bar on a mobile viewport). See app/views/application/_abraham.html.erb.
+skipper_intro:
+  steps:
+    1:
+      title: "Welcome aboard!"
+      text: "Skipper here, your AI fishing guide. Let me show you around Spot2Fish in a few quick steps."
+    2:
+      title: "Share with your crew"
+      text: "Post your latest catch, a photo, or a fishing video link. Whatever you share shows up in your crew's feed."
+      attachTo:
+        element: "#post_composer"
+        placement: "bottom"
+    3:
+      title: "Your feed"
+      text: "Posts and spots from the anglers you follow land here, freshest first."
+      # Anchored to the first feed card (a small element), not the full #feed_items
+      # container — a container taller than a phone screen pushes the popover off
+      # the top. Skips gracefully when the feed is empty.
+      attachTo:
+        element: "#feed_items > :first-child"
+        placement: "bottom"
+    4:
+      title: "Ask Skipper"
+      text: "Chat with me anytime for bait recommendations, tactics, and local know-how."
+      attachTo:
+        element: ".m3-app-bar__nav-link--feature"
+        placement: "bottom"
+    5:
+      title: "Save your spots"
+      text: "Pin the places you fish and keep your honey holes organized and private."
+      attachTo:
+        element: "[data-tour='spots']"
+        placement: "bottom"
+    6:
+      title: "Log your catch"
+      text: "Keep a private logbook of every fish you land — species, weight, bait, and conditions. Mark one public to share it with your crew."
+      attachTo:
+        element: "[data-tour='catches']"
+        placement: "bottom"
+    7:
+      title: "Plan trips"
+      text: "Group spots into trips and bring your crew along for the ride."
+      attachTo:
+        element: "[data-tour='trips']"
+        placement: "bottom"
+    8:
+      title: "Your profile"
+      text: "Find your spots, trips, and posts here whenever you need them. Tight lines!"
+      attachTo:
+        element: ".m3-app-bar__account"
+        placement: "bottom"

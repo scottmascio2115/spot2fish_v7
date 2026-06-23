@@ -1,12 +1,14 @@
 <div class="row">
   <div class="col-6">
-    <%= link_to new_trip_path, class: "btn btn-outline-dark btn-lg mt-3", data: { turbo_frame: "new_trip" } do %>
-      <%= content_tag(:i, "", class: "fas fa-plus-circle ml-2") %> New Trip
+    <% unless @trips.none? %>
+      <%= link_to new_trip_path, class: "m3-btn m3-btn--outlined mt-3", data: { turbo_frame: "new_trip" } do %>
+        <%= m3_icon('add_circle') %> New Trip
+      <% end %>
     <% end %>
   </div>
   <div class="col-6">
-    <%= link_to spots_path, target: '_top', class: "btn btn-outline-dark btn-lg mt-3 float-end" do %>
-      <%= content_tag(:i, "", class: "fas fa-home ml-2") %> My Spots
+    <%= link_to spots_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
+      <%= m3_icon('home') %> My Spots
     <% end %>
   </div>
 </div>

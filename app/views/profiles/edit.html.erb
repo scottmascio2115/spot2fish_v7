@@ -1,0 +1,58 @@
+<div class="row">
+  <div class="col-12 col-md-8 mt-3">
+    <h1 class="md-typescale-headline-medium">Edit profile</h1>
+
+    <div class="card mb-2 mt-2">
+      <div class="card-body">
+        <%= form_with model: @user, url: my_profile_path, method: :patch,
+                      builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
+          <% if @user.errors.any? %>
+            <div class="error-message"><%= @user.errors.full_messages.to_sentence.capitalize %></div>
+          <% end %>
+
+          <div class="m3-profile-edit__avatar">
+            <%= avatar_tag(@user, size: 96) %>
+            <label class="m3-btn m3-btn--text">
+              <%= m3_icon('photo_camera') %> Change photo
+              <%= f.file_field :avatar, accept: 'image/*', class: 'visually-hidden' %>
+            </label>
+          </div>
+
+          <%= f.md_text_field :display_name, label: 'Display name',
+                              supporting_text: 'Shown publicly instead of a name based on your email. Your email stays private.' %>
+          <%= f.md_textarea :bio, label: 'About me', rows: 3 %>
+
+          <%= f.md_select :experience_level, User::EXPERIENCE_LEVELS,
+                          label: 'Experience level', prompt: 'Prefer not to say' %>
+          <%= f.md_text_field :favorite_species, label: 'Favorite species',
+                              supporting_text: 'e.g. Largemouth bass, Brook trout.' %>
+          <%= f.md_text_field :home_water, label: 'Home waters',
+                              supporting_text: 'Your go-to lake, river, or coastline.' %>
+
+          <fieldset class="m3-form-fieldset">
+            <legend>Preferred fishing styles</legend>
+            <div class="m3-checkbox-grid">
+              <%# Empty entry so unchecking every box still submits an (empty) array. %>
+              <%= hidden_field_tag 'user[fishing_styles][]', '' %>
+              <% User::FISHING_STYLES.each do |style| %>
+                <%= f.md_checkbox :fishing_styles, style, multiple: true, value: style,
+                                  checked: @user.fishing_styles.include?(style) %>
+              <% end %>
+            </div>
+          </fieldset>
+
+          <div class="m3-form-actions">
+            <%= f.md_submit 'Save profile' %>
+            <%= link_to 'Cancel', profile_path(@user), class: 'm3-btn m3-btn--text' %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <p class="text-muted mt-2">
+      <%= link_to edit_user_registration_path, class: 'm3-btn m3-btn--text' do %>
+        <%= m3_icon('settings') %> Account settings
+      <% end %>
+    </p>
+  </div>
+</div>

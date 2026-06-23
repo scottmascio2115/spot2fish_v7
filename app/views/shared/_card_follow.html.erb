@@ -1,0 +1,10 @@
+<%# Compact follow button for a content card's author. Renders nothing for your
+    own content or for anglers you already follow, so it surfaces mainly on
+    Discover. `record` is the card's model (post/spot/catch/trophy) and is used
+    only to build a unique Turbo Frame id per card. %>
+<% if author && author != current_user && !following_author?(author) %>
+  <div class="m3-card-follow">
+    <%= render partial: 'profiles/follow_button',
+               locals: { user: author, frame_id: "follow_button_#{dom_id(record)}_#{author.id}" } %>
+  </div>
+<% end %>

@@ -4,29 +4,48 @@
     <title>Spot2fish</title>
     <%= favicon_link_tag 'logo_black.png' %>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <% meta_description = content_for?(:meta_description) ? yield(:meta_description) : 'Skipper, your free A.I. fishing guide — plus save your fishing spots straight from Google Maps with Spot2Fish.' %>
+    <meta name="description" content="<%= meta_description %>">
+    <meta property="og:title" content="Spot2Fish — A.I. Fishing Guide & Secret Spot Saver">
+    <meta property="og:description" content="<%= meta_description %>">
+    <meta property="og:image" content="<%= image_url('logo_black.png') %>">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
+    <%= render "layouts/theme_script" %>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%# Onboarding-tour runtime (Shepherd + Abraham globals). Loaded without defer so
+        the globals exist before the body-end abraham_tour scripts run during parse. %>
+    <%= javascript_include_tag "abraham", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
     <% if controller_name == 'spots' %>
-      <script async defer src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places"></script>
+      <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
+    <% end %>
+    <% if turnstile_configured? %>
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
     <% end %>
   </head>
 
   <body>
     <%= render "layouts/nav_bar" %>
-    <div class="container bg-light rounded">
+    <div class="page-container">
       <div id="flash" class="flash">
         <%= render 'layouts/flash_messages' %>
       </div>
       <div id="spinner">
-        <div class="spinner-border" role="status" style="width: 5rem; height: 5rem;">
-          <span class="visually-hidden">Loading...</span>
-        </div>
+        <md-circular-progress indeterminate aria-label="Loading"></md-circular-progress>
       </div>
       <%= yield %>
     </div>
+    <%# Renders inline Shepherd tour scripts for the current controller/action
+        (config/tours/**) for signed-in users; no-op when no tour is defined. %>
+    <%= abraham_tour if user_signed_in? && Rails.configuration.x.onboarding_tour_enabled %>
   </body>
 </html>

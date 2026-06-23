@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+# Anglers directory (index), public angler profiles (show), and editing your
+# own profile (edit/update).
+class ProfilesController < ApplicationController
+  include RankingSeed
+
+  # Anglers directory: rank every other angler as a "who's who" browse
+  # (popularity- and profile-richness-led), so ghost accounts sink to the bottom.
+  def index
+    candidates = User.real.where.not(id: current_user.id).with_attached_avatar.to_a
+    ranked = AnglerRanker.rank(candidates, viewer: current_user, seed: ranking_seed, profile: :directory)
+    @users = Kaminari.paginate_array(ranked).page(params[:page]).per(30)
+    @angler_stats = directory_stats(@users)
+  end
+
+  def show
+    @user = User.find(params[:id])
+    @items = Kaminari.paginate_array(profile_items(@user)).page(params[:page]).per(20)
+  end
+
+  def followers
+    @user = User.find(params[:id])
+    @heading = 'Followers'
+    @empty_message = 'No followers yet.'
+    @users = @user.followers.order(:created_at).page(params[:page]).per(30)
+    @angler_stats = directory_stats(@users)
+    render :connections
+  end
+
+  def following
+    @user = User.find(params[:id])
+    @heading = 'Following'
+    @empty_message = 'Not following anyone yet.'
+    @users = @user.following.order(:created_at).page(params[:page]).per(30)
+    @angler_stats = directory_stats(@users)
+    render :connections
+  end
+
+  def edit
+    @user = current_user
+  end
+
+  def update
+    @user = current_user
+    if @user.update(profile_params)
+      redirect_to profile_path(@user), notice: 'Profile updated.'
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  private
+
+  # Aggregate counts for a page of anglers, batched into four grouped queries so
+  # the directory cards can show rich stats without an N+1 per row.
+  def directory_stats(users)
+    ids = users.map(&:id)
+    {
+      followers: Follow.where(followed_id: ids).group(:followed_id).count,
+      following: Follow.where(follower_id: ids).group(:follower_id).count,
+      public_spots: Spot.public_spots.joins(:user_spots)
+                        .where(user_spots: { user_id: ids }).group('user_spots.user_id').count,
+      public_catches: Catch.shared_publicly.where(user_id: ids).group(:user_id).count
+    }
+  end
+
+  # A user's public timeline: their posts and public spots, newest first.
+  def profile_items(user)
+    posts = user.posts.not_under_review
+                .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo.to_a
+    spots = user.spots.public_spots.not_under_review
+                .includes(:likes, users: { avatar_attachment: :blob }).to_a
+    (posts + spots).sort_by(&:created_at).reverse
+  end
+
+  def profile_params
+    params.require(:user).permit(:display_name, :bio, :avatar, :experience_level,
+                                 :favorite_species, :home_water, fishing_styles: [])
+  end
+end

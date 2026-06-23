@@ -1,0 +1,11 @@
+<%= link_to catches_path, class: "m3-btn m3-btn--text" do %>
+  <%= m3_icon('arrow_back') %> Back to catches
+<% end %>
+
+<div class="header">
+  <h1 class="md-typescale-headline-medium">Log a Catch</h1>
+</div>
+
+<%= turbo_frame_tag "new_catch" do %>
+  <%= render "form", catch: @catch %>
+<% end %>

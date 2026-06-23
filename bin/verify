@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The single convergence signal for the Trophy Case loop (and any change after
+# it): runs the whole test/lint/security suite fail-fast and returns ONE exit
+# code. Green here == done.
+#
+#   bin/rspec     full Ruby test suite (models, requests, system, services)
+#   bin/rubocop   style/lint
+#   bin/brakeman  static security scan
+#   yarn test     JS (Vitest) unit suite
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+echo "== bin/rspec =="
+bin/rspec
+
+echo "== bin/rubocop =="
+bin/rubocop
+
+echo "== brakeman =="
+# NB: invoked via `bundle exec`, not `bin/brakeman`. The bin/ wrapper forces
+# `--ensure-latest`, which exits non-zero whenever a newer Brakeman release
+# exists upstream (a version check, not a security finding) — that would make
+# this gate fail non-deterministically. We want the security scan itself.
+bundle exec brakeman -q --no-pager
+
+echo "== yarn test =="
+yarn test
+
+echo "✅ bin/verify: all checks passed"

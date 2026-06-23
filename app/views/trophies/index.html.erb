@@ -1,0 +1,44 @@
+<% content_for(:title, 'Trophy Case') %>
+<div class="m3-trophy-case">
+  <header class="m3-trophy-case__header">
+    <h1 class="m3-trophy-case__title">
+      <%= m3_icon('emoji_events') %> Trophy Case
+    </h1>
+    <p class="m3-trophy-case__lead">
+      The record book of Spot2Fish — the longest and the heaviest catch of every
+      species, with proof on the line. Land a record with a photo and your name
+      goes on the wall.
+    </p>
+  </header>
+
+  <% if @trophies_by_species.empty? %>
+    <div class="empty-state mt-3">
+      <div class="card mb-2">
+        <div class="card-body m3-empty-state">
+          <span class="material-symbols-outlined">emoji_events</span>
+          <h5 class="md-typescale-title-medium mb-1">No trophies yet</h5>
+          <p class="text-muted mb-3">
+            Trophies are awarded automatically — log a catch with a photo and a
+            length or weight, and the biggest of each species claims the wall.
+          </p>
+          <%= link_to new_catch_path, class: 'm3-btn m3-btn--filled' do %>
+            <%= m3_icon('add_circle') %> Log a Catch
+          <% end %>
+        </div>
+      </div>
+    </div>
+  <% else %>
+    <% @trophies_by_species.each do |fish, trophies| %>
+      <section class="m3-trophy-case__species">
+        <h2 class="m3-trophy-case__species-name">
+          <%= m3_icon('phishing') %> <%= capitalize_name(fish.name) %>
+        </h2>
+        <div class="m3-trophy-case__grid">
+          <% trophies.each do |trophy| %>
+            <%= render 'trophies/trophy', trophy: trophy %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+  <% end %>
+</div>

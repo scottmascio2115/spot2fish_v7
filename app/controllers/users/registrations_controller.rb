@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+module Users
+  # Custom Devise registrations controller that enforces the COPPA age gate:
+  # applicants under MIN_AGE are turned away before any account or PII is stored.
+  class RegistrationsController < Devise::RegistrationsController
+    # Honeypot trap (gem fills params[:subtitle]); bots that complete it are
+    # silently rejected before we do any real work.
+    invisible_captcha only: [:create], honeypot: :subtitle
+
+    def create
+      if too_young?
+        redirect_to root_path, alert: "Sorry, you're not eligible to create an account."
+        return
+      end
+
+      unless turnstile_verified?
+        build_resource(sign_up_params)
+        resource.errors.add(:base, 'Please complete the verification challenge and try again.')
+        return respond_with(resource)
+      end
+
+      super { |user| connect_new_angler(user) if user.persisted? }
+    end
+
+    private
+
+    # Seed the new angler's social graph: they follow the founder + guides, and
+    # the founder becomes the first account to follow them back.
+    def connect_new_angler(user)
+      user.follow_official_accounts
+      User.founder_account&.follow(user)
+    end
+
+    def turnstile_verified?
+      TurnstileVerifier.verify(params['cf-turnstile-response'], remoteip: request.remote_ip)
+    end
+
+    # On a failed sign-up, re-render the landing page (with the invalid resource)
+    # so field errors show inline instead of bouncing to a separate auth page.
+    # Only the create action diverts; `new`/`edit`/`update` fall through to Devise
+    # (Devise's `new` also calls respond_with with an unpersisted resource).
+    def respond_with(resource, _opts = {})
+      return super unless action_name == 'create' && !resource.persisted?
+
+      @signup_resource = resource
+      render template: 'home/index', layout: 'home'
+    end
+
+    def build_resource(hash = {})
+      super
+      resource.age_gated = true
+    end
+
+    def too_young?
+      birthdate = parse_birthdate(sign_up_params[:birthdate])
+      return false if birthdate.nil?
+
+      User.new(birthdate: birthdate).age < User::MIN_AGE
+    end
+
+    def parse_birthdate(value)
+      return value if value.is_a?(Date)
+
+      Date.parse(value.to_s)
+    rescue ArgumentError, TypeError
+      nil
+    end
+  end
+end

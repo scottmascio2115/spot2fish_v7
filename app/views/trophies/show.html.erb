@@ -1,0 +1,15 @@
+<% content_for(:title, "#{capitalize_name(@trophy.fish.name)} trophy") %>
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <%= link_to 'Trophy Case', trophies_path, class: 'breadcrumb-item' %>
+    <li class="breadcrumb-item active" aria-current="page">
+      <%= capitalize_name(@trophy.fish.name) %> · <%= @trophy.length? ? 'Longest' : 'Heaviest' %>
+    </li>
+  </ol>
+</nav>
+
+<div class="m3-trophy-case m3-trophy-case--single">
+  <%= render 'trophies/trophy', trophy: @trophy, show_comments: true %>
+</div>
+
+<div id="empty_deleted_trophy"></div>

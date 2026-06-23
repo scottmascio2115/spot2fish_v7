@@ -1,0 +1,257 @@
+// Trophy Case — deliberately set apart from the rest of the app. Where spot and
+// catch cards are flat MD3 surfaces, a trophy gets gilded: a warm gold gradient
+// frame, an engraved ribbon, and the record value stamped over the catch photo
+// like a plaque. Length trophies lean gold, weight trophies lean bronze, so the
+// two records for a species read as a matched pair.
+
+// Gold/bronze accents are local to this component (not global design tokens) —
+// the trophy case is the one place the app goes metallic.
+$trophy-gold: #c9a227;
+$trophy-gold-soft: #f6e7b0;
+$trophy-bronze: #a9743b;
+$trophy-bronze-soft: #f0d9bf;
+
+.m3-trophy-case {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 0.5rem 2rem;
+}
+
+.m3-trophy-case__header {
+  text-align: center;
+  padding: 1.5rem 1rem 0.5rem;
+}
+
+.m3-trophy-case__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+
+  .material-symbols-outlined {
+    color: $trophy-gold;
+    font-size: 2rem;
+  }
+}
+
+.m3-trophy-case__lead {
+  max-width: 36rem;
+  margin: 0.5rem auto 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9375rem;
+}
+
+.m3-trophy-case__species {
+  margin-top: 2rem;
+}
+
+.m3-trophy-case__species-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid $trophy-gold-soft;
+
+  .material-symbols-outlined {
+    font-size: 1.25rem;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}
+
+// Two-up on desktop (longest + heaviest side by side), single column on phones.
+.m3-trophy-case__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.m3-trophy-case--single {
+  max-width: 560px;
+}
+
+// ── The trophy card ───────────────────────────────────────────────────────
+.m3-trophy-card {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--md-sys-color-surface-container-lowest);
+  // Gilded frame: a gold gradient border drawn with a padded background-clip.
+  border: 2px solid transparent;
+  background-image:
+    linear-gradient(var(--md-sys-color-surface-container-lowest), var(--md-sys-color-surface-container-lowest)),
+    linear-gradient(145deg, $trophy-gold 0%, $trophy-gold-soft 45%, $trophy-gold 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow: 0 6px 18px rgba(201, 162, 39, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(201, 162, 39, 0.28);
+  }
+}
+
+// Weight trophies wear bronze so a species' two records are visually distinct.
+.m3-trophy-card--weight {
+  background-image:
+    linear-gradient(var(--md-sys-color-surface-container-lowest), var(--md-sys-color-surface-container-lowest)),
+    linear-gradient(145deg, $trophy-bronze 0%, $trophy-bronze-soft 45%, $trophy-bronze 100%);
+  box-shadow: 0 6px 18px rgba(169, 116, 59, 0.18);
+
+  .m3-trophy-card__ribbon {
+    background: linear-gradient(145deg, $trophy-bronze, darken($trophy-bronze, 8%));
+  }
+
+  &:hover {
+    box-shadow: 0 10px 26px rgba(169, 116, 59, 0.28);
+  }
+}
+
+.m3-trophy-card__ribbon {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.875rem;
+  background: linear-gradient(145deg, $trophy-gold, darken($trophy-gold, 8%));
+  color: #fff;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+
+  strong {
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+}
+
+.m3-trophy-card__medal .material-symbols-outlined {
+  font-size: 1.25rem;
+  // Subtle "polished metal" sheen on the cup icon.
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+.m3-trophy-card__context {
+  margin: 0;
+  padding: 0.5rem 0.875rem 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3-trophy-card__photo {
+  position: relative;
+  margin: 0.75rem;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--md-sys-color-surface-container-high);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+  }
+}
+
+// The record value stamped over the photo like an engraved plaque.
+.m3-trophy-card__value {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.78);
+  color: $trophy-gold-soft;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1;
+  backdrop-filter: blur(2px);
+}
+
+.m3-trophy-card__unit {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.m3-trophy-card__body {
+  padding: 0.25rem 0.875rem 0.875rem;
+}
+
+.m3-trophy-card__angler {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+
+  &:hover { color: var(--md-sys-color-primary); }
+}
+
+.m3-trophy-card__spot {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+
+  .material-symbols-outlined { font-size: 1rem; }
+}
+
+.m3-trophy-card__place { color: var(--md-sys-color-on-surface-variant); }
+
+// Redacted private spot — italic + muted so it reads as "withheld", not a name.
+.m3-trophy-card__redacted {
+  font-style: italic;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3-trophy-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+// Let the catch form span the full card while keeping its inputs in the
+// readable 640px column — so the trophy-hint banner below can stretch edge
+// to edge instead of stopping where the fields do.
+.m3-form--catch {
+  max-width: none;
+
+  > *:not(.m3-catch-form__trophy-hint) {
+    max-width: 640px;
+  }
+}
+
+// Catch-form hint nudging anglers to photograph trophy-worthy catches.
+// Rendered as a full-width banner so it spans the whole card rather than
+// stopping at the form's 640px field column.
+.m3-catch-form__trophy-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0.5rem 0 1rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: color-mix(in srgb, #{$trophy-gold} 12%, var(--md-sys-color-surface-container));
+
+  .material-symbols-outlined {
+    flex-shrink: 0;
+    font-size: 1.1rem;
+    line-height: inherit;
+    color: $trophy-gold;
+  }
+}

@@ -1,19 +1,22 @@
-<%= link_to sanitize("&larr; Back to spots"), spots_path %>
+<%= link_to spots_path, class: "m3-btn m3-btn--text" do %>
+  <%= m3_icon('arrow_back') %> Back to spots
+<% end %>
 
 <div class="header">
-  <h1>New Spot Form</h1>
+  <h1 class="md-typescale-headline-medium">New Spot Form</h1>
 </div>
 
 <%= turbo_frame_tag "new_spot" do %>
   <%= render "form", spot: @spot %>
   <div class="row mb-3">
     <div class="col-md-12">
-      <span id="pac-input-description" class="text-muted small">
+      <span id="pac-input-description" class="text-muted">
         Enter a location to search and center the map:
       </span>
+      <%# Must stay a native <input>: Google Places Autocomplete attaches to real inputs %>
       <input
         id="pac-input"
-        class="form-control mt-2"
+        class="m3-input mt-2"
         type="text"
         placeholder="Search for a location"
       />

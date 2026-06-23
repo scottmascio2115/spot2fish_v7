@@ -1,32 +1,7 @@
-<div class="container">
-  <h2>Sign Up</h2>
-  <%= form_for(resource, as: resource_name, url: registration_path(resource_name), data: { turbo: false }) do |f| %>
-    <%= render "devise/shared/error_messages", resource: resource %>
-    <div class="form-group">
-      <%= f.label :email %>
-      <%= f.email_field :email, class: "form-control", required: true %>
-    </div>
-    <div class="form-group">
-      <%= f.label :password %>
-      <%= f.password_field :password, class: "form-control", required: true %>
-    </div>
-    <div class="form-group">
-      <%= f.label :password_confirmation %>
-      <%= f.password_field :password_confirmation, class: "form-control", required: true %>
-    </div>
-
-    <div class="form-group">
-      <%= f.check_box :agreed_to_terms, class: "form-check-input" %>
-      <%= f.label :agreed_to_terms, class: "form-check-label" do %>
-        <%= "I Agree to #{link_to("Terms and Conditions ", terms_and_conditions_path)} and #{link_to 'Privacy Policy', privacy_policy_path}".html_safe %>
-      <% end %>
-    </div>
-
-    <div class="actions">
-      <%= f.submit "Sign up", class: "btn btn-outline-dark mt-1" %>
-    </div>
-  <% end %>
-
+<div class="m3-auth-card">
+  <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish" class="m3-auth-card__logo">
+  <h2 class="md-typescale-headline-small mb-1">Create your free account</h2>
+  <p class="text-muted mb-3">Unlimited Skipper questions and unlimited saved spots — free.</p>
+  <%= render "home/signup_form", resource: resource %>
   <%= render "devise/shared/links" %>
 </div>
-

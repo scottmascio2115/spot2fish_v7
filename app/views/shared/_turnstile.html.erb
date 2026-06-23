@@ -1,0 +1,8 @@
+<%# Renders the Cloudflare Turnstile widget. The Stimulus controller renders it %>
+<%# explicitly on connect so it works on both full-page loads and Turbo-replaced %>
+<%# content (e.g. the guest Skipper form is re-rendered after each question). %>
+<%# No-op unless a site key is configured (dev/test/CI without keys). %>
+<% if turnstile_configured? %>
+  <div class="cf-turnstile" data-controller="turnstile"
+       data-turnstile-sitekey-value="<%= turnstile_site_key %>"></div>
+<% end %>

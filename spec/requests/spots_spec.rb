@@ -1,0 +1,145 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Spots', type: :request do
+  let(:user) { create(:user) }
+
+  describe 'authentication guard' do
+    it 'redirects a guest to sign in' do
+      get spots_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
+  context 'when signed in' do
+    before { sign_in user }
+
+    describe 'GET /spots' do
+      it 'lists the current user spots' do
+        create(:spot, users: [user], name: 'Secret Lake')
+        create(:spot, users: [create(:user)], name: 'Someone Elses Spot')
+
+        get spots_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Secret Lake')
+        expect(response.body).not_to include('Someone Elses Spot')
+      end
+
+      it 'filters by name and sorts via params' do
+        create(:spot, users: [user], name: 'Bass Cove')
+        create(:spot, users: [user], name: 'Trout Run')
+
+        get spots_path, params: { q: 'bass', sort: 'oldest' }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Bass Cove')
+        expect(response.body).not_to include('Trout Run')
+      end
+
+      it 'paginates at 100 per page' do
+        create_list(:spot, 101, users: [user])
+
+        get spots_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('page=2')
+      end
+    end
+
+    describe 'POST /spots' do
+      let(:valid_params) do
+        { spot: { name: 'New Spot', text: 'Great fishing', lat: '26.7', long: '-82.2' } }
+      end
+
+      it 'creates a spot and redirects to the index' do
+        expect { post spots_path, params: valid_params }.to change(user.spots, :count).by(1)
+        expect(response).to redirect_to(spots_path)
+      end
+
+      it 'rejects a spot without a name' do
+        post spots_path, params: { spot: { name: '', lat: '26.7', long: '-82.2' } }
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+
+      it 'pins selected spot-less catches to the new spot' do
+        angler_catch = create(:catch, :spotless, user: user)
+
+        post spots_path, params: valid_params.deep_merge(spot: { catch_ids: [angler_catch.id] })
+
+        expect(angler_catch.reload.spot).to eq(user.spots.last)
+      end
+
+      it 'ignores catch_ids that belong to another angler' do
+        others_catch = create(:catch, :spotless, user: create(:user))
+
+        post spots_path, params: valid_params.deep_merge(spot: { catch_ids: [others_catch.id] })
+
+        expect(others_catch.reload.spot).to be_nil
+      end
+    end
+
+    describe 'PATCH /spots/:id' do
+      it 'updates the spot' do
+        spot = create(:spot, users: [user], text: 'old')
+        patch spot_path(spot), params: { spot: { text: 'updated notes' } }
+
+        expect(response).to redirect_to(spots_path)
+        expect(spot.reload.text).to eq('updated notes')
+      end
+
+      it 'pins a spot-less catch and detaches an unchecked one' do
+        spot = create(:spot, users: [user])
+        attaching = create(:catch, :spotless, user: user)
+        detaching = create(:catch, user: user, spot: spot)
+
+        patch spot_path(spot), params: { spot: { catch_ids: [attaching.id] } }
+
+        expect(attaching.reload.spot).to eq(spot)
+        expect(detaching.reload.spot).to be_nil
+      end
+    end
+
+    describe 'DELETE /spots/:id' do
+      it 'destroys the spot' do
+        spot = create(:spot, users: [user])
+        expect { delete spot_path(spot) }.to change(Spot, :count).by(-1)
+      end
+    end
+
+    describe 'moderation' do
+      it 'blocks a suspended user from creating a spot' do
+        3.times { create(:report, reportable: create(:post, user: user)) }
+
+        expect do
+          post spots_path, params: { spot: { name: 'Blocked Spot', lat: '26.7', long: '-82.2' } }
+        end.not_to change(Spot, :count)
+        expect(response).to redirect_to(feed_path)
+        follow_redirect!
+        expect(response.body).to include('under review')
+      end
+
+      it 'hides an under-review spot from a non-owner direct link' do
+        spot = create(:spot, :public, users: [create(:user)], name: 'Flagged Reef')
+        create(:report, reportable: spot)
+
+        get spot_path(spot)
+
+        expect(response).to redirect_to(spots_path)
+        follow_redirect!
+        expect(response.body).to include('under review')
+      end
+
+      it 'still lets the owner view their own under-review spot' do
+        spot = create(:spot, :public, users: [user], name: 'My Flagged Reef')
+        create(:report, reportable: spot)
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('My Flagged Reef')
+      end
+    end
+  end
+end

@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+# Discover feed: a public surface for anglers you don't follow yet. Shows posts
+# from the curated official accounts merged with public spots from anyone, so a
+# brand-new user always has something to browse. When the browser supplies
+# lat/lng (geolocation), switches to distance-sorted public spots nearby.
+class DiscoverController < ApplicationController
+  include RankingSeed
+
+  RADIUS_METERS = 80_467 # ~50 miles
+  SUGGESTED_LIMIT = 5
+  # Mixed into the ranking seed so Discover's jitter dimension differs from the
+  # Anglers directory's for the same viewer/login (distinct results).
+  DISCOVERY_SALT = 0x5D15C0
+
+  def index
+    @reference = reference_coords
+    @suggested = suggested_anglers
+    @items = Kaminari.paginate_array(discover_items).page(params[:page]).per(20)
+  end
+
+  private
+
+  def discover_items
+    return nearby_spots.to_a if @reference
+
+    (official_posts.to_a + public_spots.to_a).sort_by(&:created_at).reverse
+  end
+
+  def official_posts
+    Post.where(user_id: User.official.select(:id)).not_under_review
+        .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo
+  end
+
+  def public_spots
+    Spot.public_spots.not_smoke_owned.not_under_review
+        .includes(:likes, users: { avatar_attachment: :blob }).ordered
+  end
+
+  def nearby_spots
+    Spot.public_spots
+        .not_smoke_owned
+        .not_under_review
+        .where.not(id: current_user.spots.select(:id))
+        .near(@reference[:lat], @reference[:lng], RADIUS_METERS)
+  end
+
+  # Tailored "fresh faces": rank anglers you don't follow yet by the discovery
+  # profile (relevance + activity, heavy rotation). Backfills with official
+  # accounts if you already follow nearly everyone, so the rail is never empty.
+  def suggested_anglers
+    # Only fall back to official accounts when there are no fresh faces at all, so
+    # an angler who already follows everyone still sees a populated rail.
+    fresh = fresh_anglers
+    fresh = User.official.where.not(id: current_user.id).to_a if fresh.empty?
+    fresh.first(SUGGESTED_LIMIT)
+  end
+
+  # Anglers the viewer doesn't follow yet, ranked by the discovery profile.
+  def fresh_anglers
+    exclude = current_user.following.ids << current_user.id
+    pool = User.real.where.not(id: exclude).with_attached_avatar.to_a
+    AnglerRanker.rank(pool, viewer: current_user, seed: ranking_seed ^ DISCOVERY_SALT,
+                            profile: :discovery)
+  end
+
+  def reference_coords
+    lat = params[:lat].presence
+    lng = params[:lng].presence
+    return unless lat && lng
+
+    { lat: Float(lat), lng: Float(lng) }
+  rescue ArgumentError
+    nil
+  end
+end

@@ -1,0 +1,24 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Top Users by Spots</h1>
+  <p>The 100 anglers who've saved the most spots.</p>
+</header>
+
+<section class="admin-section">
+  <div class="m3-table-wrap">
+    <table class="m3-table">
+      <thead>
+        <tr><th>#</th><th>User</th><th>Email</th><th>Spots</th></tr>
+      </thead>
+      <tbody>
+        <% @top_users.each_with_index do |user, index| %>
+          <tr>
+            <td><%= index + 1 %></td>
+            <td><%= link_to capitalize_name(user.name), profile_path(user) %></td>
+            <td><%= user.email %></td>
+            <td><%= user.spots_count %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>

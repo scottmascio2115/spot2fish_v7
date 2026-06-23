@@ -1,0 +1,64 @@
+// Material 3 system color tokens — dark scheme.
+// Applied via data-theme="dark" on <html> (set pre-paint, toggled by the
+// theme Stimulus controller).
+html[data-theme='dark'] {
+  --md-sys-color-primary: #90CAF9;
+  --md-sys-color-on-primary: #0D47A1;
+  --md-sys-color-primary-container: #1565C0;
+  --md-sys-color-on-primary-container: #E3F2FD;
+
+  --md-sys-color-secondary: #80CBC4;
+  --md-sys-color-on-secondary: #00352F;
+  --md-sys-color-secondary-container: #00695C;
+  --md-sys-color-on-secondary-container: #E0F2F1;
+
+  --md-sys-color-tertiary: #80DEEA;
+  --md-sys-color-on-tertiary: #00363D;
+  --md-sys-color-tertiary-container: #00838F;
+  --md-sys-color-on-tertiary-container: #E0F7FA;
+
+  --md-sys-color-error: #EF9A9A;
+  --md-sys-color-on-error: #5F1412;
+  --md-sys-color-error-container: #B71C1C;
+  --md-sys-color-on-error-container: #FFEBEE;
+
+  --md-sys-color-background: #121212;
+  --md-sys-color-on-background: #E0E0E0;
+  --md-sys-color-surface: #121212;
+  --md-sys-color-on-surface: #E0E0E0;
+  --md-sys-color-surface-variant: #2A2A2A;
+  --md-sys-color-on-surface-variant: #BDBDBD;
+  --md-sys-color-surface-container-lowest: #181818;
+  --md-sys-color-surface-container-low: #1A1A1A;
+  --md-sys-color-surface-container: #1E1E1E;
+  --md-sys-color-surface-container-high: #2A2A2A;
+  --md-sys-color-surface-container-highest: #333333;
+
+  --md-sys-color-outline: #5F5F5F;
+  --md-sys-color-outline-variant: #3A3A3A;
+
+  --md-sys-color-inverse-surface: #E6E1E5;
+  --md-sys-color-inverse-on-surface: #313033;
+  --md-sys-color-inverse-primary: #1976D2;
+
+  --md-sys-color-shadow: #000000;
+  --md-sys-color-scrim: #000000;
+
+  --app-color-success: #81C784;
+  --app-color-on-success: #0D3B10;
+  --app-color-success-container: #2E7D32;
+  --app-color-on-success-container: #E8F5E9;
+
+  --app-color-warning: #FFD54F;
+  --app-color-on-warning: #4A3800;
+  --app-color-warning-container: #8D6E00;
+  --app-color-on-warning-container: #FFF8E1;
+
+  // Skipper brand accent — dark scheme. Mirrors the M3 tertiary family (AA-compliant).
+  --app-color-skipper: #80DEEA;
+  --app-color-on-skipper: #00363D;
+  --app-color-skipper-container: #00838F;
+  --app-color-on-skipper-container: #E0F7FA;
+
+  color-scheme: dark;
+}

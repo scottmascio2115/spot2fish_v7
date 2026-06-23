@@ -1,0 +1,56 @@
+<%= turbo_frame_tag dom_id(post) do %>
+  <div class="card m3-post-card">
+    <div class="m3-post-card__band"></div>
+    <div class="card-body">
+      <div class="m3-post-card__header">
+        <div class="m3-post-card__author">
+          <%= link_to profile_path(post.user), data: { turbo_frame: '_top' } do %>
+            <%= avatar_tag(post.user, size: 44) %>
+          <% end %>
+          <span class="m3-post-card__author-info">
+            <%= link_to capitalize_name(post.user.name), profile_path(post.user), class: 'm3-post-card__name', data: { turbo_frame: '_top' } %>
+            <%= link_to post_path(post), class: 'm3-post-card__meta', data: { turbo_frame: '_top' } do %>
+              <%= time_ago_in_words(post.created_at) %> ago
+            <% end %>
+            <%= render 'shared/author_labels', user: post.user %>
+          </span>
+        </div>
+        <% if post.user == current_user %>
+          <%= button_to post_path(post), method: :delete,
+                        class: 'm3-btn m3-btn--text m3-post-card__delete',
+                        aria: { label: 'Delete post' },
+                        form: { data: { turbo_confirm: 'Delete this post?' } } do %>
+            <%= m3_icon('delete') %>
+          <% end %>
+        <% end %>
+        <%= render 'shared/card_follow', author: post.user, record: post %>
+      </div>
+
+      <% if post.body.present? %>
+        <div class="m3-post-card__body"><%= linkify(post.body) %></div>
+      <% end %>
+      <% if post.photo.attached? %>
+        <%= image_tag post.photo, class: 'm3-post-card__photo', alt: 'Post photo', loading: 'lazy' %>
+      <% end %>
+      <% if post.link? %>
+        <div id="<%= dom_id(post, :link) %>">
+          <%= render 'posts/link', post: post %>
+        </div>
+        <% if post.link_provider == 'web' && post.link_title.blank? %>
+          <%= turbo_stream_from post %>
+        <% end %>
+      <% end %>
+
+      <div class="m3-post-card__actions">
+        <%= render 'shared/like_button', likeable: post %>
+        <% unless post.user == current_user %>
+          <%= render 'shared/report_button', reportable: post %>
+        <% end %>
+      </div>
+
+      <div id="<%= dom_id(post, :comments) %>">
+        <%= render 'comments/section', commentable: post %>
+      </div>
+    </div>
+  </div>
+<% end %>

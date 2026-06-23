@@ -1,0 +1,6 @@
+<div id="<%= dom_id(commentable, :comments_more) %>" class="m3-comments__more">
+  <% if comments.next_page %>
+    <%= link_to 'Load more comments', polymorphic_path([commentable, :comments], page: comments.next_page),
+                data: { turbo_stream: true }, class: 'm3-btn m3-btn--text' %>
+  <% end %>
+</div>

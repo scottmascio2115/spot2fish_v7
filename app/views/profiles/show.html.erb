@@ -1,0 +1,68 @@
+<div class="card m3-profile-header mt-3">
+  <div class="card-body">
+    <div class="m3-profile-header__top">
+      <%= avatar_tag(@user, size: 96) %>
+      <div class="m3-profile-header__info">
+        <div class="m3-profile-header__name">
+          <h1 class="md-typescale-headline-medium mb-0"><%= capitalize_name(@user.name) %></h1>
+          <%= founder_badge(@user) %>
+          <%= guide_badge(@user) %>
+        </div>
+        <% if @user == current_user && @user.display_name.blank? %>
+          <%= link_to edit_my_profile_path, class: 'm3-btn m3-btn--text' do %>
+            <%= m3_icon('add') %> Add your name
+          <% end %>
+        <% end %>
+        <p class="text-muted mb-1">
+          <%= m3_icon('group') %>
+          <%= link_to followers_profile_path(@user), class: 'm3-profile-header__stat' do %>
+            <%= @user.followers.count %> followers
+          <% end %> ·
+          <%= link_to following_profile_path(@user), class: 'm3-profile-header__stat' do %>
+            <%= @user.following.count %> following
+          <% end %>
+        </p>
+        <% if @user.bio.present? %>
+          <p class="m3-profile-header__bio mb-0"><%= @user.bio %></p>
+        <% end %>
+
+        <% if @user.experience_level.present? || @user.fishing_styles.present? %>
+          <div class="m3-profile-about__chips">
+            <% if @user.experience_level.present? %>
+              <span class="m3-chip m3-chip--primary"><%= m3_icon('military_tech') %> <%= @user.experience_level %></span>
+            <% end %>
+            <% @user.fishing_styles.each do |style| %>
+              <span class="m3-chip"><%= style %></span>
+            <% end %>
+          </div>
+        <% end %>
+
+        <% if @user.favorite_species.present? %>
+          <p class="m3-profile-header__bio mb-0"><%= m3_icon('phishing') %> Targets <%= @user.favorite_species %></p>
+        <% end %>
+        <% if @user.home_water.present? %>
+          <p class="m3-profile-header__bio mb-0"><%= m3_icon('water') %> Home waters: <%= @user.home_water %></p>
+        <% end %>
+      </div>
+      <div class="m3-profile-header__action">
+        <% if @user == current_user %>
+          <%= link_to edit_my_profile_path, class: 'm3-btn m3-btn--outlined' do %>
+            <%= m3_icon('edit') %> Edit profile
+          <% end %>
+        <% else %>
+          <%= render partial: 'profiles/follow_button', locals: { user: @user } %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 class="md-typescale-title-medium mt-4">Posts &amp; public spots</h2>
+<% if @items.any? %>
+  <% @items.each do |item| %>
+    <%= render 'feed/item', item: item %>
+  <% end %>
+  <%= paginate @items %>
+<% else %>
+  <p class="text-muted">Nothing shared yet.</p>
+<% end %>

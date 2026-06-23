@@ -23,9 +23,11 @@ gem 'jsbundling-rails'
 # Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]
 gem 'turbo-rails', '~> 1.0'
 
-gem 'simple_form', '~> 5.1.0'
-
 gem 'kaminari'
+
+# Admin dashboard charts + Postgres-friendly time-series grouping
+gem 'chartkick'
+gem 'groupdate'
 
 gem 'devise', '~> 4.9'
 
@@ -36,13 +38,20 @@ gem 'sentry-ruby'
 
 gem 'rack-attack'
 
+# Honeypot/timing spam trap for bot-prone forms (e.g. signup)
+gem 'invisible_captcha'
+
 gem 'activerecord-postgres-earthdistance'
+
+# Reverse-geocode spot coordinates into city/state for human-readable labels
+gem 'geocoder'
 
 gem 'moonphases', '~> 1.0', '>= 1.0.3'
 
 gem 'sucker_punch', '~> 3.0'
 
-gem 'redcarpet', '~> 3.6'
+# Trackable, per-user onboarding tours (Shepherd.js) [https://github.com/actmd/abraham]
+gem 'abraham'
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
@@ -75,9 +84,9 @@ group :test do
   gem 'capybara'
   gem 'database_cleaner-active_record', '~> 2.0'
   gem 'rack-test'
-  gem 'selenium-webdriver'
+  gem 'selenium-webdriver', '>= 4.11'
   gem 'simplecov', require: false
-  gem 'webdrivers', '~> 5.0', require: false
+  gem 'webmock'
 end
 
 gem 'brakeman', group: %i[development]
@@ -117,3 +126,7 @@ gem 'bootsnap', require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 # gem "image_processing", "~> 1.2"
+
+# Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
+# filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)
+gem 'azure-storage-blob', '~> 2.0', require: false

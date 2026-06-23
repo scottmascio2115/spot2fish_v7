@@ -1,0 +1,15 @@
+<%# Segmented control to flip between the personalized feed and the public
+    discover surface. Active segment comes from the current controller, mirroring
+    how layouts/_nav_links computes its active class. %>
+<div class="m3-segmented mt-3 mb-3" role="tablist" aria-label="Feed view">
+  <%= link_to feed_path,
+        class: "m3-segmented__segment #{'m3-segmented__segment--active' if controller_name == 'feed'}",
+        role: "tab", aria: { selected: controller_name == 'feed' } do %>
+    <span class="material-symbols-outlined">dynamic_feed</span><span>Feed</span>
+  <% end %>
+  <%= link_to discover_path,
+        class: "m3-segmented__segment #{'m3-segmented__segment--active' if controller_name == 'discover'}",
+        role: "tab", aria: { selected: controller_name == 'discover' } do %>
+    <span class="material-symbols-outlined">travel_explore</span><span>Discover</span>
+  <% end %>
+</div>

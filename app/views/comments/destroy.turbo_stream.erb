@@ -1,0 +1,4 @@
+<%= turbo_stream.remove dom_id(@comment) %>
+<%= turbo_stream.replace dom_id(@commentable, :comments_count) do %>
+  <%= render 'comments/count', commentable: @commentable %>
+<% end %>

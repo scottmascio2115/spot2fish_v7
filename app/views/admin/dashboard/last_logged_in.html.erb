@@ -1,0 +1,22 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Last Logged In</h1>
+  <p>The 15 most recently active anglers.</p>
+</header>
+
+<section class="admin-section">
+  <div class="m3-table-wrap">
+    <table class="m3-table">
+      <thead>
+        <tr><th>Email</th><th>Last login</th></tr>
+      </thead>
+      <tbody>
+        <% @users.each do |user| %>
+          <tr>
+            <td><%= user.email %></td>
+            <td><%= format_time_to_et(user.last_sign_in_at) if user.last_sign_in_at %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>

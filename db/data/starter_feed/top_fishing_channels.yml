@@ -1,0 +1,204 @@
+# Top fishing YouTube channels scraped from
+# https://videos.feedspot.com/fishing_youtube_channels/ on 2026-06-16.
+#
+# Consumed by `rake starter_feed:fetch_videos` alongside personalities.yml
+# (see lib/starter_feed/youtube_fetcher.rb). Each entry resolves to a channel
+# via its `channel_id` (a YouTube UC… id, used directly — no API resolution)
+# or, where the source only exposed one, a `handle` (@name, resolved at fetch
+# time like personalities.yml). `name` is a human-facing label only.
+#
+# Source's landing page publishes 75 channels; the advertised "Top 100" is a
+# long tail behind a bot-protected loader. Curate freely: add/remove entries.
+- name: BlacktipH
+  channel_id: UCL0L7RQ8mrO10OLRlWPoq6A
+- name: CATCH EM ALL FISHING
+  channel_id: UC7MCFUG5oKKsfVDl7gT7BRA
+- name: Monster Mike Fishing
+  channel_id: UC7cjqSN8Qsgy9Jb_Uy-XpTA
+- name: FLAIR
+  channel_id: UCnXM5uNrNWEH7ewvIVsDRIg
+- name: Landshark Outdoors
+  channel_id: UCk3qsDyU2gwyz3sL6VP3fUQ
+- name: Hey Skipper
+  channel_id: UC2eTeSNnXaRctWQ0kltSoOA
+- name: 618 Fishing
+  channel_id: UC3O2oKD-H2sHkFdEhii0P1w
+- name: Milliken Fishing
+  channel_id: UCdJs_Dva2m2OT014oB1zWlg
+- name: Cavy Fishing
+  channel_id: UCDCWbeYNnrm-_pv0BjjdpfQ
+- name: Fish With Carl
+  channel_id: UCDH-BQ_G44oIt7f8RdQXNPg
+- name: Richard Gene The Fishing Machine
+  channel_id: UCzGaX29DR0VlH2tUCODFixg
+- name: The Fish Locker
+  channel_id: UCnfvGJ1TY-BG6-vzoLU1fSw
+- name: Kadal Raasa - Fishing
+  channel_id: UCBEGs70FtNUAlzcJYI9Xx0g
+- name: TA Fishing
+  channel_id: UCtElDjbNvNG9UkhC-T54HJA
+- name: Reef Addicts
+  channel_id: UCZQpatssIVaxw7QFn4sRdzQ
+- name: Fishing With Ace
+  channel_id: UCCJwgfh6jDdDRKqYEIi3k-w
+- name: Brendan Miller
+  channel_id: UCmgTeqDUMxbrzU4mzxQNeuA
+- name: Brooksy
+  channel_id: UCqk9_zI5urwHqp2t57ZX9Gw
+- name: Key West Kayak Fishing
+  channel_id: UCkGY6yxE8kogYHKXisMhA2w
+- name: South Florida Fishing Channel
+  channel_id: UCjzjlGDXx28Gkl4nY8uUnrA
+- name: Sammy Hitzke Fishing
+  channel_id: UClz4NKq5UnINlRkBTKYMAVg
+- name: Extreme Philly Fishing
+  channel_id: UCN87Pgwb2j03o6VoywPSJQg
+- name: ALOF TV (A Lot Of Fishing)
+  channel_id: UCW5Q30-KskiAJ7Gb44_YqcQ
+- name: CoastfishTV
+  channel_id: UCb33iHi75kjWYRM3X2DdtYg
+- name: 5050 Fishing
+  channel_id: UCchBpGJlascV4QFFn-7ALAw
+- name: Mudassir Fishing Adventure
+  channel_id: UCDE-PV2s2upHW8-d5SOm_AA
+- name: fishing ORATA FRA
+  channel_id: UCcou8_5Q8jqlEUpgLRXJvuw
+- name: fishingmad
+  channel_id: UCUB6SnZVr60hOgBHWR95GmA
+- name: T Fish
+  channel_id: UCVeyZR1LhinWlo5X6H6W1HQ
+- name: Get Reel Bass Fishing
+  channel_id: UCPScLcQqdmTRYauvk7lhu7Q
+- name: WillCFish Fishing TipsandTricks
+  channel_id: UCQDFfEAojBTmpL-5fu9tYXg
+- name: fishyaker
+  channel_id: UCZpdhZZnqR9BtdmCbuMaJWg
+- name: TheFishingKit
+  channel_id: UC4pE85aNsYzPuhOk274VyGg
+- name: Kelly Young
+  channel_id: UCYBLOIfMm5UU2JiKgBpfTHw
+- name: 1Rod1ReelFishing
+  channel_id: UCx-941GqGPXXupZ4mLixifw
+- name: Andy's Fishing Wild Cook
+  channel_id: UCvoZLe0mbk52TIeEM2Op4ow
+- name: Googan Squad | Fishing Tips & Techniques
+  channel_id: UCCdnua4PSRmgmnLVrzICp_Q
+- name: Wired2Fish
+  channel_id: UC2Jn89il6-leUA3NygCgnfg
+- name: Ultimate Fishing
+  channel_id: UCzTfnC661R3LXu_mS9aRFKA
+- name: Korea Fishing Channel
+  channel_id: UCwSVFgykq2a4JpvJ9eiKU5A
+- name: NASH TV Carp Fishing
+  channel_id: UCaULe1cc4jCQ6ZzUrDY81Sg
+- name: Addictive Fishing | Fishing Show
+  channel_id: UCq0lLWU77ZPGbbmIIxW5mdw
+- name: Team Hard Life
+  channel_id: UCMSjj_-VPrkMgJ2pjPFnzTg
+- name: Matrix Fishing
+  channel_id: UC397V6HAQbwsZuUyBhwRSdQ
+- name: Walid Fishing
+  channel_id: UCL7xy-RkIARVdy8kbfztzvg
+- name: FISHING THE WILD
+  channel_id: UCK8tX-U9jm0lLEqwYePCArA
+- name: ASFN Fishing
+  channel_id: UC-VfWjZ8DEDyF06zn0dm0IQ
+- name: Adventure Fishing UK
+  channel_id: UC7Da9nUj8TXcKwQlULbcpBQ
+- name: Lindy Fishing Tackle
+  channel_id: UCkCKBcr53RSPMQ2CpmsO94w
+- name: TheHookandTheCook
+  channel_id: UCqF3ZDfaYckD5WELqf8lX1Q
+- name: Bismillah Fishing
+  channel_id: UCEJkjue2WgNBLbonAHFJ6Ag
+- name: Fish On! TV
+  channel_id: UCxxb_FZbLk7wQSqkoXv9lGw
+- name: Gardner Tackle TV Carp Fishing
+  channel_id: UCU-RrAVhFTliBG_d3ZJ-crQ
+- name: More Than Fishing
+  channel_id: UCkHve63FK3heuATPoPoR9-A
+- name: Z-Man Fishing TV
+  channel_id: UCj0UGdtwJBBGxS70CAVBtNQ
+- name: The Fishing Doctors Adventures
+  channel_id: UCXufI8Him5ixNfzMxJmWU-w
+- name: Okuma Fishing Tackle USA
+  channel_id: UCZ5NEw5P7CFcuJloZic6WQQ
+- name: Hank Patterson
+  channel_id: UC-bT8MFX_lEt0OY1sPI6sYQ
+- name: My lifestyle fishing daily
+  channel_id: UCfIUPSQxN6Ru7dgiTFiWoxg
+- name: Sport Fishing Asia
+  channel_id: UC6n2UWV4wF6TcxPGNokpXTQ
+- name: Shaka Fishing
+  channel_id: UC5Rpy7Yrrhm6_BViN3wBmMQ
+- name: Northwest Fishing Reports
+  channel_id: UCj--Ed_ChBO2bECVZZOCIOw
+- name: Scuba Chris
+  channel_id: UCVvxtNboLToPRMqvQR_pDWw
+- name: AJ Fishing
+  channel_id: UC9DFFmEx3tYaCfbZhL3QRnw
+- name: Dom's Fishing Adventures
+  channel_id: UC81EBA0BVuSB9kzfuvB2fHw
+- name: Panfish
+  channel_id: UCQrX8PJ-2BU2DJ5yRPes7Ug
+- name: Cadence Fishing UK
+  channel_id: UCRrZFboem2mF5PHjOtpp_ow
+- name: Snapper Fishing Tackle | Fishing Vlogs
+  channel_id: UCBi0F_vfZsp0UE1BXqv_vaA
+- name: Fish That Snag - Fishing Boating Exploring
+  channel_id: UCaImdlFxCJP0itm8APSbRQg
+- name: Wicked Outdoor Adventures
+  channel_id: UC2aiRm9KBE1-JualoSNvzIA
+- name: Fishing Kartelmafia
+  channel_id: UCmdm_nByNU2jU06TwcmauBg
+- name: Antonis Lagoutarellis - Sport fishing club TV
+  channel_id: UCnUmBucgoybFkIiHnK7gSRA
+- name: Fishing With Joe Bucher
+  channel_id: UCRzBmqh_OJk5EQ7CE_W2Ekg
+- name: Fishing with Mike Chavez
+  channel_id: UCIX1XLLF6oKHZjb2A4Apq2g
+- name: Carolina Outdoor Adventures TV-theoutdoorsportsmen
+  channel_id: UCrfRjC3HrsuEA-WzhNnIteQ
+#
+# --- Top 20 American fishing YouTubers, scraped from
+# https://www.modash.io/find-influencers/youtube/united-states/fishing on 2026-06-16 ---
+- name: AYO Fishing
+  channel_id: UCNsjdLTgAPIlVUldlPzG7rQ
+- name: BLOCKETH OUTDOORS
+  channel_id: UCF20Nl1G6Bcqe3eOd-fZ1WQ
+- name: NW Fishing Secrets
+  channel_id: UC0VHsTdbzwPt3ysehIoXFgA
+- name: Clay Hayes
+  channel_id: UC-eicAkiRdGLguiS1dS_N9Q
+- name: AnglersEscape
+  channel_id: UCgQ-lwCjDDmQLrpCvOwapIg
+- name: Tug Trash Outdoors
+  channel_id: UCjCsMyKFKETnaoEIy6n25PQ
+- name: Fishing with Smalls
+  channel_id: UCaXoW6VROmpbJLWnHNvq94A
+- name: Bama Saltwater
+  channel_id: UCucMuDjhxzDQ6bDOR1eHv0Q
+- name: ThresherFishing
+  channel_id: UCiv6bJXEigAbk7eUcLDXXNA
+- name: Nina Rynd
+  channel_id: UC6l0EuYH3wNmATOnbezRDlw
+- name: Fly Fish Hunter
+  channel_id: UCM5CwU3nOYGXJ8uWfUEizxw
+- name: High Adventure Videos
+  channel_id: UCrEmooicuZFBXCipV9LCBFg
+- name: BDBassin
+  channel_id: UC9NEn9b20f0GsdaU1qwKnGw
+- name: Matthew Posa
+  channel_id: UCF8HpP-lEx8W9OlMSOW6kGA
+- name: Bruce Mitchell
+  channel_id: UC_IlCLa1YyWetqtzU_eR6-g
+- name: apbassing
+  channel_id: UCrc6LVD4Fu7EEl-3e7Zau_Q
+- name: Vamos Texas Fishing
+  channel_id: UCNFRADSYXSS_XKUYChgXcBw
+- name: Stan Zuray
+  channel_id: UCBPYnaZE8co_YbA-bWxTPJw
+- name: Spencer - River Certified
+  channel_id: UCTrUUbK-d9A__dsil6seuPw
+- name: DC Fishing
+  channel_id: UCwUYe5dzDTI-YGtc-AJ_PSA

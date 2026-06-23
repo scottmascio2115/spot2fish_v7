@@ -1,0 +1,32 @@
+<% if post.video_embed_url.present? %>
+  <div class="m3-post-card__embed">
+    <iframe src="<%= post.video_embed_url %>"
+            title="<%= post.link_title.presence || 'Embedded video' %>"
+            loading="lazy"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+<% elsif post.link_provider == 'web' && post.link_title.blank? %>
+  <div class="m3-post-card__link-card m3-post-card__link-card--loading" aria-busy="true">
+    <div class="m3-post-card__link-text">
+      <span class="m3-post-card__link-title">Loading preview…</span>
+      <span class="m3-post-card__link-host"><%= m3_icon('link') %> <%= link_host(post.link_url) %></span>
+    </div>
+  </div>
+<% else %>
+  <%= link_to post.link_url, target: '_blank', rel: 'noopener noreferrer nofollow',
+              class: 'm3-post-card__link-card' do %>
+    <% if post.link_image_url.present? %>
+      <%= image_tag post.link_image_url, class: 'm3-post-card__link-image', alt: '', loading: 'lazy' %>
+    <% end %>
+    <div class="m3-post-card__link-text">
+      <span class="m3-post-card__link-title"><%= post.link_title.presence || post.link_url %></span>
+      <% if post.link_description.present? %>
+        <span class="m3-post-card__link-desc"><%= post.link_description %></span>
+      <% end %>
+      <span class="m3-post-card__link-host"><%= m3_icon('link') %> <%= link_host(post.link_url) %></span>
+    </div>
+  <% end %>
+<% end %>

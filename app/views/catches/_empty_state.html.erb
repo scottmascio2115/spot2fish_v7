@@ -1,0 +1,14 @@
+<div class="empty-state mt-3">
+  <div class="card mb-2">
+    <div class="card-body m3-empty-state">
+      <span class="material-symbols-outlined">phishing</span>
+      <h5 class="md-typescale-title-medium mb-1">No catches logged yet</h5>
+      <p class="text-muted mb-3">Keep a record of what you land — species, size, bait and conditions — and build your fishing logbook over time.</p>
+      <div class="d-flex justify-content-center gap-2">
+        <%= link_to new_catch_path, class: "m3-btn m3-btn--filled" do %>
+          <%= m3_icon('add_circle') %> Log Your First Catch
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

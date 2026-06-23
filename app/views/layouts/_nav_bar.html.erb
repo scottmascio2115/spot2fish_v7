@@ -1,25 +1,43 @@
-<nav class="navbar navbar-expand-lg navbar-light">
-  <div class="navbar-header">
-    <a class="navbar-brand" href="/">
-      <img src="<%= asset_path('logo_black.png') %>">
-    </a>
-  </div>
-  <div class="container-fluid">
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
-        <% if user_signed_in? %>
-          <li class="nav-item">
-            <%= link_to "#{capitalize_name(current_user.name)} Account", edit_user_registration_path, class: "nav-link" %>
-          </li>
-        <% else %>
-          <li class="nav-item">
-            <%= link_to "Sign In", new_user_session_path, class: "nav-link" %>
-          </li>
-        <% end %>
-      </ul>
+<header class="m3-app-bar" data-controller="nav-drawer">
+  <md-icon-button
+    type="button"
+    class="m3-app-bar__menu"
+    data-action="click->nav-drawer#open"
+    data-nav-drawer-target="toggle"
+    aria-label="Open navigation menu"
+    aria-controls="nav-drawer"
+    aria-expanded="false">
+    <md-icon>menu</md-icon>
+  </md-icon-button>
+  <a class="m3-app-bar__logo" href="/">
+    <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish">
+  </a>
+  <nav class="m3-app-bar__nav" aria-label="Primary">
+    <%= render "layouts/nav_links" %>
+  </nav>
+  <div class="m3-app-bar__spacer"></div>
+  <% if user_signed_in? %>
+    <%= link_to profile_path(current_user), class: "m3-btn m3-btn--text m3-app-bar__account" do %>
+      <%= avatar_tag(current_user, size: 28) %><span><%= capitalize_name(current_user.name) %></span>
+    <% end %>
+  <% else %>
+    <%= link_to "Sign In", new_user_session_path, class: "m3-btn m3-btn--text" %>
+  <% end %>
+  <md-icon-button type="button" data-controller="theme" data-action="click->theme#toggle" aria-label="Toggle dark mode">
+    <md-icon data-theme-target="icon">dark_mode</md-icon>
+  </md-icon-button>
+
+  <%# Mobile slide-in navigation drawer (hidden at >=md via CSS). %>
+  <div class="m3-nav-drawer__scrim" data-nav-drawer-target="scrim" data-action="click->nav-drawer#close" hidden></div>
+  <nav id="nav-drawer" class="m3-nav-drawer" data-nav-drawer-target="drawer" aria-label="Primary" aria-hidden="true">
+    <div class="m3-nav-drawer__head">
+      <span class="m3-nav-drawer__title">Menu</span>
+      <md-icon-button type="button" data-action="click->nav-drawer#close" aria-label="Close navigation menu">
+        <md-icon>close</md-icon>
+      </md-icon-button>
     </div>
-  </div>
-</nav>
+    <div class="m3-nav-drawer__nav">
+      <%= render "layouts/nav_links" %>
+    </div>
+  </nav>
+</header>

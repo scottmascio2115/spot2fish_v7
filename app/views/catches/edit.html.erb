@@ -1,0 +1,16 @@
+<%= link_to catch_path(@catch), class: "m3-btn m3-btn--text" do %>
+  <%= m3_icon('arrow_back') %> Back to catch
+<% end %>
+
+<div class="header">
+  <h1 class="md-typescale-headline-medium">Edit Catch</h1>
+</div>
+
+<%= turbo_frame_tag dom_id(@catch) do %>
+  <%= render "form", catch: @catch %>
+  <div class="float-end">
+    <%= link_to catch_path(@catch), class: "m3-btn m3-btn--filled m3-btn--error mt-2", data: { "turbo-method": :delete } do %>
+      <%= m3_icon('delete') %> Delete catch
+    <% end %>
+  </div>
+<% end %>

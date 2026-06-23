@@ -1,0 +1,186 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Feed', type: :request do
+  let(:user)     { create(:user) }
+  let(:followed) { create(:user) }
+  let(:stranger) { create(:user) }
+
+  describe 'authentication guard' do
+    it 'redirects a guest to sign in' do
+      get feed_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
+  context 'when signed in' do
+    before { sign_in user }
+
+    it 'renders the Feed/Discover toggle with Feed active' do
+      get feed_path
+
+      expect(response.body).to include('m3-segmented')
+      active_link = response.body[/<a[^>]*m3-segmented__segment--active[^>]*>/]
+      expect(active_link).to include(%(href="#{feed_path}"))
+      expect(response.body).to include(%(href="#{discover_path}"))
+    end
+
+    it 'shows no per-card follow button on the feed (you already follow the authors)' do
+      user.follow(followed)
+      create(:post, user: user, body: 'My own update')
+      create(:post, user: followed, body: 'Followed angler post')
+
+      get feed_path
+
+      expect(response.body).not_to include('m3-card-follow')
+    end
+
+    it 'shows posts from the user and the anglers they follow' do
+      user.follow(followed)
+      create(:post, user: user, body: 'My own update')
+      create(:post, user: followed, body: 'Followed angler post')
+      create(:post, user: stranger, body: 'Stranger post')
+
+      get feed_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('My own update')
+      expect(response.body).to include('Followed angler post')
+      expect(response.body).not_to include('Stranger post')
+    end
+
+    it 'shows public spots from followed anglers and spots shared with the user' do
+      user.follow(followed)
+      create(:spot, :public, users: [followed], name: 'Followed Public Reef')
+      shared = create(:spot, :shared, users: [stranger], name: 'Shared With Me Reef')
+      create(:spot_share, spot: shared, user: user)
+      create(:spot, users: [followed], name: 'Followed Private Reef')
+
+      get feed_path
+
+      expect(response.body).to include('Followed Public Reef')
+      expect(response.body).to include('Shared With Me Reef')
+      expect(response.body).not_to include('Followed Private Reef')
+    end
+
+    it 'shows public catches from the user and followed anglers, not private ones or strangers' do
+      user.follow(followed)
+      create(:catch, :public, user: user, fish: create(:fish, name: 'My Walleye'))
+      create(:catch, :public, user: followed, fish: create(:fish, name: 'Crew Pike'))
+      create(:catch, user: followed, fish: create(:fish, name: 'Crew Private Bass'))
+      create(:catch, :public, user: stranger, fish: create(:fish, name: 'Stranger Trout'))
+
+      get feed_path
+
+      expect(response.body).to include('My Walleye')
+      expect(response.body).to include('Crew Pike')
+      expect(response.body).not_to include('Crew Private Bass')
+      expect(response.body).not_to include('Stranger Trout')
+    end
+
+    it 'hides a reported public catch until it is reviewed' do
+      user.follow(followed)
+      reported = create(:catch, :public, user: followed, fish: create(:fish, name: 'Reported Marlin'))
+      create(:catch, :public, user: followed, fish: create(:fish, name: 'Clean Snapper'))
+      create(:report, reportable: reported, user: user)
+
+      get feed_path
+
+      expect(response.body).to include('Clean Snapper')
+      expect(response.body).not_to include('Reported Marlin')
+    end
+
+    describe 'awarded trophies in the feed (item 7)' do
+      # weight: nil keeps it to a single (length) trophy so assertions are clean.
+      def award_for(angler, fish_name:, spot:, length: 30.0)
+        fish = create(:fish, name: fish_name)
+        create(:catch, :with_photo, user: angler, fish: fish, spot: spot, length: length, weight: nil)
+      end
+
+      it 'surfaces a trophy won by a followed angler' do
+        user.follow(followed)
+        spot = create(:spot, name: 'Public Lake', visibility: :public_spot, users: [followed])
+        award_for(followed, fish_name: 'Trophy Muskie', spot: spot, length: 44)
+
+        get feed_path
+
+        expect(response.body).to include('Trophy Muskie')
+        expect(response.body).to include('earned a trophy')
+      end
+
+      it 'redacts a private spot on a trophy in the feed (DESIGN DECISION 3)' do
+        user.follow(followed)
+        spot = create(:spot, name: 'Hidden Cove', visibility: :private_spot, users: [followed])
+        award_for(followed, fish_name: 'Private Pike', spot: spot)
+
+        get feed_path
+
+        expect(response.body).to include('Private Pike')
+        expect(response.body).to include('Private spot')
+        expect(response.body).not_to include('Hidden Cove')
+      end
+
+      it "does not surface a stranger's trophy" do
+        spot = create(:spot, visibility: :public_spot, users: [stranger])
+        award_for(stranger, fish_name: 'Stranger Bass Trophy', spot: spot)
+
+        get feed_path
+
+        expect(response.body).not_to include('Stranger Bass Trophy')
+      end
+    end
+
+    it 'hides reported posts and spots until they are reviewed' do
+      user.follow(followed)
+      reported_post = create(:post, user: followed, body: 'Reported angler post')
+      create(:post, user: followed, body: 'Clean angler post')
+      reported_spot = create(:spot, :public, users: [followed], name: 'Reported Reef')
+      create(:spot, :public, users: [followed], name: 'Clean Reef')
+      create(:report, reportable: reported_post, user: user)
+      create(:report, reportable: reported_spot, user: user)
+
+      get feed_path
+
+      expect(response.body).to include('Clean angler post')
+      expect(response.body).to include('Clean Reef')
+      expect(response.body).not_to include('Reported angler post')
+      expect(response.body).not_to include('Reported Reef')
+    end
+
+    it 'renders an empty state that points to both composing and following' do
+      get feed_path
+      expect(response.body).to include('Your feed is quiet')
+      expect(response.body).to include('Share your first post')
+      expect(response.body).to include('Find Anglers')
+    end
+
+    it 'keeps a stable order within a session but reorders on a new login' do
+      user.follow(followed)
+      markers = Array.new(18) { |i| format('CREWPOST-%02d', i) }
+      markers.each { |m| create(:post, user: followed, body: m) }
+
+      # Warm-up request lets Devise :trackable stamp current_sign_in_at for this
+      # session; afterwards we control it to simulate distinct logins.
+      get feed_path
+
+      user.update_columns(current_sign_in_at: 3.days.ago)
+      get feed_path
+      first_order = feed_order(response.body, markers)
+
+      # Same session / same login -> identical ordering (pagination safety).
+      get feed_path
+      expect(feed_order(response.body, markers)).to eq(first_order)
+
+      # A new login changes current_sign_in_at, reseeding the jitter.
+      user.update_columns(current_sign_in_at: 1.hour.ago)
+      get feed_path
+      expect(feed_order(response.body, markers)).not_to eq(first_order)
+    end
+  end
+
+  # Order of known markers by their first appearance in the rendered HTML.
+  def feed_order(body, markers)
+    markers.sort_by { |m| body.index(m) || Float::INFINITY }
+  end
+end

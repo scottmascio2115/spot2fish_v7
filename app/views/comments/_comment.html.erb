@@ -1,0 +1,26 @@
+<%= turbo_frame_tag dom_id(comment), class: 'm3-comment' do %>
+  <%= link_to profile_path(comment.user), class: 'm3-comment__avatar' do %>
+    <%= avatar_tag(comment.user, size: 32) %>
+  <% end %>
+  <div class="m3-comment__main">
+    <div class="m3-comment__header">
+      <%= link_to capitalize_name(comment.user.name), profile_path(comment.user), class: 'm3-comment__name' %>
+      <span class="m3-comment__meta"><%= time_ago_in_words(comment.created_at) %> ago</span>
+    </div>
+    <div class="m3-comment__body"><%= linkify(comment.body) %></div>
+    <div class="m3-comment__actions">
+      <%= render 'shared/like_button', likeable: comment %>
+      <% unless comment.user == current_user %>
+        <%= render 'shared/report_button', reportable: comment %>
+      <% end %>
+      <% if can_delete_comment?(comment) %>
+        <%= button_to polymorphic_path([comment.commentable, comment]), method: :delete,
+                      class: 'm3-btn m3-btn--text m3-comment__delete',
+                      aria: { label: 'Delete comment' },
+                      form: { data: { turbo_confirm: 'Delete this comment?' } } do %>
+          <%= m3_icon('delete') %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+<% end %>

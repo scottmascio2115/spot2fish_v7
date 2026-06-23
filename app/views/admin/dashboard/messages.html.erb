@@ -1,0 +1,23 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Chat Messages</h1>
+  <p>Skipper conversation audit trail, newest first.</p>
+</header>
+
+<section class="admin-section">
+  <div class="m3-table-wrap">
+    <table class="m3-table">
+      <thead>
+        <tr><th>Role</th><th>When</th><th>Content</th></tr>
+      </thead>
+      <tbody>
+        <% @messages.each do |message| %>
+          <tr>
+            <td><%= message.role.capitalize %></td>
+            <td><%= format_time_to_et(message.created_at) %></td>
+            <td><%= message.content %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>

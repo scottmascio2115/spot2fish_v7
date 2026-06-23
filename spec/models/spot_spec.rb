@@ -3,6 +3,30 @@
 require 'rails_helper'
 
 RSpec.describe Spot, type: :model do
+  describe '.not_under_review' do
+    it 'excludes spots with a pending report and re-includes them once dismissed' do
+      clean = create(:spot)
+      reported = create(:spot)
+      report = create(:report, reportable: reported)
+
+      expect(Spot.not_under_review).to contain_exactly(clean)
+
+      report.dismissed!
+      expect(Spot.not_under_review).to contain_exactly(clean, reported)
+    end
+  end
+
+  describe '#under_review?' do
+    it 'is true only while a pending report exists' do
+      spot = create(:spot)
+      expect(spot).not_to be_under_review
+      report = create(:report, reportable: spot)
+      expect(spot.reload).to be_under_review
+      report.dismissed!
+      expect(spot.reload).not_to be_under_review
+    end
+  end
+
   describe 'validations' do
     it 'requires a name' do
       spot = Spot.new(name: nil)
@@ -20,6 +44,81 @@ RSpec.describe Spot, type: :model do
       spot = Spot.new(long: nil)
       expect(spot).not_to be_valid
       expect(spot.errors[:long]).to include("can't be blank")
+    end
+  end
+
+  describe '#location_label' do
+    it 'prefers city + state' do
+      spot = build(:spot, city: 'Tampa', state: 'FL', location: 'somewhere')
+      expect(spot.location_label).to eq('Tampa, FL')
+    end
+
+    it 'falls back to the free-text location, then address' do
+      expect(build(:spot, city: nil, state: nil, location: 'Boca Grande Pass').location_label)
+        .to eq('Boca Grande Pass')
+      expect(build(:spot, city: nil, state: nil, location: nil, address: '1 Pier Rd').location_label)
+        .to eq('1 Pier Rd')
+    end
+  end
+
+  describe 'reverse geocoding' do
+    it 'enqueues GeocodeSpotJob when created without a city' do
+      allow(GeocodeSpotJob).to receive(:perform_async)
+      spot = create(:spot, city: nil, lat: 27.95, long: -82.46)
+      expect(GeocodeSpotJob).to have_received(:perform_async).with(spot.id)
+    end
+
+    it 'does not enqueue when a city is already present' do
+      allow(GeocodeSpotJob).to receive(:perform_async)
+      create(:spot, city: 'Tampa', lat: 27.95, long: -82.46)
+      expect(GeocodeSpotJob).not_to have_received(:perform_async)
+    end
+  end
+
+  describe '.search_by_name' do
+    let!(:bass_spot) { create(:spot, name: 'Bass Cove') }
+    let!(:trout_spot) { create(:spot, name: 'Trout Run') }
+
+    it 'matches names case-insensitively on a partial term' do
+      expect(Spot.search_by_name('bass')).to contain_exactly(bass_spot)
+    end
+
+    it 'returns all spots when the query is blank' do
+      expect(Spot.search_by_name('')).to match_array([bass_spot, trout_spot])
+    end
+
+    it 'returns all spots when the query is nil' do
+      expect(Spot.search_by_name(nil)).to match_array([bass_spot, trout_spot])
+    end
+
+    it 'treats LIKE wildcards in the query as literal characters' do
+      literal = create(:spot, name: 'Bass%')
+
+      expect(Spot.search_by_name('Bass%')).to contain_exactly(literal)
+    end
+  end
+
+  describe 'ordering' do
+    let!(:older_spot) { create(:spot, name: 'Older') }
+    let!(:newer_spot) { create(:spot, name: 'Newer') }
+
+    it '.ordered returns spots newest first' do
+      expect(Spot.ordered.to_a).to eq([newer_spot, older_spot])
+    end
+
+    it '.oldest_first returns spots oldest first' do
+      expect(Spot.oldest_first.to_a).to eq([older_spot, newer_spot])
+    end
+
+    describe '.sorted' do
+      it 'sorts oldest first when passed "oldest"' do
+        expect(Spot.sorted('oldest').to_a).to eq([older_spot, newer_spot])
+      end
+
+      it 'defaults to newest first for any other value' do
+        expect(Spot.sorted('newest').to_a).to eq([newer_spot, older_spot])
+        expect(Spot.sorted(nil).to_a).to eq([newer_spot, older_spot])
+      end
     end
   end
 end

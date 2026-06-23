@@ -1,46 +1,57 @@
 <%= turbo_frame_tag dom_id(spot) do %>
-  <div class="card mb-2 mt-3">
-    <div class="card-header">
-    </div>
+  <div class="card m3-spot-card">
+    <div class="m3-spot-card__band"></div>
     <div class="card-body">
       <div class="row">
-        <div class="col-4">
-          <h5 class="card-title"><%= link_to capitalize_name(spot.name), spot_path(spot), data: { turbo_frame: "_top" } %></h5>
-          <p class="card-text">Lat: <%= spot.lat %></p>
-          <p class="card-text">Lng: <%= spot.long %></p>
-          <%= link_to "https://www.google.com/maps/search/?api=1&query=#{spot.lat},#{spot.long}", class: "btn btn-outline-dark mt-2", target: "_blank" do %>
-            <%= content_tag(:i, "", class: "fas fa-globe") %> View on Map
+        <div class="col-md-4">
+          <h5 class="m3-spot-card__title"><%= link_to capitalize_name(spot.name), spot_path(spot), data: { turbo_frame: "_top" } %></h5>
+          <% dlat = spot.display_lat(current_user); dlong = spot.display_long(current_user) %>
+          <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= spot_location_label(spot) %></p>
+          <% if spot.location_label.present? %>
+            <p class="m3-spot-card__meta m3-spot-card__coords"><%= dlat.to_f.round(5) %>, <%= dlong.to_f.round(5) %></p>
           <% end %>
-          <br>
-          <%= button_to ai_bait_shops_path(spot_id: spot.id), method: :post, class: "btn btn-outline-danger mt-1" do %>
-            <%= content_tag(:i, "", class: "fas fa-robot") %> Find Bait Shops Near Spot
+          <p class="m3-spot-card__meta"><%= visibility_badge(spot) %><%= " · #{spot_distance_label(spot)}" if spot_distance_label(spot) %></p>
+          <% owner = spot.users.first %>
+          <% unless spot.owned_by?(current_user) %>
+            <% if owner %>
+              <%= link_to profile_path(owner), class: 'm3-spot-card__author', data: { turbo_frame: '_top' } do %>
+                <%= avatar_tag(owner, size: 24) %><span><%= capitalize_name(owner.name) %></span>
+              <% end %>
+              <%= render 'shared/author_labels', user: owner %>
+              <%= render 'shared/card_follow', author: owner, record: spot %>
+            <% end %>
           <% end %>
+          <div class="m3-spot-card__actions">
+            <%= link_to "https://www.google.com/maps/search/?api=1&query=#{dlat},#{dlong}", class: "m3-btn m3-btn--outlined", target: "_blank" do %>
+              <%= m3_icon('public') %> View on Map
+            <% end %>
+            <%= render 'shared/like_button', likeable: spot %>
+            <% unless spot.owned_by?(current_user) %>
+              <%= render 'shared/report_button', reportable: spot %>
+            <% end %>
+          </div>
         </div>
-        <div class="col-4">
+        <div class="col-md-8">
+          <% if dlat.present? && dlong.present? %>
+            <div class="m3-spot-map"
+                 data-controller="map"
+                 data-map-lat-value="<%= dlat %>"
+                 data-map-lng-value="<%= dlong %>"></div>
+          <% end %>
           <p class="card-text"><%= spot.strategy&.html_safe %></p>
           <% if spot.text.present? %>
-            <p class="card-text">Text: <%= spot.text %></p>
-          <% else %>
-            <%= link_to edit_spot_path(spot), class: "badge bg-light text-dark", id: "add_description_#{spot.id}" do %>
-              <%= content_tag(:i, "", class: "fas fa-plus") %> Add Description
+            <p class="card-text"><%= spot.text %></p>
+          <% elsif spot.owned_by?(current_user) %>
+            <%= link_to edit_spot_path(spot), class: "m3-chip", id: "add_description_#{spot.id}" do %>
+              <%= m3_icon('add') %> Add Description
             <% end %>
           <% end %>
         </div>
-        <div class="col-4">
-          <% if spot.labels.present? %>
-            <% spot.labels.each do |l| %>
-              <span class="badge bg-light text-dark"><%= l.name %></span>
-            <% end %>
-          <% else %>
-            <%= link_to edit_spot_path(spot), class: "badge bg-light text-dark", id: "add_labels_#{spot.id}" do %>
-              <%= content_tag(:i, "", class: "fas fa-plus") %> Add Labels
-            <% end %>
-          <% end %>
-        </div>
+      </div>
+
+      <div id="<%= dom_id(spot, :comments) %>">
+        <%= render 'comments/section', commentable: spot %>
       </div>
     </div>
-      <div class="card-footer">
-        <!-- Card footer content -->
-      </div>
   </div>
 <% end %>

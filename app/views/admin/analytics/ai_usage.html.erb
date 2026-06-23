@@ -1,0 +1,56 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">AI Usage</h1>
+  <p>Skipper demand and how close we are to the global daily cap.</p>
+</header>
+
+<section class="admin-section">
+  <div class="admin-metric-grid">
+    <div class="admin-metric admin-metric--accent">
+      <span class="admin-metric__label">Prompts (last 24h)</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(@metrics.prompts_today) %></span>
+      <span class="admin-metric__sub"><%= @metrics.global_cap_pct %>% of <%= number_with_delimiter(@metrics.global_cap_limit) %>/day cap</span>
+    </div>
+    <div class="admin-metric">
+      <span class="admin-metric__label">Lifetime Skipper Prompts</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(@metrics.messages_by_role['user'].to_i) %></span>
+    </div>
+  </div>
+</section>
+
+<section class="admin-section">
+  <div class="admin-chart">
+    <h2 class="admin-chart__title">Prompts per Day — Guest vs. Signed-in</h2>
+    <p class="admin-chart__hint">Bounded by ThrottleLog retention (~2 days unless prune window is widened).</p>
+    <%= column_chart @metrics.prompts_by_audience, stacked: true, colors: ['#1b6ef3', '#b0bec5'] %>
+  </div>
+
+  <div class="admin-chart-grid">
+    <div class="admin-chart">
+      <h2 class="admin-chart__title">Messages by Role</h2>
+      <p class="admin-chart__hint">All chat messages ever recorded.</p>
+      <%= pie_chart @metrics.messages_by_role, donut: true %>
+    </div>
+
+    <div class="admin-chart">
+      <h2 class="admin-chart__title">Top AI Users (last 30 days)</h2>
+      <% top = @metrics.top_ai_users %>
+      <% if top.any? %>
+        <div class="m3-table-wrap">
+          <table class="m3-table">
+            <thead><tr><th>User</th><th>Prompts</th></tr></thead>
+            <tbody>
+              <% top.each do |user, count| %>
+                <tr>
+                  <td><%= link_to capitalize_name(user.name), profile_path(user) %></td>
+                  <td><%= count %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <p class="admin-chart__hint">No signed-in prompt activity in the window yet.</p>
+      <% end %>
+    </div>
+  </div>
+</section>

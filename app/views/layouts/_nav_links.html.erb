@@ -1,0 +1,32 @@
+<%# Primary nav links, rendered in both the desktop app bar and the mobile drawer.
+    Both surfaces reuse .m3-app-bar__nav-link; the drawer's parent restyles them
+    into full-width rows. data-action closes the drawer after a link is tapped. %>
+<%= link_to feed_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'feed'}", data: { action: "nav-drawer#close" } do %>
+  <span class="material-symbols-outlined">dynamic_feed</span><span>Feed</span>
+<% end %>
+<%= link_to spots_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'spots'}", data: { action: "nav-drawer#close", tour: "spots" } do %>
+  <span class="material-symbols-outlined">location_on</span><span>Spots</span>
+<% end %>
+<%= link_to catches_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'catches'}", data: { action: "nav-drawer#close", tour: "catches" } do %>
+  <span class="material-symbols-outlined">phishing</span><span>Catches</span>
+<% end %>
+<%= link_to trophies_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trophies'}", data: { action: "nav-drawer#close" } do %>
+  <span class="material-symbols-outlined">emoji_events</span><span>Trophy Case</span>
+<% end %>
+<%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}", data: { action: "nav-drawer#close", tour: "trips" } do %>
+  <span class="material-symbols-outlined">public</span><span>Trips</span>
+<% end %>
+<%= link_to discover_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'discover'}", data: { action: "nav-drawer#close" } do %>
+  <span class="material-symbols-outlined">travel_explore</span><span>Discover</span>
+<% end %>
+<%= link_to profiles_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'profiles'}", data: { action: "nav-drawer#close" } do %>
+  <span class="material-symbols-outlined">group</span><span>Anglers</span>
+<% end %>
+<%= link_to ai_fishing_guide_path, class: "m3-app-bar__nav-link m3-app-bar__nav-link--feature #{'active' if controller_name == 'ai'}", data: { action: "nav-drawer#close" } do %>
+  <span class="material-symbols-outlined">smart_toy</span><span>Skipper AI</span>
+<% end %>
+<% if current_user&.admin? %>
+  <%= link_to admin_root_path, class: "m3-app-bar__nav-link #{'active' if controller_path.start_with?('admin')}", data: { action: "nav-drawer#close" } do %>
+    <span class="material-symbols-outlined">shield_person</span><span>Admin</span>
+  <% end %>
+<% end %>

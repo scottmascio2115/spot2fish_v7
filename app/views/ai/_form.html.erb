@@ -1,12 +1,14 @@
-<%= form_with url: ai_fishing_guide_path, method: :post, id: "new-message-form", class: "form-inline" do |form| %>
-  <div class="form-group mb-2">
-    <%= form.label :prompt, "Ask for fishing tips:", class: "sr-only" %>
-    <%= form.text_field :prompt, class: "form-control mr-2", placeholder: "Enter your question", id: "prompt-input" %>
+<%= form_with url: ai_fishing_guide_path, method: :post, id: "new-message-form" do |form| %>
+  <div class="m3-chat-input">
+    <md-outlined-text-field label="Ask Skipper" placeholder="Enter your question" name="prompt" id="prompt-input" required></md-outlined-text-field>
+    <% if @chat %>
+      <%= form.hidden_field :chat_id, value: @chat.id %>
+    <% end %>
+    <md-filled-button type="submit" class="md-skipper">
+      <md-icon slot="icon">smart_toy</md-icon> Ask
+    </md-filled-button>
   </div>
-  <%= form.hidden_field :chat_id, value: @chat.id %>
-  <%= button_tag type: 'submit', class: 'btn btn-danger mb-2' do %>
-    <i class="fas fa-robot"></i> Get Tips
+  <% unless user_signed_in? %>
+    <%= render 'shared/turnstile' %>
   <% end %>
-  <br>
-  <span> Alfred is powered by OpenAI GPT and can make mistakes. Check important info.</span>
 <% end %>

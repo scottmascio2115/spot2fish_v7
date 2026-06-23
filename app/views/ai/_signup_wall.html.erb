@@ -1,0 +1,11 @@
+<div class="m3-chat-bubble m3-chat-bubble--assistant">
+  <h6 class="mt-0"><%= m3_icon('smart_toy') %></h6>
+  <p class="mb-2">
+    <strong>That's your <%= AiController::GUEST_PROMPT_LIMIT %> free questions for today!</strong><br>
+    Create a free account for unlimited chats with Skipper — plus save unlimited fishing spots straight from Google Maps.
+  </p>
+  <div class="d-flex gap-2">
+    <%= link_to "Sign Up Free", new_user_registration_path, class: "m3-btn m3-btn--filled" %>
+    <%= link_to "Log In", new_user_session_path, class: "m3-btn m3-btn--text" %>
+  </div>
+</div>

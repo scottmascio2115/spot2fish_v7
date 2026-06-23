@@ -1,7 +1,7 @@
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb">
     <%= link_to 'Back to Trips', trips_path, class:"breadcrumb-item" %>
-    <li class="breadcrumb-item active" aria-current="page">Current Page</li>
+    <li class="breadcrumb-item active" aria-current="page"><%= capitalize_name(@trip.name) %></li>
   </ol>
 </nav>
 
@@ -28,11 +28,7 @@
           <% else %>
             <%= turbo_frame_tag "spots" do %>
               <% @trip.spots.each do |spot| %>
-                <% if spot.color.present? %>
-                  <%= render partial: 'spots/spot_with_color', locals: { spot: spot } %>
-                <% else %>
-                  <%= render partial: 'spots/spot', locals: { spot: spot } %>
-                <% end %>
+                <%= render partial: 'spots/spot', locals: { spot: spot } %>
               <% end %>
             <% end %>
           <% end %>
@@ -41,8 +37,8 @@
     </div>
   </div>
   <div class="float-end">
-    <%= link_to trip_path(@trip), class: "btn btn-danger mt-2", method: :delete, data: { "turbo-method": :delete } do %>
-      <%= content_tag(:i, "", class: "fas fa-trash-alt") %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
+    <%= link_to trip_path(@trip), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete, data: { "turbo-method": :delete } do %>
+      <%= m3_icon('delete') %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
     <% end %>
   </div>
   </br>

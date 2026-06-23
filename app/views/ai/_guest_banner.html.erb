@@ -1,0 +1,9 @@
+<div id="guest-trial-banner" class="m3-banner m3-banner--warning">
+  <% if @guest_prompts_left&.positive? %>
+    🎣 You have <%= pluralize(@guest_prompts_left, 'free question') %> left today —
+    <%= link_to "sign up free", new_user_registration_path %> for unlimited.
+  <% else %>
+    🎣 Free questions used up for today —
+    <%= link_to "sign up free", new_user_registration_path %> for unlimited chats with Skipper.
+  <% end %>
+</div>

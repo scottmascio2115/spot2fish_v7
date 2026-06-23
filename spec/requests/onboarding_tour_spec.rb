@@ -1,0 +1,88 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Onboarding tour', type: :request do
+  let(:user) { create(:user) }
+
+  describe 'rendering the tour into the feed' do
+    context 'when signed in and the tour is enabled' do
+      before { sign_in user }
+
+      it 'injects the Skipper intro tour script' do
+        get feed_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Abraham.tours["skipper_intro"]')
+        expect(response.body).to include('new Shepherd.Tour')
+        expect(response.body).to include('Welcome aboard!')
+      end
+
+      it 'queues the tour to auto-start when the angler has not completed it' do
+        get feed_path
+        expect(response.body).to include('Abraham.incompleteTours.push("skipper_intro")')
+      end
+
+      it 'defines but does not auto-start the tour once it has been completed' do
+        AbrahamHistory.create!(creator_id: user.id, controller_name: 'feed',
+                               action_name: 'index', tour_name: 'skipper_intro')
+
+        get feed_path
+
+        # The tour is still defined (so a manual replay could start it)...
+        expect(response.body).to include('Abraham.tours["skipper_intro"]')
+        # ...but it is no longer queued for auto-start.
+        expect(response.body).not_to include('Abraham.incompleteTours.push("skipper_intro")')
+      end
+    end
+
+    it 'omits the tour when the master switch is off' do
+      sign_in user
+      original = Rails.configuration.x.onboarding_tour_enabled
+      Rails.configuration.x.onboarding_tour_enabled = false
+
+      get feed_path
+
+      expect(response.body).not_to include('Abraham.tours["skipper_intro"]')
+    ensure
+      Rails.configuration.x.onboarding_tour_enabled = original
+    end
+
+    it 'is not rendered for guests' do
+      # The landing page uses the same application layout but has no signed-in user.
+      get root_path
+      expect(response.body).not_to include('Abraham.tours[')
+    end
+  end
+
+  describe 'POST /abraham_histories' do
+    let(:params) do
+      { controller_name: 'feed', action_name: 'index', tour_name: 'skipper_intro' }
+    end
+
+    it 'records completion for the signed-in angler' do
+      sign_in user
+
+      expect do
+        post abraham_histories_path, params: params, as: :json
+      end.to change(AbrahamHistory, :count).by(1)
+
+      expect(response).to have_http_status(:created)
+      history = AbrahamHistory.last
+      expect(history).to have_attributes(
+        creator_id: user.id,
+        controller_name: 'feed',
+        action_name: 'index',
+        tour_name: 'skipper_intro'
+      )
+    end
+
+    it 'rejects unauthenticated requests without recording anything' do
+      expect do
+        post abraham_histories_path, params: params, as: :json
+      end.not_to change(AbrahamHistory, :count)
+
+      expect(response).not_to have_http_status(:created)
+    end
+  end
+end

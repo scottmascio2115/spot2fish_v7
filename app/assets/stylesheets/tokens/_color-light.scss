@@ -1,0 +1,65 @@
+// Material 3 system color tokens — light scheme.
+// Palette: Blue 700 primary, Teal 500 secondary (classic Material colors
+// mapped onto M3 token names). @material/web components read these at runtime.
+:root {
+  --md-sys-color-primary: #1976D2;
+  --md-sys-color-on-primary: #FFFFFF;
+  --md-sys-color-primary-container: #BBDEFB;
+  --md-sys-color-on-primary-container: #0D47A1;
+
+  --md-sys-color-secondary: #009688;
+  --md-sys-color-on-secondary: #FFFFFF;
+  --md-sys-color-secondary-container: #B2DFDB;
+  --md-sys-color-on-secondary-container: #004D40;
+
+  --md-sys-color-tertiary: #00838F;
+  --md-sys-color-on-tertiary: #FFFFFF;
+  --md-sys-color-tertiary-container: #B2EBF2;
+  --md-sys-color-on-tertiary-container: #006064;
+
+  --md-sys-color-error: #F44336;
+  --md-sys-color-on-error: #FFFFFF;
+  --md-sys-color-error-container: #FFCDD2;
+  --md-sys-color-on-error-container: #B71C1C;
+
+  --md-sys-color-background: #FAFAFA;
+  --md-sys-color-on-background: #212121;
+  --md-sys-color-surface: #FAFAFA;
+  --md-sys-color-on-surface: #212121;
+  --md-sys-color-surface-variant: #EEEEEE;
+  --md-sys-color-on-surface-variant: #616161;
+  --md-sys-color-surface-container-lowest: #FFFFFF;
+  --md-sys-color-surface-container-low: #FFFFFF;
+  --md-sys-color-surface-container: #FFFFFF;
+  --md-sys-color-surface-container-high: #F5F5F5;
+  --md-sys-color-surface-container-highest: #EEEEEE;
+
+  --md-sys-color-outline: #BDBDBD;
+  --md-sys-color-outline-variant: #E0E0E0;
+
+  --md-sys-color-inverse-surface: #313033;
+  --md-sys-color-inverse-on-surface: #F4EFF4;
+  --md-sys-color-inverse-primary: #90CAF9;
+
+  --md-sys-color-shadow: #000000;
+  --md-sys-color-scrim: #000000;
+
+  // Extended app colors (success/warning are not part of the M3 baseline set)
+  --app-color-success: #4CAF50;
+  --app-color-on-success: #FFFFFF;
+  --app-color-success-container: #C8E6C9;
+  --app-color-on-success-container: #1B5E20;
+
+  --app-color-warning: #FFC107;
+  --app-color-on-warning: #212121;
+  --app-color-warning-container: #FFECB3;
+  --app-color-on-warning-container: #7A5C00;
+
+  // Skipper brand accent (the A.I. guide). Cyan, distinct from primary blue and
+  // tonal teal so Skipper actions read as "special" without colliding with the
+  // destructive-red error token. Mirrors the M3 tertiary family (AA-compliant).
+  --app-color-skipper: #00838F;
+  --app-color-on-skipper: #FFFFFF;
+  --app-color-skipper-container: #B2EBF2;
+  --app-color-on-skipper-container: #006064;
+}

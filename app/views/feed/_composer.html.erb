@@ -1,0 +1,53 @@
+<div id="post_composer" class="card m3-feed__composer mb-3" data-controller="composer"
+     data-composer-expanded-value="<%= post.errors.any? %>">
+  <div class="card-body">
+    <%# Collapsed state: a single tap-to-expand row that leads with a clear CTA. %>
+    <button type="button" class="m3-composer__trigger" data-composer-target="trigger"
+            data-action="composer#open">
+      <%= avatar_tag(current_user, size: 44) %>
+      <span class="m3-composer__trigger-text">Share something with your crew…</span>
+      <span class="m3-composer__trigger-cta">
+        <%= m3_icon('edit') %> New post
+      </span>
+    </button>
+
+    <%# Expanded state: the full post form, revealed by the trigger. %>
+    <div data-composer-target="form" hidden>
+      <%= form_with model: post, url: posts_path, builder: MaterialFormBuilder,
+                    html: { class: 'm3-form', data: { controller: 'file-preview' } } do |f| %>
+        <% if post.errors.any? %>
+          <div class="error-message">
+            <%= post.errors.full_messages.to_sentence.capitalize %>
+          </div>
+        <% end %>
+        <div class="m3-composer__row">
+          <%= avatar_tag(current_user, size: 44) %>
+          <%= f.md_textarea :body, label: 'Share something with your crew…', rows: 2,
+                            data: { file_preview_target: 'body', composer_target: 'body' } %>
+        </div>
+        <div class="m3-composer__row">
+          <%= f.md_text_field :link_url, label: 'Add a link (fishing video or blog)',
+                              type: 'url', supporting_text: 'Optional — YouTube/Vimeo links embed automatically' %>
+        </div>
+        <div class="m3-composer__preview" data-file-preview-target="preview" hidden>
+          <%= image_tag '', alt: '', class: 'm3-composer__preview-img', data: { file_preview_target: 'image' } %>
+          <span class="m3-composer__preview-name" data-file-preview-target="name"></span>
+        </div>
+        <div class="m3-composer__actions">
+          <label class="m3-btn m3-btn--text m3-composer__photo">
+            <%= m3_icon('image') %> Photo
+            <%= f.file_field :photo, accept: 'image/*', class: 'visually-hidden',
+                             data: { file_preview_target: 'input', action: 'change->file-preview#preview' } %>
+          </label>
+          <button type="button" class="m3-btn m3-btn--text" data-action="file-preview#reset">
+            <%= m3_icon('close') %> Clear
+          </button>
+          <button type="button" class="m3-btn m3-btn--text" data-action="composer#close">
+            Cancel
+          </button>
+          <%= f.md_submit 'Share', data: { turbo_submits_with: 'Sharing…' } %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

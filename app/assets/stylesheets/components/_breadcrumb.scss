@@ -1,0 +1,32 @@
+.breadcrumb,
+.m3-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.breadcrumb-item,
+.m3-breadcrumb__item {
+  display: inline-flex;
+  align-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+
+  + .breadcrumb-item::before,
+  + .m3-breadcrumb__item::before {
+    content: 'chevron_right';
+    font-family: 'Material Symbols Outlined';
+    font-size: 1rem;
+    margin-right: 0.5rem;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &.active {
+    color: var(--md-sys-color-on-surface);
+    font-weight: 500;
+  }
+}

@@ -34,3 +34,11 @@
 !/app/assets/builds/.keep
 
 /node_modules
+
+# Ignore generated test coverage reports.
+/coverage
+
+# Playwright smoke suite: saved auth session, reports and traces.
+/e2e/.auth
+/playwright-report
+/test-results

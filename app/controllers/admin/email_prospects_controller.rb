@@ -1,0 +1,26 @@
+# frozen_string_literal: true
+
+module Admin
+  # Marketing lead capture — list collected prospects and add new ones.
+  class EmailProspectsController < BaseController
+    def index
+      @prospect = EmailProspect.new
+      @prospects = EmailProspect.order(created_at: :desc)
+    end
+
+    def create
+      @prospect = EmailProspect.new(email_prospect_params)
+      if @prospect.save
+        redirect_to admin_email_prospects_path, notice: 'Email Prospect Created.'
+      else
+        redirect_to admin_email_prospects_path, alert: @prospect.errors.full_messages.to_sentence.to_s
+      end
+    end
+
+    private
+
+    def email_prospect_params
+      params.require(:email_prospect).permit(:email)
+    end
+  end
+end

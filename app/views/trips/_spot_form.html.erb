@@ -1,10 +1,11 @@
-<div class="nested-form-wrapper mt-3" data-new-record="<%= f.object.new_record? %>">
-  <%= f.input :id, wrapper: false, label: false, as: :select, collection: current_user.spots, prompt: 'Select Spot', input_html: { class: 'form-control mr-3 mb-3', id: 'spots-dropdown' } %>
+<div class="nested-form-wrapper m3-nested-row" data-new-record="<%= f.object.new_record? %>">
+  <%= f.md_select :id, current_user.spots, label: 'Spot', prompt: 'Select Spot' %>
 
-  <button type="button" data-action="nested-form#remove" class= "btn btn-outline-danger mb-2 mt-2 btn-sm float-end">
-   <i class="fas fa-minus"></i> Remove Spot
-  </button>
-
+  <div class="d-flex justify-content-end">
+    <button type="button" data-action="nested-form#remove" class="m3-btn m3-btn--text m3-btn--error">
+      <%= m3_icon('remove') %> Remove Spot
+    </button>
+  </div>
 
   <%= f.hidden_field :_destroy %>
 </div>

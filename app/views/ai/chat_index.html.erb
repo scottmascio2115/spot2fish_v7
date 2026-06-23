@@ -1,51 +1,41 @@
-
-<div class="container-fluid">
-  <div class="row">
-    <!-- Left Sidebar for Chat List -->
-    <div class="col-md-3 mt-3">
-      <div class="alert alert-warning" role="alert">
-        <i class="fas fa-exclamation-triangle"></i>
-        <strong>This page is in beta!</strong> It will undergo changes and improvements.
-        <i class="fas fa-exclamation-triangle"></i>
-      </div>
-    </div>
-
-    <div class="col-md-9">
-      <div class="p-2">
-        <div class="text-danger">
-          <div id="flash" class="flash">
-            <%= render 'layouts/flash_messages' %>
-          </div>
-          <h4>Have a Fishing Question?</h4>
-          <p class="lead"><%= content_tag(:i, "", class: "fas fa-robot") %> Ask Alfred Your AI Fishing Guide</p>
-        </div>
-      </div>
-      <div class="chat-body flex-grow-1 p-3 overflow-auto" style="width:100%; height:75vh; overflow: auto; border: none;">
-        <%= turbo_frame_tag "chat_messages" do %>
-          <% if @chat.messages.count > 1 %>
-            <% @chat.messages.order(created_at: :asc).each do |m| %>
-              <%= render partial: 'message', locals: { message: m } %>
-            <% end %>
-          <% else %>
-            <div class="alert alert-warning align-self-start" role="alert">
-              <h6 class="mt-0 text-danger"> <%= content_tag(:i, "", class: "fas fa-robot") %></h6>
-              Ask Alfred where to go fishing? What lure to use? How to cast a baitcaster? Anything fishing related!
-            </div>
-          <% end %>
-        <% end %>
-      </div>
-      <%= form_with url: ai_fishing_guide_path, method: :post, id: "new-message-form", class: "form-inline" do |form| %>
-        <div class="form-group mb-1">
-          <%= form.label :prompt, "Ask for fishing tips:", class: "sr-only" %>
-          <%= form.text_field :prompt, class: "form-control mr-2", placeholder: "Enter your question", id: "prompt-input", required: true %>
-        </div>
-        <%= form.hidden_field :chat_id, value: @chat.id %>
-        <%= button_tag type: 'submit', class: 'btn btn-danger mb-2' do %>
-          <i class="fas fa-robot"></i> Get Fishing Advice
-        <% end %>
-        <br>
-        <span> Alfred is powered by OpenAI GPT and can make mistakes. Check important info.</span>
-      <% end %>
-    </div>
+<% content_for :meta_description, 'Ask Skipper, the free A.I. fishing guide — where to fish, what lure to throw, and how to rig it. 3 free questions, no account needed.' %>
+<div class="m3-chat-layout">
+  <div id="flash" class="flash">
+    <%= render 'layouts/flash_messages' %>
   </div>
+
+  <div class="text-center mb-3">
+    <h4 class="md-typescale-headline-small mb-1">Ask Skipper</h4>
+    <p class="text-muted mb-2"><%= m3_icon('smart_toy') %> Your A.I. Fishing Guide — where to fish, what to throw, how to rig it</p>
+    <% unless user_signed_in? %>
+      <%= render 'ai/guest_banner' %>
+    <% end %>
+  </div>
+
+  <div class="chat-body m3-chat-window">
+    <%= turbo_frame_tag "chat_messages" do %>
+      <% if user_signed_in? && @chat.messages.count > 1 %>
+        <% @chat.messages.order(created_at: :asc).each do |m| %>
+          <%= render partial: 'message', locals: { message: m } %>
+        <% end %>
+      <% else %>
+        <div class="m3-chat-bubble m3-chat-bubble--assistant">
+          <h6 class="mt-0"><%= m3_icon('smart_toy') %></h6>
+          Ahoy! I'm Skipper, your A.I. fishing guide. Ask me where to go fishing, what lure to use,
+          how to cast a baitcaster — anything fishing related. Try one of the questions below to get started!
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+  <% show_suggestions = user_signed_in? ? @chat.messages.count <= 1 : @guest_prompts_left.positive? %>
+  <% if show_suggestions %>
+    <%= render 'ai/suggestions' %>
+  <% end %>
+  <%= render 'form' %>
+  <p class="m3-chat-disclaimer">
+    Skipper is powered by A.I. and can make mistakes — check important info.
+    <% if user_signed_in? %>
+      This page is in beta and will keep improving.
+    <% end %>
+  </p>
 </div>

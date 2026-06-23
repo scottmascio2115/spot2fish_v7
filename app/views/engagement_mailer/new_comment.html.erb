@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New comment on your post</title>
+  <style>
+    body, h1, h2, p, a {
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #212121;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid #E0E0E0;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .header h1 {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+    .content p {
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    .comment {
+      margin: 16px 0;
+      padding: 14px 16px;
+      background-color: #F5F5F5;
+      border-left: 4px solid #00838F;
+      border-radius: 4px;
+      font-size: 16px;
+      font-style: italic;
+    }
+    .cta {
+      text-align: center;
+      margin-top: 20px;
+    }
+    .cta a {
+      display: inline-block;
+      padding: 15px 25px;
+      font-size: 18px;
+      color: #FFFFFF;
+      background-color: #00838F; /* Skipper accent */
+      text-decoration: none;
+      border-radius: 5px;
+    }
+    .cta a:hover {
+      background-color: #006064;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>💬 New comment on your post</h1>
+    </div>
+    <div class="content">
+      <p>Hey <%= @recipient.name %> — <strong><%= @commenter.name %></strong> just commented on your post:</p>
+      <p class="comment">"<%= @comment.body %>"</p>
+      <p>Jump back in and keep the conversation going.</p>
+    </div>
+    <div class="cta">
+      <a href="https://www.spot2fish.com/posts/<%= @post.id %>">View the conversation</a>
+    </div>
+    <%= render 'layouts/email_footer' %>
+  </div>
+</body>
+</html>

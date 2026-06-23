@@ -1,14 +1,16 @@
-<%= link_to sanitize("&larr; Back to spot"), spot_path(@spot) %>
+<%= link_to spot_path(@spot), class: "m3-btn m3-btn--text" do %>
+  <%= m3_icon('arrow_back') %> Back to spot
+<% end %>
 
 <div class="header">
-  <h1>Edit Spot</h1>
+  <h1 class="md-typescale-headline-medium">Edit Spot</h1>
 </div>
 
 <%= turbo_frame_tag dom_id(@spot) do %>
   <%= render "form", spot: @spot %>
   <div class="float-end">
-    <%= link_to spot_path(@spot), class: "btn btn-danger mt-2", method: :delete, data: { "turbo-method": :delete } do %>
-      <%= content_tag(:i, "", class: "fas fa-trash-alt") %><%= " Delete #{capitalize_name(@spot.name)} Fishing Spot" %>
+    <%= link_to spot_path(@spot), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete, data: { "turbo-method": :delete } do %>
+      <%= m3_icon('delete') %><%= " Delete #{capitalize_name(@spot.name)} Fishing Spot" %>
     <% end %>
   </div>
   </br>

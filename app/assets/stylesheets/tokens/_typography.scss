@@ -1,0 +1,26 @@
+// Material 3 typescale tokens + utility classes (Roboto loaded via layout <link>).
+:root {
+  --md-sys-typescale-font: 'Roboto', system-ui, -apple-system, sans-serif;
+  --md-ref-typeface-brand: var(--md-sys-typescale-font);
+  --md-ref-typeface-plain: var(--md-sys-typescale-font);
+}
+
+@mixin typescale($size, $line, $weight, $tracking: normal) {
+  font-family: var(--md-sys-typescale-font);
+  font-size: $size;
+  line-height: $line;
+  font-weight: $weight;
+  letter-spacing: $tracking;
+}
+
+.md-typescale-display-small  { @include typescale(2.25rem, 2.75rem, 400); }
+.md-typescale-headline-large { @include typescale(2rem, 2.5rem, 400); }
+.md-typescale-headline-medium{ @include typescale(1.75rem, 2.25rem, 400); }
+.md-typescale-headline-small { @include typescale(1.5rem, 2rem, 400); }
+.md-typescale-title-large    { @include typescale(1.375rem, 1.75rem, 500); }
+.md-typescale-title-medium   { @include typescale(1rem, 1.5rem, 500, 0.009em); }
+.md-typescale-title-small    { @include typescale(0.875rem, 1.25rem, 500, 0.006em); }
+.md-typescale-body-large     { @include typescale(1rem, 1.5rem, 400, 0.03em); }
+.md-typescale-body-medium    { @include typescale(0.875rem, 1.25rem, 400, 0.017em); }
+.md-typescale-label-large    { @include typescale(0.875rem, 1.25rem, 500, 0.007em); }
+.md-typescale-label-medium   { @include typescale(0.75rem, 1rem, 500, 0.04em); }

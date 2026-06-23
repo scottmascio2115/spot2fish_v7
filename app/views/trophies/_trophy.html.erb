@@ -1,0 +1,67 @@
+<%# A single trophy: the record-holding catch for one (species, category) pair.
+    Locals:
+      trophy        - the Trophy
+      show_comments - render the comment thread under the card (default false)
+      context_line  - optional lead-in (e.g. the feed's "earned a trophy")
+    Privacy (DESIGN DECISION 3): never reveal a private spot's name/location —
+    show the redacted "Private spot" placeholder instead. %>
+<% show_comments = local_assigns.fetch(:show_comments, false) %>
+<% context_line  = local_assigns.fetch(:context_line, nil) %>
+<%= turbo_frame_tag dom_id(trophy) do %>
+  <article class="m3-trophy-card m3-trophy-card--<%= trophy.category %>">
+    <div class="m3-trophy-card__ribbon">
+      <span class="m3-trophy-card__medal"><%= m3_icon('emoji_events') %></span>
+      <span class="m3-trophy-card__category">
+        <%= trophy.length? ? 'Longest' : 'Heaviest' %>
+        <strong><%= capitalize_name(trophy.fish.name) %></strong>
+      </span>
+    </div>
+
+    <% if context_line.present? %>
+      <p class="m3-trophy-card__context"><%= context_line %></p>
+    <% end %>
+
+    <% if trophy.catch.photo.attached? %>
+      <div class="m3-trophy-card__photo">
+        <%= image_tag trophy.catch.photo, alt: capitalize_name(trophy.fish.name), loading: 'lazy' %>
+        <span class="m3-trophy-card__value">
+          <%= number_with_precision(trophy.value, precision: 1, strip_insignificant_zeros: true) %>
+          <span class="m3-trophy-card__unit"><%= trophy.unit %></span>
+        </span>
+      </div>
+    <% end %>
+
+    <div class="m3-trophy-card__body">
+      <%= link_to profile_path(trophy.angler), class: 'm3-trophy-card__angler', data: { turbo_frame: '_top' } do %>
+        <%= avatar_tag(trophy.angler, size: 28) %>
+        <span><%= capitalize_name(trophy.angler.name) %></span>
+      <% end %>
+      <%= render 'shared/card_follow', author: trophy.angler, record: trophy %>
+
+      <p class="m3-trophy-card__spot">
+        <%= m3_icon('location_on') %>
+        <% if trophy.catch.spot.nil? %>
+          <span class="m3-trophy-card__redacted">No spot</span>
+        <% elsif trophy.public_spot? %>
+          <%= link_to capitalize_name(trophy.catch.spot.name), spot_path(trophy.catch.spot) %>
+          <% if trophy.catch.spot.location_label.present? %>
+            <span class="m3-trophy-card__place">· <%= trophy.catch.spot.location_label %></span>
+          <% end %>
+        <% else %>
+          <span class="m3-trophy-card__redacted">Private spot</span>
+        <% end %>
+      </p>
+
+      <div class="m3-trophy-card__actions">
+        <%= link_to trophy_path(trophy), class: 'm3-btn m3-btn--text' do %>
+          <%= m3_icon('emoji_events') %> View trophy
+        <% end %>
+        <%= render 'shared/report_button', reportable: trophy %>
+      </div>
+
+      <% if show_comments %>
+        <%= render 'comments/section', commentable: trophy %>
+      <% end %>
+    </div>
+  </article>
+<% end %>

@@ -1,0 +1,28 @@
+// Canonical responsive breakpoints + mobile-first media mixins.
+// One source of truth so components don't hardcode pixel values.
+//
+//   @use 'tokens/breakpoints' as bp;
+//   .thing { @include bp.up(md)   { ... } }   // >= 768px
+//   .thing { @include bp.down(md) { ... } }   // <  768px
+@use 'sass:map';
+
+$breakpoints: (
+  sm: 600px,   // large phone / small tablet
+  md: 768px,   // tablet — nav drawer threshold
+  lg: 1024px,  // desktop
+  xl: 1280px,
+);
+
+// Min-width query: styles apply at $name and wider.
+@mixin up($name) {
+  @media (min-width: map.get($breakpoints, $name)) {
+    @content;
+  }
+}
+
+// Max-width query: styles apply below $name (0.02px gap avoids overlap with up()).
+@mixin down($name) {
+  @media (max-width: (map.get($breakpoints, $name) - 0.02px)) {
+    @content;
+  }
+}

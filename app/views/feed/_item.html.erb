@@ -1,0 +1,11 @@
+<% case item
+   when Post %>
+  <%= render 'posts/post', post: item %>
+<% when Catch %>
+  <%= render 'catches/catch', catch: item %>
+<% when Trophy %>
+  <%= render 'trophies/trophy', trophy: item,
+             context_line: "#{capitalize_name(item.angler.name)} earned a trophy" %>
+<% else %>
+  <%= render 'spots/spot', spot: item %>
+<% end %>

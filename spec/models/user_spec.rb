@@ -3,13 +3,38 @@
 require 'rails_helper'
 
 RSpec.describe User, type: :model do
-  # describe 'callbacks' do
-  #   it 'triggers UserWelcomeJob with correct params after create' do
-  #     user = build(:user)
-  #     expect(UserWelcomeJob).to receive(:perform_async).with(anything)
-  #     user.save
-  #   end
-  # end
+  describe 'email confirmation (:confirmable)' do
+    it 'leaves a new account unconfirmed and blocked from authenticating' do
+      user = create(:user, :unconfirmed)
+
+      expect(user).not_to be_confirmed
+      expect(user.active_for_authentication?).to be(false)
+    end
+
+    it 'unblocks authentication once the email is confirmed' do
+      user = create(:user, :unconfirmed)
+
+      user.confirm
+
+      expect(user).to be_confirmed
+      expect(user.active_for_authentication?).to be(true)
+    end
+  end
+
+  describe 'welcome email' do
+    it 'is sent only after the angler confirms their email' do
+      user = create(:user, :unconfirmed)
+
+      expect(user).to receive(:send_welcome_email)
+      user.confirm
+    end
+
+    it 'is not sent on account creation alone' do
+      expect_any_instance_of(described_class).not_to receive(:send_welcome_email)
+
+      create(:user, :unconfirmed)
+    end
+  end
 
   describe 'validations' do
     context 'when email is not unique' do
@@ -41,10 +66,94 @@ RSpec.describe User, type: :model do
   end
 
   describe '#name' do
-    let(:user) { create(:user, email: 'john.doe@example.com') }
+    it 'returns the display_name when present' do
+      user = create(:user, display_name: 'Reel Big Fish')
+      expect(user.name).to eq('Reel Big Fish')
+    end
 
-    it 'returns the capitalized email username' do
-      expect(user.name).to eq('John.doe')
+    it 'derives a friendly handle from the email when display_name is blank' do
+      user = create(:user, display_name: nil, email: 'scottmascio@gmail.com')
+      expect(user.name).to eq('Scottmascio')
+    end
+
+    it 'stops the derived handle at the first separator (no full local-part)' do
+      user = create(:user, display_name: nil, email: 'john.doe@example.com')
+      expect(user.name).to eq('John')
+    end
+
+    it 'ignores trailing digits when deriving the handle' do
+      user = create(:user, display_name: nil, email: 'sarah.smith.1985@gmail.com')
+      expect(user.name).to eq('Sarah')
+    end
+
+    it 'falls back to the angler id tag when the email has no usable letters' do
+      user = create(:user, display_name: nil, email: '12345@example.com')
+      expect(user.name).to eq("Angler ##{user.id}")
+    end
+  end
+
+  describe 'official accounts' do
+    it '.official returns only official accounts' do
+      official = create(:user, :official)
+      create(:user)
+      expect(User.official).to contain_exactly(official)
+    end
+
+    describe '#follow_official_accounts' do
+      it 'follows every official account except itself' do
+        official_a = create(:user, :official)
+        official_b = create(:user, :official)
+        create(:user) # a non-official account should be ignored
+        newbie = create(:user)
+
+        newbie.follow_official_accounts
+
+        expect(newbie.following).to contain_exactly(official_a, official_b)
+      end
+
+      it 'does not duplicate follows when run twice' do
+        create(:user, :official)
+        newbie = create(:user)
+
+        newbie.follow_official_accounts
+        expect { newbie.follow_official_accounts }.not_to change(Follow, :count)
+      end
+
+      it 'never self-follows an official account' do
+        official = create(:user, :official)
+        official.follow_official_accounts
+        expect(official.following).to be_empty
+      end
+    end
+  end
+
+  # The one-way follow graph lives in the FollowGraph concern.
+  describe 'follow graph' do
+    let(:user)  { create(:user) }
+    let(:other) { create(:user) }
+
+    it 'creates an edge and populates both sides' do
+      user.follow(other)
+
+      expect(user.following).to contain_exactly(other)
+      expect(other.followers).to contain_exactly(user)
+      expect(user.following?(other)).to be(true)
+    end
+
+    it 'is idempotent on repeated follows' do
+      user.follow(other)
+      expect { user.follow(other) }.not_to change(Follow, :count)
+    end
+
+    it 'is a no-op for self or a blank target' do
+      expect { user.follow(user) }.not_to change(Follow, :count)
+      expect { user.follow(nil) }.not_to change(Follow, :count)
+    end
+
+    it 'unfollows, removing the edge' do
+      user.follow(other)
+      expect { user.unfollow(other) }.to change { user.following.count }.by(-1)
+      expect(user.following?(other)).to be(false)
     end
   end
 
@@ -57,6 +166,80 @@ RSpec.describe User, type: :model do
 
       user.agreed_to_terms = true
       expect(user).to be_valid
+    end
+  end
+
+  describe 'COPPA age gate' do
+    it 'requires a birthdate for self-service sign-up' do
+      user = build(:user, birthdate: nil, age_gated: true)
+      expect(user).not_to be_valid
+      expect(user.errors[:birthdate]).to include("can't be blank")
+    end
+
+    it 'exempts system-created accounts from the birthdate requirement' do
+      user = build(:user, birthdate: nil)
+      expect(user).to be_valid
+    end
+
+    it 'rejects applicants under the minimum age' do
+      user = build(:user, birthdate: (User::MIN_AGE - 1).years.ago.to_date)
+      expect(user).not_to be_valid
+      expect(user.errors[:base]).to include('You must be at least 13 years old to use Spot2fish.')
+    end
+
+    it 'accepts an applicant who turns the minimum age today' do
+      user = build(:user, birthdate: User::MIN_AGE.years.ago.to_date)
+      expect(user).to be_valid
+    end
+
+    it 'rejects an applicant who is one day short of the minimum age' do
+      user = build(:user, birthdate: User::MIN_AGE.years.ago.to_date + 1)
+      expect(user).not_to be_valid
+    end
+
+    it 'does not re-validate age when updating an existing record' do
+      user = create(:user, birthdate: 30.years.ago.to_date)
+      user.update_column(:birthdate, nil)
+      user.display_name = 'Angler'
+      expect(user.save).to be true
+    end
+  end
+
+  describe '#posting_suspended?' do
+    let(:user) { create(:user) }
+
+    it 'is false below three reported items' do
+      2.times { create(:report, reportable: create(:post, user: user)) }
+      expect(user).not_to be_posting_suspended
+    end
+
+    it 'counts reported posts and spots toward the threshold' do
+      2.times { create(:report, reportable: create(:post, user: user)) }
+      create(:report, reportable: create(:spot, users: [user]))
+      expect(user).to be_posting_suspended
+    end
+
+    it 'ignores extra reports on the same item (distinct items only)' do
+      post = create(:post, user: user)
+      3.times { create(:report, reportable: post, user: create(:user)) }
+      expect(user).not_to be_posting_suspended
+    end
+
+    it 'auto-lifts once reports are resolved below the threshold' do
+      reports = Array.new(3) { create(:report, reportable: create(:post, user: user)) }
+      expect(user).to be_posting_suspended
+      reports.first.dismissed!
+      expect(user).not_to be_posting_suspended
+    end
+  end
+
+  describe '#age' do
+    it 'returns nil when birthdate is blank' do
+      expect(build(:user, birthdate: nil).age).to be_nil
+    end
+
+    it 'computes whole years since birthdate' do
+      expect(build(:user, birthdate: 20.years.ago.to_date).age).to eq(20)
     end
   end
 end

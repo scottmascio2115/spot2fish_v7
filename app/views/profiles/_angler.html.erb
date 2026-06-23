@@ -1,0 +1,51 @@
+<div class="card m3-spot-card m3-angler-card mb-2">
+  <div class="card-body d-flex align-items-start justify-content-between">
+    <div class="m3-angler-card__main">
+      <%= link_to profile_path(angler), class: 'm3-angler-card__avatar' do %>
+        <%= avatar_tag(angler, size: 56) %>
+      <% end %>
+      <div class="m3-angler-card__body">
+        <h5 class="m3-spot-card__title m3-angler-card__name mb-0">
+          <%= link_to capitalize_name(angler.name), profile_path(angler) %>
+          <%= founder_badge(angler) %>
+          <%= guide_badge(angler) %>
+        </h5>
+
+        <p class="m3-angler-card__stats mb-0">
+          <span><strong><%= angler_stat(angler, :followers) %></strong> followers</span>
+          <span><strong><%= angler_stat(angler, :following) %></strong> following</span>
+          <span><%= m3_icon('location_on') %> <%= angler_stat(angler, :public_spots) %> public spots</span>
+          <span><%= m3_icon('set_meal') %> <%= angler_stat(angler, :public_catches) %> catches</span>
+        </p>
+
+        <% if angler.bio.present? %>
+          <p class="m3-angler-card__bio mb-0"><%= truncate(angler.bio, length: 140) %></p>
+        <% end %>
+
+        <% if angler.experience_level.present? || angler.fishing_styles.present? %>
+          <div class="m3-profile-about__chips">
+            <% if angler.experience_level.present? %>
+              <span class="m3-chip m3-chip--primary"><%= m3_icon('military_tech') %> <%= angler.experience_level %></span>
+            <% end %>
+            <% angler.fishing_styles.each do |style| %>
+              <span class="m3-chip"><%= style %></span>
+            <% end %>
+          </div>
+        <% end %>
+
+        <% if angler.favorite_species.present? %>
+          <p class="m3-angler-card__meta mb-0"><%= m3_icon('phishing') %> Targets <%= angler.favorite_species %></p>
+        <% end %>
+        <% if angler.home_water.present? %>
+          <p class="m3-angler-card__meta mb-0"><%= m3_icon('water') %> <%= angler.home_water %></p>
+        <% end %>
+        <p class="m3-angler-card__meta m3-angler-card__joined mb-0">
+          <%= m3_icon('schedule') %> Angler since <%= angler.created_at.strftime('%b %Y') %>
+        </p>
+      </div>
+    </div>
+    <% unless angler == current_user %>
+      <%= render partial: 'profiles/follow_button', locals: { user: angler } %>
+    <% end %>
+  </div>
+</div>

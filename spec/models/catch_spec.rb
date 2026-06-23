@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe Catch, type: :model do
+  it 'maps to the catches table with the Catch model name' do
+    expect(described_class.table_name).to eq('catches')
+    expect(described_class.name).to eq('Catch')
+  end
+
+  it 'is valid with a user, spot, fish and caught_at' do
+    expect(build(:catch)).to be_valid
+  end
+
+  it 'is valid without a spot (the spot association is optional)' do
+    expect(build(:catch, :spotless)).to be_valid
+  end
+
+  it 'requires caught_at' do
+    expect(build(:catch, caught_at: nil)).not_to be_valid
+  end
+
+  it 'rejects a non-positive weight or length' do
+    expect(build(:catch, weight: 0)).not_to be_valid
+    expect(build(:catch, length: -1)).not_to be_valid
+  end
+
+  it 'allows a blank weight and length' do
+    expect(build(:catch, weight: nil, length: nil)).to be_valid
+  end
+
+  it 'defaults to private' do
+    expect(create(:catch).public).to be(false)
+  end
+
+  describe '.visible_to' do
+    it 'includes the viewer\'s own catches and anyone\'s public catches, not others\' private ones' do
+      viewer = create(:user)
+      own = create(:catch, user: viewer)
+      public_other = create(:catch, :public)
+      private_other = create(:catch)
+
+      result = described_class.visible_to(viewer)
+
+      expect(result).to include(own, public_other)
+      expect(result).not_to include(private_other)
+    end
+  end
+
+  describe '#viewable_by?' do
+    it 'is true for the owner and for anyone when public' do
+      owner = create(:user)
+      catch = create(:catch, user: owner)
+
+      expect(catch.viewable_by?(owner)).to be(true)
+      expect(catch.viewable_by?(create(:user))).to be(false)
+
+      catch.update!(public: true)
+      expect(catch.viewable_by?(create(:user))).to be(true)
+      expect(catch.viewable_by?(nil)).to be(true)
+    end
+  end
+
+  describe 'Reportable' do
+    it 'is hidden from .not_under_review while a report is pending' do
+      clean = create(:catch)
+      reported = create(:catch)
+      report = create(:report, reportable: reported)
+
+      expect(described_class.not_under_review).to contain_exactly(clean)
+
+      report.dismissed!
+      expect(described_class.not_under_review).to contain_exactly(clean, reported)
+    end
+  end
+
+  it 'can be liked via the polymorphic association' do
+    catch = create(:catch)
+    create(:like, likeable: catch)
+    expect(catch.likes.count).to eq(1)
+    expect(catch.likes.first.likeable_type).to eq('Catch')
+  end
+
+  it 'can attach a photo' do
+    catch = create(:catch)
+    catch.photo.attach(io: StringIO.new('img'), filename: 'lunker.png', content_type: 'image/png')
+    expect(catch.photo).to be_attached
+  end
+
+  describe 'dependent destruction' do
+    it 'is destroyed when its owner is destroyed' do
+      catch = create(:catch)
+      expect { catch.user.destroy }.to change(described_class, :count).by(-1)
+    end
+
+    it 'survives when its spot is destroyed, with its spot_id nullified' do
+      catch = create(:catch)
+      expect { catch.spot.destroy }.not_to change(described_class, :count)
+      expect(catch.reload.spot_id).to be_nil
+    end
+  end
+
+  describe 'species association and measurement units' do
+    it 'belongs to a fish (the species it competes as in the trophy case)' do
+      fish = create(:fish)
+      expect(create(:catch, fish: fish).fish).to eq(fish)
+    end
+
+    it 'documents imperial measurement units (inches / pounds)' do
+      expect(described_class::LENGTH_UNIT).to eq('in')
+      expect(described_class::WEIGHT_UNIT).to eq('lb')
+    end
+  end
+end

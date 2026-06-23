@@ -1,43 +1,56 @@
 <div class="card mb-2 mt-3">
-  <div class="card-header">Create Spot: Click Google Map to Set Lat/Long </div>
+  <div class="card-header"><%= m3_icon('add_location_alt') %> Create Spot: Click Google Map to Set Lat/Long</div>
   <div class="card-body">
-    <%= simple_form_for spot, html: { class: "form-inline mt-3 mb-3" }, data: { controller: 'color' }  do |f| %>
+    <%= form_with model: spot, builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
       <% if spot.errors.any? %>
         <div class="error-message">
           <%= spot.errors.full_messages.to_sentence.capitalize %>
         </div>
       <% end %>
-      <div class="form-group mb-2">
-        <%= f.input :name, wrapper: false, label: 'Name your spot', input_html: { autofocus: true, class: "form-control mr-3 mb-3" } %>
-        <%= f.input :text, wrapper: false, label: 'Description', input_html: { class: 'form-control mb-3' } %>
-        <%= f.input :lat, wrapper: false, label: 'Latitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true, value: '26.709552148360842' } %>
-        <%= f.input :long, wrapper: false, label: 'Longitude - Click on map to set', input_html: { class: 'form-control mb-3', readonly: true, value: '-82.26318349312675' } %>
-        <%= f.input :color, wrapper: false, label: 'Select Color of Spot', as: :select, collection: Spot::HEX_VALUES.keys, input_html: { class: 'form-select', data: { action: 'change->color#updateColor', target: 'color.colorPreview' } } %>
-        <div id="color_preview" class="color-preview mt-3" data-color-target="colorPreview" style="background-color: <%= spot.color.present? ? find_color(spot.color) : "#DC4C64"%>; width: 50px; height: 50px; border-radius: 10px;"></div>
-        <br>
-        <% if current_user.labels.present? %>
-          <div class="form-group">
-            <%= f.label :labels, class: "control-label" %>
-            <div class="row">
-              <% options = current_user.labels %>
-              <% options.each do |option| %>
-                <div class="col-3">
-                  <div class="form-check">
-                    <%= f.check_box :labels, { multiple: true, checked: option.in?(spot.labels) }, option.id %>
-                    <%= f.label option, class: "form-check-label",  id: option.id do %>
-                      <%= option.name.strip %>
-                    <% end %>
-                  </div>
-                </div>
-              <% end %>
-            </div>
-          </div>
-        <% else %>
-          <span class="badge bg-danger">No Labels to Add - Create Your First Label By Clicking Labels</span>
-        <% end %>
+      <%= f.md_text_field :name, label: 'Name your spot', autofocus: true, required: true %>
+      <%= f.md_text_field :text, label: 'Description' %>
+      <div class="m3-form-row">
+        <%= f.md_text_field :lat, label: 'Latitude (click map to set)', readonly: true,
+                                  value: spot.lat || '26.709552148360842' %>
+        <%= f.md_text_field :long, label: 'Longitude (click map to set)', readonly: true,
+                                   value: spot.long || '-82.26318349312675' %>
       </div>
-      <%= f.submit "Save", class: "btn btn-outline-dark mb-2" %>
-      <%= link_to "Cancel", spots_path, class: "btn btn-light mb-2 mr-2" %>
+      <div data-controller="visibility">
+        <%= f.md_select :visibility,
+              [["Private — only me", "private_spot"],
+               ["Shared — chosen anglers", "shared"],
+               ["Public — everyone", "public_spot"]],
+              label: 'Who can see this spot?',
+              data: { visibility_target: 'select', action: 'change->visibility#toggle' } %>
+        <div data-visibility-target="shareList" class="m3-share-list mt-2" hidden>
+          <% if current_user.following.any? %>
+            <p class="md-typescale-label-large mb-1">Share with anglers you follow</p>
+            <% current_user.following.each do |angler| %>
+              <%= f.md_checkbox :shared_user_ids, capitalize_name(angler.name),
+                                multiple: true, value: angler.id,
+                                checked: spot.shared_users.include?(angler) %>
+            <% end %>
+          <% else %>
+            <p class="text-muted">Follow anglers first to share spots with them.</p>
+          <% end %>
+        </div>
+      </div>
+      <% if @attachable_catches.present? %>
+        <div class="m3-catch-attach mt-2">
+          <p class="md-typescale-label-large mb-1"><%= m3_icon('phishing') %> Pin catches to this spot (optional)</p>
+          <%# Sentinel so unchecking every box still submits catch_ids (enabling detach-all). %>
+          <%= hidden_field_tag 'spot[catch_ids][]', '' %>
+          <% @attachable_catches.each do |angler_catch| %>
+            <%= f.md_checkbox :catch_ids, "#{capitalize_name(angler_catch.fish.name)} · #{angler_catch.caught_at.to_date.to_fs(:long)}",
+                              multiple: true, value: angler_catch.id,
+                              checked: angler_catch.spot_id == spot.id %>
+          <% end %>
+        </div>
+      <% end %>
+      <div class="m3-form-actions">
+        <%= f.md_submit "Save" %>
+        <%= link_to "Cancel", spots_path, class: "m3-btn m3-btn--text" %>
+      </div>
     <% end %>
   </div>
 </div>

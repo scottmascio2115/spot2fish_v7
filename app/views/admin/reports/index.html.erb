@@ -1,0 +1,50 @@
+<div class="container-fluid p-5">
+  <div class="container p-3">
+    <h1 class="md-typescale-headline-large">Reported Content</h1>
+    <hr>
+    <p>Items hidden from feeds until you allow or delete them.</p>
+
+    <% if @reported_items.empty? %>
+      <p class="mt-4">Nothing to review — the queue is empty. 🎣</p>
+    <% end %>
+
+    <% @reported_items.each do |reportable, reports| %>
+      <% author = reported_content_author(reportable) %>
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>
+            <strong><%= reportable.class.name %></strong>
+            <% if author %>
+              by <%= link_to capitalize_name(author.name), profile_path(author) %>
+              <% if author.posting_suspended? %>
+                <span class="m3-chip m3-chip--error">Suspended</span>
+              <% end %>
+            <% end %>
+          </span>
+          <span class="text-muted"><%= pluralize(reports.size, 'report') %></span>
+        </div>
+        <div class="card-body">
+          <p class="mb-2"><%= reported_content_preview(reportable) %></p>
+
+          <details class="mb-3">
+            <summary>Reasons</summary>
+            <ul>
+              <% reports.each do |report| %>
+                <li><%= report.user&.name %>: <%= report.reason.presence || 'No reason given' %></li>
+              <% end %>
+            </ul>
+          </details>
+
+          <%= button_to 'Allow', allow_admin_reports_path,
+                        params: { reportable_type: reportable.class.name, reportable_id: reportable.id },
+                        class: 'm3-btn m3-btn--tonal',
+                        form: { class: 'd-inline-block' } %>
+          <%= button_to 'Delete', remove_admin_reports_path,
+                        params: { reportable_type: reportable.class.name, reportable_id: reportable.id },
+                        class: 'm3-btn m3-btn--filled',
+                        form: { class: 'd-inline-block', data: { turbo_confirm: 'Permanently delete this content?' } } %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>

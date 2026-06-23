@@ -1,0 +1,26 @@
+<div class="row">
+  <div class="col-6">
+    <% unless current_user.posting_suspended? %>
+      <%= link_to new_catch_path, class: "m3-btn m3-btn--filled mt-3", data: { turbo_frame: "new_catch" } do %>
+        <%= m3_icon('add_circle') %> Log a Catch
+      <% end %>
+    <% end %>
+  </div>
+  <div class="col-6">
+    <%= link_to spots_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
+      <%= m3_icon('location_on') %> My Spots
+    <% end %>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12">
+    <%= turbo_frame_tag "new_catch" do %>
+      <% if @catches.none? %>
+        <%= render "catches/empty_state" %>
+      <% end %>
+    <% end %>
+
+    <%= render "catches/catches_partial", catches: @catches %>
+  </div>
+</div>

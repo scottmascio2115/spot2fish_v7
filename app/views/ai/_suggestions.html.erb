@@ -1,0 +1,13 @@
+<div id="chat-suggestions" class="m3-chat-suggestions" data-controller="suggestion">
+  <% [
+    'Where do redfish bite this time of year?',
+    'Best lure for murky water?',
+    'How do I cast a baitcaster?',
+    'What should I pack for a half-day trip?'
+  ].each do |question| %>
+    <button type="button" class="m3-chip m3-chip--suggestion"
+            data-action="suggestion#send" data-prompt="<%= question %>">
+      <%= question %>
+    </button>
+  <% end %>
+</div>

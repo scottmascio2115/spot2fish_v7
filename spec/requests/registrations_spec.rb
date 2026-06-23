@@ -1,0 +1,108 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'User registration COPPA age gate', type: :request do
+  def sign_up_params(birthdate:)
+    {
+      user: {
+        email: 'angler@example.com',
+        password: 'password',
+        password_confirmation: 'password',
+        agreed_to_terms: '1',
+        birthdate: birthdate
+      }
+    }
+  end
+
+  it 'creates an account for an applicant who meets the minimum age' do
+    expect do
+      post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    end.to change(User, :count).by(1)
+  end
+
+  it 'turns away an under-13 applicant without creating a user' do
+    expect do
+      post user_registration_path, params: sign_up_params(birthdate: 10.years.ago.to_date.to_s)
+    end.not_to change(User, :count)
+
+    expect(response).to redirect_to(root_path)
+    expect(User.find_by(email: 'angler@example.com')).to be_nil
+  end
+
+  it 'renders the landing page inline with errors when sign-up is invalid' do
+    params = sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    params[:user][:password_confirmation] = 'different'
+
+    expect do
+      post user_registration_path, params: params
+    end.not_to change(User, :count)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('match Password')
+    # The landing page (not the standalone Devise form) was rendered.
+    expect(response.body).to include('data-controller="auth-toggle"')
+  end
+
+  it 'rejects a submission that trips the honeypot without creating a user' do
+    params = sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    params[:subtitle] = 'gotcha, bot'
+
+    expect do
+      post user_registration_path, params: params
+    end.not_to change(User, :count)
+  end
+
+  it 'rejects sign-up when Turnstile verification fails' do
+    allow(TurnstileVerifier).to receive(:verify).and_return(false)
+
+    expect do
+      post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    end.not_to change(User, :count)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('verification challenge')
+  end
+
+  it 'creates an unconfirmed account that cannot be used until email is verified' do
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    new_user = User.find_by(email: 'angler@example.com')
+    expect(new_user).to be_present
+    expect(new_user).not_to be_confirmed
+  end
+
+  it 'emails confirmation instructions with a tokenized link on signup' do
+    ActionMailer::Base.deliveries.clear
+
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    mail = ActionMailer::Base.deliveries.last
+    expect(mail).to be_present
+    expect(mail.subject).to eq('Confirmation instructions')
+    expect(mail.from).to eq(['scott@spot2fish.com'])
+    expect(mail.to).to eq(['angler@example.com'])
+    expect(mail.body.encoded).to match(%r{/users/confirmation\?confirmation_token=[\w-]})
+  end
+
+  it 'auto-follows the official accounts so a new angler has a populated feed' do
+    official_a = create(:user, :official)
+    official_b = create(:user, :official)
+    create(:user) # non-official account should not be auto-followed
+
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    new_user = User.find_by(email: 'angler@example.com')
+    expect(new_user.following).to contain_exactly(official_a, official_b)
+  end
+
+  it 'makes the founder the first account to follow a new angler' do
+    founder = create(:user, :founder)
+
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    new_user = User.find_by(email: 'angler@example.com')
+    expect(founder.following?(new_user)).to be(true) # founder follows the newcomer
+    expect(new_user.following?(founder)).to be(true) # newcomer follows back (founder is official)
+  end
+end

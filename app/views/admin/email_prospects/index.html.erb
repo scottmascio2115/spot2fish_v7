@@ -1,0 +1,35 @@
+<header class="admin-header">
+  <h1 class="md-typescale-headline-large">Email Prospects</h1>
+  <p>Captured marketing leads.</p>
+</header>
+
+<section class="admin-section">
+  <%= form_with model: @prospect, url: admin_email_prospects_path, method: :post, html: { class: 'admin-prospect-form' } do |form| %>
+    <%= form.email_field :email, placeholder: 'angler@example.com', class: 'm3-input', required: true %>
+    <%= form.submit 'Add Prospect', class: 'm3-btn m3-btn--filled' %>
+  <% end %>
+</section>
+
+<section class="admin-section">
+  <% if @prospects.any? %>
+    <div class="m3-table-wrap">
+      <table class="m3-table">
+        <thead>
+          <tr><th>#</th><th>Email</th><th>Enrolled?</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+          <% @prospects.each_with_index do |prospect, index| %>
+            <tr>
+              <td><%= index + 1 %></td>
+              <td><%= prospect.email %></td>
+              <td><%= prospect.email_enrolled? ? 'Yes' : 'No' %></td>
+              <td><%= format_time_to_et(prospect.created_at) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="admin-chart__hint">No email prospects yet.</p>
+  <% end %>
+</section>

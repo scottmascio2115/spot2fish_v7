@@ -1,0 +1,6 @@
+<%= turbo_stream.append dom_id(@commentable, :comments_list) do %>
+  <%= render partial: 'comments/comment', collection: @comments, as: :comment %>
+<% end %>
+<%= turbo_stream.replace dom_id(@commentable, :comments_more) do %>
+  <%= render 'comments/load_more', commentable: @commentable, comments: @comments %>
+<% end %>

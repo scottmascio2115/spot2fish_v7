@@ -1,0 +1,7 @@
+<%= turbo_frame_tag "catches" do %>
+  <% catches.each do |catch| %>
+    <%= render partial: 'catch', locals: { catch: catch } %>
+  <% end %>
+
+  <%= paginate catches %>
+<% end %>

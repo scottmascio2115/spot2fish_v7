@@ -1,23 +1,7 @@
-<div class="container">
-  <h2>Log in</h2>
-  <%= form_for(resource, as: resource_name, url: session_path(resource_name), data: { turbo: false }) do |f| %>
-    <%= render "devise/shared/error_messages", resource: resource %>
-    <div class="form-group">
-      <%= f.label :email %>
-      <%= f.email_field :email, class: "form-control", required: true %>
-    </div>
-    <div class="form-group">
-      <%= f.label :password %>
-      <%= f.password_field :password, class: "form-control", required: true %>
-    </div>
-    <div class="form-group">
-      <%= f.check_box :remember_me %>
-      <%= f.label :remember_me, class: "form-check-label" %>
-    </div>
-    <div class="actions">
-      <%= f.submit "Log in", class: "btn btn-outline-dark mt-1" %>
-    </div>
-  <% end %>
+<div class="m3-auth-card">
+  <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish" class="m3-auth-card__logo">
+  <h2 class="md-typescale-headline-small mb-1">Welcome back</h2>
+  <p class="text-muted mb-3">Unlimited Skipper questions and unlimited saved spots.</p>
+  <%= render "home/login_form", resource: resource %>
   <%= render "devise/shared/links" %>
 </div>
-

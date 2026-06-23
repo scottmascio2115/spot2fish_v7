@@ -5,13 +5,13 @@
         <h5 class="card-title">Spot successfully deleted!</h5>
       </div>
       <div class="col-4">
-        <%= link_to trips_path, target: '_top', class: "btn btn-outline-dark btn-lg mt-3 float-end" do %>
-          <%= content_tag(:i, "", class: "fas fa-globe ml-2") %> My Trips
+        <%= link_to trips_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
+          <%= m3_icon('public') %> My Trips
         <% end %>
       </div>
       <div class="col-4">
-        <%= link_to spots_path, target: '_top', class: "btn btn-outline-dark btn-lg mt-3 float-end" do %>
-          <%= content_tag(:i, "", class: "fas fa-home ml-2") %> My Spots
+        <%= link_to spots_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
+          <%= m3_icon('home') %> My Spots
         <% end %>
       </div>
     </div>
