@@ -37,7 +37,7 @@
         </div>
         <div class="col-md-8">
           <% if catch.photo.attached? %>
-            <%= image_tag catch.photo, class: "img-fluid rounded mb-2", alt: catch.fish.name %>
+            <%= image_tag web_image(catch.photo, resize_to_limit: [1600, 1600]), class: "img-fluid rounded mb-2", alt: catch.fish.name %>
           <% end %>
           <% if catch.bait_used.present? %>
             <p class="m3-spot-card__meta"><%= m3_icon('phishing') %> <%= catch.bait_used %></p>

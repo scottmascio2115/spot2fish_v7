@@ -1,17 +1,37 @@
 # frozen_string_literal: true
 
 module ApplicationHelper
+  # Content types browsers can't render natively (HEIC/HEIF is the iPhone
+  # default). We transcode these to JPEG on display.
+  NON_WEB_IMAGE_TYPES = %w[image/heic image/heif].freeze
+
+  # Returns something `image_tag` can render: for HEIC/HEIF uploads, an on-the-fly
+  # JPEG variant (optionally size-capped); for already web-friendly formats
+  # (jpeg/png/webp/gif) the attachment itself, so we don't reprocess them.
+  def web_image(attachment, resize_to_limit: nil)
+    return attachment unless attachment.respond_to?(:content_type)
+    return attachment unless NON_WEB_IMAGE_TYPES.include?(attachment.content_type)
+
+    options = { format: :jpg }
+    options[:resize_to_limit] = resize_to_limit if resize_to_limit
+    attachment.variant(**options)
+  end
+
   # Round avatar for a user: their uploaded photo, or a silhouette fallback.
   def avatar_tag(user, size: 40)
     dimension = "width:#{size}px;height:#{size}px"
-    if user.avatar.attached?
-      image_tag user.avatar, class: 'm3-avatar', style: dimension, alt: user.name
-    else
-      content_tag(:span, class: 'm3-avatar m3-avatar--placeholder',
-                         style: "#{dimension};font-size:#{(size * 0.62).round}px",
-                         'aria-hidden': true, title: user.name) do
-        m3_icon('person', css: 'm3-avatar__icon')
-      end
+    return avatar_placeholder(user, dimension, size) unless user.avatar.attached?
+
+    image_tag web_image(user.avatar, resize_to_limit: [size * 3, size * 3]),
+              class: 'm3-avatar', style: dimension, alt: user.name
+  end
+
+  # Silhouette fallback shown when a user has no uploaded avatar.
+  def avatar_placeholder(user, dimension, size)
+    content_tag(:span, class: 'm3-avatar m3-avatar--placeholder',
+                       style: "#{dimension};font-size:#{(size * 0.62).round}px",
+                       'aria-hidden': true, title: user.name) do
+      m3_icon('person', css: 'm3-avatar__icon')
     end
   end
 

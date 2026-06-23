@@ -25,6 +25,10 @@ Rails.application.configure do
   # unsafe on Heroku — its filesystem is ephemeral and wipes uploads on deploy/restart.
   config.active_storage.service = :microsoft
 
+  # The Heroku stack ships ImageMagick (with libheif) but not libvips, so process
+  # variants (e.g. HEIC->JPEG transcoding for display) with mini_magick.
+  config.active_storage.variant_processor = :mini_magick
+
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
   config.assume_ssl = true
 

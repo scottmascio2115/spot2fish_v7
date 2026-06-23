@@ -125,7 +125,11 @@ gem 'bootsnap', require: false
 # gem "sassc-rails"
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-# gem "image_processing", "~> 1.2"
+# Needed to transcode iPhone HEIC/HEIF uploads to browser-displayable JPEG on
+# display. Uses mini_magick (ImageMagick, with libheif) since the Heroku stack
+# ships ImageMagick but not libvips — see config.active_storage.variant_processor.
+gem "image_processing", "~> 1.2"
+gem "mini_magick", "~> 4.12"
 
 # Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
 # filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)

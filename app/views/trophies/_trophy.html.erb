@@ -23,7 +23,7 @@
 
     <% if trophy.catch.photo.attached? %>
       <div class="m3-trophy-card__photo">
-        <%= image_tag trophy.catch.photo, alt: capitalize_name(trophy.fish.name), loading: 'lazy' %>
+        <%= image_tag web_image(trophy.catch.photo, resize_to_limit: [1600, 1600]), alt: capitalize_name(trophy.fish.name), loading: 'lazy' %>
         <span class="m3-trophy-card__value">
           <%= number_with_precision(trophy.value, precision: 1, strip_insignificant_zeros: true) %>
           <span class="m3-trophy-card__unit"><%= trophy.unit %></span>
