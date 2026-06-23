@@ -19,5 +19,6 @@
     <%= render 'feed/empty' %>
   <% end %>
 
-  <%= paginate @items %>
+  <%# Carry the shuffle seed so paging stays consistent within this load. %>
+  <%= paginate @items, params: { seed: @feed_seed } %>
 </div>

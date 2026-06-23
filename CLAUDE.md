@@ -45,7 +45,7 @@ rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE
 - Match existing Material `m3-btn m3-btn--{filled,outlined,tonal,text}` classes in views
 - `ApplicationController` enforces `authenticate_user!` + `ensure_eula!` (terms agreement) globally; skip explicitly when needed
 - AI cost controls are deliberate — preserve guest/user/global prompt limits when touching `AiController`
-- Feed order must be deterministic per (user, login) — `FeedRanker`'s seed comes from `current_sign_in_at` so it rotates each login but stays stable across the session's in-memory Kaminari pages; don't reseed per request
+- The home feed reshuffles on each fresh load: `FeedController` generates a random `feed_seed` per request and threads it through pagination via the `:seed` param, so a given load's Kaminari pages stay consistent (no dupes/drops) while a refresh gets a new mix. Feed order must stay deterministic for a given seed — never ignore the `:seed` param on paged requests. The per-login `RankingSeed` (from `current_sign_in_at`) still backs `AnglerRanker` (discover/profiles suggestions), which stays stable within a session
 
 ## Dev login
 

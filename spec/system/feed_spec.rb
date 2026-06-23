@@ -176,21 +176,22 @@ RSpec.describe 'Feed', type: :system, js: true do
     end
 
     describe 'a busy, ranked feed' do
-      # The feed is ranked (recency + engagement + per-login jitter) rather than
-      # strictly chronological, so the key user-facing guarantee is that the order
-      # stays stable within a session: paging through never drops or duplicates an
-      # item. Cross-login reshuffling is covered deterministically in the request
-      # spec (it depends on Devise :trackable stamping current_sign_in_at).
+      # The feed is ranked (recency + engagement + a random jitter) rather than
+      # strictly chronological, and reshuffles on each fresh load. The key
+      # guarantee is that paging through one load never drops or duplicates an
+      # item: the pagination links thread the shuffle seed (?seed=), so here we
+      # pass a fixed seed to mirror that. Reshuffle-on-refresh is covered in the
+      # request spec.
       it 'shows every followed post exactly once across paginated pages' do
         me.follow(angler)
         markers = Array.new(25) { |i| format('CrewPost %02d', i) }
         markers.each { |m| create(:post, user: angler, body: m) }
 
-        visit feed_path
+        visit feed_path(seed: 7)
         expect(page).to have_css('#feed_items')
         page_one = markers.select { |m| page.text.include?(m) }
 
-        visit feed_path(page: 2)
+        visit feed_path(page: 2, seed: 7)
         expect(page).to have_css('#feed_items')
         page_two = markers.select { |m| page.text.include?(m) }
 

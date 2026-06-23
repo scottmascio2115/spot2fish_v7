@@ -155,27 +155,38 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).to include('Find Anglers')
     end
 
-    it 'keeps a stable order within a session but reorders on a new login' do
+    it 'keeps a stable order for a given seed (pagination safety) but reshuffles for a new one' do
       user.follow(followed)
       markers = Array.new(18) { |i| format('CREWPOST-%02d', i) }
       markers.each { |m| create(:post, user: followed, body: m) }
 
-      # Warm-up request lets Devise :trackable stamp current_sign_in_at for this
-      # session; afterwards we control it to simulate distinct logins.
-      get feed_path
-
-      user.update_columns(current_sign_in_at: 3.days.ago)
-      get feed_path
+      # The same seed -> identical ordering, so paging through one load (which
+      # carries ?seed=) never duplicates or drops items.
+      get feed_path, params: { seed: 12_345 }
       first_order = feed_order(response.body, markers)
 
-      # Same session / same login -> identical ordering (pagination safety).
-      get feed_path
+      get feed_path, params: { seed: 12_345 }
       expect(feed_order(response.body, markers)).to eq(first_order)
 
-      # A new login changes current_sign_in_at, reseeding the jitter.
-      user.update_columns(current_sign_in_at: 1.hour.ago)
-      get feed_path
+      # A different seed reshuffles the blended order.
+      get feed_path, params: { seed: 99_999 }
       expect(feed_order(response.body, markers)).not_to eq(first_order)
+    end
+
+    it 'reshuffles on a fresh load and carries the seed forward in pagination links' do
+      user.follow(followed)
+      # More than one page of items so pagination links render.
+      Array.new(25) { |i| create(:post, user: followed, body: format('PAGEPOST-%02d', i)) }
+
+      get feed_path
+      first_seed = response.body[/seed=(\d+)/, 1]
+      expect(first_seed).to be_present # generated and threaded into the page links
+
+      # A second fresh load (no seed param) gets its own seed -> a new mix.
+      get feed_path
+      second_seed = response.body[/seed=(\d+)/, 1]
+      expect(second_seed).to be_present
+      expect(second_seed).not_to eq(first_seed)
     end
   end
 

@@ -3,10 +3,11 @@
 require 'digest/md5'
 
 # Orders an in-memory list of feed items (Posts and Spots) by a blended score so
-# the feed feels fresh each login while still surfacing recent, engaging
-# content. The ordering is deterministic for a given `seed`, so it stays stable
-# across paginated requests within one session but rotates when the seed changes
-# (we seed per login from current_sign_in_at).
+# the feed feels fresh while still surfacing recent, engaging content. The
+# ordering is deterministic for a given `seed`, so it stays stable across the
+# paginated requests of one load but rotates when the seed changes. The home
+# feed passes a fresh seed per load (reshuffle on refresh); AnglerRanker seeds
+# per login from current_sign_in_at.
 class FeedRanker
   # Recency contribution halves every HALF_LIFE of item age.
   HALF_LIFE = 3.days.to_f
