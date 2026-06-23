@@ -4,6 +4,7 @@ class SpotsController < ApplicationController
   before_action :set_spot, only: %i[edit update destroy]
   before_action :set_viewable_spot, only: %i[show]
   before_action :block_suspended_poster, only: %i[create]
+  before_action :load_attachable_catches, only: %i[new create edit update]
 
   def index
     @spots = current_user.spots
@@ -22,10 +23,10 @@ class SpotsController < ApplicationController
     @spot = build_spot
 
     if @spot.save
-      flash_message = 'Spot was successfully created.'
+      sync_catches(@spot)
       respond_to do |format|
-        format.html { redirect_to spots_path, notice: flash_message }
-        format.turbo_stream { flash.now[:notice] = flash_message }
+        format.html { redirect_to spots_path, notice: 'Spot was successfully created.' }
+        format.turbo_stream { flash.now[:notice] = 'Spot was successfully created.' }
       end
     else
       render :new, status: :unprocessable_entity
@@ -36,6 +37,7 @@ class SpotsController < ApplicationController
 
   def update
     if @spot.update(spot_params)
+      sync_catches(@spot)
       respond_to do |format|
         format.html { redirect_to spots_path, notice: 'Spot was successfully updated.' }
         format.turbo_stream { flash.now[:notice] = 'Spot was successfully updated.' }
@@ -86,5 +88,32 @@ class SpotsController < ApplicationController
 
   def build_spot
     current_user.spots.build(spot_params.merge(user_ids: [current_user.id]))
+  end
+
+  # Catches the user may optionally pin to this spot from the form: their own
+  # spot-less catches, plus any already attached to this spot (so editing can
+  # uncheck them). New spots have no id yet, so only spot-less ones qualify.
+  def load_attachable_catches
+    spot_id = @spot&.persisted? ? @spot.id : nil
+    @attachable_catches = current_user.catches
+                                      .where(spot_id: [nil, spot_id].uniq)
+                                      .includes(:fish).ordered
+  end
+
+  # Pin/unpin catches to the spot based on the form's checkboxes. Scoped to the
+  # owner's own catches and to ids that are safe to move (spot-less or already
+  # here) so you can never reassign someone else's catch or steal one from
+  # another spot. Unchecking a catch that was here detaches it (spot_id -> nil).
+  def sync_catches(spot)
+    return unless params[:spot]&.key?(:catch_ids)
+
+    ids   = selected_catch_ids
+    scope = current_user.catches.where(spot_id: [nil, spot.id])
+    scope.where(id: ids).update_all(spot_id: spot.id)
+    scope.where.not(id: ids).where(spot_id: spot.id).update_all(spot_id: nil)
+  end
+
+  def selected_catch_ids
+    Array(params.dig(:spot, :catch_ids)).reject(&:blank?).map(&:to_i)
   end
 end

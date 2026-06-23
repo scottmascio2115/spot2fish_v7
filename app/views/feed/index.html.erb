@@ -1,5 +1,5 @@
 <div class="m3-feed">
-  <h1 class="md-typescale-headline-medium mt-3">Feed</h1>
+  <%= render 'shared/feed_toggle' %>
 
   <% if current_user.posting_suspended? %>
     <div class="m3-snackbar m3-snackbar--warning mb-3" role="status">

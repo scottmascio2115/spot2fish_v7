@@ -90,7 +90,11 @@ RSpec.describe 'Fishing Crew', type: :system, js: true do
         visit profile_path(angler)
         expect(page).to have_content('Pier Light')
 
-        click_button 'Follow'
+        # The angler's public spot card also carries a compact follow button, so
+        # scope to the profile header's button to avoid an ambiguous match.
+        within "#follow_button_#{angler.id}" do
+          click_button 'Follow'
+        end
         expect(page).to have_button('Following')
         expect(me.following.reload).to include(angler)
       end
@@ -171,7 +175,7 @@ RSpec.describe 'Fishing Crew', type: :system, js: true do
           }
         JS
 
-        click_button 'Use my location'
+        click_button 'Find spots near me'
 
         expect(page).to have_content('Public spots near you')
         expect(page).to have_content('Nearby Pier')

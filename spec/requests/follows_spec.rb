@@ -35,6 +35,17 @@ RSpec.describe 'Follows', type: :request do
         expect(response.body).to include('Following')
       end
 
+      it 'targets the supplied frame so a per-card button updates in place' do
+        frame_id = "follow_button_spot_5_#{target.id}"
+        post follow_profile_path(target, frame_id: frame_id),
+             headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+
+        expect(response.body).to include(frame_id)
+        expect(response.body).to include('Following')
+        # The default per-user frame is NOT what got swapped this time.
+        expect(response.body).not_to include(%(id="follow_button_#{target.id}"))
+      end
+
       it 'redirects back for a plain HTML request' do
         post follow_profile_path(target), headers: { 'Referer' => profile_path(target) }
         expect(response).to redirect_to(profile_path(target))
@@ -47,6 +58,16 @@ RSpec.describe 'Follows', type: :request do
 
         expect { delete unfollow_profile_path(target) }
           .to change { user.following.count }.by(-1)
+      end
+
+      it 'targets the supplied frame and re-renders the Follow button' do
+        user.follow(target)
+        frame_id = "follow_button_catch_9_#{target.id}"
+        delete unfollow_profile_path(target, frame_id: frame_id),
+               headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+
+        expect(response.body).to include(frame_id)
+        expect(response.body).to include('Follow')
       end
     end
 

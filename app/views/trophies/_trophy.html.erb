@@ -36,10 +36,13 @@
         <%= avatar_tag(trophy.angler, size: 28) %>
         <span><%= capitalize_name(trophy.angler.name) %></span>
       <% end %>
+      <%= render 'shared/card_follow', author: trophy.angler, record: trophy %>
 
       <p class="m3-trophy-card__spot">
         <%= m3_icon('location_on') %>
-        <% if trophy.public_spot? %>
+        <% if trophy.catch.spot.nil? %>
+          <span class="m3-trophy-card__redacted">No spot</span>
+        <% elsif trophy.public_spot? %>
           <%= link_to capitalize_name(trophy.catch.spot.name), spot_path(trophy.catch.spot) %>
           <% if trophy.catch.spot.location_label.present? %>
             <span class="m3-trophy-card__place">· <%= trophy.catch.spot.location_label %></span>

@@ -224,11 +224,29 @@ $trophy-bronze-soft: #f0d9bf;
   gap: 0.5rem;
 }
 
+// Let the catch form span the full card while keeping its inputs in the
+// readable 640px column — so the trophy-hint banner below can stretch edge
+// to edge instead of stopping where the fields do.
+.m3-form--catch {
+  max-width: none;
+
+  > *:not(.m3-catch-form__trophy-hint) {
+    max-width: 640px;
+  }
+}
+
 // Catch-form hint nudging anglers to photograph trophy-worthy catches.
+// Rendered as a full-width banner so it spans the whole card rather than
+// stopping at the form's 640px field column.
 .m3-catch-form__trophy-hint {
   display: flex;
   align-items: flex-start;
-  gap: 0.3rem;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0.5rem 0 1rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: color-mix(in srgb, #{$trophy-gold} 12%, var(--md-sys-color-surface-container));
 
   .material-symbols-outlined {
     flex-shrink: 0;

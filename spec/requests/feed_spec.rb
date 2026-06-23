@@ -17,6 +17,25 @@ RSpec.describe 'Feed', type: :request do
   context 'when signed in' do
     before { sign_in user }
 
+    it 'renders the Feed/Discover toggle with Feed active' do
+      get feed_path
+
+      expect(response.body).to include('m3-segmented')
+      active_link = response.body[/<a[^>]*m3-segmented__segment--active[^>]*>/]
+      expect(active_link).to include(%(href="#{feed_path}"))
+      expect(response.body).to include(%(href="#{discover_path}"))
+    end
+
+    it 'shows no per-card follow button on the feed (you already follow the authors)' do
+      user.follow(followed)
+      create(:post, user: user, body: 'My own update')
+      create(:post, user: followed, body: 'Followed angler post')
+
+      get feed_path
+
+      expect(response.body).not_to include('m3-card-follow')
+    end
+
     it 'shows posts from the user and the anglers they follow' do
       user.follow(followed)
       create(:post, user: user, body: 'My own update')

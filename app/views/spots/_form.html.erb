@@ -35,6 +35,18 @@
           <% end %>
         </div>
       </div>
+      <% if @attachable_catches.present? %>
+        <div class="m3-catch-attach mt-2">
+          <p class="md-typescale-label-large mb-1"><%= m3_icon('phishing') %> Pin catches to this spot (optional)</p>
+          <%# Sentinel so unchecking every box still submits catch_ids (enabling detach-all). %>
+          <%= hidden_field_tag 'spot[catch_ids][]', '' %>
+          <% @attachable_catches.each do |angler_catch| %>
+            <%= f.md_checkbox :catch_ids, "#{capitalize_name(angler_catch.fish.name)} · #{angler_catch.caught_at.to_date.to_fs(:long)}",
+                              multiple: true, value: angler_catch.id,
+                              checked: angler_catch.spot_id == spot.id %>
+          <% end %>
+        </div>
+      <% end %>
       <div class="m3-form-actions">
         <%= f.md_submit "Save" %>
         <%= link_to "Cancel", spots_path, class: "m3-btn m3-btn--text" %>

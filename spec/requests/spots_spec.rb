@@ -62,6 +62,22 @@ RSpec.describe 'Spots', type: :request do
         post spots_path, params: { spot: { name: '', lat: '26.7', long: '-82.2' } }
         expect(response).to have_http_status(:unprocessable_entity)
       end
+
+      it 'pins selected spot-less catches to the new spot' do
+        angler_catch = create(:catch, :spotless, user: user)
+
+        post spots_path, params: valid_params.deep_merge(spot: { catch_ids: [angler_catch.id] })
+
+        expect(angler_catch.reload.spot).to eq(user.spots.last)
+      end
+
+      it 'ignores catch_ids that belong to another angler' do
+        others_catch = create(:catch, :spotless, user: create(:user))
+
+        post spots_path, params: valid_params.deep_merge(spot: { catch_ids: [others_catch.id] })
+
+        expect(others_catch.reload.spot).to be_nil
+      end
     end
 
     describe 'PATCH /spots/:id' do
@@ -71,6 +87,17 @@ RSpec.describe 'Spots', type: :request do
 
         expect(response).to redirect_to(spots_path)
         expect(spot.reload.text).to eq('updated notes')
+      end
+
+      it 'pins a spot-less catch and detaches an unchecked one' do
+        spot = create(:spot, users: [user])
+        attaching = create(:catch, :spotless, user: user)
+        detaching = create(:catch, user: user, spot: spot)
+
+        patch spot_path(spot), params: { spot: { catch_ids: [attaching.id] } }
+
+        expect(attaching.reload.spot).to eq(spot)
+        expect(detaching.reload.spot).to be_nil
       end
     end
 

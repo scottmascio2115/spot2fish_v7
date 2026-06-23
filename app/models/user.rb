@@ -3,6 +3,7 @@
 class User < ApplicationRecord
   include SmokeAccount
   include PhotoModeratable
+  include FollowGraph
 
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
@@ -16,12 +17,6 @@ class User < ApplicationRecord
   has_many :catches, dependent: :destroy
   has_one_attached :avatar
   moderates_photo :avatar
-
-  # One-way follow graph
-  has_many :active_follows, class_name: 'Follow', foreign_key: :follower_id, dependent: :destroy
-  has_many :passive_follows, class_name: 'Follow', foreign_key: :followed_id, dependent: :destroy
-  has_many :following, through: :active_follows, source: :followed
-  has_many :followers, through: :passive_follows, source: :follower
 
   # Spots other anglers have shared with me
   has_many :spot_shares, dependent: :destroy
@@ -90,27 +85,6 @@ class User < ApplicationRecord
 
   def liked?(likeable)
     likes.exists?(likeable: likeable)
-  end
-
-  def follow(user)
-    return if user == self || user.blank?
-
-    active_follows.find_or_create_by(followed: user)
-  end
-
-  def unfollow(user)
-    active_follows.where(followed: user).destroy_all
-  end
-
-  def following?(user)
-    following.exists?(user.id)
-  end
-
-  # Connect a brand-new angler to the curated official accounts so their feed
-  # is populated from day one. Follow uniqueness + the self-follow guard above
-  # make this safe to call repeatedly.
-  def follow_official_accounts
-    User.official.where.not(id: id).find_each { |account| follow(account) }
   end
 
   def age

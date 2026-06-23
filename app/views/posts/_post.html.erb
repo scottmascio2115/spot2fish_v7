@@ -23,6 +23,7 @@
             <%= m3_icon('delete') %>
           <% end %>
         <% end %>
+        <%= render 'shared/card_follow', author: post.user, record: post %>
       </div>
 
       <% if post.body.present? %>

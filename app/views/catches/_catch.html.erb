@@ -14,12 +14,15 @@
           </p>
           <p class="m3-spot-card__meta"><%= m3_icon('calendar_month') %> <%= catch.caught_at.strftime('%b %-d, %Y') %></p>
           <% if owns %>
-            <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= link_to capitalize_name(catch.spot.name), spot_path(catch.spot) %></p>
+            <% if catch.spot %>
+              <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= link_to capitalize_name(catch.spot.name), spot_path(catch.spot) %></p>
+            <% end %>
           <% else %>
             <%= link_to profile_path(catch.user), class: 'm3-spot-card__author', data: { turbo_frame: '_top' } do %>
               <%= avatar_tag(catch.user, size: 24) %><span><%= capitalize_name(catch.user.name) %></span>
             <% end %>
             <%= render 'shared/author_labels', user: catch.user %>
+            <%= render 'shared/card_follow', author: catch.user, record: catch %>
           <% end %>
           <div class="m3-spot-card__actions">
             <%= render 'shared/like_button', likeable: catch %>

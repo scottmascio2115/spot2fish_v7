@@ -17,6 +17,46 @@ RSpec.describe 'Discover', type: :request do
   context 'when signed in' do
     before { sign_in user }
 
+    describe 'Feed/Discover toggle' do
+      it 'renders the toggle with Discover active' do
+        get discover_path
+
+        expect(response.body).to include('m3-segmented')
+        active_link = response.body[/<a[^>]*m3-segmented__segment--active[^>]*>/]
+        expect(active_link).to include(%(href="#{discover_path}"))
+        expect(response.body).to include(%(href="#{feed_path}"))
+      end
+    end
+
+    describe 'per-card follow button' do
+      it 'shows a follow button on a card from an angler you do not follow' do
+        spot = create(:spot, :public, users: [stranger], name: 'Stranger Reef')
+
+        get discover_path
+
+        frame_id = "follow_button_#{ActionView::RecordIdentifier.dom_id(spot)}_#{stranger.id}"
+        expect(response.body).to include('m3-card-follow')
+        expect(response.body).to include(frame_id)
+      end
+
+      it 'shows no follow button on your own card' do
+        create(:spot, :public, users: [user], name: 'My Reef')
+
+        get discover_path
+
+        expect(response.body).not_to include('m3-card-follow')
+      end
+
+      it 'shows no follow button on a card from an angler you already follow' do
+        user.follow(stranger)
+        create(:spot, :public, users: [stranger], name: 'Friend Reef')
+
+        get discover_path
+
+        expect(response.body).not_to include('m3-card-follow')
+      end
+    end
+
     describe 'GET /discover (public feed)' do
       it 'shows public spots from anyone, even anglers you do not follow' do
         create(:spot, :public, users: [followed], name: 'Followed Public')
@@ -140,11 +180,11 @@ RSpec.describe 'Discover', type: :request do
         expect(response).to have_http_status(:ok)
       end
 
-      it 'offers a "Use my location" control on the default feed' do
+      it 'offers a "Find spots near me" control on the default feed' do
         get discover_path
 
         expect(response.body).to include('data-controller="geolocation"')
-        expect(response.body).to include('Use my location')
+        expect(response.body).to include('Find spots near me')
       end
 
       it 'switches to the near-you view and offers a way back when given coordinates' do
@@ -152,7 +192,7 @@ RSpec.describe 'Discover', type: :request do
 
         expect(response.body).to include('Public spots near you')
         expect(response.body).to include('Show everything')
-        expect(response.body).not_to include('Use my location')
+        expect(response.body).not_to include('Find spots near me')
       end
     end
   end

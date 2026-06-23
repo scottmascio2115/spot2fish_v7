@@ -1,12 +1,19 @@
-<%= turbo_frame_tag "follow_button_#{user.id}" do %>
+<%# Follow/unfollow toggle for `user`, wrapped in a Turbo Frame so it swaps in
+    place. `frame_id` lets the same button appear many times per page (e.g. one
+    per content card) without colliding; it defaults to the legacy per-user id
+    used on profile pages and the suggested-anglers rail. The button id is
+    derived from it so element ids stay unique too. %>
+<% frame_id = local_assigns.fetch(:frame_id, "follow_button_#{user.id}") %>
+<% key = frame_id.sub(/\Afollow_button_/, "") %>
+<%= turbo_frame_tag frame_id do %>
   <% if current_user.following?(user) %>
-    <%= button_to unfollow_profile_path(user), method: :delete,
-                  class: "m3-btn m3-btn--tonal", id: "unfollow_#{user.id}" do %>
+    <%= button_to unfollow_profile_path(user, frame_id: frame_id), method: :delete,
+                  class: "m3-btn m3-btn--tonal", id: "unfollow_#{key}" do %>
       <%= m3_icon('person_remove') %> Following
     <% end %>
   <% else %>
-    <%= button_to follow_profile_path(user), method: :post,
-                  class: "m3-btn m3-btn--filled", id: "follow_#{user.id}" do %>
+    <%= button_to follow_profile_path(user, frame_id: frame_id), method: :post,
+                  class: "m3-btn m3-btn--filled", id: "follow_#{key}" do %>
       <%= m3_icon('person_add') %> Follow
     <% end %>
   <% end %>

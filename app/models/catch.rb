@@ -15,7 +15,7 @@ class Catch < ApplicationRecord
   WEIGHT_UNIT = 'lb'
 
   belongs_to :user
-  belongs_to :spot
+  belongs_to :spot, optional: true
   belongs_to :fish
 
   has_one_attached :photo

@@ -34,6 +34,23 @@ RSpec.describe 'Catches', type: :system, js: true do
         expect(catch.weight).to eq(4.5)
         expect(catch).to be_public
       end
+
+      it 'saves a catch without selecting a spot' do
+        visit catches_path
+        click_link 'Log a Catch'
+
+        # Leave the spot select on its blank "No spot" prompt.
+        select_combobox 'catch_fish_id', label: 'Largemouth Bass'
+        fill_in_md 'catch_weight', with: '3.0'
+        fill_in_md 'catch_caught_at', with: 1.day.ago.strftime('%Y-%m-%dT%H:%M')
+        click_md_button 'Save catch'
+
+        expect(page).to have_content('Catch was successfully logged.')
+
+        catch = user.catches.reload.last
+        expect(catch.fish).to eq(fish)
+        expect(catch.spot).to be_nil
+      end
     end
 
     describe 'the empty logbook' do
@@ -100,11 +117,18 @@ RSpec.describe 'Catches', type: :system, js: true do
     describe 'when the angler has no spots yet' do
       let!(:spot) { nil }
 
-      it 'guides them to create a spot first' do
+      it 'still lets them log a catch without a spot' do
         visit new_catch_path
 
-        expect(page).to have_content('You need a saved spot first')
+        expect(page).to have_content('No saved spots yet')
         expect(page).to have_link('Create a spot', href: new_spot_path)
+
+        select_combobox 'catch_fish_id', label: 'Largemouth Bass'
+        fill_in_md 'catch_caught_at', with: 1.day.ago.strftime('%Y-%m-%dT%H:%M')
+        click_md_button 'Save catch'
+
+        expect(page).to have_content('Catch was successfully logged.')
+        expect(user.catches.reload.last.spot).to be_nil
       end
     end
   end

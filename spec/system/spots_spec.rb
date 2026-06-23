@@ -20,6 +20,21 @@ RSpec.describe 'Spots', type: :system, js: true do
         expect(page).to have_content('Honey Hole')
         expect(user.spots.reload.last.name).to eq('Honey Hole')
       end
+
+      it 'pins an existing spot-less catch to the new spot' do
+        fish = create(:fish, name: 'Largemouth Bass')
+        angler_catch = create(:catch, :spotless, user: user, fish: fish)
+
+        visit spots_path
+        click_link 'New Spot'
+
+        fill_in_md 'spot_name', with: 'Catch Cove'
+        check_md 'spot[catch_ids][]', angler_catch.id
+        click_md_button 'Save'
+
+        expect(page).to have_content('Catch Cove')
+        expect(angler_catch.reload.spot).to eq(user.spots.reload.last)
+      end
     end
 
     describe 'searching and sorting spots' do

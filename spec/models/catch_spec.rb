@@ -12,6 +12,10 @@ RSpec.describe Catch, type: :model do
     expect(build(:catch)).to be_valid
   end
 
+  it 'is valid without a spot (the spot association is optional)' do
+    expect(build(:catch, :spotless)).to be_valid
+  end
+
   it 'requires caught_at' do
     expect(build(:catch, caught_at: nil)).not_to be_valid
   end
@@ -89,9 +93,10 @@ RSpec.describe Catch, type: :model do
       expect { catch.user.destroy }.to change(described_class, :count).by(-1)
     end
 
-    it 'is destroyed when its spot is destroyed' do
+    it 'survives when its spot is destroyed, with its spot_id nullified' do
       catch = create(:catch)
-      expect { catch.spot.destroy }.to change(described_class, :count).by(-1)
+      expect { catch.spot.destroy }.not_to change(described_class, :count)
+      expect(catch.reload.spot_id).to be_nil
     end
   end
 

@@ -18,6 +18,7 @@
                 <%= avatar_tag(owner, size: 24) %><span><%= capitalize_name(owner.name) %></span>
               <% end %>
               <%= render 'shared/author_labels', user: owner %>
+              <%= render 'shared/card_follow', author: owner, record: spot %>
             <% end %>
           <% end %>
           <div class="m3-spot-card__actions">

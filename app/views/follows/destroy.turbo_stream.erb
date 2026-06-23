@@ -1,3 +1,4 @@
-<%= turbo_stream.replace "follow_button_#{@target.id}" do %>
-  <%= render partial: 'profiles/follow_button', locals: { user: @target } %>
+<% frame_id = params[:frame_id].presence || "follow_button_#{@target.id}" %>
+<%= turbo_stream.replace frame_id do %>
+  <%= render partial: 'profiles/follow_button', locals: { user: @target, frame_id: frame_id } %>
 <% end %>

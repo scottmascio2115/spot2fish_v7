@@ -44,6 +44,6 @@ class Trophy < ApplicationRecord
   # True only when the winning catch's spot is publicly visible. Views gate the
   # spot name/coords on this; otherwise they render the redacted placeholder.
   def public_spot?
-    spot.public_spot?
+    spot&.public_spot? || false
   end
 end

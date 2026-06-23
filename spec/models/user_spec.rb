@@ -127,6 +127,36 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # The one-way follow graph lives in the FollowGraph concern.
+  describe 'follow graph' do
+    let(:user)  { create(:user) }
+    let(:other) { create(:user) }
+
+    it 'creates an edge and populates both sides' do
+      user.follow(other)
+
+      expect(user.following).to contain_exactly(other)
+      expect(other.followers).to contain_exactly(user)
+      expect(user.following?(other)).to be(true)
+    end
+
+    it 'is idempotent on repeated follows' do
+      user.follow(other)
+      expect { user.follow(other) }.not_to change(Follow, :count)
+    end
+
+    it 'is a no-op for self or a blank target' do
+      expect { user.follow(user) }.not_to change(Follow, :count)
+      expect { user.follow(nil) }.not_to change(Follow, :count)
+    end
+
+    it 'unfollows, removing the edge' do
+      user.follow(other)
+      expect { user.unfollow(other) }.to change { user.following.count }.by(-1)
+      expect(user.following?(other)).to be(false)
+    end
+  end
+
   context 'terms of service' do
     subject(:user) { build(:user, agreed_to_terms: false) }
 

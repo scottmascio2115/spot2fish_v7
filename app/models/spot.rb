@@ -16,7 +16,7 @@ class Spot < ApplicationRecord
   has_many :shared_users, through: :spot_shares, source: :user
   has_many :likes, as: :likeable, dependent: :destroy
   has_many :comments, as: :commentable, dependent: :destroy
-  has_many :catches, dependent: :destroy
+  has_many :catches, dependent: :nullify
   acts_as_geolocated lat: 'lat', lng: 'long'
 
   # Fill the human-readable location columns from the coordinates. Region-level

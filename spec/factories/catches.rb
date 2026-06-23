@@ -14,6 +14,11 @@ FactoryBot.define do
       public { true }
     end
 
+    # A catch logged without a spot — spots are optional on a catch.
+    trait :spotless do
+      spot { nil }
+    end
+
     # A catch with a photo attached — the gate for trophy eligibility.
     trait :with_photo do
       after(:build) do |catch|

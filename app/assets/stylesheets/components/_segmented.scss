@@ -1,0 +1,77 @@
+// MD3-style segmented button group, used for the Feed | Discover toggle at the
+// top of the feed and discover pages. A pill-shaped, outlined container with
+// equal-width segments; the active segment fills with the secondary container
+// tone, mirroring the tonal button treatment in _buttons-links.scss.
+.m3-segmented {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: var(--md-sys-color-surface);
+}
+
+.m3-segmented__segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.25rem;
+  min-height: 40px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--md-sys-color-on-surface);
+  background: none;
+  white-space: nowrap;
+
+  & + & {
+    border-left: 1px solid var(--md-sys-color-outline-variant);
+  }
+
+  &:hover {
+    background-color: var(--md-sys-color-surface-container-high);
+  }
+
+  .material-symbols-outlined {
+    font-size: 1.125rem;
+  }
+
+  &--active {
+    background-color: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+
+    &:hover {
+      background-color: var(--md-sys-color-secondary-container);
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  .m3-segmented {
+    display: flex;
+    width: 100%;
+  }
+
+  .m3-segmented__segment {
+    flex: 1;
+  }
+}
+
+// Compact follow button shown on a content card's author block. Sits to the
+// right of the author info; sized down from the default m3-btn so it doesn't
+// dominate the card header.
+.m3-card-follow {
+  margin-left: auto;
+
+  .m3-btn {
+    min-height: 32px;
+    padding: 0.25rem 0.875rem;
+    font-size: 0.8125rem;
+  }
+
+  // button_to renders a <form>; strip its default block spacing.
+  form {
+    margin: 0;
+  }
+}

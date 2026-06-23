@@ -51,6 +51,11 @@ RSpec.describe Trophy, type: :model do
       catch = create(:catch, spot: spot)
       expect(create(:trophy, fish: catch.fish, catch: catch).public_spot?).to be(false)
     end
+
+    it 'is false when the winning catch has no spot' do
+      catch = create(:catch, :spotless)
+      expect(create(:trophy, fish: catch.fish, catch: catch).public_spot?).to be(false)
+    end
   end
 
   it 'is reportable (auto-hidden once flagged)' do

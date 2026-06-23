@@ -66,14 +66,31 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to redirect_to(catches_path)
       end
 
-      it 'rejects a catch on a spot the user does not own' do
+      it 'logs the catch spot-less rather than at a spot the user does not own' do
         others_spot = create(:spot, users: [create(:user)])
 
         expect do
           post catches_path, params: { catch: { fish_id: fish.id, spot_id: others_spot.id,
                                                 caught_at: 1.day.ago.strftime('%Y-%m-%dT%H:%M') } }
-        end.not_to change(Catch, :count)
-        expect(response).to have_http_status(:unprocessable_entity)
+        end.to change(user.catches, :count).by(1)
+        expect(user.catches.last.spot).to be_nil
+      end
+
+      it 'logs a catch with no spot when spot_id is omitted' do
+        expect do
+          post catches_path, params: { catch: { fish_id: fish.id,
+                                                caught_at: 1.day.ago.strftime('%Y-%m-%dT%H:%M') } }
+        end.to change(user.catches, :count).by(1)
+        expect(user.catches.last.spot).to be_nil
+        expect(response).to redirect_to(catches_path)
+      end
+
+      it 'logs a catch with no spot when spot_id is blank' do
+        expect do
+          post catches_path, params: { catch: { fish_id: fish.id, spot_id: '',
+                                                caught_at: 1.day.ago.strftime('%Y-%m-%dT%H:%M') } }
+        end.to change(user.catches, :count).by(1)
+        expect(user.catches.last.spot).to be_nil
       end
 
       it 'rejects a catch without a caught_at' do
@@ -112,6 +129,14 @@ RSpec.describe 'Catches', type: :request do
 
         expect(response).to redirect_to(spots_path)
         expect(catch.reload.notes).to eq('original')
+      end
+
+      it 'clears the spot when spot_id is blanked' do
+        catch = create(:catch, user: user, fish: fish, spot: spot)
+        patch catch_path(catch), params: { catch: { spot_id: '' } }
+
+        expect(response).to redirect_to(catches_path)
+        expect(catch.reload.spot).to be_nil
       end
     end
 
