@@ -336,7 +336,6 @@ GEM
     rake (13.2.1)
     rdoc (6.13.0)
       psych (>= 4.0.0)
-    redcarpet (3.6.1)
     redis (4.8.1)
     regexp_parser (2.9.2)
     reline (0.6.0)
@@ -482,7 +481,6 @@ DEPENDENCIES
   rails
   rails-controller-testing
   rails-routes
-  redcarpet (~> 3.6)
   redis (~> 4.0)
   rexml (>= 3.2.7)
   rspec-rails (~> 7.0.0)

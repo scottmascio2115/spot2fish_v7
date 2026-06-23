@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_06_22_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_06_22_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -73,17 +73,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_06_22_000001) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
-  end
-
-  create_table "blog_posts", force: :cascade do |t|
-    t.string "title", null: false
-    t.text "content", null: false
-    t.string "slug", null: false
-    t.date "published_date", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["published_date"], name: "index_blog_posts_on_published_date"
-    t.index ["slug"], name: "index_blog_posts_on_slug", unique: true
   end
 
   create_table "catches", force: :cascade do |t|

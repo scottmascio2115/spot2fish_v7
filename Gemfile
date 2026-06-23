@@ -50,8 +50,6 @@ gem 'moonphases', '~> 1.0', '>= 1.0.3'
 
 gem 'sucker_punch', '~> 3.0'
 
-gem 'redcarpet', '~> 3.6'
-
 # Trackable, per-user onboarding tours (Shepherd.js) [https://github.com/actmd/abraham]
 gem 'abraham'
 

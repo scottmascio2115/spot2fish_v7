@@ -37,8 +37,6 @@ Rails.application.routes.draw do
   post   'profiles/:id/follow', to: 'follows#create',  as: :follow_profile
   delete 'profiles/:id/follow', to: 'follows#destroy', as: :unfollow_profile
 
-  resources :blog_posts, only: [:index, :show], path: 'blog'
-
   authenticated :user do
     root to: 'feed#index', as: :authenticated_root
   end

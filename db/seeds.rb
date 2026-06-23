@@ -116,46 +116,6 @@ end
 
 puts "  Posts: #{Post.count} · likes: #{Like.count}"
 
-puts "\n== Seeding blog posts =="
-
-# Long-form blog content lives in docs/*.md. Those files may be absent in some
-# checkouts, so fall back to a placeholder rather than crashing the seed.
-read_doc = lambda do |filename, title|
-  path = Rails.root.join('docs', filename)
-  File.exist?(path) ? File.read(path) : "# #{title}\n\n_Full article coming soon._"
-end
-
-blog_posts_data = [
-  {
-    title: 'Best Fishing Ponds in Tampa Bay: A Local Angler\'s Guide',
-    slug: 'best-fishing-ponds-tampa-bay',
-    published_date: Date.new(2026, 1, 1),
-    content: read_doc.call('spot2fish_blog_post.md', 'Best Fishing Ponds in Tampa Bay')
-  },
-  {
-    title: 'Fishing Resources for Tampa Bay Anglers',
-    slug: 'fishing-resources-tampa-bay',
-    published_date: Date.new(2026, 1, 10),
-    content: read_doc.call('spot2fish_resources_page.md', 'Fishing Resources for Tampa Bay Anglers')
-  },
-  {
-    title: 'Understanding Pond Ecosystems: What Every Angler Should Know',
-    slug: 'understanding-pond-ecosystems',
-    published_date: Date.new(2026, 1, 5),
-    content: read_doc.call('spot2fish_ecosystem_guide.md', 'Understanding Pond Ecosystems')
-  }
-]
-
-blog_posts_data.each do |data|
-  BlogPost.find_or_create_by!(slug: data[:slug]) do |post|
-    post.title = data[:title]
-    post.content = data[:content]
-    post.published_date = data[:published_date]
-  end
-end
-
-puts "Created #{BlogPost.count} blog posts"
-
 # == Fish species catalog + demo catches ==
 puts "\n== Seeding fish species & demo catches =="
 
