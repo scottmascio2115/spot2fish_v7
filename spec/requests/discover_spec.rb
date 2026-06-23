@@ -195,5 +195,19 @@ RSpec.describe 'Discover', type: :request do
         expect(response.body).not_to include('Find spots near me')
       end
     end
+
+    describe 'infinite scroll' do
+      it 'serves the next page as a turbo stream (append + next sentinel)' do
+        official = create(:user, :official)
+        Array.new(25) { |i| create(:post, user: official, body: format('DISCO-%02d', i)) }
+
+        get discover_path(page: 1), as: :turbo_stream
+
+        expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+        expect(response.body).to include('action="append" target="discover_items"')
+        expect(response.body).to include('action="replace" target="discover_pagination"')
+        expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*page=2/)
+      end
+    end
   end
 end

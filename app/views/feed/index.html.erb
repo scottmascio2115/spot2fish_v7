@@ -19,6 +19,7 @@
     <%= render 'feed/empty' %>
   <% end %>
 
-  <%# Carry the shuffle seed so paging stays consistent within this load. %>
-  <%= paginate @items, params: { seed: @feed_seed } %>
+  <%# Infinite scroll: the sentinel auto-loads the next page. The :seed keeps the
+      shuffle consistent across appended pages. %>
+  <%= render 'shared/infinite_scroll', id: 'feed_pagination', next_url: feed_next_url %>
 </div>

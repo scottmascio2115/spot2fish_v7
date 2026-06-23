@@ -16,6 +16,12 @@ class FeedController < ApplicationController
 
   private
 
+  # URL for the next infinite-scroll page, carrying the shuffle seed so appended
+  # pages stay consistent. nil on the last page (sentinel renders nothing).
+  helper_method def feed_next_url
+    feed_path(page: @items.next_page, seed: feed_seed) if @items.next_page
+  end
+
   # New random seed each time the feed is loaded from scratch (a browser refresh
   # / page 1), so the blended order reshuffles. Pagination links carry it back
   # via the :seed param (see the view), keeping a given load's order stable.

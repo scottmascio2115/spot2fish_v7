@@ -40,12 +40,13 @@
 <% end %>
 
 <% if @items.any? %>
-  <div class="m3-feed__items">
+  <div id="discover_items" class="m3-feed__items">
     <% @items.each do |item| %>
       <%= render 'feed/item', item: item %>
     <% end %>
   </div>
-  <%= paginate @items %>
+  <%# Infinite scroll: the sentinel auto-loads the next page. %>
+  <%= render 'shared/infinite_scroll', id: 'discover_pagination', next_url: discover_next_url %>
 <% else %>
   <div class="empty-state mt-3">
     <div class="card mb-2">

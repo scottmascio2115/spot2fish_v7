@@ -1,0 +1,17 @@
+<%# Infinite-scroll sentinel. The turbo_stream response appends the next page's
+    items and replaces this element (same `id`) with the next sentinel — or an
+    empty one on the last page. Locals:
+      id       - stable dom id the turbo_stream replaces
+      next_url - URL for the next page (already includes page + any params), or nil %>
+<div id="<%= id %>">
+  <% if next_url %>
+    <div class="m3-infinite-scroll"
+         data-controller="infinite-scroll"
+         data-infinite-scroll-url-value="<%= next_url %>">
+      <span class="m3-infinite-scroll__spinner" aria-hidden="true"></span>
+      <%= link_to 'Load more', next_url,
+                  data: { turbo_stream: true, infinite_scroll_target: 'fallback' },
+                  class: 'm3-btn m3-btn--text' %>
+    </div>
+  <% end %>
+</div>

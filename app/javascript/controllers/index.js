@@ -22,6 +22,9 @@ application.register("flatpickr", FlatpickrController)
 import GeolocationController from "./geolocation_controller"
 application.register("geolocation", GeolocationController)
 
+import InfiniteScrollController from "./infinite_scroll_controller"
+application.register("infinite-scroll", InfiniteScrollController)
+
 import LightboxController from "./lightbox_controller"
 application.register("lightbox", LightboxController)
 

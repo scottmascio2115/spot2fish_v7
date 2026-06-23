@@ -1,0 +1,11 @@
+<%# Infinite scroll: append the next page of items, then swap the sentinel for
+    the one pointing at the page after this (or an empty sentinel at the end). %>
+<%= turbo_stream.append 'discover_items' do %>
+  <% @items.each do |item| %>
+    <%= render 'feed/item', item: item %>
+  <% end %>
+<% end %>
+
+<%= turbo_stream.replace 'discover_pagination' do %>
+  <%= render 'shared/infinite_scroll', id: 'discover_pagination', next_url: discover_next_url %>
+<% end %>

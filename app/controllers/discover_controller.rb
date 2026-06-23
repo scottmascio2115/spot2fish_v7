@@ -19,6 +19,14 @@ class DiscoverController < ApplicationController
     @items = Kaminari.paginate_array(discover_items).page(params[:page]).per(20)
   end
 
+  # URL for the next infinite-scroll page, preserving the near-me coordinates so
+  # paging stays in the same mode. nil on the last page.
+  helper_method def discover_next_url
+    return unless @items.next_page
+
+    discover_path(page: @items.next_page, lat: params[:lat].presence, lng: params[:lng].presence)
+  end
+
   private
 
   def discover_items

@@ -188,6 +188,30 @@ RSpec.describe 'Feed', type: :request do
       expect(second_seed).to be_present
       expect(second_seed).not_to eq(first_seed)
     end
+
+    it 'serves the next infinite-scroll page as a turbo stream (append + next sentinel)' do
+      user.follow(followed)
+      Array.new(25) { |i| create(:post, user: followed, body: format('TSPOST-%02d', i)) }
+
+      get feed_path(page: 1, seed: 7), as: :turbo_stream
+
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include('action="append" target="feed_items"')
+      expect(response.body).to include('action="replace" target="feed_pagination"')
+      # The replaced sentinel points at the next page and keeps the same seed.
+      expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*page=2[^"]*seed=7/)
+    end
+
+    it 'omits the sentinel target on the last page' do
+      user.follow(followed)
+      create(:post, user: followed, body: 'ONLY-POST')
+
+      get feed_path(page: 1, seed: 7), as: :turbo_stream
+
+      # Sentinel is replaced with an empty container (no auto-loader/url-value).
+      expect(response.body).to include('action="replace" target="feed_pagination"')
+      expect(response.body).not_to include('data-infinite-scroll-url-value')
+    end
   end
 
   # Order of known markers by their first appearance in the rendered HTML.
