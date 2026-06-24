@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # One-off broadcast to existing members announcing the new social/AI features.
-# Sent in bulk via the `email:feature_announcement` rake task (one
-# FeatureAnnouncementJob per opted-in member), or previewed to an admin from the
-# dashboard.
+# Sent in bulk via the `email:feature_announcement` rake task
+# (FeatureAnnouncementBroadcast, one shared SMTP connection), or previewed to an
+# admin from the dashboard.
 class FeatureAnnouncementMailer < ApplicationMailer
   def announce(user_id)
     @user = User.find(user_id)
