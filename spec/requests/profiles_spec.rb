@@ -52,6 +52,56 @@ RSpec.describe 'Profiles', type: :request do
       expect(response.body).to include('Regular Rick')
       expect(response.body).not_to include('Spot2Fish Guide')
     end
+
+    describe 'fuzzy name search' do
+      it 'keeps anglers matching the query and drops the rest' do
+        create(:user, display_name: 'Bass Master Bob')
+        create(:user, display_name: 'Trout Tina')
+
+        get profiles_path(q: 'bass')
+
+        expect(response.body).to include('Bass Master Bob')
+        expect(response.body).not_to include('Trout Tina')
+      end
+
+      it 'tolerates typos via subsequence matching' do
+        create(:user, display_name: 'Marlin Mary')
+
+        get profiles_path(q: 'mrln')
+
+        expect(response.body).to include('Marlin Mary')
+      end
+
+      it 'shows a no-results message when nothing matches' do
+        create(:user, display_name: 'Pike Pete')
+
+        get profiles_path(q: 'zzzzz')
+
+        expect(response.body).to include('No anglers match')
+        expect(response.body).not_to include('Pike Pete')
+      end
+    end
+
+    describe 'infinite scroll' do
+      it 'serves the next page as a turbo stream (append + next sentinel)' do
+        create_list(:user, 35)
+
+        get profiles_path(page: 1), as: :turbo_stream
+
+        expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+        expect(response.body).to include('action="append" target="anglers_items"')
+        expect(response.body).to include('action="replace" target="profiles_pagination"')
+        expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*page=2/)
+      end
+
+      it 'carries the search query through to the next page' do
+        create_list(:user, 35, display_name: 'Carp Captain')
+
+        get profiles_path(page: 1, q: 'carp'), as: :turbo_stream
+
+        expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*q=carp/)
+      end
+    end
   end
 
   describe 'GET /profiles/:id' do

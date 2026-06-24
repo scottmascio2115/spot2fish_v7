@@ -1,0 +1,9 @@
+<%# Infinite scroll: append the next page of anglers, then swap the sentinel for
+    the one pointing at the page after this (or an empty sentinel at the end). %>
+<%= turbo_stream.append 'anglers_items' do %>
+  <%= render partial: 'profiles/angler', collection: @users, as: :angler %>
+<% end %>
+
+<%= turbo_stream.replace 'profiles_pagination' do %>
+  <%= render 'shared/infinite_scroll', id: 'profiles_pagination', next_url: profiles_next_url %>
+<% end %>

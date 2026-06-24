@@ -7,11 +7,19 @@ class ProfilesController < ApplicationController
 
   # Anglers directory: rank every other angler as a "who's who" browse
   # (popularity- and profile-richness-led), so ghost accounts sink to the bottom.
+  # With a `q`, switch to a fuzzy name search ordered best-match first instead.
   def index
-    candidates = User.real.where.not(id: current_user.id).with_attached_avatar.to_a
-    ranked = AnglerRanker.rank(candidates, viewer: current_user, seed: ranking_seed, profile: :directory)
-    @users = Kaminari.paginate_array(ranked).page(params[:page]).per(30)
+    @query = params[:q].to_s.strip
+    @users = Kaminari.paginate_array(ordered_anglers).page(params[:page]).per(30)
     @angler_stats = directory_stats(@users)
+  end
+
+  # URL for the next infinite-scroll page, carrying the active search query so
+  # appended pages stay filtered. nil on the last page (sentinel renders nothing).
+  helper_method def profiles_next_url
+    return unless @users.next_page
+
+    profiles_path(page: @users.next_page, q: @query.presence)
   end
 
   def show
@@ -52,6 +60,15 @@ class ProfilesController < ApplicationController
   end
 
   private
+
+  # Every other real angler, ordered for the directory: a fuzzy name search
+  # (best-match first) when `q` is present, otherwise the "who's who" ranking.
+  def ordered_anglers
+    candidates = User.real.where.not(id: current_user.id).with_attached_avatar.to_a
+    return AnglerSearch.call(candidates, @query) if @query.present?
+
+    AnglerRanker.rank(candidates, viewer: current_user, seed: ranking_seed, profile: :directory)
+  end
 
   # Attach a preset avatar the user picked from the gallery. An uploaded file in
   # the same submit wins (it's already attached by the update above), and an
