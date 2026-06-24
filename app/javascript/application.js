@@ -17,6 +17,7 @@ application.register("nested-form", NestedForm)
 // charts survive Turbo navigations without extra wiring.
 import Chartkick from "chartkick"
 import { Chart } from "chart.js/auto"
+import "chartjs-adapter-date-fns"
 Chartkick.use(Chart)
 window.Chartkick = Chartkick
 
