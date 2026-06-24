@@ -19,7 +19,11 @@
   </div>
 </div>
 
-<%= turbo_frame_tag "anglers" do %>
+<%# target: "_top" so links inside a card (name/avatar) navigate the full page —
+    without it they'd try to resolve inside this frame and Turbo shows "Content
+    missing." The follow button's own nested frame and the infinite-scroll stream
+    are unaffected. The search form targets this frame explicitly from outside. %>
+<%= turbo_frame_tag "anglers", target: "_top" do %>
   <% if @users.any? %>
     <div id="anglers_items">
       <%= render partial: 'profiles/angler', collection: @users, as: :angler %>
