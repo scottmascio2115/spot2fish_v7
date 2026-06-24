@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-# Toggle likes on feed items. Likes are polymorphic over Post, Spot, and Comment.
+# Toggle likes on feed items. Likes are polymorphic over Post, Spot, Comment,
+# Catch, and Trophy.
 class LikesController < ApplicationController
-  LIKEABLE_TYPES = %w[Post Spot Comment Catch].freeze
+  LIKEABLE_TYPES = %w[Post Spot Comment Catch Trophy].freeze
 
   def create
     @likeable = find_likeable(params[:likeable_type], params[:likeable_id])

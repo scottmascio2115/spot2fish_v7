@@ -76,6 +76,14 @@ RSpec.describe 'Likes', type: :request do
     end.not_to change(Like, :count)
   end
 
+  it 'likes a trophy' do
+    create(:catch, :with_photo, fish: create(:fish), spot: create(:spot, :public), length: 30.0, weight: nil)
+    trophy = Trophy.find_by!(category: :length)
+    expect do
+      post likes_path, params: { likeable_type: 'Trophy', likeable_id: trophy.id }
+    end.to change(trophy.likes, :count).by(1)
+  end
+
   it 'rejects an unsupported likeable type' do
     expect do
       post likes_path, params: { likeable_type: 'User', likeable_id: user.id }

@@ -40,6 +40,35 @@ RSpec.describe 'Profile editing', type: :system, js: true do
       expect(me.fishing_styles).to contain_exactly('Fly', 'Kayak')
     end
 
+    it 'lets a user without an avatar pick a preset from the gallery' do
+      visit edit_my_profile_path
+
+      # Radio is visually hidden behind its avatar image, so click the label.
+      choose 'user_default_avatar_default-03', allow_label_click: true
+      click_md_button 'Save profile'
+
+      expect(page).to have_content('Reel Deal') # waits for the redirect to the profile page
+      expect(me.reload.avatar.filename.to_s).to eq('default-03.png')
+    end
+
+    it 'shows photo feedback after choosing an avatar file' do
+      visit edit_my_profile_path
+
+      attach_file 'user_avatar', Rails.root.join('spec/fixtures/files/sample.png'), make_visible: true
+
+      expect(page).to have_css('.m3-photo-feedback__thumb', visible: :visible)
+      expect(page).to have_content('sample.png')
+      expect(page).to have_content('Photo ready — save to upload it')
+    end
+
+    it 'hides the preset gallery once the user has an avatar' do
+      DefaultAvatars.attach(me, 'default-01')
+      me.save!
+      visit edit_my_profile_path
+
+      expect(page).to have_no_css('.m3-avatar-picker')
+    end
+
     it 'clears every fishing style when all boxes are unchecked' do
       me.update!(fishing_styles: %w[Fly Kayak])
       visit edit_my_profile_path

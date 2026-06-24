@@ -21,6 +21,7 @@ class Trophy < ApplicationRecord
   belongs_to :fish
   belongs_to :catch
   has_many :comments, as: :commentable, dependent: :destroy
+  has_many :likes, as: :likeable, dependent: :destroy
 
   validates :category, presence: true
   validates :fish_id, uniqueness: { scope: :category }

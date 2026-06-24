@@ -1,0 +1,13 @@
+<%# Shared "photo selected" feedback: thumbnail, filename, and a save prompt.
+    Wired to the file-preview controller via data targets; the surrounding form
+    supplies data-controller="file-preview". Hidden until a file is chosen. %>
+<div class="m3-photo-feedback" data-file-preview-target="preview" hidden>
+  <%= image_tag '', alt: '', class: 'm3-photo-feedback__thumb',
+                data: { file_preview_target: 'image' } %>
+  <div class="m3-photo-feedback__meta">
+    <span class="m3-photo-feedback__name" data-file-preview-target="name"></span>
+    <span class="m3-photo-feedback__prompt">
+      <%= m3_icon('attach_file') %> Photo ready — save to upload it
+    </span>
+  </div>
+</div>

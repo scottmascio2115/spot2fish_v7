@@ -2,7 +2,8 @@
   <div class="card-header"><%= m3_icon('phishing') %> Log a Catch</div>
   <div class="card-body">
     <%= form_with model: catch, builder: MaterialFormBuilder,
-                  html: { class: 'm3-form m3-form--catch', data: { controller: 'file-preview' } } do |f| %>
+                  html: { class: 'm3-form m3-form--catch', data: { controller: 'file-preview',
+                          action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } } do |f| %>
       <% if catch.errors.any? %>
         <div class="error-message">
           <%= catch.errors.full_messages.to_sentence.capitalize %>
@@ -40,10 +41,7 @@
                           supporting_text: 'Optional — e.g. "Overcast, light wind, falling pressure"' %>
       <%= f.md_textarea :notes, label: 'Notes', rows: 2 %>
 
-      <div class="m3-composer__preview mt-2" data-file-preview-target="preview" hidden>
-        <%= image_tag '', alt: '', class: 'm3-composer__preview-img', data: { file_preview_target: 'image' } %>
-        <span class="m3-composer__preview-name" data-file-preview-target="name"></span>
-      </div>
+      <%= render 'shared/photo_feedback' %>
 
       <div class="m3-form-actions">
         <label class="m3-btn m3-btn--text">
@@ -61,7 +59,7 @@
       </p>
 
       <div class="m3-form-actions">
-        <%= f.md_submit 'Save catch' %>
+        <%= f.md_submit 'Save catch', data: { file_preview_target: 'submit' } %>
         <%= link_to 'Cancel', catches_path, class: 'm3-btn m3-btn--text' %>
       </div>
     <% end %>

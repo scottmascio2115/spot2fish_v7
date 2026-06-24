@@ -1,0 +1,55 @@
+// Shared "photo selected" feedback used by the composer, catch form, and avatar
+// editor (see app/views/shared/_photo_feedback.html.erb). Top-level (not nested)
+// so it looks the same everywhere a photo can be uploaded.
+.m3-photo-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &__thumb {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 8px;
+    background-color: var(--md-sys-color-surface-container-high);
+  }
+
+  &__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  &__name {
+    font-size: 0.8125rem;
+    color: var(--md-sys-color-on-surface-variant);
+    word-break: break-all;
+  }
+
+  &__prompt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--md-sys-color-primary);
+
+    .material-symbols-outlined {
+      font-size: 1.1em;
+    }
+  }
+}
+
+// Inline spinner the file-preview controller injects into a submit button while
+// the upload is processing.
+md-filled-button md-circular-progress {
+  --md-circular-progress-size: 1.25rem;
+  vertical-align: middle;
+}

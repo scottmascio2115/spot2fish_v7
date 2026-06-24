@@ -24,6 +24,7 @@ yarn build         # bundle JS;  yarn build:css for SCSS
 rake starter_feed:backfill      # (re)seed official personas, posts & public spots — idempotent
 rake starter_feed:fetch_videos  # refresh the YouTube video cache (needs YOUTUBE_API_KEY)
 rake starter_feed:fetch_avatars # (re)generate the committed persona avatar PNGs (DiceBear); FORCE=1 to overwrite
+rake default_avatars:fetch      # (re)generate the committed preset avatars users can pick (app/assets/images/avatars); FORCE=1 to overwrite
 # Editing/refreshing starter-feed content: docs/starter_feed.md
 ```
 
@@ -35,6 +36,7 @@ rake starter_feed:fetch_avatars # (re)generate the committed persona avatar PNGs
 - `app/controllers/ai_controller.rb` — Skipper chat; prompt limits as constants (guest/user/global daily caps)
 - `Comment` is polymorphic (`belongs_to :commentable`) — used by both `Post` and `Spot`; routes nest `comments` under each. The shared comment UI lives in `app/views/comments/*` (locals use a `commentable`); render it with `render 'comments/section', commentable: <record>`. `CommentsController#set_commentable` resolves the parent from `params[:post_id]`/`params[:spot_id]`; `CommentsHelper#can_delete_comment?` lets the author or the parent's owner moderate
 - Spot cards show a human-readable location (`Spot#location_label` → city/state) and an embedded Leaflet mini-map (`map_controller.js`, OSM tiles, no API key). Coords/maps always use `Spot#display_lat/display_long` so public "honey holes" stay rounded for non-owners. `city`/`state`/`country` are reverse-geocoded from coordinates by `GeocodeSpotJob` (geocoder gem + Nominatim; `config/initializers/geocoder.rb`), enqueued on save and backfillable via `rake spots:backfill_locations`
+- Avatars: `User has_one_attached :avatar`, rendered via `avatar_tag` (silhouette fallback when none). On profile edit (`ProfilesController#update`, `PATCH /me`), a user with no avatar can either upload one or pick from a 10-image preset gallery (`DefaultAvatars`, PNGs in `app/assets/images/avatars/`, regen via `rake default_avatars:fetch`). Uploaded files run async safety moderation (`moderates_photo`/`ModeratePhotoJob`); trusted house assets (presets, seeded persona avatars) set `skip_photo_moderation` to bypass it
 - `app/jobs/` — trip summary kickoff, welcome email, add-user-to-trip, link unfurl, geocode spot
 - `app/services/feed_ranker.rb` — scores feed items by recency + engagement + per-login jitter; `lib/azure_service.rb` (`AzureService`) — AI calls (hard spend caps in Azure, see `docs/azure_cost_controls.md`)
 - `app/controllers/admin/` — admin dashboard, namespaced under `Admin::` and gated by `Admin::BaseController` (admin auth + `layout "admin"`): `dashboard` (KPIs/charts + user-list & message utility pages), `analytics` (AI usage, engagement, funnel/retention, growth/moderation), `reports` (moderation queue), `email_prospects`. `app/services/admin_metrics.rb` holds every aggregation (Chartkick-ready). Charts use the `chartkick` gem + Chart.js (imported in `application.js`); AI-usage trends read `ThrottleLog`, bounded by its prune window

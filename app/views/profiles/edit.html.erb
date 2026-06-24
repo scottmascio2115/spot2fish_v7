@@ -5,7 +5,9 @@
     <div class="card mb-2 mt-2">
       <div class="card-body">
         <%= form_with model: @user, url: my_profile_path, method: :patch,
-                      builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
+                      builder: MaterialFormBuilder,
+                      html: { class: 'm3-form', data: { controller: 'file-preview',
+                              action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } } do |f| %>
           <% if @user.errors.any? %>
             <div class="error-message"><%= @user.errors.full_messages.to_sentence.capitalize %></div>
           <% end %>
@@ -14,9 +16,14 @@
             <%= avatar_tag(@user, size: 96) %>
             <label class="m3-btn m3-btn--text">
               <%= m3_icon('photo_camera') %> Change photo
-              <%= f.file_field :avatar, accept: 'image/*', class: 'visually-hidden' %>
+              <%= f.file_field :avatar, accept: 'image/*', class: 'visually-hidden',
+                               data: { file_preview_target: 'input', action: 'change->file-preview#preview' } %>
             </label>
           </div>
+
+          <%= render 'shared/photo_feedback' %>
+
+          <%= render 'avatar_picker', f: f unless @user.avatar.attached? %>
 
           <%= f.md_text_field :display_name, label: 'Display name',
                               supporting_text: 'Shown publicly instead of a name based on your email. Your email stays private.' %>
@@ -42,7 +49,7 @@
           </fieldset>
 
           <div class="m3-form-actions">
-            <%= f.md_submit 'Save profile' %>
+            <%= f.md_submit 'Save profile', data: { file_preview_target: 'submit' } %>
             <%= link_to 'Cancel', profile_path(@user), class: 'm3-btn m3-btn--text' %>
           </div>
         <% end %>

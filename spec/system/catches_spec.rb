@@ -109,8 +109,9 @@ RSpec.describe 'Catches', type: :system, js: true do
 
         attach_file 'catch_photo', Rails.root.join('spec/fixtures/files/sample.png'), make_visible: true
 
-        expect(page).to have_css('.m3-composer__preview-img', visible: :visible)
+        expect(page).to have_css('.m3-photo-feedback__thumb', visible: :visible)
         expect(page).to have_content('sample.png')
+        expect(page).to have_content('Photo ready — save to upload it')
       end
     end
 

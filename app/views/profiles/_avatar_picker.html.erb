@@ -1,0 +1,15 @@
+<%# Preset avatar gallery — shown only when the user has no avatar yet. Selecting a
+    card sets user[default_avatar]; the controller attaches it on save. Pure CSS
+    selection state (no JS) via the visually-hidden radio + label sibling. %>
+<fieldset class="m3-form-fieldset m3-avatar-picker">
+  <legend>Or pick an avatar</legend>
+  <div class="m3-avatar-picker__grid">
+    <% DefaultAvatars.keys.each do |key| %>
+      <label class="m3-avatar-picker__option">
+        <%= f.radio_button :default_avatar, key, class: 'visually-hidden' %>
+        <%= image_tag DefaultAvatars.asset_for(key), class: 'm3-avatar-picker__img',
+                      alt: 'Preset avatar', loading: 'lazy' %>
+      </label>
+    <% end %>
+  </div>
+</fieldset>

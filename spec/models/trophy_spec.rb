@@ -70,4 +70,16 @@ RSpec.describe Trophy, type: :model do
     comment = create(:comment, commentable: trophy)
     expect(trophy.comments).to include(comment)
   end
+
+  it 'is likeable' do
+    trophy = create(:trophy)
+    like = create(:like, likeable: trophy)
+    expect(trophy.likes).to include(like)
+  end
+
+  it 'destroys its likes when destroyed' do
+    trophy = create(:trophy)
+    create(:like, likeable: trophy)
+    expect { trophy.destroy }.to change(Like, :count).by(-1)
+  end
 end

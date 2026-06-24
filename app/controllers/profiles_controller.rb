@@ -43,7 +43,8 @@ class ProfilesController < ApplicationController
 
   def update
     @user = current_user
-    if @user.update(profile_params)
+    if @user.update(profile_params.except(:default_avatar))
+      apply_default_avatar
       redirect_to profile_path(@user), notice: 'Profile updated.'
     else
       render :edit, status: :unprocessable_entity
@@ -51,6 +52,16 @@ class ProfilesController < ApplicationController
   end
 
   private
+
+  # Attach a preset avatar the user picked from the gallery. An uploaded file in
+  # the same submit wins (it's already attached by the update above), and an
+  # unknown/forged key is ignored by DefaultAvatars.attach.
+  def apply_default_avatar
+    key = params.dig(:user, :default_avatar)
+    return if key.blank? || @user.avatar.attached?
+
+    DefaultAvatars.attach(@user, key)
+  end
 
   # Aggregate counts for a page of anglers, batched into four grouped queries so
   # the directory cards can show rich stats without an N+1 per row.
@@ -75,7 +86,7 @@ class ProfilesController < ApplicationController
   end
 
   def profile_params
-    params.require(:user).permit(:display_name, :bio, :avatar, :experience_level,
+    params.require(:user).permit(:display_name, :bio, :avatar, :default_avatar, :experience_level,
                                  :favorite_species, :home_water, fishing_styles: [])
   end
 end

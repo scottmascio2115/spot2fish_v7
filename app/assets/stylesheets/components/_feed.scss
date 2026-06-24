@@ -71,29 +71,6 @@
     margin-right: auto;
   }
 
-  .m3-composer__preview {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-
-    &[hidden] {
-      display: none;
-    }
-  }
-
-  .m3-composer__preview-img {
-    width: 64px;
-    height: 64px;
-    object-fit: cover;
-    border-radius: 8px;
-  }
-
-  .m3-composer__preview-name {
-    font-size: 0.8125rem;
-    color: var(--md-sys-color-on-surface-variant);
-    word-break: break-all;
-  }
 }
 
 // Round avatar shared by nav, cards, and profile header.

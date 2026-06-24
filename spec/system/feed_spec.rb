@@ -37,12 +37,13 @@ RSpec.describe 'Feed', type: :system, js: true do
         open_composer
 
         within '#post_composer' do
-          expect(page).to have_css('.m3-composer__preview', visible: :hidden)
+          expect(page).to have_css('.m3-photo-feedback', visible: :hidden)
 
           attach_file 'post_photo', Rails.root.join('spec/fixtures/files/sample.png'), make_visible: true
 
-          expect(page).to have_css('.m3-composer__preview-img', visible: :visible)
+          expect(page).to have_css('.m3-photo-feedback__thumb', visible: :visible)
           expect(page).to have_content('sample.png')
+          expect(page).to have_content('Photo ready — save to upload it')
         end
       end
 
@@ -97,12 +98,12 @@ RSpec.describe 'Feed', type: :system, js: true do
 
         fill_in_md 'post_body', with: 'Draft I will discard'
         attach_file 'post_photo', Rails.root.join('spec/fixtures/files/sample.png'), make_visible: true
-        within('#post_composer') { expect(page).to have_css('.m3-composer__preview-img', visible: :visible) }
+        within('#post_composer') { expect(page).to have_css('.m3-photo-feedback__thumb', visible: :visible) }
 
         within('#post_composer') { click_button 'Clear' }
 
         within '#post_composer' do
-          expect(page).to have_css('.m3-composer__preview', visible: :hidden)
+          expect(page).to have_css('.m3-photo-feedback', visible: :hidden)
         end
         expect(page.evaluate_script("document.getElementById('post_body').value")).to eq('')
       end

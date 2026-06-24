@@ -53,7 +53,8 @@
       </p>
 
       <div class="m3-trophy-card__actions">
-        <%= link_to trophy_path(trophy), class: 'm3-btn m3-btn--text' do %>
+        <%= render 'shared/like_button', likeable: trophy %>
+        <%= link_to trophy_path(trophy), class: 'm3-btn m3-btn--text', data: { turbo_frame: '_top' } do %>
           <%= m3_icon('emoji_events') %> View trophy
         <% end %>
         <%= render 'shared/report_button', reportable: trophy %>

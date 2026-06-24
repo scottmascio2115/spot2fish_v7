@@ -1,0 +1,41 @@
+// Preset avatar gallery on the profile-edit page. Pure-CSS selection: the radio
+// is visually hidden and its :checked state rings the sibling image.
+.m3-avatar-picker {
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  &__option {
+    display: block;
+    cursor: pointer;
+  }
+
+  &__img {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: var(--md-sys-shape-corner-full, 50%);
+    background-color: var(--md-sys-color-surface-container-high);
+    border: 2px solid var(--md-sys-color-outline-variant);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  &__option:hover &__img {
+    border-color: var(--md-sys-color-primary);
+  }
+
+  // Selected: thick primary ring + subtle lift.
+  input:checked + &__img {
+    border-color: var(--md-sys-color-primary);
+    border-width: 3px;
+    transform: scale(1.05);
+  }
+
+  // Keyboard focus visibility (radio is visually hidden).
+  input:focus-visible + &__img {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+}

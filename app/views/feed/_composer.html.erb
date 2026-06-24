@@ -14,7 +14,8 @@
     <%# Expanded state: the full post form, revealed by the trigger. %>
     <div data-composer-target="form" hidden>
       <%= form_with model: post, url: posts_path, builder: MaterialFormBuilder,
-                    html: { class: 'm3-form', data: { controller: 'file-preview' } } do |f| %>
+                    html: { class: 'm3-form', data: { controller: 'file-preview',
+                            action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } } do |f| %>
         <% if post.errors.any? %>
           <div class="error-message">
             <%= post.errors.full_messages.to_sentence.capitalize %>
@@ -29,10 +30,7 @@
           <%= f.md_text_field :link_url, label: 'Add a link (fishing video or blog)',
                               type: 'url', supporting_text: 'Optional — YouTube/Vimeo links embed automatically' %>
         </div>
-        <div class="m3-composer__preview" data-file-preview-target="preview" hidden>
-          <%= image_tag '', alt: '', class: 'm3-composer__preview-img', data: { file_preview_target: 'image' } %>
-          <span class="m3-composer__preview-name" data-file-preview-target="name"></span>
-        </div>
+        <%= render 'shared/photo_feedback' %>
         <div class="m3-composer__actions">
           <label class="m3-btn m3-btn--text m3-composer__photo">
             <%= m3_icon('image') %> Photo
@@ -45,7 +43,7 @@
           <button type="button" class="m3-btn m3-btn--text" data-action="composer#close">
             Cancel
           </button>
-          <%= f.md_submit 'Share', data: { turbo_submits_with: 'Sharing…' } %>
+          <%= f.md_submit 'Share', data: { file_preview_target: 'submit' } %>
         </div>
       <% end %>
     </div>
