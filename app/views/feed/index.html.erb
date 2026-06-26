@@ -1,5 +1,6 @@
 <div class="m3-feed">
   <%= render 'shared/feed_toggle' %>
+  <%= render 'shared/content_filter', segments: feed_filter_segments, label: 'Filter feed by type' %>
 
   <% if current_user.posting_suspended? %>
     <div class="m3-snackbar m3-snackbar--warning mb-3" role="status">

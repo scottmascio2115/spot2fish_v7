@@ -153,6 +153,72 @@ RSpec.describe 'Profiles', type: :request do
       get profile_path(guide)
       expect(response.body).to include('Spot2Fish Guide')
     end
+
+    describe 'content-type filter' do
+      before do
+        create(:post, user: other, body: 'PROFILE-POST')
+        create(:spot, :public, users: [other], name: 'Profile Reef')
+        create(:catch, :public, user: other, fish: create(:fish, name: 'Profile Snapper'))
+        # A trophy-worthy catch on a private spot adds a trophy card (grouped with
+        # catches) without leaking the spot name or adding a spot card.
+        create(:catch, :with_photo, user: other, fish: create(:fish, name: 'Profile Marlin'),
+                                    spot: create(:spot, users: [other], name: 'Hidden Profile Cove'),
+                                    length: 44, weight: nil)
+      end
+
+      it 'shows every content type by default' do
+        get profile_path(other)
+
+        expect(response.body).to include('PROFILE-POST')
+        expect(response.body).to include('Profile Reef')
+        expect(response.body).to include('Profile Snapper')
+        expect(response.body).to include('earned a trophy')
+      end
+
+      it 'narrows to posts only' do
+        get profile_path(other, type: 'posts')
+
+        expect(response.body).to include('PROFILE-POST')
+        expect(response.body).not_to include('Profile Reef')
+        expect(response.body).not_to include('Profile Snapper')
+        expect(response.body).not_to include('earned a trophy')
+      end
+
+      it 'narrows to spots only' do
+        get profile_path(other, type: 'spots')
+
+        expect(response.body).to include('Profile Reef')
+        expect(response.body).not_to include('PROFILE-POST')
+        expect(response.body).not_to include('Profile Snapper')
+        expect(response.body).not_to include('earned a trophy')
+      end
+
+      it 'narrows to catches, including trophies' do
+        get profile_path(other, type: 'catches')
+
+        expect(response.body).to include('Profile Snapper')
+        expect(response.body).to include('earned a trophy')
+        expect(response.body).not_to include('PROFILE-POST')
+        expect(response.body).not_to include('Profile Reef')
+      end
+
+      it 'falls back to the full timeline for an unknown type' do
+        get profile_path(other, type: 'bogus')
+
+        expect(response.body).to include('PROFILE-POST')
+        expect(response.body).to include('Profile Reef')
+        expect(response.body).to include('Profile Snapper')
+      end
+
+      it 'renders the four filter segments and marks the active one' do
+        get profile_path(other, type: 'spots')
+
+        %w[All Posts Spots Catches].each { |label| expect(response.body).to include(label) }
+        active = response.body.scan(%r{<a[^>]*m3-segmented__segment--active[^>]*>.*?</a>}m).join
+        expect(active).to include('Spots')
+        expect(active).not_to include('Catches')
+      end
+    end
   end
 
   describe 'GET /profiles/:id/followers' do

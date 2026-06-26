@@ -146,6 +146,37 @@ RSpec.describe 'Feed', type: :system, js: true do
       end
     end
 
+    describe 'filtering the feed by content type' do
+      before do
+        me.follow(angler)
+        create(:post, user: angler, body: 'Crew status update')
+        create(:spot, :public, users: [angler], name: 'Crew Honey Hole')
+      end
+
+      it 'flips between posts and spots from the segmented control' do
+        visit feed_path
+        expect(page).to have_content('Crew status update')
+        expect(page).to have_content('Crew Honey Hole')
+
+        within "[aria-label='Filter feed by type']" do
+          click_link 'Spots'
+        end
+
+        expect(page).to have_content('Crew Honey Hole')
+        expect(page).to have_no_content('Crew status update')
+        within "[aria-label='Filter feed by type']" do
+          expect(page).to have_css('.m3-segmented__segment--active', text: 'Spots')
+        end
+
+        within "[aria-label='Filter feed by type']" do
+          click_link 'Posts'
+        end
+
+        expect(page).to have_content('Crew status update')
+        expect(page).to have_no_content('Crew Honey Hole')
+      end
+    end
+
     describe 'author profile labels on cards' do
       it "shows a followed angler's guide badge, experience, and fishing styles on their post" do
         me.follow(angler)

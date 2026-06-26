@@ -16,13 +16,15 @@ RSpec.describe 'Feed discovery', type: :system, js: true do
     describe 'Feed/Discover toggle' do
       it 'flips between the feed and discover surfaces' do
         visit feed_path
-        within '.m3-segmented' do
+        # Scope to the Feed/Discover toggle specifically: the feed page also
+        # renders a content-type filter, which is a second .m3-segmented control.
+        within "[aria-label='Feed view']" do
           expect(page).to have_css('.m3-segmented__segment--active', text: 'Feed')
           click_link 'Discover'
         end
 
         expect(page).to have_current_path(discover_path, ignore_query: true)
-        within('.m3-segmented') do
+        within "[aria-label='Feed view']" do
           expect(page).to have_css('.m3-segmented__segment--active', text: 'Discover')
           click_link 'Feed'
         end

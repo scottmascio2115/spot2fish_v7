@@ -1,0 +1,12 @@
+<%# Reusable Material 3 segmented control for filtering a list by content type.
+    `segments` is an array of { label:, icon:, url:, active: } hashes. Mirrors the
+    markup of shared/_feed_toggle so both share the .m3-segmented skin. %>
+<div class="m3-segmented mt-3 mb-3" role="tablist" aria-label="<%= local_assigns.fetch(:label, 'Filter content') %>">
+  <% segments.each do |segment| %>
+    <%= link_to segment[:url],
+          class: "m3-segmented__segment #{'m3-segmented__segment--active' if segment[:active]}",
+          role: "tab", aria: { selected: segment[:active] } do %>
+      <span class="material-symbols-outlined"><%= segment[:icon] %></span><span><%= segment[:label] %></span>
+    <% end %>
+  <% end %>
+</div>

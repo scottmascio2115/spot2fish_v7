@@ -212,6 +212,83 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).to include('action="replace" target="feed_pagination"')
       expect(response.body).not_to include('data-infinite-scroll-url-value')
     end
+
+    describe 'content-type filter' do
+      let(:spot_name) { 'Filter Reef' }
+
+      before do
+        user.follow(followed)
+        create(:post, user: followed, body: 'FILTER-POST')
+        create(:spot, :public, users: [followed], name: spot_name)
+        create(:catch, :public, user: followed, fish: create(:fish, name: 'Crew Snapper'))
+        # A trophy-worthy catch on a private spot surfaces a trophy card (grouped
+        # with catches) without leaking the spot name or adding a spot card.
+        create(:catch, :with_photo, user: followed, fish: create(:fish, name: 'Filter Marlin'),
+                                    spot: create(:spot, users: [followed], name: 'Hidden Trophy Cove'),
+                                    length: 44, weight: nil)
+      end
+
+      it 'shows every content type by default' do
+        get feed_path
+
+        expect(response.body).to include('FILTER-POST')
+        expect(response.body).to include(spot_name)
+        expect(response.body).to include('Crew Snapper')
+        expect(response.body).to include('earned a trophy')
+      end
+
+      it 'narrows to posts only' do
+        get feed_path(type: 'posts')
+
+        expect(response.body).to include('FILTER-POST')
+        expect(response.body).not_to include(spot_name)
+        expect(response.body).not_to include('Crew Snapper')
+        expect(response.body).not_to include('earned a trophy')
+      end
+
+      it 'narrows to spots only' do
+        get feed_path(type: 'spots')
+
+        expect(response.body).to include(spot_name)
+        expect(response.body).not_to include('FILTER-POST')
+        expect(response.body).not_to include('Crew Snapper')
+        expect(response.body).not_to include('earned a trophy')
+      end
+
+      it 'narrows to catches, including trophies' do
+        get feed_path(type: 'catches')
+
+        expect(response.body).to include('Crew Snapper')
+        expect(response.body).to include('earned a trophy')
+        expect(response.body).not_to include('FILTER-POST')
+        expect(response.body).not_to include(spot_name)
+      end
+
+      it 'falls back to the full blend for an unknown type' do
+        get feed_path(type: 'bogus')
+
+        expect(response.body).to include('FILTER-POST')
+        expect(response.body).to include(spot_name)
+        expect(response.body).to include('Crew Snapper')
+      end
+
+      it 'renders the four filter segments and marks the active one' do
+        get feed_path(type: 'spots')
+
+        %w[All Posts Spots Catches].each { |label| expect(response.body).to include(label) }
+        active = response.body.scan(%r{<a[^>]*m3-segmented__segment--active[^>]*>.*?</a>}m).join
+        expect(active).to include('Spots')
+        expect(active).not_to include('Catches')
+      end
+
+      it 'threads the active type through infinite-scroll pagination links' do
+        Array.new(25) { |i| create(:post, user: followed, body: format('TYPEPOST-%02d', i)) }
+
+        get feed_path(page: 1, seed: 7, type: 'posts'), as: :turbo_stream
+
+        expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*type=posts/)
+      end
+    end
   end
 
   # Order of known markers by their first appearance in the rendered HTML.

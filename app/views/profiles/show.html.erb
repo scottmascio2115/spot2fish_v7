@@ -57,7 +57,8 @@
   </div>
 </div>
 
-<h2 class="md-typescale-title-medium mt-4">Posts &amp; public spots</h2>
+<h2 class="md-typescale-title-medium mt-4">Activity</h2>
+<%= render 'shared/content_filter', segments: profile_filter_segments(@user), label: 'Filter profile by type' %>
 <% if @items.any? %>
   <% @items.each do |item| %>
     <%= render 'feed/item', item: item %>

@@ -24,7 +24,9 @@ class ProfilesController < ApplicationController
 
   def show
     @user = User.find(params[:id])
-    @items = Kaminari.paginate_array(profile_items(@user)).page(params[:page]).per(20)
+    @timeline = ProfileTimeline.new(@user, type: params[:type])
+    @profile_type = @timeline.type
+    @items = Kaminari.paginate_array(@timeline.items).page(params[:page]).per(20)
   end
 
   def followers
@@ -93,13 +95,18 @@ class ProfilesController < ApplicationController
     }
   end
 
-  # A user's public timeline: their posts and public spots, newest first.
-  def profile_items(user)
-    posts = user.posts.not_under_review
-                .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo.to_a
-    spots = user.spots.public_spots.not_under_review
-                .includes(:likes, users: { avatar_attachment: :blob }).to_a
-    (posts + spots).sort_by(&:created_at).reverse
+  # Segments for the content-type segmented control (see shared/_content_filter).
+  # Active state comes from @profile_type (set by ProfileTimeline in #show).
+  helper_method def profile_filter_segments(user)
+    [
+      %w[all All dynamic_feed],
+      %w[posts Posts article],
+      %w[spots Spots location_on],
+      %w[catches Catches phishing]
+    ].map do |value, label, icon|
+      { label: label, icon: icon, active: @profile_type == value,
+        url: profile_path(user, type: (value unless value == 'all')) }
+    end
   end
 
   def profile_params

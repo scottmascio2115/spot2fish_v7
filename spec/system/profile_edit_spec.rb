@@ -47,7 +47,10 @@ RSpec.describe 'Profile editing', type: :system, js: true do
       choose 'user_default_avatar_default-03', allow_label_click: true
       click_md_button 'Save profile'
 
-      expect(page).to have_content('Reel Deal') # waits for the redirect to the profile page
+      # Wait for the post-redirect flash, not the display name: 'Reel Deal' is also
+      # in the signed-in nav, so it matches before the save lands and the avatar
+      # attach (committed before the redirect) hasn't happened yet.
+      expect(page).to have_content('Profile updated.')
       expect(me.reload.avatar.filename.to_s).to eq('default-03.png')
     end
 

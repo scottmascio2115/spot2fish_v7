@@ -8,18 +8,50 @@
 # through pagination (the :seed param) so paged requests within one load stay
 # consistent and items never duplicate or drop across pages.
 class FeedController < ApplicationController
+  # Content-type filters offered by the segmented control. "all" is the default
+  # blend; the others narrow the feed to a single kind ("catches" also covers
+  # trophies, which are milestones on a catch).
+  FEED_TYPES = %w[all posts spots catches].freeze
+
   def index
     @post = current_user.posts.build
     @feed_seed = feed_seed
+    @feed_type = feed_type
     @items = Kaminari.paginate_array(feed_items).page(params[:page]).per(20)
   end
 
   private
 
-  # URL for the next infinite-scroll page, carrying the shuffle seed so appended
-  # pages stay consistent. nil on the last page (sentinel renders nothing).
+  # URL for the next infinite-scroll page, carrying the shuffle seed and active
+  # type filter so appended pages stay consistent. nil on the last page (sentinel
+  # renders nothing).
   helper_method def feed_next_url
-    feed_path(page: @items.next_page, seed: feed_seed) if @items.next_page
+    feed_path(page: @items.next_page, seed: feed_seed, type: filter_param) if @items.next_page
+  end
+
+  # Segments for the content-type segmented control (see shared/_content_filter).
+  helper_method def feed_filter_segments
+    [
+      %w[all All dynamic_feed],
+      %w[posts Posts article],
+      %w[spots Spots location_on],
+      %w[catches Catches phishing]
+    ].map do |value, label, icon|
+      { label: label, icon: icon, active: feed_type == value,
+        url: feed_path(type: (value unless value == 'all')) }
+    end
+  end
+
+  # Active content-type filter from the :type param, defaulting to the full blend.
+  # Only an allow-listed value is honored (anything else falls back to "all").
+  def feed_type
+    @feed_type ||= FEED_TYPES.include?(params[:type]) ? params[:type] : 'all'
+  end
+
+  # The type to thread through pagination URLs; nil for the default so the URL
+  # stays clean (Rails drops nil query params).
+  def filter_param
+    feed_type unless feed_type == 'all'
   end
 
   # New random seed each time the feed is loaded from scratch (a browser refresh
@@ -30,12 +62,23 @@ class FeedController < ApplicationController
   end
 
   def feed_items
-    posts    = feed_posts.to_a
-    spots    = feed_spots.to_a
-    catches  = feed_catches.to_a
-    trophies = feed_trophies.to_a
+    posts    = collection_for('posts') { feed_posts }
+    spots    = collection_for('spots') { feed_spots }
+    catches  = collection_for('catches') { feed_catches }
+    trophies = collection_for('catches') { feed_trophies }
     FeedRanker.new(posts + spots + catches + trophies, seed: feed_seed,
                                                        like_counts: like_counts(posts, spots, catches)).ranked
+  end
+
+  # Materializes a feed source only when its type is in the current filter view,
+  # so a narrowed feed never runs the queries it won't render.
+  def collection_for(type)
+    show_type?(type) ? yield.to_a : []
+  end
+
+  # Whether the given content type belongs in the current filter view.
+  def show_type?(type)
+    feed_type == 'all' || feed_type == type
   end
 
   def like_counts(posts, spots, catches)

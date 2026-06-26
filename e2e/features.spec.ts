@@ -25,6 +25,44 @@ test.describe('authenticated feature smoke', () => {
     }
   });
 
+  // Content-type segmented filter on the home feed (All / Posts / Spots / Catches).
+  test('feed content-type filter renders and narrows the feed by type', async ({ page }) => {
+    await page.goto('/feed');
+    await expect(page).not.toHaveURL(/sign_in/);
+
+    const filter = page.locator("[aria-label='Filter feed by type']");
+    await expect(filter).toBeVisible();
+    for (const label of ['All', 'Posts', 'Spots', 'Catches']) {
+      await expect(filter.getByText(label, { exact: true })).toBeVisible();
+    }
+
+    // Selecting a segment is a server-side navigation carrying ?type=.
+    await filter.getByRole('link', { name: /spots/i }).click();
+    await expect(page).toHaveURL(/[?&]type=spots/);
+    await expect(filter.locator('.m3-segmented__segment--active')).toContainText('Spots');
+  });
+
+  // The same segmented filter on an angler's profile, including the Catches tab.
+  test('profile content-type filter exposes the Catches tab', async ({ page }) => {
+    await page.goto('/profiles');
+    await expect(page).not.toHaveURL(/sign_in/);
+
+    const anglerLink = page.locator('a[href^="/profiles/"]').first();
+    if ((await anglerLink.count()) === 0) {
+      test.skip(true, 'No anglers in this environment.');
+      return;
+    }
+
+    await anglerLink.click();
+    await expect(page).toHaveURL(/\/profiles\/\d+/);
+
+    const filter = page.locator("[aria-label='Filter profile by type']");
+    await expect(filter).toBeVisible();
+    for (const label of ['All', 'Posts', 'Spots', 'Catches']) {
+      await expect(filter.getByText(label, { exact: true })).toBeVisible();
+    }
+  });
+
   // Trophy likes + the "View trophy" navigation fix live on the trophy case.
   test('trophy cards can be liked and View trophy opens the trophy page', async ({ page }) => {
     await page.goto('/trophies');
