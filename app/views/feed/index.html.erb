@@ -1,6 +1,10 @@
 <div class="m3-feed">
   <%= render 'shared/feed_toggle' %>
-  <%= render 'shared/content_filter', segments: feed_filter_segments, label: 'Filter feed by type' %>
+  <%# The content filter sits on its own row below the Feed/Discover toggle; the
+      wrapper forces a line break since .m3-segmented is inline-flex. %>
+  <div class="m3-feed__filter">
+    <%= render 'shared/content_filter', segments: feed_filter_segments, label: 'Filter feed by type' %>
+  </div>
 
   <% if current_user.posting_suspended? %>
     <div class="m3-snackbar m3-snackbar--warning mb-3" role="status">
