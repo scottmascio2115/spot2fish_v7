@@ -1,0 +1,69 @@
+<% faqs = species_faqs(@fish) %>
+
+<% content_for :title, "How to Catch #{@fish.name} — Baits, Techniques & Spots" %>
+<% content_for :meta_description, "How to catch #{@fish.name}: best baits, proven techniques, typical size, and public fishing spots where #{@fish.name} is caught." %>
+<% content_for :canonical, fish_page_url(@fish.slug) %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([
+        ['Home', root_url],
+        ['Fish Species', fish_index_url],
+        [@fish.name, fish_page_url(@fish.slug)]
+      ])) %>
+  <%= json_ld(faq_page_schema(faqs)) if faqs.any? %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <%= link_to 'Fish Species', fish_index_path %> ›
+  <span><%= @fish.name %></span>
+</nav>
+
+<article class="m3-public-spot">
+  <header>
+    <h1>How to Catch <%= @fish.name %></h1>
+  </header>
+
+  <p class="m3-public-spot__description"><%= species_intro(@fish) %></p>
+
+  <dl class="m3-fish-facts">
+    <% if @fish.scientific_name.present? %>
+      <dt>Scientific name</dt><dd><em><%= @fish.scientific_name %></em></dd>
+    <% end %>
+    <% if @fish.water_type.present? %>
+      <dt>Water type</dt><dd><%= @fish.water_type.titleize %></dd>
+    <% end %>
+    <% if @fish.typical_size_range.present? %>
+      <dt>Typical size</dt><dd><%= @fish.typical_size_range %></dd>
+    <% end %>
+    <% if @fish.common_baits.present? %>
+      <dt>Best baits</dt><dd><%= @fish.common_baits %></dd>
+    <% end %>
+    <% if @fish.fishing_techniques.present? %>
+      <dt>Techniques</dt><dd><%= @fish.fishing_techniques %></dd>
+    <% end %>
+  </dl>
+
+  <% if @spots.present? %>
+    <section class="m3-public-nearby">
+      <h2>Where to catch <%= @fish.name %></h2>
+      <p>Public fishing spots where anglers have logged a <%= @fish.name %>:</p>
+      <ul class="m3-public-spot-list">
+        <%= render partial: 'public_spots/spot_link', collection: @spots, as: :spot %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if faqs.any? %>
+    <section class="m3-public-faq">
+      <h2>Frequently asked questions</h2>
+      <%= render 'marketing/faq_list', faqs: faqs %>
+    </section>
+  <% end %>
+
+  <div class="m3-public-cta">
+    <h2>Log your <%= @fish.name %> catches</h2>
+    <p>Create a free Spot2Fish account to log catches, save your spots from Google Maps, and ask Skipper — your A.I. fishing guide — how to land more fish.</p>
+    <%= link_to 'Get started free', root_path, class: 'm3-btn m3-btn--filled m3-btn--large' %>
+    <%= link_to 'Browse fishing spots', public_spots_path, class: 'm3-btn m3-btn--text' %>
+  </div>
+</article>

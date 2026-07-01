@@ -2,6 +2,7 @@
 
 class Spot < ApplicationRecord
   include Reportable
+  include Sluggable
 
   # Degrees of latitude/longitude to round to when showing a public spot to a
   # non-owner. ~0.01° ≈ 0.7 mi, enough to obscure a "honey hole" while keeping
@@ -42,6 +43,13 @@ class Spot < ApplicationRecord
   scope :ordered, -> { order(id: :desc) } # newest first (default)
   scope :oldest_first, -> { order(id: :asc) }
   scope :public_spots, -> { where(visibility: :public_spot) }
+  # The single, hard-scoped gate for anonymous/crawlable surfaces: public spots
+  # only, minus reported (under-review), smoke-test, and soft-deleted records.
+  # PublicSpotsController and the sitemap derive every query from this so private
+  # or shared "honey holes" can never leak.
+  scope :publicly_listed, lambda {
+    public_spots.not_under_review.not_smoke_owned.where(deleted_at: nil)
+  }
   # Hides spots owned by automated smoke-test accounts from public surfaces.
   scope :not_smoke_owned, lambda {
     where.not(id: joins(:user_spots).where(user_spots: { user_id: User.smoke_accounts }).select('spots.id'))

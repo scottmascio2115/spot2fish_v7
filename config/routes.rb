@@ -46,6 +46,22 @@ Rails.application.routes.draw do
   get '/terms-and-conditions', to: 'home#terms_and_conditions'
   get '/privacy-policy', to: 'home#privacy_policy'
 
+  # Public, crawlable SEO surface (no auth). Static hub routes precede the
+  # :slug catch-all so /fishing-spots/state/... never resolves to a spot.
+  get 'fishing-spots',                   to: 'public_spots#index', as: :public_spots
+  get 'fishing-spots/state/:state',      to: 'public_spots#state', as: :public_spots_state
+  get 'fishing-spots/city/:state/:city', to: 'public_spots#city',  as: :public_spots_city
+  get 'fishing-spots/:slug',             to: 'public_spots#show',  as: :public_spot
+
+  # Public species pages (no auth).
+  get 'fish',       to: 'fish#index', as: :fish_index
+  get 'fish/:slug', to: 'fish#show',  as: :fish_page
+
+  # Keyword landing, FAQ hub, and solunar tool (no auth).
+  get 'fishing-spot-finder', to: 'marketing#fishing_spot_finder'
+  get 'faq',                 to: 'marketing#faq'
+  get 'best-times-to-fish',  to: 'marketing#best_times_to_fish'
+
   namespace :admin do
     root to: 'dashboard#index'
 

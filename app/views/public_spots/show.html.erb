@@ -1,0 +1,75 @@
+<% dlat = @spot.display_lat(nil) %>
+<% dlong = @spot.display_long(nil) %>
+
+<% content_for :title, "#{@spot.name.titleize} Fishing#{" — #{@spot.location_label}" if @spot.location_label.present?}" %>
+<% content_for :meta_description, [@spot.text.presence, "Fishing spot#{" in #{@spot.location_label}" if @spot.location_label.present?} — see the location and map, then save your own spots with Spot2Fish."].compact.join(' ') %>
+<% content_for :canonical, public_spot_url(@spot.slug) %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(place_schema(@spot)) %>
+  <%= json_ld(breadcrumb_schema([
+        ['Home', root_url],
+        ['Fishing Spots', public_spots_url],
+        (@spot.state.present? ? ["#{@spot.state} Fishing Spots", public_spots_state_url(@spot.state.parameterize)] : nil),
+        [@spot.name.titleize, public_spot_url(@spot.slug)]
+      ].compact)) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <%= link_to 'Fishing Spots', public_spots_path %> ›
+  <% if @spot.state.present? %>
+    <%= link_to "#{@spot.state}", public_spots_state_path(@spot.state.parameterize) %> ›
+  <% end %>
+  <span><%= @spot.name.titleize %></span>
+</nav>
+
+<article class="m3-public-spot">
+  <header>
+    <h1><%= @spot.name.titleize %> Fishing</h1>
+    <% if @spot.location_label.present? %>
+      <p class="m3-public-spot__location"><%= m3_icon('location_on') %> <%= @spot.location_label %></p>
+    <% end %>
+  </header>
+
+  <% if dlat.present? && dlong.present? %>
+    <div class="m3-spot-map m3-public-spot__map"
+         data-controller="map"
+         data-map-lat-value="<%= dlat %>"
+         data-map-lng-value="<%= dlong %>"></div>
+    <p class="m3-public-spot__coords">
+      Approximate area: <%= dlat %>, <%= dlong %> ·
+      <%= link_to 'View on Google Maps', "https://www.google.com/maps/search/?api=1&query=#{dlat},#{dlong}", target: '_blank', rel: 'noopener' %>
+    </p>
+  <% end %>
+
+  <% if @spot.text.present? %>
+    <p class="m3-public-spot__description"><%= @spot.text %></p>
+  <% end %>
+
+  <% if @species.present? %>
+    <section class="m3-public-species">
+      <h2>Species caught here</h2>
+      <ul class="m3-public-state-links">
+        <% @species.each do |fish| %>
+          <li><%= link_to fish.name, fish_page_path(fish.slug) %></li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <div class="m3-public-cta">
+    <h2>Save your own fishing spots</h2>
+    <p>Create a free Spot2Fish account to save spots straight from Google Maps, log your catches, and ask Skipper — your A.I. fishing guide.</p>
+    <%= link_to 'Get started free', root_path, class: 'm3-btn m3-btn--filled m3-btn--large' %>
+    <%= link_to 'Ask Skipper a question', ai_fishing_guide_path, class: 'm3-btn m3-btn--text' %>
+  </div>
+
+  <% if @nearby.present? %>
+    <section class="m3-public-nearby">
+      <h2>Nearby fishing spots</h2>
+      <ul class="m3-public-spot-list">
+        <%= render partial: 'spot_link', collection: @nearby, as: :spot %>
+      </ul>
+    </section>
+  <% end %>
+</article>

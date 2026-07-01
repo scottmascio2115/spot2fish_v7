@@ -1,0 +1,45 @@
+<% content_for :title, 'Fishing Spot Finder — Public Fishing Spots Near You' %>
+<% content_for :meta_description, 'Browse a growing directory of public fishing spots across the US. Find where to fish near you — piers, lakes, beaches and more — then save your own spots with Spot2Fish.' %>
+<% content_for :canonical, public_spots_url %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Fishing Spots', public_spots_url]])) %>
+<% end %>
+
+<section class="m3-public-hero">
+  <h1>Fishing Spot Finder</h1>
+  <p class="m3-public-hero__subtitle">
+    Find public fishing spots near you — piers, lakes, beaches and shorelines across the US.
+    Pick a spot to see the location and map, then <%= link_to 'create a free account', root_path %>
+    to save your own secret spots straight from Google Maps.
+  </p>
+
+  <%= form_with url: public_spots_path, method: :get, class: 'm3-public-search' do %>
+    <input type="search" name="q" value="<%= @query %>" placeholder="Search fishing spots by name" aria-label="Search fishing spots by name">
+    <button type="submit" class="m3-btn m3-btn--filled">Search</button>
+  <% end %>
+</section>
+
+<% if @spots_by_state.empty? %>
+  <p class="m3-public-empty">No fishing spots matched<%= " “#{@query}”" if @query.present? %>. <%= link_to 'Browse all spots', public_spots_path %>.</p>
+<% else %>
+  <%# Cache the whole grouped directory; the key busts when any public spot changes. %>
+  <% cache ['public-spots-directory', @query, Spot.publicly_listed.maximum(:updated_at)] do %>
+    <% @spots_by_state.each do |state, spots| %>
+      <section class="m3-public-state-group">
+        <h2>
+          <% if state.present? %>
+            <%= link_to "#{state} Fishing Spots", public_spots_state_path(state.parameterize) %>
+          <% else %>
+            Other Fishing Spots
+          <% end %>
+          <span class="m3-public-count">(<%= spots.size %>)</span>
+        </h2>
+        <ul class="m3-public-spot-list">
+          <%= render partial: 'spot_link', collection: spots, as: :spot %>
+        </ul>
+      </section>
+    <% end %>
+  <% end %>
+<% end %>
+
+<%= render 'shared/signup_cta', heading: 'Save your own fishing spots' %>

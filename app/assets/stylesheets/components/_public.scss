@@ -1,0 +1,276 @@
+// Public, crawlable SEO pages (PublicSpotsController + MarketingController).
+// Uses the shared M3 design tokens so the marketing surface matches the app.
+
+.m3-public-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.m3-public-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.m3-public-hero {
+  text-align: center;
+  padding: 2.5rem 0 1.5rem;
+
+  h1 {
+    margin: 0 0 0.75rem;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  &__subtitle {
+    max-width: 42rem;
+    margin: 0 auto 1.5rem;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 1.05rem;
+    line-height: 1.6;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}
+
+.m3-public-search {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  max-width: 34rem;
+  margin: 0 auto;
+
+  input[type="search"] {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 999px;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+.m3-public-state-group {
+  margin-top: 2rem;
+
+  h2 {
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    padding-bottom: 0.35rem;
+  }
+}
+
+.m3-public-count {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.m3-public-spot-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.5rem;
+}
+
+.m3-public-spot-item {
+  &__link {
+    display: flex;
+    flex-direction: column;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 12px;
+    text-decoration: none;
+    color: var(--md-sys-color-on-surface);
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: var(--md-sys-color-surface-variant);
+    }
+  }
+
+  &__name { font-weight: 500; }
+
+  &__meta {
+    font-size: 0.85rem;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}
+
+.m3-public-spot {
+  &__location {
+    color: var(--md-sys-color-on-surface-variant);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  &__map {
+    height: 320px;
+    border-radius: 16px;
+    overflow: hidden;
+    margin: 1rem 0;
+  }
+
+  &__coords {
+    font-size: 0.85rem;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &__description {
+    font-size: 1.05rem;
+    line-height: 1.6;
+  }
+}
+
+.m3-public-cta {
+  margin: 2.5rem 0;
+  padding: 2rem;
+  text-align: center;
+  border-radius: 20px;
+  background: var(--md-sys-color-surface-variant);
+
+  h2 { margin-top: 0; }
+
+  .m3-btn { margin: 0.25rem; }
+}
+
+.m3-public-nearby { margin-top: 2.5rem; }
+
+.m3-public-features {
+  margin-top: 2.5rem;
+
+  &__grid {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+
+    li {
+      padding: 1.25rem;
+      border-radius: 16px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    h3 { margin: 0 0 0.5rem; }
+
+    p {
+      margin: 0;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+  }
+}
+
+.m3-public-states { margin-top: 2.5rem; }
+
+.m3-public-state-links {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  a {
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    text-decoration: none;
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+.m3-public-faq { margin-top: 2.5rem; }
+
+.m3-faq-item {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  padding: 0.75rem 0;
+
+  &__q {
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  &__a {
+    margin: 0.5rem 0 0;
+    color: var(--md-sys-color-on-surface-variant);
+    line-height: 1.6;
+  }
+}
+
+.m3-public-empty {
+  text-align: center;
+  padding: 2rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3-public-species { margin: 2rem 0; }
+
+.m3-fish-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin: 1.5rem 0;
+
+  dt {
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  dd { margin: 0; }
+}
+
+.m3-solunar-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+
+  th, td {
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  }
+
+  th { color: var(--md-sys-color-on-surface-variant); }
+}
+
+.m3-solunar-rating {
+  font-weight: 500;
+
+  &--excellent { color: var(--md-sys-color-primary); }
+  &--good { color: var(--md-sys-color-tertiary, var(--md-sys-color-primary)); }
+  &--fair { color: var(--md-sys-color-on-surface-variant); }
+}
+
+.m3-public-footer {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  margin-top: 3rem;
+  padding: 2rem 1.25rem;
+  text-align: center;
+
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center;
+    margin-bottom: 1rem;
+
+    a {
+      color: var(--md-sys-color-on-surface-variant);
+      text-decoration: none;
+    }
+  }
+
+  &__brand {
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 0.85rem;
+  }
+}

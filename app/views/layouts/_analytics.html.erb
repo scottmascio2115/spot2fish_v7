@@ -1,0 +1,17 @@
+<%# Web analytics, credentials-first with an ENV fallback (see SeoHelper). No-ops
+    without a value (so dev/test/CI stay clean) and only loads in production. Set
+    ONE of: GA_MEASUREMENT_ID (Google Analytics 4, e.g. G-XXXXXXX) or
+    PLAUSIBLE_DOMAIN (Plausible, your site domain). %>
+<% if Rails.env.production? %>
+  <% if ga_measurement_id.present? %>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=<%= ga_measurement_id %>"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', '<%= ga_measurement_id %>');
+    </script>
+  <% elsif plausible_domain.present? %>
+    <script defer data-domain="<%= plausible_domain %>" src="https://plausible.io/js/script.js"></script>
+  <% end %>
+<% end %>

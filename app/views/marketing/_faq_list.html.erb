@@ -1,0 +1,9 @@
+<%# Visible FAQ accordion. local: faqs (same source that feeds faq_page_schema). %>
+<div class="m3-faq-list">
+  <% faqs.each do |faq| %>
+    <details class="m3-faq-item">
+      <summary class="m3-faq-item__q"><%= faq[:question] %></summary>
+      <p class="m3-faq-item__a"><%= faq[:answer] %></p>
+    </details>
+  <% end %>
+</div>

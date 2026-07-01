@@ -3,4 +3,21 @@
 User-agent: *
 Allow: /
 
+# Auth-gated app surfaces redirect crawlers to a login wall — disallow them so
+# crawl budget goes to the public /fishing-spots pages instead. (/fishing-spots
+# is unaffected: it does not start with any path below.)
+Disallow: /feed
+Disallow: /discover
+Disallow: /admin
+Disallow: /me
+Disallow: /trips
+Disallow: /catches
+Disallow: /trophies
+Disallow: /posts
+Disallow: /profiles
+Disallow: /spots
+Disallow: /likes
+Disallow: /reports
+Disallow: /users
+
 Sitemap: https://spot2fish.com/sitemap.xml

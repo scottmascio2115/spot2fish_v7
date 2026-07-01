@@ -1,0 +1,46 @@
+<%# Shared <head> metadata for the marketing (home) and authenticated (application)
+    layouts. Titles/description/canonical/OG/Twitter/JSON-LD all come from SeoHelper so
+    every page emits consistent, per-page-overridable SEO tags. Asset <script>/<link>
+    tags stay in each layout (load order differs). %>
+<title><%= page_title %></title>
+<%= favicon_link_tag 'logo_black.png' %>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="<%= meta_description_text %>">
+<link rel="canonical" href="<%= canonical_url %>">
+<% if ENV['GOOGLE_SITE_VERIFICATION'].present? %>
+  <meta name="google-site-verification" content="<%= ENV['GOOGLE_SITE_VERIFICATION'] %>">
+<% end %>
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spot2Fish">
+<meta property="og:url" content="<%= canonical_url %>">
+<meta property="og:title" content="<%= og_title %>">
+<meta property="og:description" content="<%= meta_description_text %>">
+<meta property="og:image" content="<%= og_image_url %>">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="<%= og_title %>">
+<meta name="twitter:description" content="<%= meta_description_text %>">
+<meta name="twitter:image" content="<%= og_image_url %>">
+
+<%= csrf_meta_tags %>
+<%= csp_meta_tag %>
+<%= render "layouts/theme_script" %>
+
+<%# Load Google Fonts without blocking render (preload as style, swap to stylesheet
+    on load) to improve Core Web Vitals; <noscript> keeps them for no-JS crawlers. %>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<% roboto = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" %>
+<% symbols = "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" %>
+<link rel="preload" as="style" href="<%= roboto %>" onload="this.onload=null;this.rel='stylesheet'">
+<link rel="preload" as="style" href="<%= symbols %>" onload="this.onload=null;this.rel='stylesheet'">
+<noscript>
+  <link rel="stylesheet" href="<%= roboto %>">
+  <link rel="stylesheet" href="<%= symbols %>">
+</noscript>
+
+<%= json_ld(organization_schema) %>
+<%= json_ld(website_schema) %>
+<%= yield(:head_json_ld) if content_for?(:head_json_ld) %>
+<%= render "layouts/analytics" %>
