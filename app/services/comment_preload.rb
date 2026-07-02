@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+# Batches the comment queries for a page of feed cards. Each card's comment
+# section needs its visible-comment count and its top comments (most-liked
+# first, PER_PAGE of them) — queried per card, that's 2 queries × 20 cards.
+# This preloads both across the whole page in a handful of grouped queries:
+# one count query per commentable type, one window-function ranking query per
+# type, and one hydration query for the winning comments.
+#
+# Controllers set @comment_preload for card-listing pages; comments/_section
+# consults it via CommentsHelper#comment_preload and falls back to per-card
+# queries when absent (single-record pages, turbo-stream re-renders).
+class CommentPreload
+  def initialize(commentables, per_page: CommentsController::PER_PAGE)
+    @per_page = per_page
+    @ids_by_type = commentables.select { |item| item.respond_to?(:comments) }
+                               .group_by { |item| item.class.name }
+                               .transform_values { |items| items.map(&:id) }
+  end
+
+  # The card's first page of comments, shaped like the per-card query result:
+  # a paginatable list whose next_page drives the "Load more comments" link.
+  def comments_for(commentable)
+    Kaminari.paginate_array(top_comments.fetch(key(commentable), []),
+                            limit: @per_page, offset: 0,
+                            total_count: count_for(commentable))
+  end
+
+  def count_for(commentable)
+    counts.fetch(key(commentable), 0)
+  end
+
+  private
+
+  def key(commentable)
+    [commentable.class.name, commentable.id]
+  end
+
+  def counts
+    @counts ||= @ids_by_type.each_with_object({}) do |(type, ids), acc|
+      Comment.not_under_review
+             .where(commentable_type: type, commentable_id: ids)
+             .group(:commentable_id).count
+             .each { |id, count| acc[[type, id]] = count }
+    end
+  end
+
+  # { [type, id] => [comments] } with likes/author preloaded, ordered like
+  # Comment.most_liked (likes desc, newest first).
+  def top_comments
+    @top_comments ||= Comment.where(id: winner_ids)
+                             .includes(:likes, :commentable, user: { avatar_attachment: :blob })
+                             .group_by { |comment| [comment.commentable_type, comment.commentable_id] }
+                             .transform_values do |comments|
+      comments.sort_by { |comment| [-comment.likes.size, -comment.created_at.to_f] }
+    end
+  end
+
+  # Top per_page comment ids per commentable, ranked in the database with a
+  # window function so a card with a huge thread never loads it all.
+  def winner_ids
+    @ids_by_type.flat_map do |type, ids|
+      Comment.from(ranked_comments(type, ids), :comments)
+             .where(comments: { rn: ..@per_page }).pluck(:id)
+    end
+  end
+
+  def ranked_comments(type, ids)
+    Comment.not_under_review
+           .where(commentable_type: type, commentable_id: ids)
+           .left_joins(:likes)
+           .group(:id)
+           .select(:id, Arel.sql(<<~SQL.squish))
+             ROW_NUMBER() OVER (
+               PARTITION BY comments.commentable_id
+               ORDER BY COUNT(likes.id) DESC, comments.created_at DESC
+             ) AS rn
+           SQL
+  end
+end

@@ -138,7 +138,9 @@ RSpec.describe 'Fishing Crew', type: :system, js: true do
         visit spot_path(spot)
 
         expect(page).to have_content('Inside Line')
-        expect(page).to have_content('26.712345')
+        # The card trims display to 5 decimals; the point is the shared-with
+        # angler gets the precise pin, not the ~1 km fuzz ("26.71, -82.26").
+        expect(page).to have_content('26.71235, -82.26321')
       end
     end
 

@@ -175,6 +175,28 @@ RSpec.describe 'Feed', type: :system, js: true do
         expect(page).to have_content('Crew status update')
         expect(page).to have_no_content('Crew Honey Hole')
       end
+
+      it 'narrows to platform-wide videos from the Videos segment' do
+        stranger = create(:user)
+        create(:post, user: stranger, body: 'Stranger casting tutorial',
+                      link_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+
+        visit feed_path
+        # The blend surfaces the stranger's video as an embedded player.
+        expect(page).to have_content('Stranger casting tutorial')
+        expect(page).to have_css("iframe[src*='youtube-nocookie.com/embed']")
+
+        within "[aria-label='Filter feed by type']" do
+          click_link 'Videos'
+        end
+
+        expect(page).to have_content('Stranger casting tutorial')
+        expect(page).to have_no_content('Crew status update')
+        expect(page).to have_no_content('Crew Honey Hole')
+        within "[aria-label='Filter feed by type']" do
+          expect(page).to have_css('.m3-segmented__segment--active', text: 'Videos')
+        end
+      end
     end
 
     describe 'author profile labels on cards' do
@@ -219,11 +241,14 @@ RSpec.describe 'Feed', type: :system, js: true do
         markers = Array.new(25) { |i| format('CrewPost %02d', i) }
         markers.each { |m| create(:post, user: angler, body: m) }
 
-        visit feed_path(seed: 7)
+        # Pin the pool anchor (?at=) alongside the seed, as the pagination
+        # links do, so both visits compose from the same frozen pools.
+        anchor = Time.current.to_i
+        visit feed_path(seed: 7, at: anchor)
         expect(page).to have_css('#feed_items')
         page_one = markers.select { |m| page.text.include?(m) }
 
-        visit feed_path(page: 2, seed: 7)
+        visit feed_path(page: 2, seed: 7, at: anchor)
         expect(page).to have_css('#feed_items')
         page_two = markers.select { |m| page.text.include?(m) }
 

@@ -61,6 +61,10 @@ group :development, :test do
   gem 'pry-rails'
   gem 'rails-controller-testing'
   gem 'rspec-rails', '~> 7.0.0'
+  # N+1 query detection: logs in development, raises in request specs
+  # (spec/support/prosopite.rb). pg_query powers its SQL fingerprinting.
+  gem 'pg_query'
+  gem 'prosopite'
 end
 
 gem 'rexml', '>= 3.2.7'

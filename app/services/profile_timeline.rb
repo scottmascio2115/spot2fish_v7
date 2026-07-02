@@ -42,7 +42,7 @@ class ProfileTimeline
 
   def spots
     @user.spots.public_spots.not_under_review
-         .includes(:likes, users: { avatar_attachment: :blob }).to_a
+         .includes(:likes, :spot_shares, users: { avatar_attachment: :blob }).to_a
   end
 
   def catches
@@ -52,7 +52,6 @@ class ProfileTimeline
 
   def trophies
     Trophy.not_under_review.joins(:catch).where(catches: { user_id: @user.id })
-          .includes(:fish, comments: :user,
-                           catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }]).to_a
+          .includes(:fish, catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }]).to_a
   end
 end

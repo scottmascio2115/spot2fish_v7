@@ -6,7 +6,9 @@
 <% frame_id = local_assigns.fetch(:frame_id, "follow_button_#{user.id}") %>
 <% key = frame_id.sub(/\Afollow_button_/, "") %>
 <%= turbo_frame_tag frame_id do %>
-  <% if current_user.following?(user) %>
+  <%# following_author? memoizes the viewer's following ids per request, so a
+      page of angler cards checks follow state without one query per button. %>
+  <% if following_author?(user) %>
     <%= button_to unfollow_profile_path(user, frame_id: frame_id), method: :delete,
                   class: "m3-btn m3-btn--tonal", id: "unfollow_#{key}" do %>
       <%= m3_icon('person_remove') %> Following

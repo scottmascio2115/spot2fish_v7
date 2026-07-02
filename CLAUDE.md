@@ -48,7 +48,9 @@ rake default_avatars:fetch      # regen preset avatars in app/assets/images/avat
 - Use the existing Material `m3-btn m3-btn--{filled,outlined,tonal,text}` classes in views.
 - `ApplicationController` enforces `authenticate_user!` + `ensure_eula!` (terms agreement) globally; skip explicitly when needed.
 - AI cost controls are deliberate — preserve guest/user/global prompt limits when touching `AiController`.
-- Feed determinism: `FeedController` makes a random `feed_seed` per fresh load and threads it through pagination (`:seed` param), so a load's Kaminari pages stay consistent (no dupes/drops) while a refresh reshuffles. Never ignore `:seed` on paged requests. The per-login `RankingSeed` (from `current_sign_in_at`) backs `AnglerRanker` (discover/profiles suggestions), stable within a session.
+- Feed composition: the "All" feed is a per-page recipe — 10 videos (public video posts platform-wide, `Post.videos` via `link_provider`), 5 authored items (posts/catches/trophies from your crew), 5 spots — assembled by `FeedComposer` (seeded weighted sampling) from `FeedSources` candidate pools. Filtered views (`?type=`) rank with `FeedRanker`.
+- Feed determinism: `FeedController` makes a random `feed_seed` per fresh load and threads it through pagination (`:seed` param) together with the pool anchor (`:at`, epoch seconds — `:anchor` is Rails' URL-fragment option, don't rename it back), so a load's pages stay consistent (no dupes/drops) while a refresh reshuffles. Never ignore `:seed`/`:at` on paged requests; the composer's recency weights must use the anchor, never wall-clock time. The per-login `RankingSeed` (from `current_sign_in_at`) backs `AnglerRanker` (discover/profiles suggestions), stable within a session.
+- N+1 guard: prosopite scans every controller action in dev (logs) and test (raises; `spec/support/prosopite.rb` has the allowlist + `allow_n_plus_one: true` opt-out). Card lists batch comment counts/top-comments via `CommentPreload` (`@comment_preload`) and angler-card stats via `AnglerStats`.
 
 ## Dev login
 

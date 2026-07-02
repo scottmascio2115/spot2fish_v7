@@ -30,23 +30,29 @@ skipper_intro:
         placement: "bottom"
     5:
       title: "Save your spots"
-      text: "Pin the places you fish and keep your honey holes organized and private."
+      text: "Pin the places you fish and keep your honey holes organized and private — or flip a spot to public to share it (other anglers only ever see approximate coordinates)."
       attachTo:
         element: "[data-tour='spots']"
         placement: "bottom"
     6:
+      title: "Find public spots"
+      text: "Browse public spots from anglers everywhere in Discover, or the Public Spots tab under Spots. Share your location in Discover to see spots near you."
+      attachTo:
+        element: "[data-tour='discover']"
+        placement: "bottom"
+    7:
       title: "Log your catch"
       text: "Keep a private logbook of every fish you land — species, weight, bait, and conditions. Mark one public to share it with your crew."
       attachTo:
         element: "[data-tour='catches']"
         placement: "bottom"
-    7:
+    8:
       title: "Plan trips"
       text: "Group spots into trips and bring your crew along for the ride."
       attachTo:
         element: "[data-tour='trips']"
         placement: "bottom"
-    8:
+    9:
       title: "Your profile"
       text: "Find your spots, trips, and posts here whenever you need them. Tight lines!"
       attachTo:

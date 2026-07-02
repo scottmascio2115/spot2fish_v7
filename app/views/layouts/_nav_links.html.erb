@@ -16,7 +16,7 @@
 <%= link_to trips_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'trips'}", data: { action: "nav-drawer#close", tour: "trips" } do %>
   <span class="material-symbols-outlined">public</span><span>Trips</span>
 <% end %>
-<%= link_to discover_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'discover'}", data: { action: "nav-drawer#close" } do %>
+<%= link_to discover_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'discover'}", data: { action: "nav-drawer#close", tour: "discover" } do %>
   <span class="material-symbols-outlined">travel_explore</span><span>Discover</span>
 <% end %>
 <%= link_to profiles_path, class: "m3-app-bar__nav-link #{'active' if controller_name == 'profiles'}", data: { action: "nav-drawer#close" } do %>

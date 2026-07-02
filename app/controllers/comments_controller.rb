@@ -10,7 +10,7 @@ class CommentsController < ApplicationController
 
   def index
     @comments = @commentable.comments.not_under_review.most_liked
-                            .includes(:likes, user: { avatar_attachment: :blob })
+                            .includes(:likes, :commentable, user: { avatar_attachment: :blob })
                             .page(params[:page]).per(PER_PAGE)
     respond_to do |format|
       format.turbo_stream

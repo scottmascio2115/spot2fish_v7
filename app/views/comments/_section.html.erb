@@ -1,8 +1,17 @@
-<% comments = commentable.comments.not_under_review.most_liked
-                          .includes(:likes, user: { avatar_attachment: :blob })
-                          .page(1).per(CommentsController::PER_PAGE) %>
+<%# Card-listing pages batch these lookups via CommentPreload (one grouped
+    query per type instead of two per card); without a preload, fall back to
+    the per-card query. %>
+<% if comment_preload
+     comments = comment_preload.comments_for(commentable)
+     count = comment_preload.count_for(commentable)
+   else
+     comments = commentable.comments.not_under_review.most_liked
+                           .includes(:likes, :commentable, user: { avatar_attachment: :blob })
+                           .page(1).per(CommentsController::PER_PAGE)
+     count = nil
+   end %>
 <div class="m3-comments">
-  <%= render 'comments/count', commentable: commentable %>
+  <%= render 'comments/count', commentable: commentable, count: count %>
 
   <div id="<%= dom_id(commentable, :comments_list) %>" class="m3-comments__list">
     <%= render partial: 'comments/comment', collection: comments, as: :comment %>

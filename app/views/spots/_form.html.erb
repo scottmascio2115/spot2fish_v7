@@ -22,6 +22,11 @@
                ["Public — everyone", "public_spot"]],
               label: 'Who can see this spot?',
               data: { visibility_target: 'select', action: 'change->visibility#toggle' } %>
+        <p class="md-typescale-body-small text-muted mt-1 mb-2">
+          Public spots appear in other anglers' feeds, Discover, and the Public Spots
+          tab — with approximate coordinates (about a kilometer). Only you, and anglers
+          you share with, ever see the exact pin.
+        </p>
         <div data-visibility-target="shareList" class="m3-share-list mt-2" hidden>
           <% if current_user.following.any? %>
             <p class="md-typescale-label-large mb-1">Share with anglers you follow</p>

@@ -46,6 +46,66 @@ RSpec.describe 'Spots', type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('page=2')
       end
+
+      describe 'Public Spots tab (?tab=public)' do
+        let(:other) { create(:user) }
+
+        it "shows other anglers' public spots, never private/shared/own ones" do
+          create(:spot, :public, users: [other], name: 'Open Reef')
+          create(:spot, users: [other], name: 'Their Private Hole')
+          create(:spot, :shared, users: [other], name: 'Their Shared Cove')
+          create(:spot, :public, users: [user], name: 'My Own Public Spot')
+
+          get spots_path(tab: 'public')
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include('Open Reef')
+          expect(response.body).not_to include('Their Private Hole')
+          expect(response.body).not_to include('Their Shared Cove')
+          expect(response.body).not_to include('My Own Public Spot')
+        end
+
+        it 'rounds coordinates on public spots you do not own (privacy invariant)' do
+          create(:spot, :public, users: [other], name: 'Fuzzy Reef', lat: 26.71234, long: -82.29876)
+
+          get spots_path(tab: 'public')
+
+          expect(response.body).to include('26.71, -82.3')
+          expect(response.body).not_to include('26.71234')
+        end
+
+        it 'hides smoke-test and under-review public spots' do
+          smoke = create(:user, :smoke_test)
+          create(:spot, :public, users: [smoke], name: 'Smoke Reef')
+          reported = create(:spot, :public, users: [other], name: 'Reported Reef')
+          create(:report, reportable: reported, user: user)
+
+          get spots_path(tab: 'public')
+
+          expect(response.body).not_to include('Smoke Reef')
+          expect(response.body).not_to include('Reported Reef')
+        end
+
+        it 'keeps search on the public tab and hides the New Spot button' do
+          create(:spot, :public, users: [other], name: 'Public Bass Cove')
+          create(:spot, :public, users: [other], name: 'Public Trout Run')
+
+          get spots_path(tab: 'public', q: 'bass')
+
+          expect(response.body).to include('Public Bass Cove')
+          expect(response.body).not_to include('Public Trout Run')
+          expect(response.body).not_to include(%(href="#{new_spot_path}"))
+          expect(response.body).to match(/name="tab"[^>]*value="public"/)
+        end
+
+        it 'renders both tabs with the active one marked' do
+          get spots_path(tab: 'public')
+
+          expect(response.body).to include('My Spots')
+          active_segment = %r{m3-segmented__segment--active[^>]*>[^<]*<[^>]*>[^<]*</span><span>Public Spots}m
+          expect(response.body).to match(active_segment)
+        end
+      end
     end
 
     describe 'POST /spots' do

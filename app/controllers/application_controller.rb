@@ -6,6 +6,18 @@ class ApplicationController < ActionController::Base
   before_action :configure_permitted_parameters, if: :devise_controller?
   rescue_from ActiveRecord::RecordNotFound, with: :record_not_found
 
+  # N+1 query detection, scanned per controller action so test setup (factories,
+  # model callbacks) stays out of scope. Development logs to log/prosopite.log
+  # and the Rails log; specs raise — see spec/support/prosopite.rb.
+  if Rails.env.local?
+    around_action do |_controller, action|
+      Prosopite.scan
+      action.call
+    ensure
+      Prosopite.finish
+    end
+  end
+
   def after_database_authentication(resource)
     # This code will be executed after the user has been authenticated
     # and signed in.

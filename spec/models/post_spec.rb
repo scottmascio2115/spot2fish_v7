@@ -65,6 +65,18 @@ RSpec.describe Post, type: :model do
     end
   end
 
+  describe '.videos / .non_videos' do
+    it 'splits posts by video provider, keeping NULL-provider text posts in non_videos' do
+      text = create(:post, body: 'no link here')
+      youtube = create(:post, link_url: 'https://youtu.be/dQw4w9WgXcQ')
+      vimeo = create(:post, link_url: 'https://vimeo.com/123456')
+      blog = create(:post, link_url: 'https://example.com/blog/post')
+
+      expect(Post.videos).to contain_exactly(youtube, vimeo)
+      expect(Post.non_videos).to contain_exactly(text, blog)
+    end
+  end
+
   describe '.ordered' do
     it 'returns newest posts first' do
       older = create(:post, created_at: 2.days.ago)

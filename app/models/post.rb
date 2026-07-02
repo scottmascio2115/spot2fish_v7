@@ -7,6 +7,10 @@ class Post < ApplicationRecord
   include Reportable
   include PhotoModeratable
 
+  # Link providers whose posts render as inline video embeds. Posts with one of
+  # these count as "videos" in the feed's composed mix.
+  VIDEO_PROVIDERS = %w[youtube vimeo].freeze
+
   belongs_to :user
   has_one_attached :photo
   moderates_photo :photo
@@ -19,6 +23,10 @@ class Post < ApplicationRecord
   before_save :assign_link_provider, if: :link_url_changed?
 
   scope :ordered, -> { order(created_at: :desc) }
+  scope :videos, -> { where(link_provider: VIDEO_PROVIDERS) }
+  # NULL-safe complement of :videos — plain text posts have a NULL provider,
+  # which a bare `where.not` would silently drop.
+  scope :non_videos, -> { where(link_provider: nil).or(where.not(link_provider: VIDEO_PROVIDERS)) }
 
   def link?
     link_url.present?

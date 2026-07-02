@@ -16,7 +16,9 @@ class DiscoverController < ApplicationController
   def index
     @reference = reference_coords
     @suggested = suggested_anglers
+    @angler_stats = AnglerStats.for(@suggested)
     @items = Kaminari.paginate_array(discover_items).page(params[:page]).per(20)
+    @comment_preload = CommentPreload.new(@items)
   end
 
   # URL for the next infinite-scroll page, preserving the near-me coordinates so
@@ -42,7 +44,7 @@ class DiscoverController < ApplicationController
 
   def public_spots
     Spot.public_spots.not_smoke_owned.not_under_review
-        .includes(:likes, users: { avatar_attachment: :blob }).ordered
+        .includes(:likes, :spot_shares, users: { avatar_attachment: :blob }).ordered
   end
 
   def nearby_spots

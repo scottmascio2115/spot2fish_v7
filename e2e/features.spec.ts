@@ -25,14 +25,14 @@ test.describe('authenticated feature smoke', () => {
     }
   });
 
-  // Content-type segmented filter on the home feed (All / Posts / Spots / Catches).
+  // Content-type segmented filter on the home feed (All / Posts / Spots / Catches / Videos).
   test('feed content-type filter renders and narrows the feed by type', async ({ page }) => {
     await page.goto('/feed');
     await expect(page).not.toHaveURL(/sign_in/);
 
     const filter = page.locator("[aria-label='Filter feed by type']");
     await expect(filter).toBeVisible();
-    for (const label of ['All', 'Posts', 'Spots', 'Catches']) {
+    for (const label of ['All', 'Posts', 'Spots', 'Catches', 'Videos']) {
       await expect(filter.getByText(label, { exact: true })).toBeVisible();
     }
 

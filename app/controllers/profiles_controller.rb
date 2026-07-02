@@ -27,6 +27,7 @@ class ProfilesController < ApplicationController
     @timeline = ProfileTimeline.new(@user, type: params[:type])
     @profile_type = @timeline.type
     @items = Kaminari.paginate_array(@timeline.items).page(params[:page]).per(20)
+    @comment_preload = CommentPreload.new(@items)
   end
 
   def followers
@@ -85,14 +86,7 @@ class ProfilesController < ApplicationController
   # Aggregate counts for a page of anglers, batched into four grouped queries so
   # the directory cards can show rich stats without an N+1 per row.
   def directory_stats(users)
-    ids = users.map(&:id)
-    {
-      followers: Follow.where(followed_id: ids).group(:followed_id).count,
-      following: Follow.where(follower_id: ids).group(:follower_id).count,
-      public_spots: Spot.public_spots.joins(:user_spots)
-                        .where(user_spots: { user_id: ids }).group('user_spots.user_id').count,
-      public_catches: Catch.shared_publicly.where(user_id: ids).group(:user_id).count
-    }
+    AnglerStats.for(users)
   end
 
   # Segments for the content-type segmented control (see shared/_content_filter).

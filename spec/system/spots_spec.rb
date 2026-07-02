@@ -81,18 +81,43 @@ RSpec.describe 'Spots', type: :system, js: true do
     end
 
     describe 'viewing a spot' do
-      it 'names the spot in the breadcrumb and shows its details' do
+      it 'shows the spot as a Material card with its details and owner actions' do
         spot = create(:spot, users: [user], name: 'Sunset Point', text: 'Reds on the falling tide.')
 
         visit spot_path(spot)
 
-        within 'nav[aria-label="breadcrumb"]' do
-          expect(page).to have_link('Back to Spots', href: spots_path)
+        expect(page).to have_link('Back to Spots', href: spots_path)
+        within '.m3-spot-card' do
           expect(page).to have_content('Sunset Point')
-          expect(page).to have_no_content('Current Page')
+          expect(page).to have_content('Reds on the falling tide.')
+          expect(page).to have_link('View on Map')
         end
-        expect(page).to have_content('Reds on the falling tide.')
-        expect(page).to have_link('View on Map')
+        expect(page).to have_link('Edit', href: edit_spot_path(spot))
+      end
+    end
+
+    describe 'finding public spots' do
+      it 'flips between My Spots and Public Spots from the tabs' do
+        create(:spot, users: [user], name: 'My Secret Hole')
+        other = create(:user)
+        create(:spot, :public, users: [other], name: 'Open Water Reef')
+
+        visit spots_path
+
+        expect(page).to have_content('My Secret Hole')
+        expect(page).to have_no_content('Open Water Reef')
+        expect(page).to have_link('New Spot')
+
+        within "[aria-label='Spot list']" do
+          click_link 'Public Spots'
+        end
+
+        expect(page).to have_content('Open Water Reef')
+        expect(page).to have_no_content('My Secret Hole')
+        expect(page).to have_no_link('New Spot')
+        within "[aria-label='Spot list']" do
+          expect(page).to have_css('.m3-segmented__segment--active', text: 'Public Spots')
+        end
       end
     end
 

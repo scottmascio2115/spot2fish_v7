@@ -1,32 +1,40 @@
 # frozen_string_literal: true
 
-# Home feed: a ranked merge of posts (from you and anglers you follow), spots
-# shared directly with you, public spots from anglers you follow, and public
-# catches from you and anglers you follow. Items are scored by recency +
-# engagement with a random jitter (see FeedRanker) that reshuffles on every
-# fresh load, so each refresh surfaces a new mix. The shuffle seed is carried
-# through pagination (the :seed param) so paged requests within one load stay
-# consistent and items never duplicate or drop across pages.
+# Home feed. The default "All" view is a composed blend: each page of 20 aims
+# for 10 videos (public video posts platform-wide), 5 authored items (posts,
+# catches and trophies from you and anglers you follow) and 5 spots (shared
+# directly with you or public from anglers you follow). FeedComposer assembles
+# it with seeded weighted sampling so every fresh load rotates in a different
+# mix, while one load's pages stay consistent: the shuffle :seed and the
+# pool-freezing :at anchor are carried through pagination so paged requests
+# never duplicate or drop items. Filtered views (?type=) narrow to a single
+# kind and rank with FeedRanker instead. Queries live in FeedSources.
 class FeedController < ApplicationController
   # Content-type filters offered by the segmented control. "all" is the default
   # blend; the others narrow the feed to a single kind ("catches" also covers
-  # trophies, which are milestones on a catch).
-  FEED_TYPES = %w[all posts spots catches].freeze
+  # trophies, which are milestones on a catch; "videos" is platform-wide, not
+  # follow-scoped, matching the blend's video pool).
+  FEED_TYPES = %w[all posts spots catches videos].freeze
+
+  PER_PAGE = 20
 
   def index
     @post = current_user.posts.build
     @feed_seed = feed_seed
     @feed_type = feed_type
-    @items = Kaminari.paginate_array(feed_items).page(params[:page]).per(20)
+    @items = feed_type == 'all' ? composed_items : filtered_items
+    @comment_preload = CommentPreload.new(@items)
   end
 
   private
 
-  # URL for the next infinite-scroll page, carrying the shuffle seed and active
-  # type filter so appended pages stay consistent. nil on the last page (sentinel
-  # renders nothing).
+  # URL for the next infinite-scroll page, carrying the shuffle seed, the pool
+  # anchor (blend only) and active type filter so appended pages stay
+  # consistent. nil on the last page (sentinel renders nothing).
   helper_method def feed_next_url
-    feed_path(page: @items.next_page, seed: feed_seed, type: filter_param) if @items.next_page
+    return unless @items.next_page
+
+    feed_path(page: @items.next_page, seed: feed_seed, at: anchor_param, type: filter_param)
   end
 
   # Segments for the content-type segmented control (see shared/_content_filter).
@@ -35,7 +43,8 @@ class FeedController < ApplicationController
       %w[all All dynamic_feed],
       %w[posts Posts article],
       %w[spots Spots location_on],
-      %w[catches Catches phishing]
+      %w[catches Catches phishing],
+      %w[videos Videos play_circle]
     ].map do |value, label, icon|
       { label: label, icon: icon, active: feed_type == value,
         url: feed_path(type: (value unless value == 'all')) }
@@ -61,30 +70,75 @@ class FeedController < ApplicationController
     @feed_seed ||= params[:seed].presence&.to_i || SecureRandom.random_number(2**31)
   end
 
+  def sources
+    @sources ||= FeedSources.new(current_user, anchor_time: anchor_time)
+  end
+
+  # --- Composed "All" blend -------------------------------------------------
+
+  # The composed sequence is a pure function of (seed, anchor, candidate
+  # pools), so any page is just a slice of it — no server-side state needed to
+  # know what earlier pages served. Only the current page's 20 refs are
+  # hydrated into records.
+  def composed_items
+    refs = FeedComposer.new(sources.candidate_pools, seed: feed_seed, anchor: feed_anchor).refs
+    offset = (current_page - 1) * PER_PAGE
+    records = sources.hydrate(refs[offset, PER_PAGE] || [])
+    Kaminari.paginate_array(records, limit: PER_PAGE, offset: offset, total_count: refs.size)
+  end
+
+  def current_page
+    [params[:page].to_i, 1].max
+  end
+
+  # Epoch seconds freezing pool membership across all pages of one load, and
+  # doubling as "now" for the composer's recency weights. Without it, content
+  # created mid-scroll would shift the candidate windows (dupes/drops), and
+  # wall-clock recency on later pages would drift the deterministic ordering.
+  # Threaded through pagination as :at (:anchor is Rails' reserved option for
+  # URL fragments, so it can't be a query param via feed_path).
+  def feed_anchor
+    @feed_anchor ||= params[:at].presence&.to_i || Time.current.to_i
+  end
+
+  def anchor_param
+    feed_anchor if feed_type == 'all'
+  end
+
+  # Anchor has whole-second precision, so the window's exclusive upper bound is
+  # the start of the *next* second — content created within the anchor second
+  # (sub-second timestamps) still belongs to the load.
+  def anchor_time
+    Time.zone.at(feed_anchor + 1)
+  end
+
+  # --- Filtered single-type views --------------------------------------------
+
+  def filtered_items
+    Kaminari.paginate_array(feed_items).page(params[:page]).per(PER_PAGE)
+  end
+
   def feed_items
-    posts    = collection_for('posts') { feed_posts }
-    spots    = collection_for('spots') { feed_spots }
-    catches  = collection_for('catches') { feed_catches }
-    trophies = collection_for('catches') { feed_trophies }
-    FeedRanker.new(posts + spots + catches + trophies, seed: feed_seed,
-                                                       like_counts: like_counts(posts, spots, catches)).ranked
+    items = filtered_collection
+    FeedRanker.new(items, seed: feed_seed, like_counts: like_counts(items)).ranked
   end
 
-  # Materializes a feed source only when its type is in the current filter view,
-  # so a narrowed feed never runs the queries it won't render.
-  def collection_for(type)
-    show_type?(type) ? yield.to_a : []
+  def filtered_collection
+    case feed_type
+    when 'posts', 'videos', 'spots' then sources.public_send(feed_type).to_a
+    when 'catches' then sources.catches.to_a + sources.trophies.to_a
+    else []
+    end
   end
 
-  # Whether the given content type belongs in the current filter view.
-  def show_type?(type)
-    feed_type == 'all' || feed_type == type
-  end
-
-  def like_counts(posts, spots, catches)
-    grouped_likes('Post', posts.map(&:id))
-      .merge(grouped_likes('Spot', spots.map(&:id)))
-      .merge(grouped_likes('Catch', catches.map(&:id)))
+  # Batched like counts for FeedRanker's engagement signal (trophies aren't
+  # likeable, so they simply never match a key).
+  def like_counts(items)
+    items.group_by { |item| item.class.name }
+         .slice('Post', 'Spot', 'Catch')
+         .each_with_object({}) do |(type, records), counts|
+      counts.merge!(grouped_likes(type, records.map(&:id)))
+    end
   end
 
   def grouped_likes(type, ids)
@@ -93,42 +147,5 @@ class FeedController < ApplicationController
     Like.where(likeable_type: type, likeable_id: ids)
         .group(:likeable_id).count
         .transform_keys { |id| [type, id] }
-  end
-
-  def feed_posts
-    author_ids = current_user.following.ids << current_user.id
-    Post.where(user_id: author_ids).not_under_review
-        .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo
-  end
-
-  def feed_spots
-    Spot.where(id: feed_spot_ids).not_under_review
-        .includes(:likes, users: { avatar_attachment: :blob })
-  end
-
-  def feed_catches
-    author_ids = current_user.following.ids << current_user.id
-    Catch.where(user_id: author_ids).shared_publicly.not_under_review
-         .includes(:likes, :fish, :spot, user: { avatar_attachment: :blob }).with_attached_photo
-  end
-
-  # Trophies won by you or anglers you follow. Eager-load species, the winning
-  # catch + its photo, the angler and the comment thread so the trophy card (and
-  # its private-spot redaction) renders without N+1s.
-  def feed_trophies
-    author_ids = current_user.following.ids << current_user.id
-    Trophy.not_under_review
-          .joins(:catch).where(catches: { user_id: author_ids })
-          .includes(:fish, comments: :user,
-                           catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }])
-  end
-
-  def feed_spot_ids
-    shared_ids = current_user.shared_spots.ids
-    followed_public_ids = Spot.public_spots
-                              .joins(:user_spots)
-                              .where(user_spots: { user_id: current_user.following.ids })
-                              .ids
-    (shared_ids + followed_public_ids).uniq
   end
 end

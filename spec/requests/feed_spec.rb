@@ -160,16 +160,17 @@ RSpec.describe 'Feed', type: :request do
       markers = Array.new(18) { |i| format('CREWPOST-%02d', i) }
       markers.each { |m| create(:post, user: followed, body: m) }
 
-      # The same seed -> identical ordering, so paging through one load (which
-      # carries ?seed=) never duplicates or drops items.
-      get feed_path, params: { seed: 12_345 }
+      # The same seed + anchor -> identical ordering, so paging through one load
+      # (which carries ?seed= and ?anchor=) never duplicates or drops items.
+      anchor = Time.current.to_i
+      get feed_path, params: { seed: 12_345, at: anchor }
       first_order = feed_order(response.body, markers)
 
-      get feed_path, params: { seed: 12_345 }
+      get feed_path, params: { seed: 12_345, at: anchor }
       expect(feed_order(response.body, markers)).to eq(first_order)
 
       # A different seed reshuffles the blended order.
-      get feed_path, params: { seed: 99_999 }
+      get feed_path, params: { seed: 99_999, at: anchor }
       expect(feed_order(response.body, markers)).not_to eq(first_order)
     end
 
@@ -211,6 +212,76 @@ RSpec.describe 'Feed', type: :request do
       # Sentinel is replaced with an empty container (no auto-loader/url-value).
       expect(response.body).to include('action="replace" target="feed_pagination"')
       expect(response.body).not_to include('data-infinite-scroll-url-value')
+    end
+
+    describe 'composed blend (10 videos / 5 authored / 5 spots per page)' do
+      def create_video(author, marker, idx)
+        create(:post, user: author, body: marker, link_url: "https://youtu.be/vid#{idx}")
+      end
+
+      it 'composes a page as 10 videos, 5 authored items and 5 spots when pools are ample' do
+        user.follow(followed)
+        15.times { |i| create_video(stranger, "VIDMIX-#{i}x", i) }
+        15.times { |i| create(:post, user: followed, body: "AUTHMIX-#{i}x") }
+        15.times { |i| create(:spot, :public, users: [followed], name: "Spotmix Reef #{i}") }
+
+        get feed_path
+
+        expect(response.body.scan(/VIDMIX-\d+x/).uniq.size).to eq(10)
+        expect(response.body.scan(/AUTHMIX-\d+x/).uniq.size).to eq(5)
+        expect(response.body.scan(/Spotmix Reef \d+/).uniq.size).to eq(5)
+      end
+
+      it 'includes video posts from anglers you do not follow, but not their other content' do
+        create_video(stranger, 'STRANGER-VIDEO', 1)
+        create(:post, user: stranger, body: 'STRANGER-TEXT-POST')
+
+        get feed_path
+
+        expect(response.body).to include('STRANGER-VIDEO')
+        expect(response.body).not_to include('STRANGER-TEXT-POST')
+      end
+
+      it 'backfills a short video pool from authored items and spots' do
+        user.follow(followed)
+        create_video(stranger, 'VIDMIX-ONLY', 1)
+        12.times { |i| create(:post, user: followed, body: "AUTHMIX-#{i}x") }
+        12.times { |i| create(:spot, :public, users: [followed], name: "Spotmix Reef #{i}") }
+
+        get feed_path
+
+        expect(response.body).to include('VIDMIX-ONLY')
+        expect(response.body.scan(/AUTHMIX-\d+x/).uniq.size +
+               response.body.scan(/Spotmix Reef \d+/).uniq.size).to eq(19)
+      end
+
+      it 'never duplicates or drops an item across the pages of one load' do
+        user.follow(followed)
+        markers = []
+        20.times { |i| create_video(stranger, markers.push("VIDMIX-#{i}x").last, i) }
+        10.times { |i| create(:post, user: followed, body: markers.push("AUTHMIX-#{i}x").last) }
+        10.times { |i| create(:spot, :public, users: [followed], name: markers.push("Spotmix Reef #{i}").last) }
+
+        anchor = Time.current.to_i
+        get feed_path, params: { seed: 7, at: anchor }
+        page1 = markers.select { |m| response.body.include?(m) }
+
+        get feed_path, params: { seed: 7, at: anchor, page: 2 }
+        page2 = markers.select { |m| response.body.include?(m) }
+
+        expect(page1.size).to eq(20)
+        expect(page1 & page2).to be_empty
+        expect((page1 + page2).sort).to eq(markers.sort)
+      end
+
+      it 'carries the pool anchor forward in pagination links' do
+        user.follow(followed)
+        25.times { |i| create(:post, user: followed, body: "ANCHORPOST-#{i}x") }
+
+        get feed_path(page: 1, seed: 7), as: :turbo_stream
+
+        expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*at=\d+/)
+      end
     end
 
     describe 'content-type filter' do
@@ -264,6 +335,26 @@ RSpec.describe 'Feed', type: :request do
         expect(response.body).not_to include(spot_name)
       end
 
+      it 'narrows to videos, platform-wide' do
+        create(:post, user: stranger, body: 'STRANGER-VIDEO', link_url: 'https://youtu.be/filtervid')
+
+        get feed_path(type: 'videos')
+
+        expect(response.body).to include('STRANGER-VIDEO')
+        expect(response.body).not_to include('FILTER-POST')
+        expect(response.body).not_to include(spot_name)
+        expect(response.body).not_to include('Crew Snapper')
+      end
+
+      it 'keeps the posts filter follow-scoped (no stranger videos)' do
+        create(:post, user: stranger, body: 'STRANGER-VIDEO', link_url: 'https://youtu.be/filtervid')
+
+        get feed_path(type: 'posts')
+
+        expect(response.body).to include('FILTER-POST')
+        expect(response.body).not_to include('STRANGER-VIDEO')
+      end
+
       it 'falls back to the full blend for an unknown type' do
         get feed_path(type: 'bogus')
 
@@ -272,10 +363,10 @@ RSpec.describe 'Feed', type: :request do
         expect(response.body).to include('Crew Snapper')
       end
 
-      it 'renders the four filter segments and marks the active one' do
+      it 'renders the five filter segments and marks the active one' do
         get feed_path(type: 'spots')
 
-        %w[All Posts Spots Catches].each { |label| expect(response.body).to include(label) }
+        %w[All Posts Spots Catches Videos].each { |label| expect(response.body).to include(label) }
         active = response.body.scan(%r{<a[^>]*m3-segmented__segment--active[^>]*>.*?</a>}m).join
         expect(active).to include('Spots')
         expect(active).not_to include('Catches')

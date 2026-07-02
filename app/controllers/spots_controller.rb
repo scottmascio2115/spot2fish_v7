@@ -6,12 +6,16 @@ class SpotsController < ApplicationController
   before_action :block_suspended_poster, only: %i[create]
   before_action :load_attachable_catches, only: %i[new create edit update]
 
+  # Two tabs: "My Spots" (your own, the default) and "Public Spots" (other
+  # anglers' public honey holes — approximate coordinates only, same as the
+  # feed and Discover).
   def index
-    @spots = current_user.spots
-                         .search_by_name(params[:q])
-                         .sorted(params[:sort])
-                         .includes(:likes, users: { avatar_attachment: :blob })
-                         .page(params[:page]).per(100)
+    @tab = params[:tab] == 'public' ? 'public' : 'mine'
+    @spots = spots_for_tab.search_by_name(params[:q])
+                          .sorted(params[:sort])
+                          .includes(:likes, :spot_shares, users: { avatar_attachment: :blob })
+                          .page(params[:page]).per(100)
+    @comment_preload = CommentPreload.new(@spots)
   end
 
   def show; end
@@ -57,6 +61,17 @@ class SpotsController < ApplicationController
   end
 
   private
+
+  def spots_for_tab
+    @tab == 'public' ? public_spots_scope : current_user.spots
+  end
+
+  # Other anglers' public spots, mirroring DiscoverController's public surface:
+  # never your own, never smoke-test seeds, never spots under review.
+  def public_spots_scope
+    Spot.public_spots.not_smoke_owned.not_under_review
+        .where.not(id: current_user.spots.select(:id))
+  end
 
   # Owner-only: editing/deleting a spot is always scoped to the current user.
   def set_spot

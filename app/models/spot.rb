@@ -84,12 +84,17 @@ class Spot < ApplicationRecord
     direction == 'oldest' ? oldest_first : ordered
   end
 
+  # Reads through the association when it's already loaded (feed/index pages
+  # preload :users or :user_spots) so per-card ownership checks don't query.
   def owned_by?(user)
-    user.present? && user_spots.exists?(user_id: user.id)
+    return false if user.blank?
+    return loaded_owner_ids.include?(user.id) if user_spots.loaded? || users.loaded?
+
+    user_spots.exists?(user_id: user.id)
   end
 
   def viewable_by?(user)
-    public_spot? || owned_by?(user) || (user.present? && spot_shares.exists?(user_id: user.id))
+    public_spot? || owned_by?(user) || shared_with?(user)
   end
 
   # Exact coords for the owner or a user the spot was shared with; rounded
@@ -112,7 +117,21 @@ class Spot < ApplicationRecord
   private
 
   def exact_location_for?(viewer)
-    owned_by?(viewer) || (viewer.present? && spot_shares.exists?(user_id: viewer.id))
+    owned_by?(viewer) || shared_with?(viewer)
+  end
+
+  def shared_with?(user)
+    return false if user.blank?
+
+    if spot_shares.loaded?
+      spot_shares.any? { |share| share.user_id == user.id }
+    else
+      spot_shares.exists?(user_id: user.id)
+    end
+  end
+
+  def loaded_owner_ids
+    user_spots.loaded? ? user_spots.map(&:user_id) : users.map(&:id)
   end
 
   # Geocode only when we have coordinates but no city yet, and the coordinates
