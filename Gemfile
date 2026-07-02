@@ -33,6 +33,9 @@ gem 'devise', '~> 4.9'
 
 gem 'httparty'
 
+# Render Skipper's markdown replies as HTML (sanitized in AiHelper)
+gem 'redcarpet'
+
 gem 'sentry-rails'
 gem 'sentry-ruby'
 

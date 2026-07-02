@@ -23,6 +23,51 @@
   border-bottom-left-radius: var(--md-sys-shape-corner-extra-small);
 }
 
+// Rendered markdown inside Skipper's bubble (AiHelper#skipper_markdown)
+.m3-chat-markdown {
+  > :first-child { margin-top: 0; }
+  > :last-child { margin-bottom: 0; }
+
+  p { margin: 0 0 0.5rem; }
+
+  ul,
+  ol {
+    margin: 0.25rem 0 0.5rem;
+    padding-left: 1.25rem;
+  }
+
+  li { margin-bottom: 0.25rem; }
+
+  // Model headings render at body-adjacent sizes — a bubble is not a document
+  h1, h2, h3, h4, h5, h6 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0.75rem 0 0.25rem;
+  }
+
+  code {
+    font-size: 0.875em;
+    padding: 0.1em 0.3em;
+    border-radius: var(--md-sys-shape-corner-extra-small);
+    background-color: var(--md-sys-color-surface-container-highest);
+  }
+
+  pre {
+    overflow-x: auto;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--md-sys-shape-corner-small);
+    background-color: var(--md-sys-color-surface-container-highest);
+
+    code { padding: 0; background: none; }
+  }
+
+  blockquote {
+    margin: 0.5rem 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--md-sys-color-outline-variant);
+  }
+}
+
 .chat-body {
   overflow-y: auto;
 }
