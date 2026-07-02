@@ -51,10 +51,18 @@
   .m3-segmented {
     display: flex;
     width: 100%;
+    // Five feed-filter segments can outgrow a phone viewport (font metrics
+    // vary by platform); scroll sideways instead of clipping the last one.
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
 
   .m3-segmented__segment {
-    flex: 1;
+    // Grow to fill the row when there's room, but never squeeze below the
+    // label's natural width — overflow scrolls instead.
+    flex: 1 0 auto;
+    padding: 0.5rem 0.875rem;
   }
 }
 
