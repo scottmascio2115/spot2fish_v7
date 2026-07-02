@@ -45,3 +45,7 @@
 
 # Local Redis persistence snapshot
 dump.rdb
+
+# Claude Code local state (skills are tracked)
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

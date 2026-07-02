@@ -14,9 +14,11 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ```bash
 bin/dev            # run app (web + js/css watchers, Procfile.dev)
-bin/rspec          # tests
+bin/verify         # full gate: rspec + rubocop + brakeman + vitest — green == done
+bin/rspec          # Ruby tests
+yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
 bin/rubocop        # lint
-bin/brakeman       # security scan
+bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
 bin/rails db:seed  # seed dev data (users below, all password "password")
 yarn build         # bundle JS; yarn build:css for SCSS
 
@@ -26,6 +28,8 @@ rake starter_feed:fetch_avatars # regen committed persona avatar PNGs (DiceBear;
 rake default_avatars:fetch      # regen preset avatars in app/assets/images/avatars (FORCE=1 to overwrite)
 # Editing/refreshing starter-feed content: docs/starter_feed.md
 ```
+
+Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails) — prefer them over ad-hoc workflows.
 
 ## Layout
 
