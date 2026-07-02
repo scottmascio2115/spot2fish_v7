@@ -10,6 +10,15 @@ class Rack::Attack
     req.post? && req.path.start_with?(AI_PATH_PREFIX)
   end
 
+  # Feed public-spots searches with a typed location forward-geocode via
+  # Nominatim (LocationGeocoder). The cache absorbs repeats; these throttles
+  # are the backstop keeping us a good Nominatim citizen ('/' also serves
+  # feed#index as the authenticated root).
+  def self.geocode_search_request?(req)
+    req.get? && ['/', '/feed'].include?(req.path) &&
+      req.params['type'] == 'public_spots' && req.params['q'].present?
+  end
+
   def self.registration_request?(req)
     req.post? && req.path == '/users'
   end
@@ -27,6 +36,16 @@ class Rack::Attack
   # distributed flood can't run up the Azure bill faster than we can react.
   throttle('ai/global', limit: 60, period: 1.minute) do |req|
     'ai-global' if ai_request?(req)
+  end
+
+  # Per-IP burst limit on location searches (each cache miss is a Nominatim hit).
+  throttle('geocode/ip', limit: 30, period: 5.minutes) do |req|
+    req.ip if geocode_search_request?(req)
+  end
+
+  # Global cap so many clients can't collectively hammer Nominatim.
+  throttle('geocode/global', limit: 60, period: 1.minute) do |req|
+    'geocode-global' if geocode_search_request?(req)
   end
 
   # Cap account creation per IP so a script can't mint accounts in bulk, even

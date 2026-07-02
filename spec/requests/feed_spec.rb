@@ -317,13 +317,28 @@ RSpec.describe 'Feed', type: :request do
         expect(response.body).not_to include('earned a trophy')
       end
 
-      it 'narrows to spots only' do
-        get feed_path(type: 'spots')
+      it 'narrows My Spots to own and shared-with-me spots only' do
+        create(:spot, users: [user], name: 'Ownspot Reef')
+        create(:spot_share, user: user, spot: create(:spot, users: [stranger], name: 'Sharedcove Ledge'))
 
-        expect(response.body).to include(spot_name)
+        get feed_path(type: 'my_spots')
+
+        expect(response.body).to include('Ownspot Reef')
+        expect(response.body).to include('Sharedcove Ledge')
+        expect(response.body).not_to include(spot_name) # followed's public spot: All blend only
         expect(response.body).not_to include('FILTER-POST')
         expect(response.body).not_to include('Crew Snapper')
         expect(response.body).not_to include('earned a trophy')
+      end
+
+      it 'maps the legacy spots type to My Spots' do
+        create(:spot, users: [user], name: 'Ownspot Reef')
+
+        get feed_path(type: 'spots')
+
+        expect(response.body).to include('Ownspot Reef')
+        expect(response.body).not_to include(spot_name)
+        expect(response.body).not_to include('FILTER-POST')
       end
 
       it 'narrows to catches, including trophies' do
@@ -363,12 +378,14 @@ RSpec.describe 'Feed', type: :request do
         expect(response.body).to include('Crew Snapper')
       end
 
-      it 'renders the five filter segments and marks the active one' do
-        get feed_path(type: 'spots')
+      it 'renders the six filter segments and marks the active one' do
+        get feed_path(type: 'my_spots')
 
-        %w[All Posts Spots Catches Videos].each { |label| expect(response.body).to include(label) }
+        ['All', 'Posts', 'My Spots', 'Public Spots', 'Catches', 'Videos'].each do |label|
+          expect(response.body).to include(label)
+        end
         active = response.body.scan(%r{<a[^>]*m3-segmented__segment--active[^>]*>.*?</a>}m).join
-        expect(active).to include('Spots')
+        expect(active).to include('My Spots')
         expect(active).not_to include('Catches')
       end
 
@@ -378,6 +395,78 @@ RSpec.describe 'Feed', type: :request do
         get feed_path(page: 1, seed: 7, type: 'posts'), as: :turbo_stream
 
         expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*type=posts/)
+      end
+    end
+
+    describe 'public spots search (type=public_spots)' do
+      let!(:tampa_spot) do
+        create(:spot, :public, users: [stranger], name: 'Tampareef Flats', lat: 27.96, long: -82.45)
+      end
+      let!(:orlando_spot) do
+        create(:spot, :public, users: [stranger], name: 'Orlandolake Point', lat: 28.54, long: -81.38)
+      end
+
+      it 'browses all public spots newest-first when no location is given' do
+        create(:spot, :public, users: [user], name: 'Ownpublic Shoal')
+        create(:spot, users: [stranger], name: 'Strangerhole Creek')
+
+        get feed_path(type: 'public_spots')
+
+        expect(response.body).to include('Orlandolake Point')
+        expect(response.body).to include('Tampareef Flats')
+        expect(response.body).to include('Browsing the newest public spots')
+        expect(response.body).not_to include('Ownpublic Shoal') # own spots live in My Spots
+        expect(response.body).not_to include('Strangerhole Creek') # public only
+        expect(feed_order(response.body, ['Orlandolake Point', 'Tampareef Flats']))
+          .to eq(['Orlandolake Point', 'Tampareef Flats']) # newest first
+      end
+
+      it 'shows spots within ~50 miles of explicit coordinates, with distance labels' do
+        get feed_path(type: 'public_spots', lat: 27.95, lng: -82.46)
+
+        expect(response.body).to include('Tampareef Flats')
+        expect(response.body).to include('mi away')
+        expect(response.body).not_to include('Orlandolake Point') # ~77 mi, out of radius
+      end
+
+      it 'falls back to browsing on malformed coordinates' do
+        get feed_path(type: 'public_spots', lat: 'junk', lng: 'junk')
+
+        expect(response.body).to include('Tampareef Flats')
+        expect(response.body).to include('Orlandolake Point')
+        expect(response.body).to include('Browsing the newest public spots')
+      end
+
+      it 'geocodes a typed location and shows nearby spots' do
+        Geocoder::Lookup::Test.add_stub('tampa', [{ 'coordinates' => [27.95, -82.46] }])
+
+        get feed_path(type: 'public_spots', q: 'tampa')
+
+        expect(response.body).to include('Tampareef Flats')
+        expect(response.body).to include('mi away')
+        expect(response.body).not_to include('Orlandolake Point')
+      end
+
+      it 'falls back to browsing with a notice when the location is not found' do
+        Geocoder::Lookup::Test.add_stub('nowhereville', [])
+
+        get feed_path(type: 'public_spots', q: 'nowhereville')
+
+        expect(response.body).to include("couldn't find that location")
+        expect(response.body).to include('Tampareef Flats')
+        expect(response.body).to include('Orlandolake Point')
+      end
+
+      it 'threads the search context through infinite-scroll pagination links' do
+        Array.new(25) do |i|
+          create(:spot, :public, users: [stranger], name: format('Nearspot %02d', i),
+                                 lat: 27.90 + (i * 0.001), long: -82.46)
+        end
+
+        get feed_path(type: 'public_spots', lat: 27.95, lng: -82.46, page: 1), as: :turbo_stream
+
+        expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*type=public_spots/)
+        expect(response.body).to match(/data-infinite-scroll-url-value="[^"]*lat=27.95/)
       end
     end
   end

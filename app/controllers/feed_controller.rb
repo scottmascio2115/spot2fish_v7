@@ -13,16 +13,29 @@ class FeedController < ApplicationController
   # Content-type filters offered by the segmented control. "all" is the default
   # blend; the others narrow the feed to a single kind ("catches" also covers
   # trophies, which are milestones on a catch; "videos" is platform-wide, not
-  # follow-scoped, matching the blend's video pool).
-  FEED_TYPES = %w[all posts spots catches videos].freeze
+  # follow-scoped, matching the blend's video pool; "public_spots" is a search
+  # surface over all public spots, optionally near a location).
+  FEED_TYPES = %w[all posts my_spots public_spots catches videos].freeze
+
+  # Old bookmarks/links: the single "spots" tab became my_spots + public_spots.
+  LEGACY_TYPES = { 'spots' => 'my_spots' }.freeze
 
   PER_PAGE = 20
+
+  # [type param, segment label, icon] for the content-type segmented control.
+  FILTER_SEGMENTS = [['all', 'All', 'dynamic_feed'], ['posts', 'Posts', 'article'],
+                     ['my_spots', 'My Spots', 'location_on'], ['public_spots', 'Public Spots', 'travel_explore'],
+                     ['catches', 'Catches', 'phishing'], ['videos', 'Videos', 'play_circle']].freeze
 
   def index
     @post = current_user.posts.build
     @feed_seed = feed_seed
     @feed_type = feed_type
-    @items = feed_type == 'all' ? composed_items : filtered_items
+    @items = case feed_type
+             when 'all' then composed_items
+             when 'public_spots' then public_spot_items
+             else filtered_items
+             end
     @comment_preload = CommentPreload.new(@items)
   end
 
@@ -34,18 +47,13 @@ class FeedController < ApplicationController
   helper_method def feed_next_url
     return unless @items.next_page
 
-    feed_path(page: @items.next_page, seed: feed_seed, at: anchor_param, type: filter_param)
+    feed_path(page: @items.next_page, seed: feed_seed, at: anchor_param, type: filter_param,
+              **public_spot_search_params)
   end
 
   # Segments for the content-type segmented control (see shared/_content_filter).
   helper_method def feed_filter_segments
-    [
-      %w[all All dynamic_feed],
-      %w[posts Posts article],
-      %w[spots Spots location_on],
-      %w[catches Catches phishing],
-      %w[videos Videos play_circle]
-    ].map do |value, label, icon|
+    FILTER_SEGMENTS.map do |value, label, icon|
       { label: label, icon: icon, active: feed_type == value,
         url: feed_path(type: (value unless value == 'all')) }
     end
@@ -54,7 +62,10 @@ class FeedController < ApplicationController
   # Active content-type filter from the :type param, defaulting to the full blend.
   # Only an allow-listed value is honored (anything else falls back to "all").
   def feed_type
-    @feed_type ||= FEED_TYPES.include?(params[:type]) ? params[:type] : 'all'
+    @feed_type ||= begin
+      requested = LEGACY_TYPES.fetch(params[:type], params[:type])
+      FEED_TYPES.include?(requested) ? requested : 'all'
+    end
   end
 
   # The type to thread through pagination URLs; nil for the default so the URL
@@ -125,10 +136,31 @@ class FeedController < ApplicationController
 
   def filtered_collection
     case feed_type
-    when 'posts', 'videos', 'spots' then sources.public_send(feed_type).to_a
+    when 'posts', 'videos', 'my_spots' then sources.public_send(feed_type).to_a
     when 'catches' then sources.catches.to_a + sources.trophies.to_a
     else []
     end
+  end
+
+  # --- Public-spots search view ----------------------------------------------
+
+  # DB-paginated (never paginate_array): with coordinates the earthdistance
+  # ORDER BY must win over FeedRanker, and the browse-all fallback shouldn't
+  # load every public spot into memory.
+  def public_spot_items
+    public_spot_search.results.page(params[:page]).per(PER_PAGE)
+  end
+
+  helper_method def public_spot_search
+    @public_spot_search ||= PublicSpotSearch.new(current_user, params)
+  end
+
+  # Threads the search context through infinite-scroll page URLs; nil values
+  # are dropped by the router so non-search URLs stay clean.
+  def public_spot_search_params
+    return {} unless feed_type == 'public_spots'
+
+    { q: params[:q].presence, lat: params[:lat].presence, lng: params[:lng].presence }.compact
   end
 
   # Batched like counts for FeedRanker's engagement signal (trophies aren't

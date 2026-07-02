@@ -153,19 +153,22 @@ RSpec.describe 'Feed', type: :system, js: true do
         create(:spot, :public, users: [angler], name: 'Crew Honey Hole')
       end
 
-      it 'flips between posts and spots from the segmented control' do
+      it 'flips between posts and my spots from the segmented control' do
+        create(:spot, users: [me], name: 'My Honey Hole')
+
         visit feed_path
         expect(page).to have_content('Crew status update')
         expect(page).to have_content('Crew Honey Hole')
 
         within "[aria-label='Filter feed by type']" do
-          click_link 'Spots'
+          click_link 'My Spots'
         end
 
-        expect(page).to have_content('Crew Honey Hole')
+        expect(page).to have_content('My Honey Hole')
         expect(page).to have_no_content('Crew status update')
+        expect(page).to have_no_content('Crew Honey Hole') # crew spots live in the All blend
         within "[aria-label='Filter feed by type']" do
-          expect(page).to have_css('.m3-segmented__segment--active', text: 'Spots')
+          expect(page).to have_css('.m3-segmented__segment--active', text: 'My Spots')
         end
 
         within "[aria-label='Filter feed by type']" do

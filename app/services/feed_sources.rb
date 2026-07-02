@@ -34,8 +34,12 @@ class FeedSources
     post_includes(video_scope.order(created_at: :desc).limit(@window))
   end
 
-  def spots
-    spot_includes(Spot.where(id: feed_spot_ids))
+  # The feed's "My Spots" tab: the viewer's own spots plus ones shared
+  # directly with them. (The "All" blend's spot pool stays shared + followed
+  # public — see feed_spot_ids.)
+  def my_spots
+    spot_includes(Spot.where(id: @viewer.spots.select(:id))
+                      .or(Spot.where(id: @viewer.shared_spots.select(:id))))
   end
 
   def catches

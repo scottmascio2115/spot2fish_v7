@@ -1,0 +1,34 @@
+<div class="m3-public-spot-search mb-3">
+  <%# Plain submit only — no debounced auto-submit here: each new query can be
+      a Nominatim geocoding call (see LocationGeocoder / rack_attack). %>
+  <%= form_with url: feed_path, method: :get, class: "d-flex flex-wrap gap-2 align-items-center" do %>
+    <%= hidden_field_tag :type, 'public_spots' %>
+    <%= text_field_tag :q, params[:q], class: "form-control m3-public-spot-search__input",
+          placeholder: "City, lake, or town", aria: { label: "Search location" } %>
+    <button type="submit" class="m3-btn m3-btn--filled">
+      <%= m3_icon('search') %> Search
+    </button>
+    <div data-controller="geolocation"
+         data-geolocation-url-value="<%= feed_path(type: 'public_spots') %>">
+      <button type="button" class="m3-btn m3-btn--outlined"
+              data-geolocation-target="button" data-action="geolocation#locate">
+        <%= m3_icon('my_location') %> Use my location
+      </button>
+    </div>
+  <% end %>
+
+  <% if public_spot_search.geocode_failed? %>
+    <p class="text-muted small mt-2 mb-0" role="status">
+      We couldn't find that location — showing the newest public spots instead.
+    </p>
+  <% elsif public_spot_search.coords %>
+    <p class="text-muted small mt-2 mb-0">
+      Public spots within ~50 miles<%= " of \"#{params[:q]}\"" if params[:q].present? %>, nearest first.
+      <%= link_to 'Show all', feed_path(type: 'public_spots') %>
+    </p>
+  <% else %>
+    <p class="text-muted small mt-2 mb-0">
+      Browsing the newest public spots. Search a location, or share yours to see spots within ~50 miles.
+    </p>
+  <% end %>
+</div>

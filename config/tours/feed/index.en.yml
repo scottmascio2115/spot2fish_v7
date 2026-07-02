@@ -36,7 +36,7 @@ skipper_intro:
         placement: "bottom"
     6:
       title: "Find public spots"
-      text: "Browse public spots from anglers everywhere in Discover, or the Public Spots tab under Spots. Share your location in Discover to see spots near you."
+      text: "Browse public spots from anglers everywhere in Discover or your feed's Public Spots tab. Search a place or share your location to see spots near you."
       attachTo:
         element: "[data-tour='discover']"
         placement: "bottom"
