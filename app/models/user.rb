@@ -7,9 +7,11 @@ class User < ApplicationRecord
 
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
-  has_many :trip_users
+  # delete_all, not destroy: trip_users is a keyless join table (id: false),
+  # so rows can't be destroyed one-by-one, and there are no callbacks to run.
+  has_many :trip_users, dependent: :delete_all
   has_many :trips, through: :trip_users
-  has_many :chats
+  has_many :chats, dependent: :destroy
   has_many :posts, dependent: :destroy
   has_many :likes, dependent: :destroy
   has_many :reports, dependent: :destroy
@@ -21,6 +23,13 @@ class User < ApplicationRecord
   # Spots other anglers have shared with me
   has_many :spot_shares, dependent: :destroy
   has_many :shared_spots, through: :spot_shares, source: :spot
+
+  # Spots are co-ownable (many-to-many via user_spots), so deleting an account
+  # normally just removes the membership — but a spot losing its only owner
+  # would linger ownerless on public surfaces (no author to render, nobody to
+  # notify on reports). prepend: true runs this before the user_spots
+  # dependent-destroy callback erases the ownership evidence it checks.
+  before_destroy :destroy_solely_owned_spots, prepend: true
 
   # Minimum age to create an account (COPPA: we exclude under-13s).
   MIN_AGE = 13
@@ -110,6 +119,10 @@ class User < ApplicationRecord
   end
 
   private
+
+  def destroy_solely_owned_spots
+    spots.where.not(id: UserSpot.where.not(user_id: id).select(:spot_id)).destroy_all
+  end
 
   # Derive a friendly handle from the email's leading letters (the run before
   # any "." / "_" / "+" / digit) so anglers who haven't set a display name don't

@@ -28,10 +28,13 @@ RSpec.configure do |config|
     ]
   end
 
+  # Disable outright rather than pause: in prosopite 2.2.0 pause just clears
+  # the same thread-local that the per-action Prosopite.scan sets back, so a
+  # pause taken before the request doesn't survive into the action.
   config.around(:each, allow_n_plus_one: true) do |example|
-    Prosopite.pause
+    Prosopite.enabled = false
     example.run
   ensure
-    Prosopite.resume
+    Prosopite.enabled = true
   end
 end

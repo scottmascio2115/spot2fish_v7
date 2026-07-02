@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_07_02_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_07_02_180623) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -112,18 +112,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_02_000001) do
     t.bigint "commentable_id", null: false
     t.index ["commentable_type", "commentable_id"], name: "index_comments_on_commentable"
     t.index ["user_id"], name: "index_comments_on_user_id"
-  end
-
-  create_table "device_tokens", force: :cascade do |t|
-    t.bigint "user_id", null: false
-    t.string "token", null: false
-    t.string "platform", default: "ios", null: false
-    t.datetime "last_seen_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["token"], name: "index_device_tokens_on_token", unique: true
-    t.index ["user_id", "token"], name: "index_device_tokens_on_user_id_and_token", unique: true
-    t.index ["user_id"], name: "index_device_tokens_on_user_id"
   end
 
   create_table "email_prospects", force: :cascade do |t|
@@ -370,7 +358,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_02_000001) do
   add_foreign_key "catches", "users"
   add_foreign_key "chats", "users"
   add_foreign_key "comments", "users"
-  add_foreign_key "device_tokens", "users"
   add_foreign_key "follows", "users", column: "followed_id"
   add_foreign_key "follows", "users", column: "follower_id"
   add_foreign_key "likes", "users"
