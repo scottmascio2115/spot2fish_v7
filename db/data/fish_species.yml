@@ -3,18 +3,30 @@
 ---
 - name: Largemouth Bass
   scientific_name: Micropterus salmoides
+  description: >-
+    The largemouth bass is North America's most popular freshwater game fish, prized for
+    its aggressive strikes and hard fight. It thrives in warm lakes, ponds, and slow rivers,
+    holding tight to weed beds, docks, and submerged cover where it ambushes prey.
   water_type: freshwater
   common_baits: Plastic worms, crankbaits, spinnerbaits, jigs
   typical_size_range: 1-10 lbs
   fishing_techniques: Flipping, pitching, topwater at dawn and dusk
 - name: Smallmouth Bass
   scientific_name: Micropterus dolomieu
+  description: >-
+    Known as "bronzebacks," smallmouth bass are pound-for-pound one of the hardest-fighting
+    freshwater fish. They favor cooler, clearer water than largemouth — rocky lakes and
+    current-swept rivers — and feed heavily on crayfish and baitfish around rocky structure.
   water_type: freshwater
   common_baits: Tube jigs, crayfish imitations, drop-shot rigs
   typical_size_range: 1-6 lbs
   fishing_techniques: Drop-shotting rocky structure, finesse plastics
 - name: Bluegill
   scientific_name: Lepomis macrochirus
+  description: >-
+    Bluegill are the quintessential panfish — abundant, willing biters that are perfect for
+    beginners and kids. They school around docks, weed edges, and spawning beds in warm ponds
+    and lakes, and put up a scrappy fight on light tackle.
   water_type: freshwater
   common_baits: Worms, crickets, small jigs
   typical_size_range: 0.25-1 lb
@@ -27,12 +39,20 @@
   fishing_techniques: Spider rigging, jigging around brush piles
 - name: Channel Catfish
   scientific_name: Ictalurus punctatus
+  description: >-
+    Channel catfish are one of the most widely stocked and sought-after freshwater fish in
+    the country. These hard-pulling bottom feeders use a keen sense of smell to find bait,
+    making them a favorite for still-fishing rivers, lakes, and ponds after dark.
   water_type: freshwater
   common_baits: Cut bait, nightcrawlers, stink bait
   typical_size_range: 2-20 lbs
   fishing_techniques: Bottom fishing, drifting cut bait
 - name: Walleye
   scientific_name: Sander vitreus
+  description: >-
+    Walleye are a cool-water favorite famous for their light-sensitive eyes and excellent
+    table fare. They feed most actively at dawn, dusk, and after dark, roaming deeper flats
+    and structure in big lakes and rivers across the northern US and Canada.
   water_type: freshwater
   common_baits: Jigs tipped with minnows, crankbaits, nightcrawler harnesses
   typical_size_range: 1-10 lbs
@@ -57,6 +77,10 @@
   fishing_techniques: Light tackle near bottom, ice fishing
 - name: Rainbow Trout
   scientific_name: Oncorhynchus mykiss
+  description: >-
+    Rainbow trout are a cold-water classic found in streams, rivers, and stocked lakes across
+    the country. Known for acrobatic jumps and beautiful coloring, they take flies, spinners,
+    and bait, making them a target for fly anglers and beginners alike.
   water_type: freshwater
   common_baits: Flies, spinners, PowerBait, salmon eggs
   typical_size_range: 0.5-8 lbs
@@ -93,6 +117,10 @@
   fishing_techniques: Trolling, casting estuaries and rivers
 - name: Striped Bass
   scientific_name: Morone saxatilis
+  description: >-
+    Striped bass are powerful, migratory predators found along the Atlantic coast and in many
+    inland reservoirs. "Stripers" chase schools of baitfish and can top 40 pounds, offering
+    hard-running fights whether you target them from surf, boat, or freshwater impoundment.
   water_type: both
   common_baits: Live eels, bunker, swimbaits, topwater plugs
   typical_size_range: 5-40 lbs
@@ -111,6 +139,10 @@
   fishing_techniques: Casting into schooling fish, spring spawning runs
 - name: Red Drum
   scientific_name: Sciaenops ocellatus
+  description: >-
+    Red drum, or "redfish," are a premier inshore saltwater target along the Gulf and Atlantic
+    coasts. Recognizable by the spot near their tail, they tail in shallow flats and marshes,
+    crushing crabs, shrimp, and cut bait with a bulldogging fight.
   water_type: saltwater
   common_baits: Cut mullet, shrimp, gold spoons, soft plastics
   typical_size_range: 2-40 lbs
@@ -129,6 +161,10 @@
   fishing_techniques: Casting docks, bridges, and mangrove edges at night
 - name: Tarpon
   scientific_name: Megalops atlanticus
+  description: >-
+    The "silver king" is one of saltwater fishing's ultimate prizes, famous for spectacular
+    leaps and blistering runs. Tarpon can exceed 100 pounds and migrate through coastal passes,
+    beaches, and backcountry, testing anglers with their bony mouths and raw power.
   water_type: saltwater
   common_baits: Live crabs, mullet, large flies
   typical_size_range: 40-150 lbs

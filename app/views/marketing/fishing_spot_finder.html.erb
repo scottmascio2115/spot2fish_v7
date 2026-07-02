@@ -1,0 +1,54 @@
+<% content_for :title, 'Fishing Spot Finder — Find Where to Fish Near You' %>
+<% content_for :meta_description, 'Spot2Fish is a free fishing spot finder. Discover where to fish near you, browse public fishing spots across the US, and save spots straight from Google Maps.' %>
+<% content_for :canonical, fishing_spot_finder_url %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(software_application_schema) %>
+  <%= json_ld(faq_page_schema(@faqs)) %>
+<% end %>
+
+<section class="m3-public-hero">
+  <h1>The Free Fishing Spot Finder</h1>
+  <p class="m3-public-hero__subtitle">
+    Wondering where to fish? Spot2Fish helps you find fishing spots near you, save the ones you
+    discover on Google Maps, log your catches, and ask Skipper — your A.I. fishing guide — anything.
+  </p>
+  <div class="m3-public-hero__actions">
+    <%= link_to 'Browse fishing spots', public_spots_path, class: 'm3-btn m3-btn--filled m3-btn--large' %>
+    <%= link_to 'Get started free', root_path, class: 'm3-btn m3-btn--tonal m3-btn--large' %>
+  </div>
+</section>
+
+<section class="m3-public-features">
+  <h2>Everything you need to find where to fish</h2>
+  <ul class="m3-public-features__grid">
+    <li>
+      <h3>Find fishing spots near you</h3>
+      <p>Browse a growing directory of public fishing spots — piers, lakes, beaches and shorelines — organized by state.</p>
+    </li>
+    <li>
+      <h3>Save spots from Google Maps</h3>
+      <p>Found a spot on Google Maps? Save it to Spot2Fish so you never lose it, and group spots into trips.</p>
+    </li>
+    <li>
+      <h3>Ask Skipper, your A.I. guide</h3>
+      <p>Get instant answers on where the fish are biting, what to throw, and how to rig it — three questions free.</p>
+    </li>
+  </ul>
+</section>
+
+<% if @top_states.present? %>
+  <section class="m3-public-states">
+    <h2>Fishing spots by state</h2>
+    <ul class="m3-public-state-links">
+      <% @top_states.each do |state| %>
+        <li><%= link_to "#{state} Fishing Spots", public_spots_state_path(state.parameterize) %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<section class="m3-public-faq">
+  <h2>Fishing spot finder FAQ</h2>
+  <%= render 'marketing/faq_list', faqs: @faqs %>
+  <p><%= link_to 'See all frequently asked questions', faq_path %></p>
+</section>

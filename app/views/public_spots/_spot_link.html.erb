@@ -1,0 +1,9 @@
+<%# Compact directory/hub row for a public spot. local: spot %>
+<li class="m3-public-spot-item">
+  <%= link_to public_spot_path(spot.slug), class: 'm3-public-spot-item__link' do %>
+    <span class="m3-public-spot-item__name"><%= spot.name.titleize %> Fishing</span>
+    <% if spot.location_label.present? %>
+      <span class="m3-public-spot-item__meta"><%= spot.location_label %></span>
+    <% end %>
+  <% end %>
+</li>

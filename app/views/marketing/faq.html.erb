@@ -1,0 +1,29 @@
+<% content_for :title, 'Fishing FAQ — Where to Fish, Saving Spots & Licenses' %>
+<% content_for :meta_description, 'Answers to common fishing questions: where to fish near you, how to save fishing spots from Google Maps, whether you need a license, and how Spot2Fish works.' %>
+<% content_for :canonical, faq_url %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(faq_page_schema(@faqs)) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <span>FAQ</span>
+</nav>
+
+<section class="m3-public-hero">
+  <h1>Fishing FAQ</h1>
+  <p class="m3-public-hero__subtitle">
+    Everything you need to know about finding where to fish, saving your spots, and getting the
+    most out of Spot2Fish.
+  </p>
+</section>
+
+<section class="m3-public-faq">
+  <%= render 'marketing/faq_list', faqs: @faqs %>
+</section>
+
+<section class="m3-public-cta">
+  <h2>Ready to find your next spot?</h2>
+  <%= link_to 'Browse fishing spots', public_spots_path, class: 'm3-btn m3-btn--filled m3-btn--large' %>
+  <%= link_to 'Get started free', root_path, class: 'm3-btn m3-btn--tonal m3-btn--large' %>
+</section>

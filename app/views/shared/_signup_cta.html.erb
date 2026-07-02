@@ -1,0 +1,9 @@
+<%# Reusable "create a free account" CTA for public/crawlable pages. Every public
+    page should render this (or its own contextual m3-public-cta) so anonymous
+    visitors always have a path to sign up. Optional locals: heading, body. %>
+<section class="m3-public-cta">
+  <h2><%= local_assigns.fetch(:heading, 'Save your fishing spots with Spot2Fish') %></h2>
+  <p><%= local_assigns.fetch(:body, 'Create a free account to save spots straight from Google Maps, log your catches, and ask Skipper — your A.I. fishing guide.') %></p>
+  <%= link_to 'Get started free', root_path, class: 'm3-btn m3-btn--filled m3-btn--large' %>
+  <%= link_to 'Ask Skipper free', ai_fishing_guide_path, class: 'm3-btn m3-btn--text' %>
+</section>

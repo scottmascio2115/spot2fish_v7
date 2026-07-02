@@ -1,0 +1,41 @@
+<% content_for :title, 'Fish Species — What You Can Catch & How' %>
+<% content_for :meta_description, 'Browse common North American game fish. Learn the best baits and techniques for each species, and find public fishing spots where they’re caught.' %>
+<% content_for :canonical, fish_index_url %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Fish Species', fish_index_url]])) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <span>Fish Species</span>
+</nav>
+
+<section class="m3-public-hero">
+  <h1>Fish Species</h1>
+  <p class="m3-public-hero__subtitle">
+    Learn how to catch common game fish — the best baits, techniques, and where they bite —
+    then <%= link_to 'browse fishing spots', public_spots_path %> to find them near you.
+  </p>
+</section>
+
+<% water_labels = { 'freshwater' => 'Freshwater Fish', 'saltwater' => 'Saltwater Fish', 'both' => 'Freshwater & Saltwater' } %>
+<% @fish_by_water.each do |water_type, fishes| %>
+  <section class="m3-public-state-group">
+    <h2><%= water_labels[water_type] || 'Other Species' %> <span class="m3-public-count">(<%= fishes.size %>)</span></h2>
+    <ul class="m3-public-spot-list">
+      <% fishes.each do |fish| %>
+        <li class="m3-public-spot-item">
+          <%= link_to fish_page_path(fish.slug), class: 'm3-public-spot-item__link' do %>
+            <span class="m3-public-spot-item__name">How to Catch <%= fish.name %></span>
+            <% if fish.typical_size_range.present? %>
+              <span class="m3-public-spot-item__meta"><%= fish.typical_size_range %></span>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<%= render 'shared/signup_cta', heading: 'Log your catches with Spot2Fish',
+                                body: 'Create a free account to log every catch, save your fishing spots from Google Maps, and ask Skipper — your A.I. fishing guide — how to land more fish.' %>

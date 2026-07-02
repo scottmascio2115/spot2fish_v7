@@ -15,4 +15,15 @@ class Fish < ApplicationRecord
   validates :name, presence: true, uniqueness: true
 
   scope :ordered, -> { order(:name) }
+
+  # Species pages live at /fish/:slug. Names are unique, so a parameterized name
+  # is a stable, unique slug with no extra column. The catalog is tiny (~52), so
+  # the reverse lookup is an in-Ruby scan rather than a query.
+  def slug
+    name.parameterize
+  end
+
+  def self.find_by_slug!(slug)
+    ordered.find { |fish| fish.slug == slug } || raise(ActiveRecord::RecordNotFound)
+  end
 end

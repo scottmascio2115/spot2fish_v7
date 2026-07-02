@@ -1,0 +1,30 @@
+<% content_for :title, "#{@state} Fishing Spots — Where to Fish in #{@state}" %>
+<% content_for :meta_description, "Discover public fishing spots in #{@state}. Browse piers, lakes and shorelines and find where to fish near you, then save your own spots with Spot2Fish." %>
+<% content_for :canonical, public_spots_state_url(@state.parameterize) %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([
+        ['Home', root_url],
+        ['Fishing Spots', public_spots_url],
+        ["#{@state} Fishing Spots", public_spots_state_url(@state.parameterize)]
+      ])) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <%= link_to 'Fishing Spots', public_spots_path %> ›
+  <span><%= @state %></span>
+</nav>
+
+<section class="m3-public-hero">
+  <h1><%= @state %> Fishing Spots</h1>
+  <p class="m3-public-hero__subtitle">
+    <%= pluralize(@spots.size, 'public fishing spot') %> in <%= @state %>. Pick a spot to see its
+    location and map, then <%= link_to 'save your own spots free', root_path %> with Spot2Fish.
+  </p>
+</section>
+
+<ul class="m3-public-spot-list">
+  <%= render partial: 'spot_link', collection: @spots, as: :spot %>
+</ul>
+
+<%= render 'shared/signup_cta', heading: "Fishing #{@state}? Save your spots" %>

@@ -1,0 +1,59 @@
+<% today = @outlook.first %>
+
+<% content_for :title, 'Best Times to Fish Today — Solunar & Moon Phase Calendar' %>
+<% content_for :meta_description, "Today’s moon phase is #{today.name} (#{today.illumination}% illuminated) — a #{today.rating.downcase} day to fish. See the 7-day solunar outlook and learn the best times to fish." %>
+<% content_for :canonical, best_times_to_fish_url %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Best Times to Fish', best_times_to_fish_url]])) %>
+  <%= json_ld(faq_page_schema(@faqs)) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <span>Best Times to Fish</span>
+</nav>
+
+<section class="m3-public-hero">
+  <h1>Best Times to Fish Today</h1>
+  <p class="m3-public-hero__subtitle">
+    Today’s moon phase is <strong><%= today.name %></strong> (<%= today.illumination %>% illuminated) —
+    a <strong><%= today.rating.downcase %></strong> day to be on the water. Fishing is generally strongest
+    around the new and full moon, and at dawn and dusk.
+  </p>
+</section>
+
+<section class="m3-public-features">
+  <h2>7-day solunar outlook</h2>
+  <table class="m3-solunar-table">
+    <thead>
+      <tr><th>Date</th><th>Moon phase</th><th>Illumination</th><th>Fishing</th></tr>
+    </thead>
+    <tbody>
+      <% @outlook.each do |day| %>
+        <tr>
+          <td><%= day.date.strftime('%a, %b %-d') %></td>
+          <td><%= day.name %></td>
+          <td><%= day.illumination %>%</td>
+          <td class="m3-solunar-rating m3-solunar-rating--<%= day.rating.downcase %>"><%= day.rating %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</section>
+
+<section class="m3-public-faq">
+  <h2>Understanding solunar fishing</h2>
+  <p>
+    Solunar theory holds that fish and wildlife feed most actively when the moon is directly overhead
+    or underfoot, with the biggest movement around the new and full moon. Pair the moon phase with local
+    weather, water temperature, and season, then <%= link_to 'find a fishing spot', public_spots_path %>
+    and check <%= link_to 'what species are biting', fish_index_path %>.
+  </p>
+  <%= render 'marketing/faq_list', faqs: @faqs %>
+</section>
+
+<section class="m3-public-cta">
+  <h2>Plan your next trip</h2>
+  <%= link_to 'Browse fishing spots', public_spots_path, class: 'm3-btn m3-btn--filled m3-btn--large' %>
+  <%= link_to 'Get started free', root_path, class: 'm3-btn m3-btn--tonal m3-btn--large' %>
+</section>
