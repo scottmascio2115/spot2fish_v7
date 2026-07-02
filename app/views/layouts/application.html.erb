@@ -8,7 +8,7 @@
         the globals exist before the body-end abraham_tour scripts run during parse. %>
     <%= javascript_include_tag "abraham", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
-    <% if controller_name == 'spots' %>
+    <% if google_maps_needed? %>
       <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
     <% end %>
     <% if turnstile_configured? %>

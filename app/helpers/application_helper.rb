@@ -78,6 +78,14 @@ module ApplicationHelper
     TurnstileVerifier.site_key
   end
 
+  # Gates the Google Maps JS loader: the New/Edit spot map (spots pages) and
+  # the feed's Public Spots tab (Places Autocomplete on the location search).
+  # Everywhere else skips the script — it costs API quota per load.
+  def google_maps_needed?
+    controller_name == 'spots' ||
+      (controller_name == 'feed' && params[:type] == 'public_spots')
+  end
+
   def flash_css_class(type)
     case type
     when 'notice'

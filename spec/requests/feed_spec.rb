@@ -457,6 +457,14 @@ RSpec.describe 'Feed', type: :request do
         expect(response.body).to include('Orlandolake Point')
       end
 
+      it 'loads the Google Maps script for Places Autocomplete on this tab only' do
+        get feed_path(type: 'public_spots')
+        expect(response.body).to include('maps.googleapis.com')
+
+        get feed_path
+        expect(response.body).not_to include('maps.googleapis.com')
+      end
+
       it 'threads the search context through infinite-scroll pagination links' do
         Array.new(25) do |i|
           create(:spot, :public, users: [stranger], name: format('Nearspot %02d', i),
