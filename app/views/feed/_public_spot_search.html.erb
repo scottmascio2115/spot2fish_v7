@@ -1,10 +1,16 @@
 <div class="m3-public-spot-search mb-3">
-  <%# Plain submit only — no debounced auto-submit here: each new query can be
-      a Nominatim geocoding call (see LocationGeocoder / rack_attack). %>
-  <%= form_with url: feed_path, method: :get, class: "d-flex flex-wrap gap-2 align-items-center" do %>
+  <%# Google Places Autocomplete (same as the New Spot map search): picking a
+      suggestion navigates with exact coordinates. Plain submit stays as the
+      fallback and geocodes server-side — so no debounced auto-submit here:
+      each new query can be a Nominatim call (see LocationGeocoder / rack_attack). %>
+  <%= form_with url: feed_path, method: :get, class: "d-flex flex-wrap gap-2 align-items-center",
+                data: { controller: 'place-search',
+                        place_search_url_value: feed_path(type: 'public_spots') } do %>
     <%= hidden_field_tag :type, 'public_spots' %>
+    <%# Must stay a native <input>: Google Places Autocomplete attaches to real inputs %>
     <%= text_field_tag :q, params[:q], class: "form-control m3-public-spot-search__input",
-          placeholder: "City, lake, or town", aria: { label: "Search location" } %>
+          placeholder: "City, lake, or town", aria: { label: "Search location" },
+          data: { place_search_target: 'input', action: 'keydown->place-search#preventSubmit' } %>
     <button type="submit" class="m3-btn m3-btn--filled">
       <%= m3_icon('search') %> Search
     </button>

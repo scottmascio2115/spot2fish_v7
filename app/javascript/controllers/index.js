@@ -34,6 +34,9 @@ application.register("map", MapController)
 import NavDrawerController from "./nav_drawer_controller"
 application.register("nav-drawer", NavDrawerController)
 
+import PlaceSearchController from "./place_search_controller"
+application.register("place-search", PlaceSearchController)
+
 import RemovalsController from "./removals_controller"
 application.register("removals", RemovalsController)
 
