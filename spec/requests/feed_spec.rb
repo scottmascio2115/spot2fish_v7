@@ -378,6 +378,21 @@ RSpec.describe 'Feed', type: :request do
         expect(response.body).to include('Crew Snapper')
       end
 
+      it 'shows the post composer only where posts live (All and Posts)' do
+        # The onboarding tour config always mentions #post_composer in the page
+        # script, so assert on the element itself.
+        get feed_path
+        expect(response.body).to include('id="post_composer"')
+
+        get feed_path(type: 'posts')
+        expect(response.body).to include('id="post_composer"')
+
+        %w[my_spots public_spots catches videos].each do |type|
+          get feed_path(type: type)
+          expect(response.body).not_to include('id="post_composer"')
+        end
+      end
+
       it 'renders the six filter segments and marks the active one' do
         get feed_path(type: 'my_spots')
 

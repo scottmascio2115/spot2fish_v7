@@ -7,14 +7,11 @@
            ] %>
 
 <div class="row">
-  <div class="col-6">
+  <div class="col-12">
     <% if @tab == 'mine' && !current_user.posting_suspended? %>
       <%= link_to new_spot_path, class: "m3-btn m3-btn--filled mt-3", data: { turbo_frame: "new_spot" } do %>
         <%= m3_icon('add_circle') %> New Spot
       <% end %>
-    <% end %>
-    <%= link_to ai_fishing_guide_path, class: "m3-btn m3-btn--outlined m3-btn--skipper mt-3" do %>
-      <%= m3_icon('smart_toy') %> Ask Skipper
     <% end %>
     <%= form_with url: spots_path, method: :get,
                   data: { turbo_frame: "spots", controller: "spot-search" } do |form| %>
@@ -32,11 +29,6 @@
               data: { action: "change->spot-search#submit" } %>
         <noscript><%= form.button "Apply", class: "m3-btn m3-btn--tonal" %></noscript>
       </div>
-    <% end %>
-  </div>
-  <div class="col-6">
-    <%= link_to trips_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
-      <%= m3_icon('public') %> My Trips
     <% end %>
   </div>
 </div>

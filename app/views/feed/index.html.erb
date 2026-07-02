@@ -6,12 +6,16 @@
     <%= render 'shared/content_filter', segments: feed_filter_segments, label: 'Filter feed by type' %>
   </div>
 
-  <% if current_user.posting_suspended? %>
-    <div class="m3-snackbar m3-snackbar--warning mb-3" role="status">
-      Your account is under review while reported content is checked. You can't post new content right now.
-    </div>
-  <% else %>
-    <%= render 'feed/composer', post: @post %>
+  <%# The composer only belongs where posts live — the All blend and the Posts
+      filter; spot/catch/video tabs are browse surfaces. %>
+  <% if %w[all posts].include?(@feed_type) %>
+    <% if current_user.posting_suspended? %>
+      <div class="m3-snackbar m3-snackbar--warning mb-3" role="status">
+        Your account is under review while reported content is checked. You can't post new content right now.
+      </div>
+    <% else %>
+      <%= render 'feed/composer', post: @post %>
+    <% end %>
   <% end %>
 
   <% if @feed_type == 'public_spots' %>

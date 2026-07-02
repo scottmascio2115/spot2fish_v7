@@ -7,8 +7,10 @@
                 data: { controller: 'place-search',
                         place_search_url_value: feed_path(type: 'public_spots') } do %>
     <%= hidden_field_tag :type, 'public_spots' %>
-    <%# Must stay a native <input>: Google Places Autocomplete attaches to real inputs %>
-    <%= text_field_tag :q, params[:q], class: "form-control m3-public-spot-search__input",
+    <%# Must stay a native <input>: Google Places Autocomplete attaches to real inputs.
+        Styled to match the spots page's search field (m3-input + its sizing overrides). %>
+    <%= search_field_tag :q, params[:q], class: "m3-input mb-0 m3-public-spot-search__input",
+          style: "min-height: 40px; padding: 0.375rem 1rem;",
           placeholder: "City, lake, or town", aria: { label: "Search location" },
           data: { place_search_target: 'input', action: 'keydown->place-search#preventSubmit' } %>
     <button type="submit" class="m3-btn m3-btn--filled">
