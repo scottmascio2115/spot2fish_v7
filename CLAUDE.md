@@ -29,7 +29,7 @@ rake default_avatars:fetch      # regen preset avatars in app/assets/images/avat
 # Editing/refreshing starter-feed content: docs/starter_feed.md
 ```
 
-Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails) — prefer them over ad-hoc workflows.
+Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails), `ios` (Hotwire Native shell, bridge components, `bin/ios-test`), `feed` (composition + seed/anchor determinism), `spot-privacy` (coordinate-fuzzing invariants), `starter-feed` (seeded content workflow), `admin` (admin surfaces + AdminMetrics/Chartkick) — prefer them over ad-hoc workflows.
 
 ## Layout
 
