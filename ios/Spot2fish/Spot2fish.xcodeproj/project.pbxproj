@@ -38,7 +38,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				Spot2fish.entitlements,
 			);
 			target = 29D053322FDC9D7300F0F8E7 /* Spot2fish */;
 		};
@@ -114,6 +113,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		29D053322FDC9D7300F0F8E7 /* Spot2fish */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 29D0533E2FDC9D7600F0F8E7 /* Build configuration list for PBXNativeTarget "Spot2fish" */;
+			buildPhases = (
+				29D0532F2FDC9D7300F0F8E7 /* Sources */,
+				29D053302FDC9D7300F0F8E7 /* Frameworks */,
+				29D053312FDC9D7300F0F8E7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				29D053352FDC9D7300F0F8E7 /* Spot2fish */,
+			);
+			name = Spot2fish;
+			packageProductDependencies = (
+				AA000003000000000000A003 /* HotwireNative */,
+			);
+			productName = Spot2fish;
+			productReference = 29D053332FDC9D7300F0F8E7 /* Spot2fish.app */;
+			productType = "com.apple.product-type.application";
+		};
 		AA000012000000000000B012 /* Spot2fishTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA00001A000000000000B01A /* Build configuration list for PBXNativeTarget "Spot2fishTests" */;
@@ -160,29 +182,6 @@
 			productReference = AA000020000000000000B020 /* Spot2fishUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		29D053322FDC9D7300F0F8E7 /* Spot2fish */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 29D0533E2FDC9D7600F0F8E7 /* Build configuration list for PBXNativeTarget "Spot2fish" */;
-			buildPhases = (
-				29D0532F2FDC9D7300F0F8E7 /* Sources */,
-				29D053302FDC9D7300F0F8E7 /* Frameworks */,
-				29D053312FDC9D7300F0F8E7 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				29D053352FDC9D7300F0F8E7 /* Spot2fish */,
-			);
-			name = Spot2fish;
-			packageProductDependencies = (
-				AA000003000000000000A003 /* HotwireNative */,
-			);
-			productName = Spot2fish;
-			productReference = 29D053332FDC9D7300F0F8E7 /* Spot2fish.app */;
-			productType = "com.apple.product-type.application";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -214,6 +213,9 @@
 			);
 			mainGroup = 29D0532A2FDC9D7300F0F8E7;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AA000001000000000000A001 /* XCRemoteSwiftPackageReference "hotwire-native-ios" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 29D053342FDC9D7300F0F8E7 /* Products */;
 			projectDirPath = "";
@@ -222,9 +224,6 @@
 				29D053322FDC9D7300F0F8E7 /* Spot2fish */,
 				AA000012000000000000B012 /* Spot2fishTests */,
 				AA000022000000000000B022 /* Spot2fishUITests */,
-			);
-			packageReferences = (
-				AA000001000000000000A001 /* XCRemoteSwiftPackageReference "hotwire-native-ios" */,
 			);
 		};
 /* End PBXProject section */
@@ -253,19 +252,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXTargetDependency section */
-		AA000017000000000000B017 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 29D053322FDC9D7300F0F8E7 /* Spot2fish */;
-			targetProxy = AA000016000000000000B016 /* PBXContainerItemProxy */;
-		};
-		AA000027000000000000B027 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 29D053322FDC9D7300F0F8E7 /* Spot2fish */;
-			targetProxy = AA000026000000000000B026 /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
-
 /* Begin PBXSourcesBuildPhase section */
 		29D0532F2FDC9D7300F0F8E7 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -289,6 +275,19 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AA000017000000000000B017 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 29D053322FDC9D7300F0F8E7 /* Spot2fish */;
+			targetProxy = AA000016000000000000B016 /* PBXContainerItemProxy */;
+		};
+		AA000027000000000000B027 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 29D053322FDC9D7300F0F8E7 /* Spot2fish */;
+			targetProxy = AA000026000000000000B026 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		29D0533C2FDC9D7600F0F8E7 /* Debug */ = {
@@ -413,6 +412,7 @@
 				CODE_SIGN_ENTITLEMENTS = Spot2fish/Spot2fish.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XXF39BS9ND;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Spot2fish/Info.plist;
@@ -441,6 +441,7 @@
 				CODE_SIGN_ENTITLEMENTS = Spot2fish/Spot2fish.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XXF39BS9ND;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Spot2fish/Info.plist;
