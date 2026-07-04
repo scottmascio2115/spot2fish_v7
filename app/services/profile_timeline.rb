@@ -37,7 +37,7 @@ class ProfileTimeline
 
   def posts
     @user.posts.not_under_review
-         .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo.to_a
+         .includes(:likes, :recasts, user: { avatar_attachment: :blob }).with_attached_photo.to_a
   end
 
   def spots

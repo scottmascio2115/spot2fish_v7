@@ -24,6 +24,7 @@ Rails.application.routes.draw do
     resources :comments, only: %i[index create destroy]
   end
   resources :likes, only: %i[create destroy]
+  resources :recasts, only: %i[create destroy]
   resources :reports, only: %i[create]
 
   get 'discover', to: 'discover#index'

@@ -131,6 +131,39 @@ RSpec.describe 'Feed', type: :request do
       end
     end
 
+    describe 'recasts in the feed' do
+      it "surfaces a stranger's post recast by a followed angler, with the recast lead-in" do
+        user.follow(followed)
+        original = create(:post, user: stranger, body: 'STRANGER-ORIGINAL-POST')
+        create(:recast, user: followed, post: original)
+
+        get feed_path
+
+        expect(response.body).to include('STRANGER-ORIGINAL-POST')
+        expect(response.body).to include('recast this')
+      end
+
+      it 'hides a recast whose underlying post has been reported' do
+        user.follow(followed)
+        reported = create(:post, user: stranger, body: 'RECAST-REPORTED-POST')
+        create(:recast, user: followed, post: reported)
+        create(:report, reportable: reported, user: user)
+
+        get feed_path
+
+        expect(response.body).not_to include('RECAST-REPORTED-POST')
+      end
+
+      it 'does not surface a recast made by someone you do not follow' do
+        original = create(:post, user: create(:user), body: 'UNFOLLOWED-RECAST-POST')
+        create(:recast, user: stranger, post: original)
+
+        get feed_path
+
+        expect(response.body).not_to include('UNFOLLOWED-RECAST-POST')
+      end
+    end
+
     it 'hides reported posts and spots until they are reviewed' do
       user.follow(followed)
       reported_post = create(:post, user: followed, body: 'Reported angler post')

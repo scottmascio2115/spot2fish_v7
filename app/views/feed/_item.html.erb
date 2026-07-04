@@ -1,6 +1,9 @@
 <% case item
    when Post %>
   <%= render 'posts/post', post: item %>
+<% when Recast %>
+  <%= render 'posts/post', post: item.post,
+             context_line: "#{capitalize_name(item.user.name)} recast this" %>
 <% when Catch %>
   <%= render 'catches/catch', catch: item %>
 <% when Trophy %>

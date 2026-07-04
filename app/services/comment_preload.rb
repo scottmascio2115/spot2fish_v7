@@ -14,7 +14,9 @@ class CommentPreload
   def initialize(commentables, viewer: nil, per_page: CommentsController::PER_PAGE)
     @viewer = viewer
     @per_page = per_page
-    @ids_by_type = commentables.select { |item| item.respond_to?(:comments) }
+    # A recast renders its underlying post's card, so preload against the post.
+    @ids_by_type = commentables.map { |item| item.is_a?(Recast) ? item.post : item }
+                               .select { |item| item.respond_to?(:comments) }
                                .group_by { |item| item.class.name }
                                .transform_values { |items| items.map(&:id) }
   end

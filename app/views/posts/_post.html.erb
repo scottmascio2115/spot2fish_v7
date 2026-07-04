@@ -1,7 +1,11 @@
+<% context_line = local_assigns.fetch(:context_line, nil) %>
 <%= turbo_frame_tag dom_id(post) do %>
   <div class="card m3-post-card">
     <div class="m3-post-card__band"></div>
     <div class="card-body">
+      <% if context_line.present? %>
+        <p class="m3-post-card__context"><%= m3_icon('repeat') %> <%= context_line %></p>
+      <% end %>
       <div class="m3-post-card__header">
         <div class="m3-post-card__author">
           <%= link_to profile_path(post.user), data: { turbo_frame: '_top' } do %>
@@ -44,6 +48,7 @@
       <div class="m3-post-card__actions">
         <%= render 'shared/like_button', likeable: post %>
         <% unless post.user == current_user %>
+          <%= render 'shared/recast_button', post: post %>
           <%= render 'shared/report_button', reportable: post %>
         <% end %>
       </div>

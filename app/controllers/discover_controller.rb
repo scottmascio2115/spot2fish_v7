@@ -40,7 +40,7 @@ class DiscoverController < ApplicationController
   def official_posts
     Post.where(user_id: User.official.select(:id)).not_under_review
         .where.not(user_id: blocked_ids)
-        .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo
+        .includes(:likes, :recasts, user: { avatar_attachment: :blob }).with_attached_photo
   end
 
   def public_spots

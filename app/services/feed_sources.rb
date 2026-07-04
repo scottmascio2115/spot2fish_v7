@@ -19,7 +19,9 @@ class FeedSources
   # --- Candidate pools for FeedComposer --------------------------------------
 
   def candidate_pools
-    { videos: video_pool, authored: authored_pool, spots: spot_pool }
+    { videos: pool('Post', video_scope),
+      authored: authored_pool,
+      spots: pool('Spot', Spot.where(id: feed_spot_ids).not_under_review) }
   end
 
   # --- Full scopes for the filtered views ------------------------------------
@@ -73,41 +75,37 @@ class FeedSources
     when 'Post' then post_includes(Post.where(id: ids))
     when 'Catch' then catch_includes(Catch.where(id: ids))
     when 'Trophy' then trophy_includes(Trophy.where(id: ids))
+    when 'Recast' then recast_includes(Recast.where(id: ids))
     when 'Spot' then spot_includes(Spot.where(id: ids))
     end
   end
 
   # --- Pools ------------------------------------------------------------------
 
-  def video_pool
-    tuples('Post', windowed(video_scope).pluck(:id, :created_at))
+  # Newest-WINDOW [type, id, created_at] tuples from a candidate scope. `cols`
+  # names the id/created_at columns to pluck (qualified for joined scopes).
+  def pool(type, scope, cols = %i[id created_at])
+    tuples(type, windowed(scope).pluck(*cols))
   end
 
-  # Non-video posts, catches and trophies from your crew, merged newest-first
-  # and capped at one window. Videos are excluded here by construction (they
-  # live only in the video pool), so the two pools can never duplicate.
+  # Non-video posts, catches, trophies and recasts from your crew, merged
+  # newest-first and capped at one window. Videos are excluded here by
+  # construction (they live only in the video pool), so the pools never
+  # duplicate. Recasts key on their own created_at, resurfacing older posts.
   def authored_pool
-    (authored_post_tuples + catch_tuples + trophy_tuples)
-      .sort_by { |_, _, created_at| created_at }.reverse.first(@window)
+    crew_scopes.flat_map { |type, scope, cols| pool(type, scope, cols) }
+               .sort_by { |_, _, created_at| created_at }.reverse.first(@window)
   end
 
-  def authored_post_tuples
-    scope = Post.non_videos.where(user_id: followed_author_ids).not_under_review
-    tuples('Post', windowed(scope).pluck(:id, :created_at))
-  end
-
-  def catch_tuples
-    scope = Catch.where(user_id: followed_author_ids).shared_publicly.not_under_review
-    tuples('Catch', windowed(scope).pluck(:id, :created_at))
-  end
-
-  def trophy_tuples
-    scope = Trophy.joins(:catch).where(catches: { user_id: followed_author_ids }).not_under_review
-    tuples('Trophy', windowed(scope).pluck('trophies.id', 'trophies.created_at'))
-  end
-
-  def spot_pool
-    tuples('Spot', windowed(Spot.where(id: feed_spot_ids).not_under_review).pluck(:id, :created_at))
+  # [type, scope, id/created_at columns] for each crew content type. Trophy and
+  # Recast join another table, so their columns are qualified to disambiguate.
+  def crew_scopes
+    ids = followed_author_ids
+    [['Post',   Post.non_videos.where(user_id: ids).not_under_review, %i[id created_at]],
+     ['Catch',  Catch.where(user_id: ids).shared_publicly.not_under_review, %i[id created_at]],
+     ['Trophy', Trophy.joins(:catch).where(catches: { user_id: ids }).not_under_review,
+      %w[trophies.id trophies.created_at]],
+     ['Recast', Recast.visible.where(user_id: ids), %w[recasts.id recasts.created_at]]]
   end
 
   # Freezes a pool query to the load's anchor and bounds it to the newest
@@ -130,7 +128,7 @@ class FeedSources
   end
 
   def post_includes(scope)
-    scope.not_under_review.includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo
+    scope.not_under_review.includes(:likes, :recasts, user: { avatar_attachment: :blob }).with_attached_photo
   end
 
   def spot_includes(scope)
@@ -145,6 +143,13 @@ class FeedSources
   def trophy_includes(scope)
     scope.not_under_review
          .includes(:fish, catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }])
+  end
+
+  # A recast renders the underlying post card (with a "recast this" lead-in), so
+  # eager-load the recaster plus everything post_includes would load on the post.
+  def recast_includes(scope)
+    scope.visible.includes(user: { avatar_attachment: :blob },
+                           post: [:likes, :recasts, { user: { avatar_attachment: :blob }, photo_attachment: :blob }])
   end
 
   def following_ids

@@ -15,6 +15,7 @@ class User < ApplicationRecord
   has_many :chats, dependent: :destroy
   has_many :posts, dependent: :destroy
   has_many :likes, dependent: :destroy
+  has_many :recasts, dependent: :destroy
   has_many :reports, dependent: :destroy
   has_many :comments, dependent: :destroy
   has_many :catches, dependent: :destroy

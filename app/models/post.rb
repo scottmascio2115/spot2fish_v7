@@ -16,6 +16,7 @@ class Post < ApplicationRecord
   moderates_photo :photo
   has_many :likes, as: :likeable, dependent: :destroy
   has_many :comments, as: :commentable, dependent: :destroy
+  has_many :recasts, dependent: :destroy
 
   validate :body_photo_or_link_present
   validate :link_url_is_http, if: -> { link_url.present? }
