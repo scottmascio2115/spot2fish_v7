@@ -33,7 +33,7 @@ Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suit
 
 ## Layout
 
-- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `SpotShare`; joins (`user_spot`, `spot_trip`, `label_spot`, `trip_user`).
+- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `Block` (severs follows, hides content, bars interaction — App Store UGC requirement), `SpotShare`; joins (`user_spot`, `spot_trip`, `label_spot`, `trip_user`).
 - `Reportable` concern (`Post`/`Spot`/`Catch`/`Comment`): any feed-visible item is flag-able and auto-hidden the moment it's reported, until an admin reviews it (`Admin::ReportsController` queue, `reports_helper.rb`).
 - `Comment` is polymorphic (`belongs_to :commentable`) on `Post` & `Spot`; routes nest comments under each. Shared UI in `app/views/comments/*` (local `commentable`) — `render 'comments/section', commentable: <record>`. `CommentsController#set_commentable` resolves from `params[:post_id]`/`:spot_id`; `CommentsHelper#can_delete_comment?` = author or parent owner.
 - `feed_controller.rb` — home "Fishing Crew" feed (public posts + spots + catches from anglers you follow). `discover_controller.rb` — public/chronological surface. `profiles_controller.rb` — Anglers directory (`AnglerRanker` order, fuzzy name search via `AnglerSearch`, infinite scroll).
@@ -55,6 +55,10 @@ Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suit
 - Feed composition: the "All" feed is a per-page recipe — 10 videos (public video posts platform-wide, `Post.videos` via `link_provider`), 5 authored items (posts/catches/trophies from your crew), 5 spots — assembled by `FeedComposer` (seeded weighted sampling) from `FeedSources` candidate pools. Filtered views (`?type=`) rank with `FeedRanker`.
 - Feed determinism: `FeedController` makes a random `feed_seed` per fresh load and threads it through pagination (`:seed` param) together with the pool anchor (`:at`, epoch seconds — `:anchor` is Rails' URL-fragment option, don't rename it back), so a load's pages stay consistent (no dupes/drops) while a refresh reshuffles. Never ignore `:seed`/`:at` on paged requests; the composer's recency weights must use the anchor, never wall-clock time. The per-login `RankingSeed` (from `current_sign_in_at`) backs `AnglerRanker` (discover/profiles suggestions), stable within a session.
 - N+1 guard: prosopite scans every controller action in dev (logs) and test (raises; `spec/support/prosopite.rb` has the allowlist + `allow_n_plus_one: true` opt-out). Card lists batch comment counts/top-comments via `CommentPreload` (`@comment_preload`) and angler-card stats via `AnglerStats`.
+
+## iOS app
+
+Hotwire Native shell in `ios/Spot2fish/` (native tabs + bridge components for location, MapKit spot picker, camera uploads, push). Rails side keys off the "Turbo Native" UA → `:app` variant (`application.html+app.erb`, no web nav). Push: `PushNotifier` → `SendPushNotificationJob` (apnotic; inert without APNs credentials). Full details, build commands, and TestFlight checklist: `docs/ios_app.md`. `bin/verify` does not compile Swift — when touching `ios/`, run `bin/ios-test --unit` (Swift unit tests, no server) or `bin/ios-test` (full XCUITest integration against a live dev server).
 
 ## Dev login
 

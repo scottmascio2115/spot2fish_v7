@@ -1,0 +1,31 @@
+{
+  "settings": {},
+  "rules": [
+    {
+      "patterns": ["/new$", "/edit$"],
+      "properties": { "pull_to_refresh_enabled": false }
+    },
+    {
+      "patterns": [
+        "/spots/new$",
+        "/spots/[0-9]+/edit$",
+        "/trips/new$",
+        "/trips/[0-9]+/edit$",
+        "/catches/new$",
+        "/catches/[0-9]+/edit$",
+        "/me/edit$",
+        "/users/sign_up$",
+        "/users/password/new$"
+      ],
+      "properties": { "context": "modal" }
+    },
+    {
+      "patterns": ["^/ai/"],
+      "properties": { "pull_to_refresh_enabled": false }
+    },
+    {
+      "patterns": ["^/users/sign_in$"],
+      "properties": { "presentation": "replace_root", "pull_to_refresh_enabled": false }
+    }
+  ]
+}

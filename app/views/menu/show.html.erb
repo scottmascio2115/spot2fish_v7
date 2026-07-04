@@ -1,0 +1,39 @@
+<% content_for :title, 'Menu' %>
+
+<div class="app-menu">
+  <%= link_to profile_path(current_user), class: "app-menu__item" do %>
+    <%= avatar_tag(current_user, size: 40) %>
+    <span><%= capitalize_name(current_user.name) %></span>
+    <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+  <% end %>
+  <%= link_to catches_path, class: "app-menu__item" do %>
+    <span class="material-symbols-outlined">phishing</span><span>Catches</span>
+    <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+  <% end %>
+  <%= link_to trophies_path, class: "app-menu__item" do %>
+    <span class="material-symbols-outlined">emoji_events</span><span>Trophy Case</span>
+    <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+  <% end %>
+  <%= link_to trips_path, class: "app-menu__item" do %>
+    <span class="material-symbols-outlined">public</span><span>Trips</span>
+    <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+  <% end %>
+  <%= link_to profiles_path, class: "app-menu__item" do %>
+    <span class="material-symbols-outlined">group</span><span>Anglers</span>
+    <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+  <% end %>
+  <%= link_to edit_my_profile_path, class: "app-menu__item" do %>
+    <span class="material-symbols-outlined">manage_accounts</span><span>Edit Profile</span>
+    <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+  <% end %>
+  <% if current_user&.admin? %>
+    <%= link_to admin_root_path, class: "app-menu__item" do %>
+      <span class="material-symbols-outlined">shield_person</span><span>Admin</span>
+      <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+    <% end %>
+  <% end %>
+
+  <%= button_to destroy_user_session_path, method: :delete, class: "m3-btn m3-btn--outlined app-menu__signout" do %>
+    <%= m3_icon('logout') %> Sign Out
+  <% end %>
+</div>

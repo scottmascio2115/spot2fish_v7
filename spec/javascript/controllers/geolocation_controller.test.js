@@ -61,4 +61,18 @@ describe("geolocation_controller", () => {
     expect(() => button.click()).not.toThrow()
     expect(assignSpy).not.toHaveBeenCalled()
   })
+
+  it("stands down when the native bridge advertises the geolocation component", () => {
+    const getCurrentPosition = vi.fn()
+    setGeolocation({ getCurrentPosition })
+    Object.defineProperty(navigator, "userAgent", {
+      value: "Spot2Fish iOS/1.0; Turbo Native iOS; bridge-components: [geolocation map-picker]",
+      configurable: true,
+    })
+
+    button.click()
+
+    expect(getCurrentPosition).not.toHaveBeenCalled()
+    expect(assignSpy).not.toHaveBeenCalled()
+  })
 })

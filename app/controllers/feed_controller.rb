@@ -36,7 +36,7 @@ class FeedController < ApplicationController
              when 'public_spots' then public_spot_items
              else filtered_items
              end
-    @comment_preload = CommentPreload.new(@items)
+    @comment_preload = CommentPreload.new(@items, viewer: current_user)
   end
 
   private

@@ -78,10 +78,25 @@ module ApplicationHelper
     TurnstileVerifier.site_key
   end
 
+  # Frame wrapper for the new/edit form pages (spots, catches, trips): a
+  # turbo-frame on web (forms load inline into the index pages), but bare
+  # content for the native app, where these pages present as modals and the
+  # save redirect (recede) must happen at page level — a frame would swallow
+  # it into Turbo's frame-missing path.
+  def app_aware_frame_tag(*args, &block)
+    return capture(&block) if turbo_native_app?
+
+    turbo_frame_tag(*args, &block)
+  end
+
   # Gates the Google Maps JS loader: the New/Edit spot map (spots pages) and
   # the feed's Public Spots tab (Places Autocomplete on the location search).
-  # Everywhere else skips the script — it costs API quota per load.
+  # Everywhere else skips the script — it costs API quota per load. The iOS
+  # shell uses a native MapKit picker on spots pages instead (bridge--map-picker),
+  # but keeps Places Autocomplete on the feed's public-spots search.
   def google_maps_needed?
+    return false if turbo_native_app? && controller_name == 'spots'
+
     controller_name == 'spots' ||
       (controller_name == 'feed' && params[:type] == 'public_spots')
   end

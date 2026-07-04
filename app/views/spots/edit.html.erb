@@ -6,7 +6,7 @@
   <h1 class="md-typescale-headline-medium">Edit Spot</h1>
 </div>
 
-<%= turbo_frame_tag dom_id(@spot) do %>
+<%= app_aware_frame_tag dom_id(@spot) do %>
   <%= render "form", spot: @spot %>
   <div class="float-end">
     <%= link_to spot_path(@spot), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete, data: { "turbo-method": :delete } do %>

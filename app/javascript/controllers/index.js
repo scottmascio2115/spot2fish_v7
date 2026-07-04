@@ -7,6 +7,21 @@ import { application } from "./application"
 import AuthToggleController from "./auth_toggle_controller"
 application.register("auth-toggle", AuthToggleController)
 
+import Bridge__GeolocationController from "./bridge/geolocation_controller"
+application.register("bridge--geolocation", Bridge__GeolocationController)
+
+import Bridge__MapPickerController from "./bridge/map_picker_controller"
+application.register("bridge--map-picker", Bridge__MapPickerController)
+
+import Bridge__PhotoPickerController from "./bridge/photo_picker_controller"
+application.register("bridge--photo-picker", Bridge__PhotoPickerController)
+
+import Bridge__PushTokenController from "./bridge/push_token_controller"
+application.register("bridge--push-token", Bridge__PushTokenController)
+
+import Bridge__SessionController from "./bridge/session_controller"
+application.register("bridge--session", Bridge__SessionController)
+
 import ComboboxController from "./combobox_controller"
 application.register("combobox", ComboboxController)
 

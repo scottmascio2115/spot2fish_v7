@@ -9,6 +9,9 @@ export default class extends Controller {
 
   locate(event) {
     event.preventDefault()
+    // Inside the iOS shell the bridge--geolocation component owns this button
+    // (native CoreLocation); stand down so the webview prompt never shows.
+    if (this.nativeBridgeHandlesLocation) return
     if (!navigator.geolocation) return
 
     this.setBusy(true)
@@ -29,5 +32,9 @@ export default class extends Controller {
     if (!this.hasButtonTarget) return
     this.buttonTarget.disabled = busy
     this.buttonTarget.setAttribute("aria-busy", busy)
+  }
+
+  get nativeBridgeHandlesLocation() {
+    return /bridge-components: \[[^\]]*\bgeolocation\b/.test(navigator.userAgent)
   }
 }

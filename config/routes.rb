@@ -27,6 +27,20 @@ Rails.application.routes.draw do
   resources :reports, only: %i[create]
 
   get 'discover', to: 'discover#index'
+
+  # Hotwire Native (iOS shell) support: the More-tab menu page and the path
+  # configuration the app fetches at launch.
+  get 'menu', to: 'menu#show'
+  get 'configurations/ios_v1', to: 'configurations#ios_v1', defaults: { format: :json }
+
+  namespace :api do
+    namespace :v1 do
+      resources :device_tokens, only: %i[create destroy]
+    end
+  end
+
+  get '/.well-known/apple-app-site-association', to: 'well_known#aasa', defaults: { format: :json }
+
   resource  :profile, only: %i[edit update], as: :my_profile, path: 'me'
   resources :profiles, only: %i[index show] do
     member do
@@ -36,6 +50,8 @@ Rails.application.routes.draw do
   end
   post   'profiles/:id/follow', to: 'follows#create',  as: :follow_profile
   delete 'profiles/:id/follow', to: 'follows#destroy', as: :unfollow_profile
+  post   'profiles/:id/block',  to: 'blocks#create',   as: :block_profile
+  delete 'profiles/:id/block',  to: 'blocks#destroy',  as: :unblock_profile
 
   authenticated :user do
     root to: 'feed#index', as: :authenticated_root

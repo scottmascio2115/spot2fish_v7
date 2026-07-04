@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# iOS test gate (separate from bin/verify, which covers Ruby/JS only).
+#
+#   bin/ios-test --unit     # Swift unit tests only — no Rails server needed
+#   bin/ios-test            # full suite: units + XCUITest integration against
+#                           # a live dev server (boots one if none is running)
+#
+# The UI suite drives the real app in the simulator against RAILS_ENV=development
+# (seeded DB, dev quick-login buttons). It writes throwaway uitestspot* records to
+# the dev DB and cleans them up. Override the server with SPOT2FISH_BASE_URL,
+# the simulator with DEVICE.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+PROJECT=ios/Spot2fish/Spot2fish.xcodeproj
+SCHEME=Spot2fish
+DEVICE="${DEVICE:-iPhone 17}"
+DEST="platform=iOS Simulator,name=$DEVICE"
+BASE_URL="${SPOT2FISH_BASE_URL:-http://localhost:3000}"
+RESULTS="tmp/ios-test/$(date +%Y%m%d-%H%M%S).xcresult"
+mkdir -p tmp/ios-test
+
+UNIT_ONLY=0
+[[ "${1:-}" == "--unit" ]] && UNIT_ONLY=1
+
+if [[ "$UNIT_ONLY" == "1" ]]; then
+  echo "→ Swift unit tests (no server)"
+  xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -destination "$DEST" \
+    -only-testing:Spot2fishTests -resultBundlePath "$RESULTS" -quiet
+  echo "✅ bin/ios-test --unit: passed"
+  exit 0
+fi
+
+# --- Assets: always rebuild — a dead watcher silently serves stale bundles
+# (the bridge controllers live in the JS bundle the webview loads).
+echo "→ Building JS/CSS bundles"
+yarn build >/dev/null && yarn build:css >/dev/null
+
+# --- Rails server: reuse a running dev server or boot one -------------------
+STARTED_SERVER=0
+server_body() { curl -sf --max-time 5 "$BASE_URL/users/sign_in" 2>/dev/null || true; }
+
+BODY="$(server_body)"
+if [[ -z "$BODY" ]]; then
+  echo "→ No server on $BASE_URL — booting one (development, seeded)"
+  bin/rails db:prepare >/dev/null
+  bin/rails db:seed >/dev/null
+  bin/rails server -d -p "${BASE_URL##*:}" >/dev/null
+  STARTED_SERVER=1
+  trap '[[ "$STARTED_SERVER" == "1" ]] && kill "$(cat tmp/pids/server.pid 2>/dev/null)" 2>/dev/null || true' EXIT
+  for _ in $(seq 1 60); do
+    BODY="$(server_body)"
+    [[ -n "$BODY" ]] && break
+    sleep 1
+  done
+  [[ -n "$BODY" ]] || { echo "❌ server never came up on $BASE_URL"; exit 1; }
+fi
+
+if ! grep -q "Log in as admin" <<<"$BODY"; then
+  echo "❌ $BASE_URL is up but has no dev quick-login buttons."
+  echo "   The UI suite needs a development-mode server (RAILS_ENV=development) — refusing to run."
+  exit 1
+fi
+
+# Warm the first-render cost so it doesn't eat the suite's launch timeout.
+curl -sf -o /dev/null --max-time 30 "$BASE_URL/" || true
+
+# --- Simulator prep ----------------------------------------------------------
+# Hardware-keyboard capture breaks XCUITest typeText.
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+UDID=$(xcrun simctl list devices available | grep -F "$DEVICE (" | head -1 | grep -oE '[0-9A-F-]{36}')
+[[ -n "$UDID" ]] && xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
+
+# --- Run ----------------------------------------------------------------------
+echo "→ Full iOS suite against $BASE_URL (results: $RESULTS)"
+if xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -destination "$DEST" \
+     -resultBundlePath "$RESULTS" \
+     -parallel-testing-enabled NO \
+     -retry-tests-on-failure -test-iterations 2 \
+     TEST_RUNNER_SPOT2FISH_BASE_URL="$BASE_URL" \
+     -quiet; then
+  # The spot-creation test intentionally leaves its uitestspot* records for
+  # the harness to sweep (UI-driven delete proved untestable — see
+  # SpotCreationUITests header). Idempotent, scoped to the test's naming.
+  bin/rails runner 'Spot.where("name LIKE ?", "uitestspot%").destroy_all' >/dev/null 2>&1 || true
+  echo "✅ bin/ios-test: all checks passed"
+else
+  echo "❌ bin/ios-test failed — summary:"
+  xcrun xcresulttool get test-results summary --path "$RESULTS" 2>/dev/null || true
+  echo "   Open for details: open $RESULTS"
+  exit 1
+fi

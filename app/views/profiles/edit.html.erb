@@ -14,7 +14,8 @@
 
           <div class="m3-profile-edit__avatar">
             <%= avatar_tag(@user, size: 96) %>
-            <label class="m3-btn m3-btn--text">
+            <label class="m3-btn m3-btn--text" data-controller="bridge--photo-picker"
+                   data-action="click->bridge--photo-picker#pick">
               <%= m3_icon('photo_camera') %> Change photo
               <%= f.file_field :avatar, accept: 'image/*', class: 'visually-hidden',
                                data: { file_preview_target: 'input', action: 'change->file-preview#preview' } %>

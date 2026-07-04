@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%= render "layouts/meta_app" %>
+
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%# No abraham bundle: the onboarding tour targets web nav chrome that the
+        native shell replaces, so the tour is disabled for the app variant. %>
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
+    <% if google_maps_needed? %>
+      <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
+    <% end %>
+    <% if turnstile_configured? %>
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <% end %>
+  </head>
+
+  <body class="hotwire-native" data-controller="lightbox">
+    <%# Tells the shell whether this page is signed-in, so it can refresh
+        stale tabs after a login/logout that happened in another tab. %>
+    <div data-controller="bridge--session"
+         data-bridge--session-signed-in-value="<%= user_signed_in? %>"></div>
+    <% if user_signed_in? %>
+      <%# Registers this device's APNs token against the signed-in user. %>
+      <div data-controller="bridge--push-token"></div>
+    <% end %>
+    <div class="page-container">
+      <div id="flash" class="flash">
+        <%= render 'layouts/flash_messages' %>
+      </div>
+      <div id="spinner">
+        <md-circular-progress indeterminate aria-label="Loading"></md-circular-progress>
+      </div>
+      <%= yield %>
+    </div>
+  </body>
+</html>

@@ -17,4 +17,13 @@
     <% end %>
     <%= link_to "Back", :back, class: "m3-btn m3-btn--text" %>
   </div>
+  <%# In-app account deletion (App Store guideline 5.1.1(v): apps with account
+      creation must offer self-serve deletion, not email-us). Cascades are
+      pinned by spec/requests/account_deletion_spec.rb. %>
+  <div class="m3-auth-card__links">
+    <%= button_to user_registration_path, method: :delete, class: "m3-btn m3-btn--error",
+                  form: { data: { turbo_confirm: "Permanently delete your account? Your profile, spots, catches, posts and Skipper chats will be erased. This can't be undone." } } do %>
+      <%= m3_icon('delete_forever') %> Delete Account
+    <% end %>
+  </div>
 </div>

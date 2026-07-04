@@ -49,21 +49,33 @@
           <%= link_to edit_my_profile_path, class: 'm3-btn m3-btn--outlined' do %>
             <%= m3_icon('edit') %> Edit profile
           <% end %>
+        <% elsif @blocked %>
+          <%= button_to unblock_profile_path(@user), method: :delete, class: 'm3-btn m3-btn--tonal' do %>
+            <%= m3_icon('person_off') %> Unblock
+          <% end %>
         <% else %>
           <%= render partial: 'profiles/follow_button', locals: { user: @user } %>
+          <%= button_to block_profile_path(@user), method: :post, class: 'm3-btn m3-btn--text',
+                        form: { data: { turbo_confirm: "Block #{capitalize_name(@user.name)}? They won't be able to follow you or comment on your content, and you won't see theirs." } } do %>
+            <%= m3_icon('block') %> Block
+          <% end %>
         <% end %>
       </div>
     </div>
   </div>
 </div>
 
-<h2 class="md-typescale-title-medium mt-4">Activity</h2>
-<%= render 'shared/content_filter', segments: profile_filter_segments(@user), label: 'Filter profile by type' %>
-<% if @items.any? %>
-  <% @items.each do |item| %>
-    <%= render 'feed/item', item: item %>
-  <% end %>
-  <%= paginate @items %>
+<% if @blocked %>
+  <p class="text-muted mt-4">You've blocked this angler, so their activity is hidden.</p>
 <% else %>
-  <p class="text-muted">Nothing shared yet.</p>
+  <h2 class="md-typescale-title-medium mt-4">Activity</h2>
+  <%= render 'shared/content_filter', segments: profile_filter_segments(@user), label: 'Filter profile by type' %>
+  <% if @items.any? %>
+    <% @items.each do |item| %>
+      <%= render 'feed/item', item: item %>
+    <% end %>
+    <%= paginate @items %>
+  <% else %>
+    <p class="text-muted">Nothing shared yet.</p>
+  <% end %>
 <% end %>

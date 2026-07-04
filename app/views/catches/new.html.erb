@@ -6,6 +6,6 @@
   <h1 class="md-typescale-headline-medium">Log a Catch</h1>
 </div>
 
-<%= turbo_frame_tag "new_catch" do %>
+<%= app_aware_frame_tag "new_catch" do %>
   <%= render "form", catch: @catch %>
 <% end %>

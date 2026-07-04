@@ -1,0 +1,321 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Hotwire Native (iOS shell) support: requests whose user agent contains
+# "Turbo Native" get the :app variant — a layout without the web nav chrome —
+# plus the public path-configuration endpoint and the More-tab menu page.
+RSpec.describe 'Hotwire Native support', type: :request do
+  let(:user) { create(:user) }
+  let(:native_ua) { 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+  before { sign_in user }
+
+  describe 'app variant layout' do
+    it 'omits the web nav bar and tour for native user agents' do
+      get feed_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('m3-app-bar')
+      expect(response.body).not_to include('abraham')
+      expect(response.body).to include('class="hotwire-native"')
+    end
+
+    it 'keeps the web nav bar for browser user agents' do
+      get feed_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('m3-app-bar')
+      expect(response.body).not_to include('class="hotwire-native"')
+    end
+  end
+
+  describe 'public pages in the app variant' do
+    before { sign_out user }
+
+    it 'drops the marketing topbar and footer for native user agents' do
+      get public_spots_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('class="hotwire-native"')
+      expect(response.body).to include('bridge--session')
+      expect(response.body).not_to include('m3-public-nav')
+      expect(response.body).not_to include('m3-public-footer')
+    end
+
+    it 'covers marketing pages like the FAQ' do
+      get faq_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('m3-public-nav')
+    end
+
+    it 'keeps the marketing chrome on the web' do
+      get public_spots_path
+
+      expect(response.body).to include('m3-public-nav')
+      expect(response.body).to include('m3-public-footer')
+    end
+
+    it 'renders the public 404 without web chrome for native user agents' do
+      get '/fishing-spots/no-such-slug', headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include('m3-public-nav')
+    end
+  end
+
+  describe 'native sign-up failure' do
+    before { sign_out user }
+
+    def sign_up_params
+      {
+        user: {
+          email: 'angler@example.com',
+          password: 'password',
+          password_confirmation: 'different',
+          agreed_to_terms: '1',
+          birthdate: 20.years.ago.to_date.to_s
+        }
+      }
+    end
+
+    it 're-renders the standalone Devise form inside the modal, not the landing page' do
+      post user_registration_path, params: sign_up_params, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include('match Password')
+      expect(response.body).to include('class="hotwire-native"')
+      # The marketing landing page must not paint inside the native modal.
+      expect(response.body).not_to include('data-controller="auth-toggle"')
+    end
+  end
+
+  describe 'EULA gate' do
+    # Acceptance is validated on create, so flip the column after the fact to
+    # model a user whose agreement was revoked (e.g. new terms version).
+    let(:user) { create(:user).tap { |u| u.update_column(:agreed_to_terms, false) } }
+
+    it 'sends native users to the sign-in screen' do
+      get feed_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'sends web users to the marketing root' do
+      get feed_path
+
+      expect(response).to redirect_to('/')
+    end
+  end
+
+  describe 'GET /configurations/ios_v1' do
+    it 'serves the path configuration without authentication' do
+      sign_out user
+
+      get '/configurations/ios_v1'
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('application/json')
+      rules = response.parsed_body.fetch('rules')
+      expect(rules).to be_an(Array)
+      modal_patterns = rules.flat_map do |rule|
+        rule['patterns'] if rule.dig('properties', 'context') == 'modal'
+      end.compact
+      expect(modal_patterns).to include('/spots/new$')
+    end
+  end
+
+  describe 'native session behavior' do
+    it 'forces remember_me on the app-variant sign-in form' do
+      sign_out user
+
+      get new_user_session_path, headers: { 'User-Agent' => native_ua }
+
+      field = response.body[/<input[^>]*name="user\[remember_me\]"[^>]*>/]
+      expect(field).to include('type="hidden"').and include('value="1"')
+      expect(response.body).not_to match(/<md-checkbox[^>]*name="user\[remember_me\]"/)
+    end
+
+    it 'keeps the remember_me checkbox on the web sign-in form' do
+      sign_out user
+
+      get new_user_session_path
+
+      expect(response.body).to match(/<md-checkbox[^>]*name="user\[remember_me\]"/)
+    end
+
+    it 'returns to the sign-in screen after native sign-out' do
+      delete destroy_user_session_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
+  describe 'session persistence across app cold starts' do
+    before { sign_out user }
+
+    def native_sign_in
+      post user_session_path,
+           params: { user: { email: user.email, password: 'password', remember_me: '1' } },
+           headers: { 'User-Agent' => native_ua }
+    end
+
+    # WKWebView drops session-scoped cookies when the app is killed; only
+    # cookies with an explicit expiry (the remember token) survive.
+    def simulate_cold_start
+      session_key = Rails.application.config.session_options[:key]
+      expect(cookies[session_key]).to be_present
+      cookies.delete(session_key)
+    end
+
+    it 'keeps the user signed in after the app is killed and relaunched' do
+      native_sign_in
+      expect(cookies['remember_user_token']).to be_present
+
+      simulate_cold_start
+      get feed_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'invalidates the remember token server-side on explicit sign-out' do
+      native_sign_in
+      remember_token = cookies['remember_user_token']
+      expect(remember_token).to be_present
+
+      delete destroy_user_session_path, headers: { 'User-Agent' => native_ua }
+
+      # Even if a stale copy of the cookie survived on-device, it must no
+      # longer authenticate after an explicit sign-out.
+      simulate_cold_start
+      cookies['remember_user_token'] = remember_token
+      get feed_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'remembers long enough that only explicit sign-out ends the session' do
+      expect(Devise.remember_for).to be >= 1.year
+      expect(Devise.extend_remember_period).to be(true)
+      expect(Devise.expire_all_remember_me_on_sign_out).to be(true)
+    end
+  end
+
+  describe 'native login CSRF carve-out' do
+    # The shell's parallel tab loads race session cookies at launch, so the
+    # sign-in form's CSRF token is unreliable in the app; the POST skips
+    # verification for native UAs only.
+    around do |example|
+      original = ActionController::Base.allow_forgery_protection
+      ActionController::Base.allow_forgery_protection = true
+      example.run
+    ensure
+      ActionController::Base.allow_forgery_protection = original
+    end
+
+    before { sign_out user }
+
+    it 'accepts a native sign-in POST without a CSRF token' do
+      post user_session_path,
+           params: { user: { email: user.email, password: 'password' } },
+           headers: { 'User-Agent' => native_ua }
+
+      expect(response).to redirect_to(feed_path)
+    end
+
+    it 'still rejects web sign-in POSTs without a CSRF token' do
+      post user_session_path, params: { user: { email: user.email, password: 'password' } }
+
+      # InvalidAuthenticityToken, rendered as 422 by the exception middleware.
+      expect(response).to have_http_status(:unprocessable_content)
+
+      get feed_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
+  describe 'native modal form pages' do
+    it 'renders the new-spot page without a turbo frame so the recede happens at page level' do
+      get new_spot_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response.body).not_to include('<turbo-frame')
+      expect(response.body).to include('Pick location on map')
+      expect(response.body).not_to include('pac-input')
+    end
+
+    it 'links New Spot as a page visit (no frame target) for the native app' do
+      get spots_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response.body).not_to include('data-turbo-frame="new_spot"')
+    end
+
+    it 'keeps the inline frame flow on web' do
+      get spots_path
+
+      expect(response.body).to include('data-turbo-frame="new_spot"')
+
+      get new_spot_path
+
+      expect(response.body).to include('<turbo-frame id="new_spot"')
+      expect(response.body).to include('pac-input')
+    end
+  end
+
+  describe 'native modal form submissions' do
+    it 'refreshes after creating a spot so the iOS shell dismisses the modal and reloads the list' do
+      post spots_path,
+           params: { spot: { name: 'Secret Cove', lat: '26.7', long: '-82.2', visibility: 'private_spot' } },
+           headers: { 'User-Agent' => native_ua }
+
+      expect(response.headers['Location']).to include('refresh_historical_location')
+      expect(Spot.exists?(name: 'Secret Cove')).to be(true)
+    end
+
+    it 'refreshes after destroying a spot so the shell reloads the stale list' do
+      spot = create(:spot)
+      user.spots << spot
+
+      delete spot_path(spot), headers: { 'User-Agent' => native_ua }
+
+      expect(response.headers['Location']).to include('refresh_historical_location')
+      expect(Spot.exists?(spot.id)).to be(false)
+    end
+
+    it 'keeps the turbo_stream response for web spot creation' do
+      post spots_path,
+           params: { spot: { name: 'Web Cove', lat: '26.7', long: '-82.2', visibility: 'private_spot' } },
+           headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+    end
+  end
+
+  describe 'GET /menu' do
+    it 'lists the More-tab destinations with a sign-out control' do
+      get menu_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(catches_path, trophies_path, trips_path, profiles_path, edit_my_profile_path)
+      expect(response.body).to include('Sign Out')
+      expect(response.body).not_to include('shield_person')
+    end
+
+    it 'includes the admin link for admins' do
+      sign_out user
+      sign_in create(:user, admin: true)
+
+      get menu_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response.body).to include('shield_person')
+    end
+
+    it 'requires authentication' do
+      sign_out user
+
+      get menu_path
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+end

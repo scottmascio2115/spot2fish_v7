@@ -44,7 +44,8 @@
       <%= render 'shared/photo_feedback' %>
 
       <div class="m3-form-actions">
-        <label class="m3-btn m3-btn--text">
+        <label class="m3-btn m3-btn--text" data-controller="bridge--photo-picker"
+               data-action="click->bridge--photo-picker#pick">
           <%= m3_icon('image') %> Photo
           <%= f.file_field :photo, accept: 'image/*', class: 'visually-hidden',
                            data: { file_preview_target: 'input', action: 'change->file-preview#preview' } %>

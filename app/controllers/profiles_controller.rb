@@ -24,10 +24,13 @@ class ProfilesController < ApplicationController
 
   def show
     @user = User.find(params[:id])
+    # A blocked angler's profile renders header-only (no activity), with an
+    # Unblock control in place of the follow button.
+    @blocked = current_user.blocked?(@user)
     @timeline = ProfileTimeline.new(@user, type: params[:type])
     @profile_type = @timeline.type
-    @items = Kaminari.paginate_array(@timeline.items).page(params[:page]).per(20)
-    @comment_preload = CommentPreload.new(@items)
+    @items = paginated_timeline_items
+    @comment_preload = CommentPreload.new(@items, viewer: current_user)
   end
 
   def followers
@@ -56,7 +59,9 @@ class ProfilesController < ApplicationController
     @user = current_user
     if @user.update(profile_params.except(:default_avatar))
       apply_default_avatar
-      redirect_to profile_path(@user), notice: 'Profile updated.'
+      # /me/edit presents as a modal in the iOS shell; refresh dismisses it
+      # there and is a plain redirect on web.
+      refresh_or_redirect_to profile_path(@user), notice: 'Profile updated.'
     else
       render :edit, status: :unprocessable_entity
     end
@@ -64,10 +69,16 @@ class ProfilesController < ApplicationController
 
   private
 
+  def paginated_timeline_items
+    items = @blocked ? [] : @timeline.items
+    Kaminari.paginate_array(items).page(params[:page]).per(20)
+  end
+
   # Every other real angler, ordered for the directory: a fuzzy name search
   # (best-match first) when `q` is present, otherwise the "who's who" ranking.
   def ordered_anglers
-    candidates = User.real.where.not(id: current_user.id).with_attached_avatar.to_a
+    exclude = current_user.blocked_either_way_ids + [current_user.id]
+    candidates = User.real.where.not(id: exclude).with_attached_avatar.to_a
     return AnglerSearch.call(candidates, @query) if @query.present?
 
     AnglerRanker.rank(candidates, viewer: current_user, seed: ranking_seed, profile: :directory)

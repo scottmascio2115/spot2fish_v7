@@ -113,9 +113,7 @@ class FeedSources
   # Freezes a pool query to the load's anchor and bounds it to the newest
   # WINDOW candidates (id tiebreaker keeps the window itself stable).
   def windowed(scope)
-    scope.where(created_at: ...@anchor_time)
-         .order(created_at: :desc, id: :desc)
-         .limit(@window)
+    scope.where(created_at: ...@anchor_time).order(created_at: :desc, id: :desc).limit(@window)
   end
 
   def tuples(type, rows)
@@ -124,8 +122,11 @@ class FeedSources
 
   # --- Scoping + eager loading -------------------------------------------------
 
+  # The video pool is platform-wide (not follow-gated), so blocked authors must
+  # be excluded here explicitly (`where.not(user_id: [])` is a no-op).
   def video_scope
-    Post.videos.not_under_review.where.not(user_id: User.smoke_accounts.select(:id))
+    Post.videos.not_under_review
+        .where.not(user_id: User.smoke_accounts.select(:id)).where.not(user_id: @viewer.blocked_user_ids)
   end
 
   def post_includes(scope)
@@ -157,6 +158,9 @@ class FeedSources
   def feed_spot_ids
     followed_public_ids = Spot.public_spots.joins(:user_spots)
                               .where(user_spots: { user_id: following_ids }).ids
-    (@viewer.shared_spots.ids + followed_public_ids).uniq
+    # Blocking severs the follow, but a spot the blocked angler shared with
+    # the viewer earlier would otherwise still surface via shared_spots.
+    (@viewer.shared_spots.ids + followed_public_ids).uniq -
+      Spot.joins(:user_spots).where(user_spots: { user_id: @viewer.blocked_user_ids }).ids
   end
 end

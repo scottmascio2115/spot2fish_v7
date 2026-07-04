@@ -8,8 +8,11 @@
         Fresh posts and public spots from across the Spot2Fish community.
       <% end %>
     </p>
-    <div class="d-flex flex-wrap gap-2 mb-3" data-controller="geolocation"
-         data-geolocation-url-value="<%= discover_path %>">
+    <%# bridge--geolocation only activates inside the iOS shell (CoreLocation);
+        the web geolocation controller stands down when the bridge is present. %>
+    <div class="d-flex flex-wrap gap-2 mb-3" data-controller="geolocation bridge--geolocation"
+         data-geolocation-url-value="<%= discover_path %>"
+         data-bridge--geolocation-url-value="<%= discover_path %>">
       <%= link_to profiles_path, class: "m3-btn m3-btn--outlined" do %>
         <%= m3_icon('group') %> Find Anglers
       <% end %>
@@ -19,7 +22,8 @@
         <% end %>
       <% else %>
         <button type="button" class="m3-btn m3-btn--outlined"
-                data-geolocation-target="button" data-action="geolocation#locate">
+                data-geolocation-target="button" data-bridge--geolocation-target="button"
+                data-action="geolocation#locate bridge--geolocation#locate">
           <%= m3_icon('my_location') %> Find spots near me
         </button>
       <% end %>

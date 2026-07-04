@@ -6,21 +6,25 @@
   <h1 class="md-typescale-headline-medium">New Spot Form</h1>
 </div>
 
-<%= turbo_frame_tag "new_spot" do %>
+<%= app_aware_frame_tag "new_spot" do %>
   <%= render "form", spot: @spot %>
-  <div class="row mb-3">
-    <div class="col-md-12">
-      <span id="pac-input-description" class="text-muted">
-        Enter a location to search and center the map:
-      </span>
-      <%# Must stay a native <input>: Google Places Autocomplete attaches to real inputs %>
-      <input
-        id="pac-input"
-        class="m3-input mt-2"
-        type="text"
-        placeholder="Search for a location"
-      />
+  <%# The iOS shell replaces the Google map + Places search with a native
+      MapKit picker (bridge--map-picker inside the form). %>
+  <% unless turbo_native_app? %>
+    <div class="row mb-3">
+      <div class="col-md-12">
+        <span id="pac-input-description" class="text-muted">
+          Enter a location to search and center the map:
+        </span>
+        <%# Must stay a native <input>: Google Places Autocomplete attaches to real inputs %>
+        <input
+          id="pac-input"
+          class="m3-input mt-2"
+          type="text"
+          placeholder="Search for a location"
+        />
+      </div>
     </div>
-  </div>
-  <div id="map" style="max-height: 45vh;"></div>
+    <div id="map" style="max-height: 45vh;"></div>
+  <% end %>
 <% end %>

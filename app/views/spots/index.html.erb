@@ -9,7 +9,11 @@
 <div class="row">
   <div class="col-12">
     <% if @tab == 'mine' && !current_user.posting_suspended? %>
-      <%= link_to new_spot_path, class: "m3-btn m3-btn--filled mt-3", data: { turbo_frame: "new_spot" } do %>
+      <%# App variant: full page visit so the form presents as a native modal
+          (path configuration) and the recede on save dismisses it; web keeps
+          the inline frame. %>
+      <%= link_to new_spot_path, class: "m3-btn m3-btn--filled mt-3",
+                  data: ({ turbo_frame: "new_spot" } unless turbo_native_app?) do %>
         <%= m3_icon('add_circle') %> New Spot
       <% end %>
     <% end %>

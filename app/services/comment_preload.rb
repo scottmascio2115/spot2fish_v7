@@ -11,7 +11,8 @@
 # consults it via CommentsHelper#comment_preload and falls back to per-card
 # queries when absent (single-record pages, turbo-stream re-renders).
 class CommentPreload
-  def initialize(commentables, per_page: CommentsController::PER_PAGE)
+  def initialize(commentables, viewer: nil, per_page: CommentsController::PER_PAGE)
+    @viewer = viewer
     @per_page = per_page
     @ids_by_type = commentables.select { |item| item.respond_to?(:comments) }
                                .group_by { |item| item.class.name }
@@ -38,7 +39,7 @@ class CommentPreload
 
   def counts
     @counts ||= @ids_by_type.each_with_object({}) do |(type, ids), acc|
-      Comment.not_under_review
+      Comment.not_under_review.visible_to(@viewer)
              .where(commentable_type: type, commentable_id: ids)
              .group(:commentable_id).count
              .each { |id, count| acc[[type, id]] = count }
@@ -66,7 +67,7 @@ class CommentPreload
   end
 
   def ranked_comments(type, ids)
-    Comment.not_under_review
+    Comment.not_under_review.visible_to(@viewer)
            .where(commentable_type: type, commentable_id: ids)
            .left_joins(:likes)
            .group(:id)

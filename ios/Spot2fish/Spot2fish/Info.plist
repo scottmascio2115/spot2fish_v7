@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Webview-only ATS relaxations: local networking lets Debug builds hit the
+	     dev Rails server over plain HTTP; ArbitraryLoadsInWebContent covers
+	     mixed-content pages rendered inside the WKWebView (App Store-allowed
+	     for browser-style apps). Native URLSession traffic stays ATS-strict. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Spot2Fish uses the camera so you can photograph a catch and attach it to your logbook and posts.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Spot2Fish uses your location to find fishing spots near you and to drop a pin when you save a new spot.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Spot2Fish lets you pick photos from your library for catches, posts, and your profile picture.</string>
+	<!-- Color-only launch screen matching the app's light/dark surface tokens
+	     (LaunchBackground asset). Replaces the blank generated launch screen. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+</dict>
+</plist>

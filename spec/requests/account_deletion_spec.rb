@@ -55,4 +55,29 @@ RSpec.describe 'Account deletion', type: :request do
     expect(Spot.exists?(shared_spot.id)).to be(true)
     expect(shared_spot.reload.users).to contain_exactly(co_owner)
   end
+
+  it 'cascades blocks in both directions' do
+    user.block(create(:user))
+    create(:user).block(user)
+
+    expect { delete user_registration_path }.to change(Block, :count).by(-2)
+  end
+
+  # App Store guideline 5.1.1(v): account deletion must be reachable in-app.
+  describe 'the Delete Account control' do
+    it 'is offered on the account page with a confirmation' do
+      get edit_user_registration_path
+
+      expect(response.body).to include('Delete Account')
+      expect(response.body).to include('data-turbo-confirm="Permanently delete your account?')
+    end
+
+    it 'lands native users on the sign-in screen after deletion' do
+      delete user_registration_path,
+             headers: { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+      expect(User.exists?(user.id)).to be(false)
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
 end

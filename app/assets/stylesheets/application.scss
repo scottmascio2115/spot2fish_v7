@@ -35,6 +35,8 @@
 @use 'components/combobox';
 @use 'components/admin';
 @use 'components/public';
+@use 'components/hotwire_native';
+@use 'components/menu';
 
 @use 'shepherd.js/dist/css/shepherd';
 @use 'components/tour';

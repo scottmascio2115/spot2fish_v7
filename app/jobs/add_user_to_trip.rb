@@ -10,6 +10,10 @@ class AddUserToTrip
 
     user = find_or_create_user(email)
     add_user_to_trip(trip, user)
+    PushNotifier.notify(user,
+                        title: 'Trip invite',
+                        body: "You've been added to #{trip.name}",
+                        url: "/trips/#{trip.id}")
     send_trip_summary_emails(trip)
   end
 

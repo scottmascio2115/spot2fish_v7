@@ -18,7 +18,7 @@ class DiscoverController < ApplicationController
     @suggested = suggested_anglers
     @angler_stats = AnglerStats.for(@suggested)
     @items = Kaminari.paginate_array(discover_items).page(params[:page]).per(20)
-    @comment_preload = CommentPreload.new(@items)
+    @comment_preload = CommentPreload.new(@items, viewer: current_user)
   end
 
   # URL for the next infinite-scroll page, preserving the near-me coordinates so
@@ -39,20 +39,31 @@ class DiscoverController < ApplicationController
 
   def official_posts
     Post.where(user_id: User.official.select(:id)).not_under_review
+        .where.not(user_id: blocked_ids)
         .includes(:likes, user: { avatar_attachment: :blob }).with_attached_photo
   end
 
   def public_spots
-    Spot.public_spots.not_smoke_owned.not_under_review
-        .includes(:likes, :spot_shares, users: { avatar_attachment: :blob }).ordered
+    without_blocked_owners(Spot.public_spots.not_smoke_owned.not_under_review)
+      .includes(:likes, :spot_shares, users: { avatar_attachment: :blob }).ordered
   end
 
   def nearby_spots
-    Spot.public_spots
-        .not_smoke_owned
-        .not_under_review
-        .where.not(id: current_user.spots.select(:id))
-        .near(@reference[:lat], @reference[:lng], RADIUS_METERS)
+    without_blocked_owners(Spot.public_spots.not_smoke_owned.not_under_review)
+      .where.not(id: current_user.spots.select(:id))
+      .near(@reference[:lat], @reference[:lng], RADIUS_METERS)
+  end
+
+  # Discover is a platform-wide surface, so blocked anglers' content has to be
+  # excluded here (the follow-gated feed drops it when the block severs the follow).
+  def blocked_ids
+    current_user.blocked_user_ids
+  end
+
+  def without_blocked_owners(scope)
+    return scope if blocked_ids.empty?
+
+    scope.where.not(id: UserSpot.where(user_id: blocked_ids).select(:spot_id))
   end
 
   # Tailored "fresh faces": rank anglers you don't follow yet by the discovery
@@ -68,10 +79,14 @@ class DiscoverController < ApplicationController
 
   # Anglers the viewer doesn't follow yet, ranked by the discovery profile.
   def fresh_anglers
-    exclude = current_user.following.ids << current_user.id
-    pool = User.real.where.not(id: exclude).with_attached_avatar.to_a
+    pool = User.real.where.not(id: excluded_suggestion_ids).with_attached_avatar.to_a
     AnglerRanker.rank(pool, viewer: current_user, seed: ranking_seed ^ DISCOVERY_SALT,
                             profile: :discovery)
+  end
+
+  # Already-followed anglers, either side of a block, and the viewer themselves.
+  def excluded_suggestion_ids
+    current_user.following.ids + current_user.blocked_either_way_ids + [current_user.id]
   end
 
   def reference_coords

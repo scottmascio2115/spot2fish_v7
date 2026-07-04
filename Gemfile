@@ -53,6 +53,9 @@ gem 'moonphases', '~> 1.0', '>= 1.0.3'
 
 gem 'sucker_punch', '~> 3.0'
 
+# APNs pushes to the iOS app (token-based auth over HTTP/2)
+gem 'apnotic'
+
 # Trackable, per-user onboarding tours (Shepherd.js) [https://github.com/actmd/abraham]
 gem 'abraham'
 

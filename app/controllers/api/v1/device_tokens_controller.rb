@@ -1,0 +1,21 @@
+# frozen_string_literal: true
+
+module Api
+  module V1
+    # Registers/unregisters APNs device tokens for the signed-in user. Called
+    # by the iOS shell's bridge--push-token controller via fetch from the
+    # webview, so the session cookie and CSRF meta token apply as usual.
+    class DeviceTokensController < ApplicationController
+      def create
+        device_token = DeviceToken.find_or_initialize_by(token: params.require(:token))
+        device_token.update!(user: current_user, platform: 'ios', last_seen_at: Time.current)
+        head :no_content
+      end
+
+      def destroy
+        current_user.device_tokens.find_by!(token: params[:id]).destroy
+        head :no_content
+      end
+    end
+  end
+end

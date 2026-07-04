@@ -5,12 +5,20 @@
 class DevSessionsController < ApplicationController
   skip_before_action :authenticate_user!
   skip_before_action :ensure_eula!
+  # No CSRF: it's a passwordless dev backdoor, and the iOS shell's parallel
+  # tab loads race session cookies at launch, making form tokens unreliable
+  # (see Users::SessionsController#verify_authenticity_token).
+  skip_forgery_protection
 
   def create
     return head(:forbidden) unless Rails.env.development?
 
     user = params[:admin].present? ? find_or_create_admin : find_or_create_user
     user.update!(agreed_to_terms: true) unless user.agreed_to_terms?
+    # Set the remember cookie so dev builds of the iOS app stay signed in
+    # across cold starts, matching the real native login flow. Devise's
+    # rememberable hook sets the cookie when the attribute is truthy at sign-in.
+    user.remember_me = true
     sign_in(user)
     redirect_to after_sign_in_path_for(user), notice: "Signed in as #{user.email} (#{user.admin? ? 'admin' : 'user'})"
   end

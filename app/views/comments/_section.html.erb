@@ -5,7 +5,7 @@
      comments = comment_preload.comments_for(commentable)
      count = comment_preload.count_for(commentable)
    else
-     comments = commentable.comments.not_under_review.most_liked
+     comments = commentable.comments.not_under_review.visible_to(current_user).most_liked
                            .includes(:likes, :commentable, user: { avatar_attachment: :blob })
                            .page(1).per(CommentsController::PER_PAGE)
      count = nil

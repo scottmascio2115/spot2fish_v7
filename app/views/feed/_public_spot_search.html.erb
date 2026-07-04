@@ -16,10 +16,12 @@
     <button type="submit" class="m3-btn m3-btn--filled">
       <%= m3_icon('search') %> Search
     </button>
-    <div data-controller="geolocation"
-         data-geolocation-url-value="<%= feed_path(type: 'public_spots') %>">
+    <div data-controller="geolocation bridge--geolocation"
+         data-geolocation-url-value="<%= feed_path(type: 'public_spots') %>"
+         data-bridge--geolocation-url-value="<%= feed_path(type: 'public_spots') %>">
       <button type="button" class="m3-btn m3-btn--outlined"
-              data-geolocation-target="button" data-action="geolocation#locate">
+              data-geolocation-target="button" data-bridge--geolocation-target="button"
+              data-action="geolocation#locate bridge--geolocation#locate">
         <%= m3_icon('my_location') %> Use my location
       </button>
     </div>

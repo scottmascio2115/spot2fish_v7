@@ -4,6 +4,7 @@ class User < ApplicationRecord
   include SmokeAccount
   include PhotoModeratable
   include FollowGraph
+  include Blocking
 
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
@@ -17,6 +18,7 @@ class User < ApplicationRecord
   has_many :reports, dependent: :destroy
   has_many :comments, dependent: :destroy
   has_many :catches, dependent: :destroy
+  has_many :device_tokens, dependent: :destroy
   has_one_attached :avatar
   moderates_photo :avatar
 

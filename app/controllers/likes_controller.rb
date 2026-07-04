@@ -7,7 +7,8 @@ class LikesController < ApplicationController
 
   def create
     @likeable = find_likeable(params[:likeable_type], params[:likeable_id])
-    current_user.likes.find_or_create_by(likeable: @likeable)
+    like = current_user.likes.find_or_create_by(likeable: @likeable)
+    push_like_notification(like) if like.previously_new_record?
     respond
   end
 
@@ -34,5 +35,22 @@ class LikesController < ApplicationController
       format.turbo_stream
       format.html { redirect_back fallback_location: feed_path }
     end
+  end
+
+  def push_like_notification(like)
+    owner = like.likeable.try(:user)
+    return if owner.nil? || owner == current_user
+
+    PushNotifier.notify(owner,
+                        title: 'New like',
+                        body: "#{current_user.name} liked your #{like.likeable.model_name.human.downcase}",
+                        url: likeable_path(like.likeable))
+  end
+
+  # App-relative deep-link target for the push. Comments aren't routable on
+  # their own, so link to the thing they were left on.
+  def likeable_path(likeable)
+    routable = likeable.is_a?(Comment) ? likeable.commentable : likeable
+    polymorphic_path(routable)
   end
 end

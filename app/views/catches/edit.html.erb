@@ -6,7 +6,7 @@
   <h1 class="md-typescale-headline-medium">Edit Catch</h1>
 </div>
 
-<%= turbo_frame_tag dom_id(@catch) do %>
+<%= app_aware_frame_tag dom_id(@catch) do %>
   <%= render "form", catch: @catch %>
   <div class="float-end">
     <%= link_to catch_path(@catch), class: "m3-btn m3-btn--filled m3-btn--error mt-2", data: { "turbo-method": :delete } do %>

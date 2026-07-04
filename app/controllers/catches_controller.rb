@@ -26,10 +26,7 @@ class CatchesController < ApplicationController
     @catch = current_user.catches.build(catch_params)
 
     if @catch.save
-      respond_to do |format|
-        format.html { redirect_to catches_path, notice: 'Catch was successfully logged.' }
-        format.turbo_stream { flash.now[:notice] = 'Catch was successfully logged.' }
-      end
+      refresh_or_respond_with_success catches_path, 'Catch was successfully logged.'
     else
       render :new, status: :unprocessable_entity
     end
@@ -39,10 +36,7 @@ class CatchesController < ApplicationController
 
   def update
     if @catch.update(catch_params)
-      respond_to do |format|
-        format.html { redirect_to catches_path, notice: 'Catch was successfully updated.' }
-        format.turbo_stream { flash.now[:notice] = 'Catch was successfully updated.' }
-      end
+      refresh_or_respond_with_success catches_path, 'Catch was successfully updated.'
     else
       render :edit, status: :unprocessable_entity
     end
@@ -50,10 +44,7 @@ class CatchesController < ApplicationController
 
   def destroy
     @catch.destroy
-    respond_to do |format|
-      format.html { redirect_to catches_path, notice: 'Catch was successfully deleted.' }
-      format.turbo_stream { flash.now[:notice] = 'Catch was successfully deleted.' }
-    end
+    refresh_or_respond_with_success catches_path, 'Catch was successfully deleted.'
   end
 
   private

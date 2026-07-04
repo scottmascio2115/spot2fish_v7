@@ -15,7 +15,7 @@ class SpotsController < ApplicationController
                           .sorted(params[:sort])
                           .includes(:likes, :spot_shares, users: { avatar_attachment: :blob })
                           .page(params[:page]).per(100)
-    @comment_preload = CommentPreload.new(@spots)
+    @comment_preload = CommentPreload.new(@spots, viewer: current_user)
   end
 
   def show; end
@@ -29,10 +29,7 @@ class SpotsController < ApplicationController
 
     if @spot.save
       sync_catches(@spot)
-      respond_to do |format|
-        format.html { redirect_to spots_path, notice: 'Spot was successfully created.' }
-        format.turbo_stream { flash.now[:notice] = 'Spot was successfully created.' }
-      end
+      refresh_or_respond_with_success spots_path, 'Spot was successfully created.'
     else
       render :new, status: :unprocessable_entity
     end
@@ -43,10 +40,7 @@ class SpotsController < ApplicationController
   def update
     if @spot.update(spot_params)
       sync_catches(@spot)
-      respond_to do |format|
-        format.html { redirect_to spots_path, notice: 'Spot was successfully updated.' }
-        format.turbo_stream { flash.now[:notice] = 'Spot was successfully updated.' }
-      end
+      refresh_or_respond_with_success spots_path, 'Spot was successfully updated.'
     else
       render :edit, status: :unprocessable_entity
     end
@@ -54,10 +48,7 @@ class SpotsController < ApplicationController
 
   def destroy
     @spot.destroy
-    respond_to do |format|
-      format.html { redirect_to spots_path, notice: 'Spot was successfully destroyed.' }
-      format.turbo_stream { flash.now[:notice] = 'Spot was successfully destroyed.' }
-    end
+    refresh_or_respond_with_success spots_path, 'Spot was successfully destroyed.'
   end
 
   private

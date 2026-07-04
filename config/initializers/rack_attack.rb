@@ -70,4 +70,8 @@ class Rack::Attack
     [429, { 'Content-Type' => 'text/plain' },
      ["Whoa, easy there — Skipper needs a breather. Please try again shortly.\n"]]
   end
+
+  # All dev traffic comes from one IP (localhost + the iOS simulator), so the
+  # per-IP login/registration caps trip constantly during app testing.
+  self.enabled = false if Rails.env.development?
 end

@@ -1,0 +1,18 @@
+// Tweaks applied only inside the Hotwire Native iOS shell (<body class="hotwire-native">,
+// set by layouts/application.html+app.erb). The native app supplies its own tab bar and
+// navigation bar, so the web page renders edge-to-edge content with safe-area padding.
+body.hotwire-native {
+  .page-container {
+    margin-block: 0;
+    border-radius: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  // Comfortable touch targets for row-level icon actions.
+  md-icon-button {
+    --md-icon-button-state-layer-width: 44px;
+    --md-icon-button-state-layer-height: 44px;
+  }
+}

@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class ApplicationController < ActionController::Base
+  include Turbo::Native::Navigation
+
+  before_action :set_app_variant
   before_action :authenticate_user!, unless: :devise_controller?
   before_action :ensure_eula!
   before_action :configure_permitted_parameters, if: :devise_controller?
@@ -27,18 +30,51 @@ class ApplicationController < ActionController::Base
     feed_path
   end
 
+  # The native shell lands on the sign-in screen after sign-out (its path
+  # configuration presents /users/sign_in as replace_root, clearing the
+  # navigation stack); web keeps the marketing root.
+  def after_sign_out_path_for(resource_or_scope)
+    turbo_native_app? ? new_user_session_path : super
+  end
+
   def sentry_test
     raise 'This is a test error for Sentry.'
   end
 
   protected
 
+  # Hotwire Native clients identify themselves with "Turbo Native" in the
+  # user agent (turbo_native_app? comes from Turbo::Native::Navigation).
+  # The :app variant swaps in app-specific layouts/views (application.html+app.erb)
+  # so the iOS shell can supply its own navigation chrome.
+  def set_app_variant
+    request.variant = :app if turbo_native_app?
+  end
+
+  # Success response for forms the iOS shell presents as modals: native gets
+  # a refresh_historical_location redirect — Hotwire Native dismisses the
+  # modal AND reloads the screen underneath, so the list shows the new record.
+  # Web keeps its redirect / in-place turbo_stream flash.
+  def refresh_or_respond_with_success(path, notice)
+    if turbo_native_app?
+      refresh_or_redirect_to path, notice: notice
+    else
+      respond_to do |format|
+        format.html { redirect_to path, notice: notice }
+        format.turbo_stream { flash.now[:notice] = notice }
+      end
+    end
+  end
+
   def ensure_eula!
     return true unless current_user.present?
     return true if current_user.agreed_to_terms?
 
     sign_out(current_user)
-    redirect_to '/', alert: 'Please agree to terms and conditions.'
+    # Native lands on the sign-in screen (replace_root, matching
+    # after_sign_out_path_for); web keeps the marketing root.
+    redirect_to turbo_native_app? ? new_user_session_path : '/',
+                alert: 'Please agree to terms and conditions.'
   end
 
   def record_not_found

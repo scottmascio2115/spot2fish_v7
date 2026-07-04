@@ -14,6 +14,21 @@ module Users
     # the challenge is checked before any Warden authentication happens.
     prepend_before_action :verify_turnstile!, only: :create
 
+    protected
+
+    # The iOS shell loads all five tabs at launch; while signed out each tab's
+    # request writes its own session (Devise return-location, CSRF token) and
+    # the parallel Set-Cookie responses race — so the sign-in form's token
+    # usually belongs to a session that lost. Skip CSRF for native login only:
+    # CSRF defends browsers (whose UA an attacker can't spoof) against
+    # ambient-cookie forgery; the webview runs only same-origin pages, and
+    # non-browser clients forging the UA carry no victim cookies.
+    def verify_authenticity_token
+      return if turbo_native_app? && action_name == 'create'
+
+      super
+    end
+
     private
 
     def verify_turnstile!

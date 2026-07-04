@@ -49,3 +49,8 @@ dump.rdb
 # Claude Code local state (skills are tracked)
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+
+# iOS (Xcode)
+ios/**/xcuserdata/
+ios/**/.DS_Store
+ios/**/DerivedData/

@@ -183,7 +183,7 @@ RSpec.describe 'Discover', type: :request do
       it 'offers a "Find spots near me" control on the default feed' do
         get discover_path
 
-        expect(response.body).to include('data-controller="geolocation"')
+        expect(response.body).to include('data-controller="geolocation bridge--geolocation"')
         expect(response.body).to include('Find spots near me')
       end
 

@@ -89,4 +89,43 @@ RSpec.describe 'Likes', type: :request do
       post likes_path, params: { likeable_type: 'User', likeable_id: user.id }
     end.not_to change(Like, :count)
   end
+
+  describe 'push notifications' do
+    before { allow(PushNotifier).to receive(:notify) }
+
+    it 'notifies the owner when someone likes their post' do
+      target = create(:post)
+
+      post likes_path, params: { likeable_type: 'Post', likeable_id: target.id }
+
+      expect(PushNotifier).to have_received(:notify)
+        .with(target.user, title: 'New like', body: "#{user.name} liked your post", url: "/posts/#{target.id}")
+    end
+
+    it 'does not notify when liking your own content' do
+      target = create(:post, user: user)
+
+      post likes_path, params: { likeable_type: 'Post', likeable_id: target.id }
+
+      expect(PushNotifier).not_to have_received(:notify)
+    end
+
+    it 'notifies once even when the like is submitted twice' do
+      target = create(:post)
+
+      2.times { post likes_path, params: { likeable_type: 'Post', likeable_id: target.id } }
+
+      expect(PushNotifier).to have_received(:notify).once
+    end
+
+    it 'deep-links a comment like to the thing the comment was left on' do
+      comment = create(:comment)
+
+      post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }
+
+      expect(PushNotifier).to have_received(:notify)
+        .with(comment.user, title: 'New like', body: "#{user.name} liked your comment",
+                            url: "/posts/#{comment.commentable.id}")
+    end
+  end
 end

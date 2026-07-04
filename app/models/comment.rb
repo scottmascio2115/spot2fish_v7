@@ -15,6 +15,13 @@ class Comment < ApplicationRecord
 
   after_create :notify_post_author
 
+  # Hides comments authored by anglers the viewer has blocked. nil viewer (or
+  # no blocks) is a no-op so admin/unfiltered surfaces keep seeing everything.
+  scope :visible_to, lambda { |viewer|
+    ids = viewer&.blocked_user_ids
+    ids.present? ? where.not(user_id: ids) : all
+  }
+
   # Most-liked first; ties broken by newest so a fresh comment surfaces at the
   # top of its engagement tier (likes carry no counter cache, so count inline).
   scope :most_liked, lambda {
@@ -27,12 +34,19 @@ class Comment < ApplicationRecord
 
   # Nudge a post's author back in when someone comments on their post (posts only;
   # spot comments aren't notified). Never email yourself or an opted-out author.
+  # Push consent is the device token itself, so it isn't gated on email_enrolled.
   def notify_post_author
-    return if Rails.env.test?
     return unless commentable.is_a?(Post)
 
     author = commentable.user
     return if author == user
+
+    PushNotifier.notify(author,
+                        title: 'New comment',
+                        body: "#{user.name} commented on your post",
+                        url: "/posts/#{commentable.id}")
+
+    return if Rails.env.test?
     return unless author.email_enrolled?
 
     CommentNotificationJob.perform_async(id)

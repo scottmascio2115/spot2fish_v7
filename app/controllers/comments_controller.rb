@@ -9,7 +9,7 @@ class CommentsController < ApplicationController
   before_action :set_commentable, only: %i[index create]
 
   def index
-    @comments = @commentable.comments.not_under_review.most_liked
+    @comments = @commentable.comments.not_under_review.visible_to(current_user).most_liked
                             .includes(:likes, :commentable, user: { avatar_attachment: :blob })
                             .page(params[:page]).per(PER_PAGE)
     respond_to do |format|
@@ -19,6 +19,8 @@ class CommentsController < ApplicationController
   end
 
   def create
+    return head :forbidden if blocked_from_commenting?
+
     @comment = @commentable.comments.build(comment_params)
     @comment.user = current_user
     @comment.save ? respond_with_comment : respond_with_invalid_comment
@@ -62,6 +64,21 @@ class CommentsController < ApplicationController
     when Post then commentable.user == current_user
     when Spot then commentable.owned_by?(current_user)
     else false
+    end
+  end
+
+  # A block in either direction bars commenting on the other's content — the
+  # blocked side must not be able to keep interacting with the blocker.
+  def blocked_from_commenting?
+    commentable_owners.any? { |owner| Block.between?(current_user, owner) }
+  end
+
+  def commentable_owners
+    case @commentable
+    when Post then [@commentable.user]
+    when Spot then @commentable.users
+    when Trophy then [@commentable.catch.user]
+    else []
     end
   end
 

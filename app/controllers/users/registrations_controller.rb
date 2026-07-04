@@ -8,6 +8,15 @@ module Users
     # silently rejected before we do any real work.
     invisible_captcha only: [:create], honeypot: :subtitle
 
+    # Same native-app CSRF carve-out as Users::SessionsController: the shell's
+    # parallel tab loads race session cookies while signed out, so the signup
+    # form's token is unreliable. Turnstile + honeypot still gate the action.
+    def verify_authenticity_token
+      return if turbo_native_app? && action_name == 'create'
+
+      super
+    end
+
     def create
       if too_young?
         redirect_to root_path, alert: "Sorry, you're not eligible to create an account."
@@ -42,6 +51,10 @@ module Users
     # (Devise's `new` also calls respond_with with an unpersisted resource).
     def respond_with(resource, _opts = {})
       return super unless action_name == 'create' && !resource.persisted?
+      # Native presents sign-up as a modal, so Devise's default (the standalone
+      # devise/registrations/new form, 422) belongs there — not the full
+      # marketing landing page painted inside the modal.
+      return super if turbo_native_app?
 
       @signup_resource = resource
       render template: 'home/index', layout: 'home'

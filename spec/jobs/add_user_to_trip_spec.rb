@@ -20,6 +20,17 @@ RSpec.describe AddUserToTrip, type: :job do
         user = User.find_by(email: params[:user_email])
         expect(trip_email.trip.users).to include(user)
       end
+
+      it 'sends the invitee a trip-invite push deep-linking to the trip' do
+        allow(PushNotifier).to receive(:notify)
+
+        AddUserToTrip.new.perform(params)
+
+        user = User.find_by(email: params[:user_email])
+        trip = trip_email.trip
+        expect(PushNotifier).to have_received(:notify)
+          .with(user, title: 'Trip invite', body: "You've been added to #{trip.name}", url: "/trips/#{trip.id}")
+      end
     end
 
     context 'when the trip is not found' do
@@ -27,6 +38,14 @@ RSpec.describe AddUserToTrip, type: :job do
 
       it 'does not create a new user' do
         expect { AddUserToTrip.new.perform(params) }.not_to change(User, :count)
+      end
+
+      it 'does not send a push' do
+        allow(PushNotifier).to receive(:notify)
+
+        AddUserToTrip.new.perform(params)
+
+        expect(PushNotifier).not_to have_received(:notify)
       end
 
       it 'does not associate the user with the trip' do

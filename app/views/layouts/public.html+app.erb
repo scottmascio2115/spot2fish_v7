@@ -1,0 +1,28 @@
+<%# Native-app variant of the public layout: the iOS shell supplies its own
+    navigation chrome, so the marketing topbar and footer are dropped. Public
+    pages are reachable signed-out, so the session bridge always reports auth
+    state to the shell (push-token registration is idempotent). %>
+<!DOCTYPE html>
+<html>
+  <head>
+    <%= render "layouts/meta_app" %>
+
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
+  </head>
+
+  <body class="hotwire-native" data-controller="lightbox">
+    <div data-controller="bridge--session"
+         data-bridge--session-signed-in-value="<%= user_signed_in? %>"></div>
+    <% if user_signed_in? %>
+      <div data-controller="bridge--push-token"></div>
+    <% end %>
+    <div id="flash" class="flash">
+      <%= render 'layouts/flash_messages' %>
+    </div>
+
+    <main class="m3-public-main">
+      <%= yield %>
+    </main>
+  </body>
+</html>
