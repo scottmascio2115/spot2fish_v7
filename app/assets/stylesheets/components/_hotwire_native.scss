@@ -10,6 +10,17 @@ body.hotwire-native {
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 
+  // On iPad (regular width — above any iPhone portrait width) keep a
+  // comfortable centered reading column instead of letting phone-designed
+  // cards and forms stretch edge to edge. Tunable; refine via a Rails deploy
+  // (no App Store resubmission needed since this is server-rendered CSS).
+  @media (min-width: 768px) {
+    .page-container {
+      max-width: 700px;
+      margin-inline: auto;
+    }
+  }
+
   // Comfortable touch targets for row-level icon actions.
   md-icon-button {
     --md-icon-button-state-layer-width: 44px;
