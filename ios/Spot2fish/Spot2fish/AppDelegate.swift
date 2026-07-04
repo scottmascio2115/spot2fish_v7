@@ -9,6 +9,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
+        Appearance.configure()
         configureHotwire()
         UNUserNotificationCenter.current().delegate = self
         return true
@@ -92,9 +93,10 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     ) {
         defer { completionHandler() }
 
-        guard let path = response.notification.request.content.userInfo["url"] as? String,
-              let url = URL(string: path, relativeTo: AppConfig.baseURL)?.absoluteURL
-        else { return }
+        guard let url = PushRouter.destinationURL(
+            from: response.notification.request.content.userInfo,
+            baseURL: AppConfig.baseURL
+        ) else { return }
 
         let sceneDelegate = UIApplication.shared.connectedScenes
             .compactMap { $0.delegate as? SceneDelegate }

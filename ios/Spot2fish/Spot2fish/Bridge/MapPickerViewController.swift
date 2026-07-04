@@ -94,6 +94,7 @@ final class MapPickerViewController: UIViewController {
     }
 
     @objc private func doneTapped() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         picked = true
         onPick?(mapView.centerCoordinate)
         dismiss(animated: true)

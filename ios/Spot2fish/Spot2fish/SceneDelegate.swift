@@ -4,7 +4,8 @@ import UIKit
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
-    private let tabBarController = HotwireTabBarController(navigatorDelegate: nil)
+    private let navigatorDelegate = AppNavigatorDelegate()
+    private lazy var tabBarController = HotwireTabBarController(navigatorDelegate: navigatorDelegate)
     private let tabs = HotwireTab.all
 
     // Login/logout happen inside one tab's webview; the others keep showing

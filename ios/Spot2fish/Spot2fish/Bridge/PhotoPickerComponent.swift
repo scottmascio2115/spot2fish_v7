@@ -79,6 +79,8 @@ final class PhotoPickerComponent: BridgeComponent {
             return
         }
 
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+
         let reply = PhotoMessage(
             data: jpeg.base64EncodedString(),
             filename: "photo.jpg",

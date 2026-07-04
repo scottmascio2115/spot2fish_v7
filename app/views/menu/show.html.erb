@@ -26,6 +26,10 @@
     <span class="material-symbols-outlined">manage_accounts</span><span>Edit Profile</span>
     <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
   <% end %>
+  <%= link_to edit_user_registration_path, class: "app-menu__item" do %>
+    <span class="material-symbols-outlined">settings</span><span>Account settings</span>
+    <span class="material-symbols-outlined app-menu__chevron">chevron_right</span>
+  <% end %>
   <% if current_user&.admin? %>
     <%= link_to admin_root_path, class: "app-menu__item" do %>
       <span class="material-symbols-outlined">shield_person</span><span>Admin</span>

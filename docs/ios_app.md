@@ -68,6 +68,17 @@ content links (`/spots/*`, `/posts/*`, `/profiles/*`, `/trips/*`, `/catches/*`,
 serves a `TEAMID` placeholder otherwise. The Xcode project's Associated
 Domains entitlement lists `applinks:www.spot2fish.com` + apex.
 
+## Native chrome & offline UX
+
+The `:app` variant hides the web nav, so the native tab bar and navigation bar
+carry the brand. `Appearance.configure()` (called at launch) gives both opaque
+backgrounds with matching `scrollEdgeAppearance` (so they stay solid as content
+scrolls under them on iOS 16+) tinted with `AccentColor`. On a failed visit
+(offline/timeout — App Review tests airplane mode) `AppNavigatorDelegate`
+reuses Hotwire's built-in full-screen error+Retry view but rewrites the network
+cases into friendlier copy ("You're offline. Check your connection and tap
+Retry.").
+
 ## Building & running the app
 
 ```bash
@@ -99,17 +110,33 @@ xcodebuild -project ios/Spot2fish/Spot2fish.xcodeproj -scheme Spot2fish \
    builds until it's flipped.
 4. Xcode: bump `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION`, Product →
    Archive → Distribute (App Store Connect).
-5. First submission: screenshots, privacy labels (location, photos, email,
-   user content — matching `PrivacyInfo.xcprivacy`), and a demo account in the
-   review notes. UGC/account guidelines are covered in-app: self-serve account
-   deletion (5.1.1(v), Delete Account on `/users/edit`) and user blocking
-   (1.2, Block on profile pages — see `Block`), alongside report/auto-hide.
-   If App Review asks about `NSAllowsArbitraryLoadsInWebContent`,
-   the justification: it applies only to WKWebView content (standard posture
-   for Hotwire/browser-style apps); native URLSession traffic stays ATS-strict.
-   Verify Turnstile passes on a TestFlight build early; the
-   fallback plan (signed native token + App Attest) is documented in the
-   original plan, not built.
+5. App Store Connect (the app record does not exist yet — the Developer
+   account does): create the app (bundle id `com.spot2fish.ios`, name,
+   primary category — Sports/Lifestyle, SKU). Then, for first submission:
+   - **Screenshots** at the required iPhone sizes (6.9" and 6.5"); capture from
+     the simulator running against a seeded server.
+   - **App Privacy** questionnaire mirroring `PrivacyInfo.xcprivacy`: precise
+     location, photos/videos, email, user content — all *linked to identity,
+     not used for tracking*, purpose App Functionality.
+   - **Age rating** questionnaire: declare user-generated content (posts,
+     comments) and the moderation controls; this lands the rating around
+     12+/17+.
+   - **Privacy Policy URL** (`/privacy-policy`) and terms/EULA
+     (`/terms-and-conditions`) — required fields.
+   - **Demo account** in review notes: dev quick-login is **not** in
+     production, so provide a real account + password. Note how to trigger
+     location ("Find spots near me" on Discover) and camera (composer/catch
+     photo).
+   - **UGC/account guidelines** are covered in-app: self-serve account deletion
+     (5.1.1(v), **More → Account settings → Delete Account**) and user blocking
+     (1.2, Block on profile pages — see `Block`), alongside report/auto-hide.
+   - If App Review asks about `NSAllowsArbitraryLoadsInWebContent`, the
+     justification: it applies only to WKWebView content (standard posture for
+     Hotwire/browser-style apps); native URLSession traffic stays ATS-strict.
+   - **Export compliance**: standard HTTPS/crypto → typically exempt.
+   - Verify Turnstile passes on a TestFlight build early (real reviewer
+     sign-in); the fallback plan (signed native token + App Attest) is
+     documented in the original plan, not built.
 6. Push smoke test needs a real device: like a post from a second account,
    tap the push, land on the post.
 
@@ -118,12 +145,14 @@ xcodebuild -project ios/Spot2fish/Spot2fish.xcodeproj -scheme Spot2fish \
 - RSpec: `spec/requests/hotwire_native_spec.rb` (variant layout, config
   endpoint, menu, remember-me, refresh redirects, native login CSRF carve-out,
   frameless native form pages),
-  `spec/requests/api/v1/device_tokens_spec.rb`, `spec/requests/well_known_spec.rb`,
+  `spec/requests/api/v1/device_tokens_spec.rb`, `spec/requests/well_known_spec.rb`
+  (incl. the `APPLE_TEAM_ID` vs `TEAMID`-placeholder appID branch),
   `spec/services/push_notifier_spec.rb`, `spec/jobs/send_push_notification_job_spec.rb`.
 - Vitest: `spec/javascript/controllers/bridge_*_controller.test.js`.
 - **Swift: `bin/ios-test`** (separate gate — `bin/verify` never compiles Swift):
   - `bin/ios-test --unit` → `Spot2fishTests` (PushTokenManager, image
-    downscaling, bundled path-config sanity, AppConfig). No server needed.
+    downscaling, bundled path-config sanity, AppConfig, and `PushRouter`
+    notification-tap deep-link resolution). No server needed.
     CI runs this on PRs that touch `ios/**` (`.github/workflows/ios.yml`,
     macOS runner); the full XCUITest suite stays local-only because it needs
     a seeded dev server.

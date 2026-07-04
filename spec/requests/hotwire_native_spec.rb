@@ -297,6 +297,8 @@ RSpec.describe 'Hotwire Native support', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(catches_path, trophies_path, trips_path, profiles_path, edit_my_profile_path)
+      # Account settings surfaces the in-app account-deletion path (App Store 5.1.1(v)).
+      expect(response.body).to include(edit_user_registration_path)
       expect(response.body).to include('Sign Out')
       expect(response.body).not_to include('shield_person')
     end
