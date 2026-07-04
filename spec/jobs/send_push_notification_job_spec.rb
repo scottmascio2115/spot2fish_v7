@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe SendPushNotificationJob do
   let(:user) { create(:user) }
   let(:credentials) do
-    { p8_key: 'p8', key_id: 'key', team_id: 'team', bundle_id: 'com.spot2fish.ios' }
+    { p8_key: 'p8', key_id: 'key', team_id: 'team', bundle_id: 'Spot2fish.Spot2fish' }
   end
 
   def stub_connection
@@ -41,7 +41,7 @@ RSpec.describe SendPushNotificationJob do
     expect(sent.map(&:token)).to match_array(tokens.map(&:token))
     expect(sent.first.alert).to eq(title: 'New like', body: 'Someone liked your catch')
     expect(sent.first.custom_payload).to eq(url: '/catches/1')
-    expect(sent.first.topic).to eq('com.spot2fish.ios')
+    expect(sent.first.topic).to eq('Spot2fish.Spot2fish')
     expect(connection).to have_received(:close)
   end
 

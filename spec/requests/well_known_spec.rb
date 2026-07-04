@@ -10,7 +10,7 @@ RSpec.describe 'Apple App Site Association', type: :request do
     expect(response.media_type).to eq('application/json')
 
     details = response.parsed_body.dig('applinks', 'details')
-    expect(details.first['appIDs'].first).to end_with('.com.spot2fish.ios')
+    expect(details.first['appIDs'].first).to end_with('.Spot2fish.Spot2fish')
     expect(details.first['paths']).to include('/spots/*', '/posts/*', '/users/confirmation*')
   end
 
@@ -21,7 +21,7 @@ RSpec.describe 'Apple App Site Association', type: :request do
     get '/.well-known/apple-app-site-association'
 
     app_id = response.parsed_body.dig('applinks', 'details').first['appIDs'].first
-    expect(app_id).to eq('ABCDE12345.com.spot2fish.ios')
+    expect(app_id).to eq('ABCDE12345.Spot2fish.Spot2fish')
   end
 
   it 'falls back to the TEAMID placeholder when the Team ID is unconfigured' do
@@ -33,6 +33,6 @@ RSpec.describe 'Apple App Site Association', type: :request do
     get '/.well-known/apple-app-site-association'
 
     app_id = response.parsed_body.dig('applinks', 'details').first['appIDs'].first
-    expect(app_id).to eq('TEAMID.com.spot2fish.ios')
+    expect(app_id).to eq('TEAMID.Spot2fish.Spot2fish')
   end
 end

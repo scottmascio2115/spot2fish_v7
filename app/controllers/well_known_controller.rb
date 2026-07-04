@@ -23,7 +23,7 @@ class WellKnownController < ApplicationController
   ].freeze
 
   def aasa
-    details = [{ appIDs: ["#{apple_team_id}.com.spot2fish.ios"], paths: APP_PATHS }]
+    details = [{ appIDs: ["#{apple_team_id}.Spot2fish.Spot2fish"], paths: APP_PATHS }]
     render json: { applinks: { apps: [], details: details } }
   end
 

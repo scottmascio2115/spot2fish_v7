@@ -53,8 +53,8 @@ Configuration (ENV or `rails credentials:edit` under `apns:`):
 | --- | --- | --- |
 | `APNS_P8_KEY` | `apns.p8_key` | contents of the `.p8` auth key (Apple Developer → Keys, APNs enabled) |
 | `APNS_KEY_ID` | `apns.key_id` | key ID of that `.p8` |
-| `APNS_TEAM_ID` | `apns.team_id` | Apple Team ID |
-| `APNS_BUNDLE_ID` | `apns.bundle_id` | `com.spot2fish.ios` |
+| `APNS_TEAM_ID` | `apns.team_id` | Apple Team ID (`XXF39BS9ND`) |
+| `APNS_BUNDLE_ID` | `apns.bundle_id` | `Spot2fish.Spot2fish` (must equal the App Store bundle id) |
 | `APNS_SANDBOX` | — | set truthy when pushing to Debug (Xcode-run) builds |
 
 Without credentials the job no-ops, so the feature is inert until configured.
@@ -64,8 +64,8 @@ Without credentials the job no-ops, so the feature is inert until configured.
 `/.well-known/apple-app-site-association` (`WellKnownController#aasa`) opens
 content links (`/spots/*`, `/posts/*`, `/profiles/*`, `/trips/*`, `/catches/*`,
 `/trophies/*`, Devise confirmation/password links) in the app. Set
-`APPLE_TEAM_ID` (or `apple.team_id` credentials) in production — the file
-serves a `TEAMID` placeholder otherwise. The Xcode project's Associated
+`APPLE_TEAM_ID=XXF39BS9ND` (or `apple.team_id` credentials) in production — the
+file serves a `TEAMID` placeholder otherwise. The Xcode project's Associated
 Domains entitlement lists `applinks:www.spot2fish.com` + apex.
 
 ## Native chrome & offline UX
@@ -98,31 +98,39 @@ xcodebuild -project ios/Spot2fish/Spot2fish.xcodeproj -scheme Spot2fish \
 
 ## TestFlight checklist
 
-1. Apple Developer portal: App ID `com.spot2fish.ios` with Push Notifications
-   + Associated Domains; APNs `.p8` key created and configured on Heroku (above).
-2. `APPLE_TEAM_ID` set in production so the AASA serves real appIDs (until
-   then `/.well-known/apple-app-site-association` serves a `TEAMID`
+1. Apple Developer portal: this ships as an **update to the existing app**
+   (App Store Apple ID `1014977861`, bundle id `Spot2fish.Spot2fish`) — reuse
+   its App ID; enable Push Notifications + Associated Domains on it if the
+   shipped version lacked them (then regenerate provisioning). Create an APNs
+   `.p8` key and configure it on Heroku (above).
+2. `APPLE_TEAM_ID=XXF39BS9ND` set in production so the AASA serves real appIDs
+   (until then `/.well-known/apple-app-site-association` serves a `TEAMID`
    placeholder and universal links won't associate).
-3. Xcode: select your team under Signing & Capabilities (`DEVELOPMENT_TEAM`
-   is deliberately not committed), and flip the `aps-environment` entitlement
-   from `development` to `production` — the committed
-   `Spot2fish.entitlements` is dev-only, so pushes silently miss TestFlight
-   builds until it's flipped.
-4. Xcode: bump `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION`, Product →
+3. Xcode: select team `XXF39BS9ND` under Signing & Capabilities
+   (`DEVELOPMENT_TEAM` is deliberately not committed — set it locally), and flip
+   the `aps-environment` entitlement from `development` to `production` — the
+   committed `Spot2fish.entitlements` is dev-only, so pushes silently miss
+   TestFlight builds until it's flipped.
+4. Xcode: `MARKETING_VERSION` is set to `2.7` (the live App Store version is
+   `2.6`). Set `CURRENT_PROJECT_VERSION` (build) — `1` is fine for the new 2.7
+   train; if App Store Connect rejects it as not higher, bump it. Product →
    Archive → Distribute (App Store Connect).
-5. App Store Connect (the app record does not exist yet — the Developer
-   account does): create the app (bundle id `com.spot2fish.ios`, name,
-   primary category — Sports/Lifestyle, SKU). Then, for first submission:
-   - **Screenshots** at the required iPhone sizes (6.9" and 6.5"); capture from
-     the simulator running against a seeded server.
-   - **App Privacy** questionnaire mirroring `PrivacyInfo.xcprivacy`: precise
-     location, photos/videos, email, user content — all *linked to identity,
-     not used for tracking*, purpose App Functionality.
-   - **Age rating** questionnaire: declare user-generated content (posts,
-     comments) and the moderation controls; this lands the rating around
-     12+/17+.
+5. App Store Connect — this is an **update to the existing listing**
+   (Apple ID `1014977861`), not a new record. Existing metadata, screenshots,
+   marketing icon, SKU, custom License Agreement, and content-rights
+   attestation are **preserved automatically**; just create a new version,
+   attach the build, write "What's New", and submit. Revisit only what the
+   new capabilities change:
+   - **App Privacy**: confirm the answers still match `PrivacyInfo.xcprivacy`
+     (precise location, photos/videos, email, user content — all *linked to
+     identity, not used for tracking*, App Functionality) — update if the
+     shipped version collected less.
+   - **Screenshots**: only if the UI changed materially; required iPhone sizes
+     are 6.9" and 6.5", captured from the simulator against a seeded server.
+   - **Age rating**: ensure user-generated content (posts, comments) + the
+     moderation controls are declared (lands around 12+/17+).
    - **Privacy Policy URL** (`/privacy-policy`) and terms/EULA
-     (`/terms-and-conditions`) — required fields.
+     (`/terms-and-conditions`) — already required fields on the listing.
    - **Demo account** in review notes: dev quick-login is **not** in
      production, so provide a real account + password. Note how to trigger
      location ("Find spots near me" on Discover) and camera (composer/catch
