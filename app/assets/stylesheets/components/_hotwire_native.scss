@@ -7,6 +7,10 @@ body.hotwire-native {
     border-radius: 0;
     min-height: 100vh;
     min-height: 100dvh;
+    // viewport-fit=cover (meta_app) lets content slide under the status bar/notch,
+    // so pad the top inset too — without this the first row renders cut off until
+    // the user pulls down. Bottom inset keeps content clear of the home indicator.
+    padding-top: env(safe-area-inset-top);
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 

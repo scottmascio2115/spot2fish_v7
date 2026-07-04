@@ -1,4 +1,5 @@
 import { BridgeComponent } from "@hotwired/hotwire-native-bridge"
+import { setCoordinate } from "./coordinate_fields"
 
 // Spot-form location picker for the iOS shell: opens a native MapKit screen
 // (draggable pin + search) and writes the chosen coordinates back into the
@@ -13,9 +14,8 @@ export default class extends BridgeComponent {
     this.send("pick", this.currentCoordinates(), (message) => {
       const { latitude, longitude } = message.data
       if (latitude == null || longitude == null) return
-      this.latTarget.value = latitude
-      this.longTarget.value = longitude
-      this.latTarget.dispatchEvent(new Event("change", { bubbles: true }))
+      setCoordinate(this.latTarget, latitude)
+      setCoordinate(this.longTarget, longitude)
     })
   }
 

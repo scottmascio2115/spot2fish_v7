@@ -1,4 +1,4 @@
-<div class="card mb-2 mt-3" data-controller="bridge--map-picker">
+<div class="card mb-2 mt-3" data-controller="bridge--map-picker bridge--geolocation">
   <div class="card-header">
     <%= m3_icon('add_location_alt') %>
     <%= turbo_native_app? ? 'Create Spot: Pick a Location on the Map' : 'Create Spot: Click Google Map to Set Lat/Long' %>
@@ -16,16 +16,23 @@
         <%= f.md_text_field :lat, label: turbo_native_app? ? 'Latitude' : 'Latitude (click map to set)',
                                   readonly: true,
                                   value: spot.lat || '26.709552148360842',
-                                  data: { 'bridge--map-picker-target': 'lat' } %>
+                                  data: { 'bridge--map-picker-target': 'lat', 'bridge--geolocation-target': 'lat' } %>
         <%= f.md_text_field :long, label: turbo_native_app? ? 'Longitude' : 'Longitude (click map to set)',
                                    readonly: true,
                                    value: spot.long || '-82.26318349312675',
-                                   data: { 'bridge--map-picker-target': 'long' } %>
+                                   data: { 'bridge--map-picker-target': 'long', 'bridge--geolocation-target': 'long' } %>
       </div>
       <% if turbo_native_app? %>
         <button type="button" class="m3-btn m3-btn--tonal mb-2"
                 data-action="click->bridge--map-picker#pick">
           <%= m3_icon('map') %> Pick location on map
+        </button>
+        <%# Native CoreLocation only answers inside the iOS shell, so this button is
+            app-only; on the web the send would hang with no bridge to reply. %>
+        <button type="button" class="m3-btn m3-btn--tonal mb-2"
+                data-action="click->bridge--geolocation#fill"
+                data-bridge--geolocation-target="button">
+          <%= m3_icon('my_location') %> Use my location
         </button>
       <% end %>
       <div data-controller="visibility">

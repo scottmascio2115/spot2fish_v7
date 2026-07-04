@@ -28,7 +28,12 @@ final class MapPickerComponent: BridgeComponent {
         }
 
         let navigation = UINavigationController(rootViewController: picker)
-        navigation.modalPresentationStyle = .fullScreen
+        // .overFullScreen (not .fullScreen): still visually full-screen, but keeps
+        // the presenting web page in the hierarchy. .fullScreen removes it, which
+        // makes Hotwire deactivate + re-render /spots/new on return — wiping the
+        // Stimulus controller (and its pending bridge callback) so the picked
+        // coordinates never reach the form. Keep the web page alive underneath.
+        navigation.modalPresentationStyle = .overFullScreen
         viewController?.present(navigation, animated: true)
     }
 

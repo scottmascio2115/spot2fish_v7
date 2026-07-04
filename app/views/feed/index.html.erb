@@ -1,5 +1,7 @@
 <div class="m3-feed">
-  <%= render 'shared/feed_toggle' %>
+  <%# In-app the native bottom tabs already provide Feed + Discover, so the toggle
+      is redundant there; keep it on the web where there's no native nav. %>
+  <%= render 'shared/feed_toggle' unless turbo_native_app? %>
   <%# The content filter sits on its own row below the Feed/Discover toggle; the
       wrapper forces a line break since .m3-segmented is inline-flex. %>
   <div class="m3-feed__filter">

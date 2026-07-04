@@ -48,6 +48,11 @@ final class PhotoPickerComponent: BridgeComponent {
     private func presentCamera() {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
+        // .overFullScreen keeps the presenting web page alive underneath so the
+        // reply (base64 photo) reaches its bridge callback. .fullScreen removes
+        // the web page's view, forcing a re-render on return that wipes the
+        // pending callback — see MapPickerComponent for the same fix.
+        picker.modalPresentationStyle = .overFullScreen
         cameraDelegate = CameraDelegate { [weak self] image in
             self?.finish(with: image)
         }

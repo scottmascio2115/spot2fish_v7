@@ -27,7 +27,11 @@
           <div class="m3-spot-card__actions">
             <%= render 'shared/like_button', likeable: catch %>
             <% if owns %>
-              <%= link_to edit_catch_path(catch), class: "m3-btn m3-btn--outlined", id: "edit_catch_#{catch.id}" do %>
+              <%# In-app, edit is a modal (path config), and edit.html.erb renders
+                  no turbo-frame (app_aware_frame_tag), so navigating within the
+                  card frame yields "Content Missing" — break out to _top instead. %>
+              <%= link_to edit_catch_path(catch), class: "m3-btn m3-btn--outlined", id: "edit_catch_#{catch.id}",
+                          data: ({ turbo_frame: "_top" } if turbo_native_app?) do %>
                 <%= m3_icon('edit') %> Edit
               <% end %>
             <% else %>

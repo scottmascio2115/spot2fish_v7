@@ -27,12 +27,34 @@ final class SpotCreationUITests: Spot2fishUITestCase {
         let nameField = app.webViews.textFields.firstMatch
         XCTAssertTrue(nameField.waitForExistence(timeout: Self.coldLoad), "spot form never loaded")
 
-        // Native MapKit picker round-trip.
+        // The form seeds latitude to a known default; confirm it's readable now
+        // so the post-pick assertion below is meaningful (not a silent pass if
+        // the field value never surfaces to XCUITest).
+        let defaultLat = "26.709552148360842"
+        let latField = app.webViews.textFields
+            .matching(NSPredicate(format: "value == %@", defaultLat)).firstMatch
+        XCTAssertTrue(latField.waitForExistence(timeout: 5), "default latitude seed not readable on the form")
+
+        // Native MapKit picker round-trip. Pan the map so "Done" hands back a
+        // coordinate that differs from the form's default seed — otherwise a
+        // broken write-back (coords never propagate) would go unnoticed because
+        // the default already matches.
         XCTAssertTrue(app.tapWeb("Pick location on map"))
         let pickerBar = app.navigationBars["Pick a Location"]
         XCTAssertTrue(pickerBar.waitForExistence(timeout: 10), "native map picker never presented")
+        let map = app.maps.firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 5), "map view never appeared in the picker")
+        map.swipeUp()
+        map.swipeLeft()
         pickerBar.buttons["Done"].tap()
         XCTAssertFalse(pickerBar.waitForExistence(timeout: 2))
+
+        // After panning, the latitude field must no longer hold the default seed,
+        // proving the bridge wrote the picked coordinate back into the form.
+        XCTAssertFalse(
+            latField.waitForExistence(timeout: 3),
+            "map pick did not update the latitude field — coordinates are not propagating"
+        )
 
         // Name the spot (first text field on the form).
         nameField.tap()

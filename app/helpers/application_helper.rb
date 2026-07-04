@@ -24,6 +24,11 @@ module ApplicationHelper
     options[:class]    = [options[:class], 'm3-zoomable'].compact.join(' ')
     options[:tabindex] = 0
     options[:role]     = 'button'
+    # Lazy-load + async-decode so a feed/profile full of photos doesn't make
+    # WebKit decode every full-size image at once — that memory pressure (see
+    # WKWebView "markAllLayersVolatile") drops images as broken in the iOS shell.
+    options[:loading]  ||= 'lazy'
+    options[:decoding] ||= 'async'
     options[:data]     = (options[:data] || {}).merge(action: 'click->lightbox#open keydown.enter->lightbox#open')
     image_tag web_image(attachment, resize_to_limit: resize_to_limit), **options
   end
@@ -34,7 +39,8 @@ module ApplicationHelper
     return avatar_placeholder(user, dimension, size) unless user.avatar.attached?
 
     image_tag web_image(user.avatar, resize_to_limit: [size * 3, size * 3]),
-              class: 'm3-avatar', style: dimension, alt: user.name
+              class: 'm3-avatar', style: dimension, alt: user.name,
+              loading: 'lazy', decoding: 'async'
   end
 
   # Silhouette fallback shown when a user has no uploaded avatar.

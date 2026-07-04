@@ -1,4 +1,5 @@
 import { BridgeComponent } from "@hotwired/hotwire-native-bridge"
+import { setCoordinate } from "./coordinate_fields"
 
 // Native replacement for geolocation_controller: asks the iOS shell for the
 // device location (CoreLocation) instead of the WKWebView geolocation prompt.
@@ -8,7 +9,7 @@ import { BridgeComponent } from "@hotwired/hotwire-native-bridge"
 export default class extends BridgeComponent {
   static component = "geolocation"
   static values = { url: String }
-  static targets = ["button"]
+  static targets = ["button", "lat", "long"]
 
   locate(event) {
     event.preventDefault()
@@ -21,6 +22,25 @@ export default class extends BridgeComponent {
       }
       this.redirect(latitude, longitude)
     })
+  }
+
+  // Spot-form variant: instead of navigating, write the device location into the
+  // form's readonly lat/long fields (shared with bridge--map-picker).
+  fill(event) {
+    event.preventDefault()
+    this.setBusy(true)
+    this.send("request", {}, (message) => {
+      this.setBusy(false)
+      const { latitude, longitude } = message.data
+      if (latitude == null || longitude == null) return
+      this.writeCoordinates(latitude, longitude)
+    })
+  }
+
+  writeCoordinates(latitude, longitude) {
+    if (!this.hasLatTarget || !this.hasLongTarget) return
+    setCoordinate(this.latTarget, latitude)
+    setCoordinate(this.longTarget, longitude)
   }
 
   redirect(latitude, longitude) {

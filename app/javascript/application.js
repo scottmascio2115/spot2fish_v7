@@ -21,25 +21,19 @@ import "chartjs-adapter-date-fns"
 Chartkick.use(Chart)
 window.Chartkick = Chartkick
 
-document.addEventListener('turbo:click', () => {
-  const spinner = document.getElementById('spinner');
-  if (spinner) spinner.classList.add('show');
-});
+const showSpinner = () => document.getElementById('spinner')?.classList.add('show');
+const hideSpinner = () => document.getElementById('spinner')?.classList.remove('show');
 
-document.addEventListener('turbo:before-fetch-request', () => {
-  const spinner = document.getElementById('spinner');
-  if (spinner) spinner.classList.add('show');
-});
-
-document.addEventListener('turbo:before-fetch-response', () => {
-  const spinner = document.getElementById('spinner');
-  if (spinner) spinner.classList.remove('show');
-});
-
-document.addEventListener('turbo:load', () => {
-  const spinner = document.getElementById('spinner');
-  if (spinner) spinner.classList.remove('show');
-});
+// Show the spinner when an actual fetch starts — NOT on turbo:click. In the iOS
+// shell, tapping a link that opens a native modal (e.g. New Spot) is intercepted
+// before any fetch happens on this page, so the fetch/response events that would
+// hide the spinner fire in the modal's separate webview. Keying off the click
+// left the underlying page spinning forever when the modal was dismissed.
+document.addEventListener('turbo:before-fetch-request', showSpinner);
+document.addEventListener('turbo:before-fetch-response', hideSpinner);
+document.addEventListener('turbo:load', hideSpinner);
+// Safety net: hide when the page is (re)shown, e.g. returning from a native modal.
+window.addEventListener('pageshow', hideSpinner);
 
 function setCoordinateField(id, value) {
   const field = document.getElementById(id);

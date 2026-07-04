@@ -55,14 +55,20 @@ describe("bridge/map_picker_controller", () => {
     sendSpy.mockImplementation((event, data, callback) =>
       callback({ data: { latitude: 28.1, longitude: -80.9 } })
     )
-    const changed = vi.fn()
-    latField.addEventListener("change", changed)
+    // Both fields must fire input+change so any listeners (and the submitted
+    // value) reflect the new coordinates, not just latitude.
+    const latChange = vi.fn(), longChange = vi.fn(), latInput = vi.fn()
+    latField.addEventListener("change", latChange)
+    longField.addEventListener("change", longChange)
+    latField.addEventListener("input", latInput)
 
     button.click()
 
     expect(latField.value).toBe("28.1")
     expect(longField.value).toBe("-80.9")
-    expect(changed).toHaveBeenCalled()
+    expect(latChange).toHaveBeenCalled()
+    expect(longChange).toHaveBeenCalled()
+    expect(latInput).toHaveBeenCalled()
   })
 
   it("leaves the fields alone when the picker is cancelled", () => {

@@ -10,8 +10,11 @@
         <% end %>
       </div>
       <div class="col-4">
-        <%= link_to spots_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
-          <%= m3_icon('home') %> My Spots
+        <%# In-app the native Spots tab already covers this, so the link is redundant. %>
+        <% unless turbo_native_app? %>
+          <%= link_to spots_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
+            <%= m3_icon('home') %> My Spots
+          <% end %>
         <% end %>
       </div>
     </div>

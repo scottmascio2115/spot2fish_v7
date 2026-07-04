@@ -73,3 +73,60 @@ describe("bridge/geolocation_controller", () => {
     expect(button.getAttribute("aria-busy")).toBe("true")
   })
 })
+
+// The spot form reuses this component to fill readonly lat/long fields (no redirect).
+const FILL_HTML = `
+  <div data-controller="bridge--geolocation">
+    <input data-bridge--geolocation-target="lat" readonly>
+    <input data-bridge--geolocation-target="long" readonly>
+    <button data-bridge--geolocation-target="button"
+            data-action="click->bridge--geolocation#fill">Use my location</button>
+  </div>
+`
+
+describe("bridge/geolocation_controller #fill", () => {
+  let element, button, latField, longField, sendSpy
+
+  beforeEach(async () => {
+    sendSpy = vi.spyOn(BridgeGeolocationController.prototype, "send")
+    ;({ element } = await mount("bridge--geolocation", BridgeGeolocationController, FILL_HTML))
+    button = element.querySelector("button")
+    latField = element.querySelector("[data-bridge--geolocation-target='lat']")
+    longField = element.querySelector("[data-bridge--geolocation-target='long']")
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    teardown()
+  })
+
+  it("writes the device location into both fields and stays on the page", () => {
+    sendSpy.mockImplementation((event, data, callback) =>
+      callback({ data: { latitude: 30.2, longitude: -81.4 } })
+    )
+    const latChange = vi.fn(), longChange = vi.fn()
+    latField.addEventListener("change", latChange)
+    longField.addEventListener("change", longChange)
+
+    button.click()
+
+    expect(sendSpy).toHaveBeenCalledWith("request", {}, expect.any(Function))
+    expect(latField.value).toBe("30.2")
+    expect(longField.value).toBe("-81.4")
+    expect(latChange).toHaveBeenCalled()
+    expect(longChange).toHaveBeenCalled()
+    expect(button.disabled).toBe(false)
+  })
+
+  it("re-enables the button and leaves fields untouched when no location is returned", () => {
+    sendSpy.mockImplementation((event, data, callback) =>
+      callback({ data: { latitude: null, longitude: null } })
+    )
+    latField.value = "26.7"
+
+    button.click()
+
+    expect(latField.value).toBe("26.7")
+    expect(button.disabled).toBe(false)
+  })
+})
