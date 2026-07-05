@@ -6,7 +6,9 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 ruby '3.3.2'
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-gem 'rails'
+# Pinned to the 8.0 series: security patches are backported here, and staying on
+# a minor keeps this a low-risk bump (8.1 handled separately). See Dependabot sweep.
+gem 'rails', '~> 8.0.5'
 
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
 gem 'sprockets-rails'
