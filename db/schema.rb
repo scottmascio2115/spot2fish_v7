@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_07_04_082739) do
+ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -140,6 +140,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_04_082739) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "email_enrolled", default: true, null: false
+    t.datetime "ios_announcement_sent_at"
   end
 
   create_table "fishes", force: :cascade do |t|
@@ -374,6 +375,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_04_082739) do
     t.boolean "founder", default: false, null: false
     t.boolean "smoke_test", default: false, null: false
     t.datetime "feature_announcement_sent_at"
+    t.datetime "ios_announcement_sent_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["founder"], name: "index_users_on_founder"

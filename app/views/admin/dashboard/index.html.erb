@@ -61,5 +61,6 @@
     <%= button_to 'Send welcome email', admin_invoke_welcome_email_path, method: :post, params: { welcome_email: 'true' }, class: 'm3-btn m3-btn--tonal' %>
     <%= button_to 'Send AI email', admin_invoke_welcome_email_path, method: :post, params: { ai_email: 'true' }, class: 'm3-btn m3-btn--tonal' %>
     <%= button_to 'Send feature announcement', admin_invoke_welcome_email_path, method: :post, params: { announcement: 'true' }, class: 'm3-btn m3-btn--tonal' %>
+    <%= button_to 'Send iOS app announcement', admin_invoke_welcome_email_path, method: :post, params: { ios_announcement: 'true' }, class: 'm3-btn m3-btn--tonal' %>
   </div>
 </section>

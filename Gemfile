@@ -87,6 +87,10 @@ group :development do
   # Speed up commands on slow machines / big apps [https://github.com/rails/spring]
   # gem "spring"
   gem 'rails-routes'
+
+  # Generate the App Store QR code PNG (rake assets:app_store_qr). Only used by
+  # the one-time generator task; production reads the committed PNG.
+  gem 'rqrcode'
 end
 
 gem 'faker'

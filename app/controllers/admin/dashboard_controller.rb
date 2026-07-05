@@ -46,6 +46,9 @@ module Admin
         AiMailer.ai_email(user_id)
       elsif params[:announcement]
         FeatureAnnouncementMailer.announce(user_id)
+      elsif params[:ios_announcement]
+        user = User.find(user_id)
+        IosAnnouncementMailer.announce(email: user.email, name: user.name)
       end
     end
   end
