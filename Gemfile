@@ -31,7 +31,7 @@ gem 'kaminari'
 gem 'chartkick'
 gem 'groupdate'
 
-gem 'devise', '~> 4.9'
+gem 'devise', '~> 5.0'
 
 gem 'httparty'
 
