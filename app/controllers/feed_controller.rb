@@ -134,12 +134,13 @@ class FeedController < ApplicationController
     FeedRanker.new(items, seed: feed_seed, like_counts: like_counts(items)).ranked
   end
 
+  # Source methods feeding each filter tab: the Posts tab blends recasts in (a
+  # recast is a reposted post), the Catches tab blends trophies in.
+  FILTER_SOURCES = { 'posts' => %i[posts recasts], 'videos' => %i[videos],
+                     'my_spots' => %i[my_spots], 'catches' => %i[catches trophies] }.freeze
+
   def filtered_collection
-    case feed_type
-    when 'posts', 'videos', 'my_spots' then sources.public_send(feed_type).to_a
-    when 'catches' then sources.catches.to_a + sources.trophies.to_a
-    else []
-    end
+    FILTER_SOURCES.fetch(feed_type, []).flat_map { |source| sources.public_send(source).to_a }
   end
 
   # --- Public-spots search view ----------------------------------------------

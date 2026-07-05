@@ -30,6 +30,12 @@ class FeedSources
     post_includes(Post.where(user_id: followed_author_ids))
   end
 
+  # Recasts by anglers you follow, for the "Posts" filter tab (a recast is a
+  # reposted post). recast_includes applies the :visible scope + eager loads.
+  def recasts
+    recast_includes(Recast.where(user_id: followed_author_ids))
+  end
+
   # Platform-wide video posts (the Videos filter and the blend's video pool
   # share this scoping): any angler's video, minus smoke-test accounts.
   def videos
@@ -85,7 +91,7 @@ class FeedSources
   # Newest-WINDOW [type, id, created_at] tuples from a candidate scope. `cols`
   # names the id/created_at columns to pluck (qualified for joined scopes).
   def pool(type, scope, cols = %i[id created_at])
-    tuples(type, windowed(scope).pluck(*cols))
+    windowed(scope).pluck(*cols).map { |id, created_at| [type, id, created_at] }
   end
 
   # Non-video posts, catches, trophies and recasts from your crew, merged
@@ -112,10 +118,6 @@ class FeedSources
   # WINDOW candidates (id tiebreaker keeps the window itself stable).
   def windowed(scope)
     scope.where(created_at: ...@anchor_time).order(created_at: :desc, id: :desc).limit(@window)
-  end
-
-  def tuples(type, rows)
-    rows.map { |id, created_at| [type, id, created_at] }
   end
 
   # --- Scoping + eager loading -------------------------------------------------

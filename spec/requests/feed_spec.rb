@@ -162,6 +162,17 @@ RSpec.describe 'Feed', type: :request do
 
         expect(response.body).not_to include('UNFOLLOWED-RECAST-POST')
       end
+
+      it "includes a followed angler's recast in the Posts filter tab" do
+        user.follow(followed)
+        original = create(:post, user: stranger, body: 'POSTS-TAB-RECAST')
+        create(:recast, user: followed, post: original)
+
+        get feed_path(type: 'posts')
+
+        expect(response.body).to include('POSTS-TAB-RECAST')
+        expect(response.body).to include('recast this')
+      end
     end
 
     it 'hides reported posts and spots until they are reviewed' do

@@ -7,6 +7,11 @@
 class ProfileTimeline
   TYPES = %w[all posts spots catches].freeze
 
+  # Which source methods feed each filter. Recasts ride along with posts (a
+  # recast is a reposted post); trophies with catches (a trophy tops a catch).
+  SOURCES = { 'posts' => %i[posts recasts], 'spots' => %i[spots],
+              'catches' => %i[catches trophies] }.freeze
+
   # Normalizes a raw :type param to an allow-listed filter value.
   def self.normalize_type(param)
     TYPES.include?(param) ? param : 'all'
@@ -20,12 +25,10 @@ class ProfileTimeline
   end
 
   def items
-    items = []
-    items.concat(posts)    if show?('posts')
-    items.concat(spots)    if show?('spots')
-    items.concat(catches)  if show?('catches')
-    items.concat(trophies) if show?('catches')
-    items.sort_by(&:created_at).reverse
+    SOURCES.select { |kind, _| show?(kind) }
+           .values.flatten
+           .flat_map { |source| send(source) }
+           .sort_by(&:created_at).reverse
   end
 
   private
@@ -38,6 +41,16 @@ class ProfileTimeline
   def posts
     @user.posts.not_under_review
          .includes(:likes, :recasts, user: { avatar_attachment: :blob }).with_attached_photo.to_a
+  end
+
+  # Posts this angler reposted, surfaced on their timeline keyed on the recast's
+  # own created_at (see feed/_item, which renders the "recast this" lead-in).
+  # Recasts of their own posts are skipped to avoid a near-duplicate card.
+  # Eager-loading mirrors FeedSources#recast_includes to keep prosopite quiet.
+  def recasts
+    @user.recasts.visible.where.not(posts: { user_id: @user.id })
+         .includes(user: { avatar_attachment: :blob },
+                   post: [:likes, :recasts, { user: { avatar_attachment: :blob }, photo_attachment: :blob }]).to_a
   end
 
   def spots

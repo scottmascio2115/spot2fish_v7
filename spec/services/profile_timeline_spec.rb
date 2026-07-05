@@ -24,23 +24,32 @@ RSpec.describe ProfileTimeline do
       create(:catch, :with_photo, user: user, spot: create(:spot, users: [user]),
                                   length: 44, weight: nil).trophies.first
     end
+    # A post this user reposted — surfaces on their timeline as a recast.
+    let!(:recast) { create(:recast, user: user, post: create(:post, user: create(:user))) }
 
     before do
       # Content that must never surface on a public timeline.
       create(:spot, users: [user])                    # private spot
       create(:catch, user: user, public: false)       # private catch
       create(:post, user: create(:user))              # someone else's post
+      create(:recast, post: create(:post, user: create(:user))) # someone else's recast
     end
 
-    it 'returns posts, public spots, public catches, and trophies newest-first' do
+    it 'returns posts, recasts, public spots, public catches, and trophies newest-first' do
       items = described_class.new(user, type: 'all').items
 
-      expect(items).to contain_exactly(post, public_spot, public_catch, trophy)
+      expect(items).to contain_exactly(post, recast, public_spot, public_catch, trophy)
       expect(items).to eq(items.sort_by(&:created_at).reverse)
     end
 
-    it 'narrows to posts only' do
-      expect(described_class.new(user, type: 'posts').items).to contain_exactly(post)
+    it 'narrows to posts (including recasts) only' do
+      expect(described_class.new(user, type: 'posts').items).to contain_exactly(post, recast)
+    end
+
+    it 'excludes a recast of the user\'s own post to avoid a duplicate card' do
+      self_recast = create(:recast, user: user, post: create(:post, user: user))
+
+      expect(described_class.new(user, type: 'posts').items).not_to include(self_recast)
     end
 
     it 'narrows to public spots only' do
