@@ -34,4 +34,17 @@ Depends on the merged Ruby/JS half (verified present on branch `feature/quick-sp
 ## I3 note (decision)
 Success redirects to `spot_path(@spot)` = `/spots/:id` (show page). Path config has NO rule for `/spots/[0-9]+$`, so it uses the DEFAULT push presentation onto the Spots tab nav stack — which is exactly the desired behavior (land on show page, rename one tap away). **No path-config change needed; both files already in sync.** I3 = documented no-op.
 
-## Next: confirm I1 unit gate green → commit → I2
+## ✅ iOS-native pass COMPLETE
+
+All four tasks implemented, no stubs, each committed:
+- I1 `65dd7c2` — status field in GeolocationComponent reply + Swift unit tests.
+- I2 `bbb0bfd` — openSettings bridge path (Swift) + JS comment update.
+- I3 `8f46861` — path-config no-op (documented; /spots/:id uses default push).
+- I4 `b4d9b9c` — QuickSpotMarkUITests full flow + extended cleanup sweep.
+
+**All three gates green:**
+- `bin/verify` → RSpec 1189/0, rubocop 0 offenses, brakeman clean, Vitest 93/93. (Re-run after the I2 JS comment edit; still green.)
+- `bin/ios-test --unit` → passed (incl. GeolocationComponentTests).
+- `bin/ios-test` → 32 passed / 0 failed / 0 skipped; `QuickSpotMarkUITests.testMarkSpotCreatesSpotFromDeviceLocation` = Passed. locate/fill callers unchanged and green (GeolocationUITests "near me" still passes).
+
+**Standing note for whoever runs bin/ios-test next:** the dev seed is non-idempotent and `bin/ios-test` aborts on `db:seed` failure. If your dev DB is already seeded, boot a dev server yourself first (`bin/rails server -e development -p 3000`) so the harness reuses it and skips the seed. (I stopped the one I booted after the run.)
