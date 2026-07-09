@@ -2,7 +2,9 @@ import CoreLocation
 import HotwireNative
 
 /// Answers the web `bridge--geolocation` controller with a one-shot device
-/// location (Discover / Public Spots "near me").
+/// location. Two web callers read only the coordinates (Discover / Public
+/// Spots "near me" via `locate`/`fill`); the `mark` action (quick spot) also
+/// reads `status` to tell an authorization denial apart from a failed fix.
 final class GeolocationComponent: BridgeComponent {
     override class var name: String { "geolocation" }
 
@@ -11,26 +13,57 @@ final class GeolocationComponent: BridgeComponent {
     override func onReceive(message: Message) {
         guard message.event == "request" else { return }
 
-        requester.request { [weak self] coordinate in
-            let reply = LocationMessage(
-                latitude: coordinate?.latitude,
-                longitude: coordinate?.longitude
-            )
-            self?.reply(to: "request", with: reply)
+        requester.request { [weak self] outcome in
+            self?.reply(to: "request", with: LocationMessage(outcome: outcome))
         }
     }
+}
 
-    private struct LocationMessage: Encodable {
-        let latitude: Double?
-        let longitude: Double?
+/// Result of a one-shot location request, mapped to the web contract:
+/// - `.ok` — a fix (coordinates present).
+/// - `.denied` — per-app permission is off (`.denied`/`.restricted`).
+/// - `.unavailable` — services off, `didFailWithError`, or no fix in time.
+enum LocationOutcome: Equatable {
+    case ok(latitude: Double, longitude: Double)
+    case denied
+    case unavailable
+}
+
+/// Reply payload for `bridge--geolocation`. `status` lets the web `mark`
+/// action branch (ok / denied / unavailable); `locate`/`fill` ignore it and
+/// read only `latitude`/`longitude` (nil → silent re-enable, exactly as
+/// before), so the shape stays backward compatible for all three callers.
+struct LocationMessage: Encodable, Equatable {
+    let status: String
+    let latitude: Double?
+    let longitude: Double?
+
+    init(outcome: LocationOutcome) {
+        switch outcome {
+        case let .ok(latitude, longitude):
+            self.status = "ok"
+            self.latitude = latitude
+            self.longitude = longitude
+        case .denied:
+            self.status = "denied"
+            self.latitude = nil
+            self.longitude = nil
+        case .unavailable:
+            self.status = "unavailable"
+            self.latitude = nil
+            self.longitude = nil
+        }
     }
 }
 
 /// One-shot CLLocationManager wrapper: requests when-in-use authorization if
-/// needed, then delivers a single fix (or nil on denial/failure).
+/// needed, then delivers a single `LocationOutcome` — a fix, a denial, or an
+/// "unavailable" (failure, or a fix that never arrives within `fixTimeout`).
 private final class LocationRequester: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
-    private var completion: ((CLLocationCoordinate2D?) -> Void)?
+    private var completion: ((LocationOutcome) -> Void)?
+    private var timeout: DispatchWorkItem?
+    private static let fixTimeout: TimeInterval = 15
 
     override init() {
         super.init()
@@ -38,17 +71,25 @@ private final class LocationRequester: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
 
-    func request(completion: @escaping (CLLocationCoordinate2D?) -> Void) {
+    func request(completion: @escaping (LocationOutcome) -> Void) {
         self.completion = completion
 
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
+            startFix()
         default:
-            finish(with: nil)
+            finish(with: .denied)
         }
+    }
+
+    private func startFix() {
+        // Don't leave the web button spinning forever if a fix never lands.
+        let work = DispatchWorkItem { [weak self] in self?.finish(with: .unavailable) }
+        timeout = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.fixTimeout, execute: work)
+        manager.requestLocation()
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -56,24 +97,30 @@ private final class LocationRequester: NSObject, CLLocationManagerDelegate {
 
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
+            startFix()
         case .denied, .restricted:
-            finish(with: nil)
+            finish(with: .denied)
         default:
             break
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        finish(with: locations.first?.coordinate)
+        if let coordinate = locations.first?.coordinate {
+            finish(with: .ok(latitude: coordinate.latitude, longitude: coordinate.longitude))
+        } else {
+            finish(with: .unavailable)
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        finish(with: nil)
+        finish(with: .unavailable)
     }
 
-    private func finish(with coordinate: CLLocationCoordinate2D?) {
-        completion?(coordinate)
+    private func finish(with outcome: LocationOutcome) {
+        timeout?.cancel()
+        timeout = nil
+        completion?(outcome)
         completion = nil
     }
 }
