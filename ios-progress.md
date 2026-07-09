@@ -6,7 +6,7 @@ Depends on the merged Ruby/JS half (verified present on branch `feature/quick-sp
 ## Task status
 - [x] I1 — `GeolocationComponent.swift` status field + Swift unit test  ✅ bin/ios-test --unit GREEN, committed (65dd7c2)
 - [x] I2 — `openSettings` bridge path (Swift) + JS comment update  ✅ Vitest 11/11 + bin/ios-test --unit GREEN, committing now
-- [ ] I3 — path-config: NO-OP (documented below) — will fold into next commit
+- [x] I3 — path-config: NO-OP. Verified `/spots/:id` show page has no rule → default push presentation (desired). `PathConfigurationTests` (bundled fallback) + ConfigurationsController unchanged and in sync. Nothing to change.
 - [ ] I4 — XCUITest full flow + cleanup  ← CURRENT
 
 ## I2 implementation
