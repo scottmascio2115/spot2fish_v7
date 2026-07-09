@@ -16,6 +16,10 @@
                   data: ({ turbo_frame: "new_spot" } unless turbo_native_app?) do %>
         <%= m3_icon('add_circle') %> New Spot
       <% end %>
+      <%# One-tap GPS create, in-app only (needs the native CoreLocation bridge). %>
+      <% if turbo_native_app? %>
+        <%= render 'spots/quick_mark_button' %>
+      <% end %>
     <% end %>
     <%= form_with url: spots_path, method: :get,
                   data: { turbo_frame: "spots", controller: "spot-search" } do |form| %>

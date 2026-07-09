@@ -147,6 +147,33 @@ RSpec.describe 'Spots', type: :request do
       end
     end
 
+    describe 'GET /spots quick-mark button (app variant only)' do
+      let(:native_ua) { 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+      it 'renders the app-only Mark Spot button for native user agents' do
+        get spots_path, headers: { 'User-Agent' => native_ua }
+
+        expect(response.body).to include('bridge--geolocation#mark')
+        expect(response.body).to include('Mark Spot')
+        expect(response.body).to include("data-bridge--geolocation-quick-url-value=\"#{quick_spots_path}\"")
+      end
+
+      it 'omits the Mark Spot button on the web' do
+        get spots_path
+
+        expect(response.body).not_to include('bridge--geolocation#mark')
+        expect(response.body).not_to include('Mark Spot')
+      end
+
+      it 'hides the Mark Spot button for a suspended poster even in the app' do
+        3.times { create(:report, reportable: create(:post, user: user)) }
+
+        get spots_path, headers: { 'User-Agent' => native_ua }
+
+        expect(response.body).not_to include('bridge--geolocation#mark')
+      end
+    end
+
     describe 'POST /spots/quick' do
       it 'creates one private spot at the exact coordinates and redirects to its show page' do
         expect do
