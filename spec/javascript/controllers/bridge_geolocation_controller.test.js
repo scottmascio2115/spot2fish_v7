@@ -130,3 +130,131 @@ describe("bridge/geolocation_controller #fill", () => {
     expect(button.disabled).toBe(false)
   })
 })
+
+// App-only "Mark Spot" one-tap create. Unlike locate/fill it POSTs to
+// /spots/quick on a fix and shows an explicit two-choice error on failure.
+const MARK_HTML = `
+  <div data-controller="bridge--geolocation"
+       data-bridge--geolocation-quick-url-value="/spots/quick"
+       data-bridge--geolocation-new-spot-url-value="/spots/new">
+    <button data-bridge--geolocation-target="button"
+            data-action="click->bridge--geolocation#mark">Mark Spot</button>
+  </div>
+`
+
+describe("bridge/geolocation_controller #mark", () => {
+  let element, button, sendSpy, assignSpy, submitSpy, csrfMeta
+
+  beforeEach(async () => {
+    csrfMeta = document.createElement("meta")
+    csrfMeta.name = "csrf-token"
+    csrfMeta.content = "test-csrf-token"
+    document.head.appendChild(csrfMeta)
+
+    assignSpy = vi.fn()
+    vi.stubGlobal("location", { origin: "http://localhost", assign: assignSpy })
+    submitSpy = vi
+      .spyOn(HTMLFormElement.prototype, "requestSubmit")
+      .mockImplementation(() => {})
+    // jsdom implements <dialog> but showModal/close support varies; stub them.
+    HTMLDialogElement.prototype.showModal = vi.fn(function () {
+      this.setAttribute("open", "")
+    })
+    HTMLDialogElement.prototype.close = vi.fn(function () {
+      this.removeAttribute("open")
+      this.dispatchEvent(new Event("close"))
+    })
+    sendSpy = vi.spyOn(BridgeGeolocationController.prototype, "send")
+    ;({ element } = await mount("bridge--geolocation", BridgeGeolocationController, MARK_HTML))
+    button = element.querySelector("button")
+  })
+
+  afterEach(() => {
+    csrfMeta.remove()
+    document
+      .querySelectorAll(".m3-location-dialog, form[action$='/spots/quick']")
+      .forEach((n) => n.remove())
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    teardown()
+  })
+
+  it("POSTs the coordinates to /spots/quick when the shell returns a fix", () => {
+    sendSpy.mockImplementation((event, data, callback) =>
+      callback({ data: { status: "ok", latitude: 28.1, longitude: -80.6 } })
+    )
+
+    button.click()
+
+    expect(sendSpy).toHaveBeenCalledWith("request", {}, expect.any(Function))
+    expect(submitSpy).toHaveBeenCalled()
+    const form = document.querySelector("form[action$='/spots/quick']")
+    expect(form).not.toBeNull()
+    expect(form.method).toBe("post")
+    expect(form.querySelector("input[name='lat']").value).toBe("28.1")
+    expect(form.querySelector("input[name='long']").value).toBe("-80.6")
+    expect(form.querySelector("input[name='authenticity_token']").value).toBe("test-csrf-token")
+    // No error dialog on the happy path.
+    expect(document.querySelector(".m3-location-dialog")).toBeNull()
+  })
+
+  it("keeps the button busy while awaiting the shell", () => {
+    sendSpy.mockImplementation(() => {})
+
+    button.click()
+
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute("aria-busy")).toBe("true")
+  })
+
+  it("does not POST, re-enables the button, and shows a denied error with both choices", () => {
+    sendSpy.mockImplementation((event, data, callback) => {
+      if (event === "request") callback({ data: { status: "denied", latitude: null, longitude: null } })
+    })
+
+    button.click()
+
+    expect(submitSpy).not.toHaveBeenCalled()
+    expect(button.disabled).toBe(false)
+    const dialog = document.querySelector(".m3-location-dialog")
+    expect(dialog).not.toBeNull()
+    expect(dialog.textContent).toContain("can't access your location")
+    expect(dialog.querySelector("[data-role='manual']")).not.toBeNull()
+    expect(dialog.querySelector("[data-role='settings']")).not.toBeNull()
+    expect(dialog.querySelector("[data-role='cancel']")).not.toBeNull()
+  })
+
+  it("shows the unavailable copy when the shell can't get a fix", () => {
+    sendSpy.mockImplementation((event, data, callback) => {
+      if (event === "request") callback({ data: { status: "unavailable" } })
+    })
+
+    button.click()
+
+    expect(submitSpy).not.toHaveBeenCalled()
+    const dialog = document.querySelector(".m3-location-dialog")
+    expect(dialog.textContent).toContain("Location Services may be off")
+  })
+
+  it("navigates to the New Spot form when the angler chooses manual entry", () => {
+    sendSpy.mockImplementation((event, data, callback) => {
+      if (event === "request") callback({ data: { status: "denied" } })
+    })
+    button.click()
+
+    document.querySelector("[data-role='manual']").click()
+
+    expect(assignSpy).toHaveBeenCalledWith("/spots/new")
+  })
+
+  it("asks the shell to open Settings when that choice is picked", () => {
+    sendSpy.mockImplementation((event, data, callback) => {
+      if (event === "request") callback({ data: { status: "denied" } })
+    })
+    button.click()
+
+    document.querySelector("[data-role='settings']").click()
+
+    expect(sendSpy).toHaveBeenCalledWith("openSettings", {}, expect.any(Function))
+  })
+})

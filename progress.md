@@ -3,9 +3,25 @@
 Source of truth: `docs/features/quick_spot_mark_requirements.md`. Re-read it every iteration.
 
 ## Task status
-- [ ] T1 — Route + `SpotsController#quick` + request spec  (IMPLEMENTED, awaiting bin/verify green + commit)
-- [ ] T2 — `mark` action in `bridge/geolocation_controller.js` + Vitest
-- [ ] T3 — app-only quick-mark button partial on Spots index + spec
+- [x] T1 — Route + `SpotsController#quick` + request spec  ✅ bin/verify GREEN, committed (0cd1167)
+- [x] T2 — `mark` action in `bridge/geolocation_controller.js` + Vitest  ✅ bin/verify GREEN (1186 RSpec / 93 Vitest / 0 rubocop), committed
+- [ ] T3 — app-only quick-mark button partial on Spots index + spec  ← CURRENT
+
+## T2 implementation notes
+- Added `mark` action + helpers (`submitQuickMark`, `hiddenInput`, `csrfToken`, `showLocationError`, `buildLocationDialog`, `dialogButton`, `openSettings`) to the SHARED `bridge/geolocation_controller.js`. `locate`/`fill`/`writeCoordinates`/`redirect`/`setBusy` UNCHANGED — their 5 existing Vitest tests still pass (regression guard).
+- `mark` reads `message.data.status` ("ok"/"denied"/"unavailable"); locate/fill still only read latitude/longitude (back-compat). On "ok" → build+submit a hidden `<form>` (Turbo intercepts → follows the 302 to the show page; a `fetch` would swallow navigation). Button stays busy through nav (like locate). On failure → `setBusy(false)` + explicit dialog.
+- New Stimulus values: `quickUrl` (default `/spots/quick`), `newSpotUrl` (default `/spots/new`).
+- Dialog = native `<dialog>` (mirrors lightbox: `showModal()` with `setAttribute("open")` jsdom fallback), m3-styled (`app/assets/stylesheets/components/_location-dialog.scss`, imported in application.scss). Two actions `[data-role=manual]` → `window.location.assign(newSpotUrl)`, `[data-role=settings]` → `openSettings()`, plus `[data-role=cancel]` + backdrop dismiss. Copy differs denied vs unavailable.
+- **openSettings native call is a TODO** — `openSettings()` sends a `send("openSettings", {}, ...)` bridge message that the shell currently ignores (Swift side out of scope this loop). Manual-entry choice works fully today without it. See TODO comment in the action.
+- **Vitest gotcha:** jsdom 24 has `<dialog>` but NOT `showModal`/`close` — stub both on `HTMLDialogElement.prototype` in beforeEach (copied from lightbox test). Also stub `HTMLFormElement.prototype.requestSubmit` (jsdom would try real navigation) and `window.location` with an `assign` spy.
+
+## T3 notes (next / current)
+- Add app-only quick-mark button to `app/views/spots/index.html.erb`, guarded by `<% if turbo_native_app? %>`. Wire `data-controller="bridge--geolocation"` on a wrapper with `data-bridge--geolocation-quick-url-value` / `-new-spot-url-value`, and a button with `data-bridge--geolocation-target="button"` + `data-action="click->bridge--geolocation#mark"`. Use `m3-btn` + `m3_icon` (`add_location_alt` or `bolt`).
+- Existing index already has an app-variant `New Spot` link pattern to mirror. The "My Spots" tab + `!current_user.posting_suspended?` gating exists there.
+- Add a request/view spec: button present with native UA on `GET /spots`, absent on web UA. Mirror `spec/requests/hotwire_native_spec.rb` UA. Put it in `spec/requests/spots_spec.rb` (or hotwire_native_spec).
+
+**Branch:** feature/quick-spot-mark (branched off main; commit each task here).
+**Verify gotcha:** run `bin/verify` in ONE foreground call with a long timeout; multiple overlapping background runs orphan rspec processes and stall. Kill strays with `pkill -9 -f bin/rspec` before re-running.
 
 ## Key codebase facts discovered
 - `refresh_or_redirect_to` / `turbo_native_app?` come from turbo-rails gem (`Turbo::Native::Navigation`), NOT app code. `refresh_or_respond_with_success(path, notice)` in `application_controller.rb:58` wraps them for modal forms.

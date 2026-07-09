@@ -1,0 +1,35 @@
+// Explicit "we couldn't get your location" dialog for the app-only quick-mark
+// button (bridge--geolocation#mark). Rendered as a native <dialog> (showModal),
+// so it sits in the top layer above all page chrome, matching the lightbox.
+
+.m3-location-dialog {
+  width: min(92vw, 24rem);
+  max-width: 92vw;
+  margin: auto;
+  padding: 1.5rem;
+  color: var(--md-sys-color-on-surface, #1a1c1e);
+  background: var(--md-sys-color-surface, #fff);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-large, 1rem);
+  box-shadow: var(--m3-elevation-3);
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  &[open] {
+    display: block;
+  }
+}
+
+.m3-location-dialog__body {
+  margin: 0 0 1.25rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.m3-location-dialog__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
