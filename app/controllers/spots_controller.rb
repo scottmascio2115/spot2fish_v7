@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-class SpotsController < ApplicationController
+class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLength
   before_action :set_spot, only: %i[edit update destroy]
   before_action :set_viewable_spot, only: %i[show]
-  before_action :block_suspended_poster, only: %i[create]
+  before_action :block_suspended_poster, only: %i[create quick]
   before_action :load_attachable_catches, only: %i[new create edit update]
 
   # Two tabs: "My Spots" (your own, the default) and "Public Spots" (other
@@ -32,6 +32,22 @@ class SpotsController < ApplicationController
       refresh_or_respond_with_success spots_path, 'Spot was successfully created.'
     else
       render :new, status: :unprocessable_entity
+    end
+  end
+
+  # One-tap "mark my spot" from the iOS app: create a private spot from the
+  # device's GPS fix alone (no form). The client (bridge--geolocation#mark)
+  # POSTs only :lat/:long; we supply a timestamped placeholder name so the
+  # angler can keep fishing and rename/enrich the spot later. On success we
+  # send them to the new spot's show page (rename is one tap away).
+  def quick
+    @spot = build_quick_spot
+    return redirect_to spots_path, alert: "Couldn't mark this spot — your location wasn't available." unless @spot
+
+    if @spot.save
+      redirect_to spot_path(@spot), notice: 'Spot marked — tap to rename.'
+    else
+      redirect_to spots_path, alert: "Couldn't mark this spot. Please try again."
     end
   end
 
@@ -95,6 +111,39 @@ class SpotsController < ApplicationController
 
   def build_spot
     current_user.spots.build(spot_params.merge(user_ids: [current_user.id]))
+  end
+
+  # Build (but don't save) a private quick spot from the POSTed :lat/:long, or
+  # return nil when either coordinate is missing/invalid so the caller can send
+  # back a non-blocking alert instead of raising.
+  def build_quick_spot
+    lat = parse_coordinate(params[:lat], -90.0, 90.0)
+    long = parse_coordinate(params[:long], -180.0, 180.0)
+    return nil if lat.nil? || long.nil?
+
+    current_user.spots.build(
+      lat: lat, long: long, name: default_quick_name,
+      visibility: 'private_spot', user_ids: [current_user.id]
+    )
+  end
+
+  # Coerce a raw coordinate param into a finite float within range, or nil if
+  # it's missing, unparseable, non-finite, or out of bounds. Blank strings and
+  # values like "abc" become nil (Float() raises, which we rescue).
+  def parse_coordinate(raw, min, max)
+    value = Float(raw)
+    return nil unless value.finite?
+    return nil unless value.between?(min, max)
+
+    value
+  rescue ArgumentError, TypeError
+    nil
+  end
+
+  # Human, timestamped placeholder that survives the spot card's `titleize`:
+  # only letters and digits separated by spaces, e.g. "Quick Spot Jul 9 2 14 PM".
+  def default_quick_name
+    "Quick Spot #{Time.current.strftime('%b %-d %-l %M %p')}"
   end
 
   # Catches the user may optionally pin to this spot from the form: their own

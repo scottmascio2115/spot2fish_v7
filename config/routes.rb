@@ -8,6 +8,9 @@ Rails.application.routes.draw do
   end
 
   resources :spots do
+    collection do
+      post :quick # POST /spots/quick — one-tap create from GPS coordinates (iOS app)
+    end
     resources :comments, only: %i[index create destroy]
   end
 

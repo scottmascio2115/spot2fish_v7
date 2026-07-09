@@ -10,6 +10,13 @@ RSpec.describe 'Spots', type: :request do
       get spots_path
       expect(response).to redirect_to(new_user_session_path)
     end
+
+    it 'redirects a guest away from quick-mark without creating a spot' do
+      expect do
+        post quick_spots_path, params: { lat: '26.7', long: '-82.2' }
+      end.not_to change(Spot, :count)
+      expect(response).to redirect_to(new_user_session_path)
+    end
   end
 
   context 'when signed in' do
@@ -137,6 +144,76 @@ RSpec.describe 'Spots', type: :request do
         post spots_path, params: valid_params.deep_merge(spot: { catch_ids: [others_catch.id] })
 
         expect(others_catch.reload.spot).to be_nil
+      end
+    end
+
+    describe 'POST /spots/quick' do
+      it 'creates one private spot at the exact coordinates and redirects to its show page' do
+        expect do
+          post quick_spots_path, params: { lat: '26.71234', long: '-82.29876' }
+        end.to change(user.spots, :count).by(1)
+
+        spot = user.spots.last
+        expect(spot.lat.to_f).to eq(26.71234)
+        expect(spot.long.to_f).to eq(-82.29876)
+        expect(spot.visibility).to eq('private_spot')
+        expect(spot.name).to be_present
+        expect(response).to redirect_to(spot_path(spot))
+      end
+
+      it 'ignores any extra params beyond lat/long' do
+        post quick_spots_path, params: { lat: '26.7', long: '-82.2', name: 'Hacked', visibility: 'public_spot' }
+
+        spot = user.spots.last
+        expect(spot.name).not_to eq('Hacked')
+        expect(spot.visibility).to eq('private_spot')
+      end
+
+      it 'creates nothing and alerts when coordinates are missing' do
+        expect do
+          post quick_spots_path, params: { lat: '', long: '' }
+        end.not_to change(Spot, :count)
+
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to be_present
+      end
+
+      it 'creates nothing when coordinates are out of range' do
+        expect do
+          post quick_spots_path, params: { lat: '999', long: '-82.2' }
+        end.not_to change(Spot, :count)
+
+        expect(response).to redirect_to(spots_path)
+      end
+
+      it 'creates nothing when coordinates are unparseable' do
+        expect do
+          post quick_spots_path, params: { lat: 'abc', long: 'xyz' }
+        end.not_to change(Spot, :count)
+
+        expect(response).to redirect_to(spots_path)
+      end
+
+      it 'blocks a suspended poster' do
+        3.times { create(:report, reportable: create(:post, user: user)) }
+
+        expect do
+          post quick_spots_path, params: { lat: '26.7', long: '-82.2' }
+        end.not_to change(Spot, :count)
+        expect(response).to redirect_to(feed_path)
+      end
+
+      context 'in the iOS app variant (Turbo Native UA)' do
+        let(:native_ua) { 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+        it 'redirects to the new spot show page for the shell to follow' do
+          expect do
+            post quick_spots_path, params: { lat: '26.7', long: '-82.2' }, headers: { 'User-Agent' => native_ua }
+          end.to change(user.spots, :count).by(1)
+
+          expect(response).to have_http_status(:found)
+          expect(response).to redirect_to(spot_path(user.spots.last))
+        end
       end
     end
 
