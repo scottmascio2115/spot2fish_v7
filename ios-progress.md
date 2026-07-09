@@ -4,10 +4,14 @@ Source of truth: `docs/features/quick_spot_mark_requirements.md` §3a, §4, §5.
 Depends on the merged Ruby/JS half (verified present on branch `feature/quick-spot-mark`): `SpotsController#quick`, `bridge--geolocation#mark`, `_quick_mark_button` partial.
 
 ## Task status
-- [ ] I1 — `GeolocationComponent.swift` status field ("ok"/"denied"/"unavailable") + Swift unit test  ← IMPLEMENTED, running `bin/ios-test --unit`
-- [ ] I2 — `openSettings` bridge path (Swift) + wire JS Open Settings (remove TODO)
-- [ ] I3 — path-config (likely NO-OP — see note)
-- [ ] I4 — XCUITest full flow + cleanup
+- [x] I1 — `GeolocationComponent.swift` status field + Swift unit test  ✅ bin/ios-test --unit GREEN, committed (65dd7c2)
+- [x] I2 — `openSettings` bridge path (Swift) + JS comment update  ✅ Vitest 11/11 + bin/ios-test --unit GREEN, committing now
+- [ ] I3 — path-config: NO-OP (documented below) — will fold into next commit
+- [ ] I4 — XCUITest full flow + cleanup  ← CURRENT
+
+## I2 implementation
+- `GeolocationComponent.onReceive` now switches on `message.event`: `"request"` → `handleRequest()`, `"openSettings"` → `openSettings()` (calls `UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)`). Added `import UIKit`.
+- JS: the `openSettings()` action already sent the `openSettings` bridge message and the dialog's "Open Settings" button was already wired to it (from the Ruby/JS pass) — so the only JS edit was replacing the TODO comment with a note that the Swift side now handles it. Vitest openSettings case still green.
 
 ## Environment facts
 - Xcode 26.5, simulators incl. `iPhone 17` (bin/ios-test default DEVICE) available.

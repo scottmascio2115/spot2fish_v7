@@ -163,12 +163,10 @@ export default class extends BridgeComponent {
   }
 
   openSettings() {
-    // TODO(iOS native pass): add an `openSettings` action to
-    // GeolocationComponent.swift that calls
-    // UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!).
-    // Until that Swift side ships, this message is a harmless no-op in the shell
-    // — the "Enter it manually" choice above is the reliable fallback and works
-    // today without any native change.
+    // The shell's GeolocationComponent handles this event by deep-linking to
+    // Spot2fish's iOS Settings page (UIApplication.openSettingsURLString). On
+    // the web (no bridge) it's a harmless no-op; the "Enter it manually" choice
+    // is the fallback there.
     this.send("openSettings", {}, () => {})
   }
 

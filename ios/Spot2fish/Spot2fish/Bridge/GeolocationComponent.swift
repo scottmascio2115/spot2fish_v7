@@ -1,21 +1,40 @@
 import CoreLocation
 import HotwireNative
+import UIKit
 
 /// Answers the web `bridge--geolocation` controller with a one-shot device
 /// location. Two web callers read only the coordinates (Discover / Public
 /// Spots "near me" via `locate`/`fill`); the `mark` action (quick spot) also
-/// reads `status` to tell an authorization denial apart from a failed fix.
+/// reads `status` to tell an authorization denial apart from a failed fix, and
+/// can ask us to `openSettings` when the angler wants to fix that.
 final class GeolocationComponent: BridgeComponent {
     override class var name: String { "geolocation" }
 
     private lazy var requester = LocationRequester()
 
     override func onReceive(message: Message) {
-        guard message.event == "request" else { return }
+        switch message.event {
+        case "request":
+            handleRequest()
+        case "openSettings":
+            openSettings()
+        default:
+            break
+        }
+    }
 
+    private func handleRequest() {
         requester.request { [weak self] outcome in
             self?.reply(to: "request", with: LocationMessage(outcome: outcome))
         }
+    }
+
+    /// Deep-link to Spot2fish's iOS Settings page so the angler can enable
+    /// location, then come back and tap "Mark Spot" again. iOS routes this same
+    /// URL for both a per-app denial and device-wide Location Services off.
+    private func openSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 }
 
