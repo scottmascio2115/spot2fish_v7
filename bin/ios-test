@@ -79,10 +79,12 @@ if xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -destination "$DEST" \
      -retry-tests-on-failure -test-iterations 2 \
      TEST_RUNNER_SPOT2FISH_BASE_URL="$BASE_URL" \
      -quiet; then
-  # The spot-creation test intentionally leaves its uitestspot* records for
-  # the harness to sweep (UI-driven delete proved untestable — see
-  # SpotCreationUITests header). Idempotent, scoped to the test's naming.
-  bin/rails runner 'Spot.where("name LIKE ?", "uitestspot%").destroy_all' >/dev/null 2>&1 || true
+  # The spot-creation tests intentionally leave their records for the harness
+  # to sweep (UI-driven delete proved untestable — see SpotCreationUITests
+  # header). Idempotent. Covers the map-picker test's uitestspot* records and
+  # the quick-mark test's server-named "Quick Spot <timestamp>" records (the
+  # quick endpoint sets the name, so that test can't use the uitestspot prefix).
+  bin/rails runner 'Spot.where("name LIKE ? OR name LIKE ?", "uitestspot%", "Quick Spot %").destroy_all' >/dev/null 2>&1 || true
   echo "✅ bin/ios-test: all checks passed"
 else
   echo "❌ bin/ios-test failed — summary:"

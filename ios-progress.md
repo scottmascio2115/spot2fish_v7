@@ -7,7 +7,13 @@ Depends on the merged Ruby/JS half (verified present on branch `feature/quick-sp
 - [x] I1 — `GeolocationComponent.swift` status field + Swift unit test  ✅ bin/ios-test --unit GREEN, committed (65dd7c2)
 - [x] I2 — `openSettings` bridge path (Swift) + JS comment update  ✅ Vitest 11/11 + bin/ios-test --unit GREEN, committing now
 - [x] I3 — path-config: NO-OP. Verified `/spots/:id` show page has no rule → default push presentation (desired). `PathConfigurationTests` (bundled fallback) + ConfigurationsController unchanged and in sync. Nothing to change.
-- [ ] I4 — XCUITest full flow + cleanup  ← CURRENT
+- [x] I4 — XCUITest full flow + cleanup  ✅ bin/ios-test GREEN (32 passed / 0 failed / 0 skipped; my `testMarkSpotCreatesSpotFromDeviceLocation` = Passed), committing now
+
+## I4 implementation
+- `QuickSpotMarkUITests.swift`: inject `XCUIDevice.shared.location`, `loginAsUser()`, Spots tab, `tapWeb("Mark Spot")`, accept springboard "Allow While Using App" if present, assert `webText("Quick Spot")` appears (lands on the new spot's show page). Modeled on GeolocationUITests.
+- Cleanup: extended the bin/ios-test sweep to `Spot.where("name LIKE 'uitestspot%' OR name LIKE 'Quick Spot %'").destroy_all` — quick spots are server-named "Quick Spot <timestamp>", so the uitestspot prefix can't be used. Verified via DB: sweep runs post-suite, leaves no orphans.
+- **Env gotcha (recorded):** `bin/ios-test` aborts (`set -e`) if `bin/rails db:seed` fails, and the dev seed is NON-idempotent — on an already-seeded dev DB it raises "Email has already been taken" (fixed emails like admin@spot2fish.com in db/seeds.rb). Did NOT touch server-side seed. Workaround: boot a dev server manually first (`bin/rails server -e development -p 3000`); bin/ios-test then detects the running server and skips db:prepare/db:seed. Dev DB was already fully populated (40 users, 531 spots) so tests had everything they needed.
+- **Flakiness observed & tolerated:** AuthAndTabs cold-load failed 2 iterations then passed on retry — the harness's `-retry-tests-on-failure -test-iterations 2` absorbed it. My test passed first try.
 
 ## I2 implementation
 - `GeolocationComponent.onReceive` now switches on `message.event`: `"request"` → `handleRequest()`, `"openSettings"` → `openSettings()` (calls `UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)`). Added `import UIKit`.
