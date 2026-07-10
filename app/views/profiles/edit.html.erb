@@ -8,9 +8,7 @@
                       builder: MaterialFormBuilder,
                       html: { class: 'm3-form', data: { controller: 'file-preview',
                               action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } } do |f| %>
-          <% if @user.errors.any? %>
-            <div class="error-message"><%= @user.errors.full_messages.to_sentence.capitalize %></div>
-          <% end %>
+          <%= render 'shared/form_errors', record: @user %>
 
           <div class="m3-profile-edit__avatar">
             <%= avatar_tag(@user, size: 96) %>

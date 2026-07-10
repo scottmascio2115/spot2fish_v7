@@ -1,0 +1,28 @@
+<%# One-shot "what's next" nudge shown right after an angler's first spot/catch
+    to build the core loop (share it, chase a trophy, follow anglers). Flash-driven
+    (flash[:first_create]), so it clears on the next navigation — no dismiss needed.
+    Local: kind – :spot or :catch. %>
+<div class="m3-next-step">
+  <div class="m3-next-step__body">
+    <span class="material-symbols-outlined m3-next-step__icon">celebration</span>
+    <div>
+      <% if kind == :catch %>
+        <p class="m3-next-step__title">First catch logged — nice one!</p>
+        <p class="m3-next-step__text">Add a photo to enter it in the Trophy Case, or follow anglers to share your logbook with your crew.</p>
+      <% else %>
+        <p class="m3-next-step__title">First spot saved — you're on the board!</p>
+        <p class="m3-next-step__text">Make it public to show your crew, or follow anglers to fill your feed.</p>
+      <% end %>
+    </div>
+  </div>
+  <div class="m3-next-step__actions">
+    <% if kind == :catch %>
+      <%= link_to trophies_path, class: "m3-btn m3-btn--tonal", data: { turbo_frame: "_top" } do %>
+        <%= m3_icon('emoji_events') %> Trophy Case
+      <% end %>
+    <% end %>
+    <%= link_to profiles_path, class: "m3-btn m3-btn--text", data: { turbo_frame: "_top" } do %>
+      <%= m3_icon('group') %> Find anglers
+    <% end %>
+  </div>
+</div>

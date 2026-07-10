@@ -8,7 +8,12 @@
     <div class="m3-infinite-scroll"
          data-controller="infinite-scroll"
          data-infinite-scroll-url-value="<%= next_url %>">
-      <span class="m3-infinite-scroll__spinner" aria-hidden="true"></span>
+      <%# Skeleton placeholders while the next page loads (better perceived
+          performance than a lone spinner). Decorative, so hidden from a11y. %>
+      <div class="m3-skeleton-list" aria-hidden="true">
+        <div class="m3-skeleton-card"></div>
+        <div class="m3-skeleton-card"></div>
+      </div>
       <%= link_to 'Load more', next_url,
                   data: { turbo_stream: true, infinite_scroll_target: 'fallback' },
                   class: 'm3-btn m3-btn--text' %>

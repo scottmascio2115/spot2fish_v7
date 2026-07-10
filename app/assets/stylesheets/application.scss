@@ -38,6 +38,8 @@
 @use 'components/public';
 @use 'components/hotwire_native';
 @use 'components/menu';
+@use 'components/fab';
+@use 'components/bottom-nav';
 
 @use 'shepherd.js/dist/css/shepherd';
 @use 'components/tour';

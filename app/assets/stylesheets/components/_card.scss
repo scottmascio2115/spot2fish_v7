@@ -56,3 +56,47 @@
     margin-bottom: 0;
   }
 }
+
+// One-shot "what's next" nudge after a first spot/catch (shared/_next_step).
+.m3-next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+
+  &__body {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    flex: 1 1 16rem;
+  }
+
+  &__icon {
+    font-size: 1.75rem;
+    flex-shrink: 0;
+  }
+
+  &__title {
+    margin: 0 0 0.125rem;
+    font-weight: 600;
+  }
+
+  &__text {
+    margin: 0;
+    font-size: 0.875rem;
+    opacity: 0.9;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+  }
+}

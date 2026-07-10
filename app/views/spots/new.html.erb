@@ -14,7 +14,7 @@
     <div class="row mb-3">
       <div class="col-md-12">
         <span id="pac-input-description" class="text-muted">
-          Enter a location to search and center the map:
+          Search for a location to center the map, then click the map to drop your pin:
         </span>
         <%# Must stay a native <input>: Google Places Autocomplete attaches to real inputs %>
         <input
@@ -25,6 +25,20 @@
         />
       </div>
     </div>
+    <%# Makes the map interaction explicit and warns that the pin starts on a
+        default location. JS (application.js placeMarker) flips this to the "set"
+        state only after a real map click or search selection — never on the
+        initial default seed — so a user doesn't silently save the default. %>
+    <p id="spot-location-status" class="m3-location-status" aria-live="polite">
+      <span class="m3-location-status__default">
+        <%= m3_icon('touch_app') %>
+        Click the map to drop your pin. It starts on a default location — set your real spot before saving.
+      </span>
+      <span class="m3-location-status__set">
+        <%= m3_icon('check_circle') %>
+        Pin set — we captured this location from the map.
+      </span>
+    </p>
     <div id="map" style="max-height: 45vh;"></div>
   <% end %>
 <% end %>

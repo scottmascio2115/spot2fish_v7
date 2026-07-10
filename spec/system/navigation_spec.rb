@@ -45,6 +45,32 @@ RSpec.describe 'Navigation', type: :system, js: true do
     end
   end
 
+  describe 'the mobile bottom nav' do
+    it 'is hidden on desktop (the app bar handles primary nav)' do
+      visit feed_path
+      expect(page).to have_no_css('.m3-bottom-nav', visible: :visible)
+    end
+
+    context 'on a phone-width viewport' do
+      before { page.driver.browser.manage.window.resize_to(390, 800) }
+      after  { page.driver.browser.manage.window.resize_to(1400, 1400) }
+
+      it 'shows the primary tabs and routes More to the menu page' do
+        visit feed_path
+
+        within '.m3-bottom-nav' do
+          expect(page).to have_link(href: feed_path)
+          expect(page).to have_link(href: discover_path)
+          expect(page).to have_link(href: spots_path)
+          expect(page).to have_link(href: ai_fishing_guide_path)
+          click_link(href: menu_path)
+        end
+
+        expect(page).to have_current_path(menu_path)
+      end
+    end
+  end
+
   describe 'the mobile nav drawer' do
     # Resize after the js driver is active (the global before hook switches the
     # driver to Selenium). Restore afterwards so later specs see a desktop window.

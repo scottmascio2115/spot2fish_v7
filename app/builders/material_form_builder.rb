@@ -73,7 +73,7 @@ class MaterialFormBuilder < ActionView::Helpers::FormBuilder
     errors = object&.errors&.full_messages_for(attribute)
     return {} if errors.blank?
 
-    { error: true, 'error-text' => errors.to_sentence }
+    { error: true, 'error-text' => errors.to_sentence, 'aria-invalid' => 'true' }
   end
 
   def md_option(value, text, selected)

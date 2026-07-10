@@ -29,6 +29,7 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
 
     if @spot.save
       sync_catches(@spot)
+      flag_first_create(:spot) if current_user.spots.count == 1
       refresh_or_respond_with_success spots_path, 'Spot was successfully created.'
     else
       render :new, status: :unprocessable_entity
@@ -45,7 +46,10 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
     return redirect_to spots_path, alert: "Couldn't mark this spot — your location wasn't available." unless @spot
 
     if @spot.save
-      redirect_to spot_path(@spot), notice: 'Spot marked — tap to rename.'
+      # Signal the show page to surface an autofocused inline rename field so the
+      # placeholder "Quick Spot <time>" name is one keystroke away from meaningful.
+      flash[:quick_marked] = true
+      redirect_to spot_path(@spot), notice: 'Spot marked — give it a name below.'
     else
       redirect_to spots_path, alert: "Couldn't mark this spot. Please try again."
     end

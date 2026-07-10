@@ -125,9 +125,29 @@ RSpec.describe 'Spots', type: :request do
         expect(response).to redirect_to(spots_path)
       end
 
+      it 'surfaces the first-spot next-step nudge on the first spot' do
+        post spots_path, params: valid_params, as: :turbo_stream
+        expect(response.body).to include('First spot saved')
+      end
+
+      it 'omits the nudge once the angler already has a spot' do
+        create(:spot, users: [user])
+        post spots_path, params: valid_params, as: :turbo_stream
+        expect(response.body).not_to include('First spot saved')
+      end
+
       it 'rejects a spot without a name' do
         post spots_path, params: { spot: { name: '', lat: '26.7', long: '-82.2' } }
         expect(response).to have_http_status(:unprocessable_entity)
+      end
+
+      it 'renders inline field validation on the invalid field' do
+        post spots_path, params: { spot: { name: '', lat: '26.7', long: '-82.2' } }
+
+        # The blank name field carries the Material Web error state + aria-invalid...
+        expect(response.body).to include('aria-invalid')
+        # ...and the top block is now a concise pointer, not a message dump.
+        expect(response.body).to include('Please fix the highlighted fields below.')
       end
 
       it 'pins selected spot-less catches to the new spot' do
@@ -186,6 +206,14 @@ RSpec.describe 'Spots', type: :request do
         expect(spot.visibility).to eq('private_spot')
         expect(spot.name).to be_present
         expect(response).to redirect_to(spot_path(spot))
+      end
+
+      it 'surfaces an autofocused inline rename field on the landing page' do
+        post quick_spots_path, params: { lat: '26.7', long: '-82.2' }
+        follow_redirect!
+
+        expect(response.body).to include('Spot marked!')
+        expect(response.body).to include('autofocus')
       end
 
       it 'ignores any extra params beyond lat/long' do

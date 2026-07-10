@@ -14,7 +14,10 @@ module ComboboxFields
   def md_combobox(attribute, collection, label: nil, prompt: nil, **options)
     current = (options.delete(:selected) || object_value(attribute)).to_s
     options_data = collection.map { |item| option_value_and_text(item) }
-    parts = combobox_parts(attribute, options_data, current, options.merge(label: label, prompt: prompt))
+    # Surface inline validation on the search box (error/error-text/aria-invalid),
+    # the same as md_text_field/md_select, so a missing required pick is obvious.
+    field_options = options.merge(label: label, prompt: prompt, **error_attrs(attribute))
+    parts = combobox_parts(attribute, options_data, current, field_options)
     @template.content_tag(:div, @template.safe_join(parts),
                           class: 'm3-combobox', data: { controller: 'combobox' })
   end

@@ -26,6 +26,7 @@ class CatchesController < ApplicationController
     @catch = current_user.catches.build(catch_params)
 
     if @catch.save
+      flag_first_create(:catch) if current_user.catches.count == 1
       refresh_or_respond_with_success catches_path, 'Catch was successfully logged.'
     else
       render :new, status: :unprocessable_entity

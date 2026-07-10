@@ -9,6 +9,26 @@
   <% end %>
 </div>
 
+<%# Just quick-marked (GPS one-tap): the spot has a placeholder "Quick Spot <time>"
+    name, so surface an autofocused rename field right here — the rename is zero
+    hunting, just type. Only shown to the owner, only on the quick-mark landing. %>
+<% if @spot.owned_by?(current_user) && flash[:quick_marked] %>
+  <div class="card mb-2 m3-quick-rename">
+    <div class="card-body">
+      <p class="md-typescale-title-small mb-2">
+        <%= m3_icon('add_location_alt') %> Spot marked! Give it a name you'll remember.
+      </p>
+      <%= form_with model: @spot, url: spot_path(@spot), method: :patch,
+                    builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
+        <div class="m3-quick-rename__row">
+          <%= f.md_text_field :name, label: 'Spot name', autofocus: true, required: true %>
+          <%= f.md_submit 'Save name' %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+<% end %>
+
 <%# Same Material 3 card as the spots index / feed, so the show page stays
     consistent (mini-map, visibility badge, rounded coords for non-owners). %>
 <%= render 'spots/spot', spot: @spot %>

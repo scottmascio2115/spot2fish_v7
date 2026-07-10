@@ -4,12 +4,10 @@
     <%= form_with model: catch, builder: MaterialFormBuilder,
                   html: { class: 'm3-form m3-form--catch', data: { controller: 'file-preview',
                           action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } } do |f| %>
-      <% if catch.errors.any? %>
-        <div class="error-message">
-          <%= catch.errors.full_messages.to_sentence.capitalize %>
-        </div>
-      <% end %>
+      <%= render 'shared/form_errors', record: catch %>
 
+      <%# Core fields — the minimum to log a catch. Size, bait and conditions live
+          in the "Add details" expander below to keep the first log light. %>
       <div class="m3-form-row">
         <%= f.md_select :spot_id, @spots, label: 'Where did you catch it?',
                         prompt: 'No spot / not specified' %>
@@ -24,22 +22,28 @@
         </p>
       <% end %>
 
-      <div class="m3-form-row">
-        <%= f.md_text_field :weight, label: 'Weight (lbs)', type: 'number',
-                            step: '0.1', min: '0' %>
-        <%= f.md_text_field :length, label: 'Length (in)', type: 'number',
-                            step: '0.1', min: '0' %>
-      </div>
+      <%= f.md_text_field :caught_at, label: 'When?', type: 'datetime-local', required: true,
+                          value: (catch.caught_at || Time.current).strftime('%Y-%m-%dT%H:%M') %>
 
-      <div class="m3-form-row">
-        <%= f.md_text_field :bait_used, label: 'Bait / lure' %>
-        <%= f.md_text_field :caught_at, label: 'When?', type: 'datetime-local', required: true,
-                            value: (catch.caught_at || Time.current).strftime('%Y-%m-%dT%H:%M') %>
-      </div>
-
-      <%= f.md_text_field :weather_conditions, label: 'Weather / conditions',
-                          supporting_text: 'Optional — e.g. "Overcast, light wind, falling pressure"' %>
-      <%= f.md_textarea :notes, label: 'Notes', rows: 2 %>
+      <%# Optional detail — collapsed for a fresh log, open when editing (so existing
+          values are visible) or when a validation error needs fixing. %>
+      <details class="m3-catch-details" <%= 'open' if catch.persisted? || catch.errors.any? %>>
+        <summary class="m3-catch-details__summary">
+          <%= m3_icon('tune') %> Add details <span class="m3-catch-details__hint">(size, bait, conditions)</span>
+        </summary>
+        <div class="m3-catch-details__body">
+          <div class="m3-form-row">
+            <%= f.md_text_field :weight, label: 'Weight (lbs)', type: 'number',
+                                step: '0.1', min: '0' %>
+            <%= f.md_text_field :length, label: 'Length (in)', type: 'number',
+                                step: '0.1', min: '0' %>
+          </div>
+          <%= f.md_text_field :bait_used, label: 'Bait / lure' %>
+          <%= f.md_text_field :weather_conditions, label: 'Weather / conditions',
+                              supporting_text: 'Optional — e.g. "Overcast, light wind, falling pressure"' %>
+          <%= f.md_textarea :notes, label: 'Notes', rows: 2 %>
+        </div>
+      </details>
 
       <%= render 'shared/photo_feedback' %>
 

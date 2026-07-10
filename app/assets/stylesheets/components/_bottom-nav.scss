@@ -1,0 +1,65 @@
+@use '../tokens/breakpoints' as bp;
+
+// Mobile-web bottom navigation — mirrors the iOS app's tab bar. Shown only below
+// md; on desktop the top app bar handles primary nav. Sits under the drawer/scrim
+// (z 150/200) and the snackbar (z 1050) so those still overlay it.
+.m3-bottom-nav {
+  display: none;
+}
+
+@include bp.down(md) {
+  .m3-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+
+    display: flex;
+    align-items: stretch;
+    gap: 0.125rem;
+    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+    background: var(--md-sys-color-surface-container);
+    box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.15);
+  }
+
+  .m3-bottom-nav__item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 48px; // comfortable touch target
+    padding: 0.375rem 0.25rem;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    text-decoration: none;
+
+    .material-symbols-outlined {
+      font-size: 1.5rem;
+      padding: 0.125rem 0.75rem;
+      border-radius: var(--md-sys-shape-corner-full);
+    }
+
+    &:hover { text-decoration: none; }
+
+    // M3 pill highlight around the active tab's icon.
+    &.active {
+      color: var(--md-sys-color-on-surface);
+
+      .material-symbols-outlined {
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+      }
+    }
+
+    &--feature .material-symbols-outlined { color: var(--app-color-skipper); }
+  }
+
+  // Keep page content clear of the fixed bar.
+  body.has-bottom-nav .page-container {
+    padding-bottom: 4.5rem;
+  }
+}

@@ -6,16 +6,24 @@
              { label: 'Public Spots', icon: 'travel_explore', url: spots_path(tab: 'public'), active: @tab == 'public' }
            ] %>
 
+<%# One-shot "what's next" nudge after the first spot (turbo_stream target on web,
+    rendered inline from flash on the app's redirect). See ApplicationController#flag_first_create. %>
+<div id="next_step">
+  <% if flash[:first_create] == 'spot' %>
+    <%= render 'shared/next_step', kind: :spot %>
+  <% end %>
+</div>
+
 <div class="row">
   <div class="col-12">
     <% if @tab == 'mine' && !current_user.posting_suspended? %>
-      <%# App variant: full page visit so the form presents as a native modal
-          (path configuration) and the recede on save dismisses it; web keeps
-          the inline frame. %>
-      <%= link_to new_spot_path, class: "m3-btn m3-btn--filled mt-3",
-                  data: ({ turbo_frame: "new_spot" } unless turbo_native_app?) do %>
-        <%= m3_icon('add_circle') %> New Spot
-      <% end %>
+      <%# Primary create action is a persistent FAB (shared/_fab) so it stays
+          reachable as the list grows instead of scrolling away. App variant: the
+          frame is dropped so the form presents as a native modal (path
+          configuration) and the recede on save dismisses it; web keeps the
+          inline frame. %>
+      <%= render 'shared/fab', url: new_spot_path, icon: 'add_circle',
+                 label: 'New Spot', frame: 'new_spot' %>
       <%# One-tap GPS create, in-app only (needs the native CoreLocation bridge). %>
       <% if turbo_native_app? %>
         <%= render 'spots/quick_mark_button' %>

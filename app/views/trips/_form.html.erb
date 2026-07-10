@@ -3,11 +3,7 @@
   <div class="card-body">
     <%= form_with model: @trip, builder: MaterialFormBuilder, html: { class: 'm3-form' },
                   data: { controller: 'flatpickr nested-form', nested_form_wrapper_selector_value: '.nested-form-wrapper' } do |f| %>
-      <% if @trip.errors.any? %>
-        <div class="error-message">
-          <%= @trip.errors.full_messages.to_sentence.capitalize %>
-        </div>
-      <% end %>
+      <%= render 'shared/form_errors', record: @trip %>
       <h5 class="card-title mb-3">Trip Information</h5>
       <%= f.md_text_field :name, label: 'Name', autofocus: true %>
       <div class="m3-form-row">

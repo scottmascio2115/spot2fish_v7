@@ -1,0 +1,60 @@
+// Extended FAB — a persistent "create" action pinned to the bottom-right so the
+// primary action stays reachable on long lists (especially on phones) instead of
+// scrolling away with the top of the page. Kept as an *extended* FAB (icon +
+// visible label) at every breakpoint: the label reads clearly and stays findable.
+.m3-fab {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 90; // under the app bar (100) + drawer/scrim, over page content
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3.5rem;
+  padding: 0 1.25rem;
+  border-radius: var(--md-sys-shape-corner-large);
+
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  box-shadow: var(--m3-elevation-3);
+
+  font-family: var(--md-sys-typescale-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.007em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+
+  .material-symbols-outlined { font-size: 1.5rem; }
+
+  &:hover {
+    text-decoration: none;
+    background: var(--md-sys-color-primary-container);
+    box-shadow: var(--m3-elevation-3), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+// Slightly tighter on phones, but the label stays visible.
+@media (max-width: 599.98px) {
+  .m3-fab {
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    height: 3rem;
+    padding: 0 1rem;
+  }
+}
+
+// Lift the FAB above the mobile-web bottom nav wherever that bar is shown (<md),
+// so the two fixed elements never overlap.
+@media (max-width: 767.98px) {
+  body.has-bottom-nav .m3-fab {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}

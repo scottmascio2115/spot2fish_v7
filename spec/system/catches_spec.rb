@@ -17,10 +17,12 @@ RSpec.describe 'Catches', type: :system, js: true do
 
         select_md 'catch_spot_id', value: spot.id
         select_combobox 'catch_fish_id', label: 'Largemouth Bass'
+        fill_in_md 'catch_caught_at', with: 1.day.ago.strftime('%Y-%m-%dT%H:%M')
+        # Size, bait and conditions live in the collapsed "Add details" expander.
+        find('summary', text: 'Add details').click
         fill_in_md 'catch_weight', with: '4.5'
         fill_in_md 'catch_length', with: '18'
         fill_in_md 'catch_bait_used', with: 'Spinnerbait'
-        fill_in_md 'catch_caught_at', with: 1.day.ago.strftime('%Y-%m-%dT%H:%M')
         check_md 'catch[public]', '1'
         click_md_button 'Save catch'
 
@@ -41,8 +43,9 @@ RSpec.describe 'Catches', type: :system, js: true do
 
         # Leave the spot select on its blank "No spot" prompt.
         select_combobox 'catch_fish_id', label: 'Largemouth Bass'
-        fill_in_md 'catch_weight', with: '3.0'
         fill_in_md 'catch_caught_at', with: 1.day.ago.strftime('%Y-%m-%dT%H:%M')
+        find('summary', text: 'Add details').click
+        fill_in_md 'catch_weight', with: '3.0'
         click_md_button 'Save catch'
 
         expect(page).to have_content('Catch was successfully logged.')

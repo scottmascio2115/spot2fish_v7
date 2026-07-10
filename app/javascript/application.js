@@ -45,6 +45,14 @@ function setCoordinateField(id, value) {
   field.classList.add('m3-pulse');
 }
 
+// Flip the New Spot location hint from "using a default location" to "pin set".
+// Called only from placeMarker (a real map click or search selection), never
+// from the initial default seed, so the warning persists until the user picks.
+function markSpotLocationChosen() {
+  const status = document.getElementById('spot-location-status');
+  if (status) status.classList.add('is-set');
+}
+
 // Shared map state, declared at module scope (esbuild bundles this file as a
 // strict IIFE, so these must be explicit rather than implicit globals).
 let map, previousMarker;
@@ -92,6 +100,7 @@ function initMap() {
     map.panTo(position);
     setCoordinateField('spot_lat', position.lat());
     setCoordinateField('spot_long', position.lng());
+    markSpotLocationChosen();
   }
 
   // Add Places Autocomplete

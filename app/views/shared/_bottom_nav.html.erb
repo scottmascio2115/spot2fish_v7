@@ -1,0 +1,26 @@
+<%# Mobile-web bottom navigation, mirroring the iOS app's tab bar so the two
+    platforms share one primary-nav model. Hidden at >=md (desktop uses the top
+    app bar) and never rendered in the :app variant (native tabs handle it).
+    "More" opens the shared /menu page — the same list the iOS More tab uses. %>
+<nav class="m3-bottom-nav" aria-label="Primary">
+  <%= link_to feed_path, class: "m3-bottom-nav__item #{'active' if controller_name == 'feed'}" do %>
+    <span class="material-symbols-outlined">dynamic_feed</span>
+    <span class="m3-bottom-nav__label">Feed</span>
+  <% end %>
+  <%= link_to discover_path, class: "m3-bottom-nav__item #{'active' if controller_name == 'discover'}" do %>
+    <span class="material-symbols-outlined">travel_explore</span>
+    <span class="m3-bottom-nav__label">Discover</span>
+  <% end %>
+  <%= link_to spots_path, class: "m3-bottom-nav__item #{'active' if controller_name == 'spots'}" do %>
+    <span class="material-symbols-outlined">location_on</span>
+    <span class="m3-bottom-nav__label">Spots</span>
+  <% end %>
+  <%= link_to ai_fishing_guide_path, class: "m3-bottom-nav__item m3-bottom-nav__item--feature #{'active' if controller_name == 'ai'}" do %>
+    <span class="material-symbols-outlined">smart_toy</span>
+    <span class="m3-bottom-nav__label">Skipper</span>
+  <% end %>
+  <%= link_to menu_path, class: "m3-bottom-nav__item #{'active' if controller_name == 'menu'}" do %>
+    <span class="material-symbols-outlined">menu</span>
+    <span class="m3-bottom-nav__label">More</span>
+  <% end %>
+</nav>

@@ -23,6 +23,15 @@ RSpec.describe 'Onboarding tour', type: :request do
         expect(response.body).to include('Abraham.incompleteTours.push("skipper_intro")')
       end
 
+      it 'also renders the tour in the native app variant for first-run installers' do
+        get feed_path, headers: { 'User-Agent' => 'Turbo Native iOS' }
+
+        # The :app variant drops the web nav chrome (the header element)...
+        expect(response.body).not_to include('class="m3-app-bar"')
+        # ...but now still ships the onboarding tour runtime + script.
+        expect(response.body).to include('Abraham.tours["skipper_intro"]')
+      end
+
       it 'defines but does not auto-start the tour once it has been completed' do
         AbrahamHistory.create!(creator_id: user.id, controller_name: 'feed',
                                action_name: 'index', tour_name: 'skipper_intro')

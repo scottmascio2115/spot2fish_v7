@@ -1,6 +1,17 @@
 # frozen_string_literal: true
 
 module ApplicationHelper
+  # True when the current controller/action has an Abraham onboarding tour
+  # defined (config/tours/<controller>/<action>.<locale>.yml). Lets the app
+  # variant load the Shepherd runtime only where a tour actually runs, rather
+  # than on every page — loading it inside a form modal's webview breaks the
+  # native map-picker XCUITest's field reads (see SpotCreationUITests).
+  def page_has_onboarding_tour?
+    return false if controller_path.blank? || action_name.blank?
+
+    Dir.glob(Rails.root.join('config/tours', controller_path, "#{action_name}.*.yml")).any?
+  end
+
   # Content types browsers can't render natively (HEIC/HEIF is the iPhone
   # default). We transcode these to JPEG on display.
   NON_WEB_IMAGE_TYPES = %w[image/heic image/heif].freeze

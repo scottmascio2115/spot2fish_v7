@@ -1,21 +1,18 @@
-<div class="row">
-  <div class="col-6">
-    <% unless current_user.posting_suspended? %>
-      <%# App variant: page visit → native modal + recede (see spots/index). %>
-      <%= link_to new_catch_path, class: "m3-btn m3-btn--filled mt-3",
-                  data: ({ turbo_frame: "new_catch" } unless turbo_native_app?) do %>
-        <%= m3_icon('add_circle') %> Log a Catch
-      <% end %>
-    <% end %>
-  </div>
-  <div class="col-6">
-    <%# In-app the native Spots tab already covers this, so the link is redundant. %>
-    <% unless turbo_native_app? %>
-      <%= link_to spots_path, target: '_top', class: "m3-btn m3-btn--outlined mt-3 float-end" do %>
-        <%= m3_icon('location_on') %> My Spots
-      <% end %>
-    <% end %>
-  </div>
+<%# Primary create action is a persistent FAB (shared/_fab) so it stays reachable
+    as the logbook grows. The old "My Spots" shortcut is dropped — Spots is already
+    a nav link on web and a native tab in the app. App variant: the frame is dropped
+    so the form presents as a native modal (see spots/index). %>
+<% unless current_user.posting_suspended? %>
+  <%= render 'shared/fab', url: new_catch_path, icon: 'add_circle',
+             label: 'Log a Catch', frame: 'new_catch' %>
+<% end %>
+
+<%# One-shot "what's next" nudge after the first catch (turbo_stream target on web,
+    rendered inline from flash on the app's redirect). See ApplicationController#flag_first_create. %>
+<div id="next_step">
+  <% if flash[:first_create] == 'catch' %>
+    <%= render 'shared/next_step', kind: :catch %>
+  <% end %>
 </div>
 
 <div class="row">

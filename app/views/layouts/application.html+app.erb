@@ -4,8 +4,13 @@
     <%= render "layouts/meta_app" %>
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
-    <%# No abraham bundle: the onboarding tour targets web nav chrome that the
-        native shell replaces, so the tour is disabled for the app variant. %>
+    <%# Onboarding-tour runtime (Shepherd + Abraham globals), loaded without defer
+        so the globals exist before the body-end abraham_tour script. Gated to pages
+        that actually have a tour (only the feed): loading Shepherd into a form modal's
+        webview breaks the native map-picker XCUITest field reads. %>
+    <% if page_has_onboarding_tour? %>
+      <%= javascript_include_tag "abraham", "data-turbo-track": "reload" %>
+    <% end %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
     <% if google_maps_needed? %>
       <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
@@ -33,5 +38,9 @@
       </div>
       <%= yield %>
     </div>
+    <%# First-run onboarding for native installers. Reuses the web tour; its
+        nav-chrome steps auto-skip in-app, leaving welcome + posting + feed.
+        Only rendered where a tour exists (see page_has_onboarding_tour?). %>
+    <%= abraham_tour if page_has_onboarding_tour? && user_signed_in? && Rails.configuration.x.onboarding_tour_enabled %>
   </body>
 </html>

@@ -1,3 +1,6 @@
 <%= turbo_stream.prepend "catches", partial: "catches/catch", locals: { catch: @catch } %>
 <%= turbo_stream.update "new_catch", "" %>
 <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
+<% if flash[:first_create] == 'catch' %>
+  <%= turbo_stream.update "next_step", partial: "shared/next_step", locals: { kind: :catch } %>
+<% end %>

@@ -5,11 +5,7 @@
   </div>
   <div class="card-body">
     <%= form_with model: spot, builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
-      <% if spot.errors.any? %>
-        <div class="error-message">
-          <%= spot.errors.full_messages.to_sentence.capitalize %>
-        </div>
-      <% end %>
+      <%= render 'shared/form_errors', record: spot %>
       <%= f.md_text_field :name, label: 'Name your spot', autofocus: true, required: true %>
       <%= f.md_text_field :text, label: 'Description' %>
       <div class="m3-form-row">

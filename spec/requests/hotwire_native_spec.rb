@@ -12,13 +12,15 @@ RSpec.describe 'Hotwire Native support', type: :request do
   before { sign_in user }
 
   describe 'app variant layout' do
-    it 'omits the web nav bar and tour for native user agents' do
+    it 'omits the web nav bar but ships the first-run onboarding tour for native user agents' do
       get feed_path, headers: { 'User-Agent' => native_ua }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include('m3-app-bar')
-      expect(response.body).not_to include('abraham')
       expect(response.body).to include('class="hotwire-native"')
+      # No web nav chrome in the app variant (native tabs replace it)...
+      expect(response.body).not_to include('class="m3-app-bar"')
+      # ...but the onboarding tour now runs in-app; its nav-chrome steps auto-skip.
+      expect(response.body).to include('Abraham.tours["skipper_intro"]')
     end
 
     it 'keeps the web nav bar for browser user agents' do

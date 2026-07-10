@@ -16,7 +16,7 @@
     <% end %>
   </head>
 
-  <body data-controller="lightbox">
+  <body data-controller="lightbox" class="<%= 'has-bottom-nav' if user_signed_in? %>">
     <%= render "layouts/nav_bar" %>
     <div class="page-container">
       <div id="flash" class="flash">
@@ -27,6 +27,10 @@
       </div>
       <%= yield %>
     </div>
+    <%# Mobile-web bottom nav (hidden >=md via CSS); mirrors the iOS tab bar. %>
+    <% if user_signed_in? %>
+      <%= render "shared/bottom_nav" %>
+    <% end %>
     <%# Renders inline Shepherd tour scripts for the current controller/action
         (config/tours/**) for signed-in users; no-op when no tour is defined. %>
     <%= abraham_tour if user_signed_in? && Rails.configuration.x.onboarding_tour_enabled %>

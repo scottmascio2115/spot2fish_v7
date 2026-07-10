@@ -66,6 +66,15 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # Flags a first-of-its-kind create (first spot, first catch) so the index can
+  # surface a one-step "what's next" nudge. The app redirects (needs a persisted
+  # flash); the web stays put on a turbo_stream (needs flash.now so it doesn't
+  # leak into the next page). Read as flash[:first_create] in the views.
+  def flag_first_create(kind)
+    store = turbo_native_app? ? flash : flash.now
+    store[:first_create] = kind.to_s
+  end
+
   def ensure_eula!
     return true unless current_user.present?
     return true if current_user.agreed_to_terms?

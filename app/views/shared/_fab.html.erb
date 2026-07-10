@@ -1,0 +1,16 @@
+<%# Persistent floating "create" action, pinned bottom-right so the primary
+    action stays reachable on long lists (especially on phones) instead of
+    scrolling away with the top of the page.
+
+    Locals:
+      url   – target path (required)
+      icon  – material symbol name (required)
+      label – visible button text (required)
+      frame – optional turbo_frame name; on web the form opens inline in that
+              frame, in the native app the frame is dropped so path-configuration
+              presents the form as a modal (see spots/index). %>
+<%= link_to url, class: "m3-fab",
+            data: ({ turbo_frame: frame } if local_assigns[:frame].present? && !turbo_native_app?) do %>
+  <%= m3_icon(icon) %>
+  <span class="m3-fab__label"><%= label %></span>
+<% end %>

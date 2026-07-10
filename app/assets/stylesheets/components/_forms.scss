@@ -146,9 +146,87 @@ md-filled-button.md-skipper {
   border-radius: var(--md-sys-shape-corner-extra-small);
 }
 
+// New Spot map guidance. Default state warns the pin is on a starting location;
+// application.js adds .is-set after a real map click/search to confirm the pick.
+.m3-location-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0 0 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: 0.875rem;
+  line-height: 1.3;
+
+  .material-symbols-outlined {
+    font-size: 1.25rem;
+    flex-shrink: 0;
+  }
+
+  .m3-location-status__default { display: flex; align-items: flex-start; gap: 0.375rem; }
+  .m3-location-status__set { display: none; }
+
+  &.is-set {
+    background: var(--app-color-success-container);
+    color: var(--app-color-on-success-container);
+
+    .m3-location-status__default { display: none; }
+    .m3-location-status__set { display: flex; align-items: center; gap: 0.375rem; }
+  }
+}
+
 .color-preview {
   width: 50px;
   height: 50px;
   border-radius: 10px;
   border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+// Quick-mark inline rename callout on the spot show page: name field + save
+// button on one line (stacks on narrow screens).
+.m3-quick-rename__row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+
+  md-outlined-text-field { flex: 1 1 16rem; }
+}
+
+// "Add details" expander on the catch form — collapses size/bait/conditions so a
+// first log stays light. Native <details>, open when editing or on error.
+.m3-catch-details {
+  margin: 0 0 0.75rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+    list-style: none;
+    user-select: none;
+
+    &::-webkit-details-marker { display: none; }
+
+    .material-symbols-outlined { color: var(--md-sys-color-primary); }
+  }
+
+  &__hint {
+    color: var(--md-sys-color-on-surface-variant);
+    font-weight: 400;
+    font-size: 0.875rem;
+  }
+
+  &__body { padding: 0.75rem 1rem 0.25rem; }
+
+  &[open] .m3-catch-details__summary {
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  }
 }

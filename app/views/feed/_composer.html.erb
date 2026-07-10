@@ -16,11 +16,7 @@
       <%= form_with model: post, url: posts_path, builder: MaterialFormBuilder,
                     html: { class: 'm3-form', data: { controller: 'file-preview',
                             action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } } do |f| %>
-        <% if post.errors.any? %>
-          <div class="error-message">
-            <%= post.errors.full_messages.to_sentence.capitalize %>
-          </div>
-        <% end %>
+        <%= render 'shared/form_errors', record: post %>
         <div class="m3-composer__row">
           <%= avatar_tag(current_user, size: 44) %>
           <%= f.md_textarea :body, label: 'Share something with your crew…', rows: 2,

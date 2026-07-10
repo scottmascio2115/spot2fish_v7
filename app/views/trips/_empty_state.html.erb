@@ -1,10 +1,14 @@
 <div class="empty-state mt-3">
   <div class="card mb-2">
-    <div class="card-header empty-state__text">
-      You don't have any trips yet!
-    </div>
-    <div class="card-body">
-      <h5 class="card-title"><%= link_to "Create Trip", new_trip_path, class: "m3-btn m3-btn--outlined" %></h5>
+    <div class="card-body m3-empty-state">
+      <span class="material-symbols-outlined">public</span>
+      <h5 class="md-typescale-title-medium mb-1">No trips yet</h5>
+      <p class="text-muted mb-3">Group your spots into a trip and bring your crew along — set the dates, pin the spots, and invite anglers.</p>
+      <div class="d-flex justify-content-center gap-2">
+        <%= link_to new_trip_path, class: "m3-btn m3-btn--filled" do %>
+          <%= m3_icon('add_circle') %> Create Your First Trip
+        <% end %>
+      </div>
     </div>
   </div>
 </div>
