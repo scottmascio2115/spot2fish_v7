@@ -126,6 +126,14 @@ RSpec.describe 'Hotwire Native support', type: :request do
       end.compact
       expect(modal_patterns).to include('/spots/new$')
     end
+
+    it 'disables pull-to-refresh on the public spots map so map drag wins' do
+      get '/configurations/ios_v1'
+
+      map_rule = response.parsed_body.fetch('rules').find { |rule| rule['patterns'] == ['^/fishing-spots/map$'] }
+      expect(map_rule).to be_present
+      expect(map_rule.dig('properties', 'pull_to_refresh_enabled')).to be(false)
+    end
   end
 
   describe 'native session behavior' do

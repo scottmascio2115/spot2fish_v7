@@ -27,6 +27,8 @@ class ConfigurationsController < ApplicationController
         { patterns: ['/new$', '/edit$'], properties: { pull_to_refresh_enabled: false } },
         { patterns: MODAL_PATTERNS, properties: { context: 'modal' } },
         { patterns: ['^/ai/'], properties: { pull_to_refresh_enabled: false } },
+        # Map drag would fight the refresh gesture on the public spots map.
+        { patterns: ['^/fishing-spots/map$'], properties: { pull_to_refresh_enabled: false } },
         { patterns: ['^/users/sign_in$'], properties: { presentation: 'replace_root', pull_to_refresh_enabled: false } }
       ]
     }

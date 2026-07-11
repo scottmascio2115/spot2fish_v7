@@ -17,6 +17,8 @@
     <input type="search" name="q" value="<%= @query %>" placeholder="Search fishing spots by name" aria-label="Search fishing spots by name">
     <button type="submit" class="m3-btn m3-btn--filled">Search</button>
   <% end %>
+
+  <%= link_to 'View all spots on the map', public_spots_map_path, class: 'm3-btn m3-btn--tonal' %>
 </section>
 
 <% if @spots_by_state.empty? %>

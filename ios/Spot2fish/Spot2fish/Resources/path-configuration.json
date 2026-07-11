@@ -24,6 +24,10 @@
       "properties": { "pull_to_refresh_enabled": false }
     },
     {
+      "patterns": ["^/fishing-spots/map$"],
+      "properties": { "pull_to_refresh_enabled": false }
+    },
+    {
       "patterns": ["^/users/sign_in$"],
       "properties": { "presentation": "replace_root", "pull_to_refresh_enabled": false }
     }

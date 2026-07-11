@@ -17,6 +17,9 @@ APNs push registration.
   `ios/Spot2fish/Spot2fish/Resources/path-configuration.json` is the offline
   fallback. Keep the two in sync.
 - `/menu` (`MenuController`) backs the More tab.
+- The public spots map (`/fishing-spots/map`, Leaflet in the webview) is
+  reached from the Spots tab's "Public Spots" segment; its path-configuration
+  rule disables pull-to-refresh so dragging the map doesn't trigger a reload.
 - Sessions persist until explicit sign-out: the native login form force-sets
   `remember_me`, and Devise's remember cookie (1-year sliding window,
   `config/initializers/devise.rb`) re-authenticates after WKWebView drops the

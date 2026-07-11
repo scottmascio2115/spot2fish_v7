@@ -48,4 +48,7 @@
 @use 'vendor/flatpickr-theme';
 
 @use 'leaflet/dist/leaflet';
+@use 'leaflet.markercluster/dist/MarkerCluster' as marker-cluster;
+@use 'leaflet.markercluster/dist/MarkerCluster.Default' as marker-cluster-default;
 @use 'components/spot-map';
+@use 'components/us-map';

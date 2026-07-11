@@ -69,6 +69,9 @@ Rails.application.routes.draw do
   # Public, crawlable SEO surface (no auth). Static hub routes precede the
   # :slug catch-all so /fishing-spots/state/... never resolves to a spot.
   get 'fishing-spots',                   to: 'public_spots#index', as: :public_spots
+  get 'fishing-spots/map',               to: 'public_spots#map',   as: :public_spots_map
+  get 'fishing-spots/map_data',          to: 'public_spots#map_data', as: :public_spots_map_data,
+                                         defaults: { format: :json }
   get 'fishing-spots/state/:state',      to: 'public_spots#state', as: :public_spots_state
   get 'fishing-spots/city/:state/:city', to: 'public_spots#city',  as: :public_spots_city
   get 'fishing-spots/:slug',             to: 'public_spots#show',  as: :public_spot

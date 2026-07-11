@@ -1,0 +1,129 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
+import { mount, teardown } from "../test_helper.js"
+
+// Leaflet touches real DOM geometry that jsdom can't provide, so mock it (and
+// the markercluster plugin, which patches L) and assert the controller wires
+// up the map, fetches the spot payload, and clusters the markers.
+const mapInstance = {
+  remove: vi.fn(),
+  invalidateSize: vi.fn(),
+  flyTo: vi.fn(),
+}
+const addTo = vi.fn(() => ({ addTo }))
+const clusterGroup = {
+  addLayer: vi.fn(),
+  addTo: vi.fn(),
+}
+const markers = []
+
+vi.mock("leaflet", () => ({
+  default: {
+    map: vi.fn(() => mapInstance),
+    tileLayer: vi.fn(() => ({ addTo })),
+    circleMarker: vi.fn(() => {
+      const marker = { bindPopup: vi.fn(), on: vi.fn() }
+      markers.push(marker)
+      return marker
+    }),
+    markerClusterGroup: vi.fn(() => clusterGroup),
+  },
+}))
+vi.mock("leaflet.markercluster", () => ({}))
+
+// Imported after vi.mock so the controller picks up the mocked module.
+const L = (await import("leaflet")).default
+const UsMapController = (await import("../../../app/javascript/controllers/us_map_controller.js")).default
+
+const SPOTS = [
+  { name: "Rocky Point", slug: "rocky-point", lat: 34.01, lng: -118.5, city: "Santa Monica", state: "California" },
+  { name: "No Coords", slug: "no-coords", lat: null, lng: null, city: null, state: null },
+]
+
+const html = (attrs = "") =>
+  `<div data-controller="us-map" data-us-map-url-value="/fishing-spots/map_data" ${attrs}></div>`
+
+const mountMap = async (attrs) => {
+  const mounted = await mount("us-map", UsMapController, html(attrs))
+  // loadSpots resolves asynchronously after connect().
+  await vi.waitFor(() => expect(clusterGroup.addTo).toHaveBeenCalled())
+  return mounted
+}
+
+describe("us_map_controller", () => {
+  beforeEach(() => {
+    vi.stubGlobal("requestAnimationFrame", (cb) => cb())
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(SPOTS) }))
+    )
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    markers.length = 0
+    teardown()
+  })
+
+  it("initializes an interactive map framed on the continental US with capped zoom", async () => {
+    await mountMap()
+
+    expect(L.map).toHaveBeenCalledTimes(1)
+    const options = L.map.mock.calls[0][1]
+    expect(options.center).toEqual([39.8, -98.6])
+    expect(options.zoom).toBe(4)
+    expect(options.maxZoom).toBe(13) // fuzzed coords must never look GPS-precise
+    expect(L.tileLayer.mock.calls[0][1].maxZoom).toBe(13)
+  })
+
+  it("fetches the spot payload and clusters only markers with valid coords", async () => {
+    await mountMap()
+
+    expect(fetch).toHaveBeenCalledWith("/fishing-spots/map_data", expect.any(Object))
+    expect(L.markerClusterGroup).toHaveBeenCalledTimes(1)
+    expect(L.circleMarker).toHaveBeenCalledTimes(1) // null-coord spot skipped
+    expect(L.circleMarker).toHaveBeenCalledWith([34.01, -118.5], expect.any(Object))
+    expect(clusterGroup.addLayer).toHaveBeenCalledTimes(1)
+    expect(clusterGroup.addTo).toHaveBeenCalledWith(mapInstance)
+  })
+
+  it("flies to the spot when its marker is clicked", async () => {
+    await mountMap()
+
+    const clickHandler = markers[0].on.mock.calls.find(([event]) => event === "click")[1]
+    clickHandler()
+    expect(mapInstance.flyTo).toHaveBeenCalledWith([34.01, -118.5], 11)
+  })
+
+  it("builds a popup with name, location, and spot link — no coords for guests", async () => {
+    await mountMap()
+
+    const popup = markers[0].bindPopup.mock.calls[0][0]
+    expect(popup.textContent).toContain("Rocky Point")
+    expect(popup.textContent).toContain("Santa Monica, California")
+    expect(popup.textContent).not.toContain("approx.")
+    expect(popup.querySelector("a").getAttribute("href")).toBe("/fishing-spots/rocky-point")
+  })
+
+  it("shows approximate coords in the popup when showCoords is set", async () => {
+    await mountMap('data-us-map-show-coords-value="true"')
+
+    const popup = markers[0].bindPopup.mock.calls[0][0]
+    expect(popup.textContent).toContain("approx. 34.01, -118.5")
+  })
+
+  it("still renders the map when the fetch fails", async () => {
+    fetch.mockImplementation(() => Promise.reject(new Error("network down")))
+    await mount("us-map", UsMapController, html())
+
+    expect(L.map).toHaveBeenCalledTimes(1)
+    expect(L.markerClusterGroup).not.toHaveBeenCalled()
+  })
+
+  it("tears down the map on disconnect", async () => {
+    const { app, element } = await mountMap()
+
+    app.getControllerForElementAndIdentifier(element, "us-map").disconnect()
+    expect(mapInstance.remove).toHaveBeenCalled()
+  })
+})

@@ -93,6 +93,14 @@ RSpec.describe 'Spots', type: :request do
           expect(response.body).not_to include('Reported Reef')
         end
 
+        it 'links to the full public spots map, but only on the public tab' do
+          get spots_path(tab: 'public')
+          expect(response.body).to include(%(href="#{public_spots_map_path}"))
+
+          get spots_path
+          expect(response.body).not_to include(%(href="#{public_spots_map_path}"))
+        end
+
         it 'keeps search on the public tab and hides the New Spot button' do
           create(:spot, :public, users: [other], name: 'Public Bass Cove')
           create(:spot, :public, users: [other], name: 'Public Trout Run')

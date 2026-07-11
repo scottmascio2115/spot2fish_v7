@@ -45,4 +45,12 @@ final class PathConfigurationTests: XCTestCase {
             XCTAssertNotNil(rule["properties"] as? [String: Any])
         }
     }
+
+    func testPublicSpotsMapDisablesPullToRefreshSoMapDragWins() throws {
+        let rules = try loadRules()
+
+        let mapRule = try XCTUnwrap(rule(containingPattern: "^/fishing-spots/map$", in: rules))
+        let properties = try XCTUnwrap(mapRule["properties"] as? [String: Any])
+        XCTAssertEqual(properties["pull_to_refresh_enabled"] as? Bool, false)
+    }
 }

@@ -1,0 +1,19 @@
+<% content_for :title, 'Fishing Spots Map — Public Fishing Spots Across the US' %>
+<% content_for :meta_description, 'Explore a map of public fishing spots across the United States. Zoom in on piers, lakes, beaches and more, then save your own spots with Spot2Fish.' %>
+<% content_for :canonical, public_spots_map_url %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Fishing Spots', public_spots_url], ['Map', public_spots_map_url]])) %>
+<% end %>
+
+<section class="m3-public-hero">
+  <h1>Fishing Spots Map</h1>
+  <p class="m3-public-hero__subtitle">
+    Every public fishing spot on one map. Click a marker to zoom in, or
+    <%= link_to 'browse the directory', public_spots_path %>.
+  </p>
+</section>
+
+<div class="m3-us-map"
+     data-controller="us-map"
+     data-us-map-url-value="<%= public_spots_map_data_path %>"
+     data-us-map-show-coords-value="<%= user_signed_in? %>"></div>

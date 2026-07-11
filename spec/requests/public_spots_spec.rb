@@ -95,6 +95,56 @@ RSpec.describe 'PublicSpots', type: :request do
     end
   end
 
+  describe 'GET /fishing-spots/map' do
+    it 'renders publicly for a guest' do
+      get public_spots_map_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('data-controller="us-map"')
+      expect(response.body).to include('data-us-map-show-coords-value="false"')
+    end
+
+    it 'flags coord display for a signed-in user' do
+      sign_in create(:user)
+
+      get public_spots_map_path
+
+      expect(response.body).to include('data-us-map-show-coords-value="true"')
+    end
+  end
+
+  describe 'GET /fishing-spots/map_data' do
+    it 'serves publicly listed spots with fuzzed coordinates only' do
+      public_spot = create(:spot, :public, name: 'Rocky Point', lat: 34.0083, long: -118.4988)
+      create(:spot, name: 'Private Hole')
+      create(:spot, :shared, name: 'Shared Hole')
+      reported = create(:spot, :public, name: 'Reported Hole')
+      create(:report, reportable: reported)
+
+      get public_spots_map_data_path
+
+      expect(response).to have_http_status(:ok)
+      spots = response.parsed_body
+      expect(spots.map { |s| s['name'] }).to eq(['Rocky Point'])
+      expect(spots.first['slug']).to eq(public_spot.slug)
+      # Fuzzed (rounded) coords, exact coords never serialized — for anyone.
+      expect(spots.first['lat']).to eq(public_spot.display_lat(nil))
+      expect(spots.first['lng']).to eq(public_spot.display_long(nil))
+      expect(response.body).not_to include('34.0083')
+      expect(response.body).not_to include('-118.4988')
+    end
+
+    it 'stays fuzzed for a signed-in user' do
+      create(:spot, :public, lat: 34.0083, long: -118.4988)
+      sign_in create(:user)
+
+      get public_spots_map_data_path
+
+      expect(response.body).not_to include('34.0083')
+      expect(response.body).not_to include('-118.4988')
+    end
+  end
+
   describe 'GET /fishing-spots/state/:state' do
     it 'lists public spots in the state and disambiguates from :slug' do
       create(:spot, :public, name: 'Lake Erie Access', state: 'Ohio')

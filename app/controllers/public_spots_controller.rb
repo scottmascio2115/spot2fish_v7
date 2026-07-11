@@ -41,7 +41,31 @@ class PublicSpotsController < BasePublicController
     @spots = Spot.publicly_listed.where(state: @state, city: @city).order(:name)
   end
 
+  # Full-US clustered map page. Not cache_public: the view varies on
+  # user_signed_in? (signed-in visitors see approx coords in marker popups).
+  def map; end
+
+  # Marker payload for the map. Coordinates are always fuzzed with a nil
+  # viewer — never exact, even for signed-in users — which keeps the JSON
+  # viewer-independent and safe to cache publicly.
+  def map_data
+    cache_public 1.hour
+    spots = Spot.publicly_listed.select(:id, :name, :slug, :lat, :long, :city, :state)
+    render json: spots.map { |spot| map_marker(spot) }
+  end
+
   private
+
+  def map_marker(spot)
+    {
+      name: spot.name,
+      slug: spot.slug,
+      lat: spot.display_lat(nil),
+      lng: spot.display_long(nil),
+      city: spot.city,
+      state: spot.state
+    }
+  end
 
   # Hub URLs use parameterized location values (e.g. "north-carolina"); resolve
   # back to the stored value. Small sets, so an in-Ruby match is fine.

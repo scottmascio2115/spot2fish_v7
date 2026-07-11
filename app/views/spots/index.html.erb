@@ -46,6 +46,12 @@
         <noscript><%= form.button "Apply", class: "m3-btn m3-btn--tonal" %></noscript>
       </div>
     <% end %>
+    <% if @tab == 'public' %>
+      <%# Browse the same publicly_listed pool on the full clustered map. %>
+      <%= link_to public_spots_map_path, class: 'm3-btn m3-btn--tonal mt-3' do %>
+        <%= m3_icon('map') %> Map view
+      <% end %>
+    <% end %>
   </div>
 </div>
 

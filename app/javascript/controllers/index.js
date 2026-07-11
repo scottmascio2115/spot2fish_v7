@@ -67,5 +67,8 @@ application.register("theme", ThemeController)
 import TurnstileController from "./turnstile_controller"
 application.register("turnstile", TurnstileController)
 
+import UsMapController from "./us_map_controller"
+application.register("us-map", UsMapController)
+
 import VisibilityController from "./visibility_controller"
 application.register("visibility", VisibilityController)
