@@ -29,4 +29,16 @@ namespace :starter_feed do
     paths = StarterFeed::AvatarFetcher.new(force: force, logger: ->(message) { puts message }).run
     puts "Wrote #{paths.size} avatars to #{StarterFeed::AvatarFetcher::AVATARS_DIR}"
   end
+
+  desc 'Nightly (Heroku Scheduler): replace every official-persona post with fresh YouTube video ' \
+       'posts — 20 per persona, newest uploads from top_fishing_channels.yml, post title = video ' \
+       'title. Requires YOUTUBE_API_KEY. Leaves existing posts untouched if the fetch comes back short.'
+  task refresh_video_posts: :environment do
+    channels_path = StarterFeed::YoutubeFetcher::DATA_DIR.join('top_fishing_channels.yml')
+    channels = Array(YAML.safe_load_file(channels_path))
+    videos = StarterFeed::YoutubeFetcher.new(personalities: channels, per_channel: 5,
+                                             logger: ->(message) { puts message }).recent_uploads
+    replaced = StarterFeed::VideoRefresh.new(videos: videos, logger: ->(message) { puts message }).run
+    abort 'starter_feed:refresh_video_posts left posts unchanged (not enough videos fetched)' unless replaced
+  end
 end

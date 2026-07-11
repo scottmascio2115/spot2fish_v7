@@ -42,6 +42,13 @@ bundle exec rake starter_feed:fetch_avatars
 #    COUNT controls how many posts to generate (default 2000).
 bundle exec rake starter_feed:backfill
 bundle exec rake starter_feed:backfill COUNT=500
+
+# 4. Production nightly (Heroku Scheduler): replace every official persona's posts
+#    with 20 fresh YouTube video posts each (newest uploads from
+#    top_fishing_channels.yml; post title = video title). Uses the quota-cheap
+#    uploads-playlist endpoint (~1 unit/channel), never touches videos.yml, and
+#    leaves existing posts untouched if the fetch comes back short.
+YOUTUBE_API_KEY=… bundle exec rake starter_feed:refresh_video_posts
 ```
 
 `backfill` reads the cached files (`videos.yml`, `avatars/*.png`) from disk — it never calls
@@ -156,11 +163,27 @@ an existing email updates that account; adding a new email creates a new officia
 
 ## Keeping it fresh on a schedule
 
-A simple recurring job keeps videos current and timestamps rolling (post `created_at`s are
-spread across the trailing 365 days, so a periodic re-run keeps the feed looking active):
+**Production (nightly, Heroku Scheduler):** persona posts are owned by
+`starter_feed:refresh_video_posts` — every night it replaces each official persona's posts
+with 20 fresh video posts (newest uploads from `top_fishing_channels.yml`, post title =
+video title, `created_at` scattered over the past day). It is all-or-nothing: on a short
+fetch (quota, outage, bad key) it exits non-zero and leaves yesterday's posts in place.
+Any non-video persona post (e.g. from a `backfill` run against production) is swept on the
+next nightly run. One-time setup:
 
 ```bash
-# e.g. monthly, via cron / scheduled task
+heroku config:set YOUTUBE_API_KEY=… -a <prod-app>
+heroku addons:create scheduler:standard -a <prod-app>
+heroku addons:open scheduler -a <prod-app>
+# → add job, Every day at… (e.g. 08:00 UTC ≈ overnight US):
+#     bundle exec rake starter_feed:refresh_video_posts
+# then run once by hand and spot-check the feed:
+heroku run rake starter_feed:refresh_video_posts -a <prod-app>
+```
+
+**Dev / self-hosted:** the cached-file pipeline still works for seeding a fresh-looking feed:
+
+```bash
 YOUTUBE_API_KEY=… bundle exec rake starter_feed:fetch_videos
 bundle exec rake starter_feed:backfill
 ```

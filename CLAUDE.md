@@ -24,6 +24,7 @@ yarn build         # bundle JS; yarn build:css for SCSS
 
 rake starter_feed:backfill      # (re)seed personas, posts & public spots — idempotent
 rake starter_feed:fetch_videos  # refresh YouTube video cache (needs YOUTUBE_API_KEY)
+rake starter_feed:refresh_video_posts  # nightly prod (Heroku Scheduler): 20 fresh video posts per persona (needs YOUTUBE_API_KEY)
 rake starter_feed:fetch_avatars # regen committed persona avatar PNGs (DiceBear; FORCE=1 to overwrite)
 rake default_avatars:fetch      # regen preset avatars in app/assets/images/avatars (FORCE=1 to overwrite)
 # Editing/refreshing starter-feed content: docs/starter_feed.md

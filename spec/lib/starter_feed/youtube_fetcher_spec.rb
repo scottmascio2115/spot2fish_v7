@@ -112,6 +112,64 @@ RSpec.describe StarterFeed::YoutubeFetcher do
     end
   end
 
+  describe '#recent_uploads' do
+    subject(:fetcher) do
+      described_class.new(api_key: 'test-key', per_channel: 2,
+                          personalities: [{ 'channel_id' => 'UCdirect0000000000000000' }])
+    end
+
+    let(:playlist_payload) do
+      {
+        'items' => [
+          { 'snippet' => {
+            'resourceId' => { 'videoId' => 'up1' },
+            'title' => 'Topwater Bass Blowups', 'channelTitle' => 'Trusted',
+            'thumbnails' => { 'high' => { 'url' => 'https://i.ytimg.com/vi/up1/hqdefault.jpg' } }
+          } },
+          { 'snippet' => {
+            'resourceId' => { 'videoId' => 'off1' },
+            'title' => 'My New Car Tour', 'description' => 'vlog day'
+          } }
+        ]
+      }
+    end
+
+    before do
+      allow(HTTParty).to receive(:get) do |url, _opts|
+        payload = url == described_class::CHANNELS_URL ? channel_payload : playlist_payload
+        instance_double(HTTParty::Response, success?: true, code: 200, parsed_response: payload)
+      end
+    end
+
+    it 'pulls from the channel uploads playlist (UC→UU) instead of quota-heavy search' do
+      fetcher.recent_uploads
+
+      expect(HTTParty).to have_received(:get).with(
+        described_class::PLAYLIST_ITEMS_URL,
+        hash_including(query: hash_including(playlistId: 'UUdirect0000000000000000', maxResults: 2))
+      )
+      expect(HTTParty).not_to have_received(:get).with(described_class::SEARCH_URL, anything)
+    end
+
+    it 'maps playlist items to the videos.yml shape, dropping off-topic uploads' do
+      videos = fetcher.recent_uploads
+
+      expect(videos.map { |video| video['url'] }).to eq(['https://www.youtube.com/watch?v=up1'])
+      expect(videos.first['title']).to eq('Topwater Bass Blowups')
+      expect(videos.first['channel']).to eq('Trusted')
+      expect(videos.first['link_image_url']).to eq('https://i.ytimg.com/vi/up1/hqdefault.jpg')
+    end
+
+    it 'resolves handles before deriving the uploads playlist' do
+      described_class.new(api_key: 'test-key', personalities: ['@Trusted']).recent_uploads
+
+      expect(HTTParty).to have_received(:get).with(
+        described_class::PLAYLIST_ITEMS_URL,
+        hash_including(query: hash_including(playlistId: 'UUresolved'))
+      )
+    end
+  end
+
   context 'when the API returns off-topic results' do
     let(:search_payload) do
       {

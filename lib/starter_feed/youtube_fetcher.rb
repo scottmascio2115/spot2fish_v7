@@ -17,19 +17,17 @@ module StarterFeed
   # We link to the canonical watch URL — Spot2Fish embeds YouTube's own player
   # (attribution back to source), it does not rehost the video.
   class YoutubeFetcher
+    include VideoResults
+
     SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search'
     CHANNELS_URL = 'https://www.googleapis.com/youtube/v3/channels'
+    PLAYLIST_ITEMS_URL = 'https://www.googleapis.com/youtube/v3/playlistItems'
     CHANNEL_ID = /\AUC[A-Za-z0-9_-]{22}\z/ # a YouTube channel id, usable directly
     DATA_DIR = Rails.root.join('db/data/starter_feed')
     PER_CHANNEL = 3
     ORDERS = %w[date viewCount].freeze # "mix": recent uploads + greatest hits
     OPEN_TIMEOUT = 5
     READ_TIMEOUT = 5
-
-    # A result is kept only if its title/description actually reads like fishing.
-    FISHING_TERMS = /\b(fish(ing|erman|ermen)?|angl(er|ing)|catch|tackle|bait|lure|reel|rod|
-      cast(ing)?|trout|bass|redfish|snook|tarpon|salmon|steelhead|walleye|crappie|catfish|
-      flounder|halibut|inshore|offshore|surfcast|jig|fly[\s-]?fishing|saltwater|freshwater)\b/ix
 
     def self.run(...)
       new(...).run
@@ -61,7 +59,32 @@ module StarterFeed
       videos.uniq { |video| video['url'] }
     end
 
+    # Newest uploads from each trusted channel, via its uploads playlist —
+    # ~1 quota unit per channel versus ~100 per search call, which is what
+    # makes a nightly production fetch affordable (search across the full
+    # channel list would blow the default 10k/day quota).
+    def recent_uploads
+      videos = @identifiers.flat_map { |identifier| uploads_for(identifier) }
+      videos.uniq { |video| video['url'] }
+    end
+
     private
+
+    def uploads_for(identifier)
+      channel_id = resolve_channel_id(identifier)
+      return [] if channel_id.blank?
+
+      log("Fetching uploads: #{identifier}")
+      # A channel's uploads playlist id is its channel id with UC → UU; no
+      # extra API call needed to derive it. playlistItems nests the video id
+      # under snippet.resourceId (unlike search, where it's at id.videoId).
+      params = { key: @api_key, part: 'snippet', playlistId: channel_id.sub(/\AUC/, 'UU'),
+                 maxResults: @per_channel }
+      fetch_items(PLAYLIST_ITEMS_URL, params, identifier).filter_map do |item|
+        snippet = item['snippet'] || {}
+        build_video(snippet, snippet.dig('resourceId', 'videoId'))
+      end
+    end
 
     def normalize_identifiers(personalities)
       Array(personalities).filter_map do |entry|
@@ -103,14 +126,19 @@ module StarterFeed
 
     def search(params, label)
       log("Fetching videos: #{label}")
-      response = HTTParty.get(SEARCH_URL, query: base_params.merge(params),
-                                          open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
+      fetch_items(SEARCH_URL, base_params.merge(params), label).filter_map do |item|
+        build_video(item['snippet'] || {}, item.dig('id', 'videoId'))
+      end
+    end
+
+    def fetch_items(url, params, label)
+      response = HTTParty.get(url, query: params, open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
       unless response.success?
         log("  YouTube API returned #{response.code} for #{label}; skipping")
         return []
       end
 
-      Array(response.parsed_response['items']).filter_map { |item| build_video(item) }
+      Array(response.parsed_response['items'])
     end
 
     def base_params
@@ -118,29 +146,6 @@ module StarterFeed
         key: @api_key, part: 'snippet', type: 'video', videoEmbeddable: 'true',
         safeSearch: 'strict', relevanceLanguage: 'en', maxResults: @per_channel
       }
-    end
-
-    def build_video(item)
-      video_id = item.dig('id', 'videoId')
-      return if video_id.blank?
-
-      snippet = item['snippet'] || {}
-      return unless fishing_related?(snippet)
-
-      {
-        'url' => "https://www.youtube.com/watch?v=#{video_id}",
-        'title' => snippet['title'],
-        'channel' => snippet['channelTitle'],
-        'link_image_url' => snippet.dig('thumbnails', 'high', 'url')
-      }.compact
-    end
-
-    def fishing_related?(snippet)
-      text = "#{snippet['title']} #{snippet['description']}"
-      return true if text.match?(FISHING_TERMS)
-
-      log("  Dropped off-topic result: #{snippet['title'].inspect}")
-      false
     end
 
     def log(message)
