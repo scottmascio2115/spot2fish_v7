@@ -18,4 +18,36 @@ namespace :spots do
 
     puts 'Done.'
   end
+
+  desc 'Rename legacy imported spots still called "A Great Public Spot2fish" after their ' \
+       'geocoded city, regenerating the generic slug (idempotent). ' \
+       'Run spots:backfill_locations first so every spot has a city.'
+  task rename_generic_imports: :environment do
+    generic_name = 'A Great Public Spot2fish'
+    scope = Spot.where(name: generic_name)
+    total = scope.count
+    puts "Renaming #{total} spot(s) named #{generic_name.inspect}…"
+
+    renamed = skipped = 0
+    scope.find_each.with_index do |spot, index|
+      # City alone: slugs ("toronto-ontario") and location_label already carry the
+      # state, and Sluggable assumes the name doesn't repeat it.
+      place = spot.city.presence || spot.state.presence || spot.country.presence
+      if place.blank?
+        skipped += 1
+        puts "  [#{index + 1}/#{total}] #{spot.id} skipped (no geocoded location)"
+        next
+      end
+
+      spot.update_column(:name, place)
+      if spot.public_spot? && spot.slug&.start_with?(generic_name.parameterize)
+        spot.update_column(:slug, nil)
+        spot.ensure_slug!
+      end
+      renamed += 1
+      puts "  [#{index + 1}/#{total}] #{spot.id} -> #{spot.name.inspect}#{" (/#{spot.slug})" if spot.slug.present?}"
+    end
+
+    puts "Done: #{renamed} renamed, #{skipped} skipped."
+  end
 end
