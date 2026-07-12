@@ -78,14 +78,14 @@ RSpec.describe Spot, 'visibility', type: :model do
   end
 
   describe '#display_lat/#display_long' do
-    let(:spot) { create(:spot, :public, users: [owner], lat: 41.882135, long: -71.321020) }
+    let(:spot) { create(:spot, :public, users: [owner], verified: false, lat: 41.882135, long: -71.321020) }
 
     it 'returns exact coords to the owner' do
       expect(spot.display_lat(owner)).to eq(spot.lat)
       expect(spot.display_long(owner)).to eq(spot.long)
     end
 
-    it 'rounds coords (~1mi) for a non-owner viewing a public spot' do
+    it 'rounds coords (~1mi) for a non-owner viewing a user public spot' do
       expect(spot.display_lat(viewer)).to eq(41.88)
       expect(spot.display_long(viewer)).to eq(-71.32)
     end
@@ -93,6 +93,18 @@ RSpec.describe Spot, 'visibility', type: :model do
     it 'returns exact coords to a user the spot is shared with' do
       create(:spot_share, spot: spot, user: viewer)
       expect(spot.display_lat(viewer)).to eq(spot.lat)
+    end
+
+    it 'returns exact coords to anyone for a verified public spot (house access point)' do
+      house = create(:spot, :public, verified: true, lat: 41.882135, long: -71.321020)
+      expect(house.display_lat(viewer)).to eq(house.lat)
+      expect(house.display_lat(nil)).to eq(house.lat)
+      expect(house.display_long(nil)).to eq(house.long)
+    end
+
+    it 'keeps rounding a verified spot that is not public' do
+      hidden = create(:spot, verified: true, users: [owner], lat: 41.882135, long: -71.321020)
+      expect(hidden.display_lat(viewer)).to eq(41.88)
     end
   end
 end

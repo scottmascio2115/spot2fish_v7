@@ -46,6 +46,16 @@ RSpec.describe 'PublicSpots', type: :request do
       expect(response.body).not_to include('-118.4988')
     end
 
+    it 'renders exact coordinates and a plain Location label for a verified house spot' do
+      spot.update!(verified: true)
+
+      get public_spot_path(spot.slug)
+
+      expect(response.body).to include('34.0083')
+      expect(response.body).to include('Location:')
+      expect(response.body).not_to include('Approximate area')
+    end
+
     it 'lists species from public catches but never private/under-review catches or notes' do
       bass = create(:fish, name: 'Largemouth Bass')
       pike = create(:fish, name: 'Northern Pike')
@@ -132,6 +142,17 @@ RSpec.describe 'PublicSpots', type: :request do
       expect(spots.first['lng']).to eq(public_spot.display_long(nil))
       expect(response.body).not_to include('34.0083')
       expect(response.body).not_to include('-118.4988')
+    end
+
+    it 'serves exact coordinates for verified house spots' do
+      create(:spot, :public, verified: true, name: 'City Pier', lat: 34.0083, long: -118.4988)
+
+      get public_spots_map_data_path
+
+      spot = response.parsed_body.first
+      expect(spot['lat'].to_f).to eq(34.0083)
+      expect(spot['lng'].to_f).to eq(-118.4988)
+      expect(spot['verified']).to be(true)
     end
 
     it 'stays fuzzed for a signed-in user' do

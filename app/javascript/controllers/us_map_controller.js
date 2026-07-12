@@ -5,8 +5,9 @@ import "leaflet.markercluster"
 // Interactive full-US map of every publicly listed spot, fetched as JSON from
 // the map_data endpoint. Markers cluster at low zoom (leaflet.markercluster);
 // clicking one flies the map in and opens a popup linking to the spot's public
-// page. Coordinates arrive already fuzzed server-side, so maxZoom is capped —
-// zooming further would make an approximate pin look GPS-precise.
+// page. Verified house spots arrive with exact coordinates; user public spots
+// arrive fuzzed server-side, so maxZoom stays capped — zooming further would
+// make an approximate pin look GPS-precise.
 export default class extends Controller {
   static values = {
     url: String,
@@ -95,7 +96,7 @@ export default class extends Controller {
     if (this.showCoordsValue) {
       const coords = document.createElement("div")
       coords.className = "m3-us-map__popup-coords"
-      coords.textContent = `approx. ${spot.lat}, ${spot.lng}`
+      coords.textContent = spot.verified ? `${spot.lat}, ${spot.lng}` : `approx. ${spot.lat}, ${spot.lng}`
       container.appendChild(coords)
     }
 

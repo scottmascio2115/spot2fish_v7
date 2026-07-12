@@ -97,14 +97,17 @@ class Spot < ApplicationRecord
     public_spot? || owned_by?(user) || shared_with?(user)
   end
 
-  # Exact coords for the owner or a user the spot was shared with; rounded
-  # ("approximate area") for everyone else viewing a public spot.
+  # Exact coords for the owner, a user the spot was shared with, or anyone
+  # viewing a verified public spot (house-curated public access points — piers,
+  # ramps — set only by import/seed tasks, never from user forms). A user's own
+  # public spot stays rounded ("approximate area") for other viewers, as the
+  # privacy policy promises.
   def display_lat(viewer)
-    exact_location_for?(viewer) ? lat : lat.to_f.round(APPROX_LOCATION_PRECISION)
+    show_exact_to?(viewer) ? lat : lat.to_f.round(APPROX_LOCATION_PRECISION)
   end
 
   def display_long(viewer)
-    exact_location_for?(viewer) ? long : long.to_f.round(APPROX_LOCATION_PRECISION)
+    show_exact_to?(viewer) ? long : long.to_f.round(APPROX_LOCATION_PRECISION)
   end
 
   # Best human-readable location, e.g. "Tampa, FL". Falls back to the free-text
@@ -118,6 +121,10 @@ class Spot < ApplicationRecord
 
   def exact_location_for?(viewer)
     owned_by?(viewer) || shared_with?(viewer)
+  end
+
+  def show_exact_to?(viewer)
+    exact_location_for?(viewer) || (public_spot? && verified?)
   end
 
   def shared_with?(user)

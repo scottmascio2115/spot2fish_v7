@@ -22,7 +22,9 @@ FactoryBot.define do
     saltwater { Faker::Boolean.boolean }
     freshwater { Faker::Boolean.boolean }
     strategy { Faker::Lorem.sentences(number: 3).join(' ') }
-    verified { Faker::Boolean.boolean(true_ratio: 0.9) }
+    # Deterministic: verified public spots show exact coords to everyone, so
+    # random verification would make privacy specs flaky.
+    verified { false }
     deleted_at { nil }
     picture_file_name { Faker::File.file_name(dir: '', name:, ext: 'png') }
     picture_content_type { 'image/png' }

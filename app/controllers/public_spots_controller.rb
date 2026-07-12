@@ -3,7 +3,8 @@
 # Anonymous, crawlable fishing-spot pages — the core SEO surface. Every query
 # derives from Spot.publicly_listed (public + not-under-review + not-smoke +
 # not-deleted), so private or shared "honey holes" can never leak here, and views
-# only ever render fuzzed coordinates (display_lat/long with a nil viewer).
+# render display_lat/long with a nil viewer: exact for verified house spots
+# (public piers/ramps), fuzzed for user-created public spots.
 class PublicSpotsController < BasePublicController
   NEARBY_RADIUS_METERS = 80_000 # ~50 mi
   NEARBY_LIMIT = 6
@@ -45,12 +46,12 @@ class PublicSpotsController < BasePublicController
   # user_signed_in? (signed-in visitors see approx coords in marker popups).
   def map; end
 
-  # Marker payload for the map. Coordinates are always fuzzed with a nil
-  # viewer — never exact, even for signed-in users — which keeps the JSON
-  # viewer-independent and safe to cache publicly.
+  # Marker payload for the map. Coordinates use a nil viewer — exact for
+  # verified house spots, fuzzed for user public spots, never owner-exact —
+  # which keeps the JSON viewer-independent and safe to cache publicly.
   def map_data
     cache_public 1.hour
-    spots = Spot.publicly_listed.select(:id, :name, :slug, :lat, :long, :city, :state)
+    spots = Spot.publicly_listed.select(:id, :name, :slug, :lat, :long, :city, :state, :visibility, :verified)
     render json: spots.map { |spot| map_marker(spot) }
   end
 
@@ -63,7 +64,8 @@ class PublicSpotsController < BasePublicController
       lat: spot.display_lat(nil),
       lng: spot.display_long(nil),
       city: spot.city,
-      state: spot.state
+      state: spot.state,
+      verified: spot.verified?
     }
   end
 

@@ -37,7 +37,7 @@
          data-map-lat-value="<%= dlat %>"
          data-map-lng-value="<%= dlong %>"></div>
     <p class="m3-public-spot__coords">
-      Approximate area: <%= dlat %>, <%= dlong %> ·
+      <%= @spot.verified? ? 'Location' : 'Approximate area' %>: <%= dlat %>, <%= dlong %> ·
       <%= link_to 'View on Google Maps', "https://www.google.com/maps/search/?api=1&query=#{dlat},#{dlong}", target: '_blank', rel: 'noopener' %>
     </p>
   <% end %>

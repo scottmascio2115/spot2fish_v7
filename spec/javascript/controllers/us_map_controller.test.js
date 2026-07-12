@@ -37,6 +37,7 @@ const UsMapController = (await import("../../../app/javascript/controllers/us_ma
 const SPOTS = [
   { name: "Rocky Point", slug: "rocky-point", lat: 34.01, lng: -118.5, city: "Santa Monica", state: "California" },
   { name: "No Coords", slug: "no-coords", lat: null, lng: null, city: null, state: null },
+  { name: "City Pier", slug: "city-pier", lat: 34.02, lng: -118.6, city: "Malibu", state: "California", verified: true },
 ]
 
 const html = (attrs = "") =>
@@ -81,9 +82,9 @@ describe("us_map_controller", () => {
 
     expect(fetch).toHaveBeenCalledWith("/fishing-spots/map_data", expect.any(Object))
     expect(L.markerClusterGroup).toHaveBeenCalledTimes(1)
-    expect(L.circleMarker).toHaveBeenCalledTimes(1) // null-coord spot skipped
+    expect(L.circleMarker).toHaveBeenCalledTimes(2) // null-coord spot skipped
     expect(L.circleMarker).toHaveBeenCalledWith([34.01, -118.5], expect.any(Object))
-    expect(clusterGroup.addLayer).toHaveBeenCalledTimes(1)
+    expect(clusterGroup.addLayer).toHaveBeenCalledTimes(2)
     expect(clusterGroup.addTo).toHaveBeenCalledWith(mapInstance)
   })
 
@@ -110,6 +111,14 @@ describe("us_map_controller", () => {
 
     const popup = markers[0].bindPopup.mock.calls[0][0]
     expect(popup.textContent).toContain("approx. 34.01, -118.5")
+  })
+
+  it("shows exact coords without the approx. label for verified spots", async () => {
+    await mountMap('data-us-map-show-coords-value="true"')
+
+    const popup = markers[1].bindPopup.mock.calls[0][0]
+    expect(popup.textContent).toContain("34.02, -118.6")
+    expect(popup.textContent).not.toContain("approx. 34.02")
   })
 
   it("still renders the map when the fetch fails", async () => {

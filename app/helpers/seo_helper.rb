@@ -102,8 +102,8 @@ module SeoHelper # rubocop:disable Metrics/ModuleLength
     }
   end
 
-  # Uses FUZZED coordinates (display_lat/long with a nil viewer) so public
-  # structured data never leaks an exact honey hole.
+  # Uses display_lat/long with a nil viewer — exact for verified house spots,
+  # fuzzed otherwise — so structured data never leaks a user's honey hole.
   def place_schema(spot)
     {
       '@context': 'https://schema.org',
