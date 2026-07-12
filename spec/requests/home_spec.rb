@@ -22,6 +22,16 @@ RSpec.describe 'Home', type: :request do
       get root_path
       expect(response).to have_http_status(:ok)
     end
+
+    it 'embeds the public spots map in teaser mode' do
+      get root_path
+
+      expect(response.body).to include('Real spots, on a real map')
+      expect(response.body).to include('data-controller="us-map"')
+      expect(response.body).to include(%(data-us-map-url-value="#{public_spots_map_data_path}"))
+      expect(response.body).to include('data-us-map-teaser-value="true"')
+      expect(response.body).to include(public_spots_map_path)
+    end
   end
 
   describe 'static pages' do

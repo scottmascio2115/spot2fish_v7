@@ -27,6 +27,28 @@ RSpec.describe 'Landing page', type: :system, js: true do
       expect(page).to have_content('Discover spots')
     end
 
+    describe 'public spots map teaser' do
+      # Central-US coords so the marker is inside the initial viewport even at
+      # mobile width (zoom 4 over [39.8, -98.6] shows a narrow longitude band).
+      let!(:public_spot) do
+        create(:spot, :public, name: 'Rocky Point', city: 'Kansas City', state: 'Missouri',
+                               lat: 39.0083, long: -94.4988)
+      end
+
+      before { create(:spot, name: 'Private Hole') } # must never reach the landing map
+
+      it 'lazy-loads only public spots once scrolled into view and links to the full map' do
+        visit root_path
+
+        expect(page).to have_content('Real spots, on a real map')
+        scroll_to find('.m3-us-map--teaser')
+
+        # Markers arrive via async fetch after the IntersectionObserver fires.
+        expect(page).to have_css('path.leaflet-interactive', count: 1, wait: 10)
+        expect(page).to have_link('See the full map', href: public_spots_map_path)
+      end
+    end
+
     it 'lets a visitor sign up inline and prompts them to confirm their email' do
       visit root_path
 

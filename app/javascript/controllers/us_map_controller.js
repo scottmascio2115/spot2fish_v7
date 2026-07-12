@@ -8,10 +8,15 @@ import "leaflet.markercluster"
 // page. Verified house spots arrive with exact coordinates; user public spots
 // arrive fuzzed server-side, so maxZoom stays capped — zooming further would
 // make an approximate pin look GPS-precise.
+//
+// Teaser mode (landing page embeds): init is deferred until the element nears
+// the viewport, and scroll-wheel zoom / mobile touch-drag are disabled so the
+// map never traps page scrolling.
 export default class extends Controller {
   static values = {
     url: String,
-    showCoords: { type: Boolean, default: false }
+    showCoords: { type: Boolean, default: false },
+    teaser: { type: Boolean, default: false }
   }
 
   // Continental-US framing; fuzz cap keeps pins honest at ~0.7 mi precision.
@@ -21,11 +26,29 @@ export default class extends Controller {
   static FLY_TO_ZOOM = 11
 
   connect() {
+    if (this.teaserValue && "IntersectionObserver" in window) {
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return
+          this.observer.disconnect()
+          this.observer = null
+          this.initMap()
+        },
+        { rootMargin: "200px" }
+      )
+      this.observer.observe(this.element)
+    } else {
+      this.initMap()
+    }
+  }
+
+  initMap() {
     this.map = L.map(this.element, {
       center: this.constructor.US_CENTER,
       zoom: this.constructor.US_ZOOM,
       maxZoom: this.constructor.MAX_ZOOM,
-      attributionControl: true
+      attributionControl: true,
+      ...(this.teaserValue && { scrollWheelZoom: false, dragging: !L.Browser.mobile })
     })
 
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -39,6 +62,10 @@ export default class extends Controller {
   }
 
   disconnect() {
+    if (this.observer) {
+      this.observer.disconnect()
+      this.observer = null
+    }
     if (this.map) {
       this.map.remove()
       this.map = null

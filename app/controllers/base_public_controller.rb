@@ -23,7 +23,12 @@ class BasePublicController < ApplicationController
 
   # Cache-Control: public for pages that don't vary per visitor. Callers pass a
   # duration; a CDN or the browser can then serve the page without hitting Rails.
+  # Skipped in test: Capybara reuses one Chrome session across the suite, so a
+  # cacheable response (e.g. the map_data JSON) fetched in one example would be
+  # served from the browser's HTTP cache in later examples with different DBs.
   def cache_public(duration)
+    return if Rails.env.test?
+
     expires_in duration, public: true
   end
 end

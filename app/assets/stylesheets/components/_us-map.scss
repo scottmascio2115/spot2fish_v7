@@ -8,6 +8,11 @@
   z-index: 0; // keep Leaflet panes beneath page chrome/menus
 }
 
+// Landing-page embed: shorter, scroll-safe teaser of the full map.
+.m3-us-map--teaser {
+  height: min(52vh, 420px);
+}
+
 .m3-us-map__popup {
   display: flex;
   flex-direction: column;

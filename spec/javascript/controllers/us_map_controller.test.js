@@ -26,6 +26,7 @@ vi.mock("leaflet", () => ({
       return marker
     }),
     markerClusterGroup: vi.fn(() => clusterGroup),
+    Browser: { mobile: false },
   },
 }))
 vi.mock("leaflet.markercluster", () => ({}))
@@ -134,5 +135,62 @@ describe("us_map_controller", () => {
 
     app.getControllerForElementAndIdentifier(element, "us-map").disconnect()
     expect(mapInstance.remove).toHaveBeenCalled()
+  })
+
+  it("teaser mode defers init until the element nears the viewport, then disables scroll trapping", async () => {
+    let intersect
+    const observerDisconnect = vi.fn()
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback) {
+          intersect = callback
+          this.disconnect = observerDisconnect
+        }
+        observe() {}
+      }
+    )
+
+    await mount("us-map", UsMapController, html('data-us-map-teaser-value="true"'))
+    expect(L.map).not.toHaveBeenCalled()
+
+    intersect([{ isIntersecting: false }])
+    expect(L.map).not.toHaveBeenCalled()
+
+    intersect([{ isIntersecting: true }])
+    await vi.waitFor(() => expect(clusterGroup.addTo).toHaveBeenCalled())
+    expect(observerDisconnect).toHaveBeenCalled()
+    const options = L.map.mock.calls[0][1]
+    expect(options.scrollWheelZoom).toBe(false)
+    expect(options.dragging).toBe(true) // desktop keeps panning; L.Browser.mobile disables it
+  })
+
+  it("teaser mode initializes eagerly when IntersectionObserver is unavailable", async () => {
+    const original = window.IntersectionObserver
+    delete window.IntersectionObserver
+    try {
+      await mountMap('data-us-map-teaser-value="true"')
+      expect(L.map.mock.calls[0][1].scrollWheelZoom).toBe(false)
+    } finally {
+      if (original) window.IntersectionObserver = original
+    }
+  })
+
+  it("teaser mode stops observing when disconnected before the map initializes", async () => {
+    const observerDisconnect = vi.fn()
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor() {
+          this.disconnect = observerDisconnect
+        }
+        observe() {}
+      }
+    )
+
+    const { app, element } = await mount("us-map", UsMapController, html('data-us-map-teaser-value="true"'))
+    app.getControllerForElementAndIdentifier(element, "us-map").disconnect()
+    expect(observerDisconnect).toHaveBeenCalled()
+    expect(mapInstance.remove).not.toHaveBeenCalled()
   })
 })
