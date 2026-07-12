@@ -6,7 +6,7 @@ namespace :assets do
   task app_store_qr: :environment do
     require 'rqrcode'
 
-    url  = 'https://apps.apple.com/app/id1014977861'
+    url  = AppStore::URL
     path = Rails.root.join('app/assets/images/app_store_qr.png')
     force = ENV['FORCE'].present?
 

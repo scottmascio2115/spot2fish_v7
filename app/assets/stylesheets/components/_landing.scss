@@ -69,6 +69,19 @@ html[data-theme='dark'] .m3-landing-topbar__brand img {
   }
 }
 
+// Official Apple App Store badge in the hero actions row. Sized to match
+// .m3-btn--large (48px); Apple guidelines forbid restyling the artwork.
+.m3-app-store-badge {
+  display: inline-flex;
+  align-items: center;
+
+  img {
+    display: block;
+    height: 48px;
+    width: auto;
+  }
+}
+
 .m3-value-list {
   list-style: none;
   margin: 0 0 1.5rem;

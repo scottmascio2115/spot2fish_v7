@@ -23,6 +23,21 @@ RSpec.describe 'Home', type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    it 'links to the iOS App Store on the web' do
+      get root_path
+
+      expect(response.body).to include(AppStore::URL)
+      expect(response.body).to include('Download on the App Store')
+    end
+
+    it 'hides the App Store link inside the native app' do
+      native_ua = 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone'
+      get root_path, headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(AppStore::URL)
+    end
+
     it 'embeds the public spots map in teaser mode' do
       get root_path
 

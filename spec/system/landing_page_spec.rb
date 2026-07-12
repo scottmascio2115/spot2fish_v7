@@ -27,6 +27,12 @@ RSpec.describe 'Landing page', type: :system, js: true do
       expect(page).to have_content('Discover spots')
     end
 
+    it 'shows the App Store badge in the hero' do
+      visit root_path
+
+      expect(page).to have_link('Download on the App Store', href: AppStore::URL)
+    end
+
     describe 'public spots map teaser' do
       # Central-US coords so the marker is inside the initial viewport even at
       # mobile width (zoom 4 over [39.8, -98.6] shows a narrow longitude band).

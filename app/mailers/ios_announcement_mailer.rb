@@ -9,11 +9,9 @@
 # Recipients are passed as explicit email/name because prospects (leads) are not
 # Users and have no name — nameless recipients get a generic greeting.
 class IosAnnouncementMailer < ApplicationMailer
-  APP_STORE_URL = 'https://apps.apple.com/app/id1014977861'
-
   def announce(email:, name: nil)
     @name = name
-    @app_store_url = APP_STORE_URL
+    @app_store_url = AppStore::URL
     # Embed images inline (CID) so they render without a configured asset_host.
     attachments.inline['logo_black.png']   = Rails.root.join('app/assets/images/logo_black.png').read
     attachments.inline['app_store_qr.png'] = Rails.root.join('app/assets/images/app_store_qr.png').read
