@@ -32,6 +32,14 @@ RSpec.describe 'Public spots map', type: :system, js: true do
       end
     end
 
+    it 'renders a verified house spot as a marker (exact coords must stay numeric)' do
+      public_spot.update!(verified: true)
+
+      visit public_spots_map_path
+
+      expect(page).to have_css('path.leaflet-interactive', count: 1, wait: 10)
+    end
+
     it 'shows approximate coords in the popup for a signed-in user' do
       sign_in_as(create(:user))
       visit public_spots_map_path

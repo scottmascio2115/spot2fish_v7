@@ -198,8 +198,10 @@ RSpec.describe 'PublicSpots', type: :request do
       get public_spots_map_data_path
 
       spot = response.parsed_body.first
-      expect(spot['lat'].to_f).to eq(34.0083)
-      expect(spot['lng'].to_f).to eq(-118.4988)
+      # Must be JSON numbers, not strings — the map JS drops non-numeric coords
+      # (raw decimal columns serialize as strings; regression for prod markers).
+      expect(spot['lat']).to eq(34.0083)
+      expect(spot['lng']).to eq(-118.4988)
       expect(spot['verified']).to be(true)
     end
 

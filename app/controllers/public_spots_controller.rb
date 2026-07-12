@@ -70,8 +70,10 @@ class PublicSpotsController < BasePublicController
     {
       name: spot.name,
       slug: spot.slug,
-      lat: spot.display_lat(nil),
-      lng: spot.display_long(nil),
+      # to_f: exact (verified) coords are BigDecimal, which renders as a JSON
+      # string — and the map JS drops markers whose coords aren't numbers.
+      lat: spot.display_lat(nil)&.to_f,
+      lng: spot.display_long(nil)&.to_f,
       city: spot.city,
       state: spot.state,
       verified: spot.verified?
