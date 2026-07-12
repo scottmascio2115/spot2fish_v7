@@ -14,7 +14,7 @@ class PublicSpotsController < BasePublicController
     @query = params[:q].to_s.strip
     scope = Spot.publicly_listed
     scope = scope.where('spots.name ILIKE ?', "%#{sanitize_sql_like(@query)}%") if @query.present?
-    @spots_by_state = scope.order(:name).group_by { |spot| spot.state.presence }
+    @spots_by_state = group_by_state(scope)
   end
 
   def show
@@ -56,6 +56,15 @@ class PublicSpotsController < BasePublicController
   end
 
   private
+
+  # States A–Z (nil-state "Other" group last) so the directory's letter nav
+  # anchors line up with the section order.
+  def group_by_state(scope)
+    scope.order(:name)
+         .group_by { |spot| spot.state.presence }
+         .sort_by { |state, _spots| [state ? 0 : 1, state.to_s] }
+         .to_h
+  end
 
   def map_marker(spot)
     {

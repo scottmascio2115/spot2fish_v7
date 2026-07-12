@@ -35,7 +35,7 @@ RSpec.describe 'Feed spot card', type: :system, js: true do
 
       within "#spot_#{spot.id}" do
         expect(page).to have_content('Skyway Pier')
-        expect(page).to have_content('St. Petersburg, FL')
+        expect(page).to have_content('St. Petersburg, Florida')
         # Leaflet stamps `leaflet-container` on the map div once the controller
         # initializes it, so this asserts the map actually mounted.
         expect(page).to have_css('.m3-spot-map.leaflet-container')

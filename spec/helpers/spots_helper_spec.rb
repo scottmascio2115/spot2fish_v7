@@ -42,7 +42,7 @@ RSpec.describe SpotsHelper, type: :helper do
 
     it 'prefers the human-readable city and state' do
       spot = build(:spot, city: 'Tampa', state: 'FL')
-      expect(helper.spot_location_label(spot, viewer)).to eq('Tampa, FL')
+      expect(helper.spot_location_label(spot, viewer)).to eq('Tampa, Florida')
     end
 
     it 'falls back to rounded display coordinates when no place name is known' do

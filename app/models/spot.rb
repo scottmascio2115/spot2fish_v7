@@ -36,6 +36,11 @@ class Spot < ApplicationRecord
   # private_spot=0, shared=1, public_spot=2 (`private`/`public` are Ruby keywords)
   enum :visibility, { private_spot: 0, shared: 1, public_spot: 2 }
 
+  # Full state names only ("FL" → "Florida") so public directory groupings and
+  # state hubs never split between a code and its name. Legacy rows:
+  # `rake spots:normalize_states`.
+  normalizes :state, with: ->(value) { UsStates.expand(value) }
+
   validates :name, presence: true
   validates :lat, presence: true
   validates :long, presence: true

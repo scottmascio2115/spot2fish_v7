@@ -56,8 +56,43 @@
   }
 }
 
+// Scoped to pages with a letter nav so Turbo's scroll-to-top on ordinary
+// visits elsewhere stays instant.
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.m3-public-letter-nav) { scroll-behavior: smooth; }
+}
+
+.m3-public-letter-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.5rem 0;
+  margin-top: 1.5rem;
+  background: var(--md-sys-color-surface);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+
+  a {
+    min-width: 2rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 999px;
+    text-align: center;
+    text-decoration: none;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: var(--md-sys-color-surface-variant);
+    }
+  }
+}
+
 .m3-public-state-group {
   margin-top: 2rem;
+  scroll-margin-top: 4rem;
 
   h2 {
     border-bottom: 1px solid var(--md-sys-color-outline-variant);

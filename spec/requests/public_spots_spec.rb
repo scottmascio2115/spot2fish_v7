@@ -25,6 +25,54 @@ RSpec.describe 'PublicSpots', type: :request do
       expect(response.body).to include('Huntington Beach Pier')
       expect(response.body).not_to include('Malibu Lagoon')
     end
+
+    it 'orders state groups alphabetically with stateless spots last' do
+      create(:spot, :public, name: 'Zebra Cove', state: 'Ohio')
+      create(:spot, :public, name: 'Aardvark Point', state: 'Texas')
+      create(:spot, :public, name: 'Mystery Bank', state: nil)
+
+      get public_spots_path
+
+      ohio = response.body.index('id="state-ohio"')
+      texas = response.body.index('id="state-texas"')
+      other = response.body.index('id="state-other"')
+      expect(ohio).to be < texas
+      expect(texas).to be < other
+    end
+
+    it 'renders a letter nav linking each letter to its first state' do
+      create(:spot, :public, name: 'Buckeye Lake', state: 'Ohio')
+      create(:spot, :public, name: 'Snake River Bend', state: 'Oregon')
+      create(:spot, :public, name: 'Gulf Pier', state: 'Alabama')
+      create(:spot, :public, name: 'Roadside Pond', state: nil)
+
+      get public_spots_path
+
+      expect(response.body).to include('aria-label="Jump to state"')
+      expect(response.body).to include('<a href="#state-alabama">A</a>')
+      expect(response.body).to include('<a href="#state-ohio">O</a>') # Ohio before Oregon
+      expect(response.body).not_to include('href="#state-oregon"')
+      expect(response.body).to include('<a href="#state-other">Other</a>')
+    end
+
+    it 'merges spots saved with a two-letter state code into the full-name group' do
+      create(:spot, :public, name: 'Gulf Pier', state: 'AL')
+      create(:spot, :public, name: 'Mobile Bay Jetty', state: 'Alabama')
+
+      get public_spots_path
+
+      expect(response.body).to include('Alabama Fishing Spots')
+      expect(response.body).not_to include('AL Fishing Spots')
+      expect(response.body.scan('id="state-alabama"').size).to eq(1)
+    end
+
+    it 'omits the letter nav when only one state group exists' do
+      create(:spot, :public, name: 'Lone Spot', state: 'Ohio')
+
+      get public_spots_path
+
+      expect(response.body).not_to include('m3-public-letter-nav')
+    end
   end
 
   describe 'GET /fishing-spots/:slug (show)' do

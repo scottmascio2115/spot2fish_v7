@@ -47,10 +47,23 @@ RSpec.describe Spot, type: :model do
     end
   end
 
+  describe 'state normalization' do
+    it 'expands two-letter US codes to full names' do
+      expect(build(:spot, state: 'FL').state).to eq('Florida')
+      expect(build(:spot, state: 'al').state).to eq('Alabama')
+    end
+
+    it 'leaves full names, non-US regions, and blanks untouched' do
+      expect(build(:spot, state: 'Florida').state).to eq('Florida')
+      expect(build(:spot, state: 'Ontario').state).to eq('Ontario')
+      expect(build(:spot, state: nil).state).to be_nil
+    end
+  end
+
   describe '#location_label' do
     it 'prefers city + state' do
       spot = build(:spot, city: 'Tampa', state: 'FL', location: 'somewhere')
-      expect(spot.location_label).to eq('Tampa, FL')
+      expect(spot.location_label).to eq('Tampa, Florida')
     end
 
     it 'falls back to the free-text location, then address' do

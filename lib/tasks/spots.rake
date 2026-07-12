@@ -19,6 +19,34 @@ namespace :spots do
     puts 'Done.'
   end
 
+  desc 'Expand two-letter US state codes ("FL") into full names ("Florida") so directory ' \
+       'and hub groupings merge (idempotent). Bumps updated_at to bust public page caches.'
+  task normalize_states: :environment do
+    # Raw SQL: `where(state: codes)` would itself be normalized to full names.
+    scope = Spot.where("state ~ '^[A-Za-z]{2}$'")
+    total = scope.count
+    puts "Normalizing #{total} spot(s) with two-letter state codes…"
+
+    updated = skipped = 0
+    scope.find_each.with_index do |spot, index|
+      code = spot.state
+      full = UsStates.expand(code)
+      if full == code
+        skipped += 1
+        puts "  [#{index + 1}/#{total}] #{spot.id} skipped (#{code.inspect} is not a US code)"
+        next
+      end
+
+      # update_columns skips callbacks (no geocode/moderation churn); bump
+      # updated_at so the /fishing-spots fragment cache busts.
+      spot.update_columns(state: full, updated_at: Time.current)
+      updated += 1
+      puts "  [#{index + 1}/#{total}] #{spot.id} #{code.inspect} -> #{full.inspect}"
+    end
+
+    puts "Done: #{updated} updated, #{skipped} skipped."
+  end
+
   desc 'Rename legacy imported spots still called "A Great Public Spot2fish" after their ' \
        'geocoded city, regenerating the generic slug (idempotent). ' \
        'Run spots:backfill_locations first so every spot has a city.'
