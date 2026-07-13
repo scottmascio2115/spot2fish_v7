@@ -28,4 +28,16 @@ RSpec.describe 'Public pages signup CTA', type: :request do
       expect(response.body).to include("href=\"#{root_path}\"")
     end
   end
+
+  it 'swaps the topbar auth links for an app link once signed in' do
+    get public_spots_map_path
+    expect(response.body).to include('Log in')
+    expect(response.body).to include('Get started')
+
+    sign_in create(:user)
+
+    get public_spots_map_path
+    expect(response.body).not_to include('Log in')
+    expect(response.body).to include('Open app')
+  end
 end

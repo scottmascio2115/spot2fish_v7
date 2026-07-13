@@ -21,8 +21,12 @@
           <%= link_to 'Fishing Spots', public_spots_path, class: 'm3-btn m3-btn--text' %>
           <%= link_to 'Map', public_spots_map_path, class: 'm3-btn m3-btn--text' %>
           <%= link_to 'FAQ', faq_path, class: 'm3-btn m3-btn--text' %>
-          <%= link_to 'Log in', root_path(auth: 'login'), class: 'm3-btn m3-btn--text' %>
-          <%= link_to 'Get started', root_path, class: 'm3-btn m3-btn--filled' %>
+          <% if user_signed_in? %>
+            <%= link_to 'Open app', root_path, class: 'm3-btn m3-btn--filled' %>
+          <% else %>
+            <%= link_to 'Log in', root_path(auth: 'login'), class: 'm3-btn m3-btn--text' %>
+            <%= link_to 'Get started', root_path, class: 'm3-btn m3-btn--filled' %>
+          <% end %>
         </nav>
       </header>
 
