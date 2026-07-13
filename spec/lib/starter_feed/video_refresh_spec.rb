@@ -22,13 +22,13 @@ RSpec.describe StarterFeed::VideoRefresh do
   it 'replaces every persona post — including non-video ones — with fresh video posts' do
     text_post = create(:post, user: personas.first, body: 'Old tip', link_url: nil)
     old_video = create(:post, user: personas.last, link_url: 'https://youtu.be/stale')
-    create(:like, user: personas.first, likeable: old_video)
+    old_like = create(:like, user: personas.first, likeable: old_video)
 
     expect(run(videos: Array.new(4) { |i| video(i) })).to be(true)
 
     expect(Post.exists?(text_post.id)).to be(false)
     expect(Post.exists?(old_video.id)).to be(false)
-    expect(Like.count).to eq(0) # engagement cascades with the replaced post
+    expect(Like.exists?(old_like.id)).to be(false) # engagement cascades with the replaced post
   end
 
   it 'creates the configured number of video posts per persona, titled after the video' do
@@ -47,6 +47,29 @@ RSpec.describe StarterFeed::VideoRefresh do
     end
     # every post embeds a distinct video
     expect(Post.pluck(:link_url).uniq.size).to eq(4)
+  end
+
+  it 'seeds 3–7 likes on each fresh post, from other personas only' do
+    create_list(:user, 6, :official) # 8 personas total — enough distinct likers for the full range
+
+    run(videos: Array.new(16) { |i| video(i) })
+
+    Post.find_each do |post|
+      likers = post.likes.map(&:user)
+      expect(likers.size).to be_between(3, 7)
+      expect(likers).to all(be_official)
+      expect(likers).not_to include(post.user)
+    end
+    expect(Like.where(user: real_user)).to be_empty # never fabricate real-user activity
+  end
+
+  it 'caps seeded likes at the personas available to like honestly' do
+    run(videos: Array.new(4) { |i| video(i) }) # only 2 personas — 1 possible liker per post
+
+    Post.find_each do |post|
+      likers = post.likes.map(&:user)
+      expect(likers).to contain_exactly(personas.find { |persona| persona != post.user })
+    end
   end
 
   it 'leaves other users’ posts alone' do

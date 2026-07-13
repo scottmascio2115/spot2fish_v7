@@ -12,6 +12,7 @@ module StarterFeed
   class VideoRefresh
     POSTS_PER_USER = 20
     SPREAD_SECONDS = 24 * 60 * 60 # scatter created_at over the past day
+    LIKES_PER_POST = 3..7 # honest cap: a persona post can hold at most (personas - author) likes
 
     def initialize(videos:, posts_per_user: POSTS_PER_USER, logger: nil)
       @videos = Array(videos).uniq { |video| video['url'] }
@@ -40,11 +41,17 @@ module StarterFeed
 
       Post.transaction do
         deleted = Post.where(user: accounts).destroy_all.size
-        created = accounts.sum do |account|
-          @posts_per_user.times { create_post(account, queue.shift, now) }
-          @posts_per_user
-        end
-        log("Replaced persona posts: #{deleted} deleted, #{created} created")
+        liked = accounts.sum { |account| seed_account_posts(account, accounts, queue, now) }
+        log("Replaced persona posts: #{deleted} deleted, #{accounts.size * @posts_per_user} created, " \
+            "#{liked} likes seeded")
+      end
+    end
+
+    # Creates one account's fresh posts; returns how many likes were seeded on them.
+    def seed_account_posts(account, accounts, queue, now)
+      @posts_per_user.times.sum do
+        post = create_post(account, queue.shift, now)
+        seed_likes(post, accounts)
       end
     end
 
@@ -57,6 +64,14 @@ module StarterFeed
         link_image_url: video['link_image_url'],
         created_at: now - rand(0...SPREAD_SECONDS)
       )
+    end
+
+    # Official→official engagement only; `sample` keeps likers distinct and
+    # caps the count when fewer personas exist than the range asks for.
+    def seed_likes(post, accounts)
+      likers = (accounts - [post.user]).sample(rand(LIKES_PER_POST))
+      likers.each { |liker| Like.create!(user: liker, likeable: post) }
+      likers.size
     end
 
     def log(message)
