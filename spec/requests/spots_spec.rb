@@ -101,7 +101,7 @@ RSpec.describe 'Spots', type: :request do
           expect(response.body).not_to include(%(href="#{public_spots_map_path}"))
         end
 
-        it 'keeps search on the public tab and hides the New Spot button' do
+        it 'keeps search on the public tab and still offers the New Spot button' do
           create(:spot, :public, users: [other], name: 'Public Bass Cove')
           create(:spot, :public, users: [other], name: 'Public Trout Run')
 
@@ -109,7 +109,7 @@ RSpec.describe 'Spots', type: :request do
 
           expect(response.body).to include('Public Bass Cove')
           expect(response.body).not_to include('Public Trout Run')
-          expect(response.body).not_to include(%(href="#{new_spot_path}"))
+          expect(response.body).to include(%(href="#{new_spot_path}"))
           expect(response.body).to match(/name="tab"[^>]*value="public"/)
         end
 
@@ -120,6 +120,33 @@ RSpec.describe 'Spots', type: :request do
           active_segment = %r{m3-segmented__segment--active[^>]*>[^<]*<[^>]*>[^<]*</span><span>Public Spots}m
           expect(response.body).to match(active_segment)
         end
+      end
+    end
+
+    describe 'GET /spots/new' do
+      it 'leaves the pin-catches checkboxes unchecked' do
+        angler_catch = create(:catch, :spotless, user: user)
+
+        get new_spot_path
+
+        checkbox = response.body[/<md-checkbox[^>]*value="#{angler_catch.id}"[^>]*>/]
+        expect(checkbox).to be_present
+        expect(checkbox).not_to include('checked')
+      end
+    end
+
+    describe 'GET /spots/:id/edit' do
+      it 'checks only the catches already pinned to the spot' do
+        spot = create(:spot, users: [user])
+        pinned = create(:catch, user: user, spot: spot)
+        spotless = create(:catch, :spotless, user: user)
+
+        get edit_spot_path(spot)
+
+        pinned_box = response.body[/<md-checkbox[^>]*value="#{pinned.id}"[^>]*>/]
+        spotless_box = response.body[/<md-checkbox[^>]*value="#{spotless.id}"[^>]*>/]
+        expect(pinned_box).to include('checked')
+        expect(spotless_box).not_to include('checked')
       end
     end
 

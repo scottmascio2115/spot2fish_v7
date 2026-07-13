@@ -114,7 +114,7 @@ RSpec.describe 'Spots', type: :system, js: true do
 
         expect(page).to have_content('Open Water Reef')
         expect(page).to have_no_content('My Secret Hole')
-        expect(page).to have_no_link('New Spot')
+        expect(page).to have_link('New Spot')
         within "[aria-label='Spot list']" do
           expect(page).to have_css('.m3-segmented__segment--active', text: 'Public Spots')
         end

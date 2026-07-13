@@ -64,7 +64,7 @@
           <% @attachable_catches.each do |angler_catch| %>
             <%= f.md_checkbox :catch_ids, "#{capitalize_name(angler_catch.fish.name)} · #{angler_catch.caught_at.to_date.to_fs(:long)}",
                               multiple: true, value: angler_catch.id,
-                              checked: angler_catch.spot_id == spot.id %>
+                              checked: spot.persisted? && angler_catch.spot_id == spot.id %>
           <% end %>
         </div>
       <% end %>

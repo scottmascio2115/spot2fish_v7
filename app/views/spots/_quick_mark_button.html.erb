@@ -5,7 +5,7 @@
 <div data-controller="bridge--geolocation"
      data-bridge--geolocation-quick-url-value="<%= quick_spots_path %>"
      data-bridge--geolocation-new-spot-url-value="<%= new_spot_path %>">
-  <%= button_tag type: "button", class: "m3-btn m3-btn--tonal mt-3",
+  <%= button_tag type: "button", class: "m3-btn m3-btn--tonal",
                  data: { "bridge--geolocation-target": "button",
                          action: "click->bridge--geolocation#mark" } do %>
     <%= m3_icon('add_location_alt') %> Mark Spot
