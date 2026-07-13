@@ -38,9 +38,11 @@
       </div>
       <%= yield %>
     </div>
+    <%# One-tap "Mark Spot" (CoreLocation → private spot) on every screen. %>
+    <%= render 'spots/mark_spot_fab' if show_mark_spot_fab? %>
     <%# First-run onboarding for native installers. Reuses the web tour; its
-        nav-chrome steps auto-skip in-app, leaving welcome + posting + feed.
-        Only rendered where a tour exists (see page_has_onboarding_tour?). %>
+        nav-chrome steps auto-skip in-app, leaving welcome + posting + feed +
+        Mark Spot. Only rendered where a tour exists (page_has_onboarding_tour?). %>
     <%= abraham_tour if page_has_onboarding_tour? && user_signed_in? && Rails.configuration.x.onboarding_tour_enabled %>
   </body>
 </html>

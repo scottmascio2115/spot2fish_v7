@@ -10,15 +10,12 @@
   <%# Creating a spot is the page's primary action, so it sits right under the
       tabs as a filled button. App variant: the frame is dropped so the form
       presents as a native modal (path configuration) and the recede on save
-      dismisses it; web renders the form into the inline "new_spot" frame. %>
+      dismisses it; web renders the form into the inline "new_spot" frame.
+      One-tap GPS create lives in the global "Mark Spot" FAB (both layouts). %>
   <div class="d-flex align-items-center gap-2 mt-3">
     <%= link_to new_spot_path, class: "m3-btn m3-btn--filled",
                 data: ({ turbo_frame: "new_spot" } unless turbo_native_app?) do %>
       <%= m3_icon('add_circle') %> New Spot
-    <% end %>
-    <%# One-tap GPS create, in-app only (needs the native CoreLocation bridge). %>
-    <% if turbo_native_app? %>
-      <%= render 'spots/quick_mark_button' %>
     <% end %>
   </div>
 <% end %>

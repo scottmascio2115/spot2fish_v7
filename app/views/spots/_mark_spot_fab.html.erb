@@ -1,0 +1,24 @@
+<%# Persistent "Mark Spot" one-tap create: save the device's current location
+    as a private spot (POST /spots/quick), reachable from every signed-in page
+    (rendered by both layouts — see ApplicationHelper#show_mark_spot_fab?).
+    Pinned bottom-LEFT so it can coexist with a page's own create FAB
+    (catches/trips pin theirs bottom-right).
+
+    One button, two owners: inside the iOS app the bridge--geolocation
+    component handles the tap (native CoreLocation) and the web controller
+    stands down; on the web the bridge never loads and geolocation#mark uses
+    the browser prompt. data-tour anchors the onboarding-tour step. %>
+<div data-controller="geolocation bridge--geolocation"
+     data-geolocation-quick-url-value="<%= quick_spots_path %>"
+     data-geolocation-new-spot-url-value="<%= new_spot_path %>"
+     data-bridge--geolocation-quick-url-value="<%= quick_spots_path %>"
+     data-bridge--geolocation-new-spot-url-value="<%= new_spot_path %>">
+  <%= button_tag type: "button", class: "m3-fab m3-fab--mark-spot",
+                 data: { tour: "mark-spot",
+                         "geolocation-target": "button",
+                         "bridge--geolocation-target": "button",
+                         action: "click->geolocation#mark click->bridge--geolocation#mark" } do %>
+    <%= m3_icon('add_location_alt') %>
+    <span class="m3-fab__label">Mark Spot</span>
+  <% end %>
+</div>

@@ -1,5 +1,6 @@
 import { BridgeComponent } from "@hotwired/hotwire-native-bridge"
 import { setCoordinate } from "./coordinate_fields"
+import { submitQuickMark, showLocationError } from "../quick_mark"
 
 // Native replacement for geolocation_controller: asks the iOS shell for the
 // device location (CoreLocation) instead of the WKWebView geolocation prompt.
@@ -67,99 +68,23 @@ export default class extends BridgeComponent {
     // Button stays busy through the POST + navigation, like locate's redirect.
   }
 
-  // Build and submit a real form so Turbo/Hotwire Native intercepts it and
-  // follows the server's redirect (a fetch would swallow the navigation).
   submitQuickMark(latitude, longitude) {
-    const form = document.createElement("form")
-    form.method = "post"
-    form.action = this.quickUrlValue
-    form.hidden = true
-    form.append(
-      this.hiddenInput("authenticity_token", this.csrfToken),
-      this.hiddenInput("lat", latitude),
-      this.hiddenInput("long", longitude)
-    )
-    document.body.appendChild(form)
-    form.requestSubmit()
-  }
-
-  hiddenInput(name, value) {
-    const input = document.createElement("input")
-    input.type = "hidden"
-    input.name = name
-    input.value = value
-    return input
-  }
-
-  get csrfToken() {
-    return document.querySelector("meta[name='csrf-token']")?.content
+    submitQuickMark(this.quickUrlValue, latitude, longitude)
   }
 
   // Explicit, non-blocking failure: never auto-redirect, never silently no-op.
-  // Copy differs by reason; both offer the same two choices plus dismiss.
+  // Copy differs by reason; both offer manual entry, an iOS Settings deep-link
+  // ("Open Settings" asks the shell), and dismiss. Dialog built by quick_mark.js.
   showLocationError(status) {
     const message =
       status === "denied"
         ? "Spot2fish can't access your location. Enable location access in Settings to mark spots here, or enter the spot manually."
         : "Couldn't get your location — Location Services may be off, or there's no signal. Turn on Location Services in Settings, or enter the spot manually."
 
-    this.locationDialog = this.buildLocationDialog(message)
-    document.body.appendChild(this.locationDialog)
-
-    if (typeof this.locationDialog.showModal === "function") {
-      this.locationDialog.showModal()
-    } else {
-      this.locationDialog.setAttribute("open", "") // jsdom / very old browsers
-    }
-  }
-
-  buildLocationDialog(message) {
-    const dialog = document.createElement("dialog")
-    dialog.className = "m3-location-dialog"
-    dialog.setAttribute("aria-label", "Location unavailable")
-
-    const body = document.createElement("p")
-    body.className = "m3-location-dialog__body"
-    body.textContent = message
-
-    const actions = document.createElement("div")
-    actions.className = "m3-location-dialog__actions"
-
-    // "Enter it manually" → the full New Spot form (MapKit picker + manual
-    // lat/long) records a spot without device location. Reliable fallback.
-    const manual = this.dialogButton("manual", "Enter it manually", "m3-btn m3-btn--filled", () => {
-      dialog.close()
-      window.location.assign(this.newSpotUrlValue)
+    this.locationDialog = showLocationError(message, {
+      newSpotUrl: this.newSpotUrlValue,
+      onOpenSettings: () => this.openSettings(),
     })
-
-    // "Open Settings" asks the shell to deep-link iOS Settings so the angler
-    // can enable location, then come back and tap again.
-    const settings = this.dialogButton("settings", "Open Settings", "m3-btn m3-btn--tonal", () => {
-      dialog.close()
-      this.openSettings()
-    })
-
-    const cancel = this.dialogButton("cancel", "Not now", "m3-btn m3-btn--text", () => dialog.close())
-
-    actions.append(manual, settings, cancel)
-    dialog.append(body, actions)
-
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close() // backdrop dismiss
-    })
-    dialog.addEventListener("close", () => dialog.remove())
-
-    return dialog
-  }
-
-  dialogButton(role, label, className, onClick) {
-    const button = document.createElement("button")
-    button.type = "button"
-    button.className = className
-    button.dataset.role = role
-    button.textContent = label
-    button.addEventListener("click", onClick)
-    return button
   }
 
   openSettings() {

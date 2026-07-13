@@ -1,5 +1,11 @@
 # Feature Requirements: Quick Spot Mark (in-app one-tap)
 
+> **Update (2026-07-13):** the feature has since outgrown these requirements —
+> the button is now a persistent "Mark Spot" FAB rendered by both layouts on
+> every signed-in page (web uses browser geolocation via `geolocation#mark`;
+> the app keeps the CoreLocation bridge), and the onboarding tour includes a
+> step for it. The original scope below is kept for history.
+
 ## Goal
 Let an angler create a fishing spot at their current GPS location with a **single
 tap**, without filling out the full spot form. The spot is created immediately

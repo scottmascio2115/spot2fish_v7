@@ -34,25 +34,32 @@ skipper_intro:
       attachTo:
         element: "[data-tour='spots']"
         placement: "bottom"
+    # Intentionally unattached (like step 1): the Mark Spot FAB is position:
+    # fixed at the bottom-left, where Shepherd's popover positioning clips off
+    # the viewport — so this step centers and points at the button instead. It
+    # shows on every platform and viewport (web + iOS app, desktop + phone).
     6:
+      title: "Mark a spot in one tap"
+      text: "See the Mark Spot button at the bottom left? It rides along on every screen — one tap saves where you're standing as a private spot you can rename later."
+    7:
       title: "Find public spots"
       text: "Browse public spots from anglers everywhere in Discover or your feed's Public Spots tab. Search a place or share your location to see spots near you."
       attachTo:
         element: "[data-tour='discover']"
         placement: "bottom"
-    7:
+    8:
       title: "Log your catch"
       text: "Keep a private logbook of every fish you land — species, weight, bait, and conditions. Mark one public to share it with your crew."
       attachTo:
         element: "[data-tour='catches']"
         placement: "bottom"
-    8:
+    9:
       title: "Plan trips"
       text: "Group spots into trips and bring your crew along for the ride."
       attachTo:
         element: "[data-tour='trips']"
         placement: "bottom"
-    9:
+    10:
       title: "Your profile"
       text: "Find your spots, trips, and posts here whenever you need them. Tight lines!"
       attachTo:

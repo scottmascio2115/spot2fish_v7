@@ -64,12 +64,14 @@ RSpec.describe 'Onboarding tour', :onboarding, type: :system, js: true do
       expected =
         if mobile?
           # Skipper / Spots / Discover / Trips live behind the drawer on phones
-          # and are skipped.
-          ['Welcome aboard!', 'Share with your crew', 'Your feed', 'Your profile']
+          # and are skipped; the Mark Spot FAB is fixed bottom-left, so its
+          # step shows at every viewport.
+          ['Welcome aboard!', 'Share with your crew', 'Your feed',
+           'Mark a spot in one tap', 'Your profile']
         else
           ['Welcome aboard!', 'Share with your crew', 'Your feed',
-           'Ask Skipper', 'Save your spots', 'Find public spots',
-           'Log your catch', 'Plan trips', 'Your profile']
+           'Ask Skipper', 'Save your spots', 'Mark a spot in one tap',
+           'Find public spots', 'Log your catch', 'Plan trips', 'Your profile']
         end
       expect(titles).to eq(expected)
 

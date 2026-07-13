@@ -12,6 +12,23 @@ module ApplicationHelper
     Dir.glob(Rails.root.join('config/tours', controller_path, "#{action_name}.*.yml")).any?
   end
 
+  # Form pages hide the "Mark Spot" FAB: in the native app they present as
+  # modals whose bottom edge holds the save button, and on the web the FAB
+  # would float over long forms for no benefit mid-edit.
+  MARK_SPOT_FAB_HIDDEN_ACTIONS = %w[new edit create update].freeze
+
+  # The persistent "Mark Spot" FAB (one-tap GPS spot create) follows the
+  # signed-in angler to every page except forms and Skipper chat (its composer
+  # owns the bottom edge). Suspended posters can't create spots at all
+  # (SpotsController#block_suspended_poster), so they never see it.
+  def show_mark_spot_fab?
+    return false unless user_signed_in?
+    return false if current_user.posting_suspended?
+    return false if controller_path == 'ai'
+
+    MARK_SPOT_FAB_HIDDEN_ACTIONS.exclude?(action_name)
+  end
+
   # Content types browsers can't render natively (HEIC/HEIF is the iPhone
   # default). We transcode these to JPEG on display.
   NON_WEB_IMAGE_TYPES = %w[image/heic image/heif].freeze

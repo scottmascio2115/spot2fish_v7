@@ -41,6 +41,22 @@
   }
 }
 
+// The global "Mark Spot" FAB (both layouts, every signed-in page) pins to the
+// bottom-LEFT so it can coexist with a page's own create FAB (catches/trips
+// pin theirs bottom-right). It's a <button> (the create FABs are links) and
+// goes busy while a location fix is in flight.
+.m3-fab--mark-spot {
+  right: auto;
+  left: 1.25rem;
+  border: 0;
+
+  &:disabled,
+  &[aria-busy='true'] {
+    opacity: 0.62;
+    cursor: progress;
+  }
+}
+
 // Slightly tighter on phones, but the label stays visible.
 @media (max-width: 599.98px) {
   .m3-fab {
@@ -48,6 +64,11 @@
     bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     height: 3rem;
     padding: 0 1rem;
+  }
+
+  .m3-fab--mark-spot {
+    right: auto;
+    left: 1rem;
   }
 }
 

@@ -202,10 +202,10 @@ RSpec.describe 'Spots', type: :request do
       end
     end
 
-    describe 'GET /spots quick-mark button (app variant only)' do
+    describe 'Mark Spot FAB (every signed-in page, both platforms)' do
       let(:native_ua) { 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
 
-      it 'renders the app-only Mark Spot button for native user agents' do
+      it 'renders the FAB with the native bridge binding in the app variant' do
         get spots_path, headers: { 'User-Agent' => native_ua }
 
         expect(response.body).to include('bridge--geolocation#mark')
@@ -213,14 +213,28 @@ RSpec.describe 'Spots', type: :request do
         expect(response.body).to include("data-bridge--geolocation-quick-url-value=\"#{quick_spots_path}\"")
       end
 
-      it 'omits the Mark Spot button on the web' do
+      it 'renders the FAB with the browser-geolocation binding on the web' do
         get spots_path
 
-        expect(response.body).not_to include('bridge--geolocation#mark')
+        # Rails escapes the data-action value, so `->` renders as `-&gt;`.
+        expect(response.body).to include('click-&gt;geolocation#mark')
+        expect(response.body).to include('Mark Spot')
+        expect(response.body).to include("data-geolocation-quick-url-value=\"#{quick_spots_path}\"")
+      end
+
+      it 'follows the angler beyond the Spots page (tour anchor included)' do
+        get feed_path
+
+        expect(response.body).to include('data-tour="mark-spot"')
+      end
+
+      it 'stays off form pages, where it would float over the save button' do
+        get new_spot_path
+
         expect(response.body).not_to include('Mark Spot')
       end
 
-      it 'hides the Mark Spot button for a suspended poster even in the app' do
+      it 'hides the FAB for a suspended poster even in the app' do
         3.times { create(:report, reportable: create(:post, user: user)) }
 
         get spots_path, headers: { 'User-Agent' => native_ua }

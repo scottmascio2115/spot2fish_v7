@@ -16,6 +16,7 @@ RSpec.describe 'Onboarding tour', type: :request do
         expect(response.body).to include('Abraham.tours["skipper_intro"]')
         expect(response.body).to include('new Shepherd.Tour')
         expect(response.body).to include('Welcome aboard!')
+        expect(response.body).to include('Mark a spot in one tap')
       end
 
       it 'queues the tour to auto-start when the angler has not completed it' do

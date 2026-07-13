@@ -31,6 +31,8 @@
     <% if user_signed_in? %>
       <%= render "shared/bottom_nav" %>
     <% end %>
+    <%# One-tap "Mark Spot" (GPS → private spot), reachable from every page. %>
+    <%= render 'spots/mark_spot_fab' if show_mark_spot_fab? %>
     <%# Renders inline Shepherd tour scripts for the current controller/action
         (config/tours/**) for signed-in users; no-op when no tour is defined. %>
     <%= abraham_tour if user_signed_in? && Rails.configuration.x.onboarding_tour_enabled %>
