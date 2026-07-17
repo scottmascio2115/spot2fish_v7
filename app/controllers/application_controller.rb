@@ -86,8 +86,18 @@ class ApplicationController < ActionController::Base
                 alert: 'Please agree to terms and conditions.'
   end
 
+  # For turbo_stream requests a redirect would be followed inside whatever
+  # turbo-frame submitted the form (native snapshots go stale often) and paint
+  # "Content missing" — surface a flash instead and leave the page alone.
   def record_not_found
-    redirect_to spots_path, alert: 'Record not found'
+    respond_to do |format|
+      format.turbo_stream do
+        flash.now[:alert] = 'Record not found'
+        render turbo_stream: turbo_stream.prepend('flash', partial: 'layouts/flash_messages'),
+               status: :not_found
+      end
+      format.html { redirect_to spots_path, alert: 'Record not found' }
+    end
   end
 
   # Shared guard for create actions: anglers with too many reported items are

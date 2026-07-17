@@ -293,6 +293,42 @@ RSpec.describe 'Feed', type: :system, js: true do
         expect(spot.likes.reload.count).to eq(1)
         expect(me.liked?(spot)).to be(true)
       end
+
+      # Native tabs keep long-lived page snapshots, so hearts routinely go
+      # stale — these pin that a stale tap recovers in place instead of
+      # painting Turbo's "Content missing" into the like frame.
+      it 'recovers in place when the like was already removed elsewhere' do
+        post = create(:post, user: me, body: 'Dawn patrol redfish')
+        create(:like, user: me, likeable: post)
+        visit feed_path
+        within("#like_post_#{post.id}") { expect(page).to have_content('1') }
+
+        # The heart on the page now references a like that no longer exists.
+        Like.destroy_all
+
+        within("#like_post_#{post.id}") { find('button').click }
+
+        within("#like_post_#{post.id}") { expect(page).to have_content('0') }
+        expect(page).to have_no_content('Content missing')
+        expect(page).to have_current_path(feed_path)
+      end
+
+      it 'removes the card and explains when the liked content was deleted' do
+        post = create(:post, user: me, body: 'Ghost post')
+        visit feed_path
+        expect(page).to have_css("#post_#{post.id}")
+
+        post.destroy
+
+        within("#like_post_#{post.id}") { find('button').click }
+
+        # The stream removes the whole card — assert at page level, never
+        # re-enter the removed `within` scope.
+        expect(page).to have_css('.m3-snackbar', text: 'no longer available')
+        expect(page).to have_no_css("#post_#{post.id}")
+        expect(page).to have_no_content('Content missing')
+        expect(page).to have_current_path(feed_path)
+      end
     end
 
     describe 'catches in the feed' do

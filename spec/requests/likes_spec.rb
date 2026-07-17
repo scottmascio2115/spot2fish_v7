@@ -128,4 +128,128 @@ RSpec.describe 'Likes', type: :request do
                             url: "/posts/#{comment.commentable.id}")
     end
   end
+
+  # The heart lives inside `turbo_frame_tag dom_id(likeable, :like)`, so every
+  # response must be a turbo_stream that hits that frame (or the flash) — a
+  # redirect would be followed inside the frame and paint "Content missing"
+  # (seen in the iOS shell, whose tabs keep long-lived page snapshots).
+  describe 'turbo_stream responses' do
+    let(:native_ua) { 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+    it 'replaces the like frame when liking' do
+      target = create(:post)
+
+      post likes_path, params: { likeable_type: 'Post', likeable_id: target.id }, as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include('action="replace"')
+      expect(response.body).to include(%(target="like_post_#{target.id}"))
+    end
+
+    it 'replaces the like frame when unliking' do
+      target = create(:post)
+      like = create(:like, user: user, likeable: target)
+
+      delete like_path(like), params: { likeable_type: 'Post', likeable_id: target.id }, as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include(%(target="like_post_#{target.id}"))
+    end
+
+    it 'replaces the like frame for the Turbo Native user agent' do
+      target = create(:post)
+
+      post likes_path, params: { likeable_type: 'Post', likeable_id: target.id },
+                       headers: { 'User-Agent' => native_ua }, as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include(%(target="like_post_#{target.id}"))
+    end
+  end
+
+  describe 'stale state (long-lived native page snapshots)' do
+    it 'gracefully re-renders the button when the like is already gone' do
+      target = create(:post)
+      like = create(:like, user: user, likeable: target)
+      like.destroy
+
+      delete like_path(like), params: { likeable_type: 'Post', likeable_id: target.id }, as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('action="replace"')
+      expect(response.body).to include(%(target="like_post_#{target.id}"))
+      expect(Like.count).to eq(0)
+    end
+
+    it 'responds with a flash-only stream to an old cached form carrying no likeable params' do
+      delete like_path(id: -1), as: :turbo_stream
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include('target="flash"')
+      expect(response.body).not_to include('action="remove"')
+    end
+
+    it 'removes the stale card when liking content that has been deleted' do
+      target = create(:post)
+      target_id = target.id
+      target.destroy
+
+      expect do
+        post likes_path, params: { likeable_type: 'Post', likeable_id: target_id }, as: :turbo_stream
+      end.not_to change(Like, :count)
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to include('action="remove"')
+      expect(response.body).to include(%(target="post_#{target_id}"))
+      expect(response.body).to include('target="flash"')
+    end
+
+    it 'removes the stale card when liking content hidden by a pending report' do
+      target = create(:post)
+      create(:report, reportable: target)
+
+      expect do
+        post likes_path, params: { likeable_type: 'Post', likeable_id: target.id }, as: :turbo_stream
+      end.not_to change(Like, :count)
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to include('action="remove"')
+      expect(response.body).to include(%(target="post_#{target.id}"))
+    end
+
+    it 'still lets you retract a like on content hidden after you liked it' do
+      target = create(:post)
+      like = create(:like, user: user, likeable: target)
+      create(:report, reportable: target)
+
+      delete like_path(like), params: { likeable_type: 'Post', likeable_id: target.id }, as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('action="replace"')
+      expect(Like.count).to eq(0)
+    end
+
+    it 'falls back to a redirect with an alert for a plain html request' do
+      delete like_path(id: -1)
+
+      expect(response).to redirect_to(feed_path)
+      expect(flash[:alert]).to be_present
+    end
+  end
+
+  describe 'when signed out' do
+    before { sign_out user }
+
+    it 'redirects a turbo_stream like to sign-in (Devise treats turbo_stream as navigational)' do
+      target = create(:post)
+
+      post likes_path, params: { likeable_type: 'Post', likeable_id: target.id }, as: :turbo_stream
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
 end

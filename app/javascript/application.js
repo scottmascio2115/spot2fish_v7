@@ -35,6 +35,14 @@ document.addEventListener('turbo:load', hideSpinner);
 // Safety net: hide when the page is (re)shown, e.g. returning from a native modal.
 window.addEventListener('pageshow', hideSpinner);
 
+// When a frame navigation lands on a page without the matching frame (e.g. a
+// Devise or EULA redirect intercepts a form inside a card frame), Turbo would
+// paint "Content missing" into the frame. Promote the response to a full-page
+// visit instead — in the iOS shell that lands on the real destination (usually
+// sign-in) rather than a broken card.
+import { frameMissingToVisit } from "./frame_missing"
+document.addEventListener('turbo:frame-missing', frameMissingToVisit);
+
 function setCoordinateField(id, value) {
   const field = document.getElementById(id);
   if (!field) return;

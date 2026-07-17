@@ -70,6 +70,18 @@ RSpec.describe 'Comments', type: :request do
       end.not_to change(Comment, :count)
       expect(response).to have_http_status(:forbidden)
     end
+
+    # Pins ApplicationController#record_not_found's turbo_stream branch: a
+    # stale id (deleted elsewhere while a native tab held an old snapshot) must
+    # get a flash stream, not a redirect the comment frame would swallow as
+    # "Content missing".
+    it 'responds to a stale comment id with a flash turbo_stream, not a redirect' do
+      delete post_comment_path(post_record, id: -1), as: :turbo_stream
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include('target="flash"')
+    end
   end
 
   describe 'comments on a spot' do

@@ -4,7 +4,11 @@
   <% like = likeable.likes.detect { |l| l.user_id == current_user.id } %>
   <% count = likeable.likes.size %>
   <% if like %>
+    <%# Carry the likeable along so a stale unlike (like row already gone —
+        double-tap, or removed on another device while a native tab held an old
+        snapshot) can still re-render this frame instead of "Content missing". %>
     <%= button_to like_path(like), method: :delete,
+                  params: { likeable_type: likeable.class.name, likeable_id: likeable.id },
                   class: "m3-btn m3-btn--text m3-like-btn m3-like-btn--active",
                   aria: { label: 'Unlike' } do %>
       <%= m3_icon('favorite') %> <span class="m3-like-btn__count"><%= count %></span>
