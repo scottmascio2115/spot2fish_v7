@@ -1,0 +1,17 @@
+<%# Google Fonts, shared by all layouts. Material Symbols is render-blocking with
+    display=block: icon ligatures ("menu", "favorite") must never flash as visible
+    text; the CSS is tiny and the preconnect hides the handshake. Roboto is body
+    text, so it may load async with display=swap (visible fallback text is right
+    there); pass async_roboto: false where blocking is preferred (admin, app
+    webview). %>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<% roboto = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" %>
+<% symbols = "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" %>
+<link rel="stylesheet" href="<%= symbols %>">
+<% if local_assigns.fetch(:async_roboto, true) %>
+  <link rel="preload" as="style" href="<%= roboto %>" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="<%= roboto %>"></noscript>
+<% else %>
+  <link rel="stylesheet" href="<%= roboto %>">
+<% end %>

@@ -93,6 +93,31 @@ md-checkbox:not(:defined) {
   height: 18px;
 }
 
+/* md-icon: mirror the component's host styles so the light-DOM ligature
+   occupies the final 24px box and renders as a glyph even pre-upgrade. */
+md-icon:not(:defined) {
+  display: inline-flex;
+  place-content: center;
+  place-items: center;
+  width: var(--md-icon-size, 24px);
+  height: var(--md-icon-size, 24px);
+  font-family: var(--md-icon-font, 'Material Symbols Outlined');
+  font-size: var(--md-icon-size, 24px);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+md-icon-button:not(:defined) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--md-icon-button-state-layer-width, 40px);
+  height: var(--md-icon-button-state-layer-height, 40px);
+  color: var(--md-icon-button-icon-color, var(--md-sys-color-on-surface-variant));
+}
+
 .fade {
   transition: opacity 0.5s;
 }
