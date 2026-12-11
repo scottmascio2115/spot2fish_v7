@@ -56,7 +56,7 @@ RSpec.describe 'Trips', type: :request do
 
       it 'rejects a trip without a name' do
         post trips_path, params: { trip: base_attrs.merge(name: '') }
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 

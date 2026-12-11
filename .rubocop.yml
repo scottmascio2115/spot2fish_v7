@@ -21,8 +21,3 @@ Metrics/BlockLength:
     - Rakefile
     - '**/*.rake'
     - spec/**/*.rb
-    - test/**/*.rb
-
-Metrics/ClassLength:
-  Exclude:
-    - test/**/*.rb

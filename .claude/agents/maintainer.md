@@ -16,7 +16,7 @@ Run what you can and record the real output; if a tool can't run here, say so ra
 - **Platform versions:** compare `.ruby-version`, the Rails version in `Gemfile.lock`, Node in `package.json`/CI, and the iOS deployment target and Swift packages in `ios/` against current releases and end-of-life dates (use web search: endoflife.date, the official release notes). Flag anything EOL or within 6 months of it.
 - **CI and tests:** read `.github/workflows/*.yml` for unpinned runners or deprecated actions; check recent runs with `gh api repos/{owner}/{repo}/actions/runs?per_page=20` for repeat failures and the scheduled smoke workflow; look for flaky or slow specs (`bin/rspec --profile 10` if a database is available).
 - **Code health:** `bin/rubocop` offenses and any `.rubocop_todo.yml`, `TODO`/`FIXME`/`HACK` comments, prosopite allowlist entries in `spec/support/prosopite.rb`, deprecation warnings in test output, dead code, oversized controllers or models, and missing test coverage around risky code (spot privacy, AI caps, auth).
-- **Repo hygiene:** stale open PRs and branches (`gh api repos/{owner}/{repo}/pulls?state=open`), deferred items in `todo.md` and past specs.
+- **Repo hygiene:** stale open PRs and branches (`gh api repos/{owner}/{repo}/pulls?state=open`), deferred items in past specs.
 
 ## Write the ideas
 

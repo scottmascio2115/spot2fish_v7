@@ -68,8 +68,14 @@ RSpec.describe 'Landing page', type: :system, js: true do
       # Confirmation is required (allow_unconfirmed_access_for = 0): the new,
       # unconfirmed account is created but not signed in, so we stay on the
       # landing page with a "check your email" prompt rather than the feed.
+      #
+      # Match the flash in the DOM (visible: :all), not as visible text: it fades
+      # to opacity 0 1.5s after it renders (removals_controller.js), and this
+      # form is a full page load (data-turbo="false"), so Selenium only answers
+      # once `load` fires — which waits on the page's external embeds (YouTube
+      # iframe, Google Fonts). A slow network outlasts the flash's visible window.
       expect(page).to have_current_path(root_path)
-      expect(page).to have_content('confirmation link')
+      expect(page).to have_css('#flash', text: 'confirmation link', visible: :all)
       new_user = User.find_by(email: 'inline-signup@example.com')
       expect(new_user).to be_present
       expect(new_user).not_to be_confirmed

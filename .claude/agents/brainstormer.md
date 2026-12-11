@@ -22,7 +22,7 @@ Be creative and specific. Good directions include conditions (weather, wind, wat
 
 ## Then ground it
 
-- Read `work/ideas.md` and don't repeat existing or dropped ideas. Read the latest `work/releases/*.md`, `todo.md`, and DEFERRED lists in `trophy_case_feature.md` and `docs/features/*`.
+- Read `work/ideas.md` and don't repeat existing or dropped ideas. Read the latest `work/releases/*.md` and DEFERRED lists in `trophy_case_feature.md` and `docs/features/*`.
 - Check that the app's data can support the idea (models in `app/models/`, `db/schema.rb`). Say what's new: a model, an external API, a background job.
 - When an idea needs an outside data source (weather, tides, flows, regulations), use web search to name a real, preferably free source and its limits. Never put keys or paid services in an idea without saying so.
 - Evidence: cite usage data, Sentry, reports or user feedback when you have it. If the idea comes from angler intuition, write `Evidence: creative bet` and explain the reasoning in "Why anglers would use it". Both kinds are welcome.
