@@ -1,0 +1,29 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Merges the SimpleCov results of separate RSpec runs into one line + branch
+# coverage result and checks it against the floor (spec/coverage/floor.rb).
+#
+#   bin/coverage-collate path/to/a/.resultset.json path/to/b/.resultset.json
+#
+# CI runs this in the aggregate "RSpec" job with one result per RSpec leg.
+# Writes coverage/coverage.json and coverage/index.html, then exits non-zero
+# when the merged result is under the floor. Every input must have been
+# recorded at the same checkout path as this one (true on CI runners).
+require 'bundler/setup'
+require 'simplecov'
+require_relative '../spec/coverage/profile'
+require_relative '../spec/coverage/floor'
+
+resultsets = ARGV.dup
+abort 'usage: bin/coverage-collate RESULTSET.json [RESULTSET.json ...]' if resultsets.empty?
+missing = resultsets.reject { |path| File.file?(path) }
+abort "coverage-collate: no such file: #{missing.join(', ')}" if missing.any?
+
+SimpleCov.collate(resultsets, 'spot2fish') do
+  formats :json, :html
+  # The JSON report is uploaded as a CI artifact; leaving the source text out
+  # keeps it small. The HTML report still shows every line.
+  source_in_json false
+  CoverageFloor.apply(self)
+end

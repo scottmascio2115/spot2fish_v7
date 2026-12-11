@@ -731,6 +731,7 @@ features:
       - spec/tasks/smoke_test_spec.rb
       - spec/factories_spec.rb
       - spec/agent_loop/**
+      - spec/coverage/**
       - e2e/smoke.spec.ts
       - e2e/features.spec.ts
       - e2e/guard.spec.ts
