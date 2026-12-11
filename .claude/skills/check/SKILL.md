@@ -9,11 +9,14 @@ description: Run the full convergence gate (tests + lint + security + JS) before
 bin/verify
 ```
 
-Fail-fast, single exit code: `bin/rspec` → `bin/rubocop` → `bundle exec brakeman -q --no-pager` → `yarn test`. **Green here == done.** Don't hand-roll the sequence.
+Fail-fast, single exit code: `bin/app-map --check` → `bin/rspec` → `bin/rubocop` → `bundle exec brakeman -q --no-pager` → `yarn test`. **Green here == done.** Don't hand-roll the sequence. It takes about 11 minutes, so run it once, at the end.
+
+While iterating use `bin/verify --fast` (app map check, rubocop on changed files, and the specs `bin/spec-for` maps to your change, browser specs skipped). It is never a substitute for the full run before hand-off.
 
 ## Individual gates
 
 ```bash
+bin/app-map --check # every app/lib/spec file belongs to a feature in docs/app_map.yml
 bin/rubocop          # lint; add -a to autocorrect safe cops
 bin/rspec            # Ruby tests
 yarn test            # Vitest

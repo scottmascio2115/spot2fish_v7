@@ -23,6 +23,10 @@ end
 #
 # See https://rubydoc.info/gems/rspec-core/RSpec/Core/Configuration
 RSpec.configure do |config|
+  # Remember pass/fail per example so `bin/rspec --only-failures` and
+  # `--next-failure` re-run just what broke (tmp/ is git-ignored).
+  config.example_status_persistence_file_path = 'tmp/rspec_examples.txt'
+
   # rspec-expectations config goes here. You can use an alternate
   # assertion/expectation library such as wrong or the stdlib/minitest
   # assertions if you prefer.
