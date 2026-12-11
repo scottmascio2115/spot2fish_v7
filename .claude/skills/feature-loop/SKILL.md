@@ -11,7 +11,8 @@ disable-model-invocation: true
 3. Print a board: one row per card with id, title, status, PR.
 4. Decide where to start from the argument Scott gave (`$ARGUMENTS`):
    - empty or `resume`: continue from the board's current state.
-   - `brainstorm`: start at step 1.
+   - `idea <free text>`: Scott's own idea. Add it to `work/ideas.md` as the next `I-<nnn>` with `Source: scott` and `Status: picked` (fill Problem/Proposal from his words; ask him one or two questions only if the idea is too vague to card), then go straight to step 2 for it. Skip brainstorming and gate 0.
+   - `brainstorm [focus]`: start at step 1; pass any focus (e.g. "trip planning", "catch logging") to the brainstormer.
    - `refine <idea-id>`: start at step 2 for that idea.
    - `card <path>`: Scott wrote or approved this card himself; treat it as `approved` and start at step 3.
    - `status`: print the board and stop.

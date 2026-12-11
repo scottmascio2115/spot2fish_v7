@@ -16,7 +16,9 @@ From the repo root, start Claude Code (`claude`, or a cloud session on this repo
 
 ```
 /feature-loop status                          # print the board, do nothing else
-/feature-loop brainstorm                      # start a full loop from new ideas
+/feature-loop idea "Tide and solunar times on each spot"   # kick off with YOUR idea
+/feature-loop brainstorm                      # let the agents invent ideas
+/feature-loop brainstorm trip planning        # ...focused on an area
 /feature-loop refine I-004                    # skip brainstorming, card up an idea
 /feature-loop card work/cards/S2F-007-x.md    # build a card you wrote yourself
 /feature-loop                                 # resume wherever the board stands
@@ -75,10 +77,18 @@ permission prompts; the gates still stop for you.
 
 ## The loop, step by step
 
-### 1. Brainstorm (agent: `brainstormer`)
-Spawn when there are no `approved`/`in_*` cards left, or when Scott asks.
-Prompt: "Add 3 to 5 ideas to `work/ideas.md`." Then show Scott the new ideas
-(title, evidence, value/effort). If gate 0 is on, wait for Scott to pick one.
+### 1. Ideas: two ways in
+
+**a. Scott's idea** (`/feature-loop idea <text>`): write it to `work/ideas.md`
+as the next `I-<nnn>`, `Source: scott`, `Status: picked`, using his wording.
+Ask at most two clarifying questions, and only if it can't be carded as is.
+Go to step 2. No gate 0; he already chose it.
+
+**b. Brainstormed** (agent: `brainstormer`): spawn when Scott asks, or when
+there are no `approved`/`in_*` cards left at the end of a loop.
+Prompt: "Add 5 ideas to `work/ideas.md`" plus any focus Scott gave. Then show
+Scott the new ideas (title, pitch, why anglers would use it, value/effort).
+If gate 0 is on, wait for Scott to pick one (he may also edit it or merge two).
 
 ### 2. Refine (agent: `refiner`)
 Prompt: "Refine idea `<I-id>` from `work/ideas.md` into cards." It writes
@@ -139,7 +149,7 @@ Go back to step 1. Tell Scott the loop is starting again and wait for gate 0.
 
 | Role | subagent_type | Worktree | Gets in the prompt |
 | --- | --- | --- | --- |
-| Brainstormer | `brainstormer` | no | ask for N ideas |
+| Brainstormer | `brainstormer` | no | "Add 5 ideas" + optional focus |
 | Refiner | `refiner` | no | idea id |
 | Developer | `developer` | yes | card path, branch |
 | Reviewer | `reviewer` | no | card path, branch |
