@@ -11,6 +11,7 @@ require_relative '../spec/coverage/floor'
 # Turns the parsed JSON report into Markdown tables.
 class CoverageSummary
   WORST_FILES = 25
+  STAT_KEYS = { line: 'lines', branch: 'branches' }.freeze
 
   def initialize(report)
     @files = report.fetch('coverage')
@@ -81,13 +82,22 @@ class CoverageSummary
   def critical_section
     return nil if CoverageFloor::CRITICAL_FILES.empty?
 
-    rows = CoverageFloor::CRITICAL_FILES.map do |path, minimums|
-      file = @files[path]
-      stats = file ? file_stats(file) : { 'lines' => nil, 'branches' => nil }
-      [path, cell(stats['lines']), cell(stats['branches']), minimums.map { |k, v| "#{k} #{v}%" }.join(', ')]
-    end
+    rows = CoverageFloor::CRITICAL_FILES.map { |path, minimums| critical_row(path, minimums) }
     ['### Critical files (each has its own floor)', '',
-     table(%w[File Lines Branches Floor], rows), '']
+     table(%w[File Lines Branches Floor Status], rows), '']
+  end
+
+  def critical_row(path, minimums)
+    file = @files[path]
+    return [path, 'n/a', 'n/a', floor_text(minimums), 'MISSING FROM REPORT'] unless file
+
+    stats = file_stats(file)
+    below = minimums.any? { |criterion, percent| stats[STAT_KEYS.fetch(criterion)]['percent'] < percent }
+    [path, cell(stats['lines']), cell(stats['branches']), floor_text(minimums), below ? 'BELOW FLOOR' : 'ok']
+  end
+
+  def floor_text(minimums)
+    minimums.map { |criterion, percent| "#{criterion} #{percent}%" }.join(', ')
   end
 
   def worst_rows
