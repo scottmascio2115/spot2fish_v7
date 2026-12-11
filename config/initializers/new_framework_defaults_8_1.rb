@@ -1,6 +1,15 @@
+# frozen_string_literal: true
+
 # Be sure to restart your server when you modify this file.
 #
 # This file eases your Rails 8.1 framework defaults upgrade.
+#
+# Status for this app (config.load_defaults stays at 8.0):
+#   ON   active_record.raise_on_missing_required_finder_order_columns
+#   ON   action_controller.action_on_path_relative_redirect = :raise
+#   off  the other four, each with the reason next to it.
+# The two that are on are covered by spec/config/rails_8_1_defaults_spec.rb
+# and by the whole suite running with them.
 #
 # Uncomment each configuration one by one to switch to the new default.
 # Once your application is ready to run with all new defaults, you can remove
@@ -25,6 +34,9 @@
 #
 # Applications that want to keep the escaping behavior can set the config to `true`.
 #++
+#
+# Off: a small speed-up only. Turning it on needs an audit of every JSON
+# response that could end up inside HTML (API v1 and the iOS bridge payloads).
 # Rails.configuration.action_controller.escape_json_responses = false
 
 ###
@@ -33,6 +45,9 @@
 # Historically these characters were not valid inside JavaScript literal strings but that changed in ECMAScript 2019.
 # As such it's no longer a concern in modern browsers: https://caniuse.com/mdn-javascript_builtins_json_json_superset.
 #++
+#
+# Off: same reasoning as escape_json_responses above (Chartkick and the tour
+# write JSON into inline <script> tags).
 # Rails.configuration.active_support.escape_js_separators_in_json = false
 
 ###
@@ -43,7 +58,11 @@
 # The current behavior of not raising an error has been deprecated, and this configuration option will be removed in
 # Rails 8.2.
 #++
-# Rails.configuration.active_record.raise_on_missing_required_finder_order_columns = true
+#
+# On: the only models without a primary key are the join tables SpotTrip and
+# TripUser, and nothing calls an order-dependent finder on them. If new code
+# ever does, it now fails in its spec instead of returning an arbitrary row.
+Rails.configuration.active_record.raise_on_missing_required_finder_order_columns = true
 
 ###
 # Controls how Rails handles path relative URL redirects.
@@ -58,11 +77,16 @@
 # Applications that want to allow these redirects can set the config to `:log` (previous default)
 # to only log warnings, or `:notify` to send ActiveSupport notifications.
 #++
-# Rails.configuration.action_controller.action_on_path_relative_redirect = :raise
+#
+# On: every redirect in the app goes to a route helper, a full URL or "/".
+Rails.configuration.action_controller.action_on_path_relative_redirect = :raise
 
 ###
 # Use a Ruby parser to track dependencies between Action View templates
 #++
+#
+# Off: changes how fragment-cache digests are computed (the public spots
+# directory is fragment cached); no functional gain for this app.
 # Rails.configuration.action_view.render_tracker = :ruby
 
 ###
@@ -71,4 +95,6 @@
 #
 # Applications that want to keep generating the `autocomplete` attribute for those tags can set it to `false`.
 #++
+#
+# Off: markup-only change to every form's hidden fields; nothing to gain.
 # Rails.configuration.action_view.remove_hidden_field_autocomplete = true

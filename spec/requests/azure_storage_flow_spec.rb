@@ -136,12 +136,14 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       end
     end
 
+    # What production.rb's `variant_processor = :mini_magick` resolves to at boot.
     around do |example|
-      original = ActiveStorage.variant_processor
+      original = [ActiveStorage.variant_processor, ActiveStorage.variant_transformer]
       ActiveStorage.variant_processor = :mini_magick
+      ActiveStorage.variant_transformer = ActiveStorage::Transformers::ImageMagick
       example.run
     ensure
-      ActiveStorage.variant_processor = original
+      ActiveStorage.variant_processor, ActiveStorage.variant_transformer = original
     end
 
     before do
