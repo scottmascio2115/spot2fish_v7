@@ -21,3 +21,9 @@ regexes = ['''cGxhY2Vob2xkZXI=''']
 description = "Devise's generated example secret_key, which only ever exists commented out"
 regexTarget = "line"
 regexes = ['''^\s*#\s*config\.secret_key\s*=''']
+
+[[allowlists]]
+description = "Azurite's built-in development account key: a public constant from Microsoft's emulator documentation, identical on every install and accepted only by a local emulator. Allowed only as that exact value in the emulator workflow"
+condition = "AND"
+paths = ['''^\.github/workflows/storage-azurite\.yml$''']
+regexes = ['''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''']
