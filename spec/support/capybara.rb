@@ -34,7 +34,7 @@ module ChromeWildcardStorageClearFix
     super(cmd, params.merge(origin: origin)) if origin
   end
 end
-Capybara::Selenium::ChromeDriver.prepend(ChromeWildcardStorageClearFix)
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeWildcardStorageClearFix)
 
 # CI runners are slower and headless Chrome cold-starts add latency, so JS specs
 # (form submit -> Devise redirect -> feed render) can exceed the local 5s budget.
