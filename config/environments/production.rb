@@ -84,12 +84,19 @@ Rails.application.configure do
     port: 587,
     domain: 'gmail.com',
     user_name: 'scott@spot2fish.com',
-    password: ENV['password'],
+    # SMTP_PASSWORD is the preferred name; `password` is the legacy variable and
+    # still works so existing deploys keep sending mail.
+    password: ENV['SMTP_PASSWORD'] || ENV['password'],
     authentication: 'plain',
     enable_starttls_auto: true
   }
 
-  config.action_mailer.default_url_options = { host: 'integration-spot2fish-61f44ccc9b1c.herokuapp.com' }
+  # Host for URLs generated in mail (Devise reset links, *_url helpers). Set
+  # APP_HOST to the public hostname; without it this stays on the Heroku app
+  # hostname it has always used.
+  config.action_mailer.default_url_options = {
+    host: ENV.fetch('APP_HOST', 'integration-spot2fish-61f44ccc9b1c.herokuapp.com')
+  }
 
   # Specify outgoing SMTP server. Remember to add smtp/* credentials via rails credentials:edit.
   # config.action_mailer.smtp_settings = {
