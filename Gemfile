@@ -103,7 +103,11 @@ group :test do
   gem 'webmock'
 end
 
-gem 'brakeman', group: %i[development]
+# Held at 7.0.x: 7.1+ adds an end-of-life check that fails on Rails 8.0
+
+# (security support ended 2026-11-07). Lift the pin with the Rails 8.1 upgrade.
+
+gem 'brakeman', '~> 7.0.0', group: %i[development]
 
 gem 'rubocop', require: false
 
