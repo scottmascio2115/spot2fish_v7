@@ -1,0 +1,100 @@
+name: Runtime smoke
+
+# Boots the app the way a deploy does (production environment, precompiled
+# assets, the real config/puma.rb started with the Procfile's command, Postgres
+# and Redis next to it) and asserts real behaviour over HTTP. This is the
+# automated replacement for "deploy to staging and look" on changes to the
+# runtime stack (web server, Redis client, error reporting).
+#
+# The checks live in script/runtime_smoke.rb and its stages; run them locally
+# with `ruby script/runtime_smoke.rb`. No secrets are used and nothing outside
+# the runner is contacted: every credential below is a placeholder, the
+# database and Redis are throwaway service containers.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-smoke-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  smoke:
+    name: Runtime smoke (production boot behind Puma)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # The same placeholder environment as the "Production boot" job in ci.yml.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_runtime_smoke
+      REDIS_URL: redis://localhost:6379/1
+      AZURE_STORAGE_ACCOUNT_NAME: placeholder
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Load schema
+        run: bin/rails db:create db:schema:load
+      - name: Precompile assets in production mode
+        # BUNDLE_WITHOUT is set per step, not on the job, so setup-ruby still
+        # installs and caches the same full bundle as the other workflows.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails assets:precompile
+      - name: Puma serves the app in single and cluster mode
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: ruby script/runtime_smoke.rb puma
+      - name: Upload server logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: runtime-smoke-logs
+          path: tmp/runtime_smoke/
+          retention-days: 7
+          if-no-files-found: ignore
