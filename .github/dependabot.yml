@@ -1,8 +1,20 @@
-# Dependabot version updates: weekly, grouped, at most one PR per ecosystem.
+# Dependabot updates: weekly, grouped, at most one version-update PR per
+# ecosystem.
 #
-# Bundler and npm ignore semver-major updates, so every PR opened from this
-# file is a minor/patch batch that CI can verify on its own. Major upgrades
-# are planned by hand (docs/agent_workflow.md, "Health and maintenance").
+# Bundler and npm use `versioning-strategy: lockfile-only`: Dependabot only
+# moves Gemfile.lock / yarn.lock within the constraints already written in
+# Gemfile / package.json and never edits those manifests. So Rails stays on
+# `~> 8.0.5` and `esbuild ^0.25` stays on 0.25.x until someone changes the
+# constraint by hand. Semver-major updates are ignored as well, which covers
+# gems declared without a version constraint. Raising a constraint or taking
+# a major is a planned upgrade (docs/agent_workflow.md, "Health and
+# maintenance").
+#
+# Both settings also apply to Dependabot security updates: a fix that needs
+# a manifest change or a major version gets no PR and has to be done by
+# hand from the alert. Security updates that do fit come as one grouped PR
+# per ecosystem (the `*-security` groups).
+#
 # Swift packages (ios/) are deliberately not listed: hotwire-native-ios is
 # capped on purpose (docs/ios_app.md).
 #
@@ -18,13 +30,19 @@ updates:
       time: "09:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
+    versioning-strategy: "lockfile-only"
     groups:
       bundler-minor-patch:
+        applies-to: "version-updates"
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+      bundler-security:
+        applies-to: "security-updates"
+        patterns:
+          - "*"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -44,13 +62,19 @@ updates:
       time: "09:30"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
+    versioning-strategy: "lockfile-only"
     groups:
       npm-minor-patch:
+        applies-to: "version-updates"
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+      npm-security:
+        applies-to: "security-updates"
+        patterns:
+          - "*"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
