@@ -15,3 +15,47 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `dropped`.
 - Value: high | medium | low  ·  Effort: S | M | L
 - Risks: privacy, cost, migration, iOS
 -->
+
+## I-001: Finalize the trophy species list
+- Kind: feature
+- Source: scott
+- Status: new
+- Problem: the species catalog started as a placeholder seed, so some catches may land on a generic or missing species and trophies split or never form.
+- Why anglers would use it: picking the exact fish they landed when logging a catch, and seeing a trophy for it.
+- Evidence: deferred from the Trophy Case spec (docs/history/trophy_case_feature.md)
+- Proposal: review db/data/fish_species.yml against what anglers actually log (catch counts per species, free-text gaps), add or merge species, and keep the seed idempotent.
+- Value: medium  ·  Effort: S
+- Risks: renaming species re-awards trophies; check TrophyAwarder idempotency.
+
+## I-002: Metric units for catches and trophies
+- Kind: feature
+- Source: scott
+- Status: new
+- Problem: lengths and weights are stored and shown in inches and pounds only (Catch::LENGTH_UNIT / WEIGHT_UNIT).
+- Why anglers would use it: anglers outside the US log and read sizes in cm and kg.
+- Evidence: deferred from the Trophy Case spec
+- Proposal: a per-user unit preference that converts on input and display while storage stays imperial.
+- Value: low  ·  Effort: M
+- Risks: rounding must not change who holds a trophy.
+
+## I-003: Backfill trophies for legacy catches
+- Kind: health
+- Source: scott
+- Status: new
+- Problem: catches logged before Trophy Case shipped may hold records that were never awarded.
+- Why anglers would use it: long-time members see their old personal bests in the Trophy Case.
+- Evidence: deferred from the Trophy Case spec; prod trophy count vs eligible public catches with photos
+- Proposal: an idempotent rake task that runs TrophyAwarder over every species, dry-run first, then run once in production by Scott.
+- Value: medium  ·  Effort: S
+- Risks: touches production data (Scott runs it).
+
+## I-004: Trophy Case visual polish
+- Kind: feature
+- Source: scott
+- Status: new
+- Problem: the trophy case shipped with functional styling and no badge art.
+- Why anglers would use it: a trophy should feel like an award worth sharing.
+- Evidence: deferred from the Trophy Case spec
+- Proposal: Material 3 polish for the trophy card and case page, with badge art for length and weight records.
+- Value: medium  ·  Effort: M
+- Risks: visual-reviewer needs before/after screenshots.

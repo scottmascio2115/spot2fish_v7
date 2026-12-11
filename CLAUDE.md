@@ -2,9 +2,13 @@
 
 Rails app for anglers: save fishing spots, group them into trips, and chat with "Skipper" — an AI fishing guide on Azure OpenAI.
 
+## Start here: the app map
+
+`docs/app_map.yml` lists every feature with a one-line summary, its routes, the globs for its code and its specs, the skills to read, and its invariants. Find your feature there (or run `bin/app-map for <path>`) and go straight to those files instead of searching the whole app. It is checked by `bin/app-map --check` in `bin/verify` and CI: when you add a file, add it to its feature in the same PR, and update the feature's `summary`/`notes` when behaviour changes.
+
 ## Stack
 
-- Ruby 3.3.14, Rails 8.0.x, PostgreSQL
+- Ruby 3.3.14, Node 24+, Rails 8.1.x, PostgreSQL
 - Auth: Devise (`User#admin` gates admin features)
 - Frontend: ERB + Material Design 3 SCSS, esbuild + Sass (no Node framework)
 - Background: Active Job on Solid Queue (jobs stored in Postgres, run by a supervisor inside Puma: `config/puma.rb`, no worker dyno; dev runs jobs in-process, specs use the `:test` adapter); Redis for cache + Action Cable · AI: `AzureService` (`app/controllers/ai_controller.rb`)
@@ -14,15 +18,19 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ```bash
 bin/dev            # run app (web + js/css watchers, Procfile.dev)
-bin/verify         # full gate: rspec + rubocop + brakeman + vitest — green == done
-bin/rspec          # Ruby tests
+bin/verify         # full gate: app map + rspec + rubocop + brakeman + vitest (~11 min) — green == done
+bin/verify --fast  # inner loop only: app map, rubocop on changed files, mapped specs minus browser specs
+bin/spec-for       # run just the specs covering your change (test map in docs/app_map.yml); --list, --no-system
+bin/app-map        # --check (drift gate) · for <paths> (owning features + skills) · specs <paths>
+bin/rspec          # Ruby tests; --only-failures re-runs what failed last time
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
 bin/rubocop        # lint
 ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)
+bin/ci-upgrade-path  # deployed schema + dirty data -> Procfile release -> verify schema, rows, SQL safety, pages (CI: upgrade-path.yml; scratch DB named *upgrade*; bump DEPLOYED_SHA in it after each prod deploy)
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
 bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
-bin/rails db:seed  # seed dev data (users below, all password "password")
+bin/rails db:seed  # seed dev data: idempotent + deterministic; QA fixture users in the run-app skill (password "password")
 yarn build         # bundle JS; yarn build:css for SCSS
 bin/rails storage:verify  # release-phase storage guard (Procfile): no-op off Azure; aborts the release if uploads, signed URLs or existing files are broken
 
@@ -36,11 +44,13 @@ rake default_avatars:fetch      # regen preset avatars in app/assets/images/avat
 
 Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails), `ios` (Hotwire Native shell, bridge components, `bin/ios-test`), `feed` (composition + seed/anchor determinism), `spot-privacy` (coordinate-fuzzing invariants), `starter-feed` (seeded content workflow), `admin` (admin surfaces + AdminMetrics/Chartkick), `announce` (`/announce <card|PR|range>` → `announcer` agent drafts a LinkedIn post to `work/announcements/`, never posts) — prefer them over ad-hoc workflows.
 
-Agent feature workflow: `/feature-loop` runs the multi-agent loop (ideas → product judge → cards → develop → review → QA → pre-merge checks → merge → smoke test). With `Autonomy: full` it runs without Scott except on hard stops (secrets, billing/AI spend, deleting user data, App Store, the loop's own gates). Playbook `docs/agent_workflow.md`, subagents in `.claude/agents/`, cards in `work/cards/` (template `_template.md`), ideas in `work/ideas.md`, strategy in `work/strategy.md`, decision log `work/decisions.md`. Gate scripts: `bin/risk-score`, `bin/migration-guard` (`script/agent_loop/`, specs in `spec/agent_loop/`); visual diff `playwright.visual.config.ts`; `FeatureFlag.enabled?(:name, user)` (`lib/feature_flag.rb`, `FEATURE_<NAME>=on|admins`) as a per-feature kill switch. Parallel agents: `TEST_DATABASE_NAME=spot2fish_test_<card>` per worktree.
+Agent feature workflow: `/feature-loop` runs the multi-agent loop (ideas → product judge → cards → develop → review → QA → pre-merge checks → merge → smoke test). With `Autonomy: full` it runs without Scott except on hard stops (secrets, billing/AI spend, deleting user data, App Store, the loop's own gates). Playbook `docs/agent_workflow.md`, subagents in `.claude/agents/`, cards in `work/cards/` (template `_template.md`), ideas in `work/ideas.md`, strategy in `work/strategy.md`, decision log `work/decisions.md`. Gate scripts: `bin/risk-score`, `bin/migration-guard` (`script/agent_loop/`, specs in `spec/agent_loop/`); visual diff `playwright.visual.config.ts`; `FeatureFlag.enabled?(:name, user)` (`lib/feature_flag.rb`, `FEATURE_<NAME>=on|admins`) as a per-feature kill switch. Parallel agents: each git worktree gets its own test DB automatically (`spot2fish_test_<worktree folder>`, `config/database.yml`; `TEST_DATABASE_NAME` overrides). `.claude/settings.json` pre-allows the gate commands and runs `.claude/hooks/session-start.sh` (cloud sessions: Node 24, Postgres/Redis, gems, packages, assets, test DB). Finished loop specs live in `docs/history/` and are not instructions.
 
 Standalone agents (`.claude/agents/`, each behind a slash command; all draft or read only: none post, submit, moderate, or commit): `/release-notes` (App Store "What's New" + changelog), `/triage` (Sentry + report patterns → health ideas), `/feedback` (reviews/support mail → feature ideas), `/seo-refresh` (public species/spot/FAQ copy), `/mod-queue` (keep/remove suggestions + location-leak flags; Scott decides), `/eval-skipper` (fixed question set in `work/evals/skipper/`), `/privacy-audit` (diff scan for spot/user-data leaks), `/curate-feed` (starter feed, real public access points). Outputs land in `work/` (see `work/README.md`).
 
 ## Layout
+
+Highlights only; `docs/app_map.yml` is the complete feature-by-feature map.
 
 - `app/models/` — core: `User`, `Spot`, `Trip`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `Block` (severs follows, hides content, bars interaction — App Store UGC requirement), `SpotShare`; joins (`user_spot`, `spot_trip`, `trip_user`).
 - `Reportable` concern (`Post`/`Spot`/`Catch`/`Comment`): any feed-visible item is flag-able and auto-hidden the moment it's reported, until an admin reviews it (`Admin::ReportsController` queue, `reports_helper.rb`).

@@ -43,8 +43,8 @@ server_body() { curl -sf --max-time 5 "$BASE_URL/users/sign_in" 2>/dev/null || t
 BODY="$(server_body)"
 if [[ -z "$BODY" ]]; then
   echo "→ No server on $BASE_URL — booting one (development, seeded)"
-  # db:prepare already seeds a database it has just created, and the seeds are
-  # not idempotent (fixed emails), so only seed one that is still empty.
+  # db:prepare already seeds a database it has just created; seeding is
+  # idempotent, but skipping it on a populated DB saves time.
   bin/rails db:prepare >/dev/null
   bin/rails runner 'exit(User.exists? ? 0 : 1)' >/dev/null 2>&1 || bin/rails db:seed >/dev/null
   # Freshly seeded anglers have never seen the onboarding tour, and its modal
