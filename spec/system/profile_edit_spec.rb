@@ -80,7 +80,10 @@ RSpec.describe 'Profile editing', type: :system, js: true do
       uncheck_md 'user[fishing_styles][]', 'Kayak'
       click_md_button 'Save profile'
 
-      # The profile renders without the styles chips once it round-trips empty.
+      # Wait for the redirect to the public profile before reading the record.
+      # ('Reel Deal' alone isn't enough: the desktop nav shows it on the edit page
+      # too, so that assertion could pass before the update was saved.)
+      expect(page).to have_current_path(profile_path(me))
       expect(page).to have_content('Reel Deal')
       expect(me.reload.fishing_styles).to be_empty
     end

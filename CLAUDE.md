@@ -32,6 +32,8 @@ rake default_avatars:fetch      # regen preset avatars in app/assets/images/avat
 
 Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails), `ios` (Hotwire Native shell, bridge components, `bin/ios-test`), `feed` (composition + seed/anchor determinism), `spot-privacy` (coordinate-fuzzing invariants), `starter-feed` (seeded content workflow), `admin` (admin surfaces + AdminMetrics/Chartkick) — prefer them over ad-hoc workflows.
 
+Agent feature workflow: `/feature-loop` runs the multi-agent loop (brainstorm or health audit → cards → develop → review → QA → release). Playbook `docs/agent_workflow.md`, subagents in `.claude/agents/`, cards in `work/cards/` (template `_template.md`), ideas in `work/ideas.md`.
+
 Standalone agents (`.claude/agents/`, each behind a slash command; all draft or read only: none post, submit, moderate, or commit): `/release-notes` (App Store "What's New" + changelog), `/triage` (Sentry + report patterns → health ideas), `/feedback` (reviews/support mail → feature ideas), `/seo-refresh` (public species/spot/FAQ copy), `/mod-queue` (keep/remove suggestions + location-leak flags; Scott decides), `/eval-skipper` (fixed question set in `work/evals/skipper/`), `/privacy-audit` (diff scan for spot/user-data leaks), `/curate-feed` (starter feed, real public access points). Outputs land in `work/` (see `work/README.md`).
 
 ## Layout
