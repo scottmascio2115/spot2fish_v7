@@ -725,6 +725,7 @@ features:
       - spec/factories_spec.rb
       - spec/agent_loop/**
       - spec/ci/**
+      - spec/coverage/**
       - e2e/smoke.spec.ts
       - e2e/features.spec.ts
       - e2e/journeys.spec.ts
