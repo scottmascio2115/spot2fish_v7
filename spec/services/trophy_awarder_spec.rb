@@ -9,10 +9,76 @@ RSpec.describe TrophyAwarder do
 
   # Build a catch for `fish` directly via the awarder's eligibility surface.
   # `with_photo` controls trophy eligibility; the after_commit hook on Catch also
-  # runs the awarder, so creating an eligible catch already awards it.
-  def catch_for(length: nil, weight: nil, photo: true, created_at: 1.day.ago)
+  # runs the awarder, so creating an eligible catch already awards it. Catches
+  # are public unless a spec says otherwise: only public catches are eligible.
+  def catch_for(length: nil, weight: nil, photo: true, created_at: 1.day.ago, public: true)
     traits = photo ? [:with_photo] : []
-    create(:catch, *traits, fish: fish, length: length, weight: weight, created_at: created_at)
+    create(:catch, *traits, fish: fish, length: length, weight: weight, created_at: created_at, public: public)
+  end
+
+  def holder(category = :length)
+    Trophy.find_by(fish: fish, category: category)&.catch
+  end
+
+  describe 'visibility: only public catches are eligible' do
+    it 'never awards a trophy to a private catch' do
+      catch_for(length: 30, weight: 12, public: false)
+
+      described_class.reevaluate_for(fish.id)
+
+      expect(Trophy.where(fish: fish)).to be_empty
+    end
+
+    it 'is private by default, so a catch logged without sharing wins nothing' do
+      create(:catch, :with_photo, fish: fish, length: 30, weight: 12)
+
+      expect(Trophy.where(fish: fish)).to be_empty
+    end
+
+    it 'passes over a bigger private catch for a smaller public one' do
+      catch_for(length: 40, public: false)
+      shared = catch_for(length: 20)
+
+      expect(holder).to eq(shared)
+    end
+
+    it 're-awards to the next public catch when the holder is made private' do
+      winner = catch_for(length: 30)
+      runner_up = catch_for(length: 22)
+      expect(holder).to eq(winner)
+
+      winner.update!(public: false)
+
+      expect(holder).to eq(runner_up)
+    end
+
+    it 'removes both trophies when the only holder is made private' do
+      only = catch_for(length: 30, weight: 12)
+      expect(Trophy.where(fish: fish).count).to eq(2)
+
+      only.update!(public: false)
+
+      expect(Trophy.where(fish: fish)).to be_empty
+    end
+
+    it 'awards a private catch the moment it is made public' do
+      catch_for(length: 22)
+      hidden = catch_for(length: 30, public: false)
+
+      hidden.update!(public: true)
+
+      expect(holder).to eq(hidden)
+    end
+
+    it 'skips a private runner-up when the holder is destroyed' do
+      winner = catch_for(length: 30)
+      catch_for(length: 26, public: false)
+      third = catch_for(length: 22)
+
+      winner.destroy
+
+      expect(holder).to eq(third)
+    end
   end
 
   describe 'eligibility (DESIGN DECISION 2)' do

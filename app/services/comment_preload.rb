@@ -15,10 +15,10 @@ class CommentPreload
     @viewer = viewer
     @per_page = per_page
     # A recast renders its underlying post's card, so preload against the post.
-    @ids_by_type = commentables.map { |item| item.is_a?(Recast) ? item.post : item }
-                               .select { |item| item.respond_to?(:comments) }
-                               .group_by { |item| item.class.name }
-                               .transform_values { |items| items.map(&:id) }
+    @records = commentables.map { |item| item.is_a?(Recast) ? item.post : item }
+                           .select { |item| item.respond_to?(:comments) }
+                           .index_by { |item| key(item) }
+    @ids_by_type = @records.keys.group_by(&:first).transform_values { |keys| keys.map(&:last) }
   end
 
   # The card's first page of comments, shaped like the per-card query result:
@@ -51,12 +51,26 @@ class CommentPreload
   # { [type, id] => [comments] } with likes/author preloaded, ordered like
   # Comment.most_liked (likes desc, newest first).
   def top_comments
-    @top_comments ||= Comment.where(id: winner_ids)
-                             .includes(:likes, :commentable, user: { avatar_attachment: :blob })
-                             .group_by { |comment| [comment.commentable_type, comment.commentable_id] }
+    @top_comments ||= winners.group_by { |comment| [comment.commentable_type, comment.commentable_id] }
                              .transform_values do |comments|
       comments.sort_by { |comment| [-comment.likes.size, -comment.created_at.to_f] }
     end
+  end
+
+  def winners
+    Comment.where(id: winner_ids)
+           .includes(:likes, user: { avatar_attachment: :blob })
+           .each { |comment| attach_commentable(comment) }
+  end
+
+  # Hand each comment the page's own card record as its commentable instead of
+  # loading a second copy. The page's records carry their eager loads (a
+  # post's author, a spot's owners), so the per-comment "may I delete this?"
+  # check (CommentsHelper#can_delete_comment?) reads them without a query per
+  # comment.
+  def attach_commentable(comment)
+    record = @records[[comment.commentable_type, comment.commentable_id]]
+    comment.association(:commentable).target = record if record
   end
 
   # Top per_page comment ids per commentable, ranked in the database with a

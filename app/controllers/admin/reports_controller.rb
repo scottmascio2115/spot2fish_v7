@@ -8,10 +8,12 @@ module Admin
     REPORTABLE_TYPES = %w[Post Spot Catch Comment Trophy].freeze
 
     def index
-      @reported_items = Report.pending
-                              .includes(:reportable, :user)
-                              .group_by(&:reportable)
-                              .reject { |reportable, _| reportable.nil? }
+      reports = Report.pending.includes(:reportable).to_a
+      @reported_items = reports.group_by(&:reportable)
+                               .reject { |reportable, _| reportable.nil? }
+      # Authors, suspension state, reporters and preview records for the whole
+      # queue in a fixed number of queries (ReportsHelper reads it).
+      @report_queue = ReportQueuePreload.new(reports)
     end
 
     # "Allow" — the content is fine; dismiss its pending reports so it reappears.

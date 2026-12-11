@@ -13,7 +13,7 @@ RSpec.describe 'Trophies', type: :system, js: true do
     def award_trophy(length: 27.5)
       fish = create(:fish, name: 'Tarpon')
       spot = create(:spot, name: 'North Pier', visibility: :public_spot)
-      create(:catch, :with_photo, fish: fish, spot: spot, length: length, weight: nil)
+      create(:catch, :public, :with_photo, fish: fish, spot: spot, length: length, weight: nil)
       Trophy.find_by!(fish: fish, category: :length)
     end
 

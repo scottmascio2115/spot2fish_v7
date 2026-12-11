@@ -183,7 +183,7 @@ RSpec.describe 'Admin', type: :request do
       context 'when removing a reported trophy' do
         let(:fish) { create(:fish) }
         let(:angler) { create(:user) }
-        let!(:winner) { create(:catch, :with_photo, user: angler, fish: fish, length: 40.0, weight: nil) }
+        let!(:winner) { create(:catch, :public, :with_photo, user: angler, fish: fish, length: 40.0, weight: nil) }
         let(:trophy) { Trophy.find_by!(fish: fish, category: :length) }
 
         def remove_trophy
@@ -214,7 +214,7 @@ RSpec.describe 'Admin', type: :request do
         end
 
         it 'passes the record to the next eligible catch as a fresh trophy' do
-          runner_up = create(:catch, :with_photo, fish: fish, length: 30.0, weight: nil)
+          runner_up = create(:catch, :public, :with_photo, fish: fish, length: 30.0, weight: nil)
           removed_id = trophy.id
           remove_trophy
 

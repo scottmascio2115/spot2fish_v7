@@ -8,9 +8,9 @@ RSpec.describe 'Trophies', type: :request do
   before { sign_in viewer }
 
   # A trophy is born from an eligible catch (photo + measurement). Awarding runs
-  # automatically via Catch's after_save hook.
+  # automatically via Catch's after_save hook. Only a public catch is eligible.
   def award_trophy(fish:, spot:, length: 25.0)
-    create(:catch, :with_photo, fish: fish, spot: spot, length: length, weight: nil)
+    create(:catch, :public, :with_photo, fish: fish, spot: spot, length: length, weight: nil)
     Trophy.find_by!(fish: fish, category: :length)
   end
 
@@ -77,7 +77,8 @@ RSpec.describe 'Trophies', type: :request do
   describe 'GET /trophies/:id for a trophy under review' do
     let(:angler) { create(:user) }
     let(:trophy) do
-      create(:catch, :with_photo, user: angler, fish: create(:fish, name: 'Redfish'), length: 30.0, weight: nil)
+      create(:catch, :public, :with_photo, user: angler, fish: create(:fish, name: 'Redfish'),
+                                           length: 30.0, weight: nil)
       Trophy.last
     end
 
@@ -113,6 +114,104 @@ RSpec.describe 'Trophies', type: :request do
       get trophy_path(trophy)
 
       expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe 'private catches' do
+    let(:owner) { create(:user) }
+    let(:fish) { create(:fish, name: 'Secretfish') }
+
+    it 'never puts a private catch in the trophy case' do
+      create(:catch, :with_photo, user: owner, fish: fish, public: false)
+
+      get trophies_path
+
+      expect(response.body).not_to include('Secretfish')
+      expect(Trophy.where(fish: fish)).to be_empty
+    end
+
+    it 'takes the trophy off the case as soon as the owner makes the catch private' do
+      catch = create(:catch, :public, :with_photo, user: owner, fish: fish)
+      get trophies_path
+      expect(response.body).to include('Secretfish')
+
+      sign_in owner
+      patch catch_path(catch), params: { catch: { public: '0' } }
+      sign_in viewer
+      get trophies_path
+
+      expect(response.body).not_to include('Secretfish')
+    end
+
+    it 'hands the trophy to the next public catch when the holder goes private' do
+      catch = create(:catch, :public, :with_photo, user: owner, fish: fish, length: 30, weight: nil)
+      runner_up = create(:catch, :public, :with_photo, fish: fish, length: 20, weight: nil)
+
+      sign_in owner
+      patch catch_path(catch), params: { catch: { public: '0' } }
+
+      expect(Trophy.find_by!(fish: fish, category: :length).catch).to eq(runner_up)
+    end
+
+    it 'enters the catch once the owner shares it' do
+      catch = create(:catch, :with_photo, user: owner, fish: fish, public: false)
+
+      sign_in owner
+      patch catch_path(catch), params: { catch: { public: '1' } }
+      sign_in viewer
+      get trophies_path
+
+      expect(response.body).to include('Secretfish')
+    end
+
+    # A row from before private catches were excluded (or left by a write that
+    # skips callbacks): the read side must hide it without waiting for the
+    # trophies:reevaluate_private repair task.
+    context 'with a leftover trophy still attached to a private catch' do
+      let!(:trophy) do
+        catch = create(:catch, :public, :with_photo, user: owner, fish: fish, length: 30, weight: nil)
+        catch.update_column(:public, false)
+        catch.trophies.first
+      end
+
+      it 'is absent from the trophy case' do
+        get trophies_path
+
+        expect(response.body).not_to include('Secretfish')
+      end
+
+      it 'sends other anglers away from its page without showing it' do
+        get trophy_path(trophy)
+
+        expect(response).to redirect_to(trophies_path)
+        expect(flash[:alert]).to eq('That trophy is no longer available.')
+      end
+
+      it 'does not show it to an admin either, exactly like the private catch itself' do
+        sign_in create(:user, :admin)
+
+        get trophy_path(trophy)
+
+        expect(response).to redirect_to(trophies_path)
+      end
+
+      it 'still opens for the angler whose catch it is' do
+        sign_in owner
+
+        get trophy_path(trophy)
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it 'cannot be liked, commented on or reported by another angler' do
+        post likes_path, params: { likeable_type: 'Trophy', likeable_id: trophy.id }
+        post trophy_comments_path(trophy), params: { comment: { body: 'Nice' } }
+        post reports_path, params: { reportable_type: 'Trophy', reportable_id: trophy.id }
+
+        expect(trophy.likes.count).to eq(0)
+        expect(trophy.comments.count).to eq(0)
+        expect(trophy.reports.count).to eq(0)
+      end
     end
   end
 

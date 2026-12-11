@@ -33,10 +33,42 @@ class LikesController < ApplicationController
     raise ActiveRecord::RecordNotFound unless LIKEABLE_TYPES.include?(type)
 
     record = type.constantize.find(id)
-    raise ActiveRecord::RecordNotFound if record.respond_to?(:under_review?) && record.under_review?
-    raise ActiveRecord::RecordNotFound if record.respond_to?(:viewable_by?) && !record.viewable_by?(current_user)
+    raise ActiveRecord::RecordNotFound if hidden_from_liker?(record) || blocked_from?(record)
 
     record
+  end
+
+  # Under review itself, not visible to this angler, or (a comment) left on
+  # something that is under review.
+  def hidden_from_liker?(record)
+    return true if record.respond_to?(:under_review?) && record.under_review?
+    return true if record.respond_to?(:viewable_by?) && !record.viewable_by?(current_user)
+
+    parent_hidden_for_review?(record)
+  end
+
+  # A block in either direction bars liking the other angler's content, the
+  # same as commenting on it: the blocked side must not be able to keep
+  # pinging the blocker with "liked your post" pushes. (Unliking stays open.)
+  def blocked_from?(record)
+    owners_of(record).any? { |owner| Block.between?(current_user, owner) }
+  end
+
+  # A comment is hidden along with the post, spot or trophy it was left on
+  # while that parent has a pending report: CommentsController closes the
+  # thread to everyone but the parent's owner and admins, and liking follows
+  # the same rule (no "liked your comment" push from a stale card either).
+  def parent_hidden_for_review?(record)
+    return false unless record.is_a?(Comment)
+
+    parent = record.commentable
+    return false unless parent.under_review?
+
+    !(current_user.admin? || owners_of(parent).include?(current_user))
+  end
+
+  def owners_of(record)
+    record.is_a?(Spot) ? record.users : [record.try(:user)]
   end
 
   def likeable_gone
