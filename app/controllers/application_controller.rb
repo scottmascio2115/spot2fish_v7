@@ -104,6 +104,16 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # A block in either direction hides the pair's content from each other: a
+  # permalink to a post, catch or spot owned by an angler on the other side of
+  # a block answers exactly like a record that isn't there, so a block can't
+  # be told apart from a deleted item. Admins keep full access (moderation).
+  def hide_from_blocked!(owner_ids)
+    return if current_user.admin?
+
+    raise ActiveRecord::RecordNotFound if Array(owner_ids).intersect?(current_user.blocked_either_way_ids)
+  end
+
   # Shared guard for create actions: anglers with too many reported items are
   # blocked from posting new content or spots until an admin reviews them.
   def block_suspended_poster
