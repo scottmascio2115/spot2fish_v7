@@ -192,6 +192,22 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
     end
   end
 
+  # Without an ORDER BY Postgres returns markers in heap order, which shifts when
+  # a row is rewritten: the payload would reshuffle and the ETag change with
+  # nothing visible changed.
+  describe 'the map_data validator' do
+    it 'does not move when listed rows are rewritten in place' do
+      spots = Array.new(40) { |i| create(:spot, :public, name: "Filler #{i}", lat: 41.7011, long: -83.5203) }
+      get public_spots_map_data_path
+      etag = response.headers['ETag']
+
+      spots.first(5).each { |spot| spot.update_columns(lat: 41.7049, strategy: 'x' * 9000) }
+      conditional_get(public_spots_map_data_path, etag)
+
+      expect(response).to have_http_status(:not_modified)
+    end
+  end
+
   describe 'pages that vary on the visitor' do
     it 'marks a signed-in response private and gives it its own validator' do
       get public_spots_path
