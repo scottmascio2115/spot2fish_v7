@@ -1,0 +1,729 @@
+# Spot2Fish app map: every feature, where its code lives, and which tests cover it.
+#
+# Read this FIRST to find your way around instead of grepping the whole app.
+# Each feature lists:
+#   summary  what it does for anglers (product language)
+#   routes   main URLs (see config/routes.rb for the full list)
+#   code     globs for its controllers, models, jobs, services, mailers, helpers,
+#            views, Stimulus controllers, lib and rake files
+#   specs    globs for the RSpec / Vitest / Playwright tests that cover it
+#            (this is the test map: bin/spec-for uses it to pick tests)
+#   skills   .claude/skills/<name>/SKILL.md to read before changing it
+#   notes    invariants and gotchas worth knowing before you touch it
+#
+# Kept honest by `bin/app-map --check` (part of bin/verify and CI): it fails when
+# a file under a watched path isn't claimed by any feature, or a glob here
+# matches nothing. When you add a file, add it to the feature it belongs to in
+# the same PR. A file may belong to more than one feature.
+
+features:
+  - id: accounts
+    name: Sign-up, sign-in and account safety
+    summary: >-
+      Devise accounts with terms (EULA) gate, Turnstile captcha on sign-up,
+      lockout after failed sign-ins, account-change notice emails, account
+      deletion, and the dev-only passwordless login.
+    routes: [/users/sign_up, /users/sign_in, /users/edit, /dev/login (dev only)]
+    code:
+      - app/controllers/users/**
+      - app/controllers/dev_sessions_controller.rb
+      - app/models/user.rb
+      - app/models/concerns/account_change_notices.rb
+      - app/models/concerns/sign_in_lock.rb
+      - app/services/turnstile_verifier.rb
+      - app/javascript/controllers/turnstile_controller.js
+      - app/javascript/controllers/auth_toggle_controller.js
+      - app/views/devise/**
+      - app/views/home/_login_form.html.erb
+      - app/views/home/_signup_form.html.erb
+      - app/views/shared/_turnstile.html.erb
+    specs:
+      - spec/models/user_spec.rb
+      - spec/models/account_change_notices_spec.rb
+      - spec/models/sign_in_lock_spec.rb
+      - spec/mailers/devise_account_change_mailer_spec.rb
+      - spec/controllers/dev_sessions_controller_spec.rb
+      - spec/requests/account_*_spec.rb
+      - spec/requests/login_throttle_spec.rb
+      - spec/requests/signup_throttle_spec.rb
+      - spec/requests/password_minimum_length_spec.rb
+      - spec/requests/registrations_spec.rb
+      - spec/requests/sessions_spec.rb
+      - spec/services/turnstile_verifier_spec.rb
+      - spec/system/authentication_spec.rb
+      - spec/javascript/controllers/auth_toggle_controller.test.js
+      - spec/javascript/controllers/turnstile_controller.test.js
+    skills: []
+    notes: >-
+      ApplicationController enforces authenticate_user! + ensure_eula! globally;
+      public controllers skip them explicitly. Throttles live in
+      config/initializers/rack_attack.rb.
+
+  - id: spots
+    name: Fishing spots ("honey holes")
+    summary: >-
+      Save a spot with a pin, notes and photos; private, shared with friends, or
+      public. Non-owners only see fuzzed coordinates. Mark Spot creates one from
+      GPS in one tap. Spots are reverse-geocoded to city/state for card labels.
+    routes: [/spots, /spots/:id, POST /spots/quick]
+    code:
+      - app/controllers/spots_controller.rb
+      - app/models/spot.rb
+      - app/models/user_spot.rb
+      - app/models/spot_share.rb
+      - app/models/concerns/location_refresh.rb
+      - app/jobs/geocode_spot_job.rb
+      - app/services/location_geocoder.rb
+      - app/helpers/spots_helper.rb
+      - app/views/spots/**
+      - app/javascript/controllers/map_controller.js
+      - app/javascript/controllers/geolocation_controller.js
+      - app/javascript/controllers/place_search_controller.js
+      - app/javascript/controllers/spot_search_controller.js
+      - app/javascript/controllers/visibility_controller.js
+      - app/javascript/controllers/quick_mark.js
+      - lib/tasks/spots.rake
+      - lib/tasks/us_fishing_spots.rake
+    specs:
+      - spec/models/spot_spec.rb
+      - spec/models/spot_near_spec.rb
+      - spec/models/spot_visibility_spec.rb
+      - spec/models/spot_share_spec.rb
+      - spec/controllers/spots_controller_spec.rb
+      - spec/requests/spots_spec.rb
+      - spec/requests/spot_sharing_spec.rb
+      - spec/requests/geocode_throttle_spec.rb
+      - spec/jobs/geocode_spot_job_spec.rb
+      - spec/services/location_geocoder_spec.rb
+      - spec/helpers/spots_helper_spec.rb
+      - spec/system/spots_spec.rb
+      - spec/tasks/data_backfill_tasks_spec.rb
+      - spec/tasks/normalize_states_spec.rb
+      - spec/tasks/rename_generic_imports_spec.rb
+      - spec/javascript/controllers/map_controller.test.js
+      - spec/javascript/controllers/geolocation_controller.test.js
+      - spec/javascript/controllers/place_search_controller.test.js
+      - spec/javascript/controllers/spot_search_controller.test.js
+      - spec/javascript/controllers/visibility_controller.test.js
+      - spec/javascript/controllers/quick_mark.test.js
+    skills: [spot-privacy, frontend]
+    notes: >-
+      Always render Spot#display_lat/display_long (rounded for non-owners).
+      Never trust a spot_id from params you don't own. Public listing goes
+      through Spot.publicly_listed. Spec: docs/features/quick_spot_mark_requirements.md.
+
+  - id: trips
+    name: Trips
+    summary: >-
+      Group spots into a trip, invite other anglers by email, and get an
+      AI-written trip summary email.
+    routes: [/trips, /trips/:id]
+    code:
+      - app/controllers/trips_controller.rb
+      - app/models/trip.rb
+      - app/models/spot_trip.rb
+      - app/models/trip_user.rb
+      - app/models/trip_email.rb
+      - app/jobs/add_user_to_trip.rb
+      - app/jobs/trip_summary_kickoff_job.rb
+      - app/mailers/trip_summary_mailer.rb
+      - app/views/trips/**
+      - app/views/trip_summary_mailer/**
+      - app/javascript/controllers/flatpickr_controller.js
+      - app/javascript/controllers/combobox_controller.js
+      - lib/tasks/trips.rake
+    specs:
+      - spec/models/trip_spec.rb
+      - spec/controllers/trips_controller_spec.rb
+      - spec/requests/trips_spec.rb
+      - spec/requests/trips_query_growth_spec.rb
+      - spec/jobs/add_user_to_trip_spec.rb
+      - spec/jobs/trip_summary_kickoff_job_spec.rb
+      - spec/mailers/trip_summary_spec.rb
+      - spec/system/trips_spec.rb
+      - spec/tasks/trips_backfill_creators_spec.rb
+      - spec/javascript/controllers/flatpickr_controller.test.js
+      - spec/javascript/controllers/combobox_controller.test.js
+    skills: [skipper-ai]
+    notes: Trip summaries call Azure OpenAI, so the AI spend caps apply.
+
+  - id: catches
+    name: Catch logbook and species catalog data
+    summary: >-
+      Log a catch (species, length, weight, bait, conditions, photo, spot).
+      Private by default; public catches show in the crew feed and can win
+      trophies.
+    routes: [/catches, /catches/:id]
+    code:
+      - app/controllers/catches_controller.rb
+      - app/models/catch.rb
+      - app/models/fish.rb
+      - app/views/catches/**
+      - app/javascript/controllers/file_preview_controller.js
+      - lib/tasks/catches.rake
+    specs:
+      - spec/models/catch_spec.rb
+      - spec/models/fish_spec.rb
+      - spec/requests/catches_spec.rb
+      - spec/system/catches_spec.rb
+      - spec/lib/fish_species_seed_spec.rb
+      - spec/javascript/controllers/file_preview_controller.test.js
+    skills: [spot-privacy]
+    notes: catch_params never trusts a spot_id the user doesn't own. Species list is db/data/fish_species.yml.
+
+  - id: trophies
+    name: Trophy Case
+    summary: >-
+      The longest and heaviest public catch of each species earns a trophy,
+      awarded automatically and re-awarded when a catch goes private.
+    routes: [/trophies, /trophies/:id]
+    code:
+      - app/controllers/trophies_controller.rb
+      - app/models/trophy.rb
+      - app/services/trophy_awarder.rb
+      - app/views/trophies/**
+      - lib/tasks/trophies.rake
+    specs:
+      - spec/models/trophy_spec.rb
+      - spec/services/trophy_awarder_spec.rb
+      - spec/requests/trophies_spec.rb
+      - spec/requests/trophy_card_query_growth_spec.rb
+      - spec/system/trophies_spec.rb
+      - spec/tasks/trophies_reevaluate_private_spec.rb
+    skills: [spot-privacy]
+    notes: Only public catches are eligible. Original spec and deferred items in docs/history/trophy_case_feature.md.
+
+  - id: feed
+    name: Fishing Crew home feed
+    summary: >-
+      The signed-in home page: per page, 10 videos, 5 authored items from your
+      crew and 5 spots, sampled with a per-load seed so pages never dupe.
+      Filtered views (?type=) are ranked by recency and engagement.
+    routes: [/feed, / (signed in)]
+    code:
+      - app/controllers/feed_controller.rb
+      - app/controllers/concerns/ranking_seed.rb
+      - app/services/feed_composer.rb
+      - app/services/feed_sources.rb
+      - app/services/feed_ranker.rb
+      - app/services/comment_preload.rb
+      - app/views/feed/**
+      - app/views/shared/_feed_toggle.html.erb
+      - app/views/shared/_content_filter.html.erb
+      - app/views/shared/_infinite_scroll.html.erb
+      - app/views/shared/_next_step.html.erb
+      - app/views/shared/_author_labels.html.erb
+      - app/views/shared/_card_follow.html.erb
+      - app/javascript/controllers/infinite_scroll_controller.js
+    specs:
+      - spec/services/feed_composer_spec.rb
+      - spec/services/feed_ranker_spec.rb
+      - spec/services/comment_preload_spec.rb
+      - spec/requests/feed_spec.rb
+      - spec/requests/comment_preload_query_growth_spec.rb
+      - spec/requests/list_preloads_query_growth_spec.rb
+      - spec/system/feed_*_spec.rb
+      - spec/system/feed_spec.rb
+      - spec/system/fishing_crew_spec.rb
+      - spec/system/infinite_scroll_spec.rb
+      - spec/javascript/controllers/infinite_scroll_controller.test.js
+    skills: [feed]
+    notes: >-
+      Never ignore :seed/:at on paged requests; recency weights use the anchor,
+      never wall-clock time. Background plan: docs/fishing_crew_plan.md.
+
+  - id: discover
+    name: Discover and Anglers directory
+    summary: >-
+      Public chronological activity, and the Anglers directory with suggested
+      anglers (stable per login) and fuzzy name search.
+    routes: [/discover, /profiles]
+    code:
+      - app/controllers/discover_controller.rb
+      - app/services/angler_ranker.rb
+      - app/services/angler_search.rb
+      - app/services/angler_stats.rb
+      - app/views/discover/**
+    specs:
+      - spec/requests/discover_spec.rb
+      - spec/services/angler_ranker_spec.rb
+      - spec/services/angler_search_spec.rb
+      - spec/system/anglers_directory_spec.rb
+    skills: [feed]
+    notes: Suggestion order comes from RankingSeed (from current_sign_in_at).
+
+  - id: posts
+    name: Posts, likes and recasts
+    summary: >-
+      Text and link posts with rich previews (YouTube/Vimeo embeds), likes, and
+      recasts (re-sharing someone's post to your crew).
+    routes: [/posts/:id, POST /posts, /likes, /recasts]
+    code:
+      - app/controllers/posts_controller.rb
+      - app/controllers/likes_controller.rb
+      - app/controllers/recasts_controller.rb
+      - app/models/post.rb
+      - app/models/like.rb
+      - app/models/recast.rb
+      - app/models/embeddable_link.rb
+      - app/jobs/unfurl_link_job.rb
+      - app/helpers/posts_helper.rb
+      - app/views/posts/**
+      - app/views/likes/**
+      - app/views/recasts/**
+      - app/views/shared/_like_button.html.erb
+      - app/views/shared/_recast_button.html.erb
+      - app/views/shared/_fab.html.erb
+      - app/javascript/controllers/composer_controller.js
+      - app/javascript/controllers/lightbox_controller.js
+    specs:
+      - spec/models/post_spec.rb
+      - spec/models/like_spec.rb
+      - spec/models/recast_spec.rb
+      - spec/models/embeddable_link_spec.rb
+      - spec/jobs/unfurl_link_job_spec.rb
+      - spec/helpers/posts_helper_spec.rb
+      - spec/requests/posts_spec.rb
+      - spec/requests/likes_spec.rb
+      - spec/requests/recasts_spec.rb
+      - spec/requests/double_submit_spec.rb
+      - spec/system/lightbox_spec.rb
+      - spec/javascript/controllers/composer_controller.test.js
+      - spec/javascript/controllers/lightbox_controller.test.js
+    skills: [frontend]
+
+  - id: comments
+    name: Comments
+    summary: Polymorphic comments on posts, spots and trophies, with Turbo Stream updates.
+    routes: [/posts/:id/comments, /spots/:id/comments, /trophies/:id/comments]
+    code:
+      - app/controllers/comments_controller.rb
+      - app/models/comment.rb
+      - app/jobs/comment_notification_job.rb
+      - app/helpers/comments_helper.rb
+      - app/views/comments/**
+    specs:
+      - spec/models/comment_spec.rb
+      - spec/requests/comments_spec.rb
+      - spec/requests/comments_turbo_stream_spec.rb
+      - spec/system/comments_spec.rb
+    skills: [frontend]
+    notes: "Render with render 'comments/section', commentable: record. Delete allowed for author or parent owner."
+
+  - id: social_graph
+    name: Follows, blocks and engagement emails
+    summary: >-
+      Follow anglers to build your crew; block someone to sever follows, hide
+      their content and bar interaction (App Store UGC rule). First-follower
+      and comment emails pull members back.
+    routes: [POST/DELETE /profiles/:id/follow, POST/DELETE /profiles/:id/block]
+    code:
+      - app/controllers/follows_controller.rb
+      - app/controllers/blocks_controller.rb
+      - app/models/follow.rb
+      - app/models/block.rb
+      - app/models/concerns/blocking.rb
+      - app/models/concerns/follow_graph.rb
+      - app/jobs/first_follower_email_job.rb
+      - app/mailers/engagement_mailer.rb
+      - app/views/follows/**
+      - app/views/engagement_mailer/**
+    specs:
+      - spec/models/follow_spec.rb
+      - spec/models/block_spec.rb
+      - spec/models/user_follows_spec.rb
+      - spec/models/notification_callbacks_spec.rb
+      - spec/requests/follows_spec.rb
+      - spec/requests/blocks_spec.rb
+      - spec/requests/block_visibility_spec.rb
+      - spec/jobs/engagement_email_jobs_spec.rb
+      - spec/mailers/engagement_mailer_spec.rb
+      - spec/system/feed_follow_spec.rb
+
+  - id: profiles
+    name: Profiles and avatars
+    summary: >-
+      Angler profile pages with a timeline, followers/following lists, and
+      profile editing with an uploaded or preset avatar.
+    routes: [/profiles/:id, /me/edit, PATCH /me]
+    code:
+      - app/controllers/profiles_controller.rb
+      - app/models/default_avatars.rb
+      - app/services/profile_timeline.rb
+      - app/helpers/profiles_helper.rb
+      - app/views/profiles/**
+      - lib/tasks/default_avatars.rake
+    specs:
+      - spec/models/user_profile_spec.rb
+      - spec/models/default_avatars_spec.rb
+      - spec/services/profile_timeline_spec.rb
+      - spec/helpers/profiles_helper_spec.rb
+      - spec/requests/profiles_spec.rb
+      - spec/requests/profile_edit_spec.rb
+      - spec/system/profile_spec.rb
+      - spec/system/profile_edit_spec.rb
+    skills: [frontend]
+    notes: Render avatars with avatar_tag. Uploads go through photo moderation.
+
+  - id: skipper
+    name: Skipper, the AI fishing guide
+    summary: >-
+      Chat with an Azure OpenAI fishing guide about techniques, species and your
+      saved spots. Guest, member and global daily prompt caps keep cost bounded.
+    routes: [/ai/fishing_guide]
+    code:
+      - app/controllers/ai_controller.rb
+      - app/models/chat.rb
+      - app/models/message.rb
+      - app/models/throttle_log.rb
+      - app/helpers/ai_helper.rb
+      - app/mailers/ai_mailer.rb
+      - app/views/ai/**
+      - app/views/ai_mailer/**
+      - app/javascript/controllers/suggestion_controller.js
+      - lib/azure_service.rb
+      - lib/azure_healthcheck.rb
+      - lib/tasks/azure.rake
+      - lib/tasks/send_email.rake
+      - lib/tasks/throttle_logs.rake
+    specs:
+      - spec/controllers/ai_controller_spec.rb
+      - spec/models/chat_spec.rb
+      - spec/models/message_spec.rb
+      - spec/models/throttle_log_spec.rb
+      - spec/helpers/ai_helper_spec.rb
+      - spec/mailers/ai_mailer_spec.rb
+      - spec/requests/ai_spec.rb
+      - spec/requests/ai_spend_limits_spec.rb
+      - spec/requests/landing_and_chat_query_count_spec.rb
+      - spec/lib/azure_service_spec.rb
+      - spec/lib/azure_healthcheck_spec.rb
+      - spec/tasks/send_email_spec.rb
+      - spec/system/ai_chat_spec.rb
+      - spec/javascript/controllers/suggestion_controller.test.js
+    skills: [skipper-ai]
+    notes: >-
+      Preserve the prompt caps (constants in AiController) and Azure spend caps
+      (docs/azure_cost_controls.md). Raising AI spend is a hard stop for the loop.
+      Evals: work/evals/skipper/.
+
+  - id: moderation
+    name: Reports, photo moderation and the admin queue
+    summary: >-
+      Any feed item can be reported and is hidden until an admin reviews it.
+      Uploaded photos are screened by Azure Content Safety.
+    routes: [POST /reports, /admin/reports]
+    code:
+      - app/controllers/reports_controller.rb
+      - app/controllers/admin/reports_controller.rb
+      - app/models/report.rb
+      - app/models/concerns/reportable.rb
+      - app/models/concerns/photo_moderatable.rb
+      - app/jobs/report_notification_job.rb
+      - app/jobs/moderate_photo_job.rb
+      - app/jobs/avatar_moderation_notification_job.rb
+      - app/services/content_moderation_service.rb
+      - app/services/report_queue_preload.rb
+      - app/mailers/report_mailer.rb
+      - app/mailers/photo_moderation_mailer.rb
+      - app/helpers/reports_helper.rb
+      - app/views/reports/**
+      - app/views/admin/reports/**
+      - app/views/report_mailer/**
+      - app/views/photo_moderation_mailer/**
+      - app/views/shared/_report_button.html.erb
+      - app/views/shared/_photo_feedback.html.erb
+      - app/javascript/controllers/removals_controller.js
+    specs:
+      - spec/models/report_spec.rb
+      - spec/models/concerns/photo_moderatable_spec.rb
+      - spec/jobs/report_notification_job_spec.rb
+      - spec/jobs/moderate_photo_job_spec.rb
+      - spec/jobs/photo_moderation_chain_spec.rb
+      - spec/jobs/avatar_moderation_notification_job_spec.rb
+      - spec/services/content_moderation_service_spec.rb
+      - spec/mailers/report_mailer_spec.rb
+      - spec/mailers/photo_moderation_mailer_spec.rb
+      - spec/requests/reports_spec.rb
+      - spec/requests/admin_reports_query_growth_spec.rb
+      - spec/system/moderation_spec.rb
+      - spec/javascript/controllers/removals_controller.test.js
+    skills: [admin]
+
+  - id: admin
+    name: Admin dashboard and analytics
+    summary: >-
+      Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
+      growth), user lists, email prospects and email previews.
+    routes: [/admin, /admin/ai_usage, /admin/engagement, /admin/funnel, /admin/growth, /admin/email_prospects]
+    code:
+      - app/controllers/admin/base_controller.rb
+      - app/controllers/admin/dashboard_controller.rb
+      - app/controllers/admin/analytics_controller.rb
+      - app/controllers/admin/email_prospects_controller.rb
+      - app/models/email_prospect.rb
+      - app/services/admin_metrics.rb
+      - app/views/admin/**
+      - app/views/layouts/admin.html.erb
+    specs:
+      - spec/requests/admin_spec.rb
+      - spec/requests/admin_pagination_spec.rb
+      - spec/requests/admin_preview_emails_spec.rb
+      - spec/models/email_prospect_spec.rb
+      - spec/services/admin_metrics_spec.rb
+    skills: [admin]
+    notes: Gate with Admin::BaseController. All aggregations live in AdminMetrics.
+
+  - id: email_broadcasts
+    name: Welcome and announcement emails
+    summary: >-
+      Welcome email on sign-up, feature and iOS-app announcement broadcasts to
+      enrolled members, and the public unsubscribe form.
+    routes: [/email_enroll, POST /email]
+    code:
+      - app/jobs/user_welcome_job.rb
+      - app/mailers/welcome_emailer.rb
+      - app/mailers/feature_announcement_mailer.rb
+      - app/mailers/ios_announcement_mailer.rb
+      - app/services/feature_announcement_broadcast.rb
+      - app/services/ios_announcement_broadcast.rb
+      - app/views/welcome_emailer/**
+      - app/views/feature_announcement_mailer/**
+      - app/views/ios_announcement_mailer/**
+      - app/views/home/email_enroll.html.erb
+      - app/views/layouts/mailer.*
+      - app/views/layouts/_email_footer.html.erb
+      - lib/tasks/email.rake
+      - lib/tasks/app_store_qr.rake
+      - lib/app_store.rb
+    specs:
+      - spec/mailers/welcome_emailer_spec.rb
+      - spec/mailers/feature_announcement_mailer_spec.rb
+      - spec/mailers/ios_announcement_mailer_spec.rb
+      - spec/services/feature_announcement_broadcast_spec.rb
+      - spec/services/ios_announcement_broadcast_spec.rb
+      - spec/requests/unsubscribe_spec.rb
+      - spec/tasks/email_*_spec.rb
+    notes: Broadcast rake tasks are idempotent; sending email to real users needs Scott.
+
+  - id: public_seo
+    name: Public SEO pages
+    summary: >-
+      Crawlable, no-login pages: public spot directory by state and city with a
+      map, species pages, spot finder, best times to fish (solunar), FAQ,
+      sitemap, and the anonymous landing page.
+    routes: [/, /fishing-spots, /fishing-spots/map, /fishing-spots/state/:state, /fishing-spots/:slug, /fish, /fish/:slug, /fishing-spot-finder, /best-times-to-fish, /faq, /sitemap.xml, /terms-and-conditions, /privacy-policy]
+    code:
+      - app/controllers/base_public_controller.rb
+      - app/controllers/home_controller.rb
+      - app/controllers/public_spots_controller.rb
+      - app/controllers/fish_controller.rb
+      - app/controllers/marketing_controller.rb
+      - app/controllers/sitemap_controller.rb
+      - app/models/concerns/sluggable.rb
+      - app/services/public_spot_search.rb
+      - app/services/landing_stats.rb
+      - app/services/moon_phase.rb
+      - app/helpers/fish_helper.rb
+      - app/helpers/home_helper.rb
+      - app/helpers/seo_helper.rb
+      - app/views/home/**
+      - app/views/public_spots/**
+      - app/views/fish/**
+      - app/views/marketing/**
+      - app/views/sitemap/**
+      - app/views/shared/_signup_cta.html.erb
+      - app/views/layouts/public.*
+      - app/views/layouts/home.html.erb
+      - app/views/layouts/_meta.html.erb
+      - app/views/layouts/_analytics.html.erb
+      - app/javascript/controllers/us_map_controller.js
+      - lib/us_states.rb
+      - lib/tasks/spot_slugs.rake
+    specs:
+      - spec/controllers/home_controller_spec.rb
+      - spec/models/spot_seo_spec.rb
+      - spec/services/public_spot_search_spec.rb
+      - spec/services/moon_phase_spec.rb
+      - spec/helpers/seo_helper_spec.rb
+      - spec/requests/home_spec.rb
+      - spec/requests/public_spots_spec.rb
+      - spec/requests/public_spots_directory_cache_spec.rb
+      - spec/requests/public_pages_http_cache_spec.rb
+      - spec/requests/public_cta_spec.rb
+      - spec/requests/fish_spec.rb
+      - spec/requests/marketing_spec.rb
+      - spec/requests/sitemap_spec.rb
+      - spec/system/landing_page_spec.rb
+      - spec/system/public_spots_map_spec.rb
+      - spec/javascript/controllers/us_map_controller.test.js
+    skills: [spot-privacy]
+    notes: >-
+      Every public surface must build on Spot.publicly_listed and fuzzed
+      coordinates. Copy refresh: /seo-refresh (work/seo/).
+
+  - id: starter_feed
+    name: Starter feed (house personas and seeded content)
+    summary: >-
+      House personas post real public access points and on-topic YouTube videos
+      so new anglers never land on an empty feed. Nightly job refreshes videos.
+    routes: []
+    code:
+      - lib/starter_feed/**
+      - lib/tasks/starter_feed.rake
+      - lib/tasks/founder.rake
+    specs:
+      - spec/lib/starter_feed/**
+      - spec/tasks/founder_spec.rb
+    skills: [starter-feed, feed]
+    notes: Content lives in db/data/starter_feed/. Workflow in docs/starter_feed.md.
+
+  - id: ios
+    name: iOS app (Hotwire Native shell)
+    summary: >-
+      Native tabs around the web app, bridge components for location, MapKit
+      spot picker, camera uploads and push notifications. Rails serves the :app
+      variant to the "Turbo Native" user agent.
+    routes: [/menu, /configurations/ios_v1, /api/v1/device_tokens, /.well-known/apple-app-site-association]
+    code:
+      - app/controllers/menu_controller.rb
+      - app/controllers/configurations_controller.rb
+      - app/controllers/well_known_controller.rb
+      - app/controllers/api/**
+      - app/models/device_token.rb
+      - app/jobs/send_push_notification_job.rb
+      - app/services/push_notifier.rb
+      - app/views/menu/**
+      - app/views/layouts/application.html+app.erb
+      - app/views/layouts/_meta_app.html.erb
+      - app/views/shared/_bottom_nav.html.erb
+      - app/javascript/controllers/bridge/**
+    specs:
+      - spec/models/device_token_spec.rb
+      - spec/jobs/send_push_notification_job_spec.rb
+      - spec/services/push_notifier_spec.rb
+      - spec/requests/api/**
+      - spec/requests/hotwire_native_spec.rb
+      - spec/requests/push_delivery_chain_spec.rb
+      - spec/requests/well_known_spec.rb
+      - spec/system/native_app_variant_spec.rb
+      - spec/javascript/controllers/bridge_*.test.js
+    skills: [ios]
+    notes: Swift lives in ios/Spot2fish/ and is not compiled by bin/verify; run bin/ios-test --unit. Full docs in docs/ios_app.md.
+
+  - id: onboarding
+    name: Onboarding tour
+    summary: A one-time Shepherd.js tour of the feed for new users (abraham gem).
+    routes: []
+    code:
+      - app/views/application/_abraham.html.erb
+      - app/javascript/abraham.js
+    specs:
+      - spec/requests/onboarding_tour_spec.rb
+      - spec/system/onboarding_tour_spec.rb
+      - spec/javascript/abraham.test.js
+    notes: Steps in config/tours/feed/index.en.yml; gated by config.x.onboarding_tour_enabled.
+
+  - id: ui_shell
+    name: Layout, navigation and shared UI
+    summary: >-
+      Application layout, nav bar and drawer, theme toggle, flash messages,
+      fonts, Material 3 helpers and the Turbo runtime glue.
+    routes: []
+    code:
+      - app/helpers/application_helper.rb
+      - app/helpers/material_helper.rb
+      - app/helpers/time_helper.rb
+      - app/views/layouts/application.html.erb
+      - app/views/layouts/_flash_messages.html.erb
+      - app/views/layouts/_fonts.html.erb
+      - app/views/layouts/_nav_bar.html.erb
+      - app/views/layouts/_nav_links.html.erb
+      - app/views/layouts/_theme_script.html.erb
+      - app/views/layouts/_turbo_meta.html.erb
+      - app/views/shared/_form_errors.html.erb
+      - app/views/errors/**
+      - app/javascript/application.js
+      - app/javascript/frame_missing.js
+      - app/javascript/material/**
+      - app/javascript/controllers/application.js
+      - app/javascript/controllers/index.js
+      - app/javascript/controllers/nav_drawer_controller.js
+      - app/javascript/controllers/theme_controller.js
+    specs:
+      - spec/helpers/application_helper_spec.rb
+      - spec/helpers/material_helper_spec.rb
+      - spec/helpers/time_helper_spec.rb
+      - spec/requests/font_loading_spec.rb
+      - spec/requests/turbo_prefetch_spec.rb
+      - spec/system/navigation_spec.rb
+      - spec/system/turbo_drive_spec.rb
+      - spec/javascript/frame_missing.test.js
+      - spec/javascript/turbo_runtime.test.js
+      - spec/javascript/controllers/nav_drawer_controller.test.js
+      - spec/javascript/controllers/theme_controller.test.js
+      - e2e/turbo.spec.ts
+      - e2e-visual/**
+    skills: [frontend]
+    notes: Turbo hover prefetch is off app-wide on purpose (expensive GETs).
+
+  - id: platform
+    name: Platform, infrastructure and ops
+    summary: >-
+      Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
+      Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
+      smoke, and the agent-loop gate scripts.
+    routes: [/up, /sentry_test]
+    code:
+      - app/controllers/application_controller.rb
+      - app/models/application_record.rb
+      - app/models/concerns/smoke_account.rb
+      - app/jobs/application_job.rb
+      - app/jobs/queue_smoke_job.rb
+      - app/mailers/application_mailer.rb
+      - app/services/failed_job_sweep.rb
+      - app/services/interrupted_job_recovery.rb
+      - lib/allowed_hosts.rb
+      - lib/cache_error_reporter.rb
+      - lib/feature_flag.rb
+      - lib/redis_config.rb
+      - lib/storage_verifier.rb
+      - lib/db_integrity/**
+      - lib/tasks/db_integrity.rake
+      - lib/tasks/smoke_test.rake
+      - lib/tasks/storage.rake
+      - script/**
+    specs:
+      - spec/controllers/application_controller_spec.rb
+      - spec/config/**
+      - spec/initializers/**
+      - spec/jobs/retry_policy_spec.rb
+      - spec/lib/allowed_hosts_spec.rb
+      - spec/lib/cache_error_reporter_spec.rb
+      - spec/lib/feature_flag_spec.rb
+      - spec/lib/redis_config_spec.rb
+      - spec/models/user_smoke_test_spec.rb
+      - spec/models/join_table_constraints_spec.rb
+      - spec/migrations/**
+      - spec/queue/**
+      - spec/redis/**
+      - spec/sentry/**
+      - spec/storage/**
+      - spec/services/failed_job_sweep_spec.rb
+      - spec/services/interrupted_job_recovery_spec.rb
+      - spec/requests/health_check_spec.rb
+      - spec/requests/content_security_policy_spec.rb
+      - spec/requests/direct_uploads_spec.rb
+      - spec/requests/azure_storage_flow_spec.rb
+      - spec/requests/smoke_login_bypass_spec.rb
+      - spec/requests/smoke_test_exclusion_spec.rb
+      - spec/tasks/db_integrity_preflight_spec.rb
+      - spec/tasks/smoke_test_spec.rb
+      - spec/factories_spec.rb
+      - spec/agent_loop/**
+      - e2e/smoke.spec.ts
+      - e2e/features.spec.ts
+    skills: [migration, check]
+    notes: >-
+      Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
+      user) with FEATURE_<NAME>=on|admins is the per-feature kill switch.

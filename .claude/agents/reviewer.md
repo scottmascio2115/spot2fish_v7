@@ -13,7 +13,7 @@ Check:
 1. Every acceptance criterion is implemented and has a test that would fail without the change. Tests that were deleted, skipped, or loosened are an automatic `changes`.
 2. Correctness: edge cases, nil handling, authorization (owner scoping, `authenticate_user!`, `ensure_eula!`, admin gating, blocks).
 3. Invariants: spot privacy (never raw lat/long to non-owners), feed seed/anchor determinism, Skipper/Azure prompt caps unchanged, no N+1 (batched via `CommentPreload`/`AnglerStats`), `Reportable` items stay flaggable.
-4. Conventions from `CLAUDE.md`; migrations reversible and safe on a live table.
+4. Conventions from `CLAUDE.md`; migrations reversible and safe on a live table. `docs/app_map.yml` still describes the feature truthfully after this change (new files listed, summary/notes updated for changed behaviour, new invariants recorded).
 5. Security: params trust, mass assignment, XSS in views, Brakeman-relevant patterns.
 6. Scope: nothing outside the card. Out-of-scope changes are `changes`.
 
