@@ -99,6 +99,24 @@ xcodebuild -project ios/Spot2fish/Spot2fish.xcodeproj -scheme Spot2fish \
   tunnel URL. Signing: select your team in Xcode → Signing & Capabilities.
 - **Release** builds point at `https://www.spot2fish.com` (`AppConfig.swift`).
 
+### Dependency: hotwire-native-ios is capped below 1.3
+
+The Swift package requirement in `project.pbxproj` is `upToNextMinorVersion`
+from 1.2.2, so only 1.2.x patch releases resolve. Upstream 1.3.0/1.3.1 changed
+the error API despite the minor version number (`TurboError` is gone and
+`HotwireNativeError` replaces it), and `Navigation/AppNavigatorDelegate.swift`
+does not compile against them. The cap keeps "Update to Latest Package
+Versions" in Xcode, or a regenerated `Package.resolved`, from breaking the
+build.
+
+Moving to 1.3 requires:
+
+1. Porting the `FriendlyLoadError` / `visitableDidFailRequest` handling in
+   `AppNavigatorDelegate` to `HotwireNativeError`, then raising the requirement.
+2. Running the full `bin/ios-test` UI suite, not just `--unit`.
+3. Manually checking the offline/Retry screen in airplane mode (see "Native
+   chrome & offline UX"); no automated test covers it.
+
 ## TestFlight checklist
 
 1. Apple Developer portal: this ships as an **update to the existing app**
