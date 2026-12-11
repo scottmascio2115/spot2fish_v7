@@ -1,5 +1,5 @@
-import { test, expect, type Request } from '@playwright/test';
-import { bootedLocally } from './support/target';
+import { type Request } from '@playwright/test';
+import { test, expect } from './guard';
 
 // Read-only checks of the Turbo runtime in a full browser with a real pointer.
 // Safe for the scheduled production smoke run: they only move the mouse and
@@ -13,13 +13,11 @@ test.describe('Turbo runtime', () => {
     await page.goto('/feed');
     await expect(page).not.toHaveURL(/sign_in/);
 
-    // The scheduled smoke run targets whatever is deployed, which can trail
-    // main: skip there until the opt-out has shipped. Against the app booted in
-    // CI (localhost) a missing opt-out is a failure, never a skip.
+    // A missing opt-out is a failure everywhere, deployed or not (the gate in
+    // bin/post-deploy-check requires it too), and it fails here, before the
+    // pointer goes anywhere near a link: with prefetch on, resting on the
+    // Skipper link below would open a chat.
     const optOut = page.locator('meta[name="turbo-prefetch"]');
-    // test-off: a deployed app that trails main has no opt-out to check yet |
-    // tracking: never skipped in the CI e2e job (bootedLocally), which is the gate for this behaviour
-    test.skip(!bootedLocally && (await optOut.count()) === 0, 'Deployed app predates the prefetch opt-out.');
     await expect(optOut).toHaveAttribute('content', 'false');
 
     const documentRequests: string[] = [];
@@ -33,10 +31,10 @@ test.describe('Turbo runtime', () => {
 
     for (const href of ['/ai/fishing_guide', '/spots', '/discover', '/profiles']) {
       await page.locator(`a[href="${href}"]:visible`).first().hover();
-      await page.waitForTimeout(400); // sleep-ok: proving that nothing is sent needs a wait; Turbo's prefetch delay is 100ms
+      await page.waitForTimeout(400);
     }
     await page.locator("[aria-label='Filter feed by type'] a").nth(1).hover();
-    await page.waitForTimeout(400); // sleep-ok: as above
+    await page.waitForTimeout(400);
 
     page.off('request', record);
     expect(documentRequests).toEqual([]);

@@ -675,9 +675,11 @@ features:
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
       smoke, and the agent-loop gate scripts.
-    routes: [/up, /sentry_test]
+    routes: [/up, /up/revision, /smoke_test/signups, /sentry_test]
     code:
       - app/controllers/application_controller.rb
+      - app/controllers/revisions_controller.rb
+      - app/controllers/smoke_signups_controller.rb
       - app/models/application_record.rb
       - app/models/concerns/smoke_account.rb
       - app/jobs/application_job.rb
@@ -686,12 +688,15 @@ features:
       - app/services/failed_job_sweep.rb
       - app/services/interrupted_job_recovery.rb
       - lib/allowed_hosts.rb
+      - lib/app_revision.rb
       - lib/cache_error_reporter.rb
       - lib/feature_flag.rb
       - lib/redis_config.rb
+      - lib/smoke_gate.rb
       - lib/storage_verifier.rb
       - lib/db_integrity/**
       - lib/tasks/db_integrity.rake
+      - lib/tasks/revision.rake
       - lib/tasks/smoke_test.rake
       - lib/tasks/storage.rake
       - script/**
@@ -714,18 +719,22 @@ features:
       - spec/services/failed_job_sweep_spec.rb
       - spec/services/interrupted_job_recovery_spec.rb
       - spec/requests/health_check_spec.rb
+      - spec/requests/revision_spec.rb
       - spec/requests/content_security_policy_spec.rb
       - spec/requests/direct_uploads_spec.rb
       - spec/requests/azure_storage_flow_spec.rb
       - spec/requests/smoke_login_bypass_spec.rb
+      - spec/requests/smoke_signup_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
       - spec/tasks/smoke_test_spec.rb
       - spec/factories_spec.rb
       - spec/agent_loop/**
+      - spec/coverage/**
       - e2e/smoke.spec.ts
       - e2e/features.spec.ts
+      - e2e/guard.spec.ts
       - e2e/journeys.spec.ts
     skills: [migration, check]
     notes: >-
