@@ -5,9 +5,8 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
 ruby '3.3.14'
 
-# Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-# Pinned to the 8.0 series: security patches are backported here, and staying on
-# a minor keeps this a low-risk bump (8.1 handled separately). See Dependabot sweep.
+# Pinned to the 8.0.x series. The 8.1 upgrade is pending the Active Storage Azure
+# adapter swap and is handled separately.
 gem 'rails', '~> 8.0.5'
 
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
@@ -65,7 +64,8 @@ group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem 'debug', platforms: %i[mri mingw x64_mingw]
   gem 'factory_bot_rails'
-  gem 'letter_opener'
+  # Used by spec/factories, which db/seeds.rb also drives in development
+  gem 'faker'
   gem 'pry-rails'
   gem 'rails-controller-testing'
   gem 'rspec-rails', '~> 8.1'
@@ -93,8 +93,6 @@ group :development do
   gem 'rqrcode'
 end
 
-gem 'faker'
-
 group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem 'capybara'
@@ -119,9 +117,6 @@ gem 'stimulus-rails'
 
 # Bundle and process CSS [https://github.com/rails/cssbundling-rails]
 gem 'cssbundling-rails'
-
-# Build JSON APIs with ease [https://github.com/rails/jbuilder]
-gem 'jbuilder'
 
 gem 'observer'
 
