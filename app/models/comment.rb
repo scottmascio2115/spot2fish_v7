@@ -30,6 +30,13 @@ class Comment < ApplicationRecord
       .order(Arel.sql('COUNT(likes.id) DESC'), created_at: :desc)
   }
 
+  # A comment is only as visible as the thing it was left on: a comment on a
+  # private (or not-shared-with-you) spot can't be liked or reported by someone
+  # who can't see that spot. LikesController and ReportsController consult this.
+  def viewable_by?(user)
+    !commentable.respond_to?(:viewable_by?) || commentable.viewable_by?(user)
+  end
+
   private
 
   # Nudge a post's author back in when someone comments on their post (posts only;

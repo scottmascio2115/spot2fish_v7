@@ -14,8 +14,8 @@ RSpec.describe 'db_integrity:preflight rake task' do
   let(:spot) { create(:spot) }
   let(:trip) { create(:trip) }
 
-  # The preflight exists for a database that does NOT have the constraints yet
-  # (production, before the migrations). The test schema already has them, and
+  # The preflight reports on a database that does NOT have the constraints yet
+  # (before the migrations run). The test schema already has them, and
   # they would reject every violation planted below — so each example first
   # strips them inside its own transaction (Postgres DDL is transactional; the
   # rollback at the end of the example puts them back).
@@ -63,7 +63,7 @@ RSpec.describe 'db_integrity:preflight rake task' do
     end
 
     it 'reports every check as passing and exits zero' do
-      expect { run_task }.to output(/All 14 checks passed/).to_stdout
+      expect { run_task }.to output(/All 13 checks passed/).to_stdout
     end
 
     it 'prints the row counts of the tables it would constrain' do
@@ -114,7 +114,6 @@ RSpec.describe 'db_integrity:preflight rake task' do
       insert('spot_trips', trip_id: nil, spot_id: spot.id)
       insert('trip_users', trip_id: nil, user_id: user.id)
       insert('trip_users', trip_id: trip.id, user_id: nil)
-      insert('trip_emails', email: 'nobody@example.com', trip_id: nil)
       2.times { insert('email_prospects', email: nil) }
 
       expect(violations).to eq(
@@ -124,7 +123,7 @@ RSpec.describe 'db_integrity:preflight rake task' do
         'trip_users.trip_id -> trips.id' => 0, 'trip_users.user_id -> users.id' => 0,
         'spot_trips.spot_id' => 2, 'spot_trips.trip_id' => 1,
         'trip_users.trip_id' => 1, 'trip_users.user_id' => 1,
-        'trip_emails.trip_id' => 1, 'email_prospects.email' => 2
+        'email_prospects.email' => 2
       )
     end
   end
@@ -132,14 +131,14 @@ RSpec.describe 'db_integrity:preflight rake task' do
   context 'when violations exist' do
     before do
       2.times { insert('user_spots', user_id: user.id, spot_id: spot.id) }
-      insert('trip_emails', email: 'nobody@example.com', trip_id: nil)
+      insert('email_prospects', email: nil)
     end
 
     it 'names each failing constraint with its count and a query to inspect the rows' do
       expected = a_string_matching(/\[FAIL\] unique\s+user_spots \(user_id, spot_id\)\s+1 violating row/)
-                 .and(a_string_matching(/\[FAIL\] not_null\s+trip_emails\.trip_id\s+1 violating row/))
-                 .and(a_string_matching(/inspect: SELECT \* FROM trip_emails WHERE trip_id IS NULL;/))
-                 .and(a_string_matching(/2 of 14 checks FAILED/))
+                 .and(a_string_matching(/\[FAIL\] not_null\s+email_prospects\.email\s+1 violating row/))
+                 .and(a_string_matching(/inspect: SELECT \* FROM email_prospects WHERE email IS NULL;/))
+                 .and(a_string_matching(/2 of 13 checks FAILED/))
 
       expect { run_task }.to raise_error(SystemExit).and output(expected).to_stdout
     end
@@ -151,7 +150,7 @@ RSpec.describe 'db_integrity:preflight rake task' do
 
     it 'changes nothing' do
       counts = lambda do
-        %w[user_spots trip_emails].map { |table| connection.select_value("SELECT COUNT(*) FROM #{table}") }
+        %w[user_spots email_prospects].map { |table| connection.select_value("SELECT COUNT(*) FROM #{table}") }
       end
       before = counts.call
 

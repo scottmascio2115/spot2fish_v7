@@ -5,7 +5,8 @@
     <%= render "devise/shared/error_messages", resource: resource %>
     <%= f.md_text_field :email, label: 'Email', type: 'email', required: true, autocomplete: 'email' %>
     <%= f.md_text_field :password, label: 'Password', type: 'password', autocomplete: 'new-password',
-                        supporting_text: 'Leave blank if you don\'t want to change it' %>
+                        minlength: User.password_length.min,
+                        supporting_text: "Leave blank if you don't want to change it (#{User.password_length.min} characters minimum)" %>
     <%= f.md_text_field :password_confirmation, label: 'Password confirmation', type: 'password', autocomplete: 'new-password' %>
     <%= f.md_text_field :current_password, label: 'Current password', type: 'password', autocomplete: 'current-password',
                         supporting_text: 'We need your current password to confirm your changes' %>

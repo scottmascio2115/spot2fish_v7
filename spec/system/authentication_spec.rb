@@ -141,7 +141,19 @@ RSpec.describe 'Authentication', type: :system, js: true do
         fill_in_md 'user_email', with: user.email
         click_md_button 'Send me reset password instructions'
 
-        expect(page).to have_content('reset your password')
+        # Paranoid mode: the same wording whether or not the email has an account.
+        expect(page).to have_content('If your email address exists in our database')
+        expect(ActionMailer::Base.deliveries.last.to).to eq([user.email])
+      end
+
+      it 'gives the same answer for an email with no account' do
+        visit new_user_password_path
+
+        fill_in_md 'user_email', with: 'nobody@example.com'
+        click_md_button 'Send me reset password instructions'
+
+        expect(page).to have_content('If your email address exists in our database')
+        expect(page).to have_no_content('not found')
       end
     end
 

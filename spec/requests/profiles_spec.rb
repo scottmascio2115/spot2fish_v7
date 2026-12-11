@@ -161,9 +161,9 @@ RSpec.describe 'Profiles', type: :request do
         create(:catch, :public, user: other, fish: create(:fish, name: 'Profile Snapper'))
         # A trophy-worthy catch on a private spot adds a trophy card (grouped with
         # catches) without leaking the spot name or adding a spot card.
-        create(:catch, :with_photo, user: other, fish: create(:fish, name: 'Profile Marlin'),
-                                    spot: create(:spot, users: [other], name: 'Hidden Profile Cove'),
-                                    length: 44, weight: nil)
+        create(:catch, :public, :with_photo, user: other, fish: create(:fish, name: 'Profile Marlin'),
+                                             spot: create(:spot, users: [other], name: 'Hidden Profile Cove'),
+                                             length: 44, weight: nil)
       end
 
       it 'shows every content type by default' do
@@ -218,6 +218,45 @@ RSpec.describe 'Profiles', type: :request do
         expect(active).to include('Spots')
         expect(active).not_to include('Catches')
       end
+    end
+  end
+
+  describe 'GET /profiles/:id and private catches' do
+    before { sign_in user }
+
+    def land(fish_name, public:)
+      create(:catch, :with_photo, user: other, fish: create(:fish, name: fish_name), length: 44, weight: nil,
+                                  public: public)
+    end
+
+    it "never shows an angler's private catch as a trophy" do
+      land('Private Profile Gar', public: false)
+
+      get profile_path(other)
+
+      expect(response.body).not_to include('Private Profile Gar')
+      expect(response.body).not_to include('earned a trophy')
+    end
+
+    it 'drops the trophy card once the catch is made private' do
+      catch = land('Withdrawn Profile Gar', public: true)
+      get profile_path(other, type: 'catches')
+      expect(response.body).to include('earned a trophy')
+
+      catch.update!(public: false)
+      get profile_path(other, type: 'catches')
+
+      expect(response.body).not_to include('Withdrawn Profile Gar')
+      expect(response.body).not_to include('earned a trophy')
+    end
+
+    it 'hides a leftover trophy still attached to a private catch' do
+      land('Leftover Profile Gar', public: true).update_column(:public, false)
+
+      get profile_path(other)
+
+      expect(response.body).not_to include('Leftover Profile Gar')
+      expect(response.body).not_to include('earned a trophy')
     end
   end
 

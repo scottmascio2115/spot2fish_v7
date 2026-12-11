@@ -108,7 +108,10 @@
             <li>
               <strong><%= spot.name.titleize %></strong>
               <br>
-              <a href="https://www.google.com/maps?q=<%= spot.lat %>,<%= spot.long %>" class="spot-link" target="_blank">View on Google Maps</a>
+              <%# One email goes to every trip member, so there is no single viewer:
+                  link the approximate location (display_lat/long with a nil viewer),
+                  never a member's exact private coordinates. %>
+              <a href="https://www.google.com/maps?q=<%= spot.display_lat(nil) %>,<%= spot.display_long(nil) %>" class="spot-link" target="_blank">View on Google Maps</a>
               <br>
               <p><%= spot.text %></p>
             </li>

@@ -1,21 +1,22 @@
 # frozen_string_literal: true
 
 module DbIntegrity
-  # Read-only preflight for the constraint migrations (unique indexes, foreign
-  # keys, NOT NULLs on the join tables). For every proposed constraint it
-  # counts the existing rows that would make the migration fail. It never
-  # writes: every query runs inside a transaction that is switched to READ ONLY
-  # and then rolled back.
+  # Read-only diagnostic for the constraint migrations (unique indexes, foreign
+  # keys, NOT NULLs on the join tables). For every constraint it counts the
+  # rows that violate it. It never writes: every query runs inside a
+  # transaction that is switched to READ ONLY and then rolled back.
   #
-  # Run it against production BEFORE the migrations: `rake db_integrity:preflight`.
-  # Keep CHECKS in step with the migrations — one entry per constraint.
+  # Nothing depends on running it. The migrations remove the violating rows
+  # themselves (see DbIntegrity::SafeConstraints); run before them, this shows
+  # how many rows they will delete, and run after them it should report zero.
+  # `rake db_integrity:preflight`. Keep the lists in step with the migrations.
   class Preflight
     Check = Struct.new(:kind, :label, :count_sql, :inspect_sql)
     Result = Struct.new(:check, :violations) do
       def ok? = violations.zero?
     end
 
-    # [table, columns] — a unique index is proposed on each.
+    # [table, columns] — a unique index on each.
     UNIQUE = [
       ['user_spots', %w[user_id spot_id]],
       ['spot_trips', %w[trip_id spot_id]],
@@ -23,7 +24,7 @@ module DbIntegrity
       ['email_prospects', %w[email]]
     ].freeze
 
-    # [child table, column, parent table] — a foreign key is proposed on each.
+    # [child table, column, parent table] — a foreign key on each.
     FOREIGN_KEYS = [
       %w[spot_trips spot_id spots],
       %w[spot_trips trip_id trips],
@@ -31,13 +32,12 @@ module DbIntegrity
       %w[trip_users user_id users]
     ].freeze
 
-    # [table, column] — NOT NULL is proposed on each.
+    # [table, column] — NOT NULL on each.
     NOT_NULL = [
       %w[spot_trips spot_id],
       %w[spot_trips trip_id],
       %w[trip_users trip_id],
       %w[trip_users user_id],
-      %w[trip_emails trip_id],
       %w[email_prospects email]
     ].freeze
 
@@ -81,8 +81,8 @@ module DbIntegrity
 
     def run
       read_only do
-        @table_sizes = TABLES.index_with { |table| count("SELECT COUNT(*) FROM #{table}") }
-        @results = self.class.checks.map { |check| Result.new(check, count(check.count_sql)) }
+        @table_sizes = TABLES.index_with { |table| tally("SELECT COUNT(*) FROM #{table}") }
+        @results = self.class.checks.map { |check| Result.new(check, tally(check.count_sql)) }
       end
       self
     end
@@ -112,7 +112,7 @@ module DbIntegrity
       end
     end
 
-    def count(sql)
+    def tally(sql)
       @connection.select_value(sql).to_i
     end
 
@@ -129,9 +129,10 @@ module DbIntegrity
     end
 
     def summary
-      return "All #{results.size} checks passed: the constraint migrations are safe to run." if clean?
+      return "All #{results.size} checks passed: no row violates the constraints." if clean?
 
-      "#{failures.size} of #{results.size} checks FAILED. Do not run the constraint migrations until all pass."
+      "#{failures.size} of #{results.size} checks FAILED. On a database that has not run the constraint " \
+        'migrations yet, these are the rows they will delete (duplicate prospects are merged first).'
     end
   end
 end

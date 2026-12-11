@@ -5,7 +5,9 @@
 <%= form_for(resource, as: :user, url: user_registration_path, namespace: local_assigns[:namespace], builder: MaterialFormBuilder, data: { turbo: false }) do |f| %>
   <%= render "devise/shared/error_messages", resource: resource %>
   <%= f.md_text_field :email, label: 'Email', type: 'email', required: true, autocomplete: 'email' %>
-  <%= f.md_text_field :password, label: 'Password', type: 'password', required: true, autocomplete: 'new-password' %>
+  <%= f.md_text_field :password, label: 'Password', type: 'password', required: true, autocomplete: 'new-password',
+                      minlength: User.password_length.min,
+                      supporting_text: "#{User.password_length.min} characters minimum" %>
   <%= f.md_text_field :password_confirmation, label: 'Password confirmation', type: 'password', required: true, autocomplete: 'new-password' %>
   <%= f.md_text_field :birthdate, label: 'Date of birth', type: 'date', required: true, autocomplete: 'bday' %>
 

@@ -37,6 +37,17 @@ RSpec.describe FeatureAnnouncementBroadcast do
     expect(enrolled.reload.feature_announcement_sent_at).to be_present
   end
 
+  it 'skips the house personas but still reaches the founder' do
+    persona = create(:user, :official, email_enrolled: true, email: 'jake.marsh@spot2fish.example')
+    create(:user, :founder, email_enrolled: true, email: 'founder@example.com')
+
+    described_class.run
+
+    expect(smtp).to have_received(:send_message).once
+    expect(smtp).to have_received(:send_message).with(anything, anything, ['founder@example.com'])
+    expect(persona.reload.feature_announcement_sent_at).to be_nil
+  end
+
   it 'is idempotent: a second run sends nothing new' do
     create(:user, email_enrolled: true)
 
