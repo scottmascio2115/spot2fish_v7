@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-Dir[Rails.root.join('db/migrate/202612110000*.rb')].each { |file| require file }
+Dir[Rails.root.join('db/migrate/2026121119000*.rb')].each { |file| require file }
 
 # The constraint migrations must run unattended on a database that still holds
 # the rows the constraints forbid. Nobody inspects the data first, so this spec
