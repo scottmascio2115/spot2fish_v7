@@ -68,11 +68,15 @@ class User < ApplicationRecord
   # Include default devise modules. Others available are:
   # :timeoutable and :omniauthable
   #
-  # :lockable — 10 consecutive failed sign-ins lock the account for 30 minutes
-  # (config/initializers/devise.rb). It unlocks by time only: no unlock emails.
+  # :lockable — 10 consecutive failed sign-ins pause password sign-in for 30
+  # minutes (config/initializers/devise.rb). SignInLock below limits what a
+  # lock does: signed-in sessions are left alone.
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable,
          :trackable, :confirmable, :lockable
+
+  # After `devise`: narrows what a lock blocks.
+  include SignInLock
 
   # After `devise`: overrides its notification hook for the two security notices.
   include AccountChangeNotices

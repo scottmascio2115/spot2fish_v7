@@ -221,8 +221,8 @@ Devise.setup do |config|
   # :both  = Enables both strategies
   # :none  = No unlock strategy. You should handle unlocking by yourself.
   # :time only — a lock clears by itself, and no unlock email is ever sent (the
-  # unlock routes are skipped in config/routes.rb, so there is no way to ask
-  # for one either).
+  # unlock routes are skipped in config/routes.rb). A completed password reset
+  # also lifts it, and a lock never ends signed-in sessions: see SignInLock.
   config.unlock_strategy = :time
 
   # Number of authentication tries before locking an account if lock_strategy

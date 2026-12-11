@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_183000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -383,8 +383,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
     t.boolean "smoke_test", default: false, null: false
     t.datetime "feature_announcement_sent_at"
     t.datetime "ios_announcement_sent_at"
-    t.integer "failed_attempts", default: 0
-    t.string "unlock_token"
+    t.integer "failed_attempts", default: 0, null: false
     t.datetime "locked_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["created_at"], name: "index_users_on_created_at"
@@ -393,7 +392,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
     t.index ["official"], name: "index_users_on_official"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["smoke_test"], name: "index_users_on_smoke_test"
-    t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
