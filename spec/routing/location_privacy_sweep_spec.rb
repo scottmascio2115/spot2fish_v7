@@ -68,6 +68,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'marketing#faq' => -> { [faq_path] },
     'marketing#best_times_to_fish' => -> { [best_times_to_fish_path] },
     'sitemap#index' => -> { ['/sitemap.xml'] },
+    'revisions#show' => -> { [app_revision_path] },
     'configurations#ios_v1' => -> { [configurations_ios_v1_path] },
     'well_known#aasa' => -> { ['/.well-known/apple-app-site-association'] },
     'users/sessions#new' => -> { [new_user_session_path] },

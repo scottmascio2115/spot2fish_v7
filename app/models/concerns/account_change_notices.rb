@@ -44,6 +44,11 @@ module AccountChangeNotices
 
   # Devise hook. Everything except the two notices keeps Devise's behaviour.
   def send_devise_notification(notification, *args)
+    # A smoke-test account is a robot: nothing Devise mails (confirmation
+    # instructions, password reset, the notices below) is ever sent to one.
+    # The sign-up accounts the smoke suite creates use an address that cannot
+    # receive mail; sending to it would only produce a bounce.
+    return if smoke_test?
     return super unless NOTICES.include?(notification)
 
     pending_account_change_notices << [notification, args] if account_change_notices_deliverable?
