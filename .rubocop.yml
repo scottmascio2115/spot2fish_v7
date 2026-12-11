@@ -33,24 +33,22 @@ Naming/PredicateMethod:
     - file_report
     - run
 
-# script/ holds linear check scripts (the runtime smoke stages): one long list
-# of assertions per method reads better than the same list split up to satisfy
-# size metrics.
+# script/ holds linear check scripts (the runtime smoke stages, and the
+# feature-loop gate scripts behind bin/risk-score and bin/migration-guard): one
+# long list of assertions or rules per method reads better than the same list
+# split up to satisfy size metrics. spec/agent_loop pins the gate scripts'
+# behaviour; its diff helper is the same kind of rule table.
 Metrics/AbcSize:
-  Exclude:
+  Exclude: &linear_scripts
     - script/**/*.rb
+    - spec/agent_loop/diff_helpers.rb
 Metrics/MethodLength:
-  Exclude:
-    - script/**/*.rb
+  Exclude: *linear_scripts
 Metrics/ModuleLength:
-  Exclude:
-    - script/**/*.rb
+  Exclude: *linear_scripts
 Metrics/ClassLength:
-  Exclude:
-    - script/**/*.rb
+  Exclude: *linear_scripts
 Metrics/CyclomaticComplexity:
-  Exclude:
-    - script/**/*.rb
+  Exclude: *linear_scripts
 Metrics/PerceivedComplexity:
-  Exclude:
-    - script/**/*.rb
+  Exclude: *linear_scripts

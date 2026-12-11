@@ -1,0 +1,6 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Feature-loop gate (see docs/agent_workflow.md). Plain Ruby, no Rails boot.
+require_relative '../script/agent_loop/migration_guard'
+exit AgentLoop::MigrationGuard.cli(ARGV.dup)

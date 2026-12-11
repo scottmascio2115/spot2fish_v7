@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require_relative '../../script/agent_loop/risk_score'
+require_relative 'diff_helpers'
+
+RSpec.describe AgentLoop::RiskScore do
+  include DiffHelpers
+
+  # String-keyed hashes passed without braces arrive as keywords (**files).
+  def score(files = nil, coverage: {}, repo_files: [], **rest)
+    described_class.new(diff: build_diff(files || rest), coverage: coverage, repo_files: repo_files).result
+  end
+
+  def resultset(lines_by_path)
+    { 'RSpec' => { 'coverage' => lines_by_path.to_h { |p, l| ["/ci/work/#{p}", { 'lines' => l }] } } }
+  end
+
+  describe 'hard stops' do
+    it 'stops on credentials files' do
+      r = score('config/credentials.yml.enc' => { added: ['x'] })
+      expect(r[:verdict]).to eq(:hard_stop)
+      expect(r[:hard_stops].map { |h| h[:category] }).to include(:secrets)
+    end
+
+    it 'stops on a key pasted into any file' do
+      # Built at runtime so the secret scanners don't flag this spec itself.
+      fake_key = "AKIA#{'Q' * 16}"
+      r = score('app/models/x.rb' => { added: ["KEY = '#{fake_key}'"] })
+      expect(r[:hard_stops].map { |h| h[:category] }).to include(:secrets)
+    end
+
+    it 'stops on AI spend caps but not on other Skipper changes' do
+      caps = score('app/controllers/ai_controller.rb' => { added: ['  USER_DAILY_LIMIT = 50'],
+                                                           removed: ['  USER_DAILY_LIMIT = 20'] })
+      expect(caps[:hard_stops].map { |h| h[:category] }).to eq([:billing])
+
+      other = score('app/controllers/ai_controller.rb' => { added: ['    render :index'] })
+      expect(other[:hard_stops]).to be_empty
+    end
+
+    it 'stops on migrations that delete data' do
+      r = score('db/migrate/20270101000000_drop_x.rb' => { status: :added, added: ['drop_table :old_things'] })
+      expect(r[:hard_stops].map { |h| h[:category] }).to include(:user_data_deletion)
+    end
+
+    it 'stops on iOS and on changes to the gates themselves' do
+      expect(score('ios/Spot2fish/App.swift' => { added: ['x'] })[:hard_stops].first[:category]).to eq(:app_store)
+      expect(score('bin/verify' => { added: ['true'] })[:hard_stops].first[:category]).to eq(:gate_integrity)
+      expect(score('.claude/agents/qa.md' => { added: ['x'] })[:hard_stops].first[:category]).to eq(:gate_integrity)
+    end
+
+    it 'stops when a test is skipped or focused' do
+      r = score('spec/models/spot_spec.rb' => { added: ["  xit 'works' do"] })
+      expect(r[:hard_stops].first).to include(category: :gate_integrity)
+      r = score('e2e/features.spec.ts' => { added: ["test.only('x', async () => {})"] })
+      expect(r[:hard_stops].first).to include(category: :gate_integrity)
+    end
+  end
+
+  describe 'tiers and coverage' do
+    let(:service) { 'app/services/tide_lookup.rb' }
+
+    it 'auto-merges a small, fully covered change with a spec' do
+      r = score({ service => { status: :added, added: ['class TideLookup', '  def call = 1', 'end'] } },
+                coverage: resultset(service => [1, 1, nil]),
+                repo_files: ['spec/services/tide_lookup_spec.rb'])
+      expect(r).to include(verdict: :auto_merge, tier: :low)
+    end
+
+    it 'asks for more tests when changed lines are uncovered, listing them' do
+      lines = ['class TideLookup', '  def call = 1', '  def other = 2', 'end']
+      r = score({ service => { status: :added, added: lines } },
+                coverage: resultset(service => [1, 1, 0, nil]),
+                repo_files: ['spec/services/tide_lookup_spec.rb'])
+      expect(r[:verdict]).to eq(:more_tests)
+      expect(r[:gaps].first).to include(kind: :uncovered_lines, file: service, lines: [3])
+    end
+
+    it 'asks for a spec when a new Ruby file has none' do
+      r = score({ service => { status: :added, added: ['class TideLookup; end'] } },
+                coverage: resultset(service => [1]))
+      expect(r[:gaps].map { |g| g[:kind] }).to eq([:missing_spec])
+    end
+
+    it 'is unknown without coverage for changed Ruby' do
+      r = described_class.new(diff: build_diff(service => { added: ['x'] }), coverage: nil, repo_files: []).result
+      expect(r[:verdict]).to eq(:unknown)
+    end
+
+    it 'puts auth changes in a higher tier that needs a request spec and a UI test' do
+      r = score({ 'app/controllers/users/sessions_controller.rb' => { added: { 5 => '    foo' } },
+                  'app/views/devise/sessions/new.html.erb' => { added: ['<p>hi</p>'] } },
+                coverage: resultset('app/controllers/users/sessions_controller.rb' => [nil, nil, nil, nil, 1]))
+      expect(r[:tier]).to eq(:medium)
+      expect(r[:gaps].map { |g| g[:kind] }).to contain_exactly(:missing_request_spec, :ui_untested)
+    end
+
+    it 'requires the request spec to change in the PR for high-risk changes' do
+      ctrl = 'app/controllers/spots_controller.rb'
+      files = { ctrl => { added: { 1 => 'x' } }, 'app/models/user.rb' => { added: { 1 => 'y' } },
+                'db/migrate/20270101000000_add_x.rb' => { status: :added, added: ['add_column :spots, :x, :string'] } }
+      cov = resultset(ctrl => [1], 'app/models/user.rb' => [1])
+      r = score(files, coverage: cov, repo_files: ['spec/requests/spots_spec.rb'])
+      expect(r[:tier]).to eq(:high)
+      expect(r[:gaps].map { |g| g[:kind] }).to include(:request_spec_not_updated)
+
+      specs = ['spec/requests/spots_spec.rb', 'spec/models/user_spec.rb']
+      r = score(files.merge(specs.first => { added: ['it'] }), coverage: cov, repo_files: specs)
+      expect(r[:gaps]).to be_empty
+    end
+
+    it 'flags raw coordinates outside the Spot model as privacy risk' do
+      r = score({ 'app/views/trips/show.html.erb' => { added: ['<%= spot.latitude %>'] } }, coverage: {})
+      expect(r[:factors].map { |f| f[:area] }).to include(:raw_coordinates)
+    end
+
+    it 'merges coverage from parallel CI legs' do
+      set = { 'a' => { 'coverage' => { "/x/#{service}" => { 'lines' => [0, nil] } } },
+              'b' => { 'coverage' => { "/y/#{service}" => { 'lines' => [2, nil] } } } }
+      r = score({ service => { added: { 1 => 'def x = 1' } } }, coverage: set,
+                                                                repo_files: ['spec/services/tide_lookup_spec.rb'])
+      expect(r[:coverage]).to include(ratio: 1.0)
+    end
+  end
+end
