@@ -1,100 +1,81 @@
 [![CI](https://github.com/scottmascio2115/spot2fish_v7/actions/workflows/ci.yml/badge.svg)](https://github.com/scottmascio2115/spot2fish_v7/actions/workflows/ci.yml)
 
-## How to run specs
+# Spot2Fish
 
-bundle exec rspec spec
+Spot2Fish is a social app for anglers. Save the places you fish, log what you
+catch, plan trips with friends, and ask Skipper, an AI fishing guide, for help
+reading the water. It runs on the web and as a native iOS app.
 
-## Starter-feed YouTube fetcher
+This repository is the source code for the product. It is shared so people can
+see how the app is built; it is not set up as a self-hosted project.
 
-`StarterFeed::YoutubeFetcher` (`lib/starter_feed/youtube_fetcher.rb`) pulls real,
-embeddable fishing videos from the YouTube Data API for the starter feed. It needs a
-`YOUTUBE_API_KEY` (a YouTube Data API v3 key).
+## Features
 
-### Via the rake task (the usual way)
+### Spots and trips
+- **Fishing spots.** Drop a pin, name it, and add notes. Each spot card shows its
+  town and state and a small map.
+- **Privacy for honey holes.** A spot is private, shared with chosen friends, or
+  public. People who don't own a spot only ever see approximate coordinates, so a
+  public spot doesn't give away its exact location.
+- **Mark Spot.** One tap saves a spot where you're standing; name it and fill
+  in the details later.
+- **Trips.** Group spots into a trip, invite other anglers, and get a trip summary.
 
-Curate the trusted creators in `db/data/starter_feed/personalities.yml`:
+### Catches and trophies
+- **Logbook.** Record each catch with species, length, weight, bait, conditions,
+  photo, and spot. Catches are
+  private by default; mark one public to share it with your crew.
+- **Trophy Case.** The longest and heaviest public catch for every species earns a
+  trophy, awarded automatically.
+- **Species catalog.** Pages for each fish, with tips and the public spots where
+  it has been caught.
 
-```yaml
-- name: Salt Strong          # label, for your reference
-  handle: "@SaltStrong"      # the @… from the channel's URL
-```
+### Social
+- **Fishing Crew feed.** A home feed of posts, catches, trophies, and spots from
+  the anglers you follow, mixed with fishing videos.
+- **Discover and Anglers.** Browse public activity and find other anglers to follow.
+- **Posts, likes, comments, and recasts.** Share reports and links (with rich
+  previews), react, and resurface posts to your own crew.
+- **Profiles and avatars.** Upload a photo or pick a preset avatar.
+- **Starter feed.** House personas post real public access points and on-topic
+  fishing videos so new anglers never land on an empty feed.
 
-Then refresh the committed video cache (`db/data/starter_feed/videos.yml`) and re-seed:
+### Skipper, the AI fishing guide
+- Chat with Skipper about techniques, species, conditions, and your saved spots.
+- Daily usage limits for guests and members keep it affordable.
 
-```bash
-YOUTUBE_API_KEY=… bundle exec rake starter_feed:fetch_videos
-bundle exec rake starter_feed:backfill          # attaches videos to seeded posts
-```
+### Safety and moderation
+- **Report and block.** Anything in the feed can be reported, and a reported item
+  is hidden until a moderator reviews it. Blocking someone cuts all contact.
+- **Photo moderation.** Uploaded photos are screened automatically for unsafe content.
+- **Admin tools.** A moderation queue, plus dashboards for usage, engagement,
+  growth, and AI spend.
 
-`fetch_videos` resolves each handle to its channel and pulls a mix of that channel's
-latest uploads and most popular videos. A handle that can't be resolved is logged and
-skipped. If `personalities.yml` is empty it falls back to keyword search of each
-persona's `youtube_query` in `accounts.yml`.
+### Public pages
+- Crawlable species pages, a directory of public spots by state, a spot finder,
+  best-times-to-fish guides, and an FAQ.
 
-### Via the class directly (console / scripts)
+### iOS app
+- A native shell around the web app, with native tabs, location, a MapKit spot
+  picker, camera uploads, and push notifications.
 
-```ruby
-# From trusted personalities (handles or { 'handle' => '@…' } hashes):
-videos = StarterFeed::YoutubeFetcher.new(
-  api_key: ENV['YOUTUBE_API_KEY'],
-  personalities: ['@SaltStrong', '@TacticalBassin'],
-  logger: ->(msg) { puts msg }            # optional progress logging
-).run
-# => [{ "url" => "https://www.youtube.com/watch?v=…", "title" => …,
-#       "channel" => …, "link_image_url" => … }, …]
+## Tech stack
 
-# No personalities → falls back to keyword search of accounts.yml youtube_query:
-StarterFeed::YoutubeFetcher.new(api_key: ENV['YOUTUBE_API_KEY']).run
+| Area | Tools |
+| --- | --- |
+| Web app | Ruby 3.3, Rails 8, PostgreSQL |
+| Frontend | Server-rendered ERB, Hotwire (Turbo + Stimulus), Material Design 3 styles in SCSS, esbuild |
+| Maps | Leaflet with OpenStreetMap tiles; reverse geocoding for spot locations |
+| AI | Azure OpenAI (Skipper); Azure AI Content Safety (photo moderation) |
+| Accounts | Devise |
+| Background work | Active Job on Solid Queue (Postgres-backed, run inside Puma); Redis for caching and Action Cable |
+| iOS | Swift, Hotwire Native, MapKit, APNs push |
+| Admin charts | Chartkick with Chart.js |
+| Quality | RSpec, FactoryBot, Vitest, Playwright, RuboCop, Brakeman, Prosopite (N+1 checks) |
+| Monitoring and protection | Sentry, rack-attack |
 
-# Tune how many videos per channel/query (default 3):
-StarterFeed::YoutubeFetcher.new(api_key: ENV['YOUTUBE_API_KEY'], per_channel: 5).run
-```
+## Development process
 
-Results are always filtered to fishing-related titles/descriptions
-(`YoutubeFetcher::FISHING_TERMS`) and requested with `safeSearch=strict`. See
-`docs/starter_feed.md` for the full seeding/refresh workflow.
-
-### Refresh all system-generated content (accounts, posts, images, spots)
-
-All "system" content is the **starter feed**: the official personas, their posts
-(reports, tips, and shared videos), the video thumbnails, and the public fishing spots.
-It is sourced from YAML in `db/data/starter_feed/` and (re)built idempotently — every row
-is keyed by a stable `seed_key`/`email`, so re-running updates existing rows in place and
-adds new ones.
-
-> Note: the only **images** in system content are the YouTube video thumbnails
-> (`link_image_url`), which are refreshed by `fetch_videos`. Posts and spots do not carry
-> uploaded photos.
-
-To refresh everything in one pass:
-
-```bash
-# 1. (optional) edit the source data first:
-#    db/data/starter_feed/accounts.yml      personas (name, bio, youtube_query)
-#    db/data/starter_feed/personalities.yml trusted YouTube channels
-#    db/data/starter_feed/content.yml       post text pools (reports, tips, links)
-#    db/data/starter_feed/spots.yml         public fishing spots
-
-# 2. refresh videos + thumbnails from the trusted channels:
-YOUTUBE_API_KEY=… bundle exec rake starter_feed:fetch_videos
-
-# 3. rebuild accounts, posts, and spots (COUNT sets how many posts; default 2000):
-bundle exec rake starter_feed:backfill
-# bundle exec rake starter_feed:backfill COUNT=500
-```
-
-Commit the regenerated `db/data/starter_feed/videos.yml` so seeding stays reproducible.
-
-#### Clean rebuild (drop stale seeded rows first)
-
-`backfill` never deletes, so rows you removed from the YAML linger. For a from-scratch
-rebuild, purge the seeded posts and spots first (this only touches `seed_key` rows — real
-users' content is untouched), then re-seed:
-
-```bash
-bin/rails runner 'Post.where.not(seed_key: nil).destroy_all; Spot.where.not(seed_key: nil).destroy_all'
-bundle exec rake starter_feed:backfill
-```
-
-To also retire a removed persona, un-flag it (`User.find_by(email: "…").update!(official: false)`)
-or delete the user — see `docs/starter_feed.md`.
+Much of the recent work on Spot2Fish was built with Claude Code. The
+`.claude/` folder and `docs/agent_workflow.md` hold the agents and skills behind
+that workflow, and `work/` holds their drafts and notes.

@@ -2,31 +2,42 @@
 
 require 'rails_helper'
 
+# Trip invites are off (Trip::INVITES_ENABLED). The job is kept for the day
+# they are revisited, but running it must do nothing at all.
 RSpec.describe TripSummaryKickoffJob, type: :job do
-  describe '#perform' do
-    it 'enqueues an AddUserToTrip job for each invited email' do
-      trip = create(:trip)
-      create(:trip_email, trip: trip, email: 'first@example.com')
-      create(:trip_email, trip: trip, email: 'second@example.com')
-      allow(AddUserToTrip).to receive(:perform_async)
+  let(:trip) { create(:trip) }
 
-      described_class.new.perform(trip.id)
+  before do
+    create(:trip_email, trip: trip, email: 'first@example.com')
+    create(:trip_email, trip: trip, email: 'second@example.com')
+    allow(PushNotifier).to receive(:notify)
+    allow(Sentry).to receive(:capture_exception)
+  end
 
-      expect(AddUserToTrip).to have_received(:perform_async).with(user_email: 'first@example.com')
-      expect(AddUserToTrip).to have_received(:perform_async).with(user_email: 'second@example.com')
-    end
+  it 'invites nobody: no follow-up job, account, membership, push or email' do
+    ActionMailer::Base.deliveries.clear
 
-    it 'enqueues nothing when the trip has no invited emails' do
-      trip = create(:trip)
-      allow(AddUserToTrip).to receive(:perform_async)
+    users = User.count
+    members = TripUser.count
 
-      described_class.new.perform(trip.id)
+    perform_enqueued_jobs { described_class.perform_later(trip.id) }
 
-      expect(AddUserToTrip).not_to have_received(:perform_async)
-    end
+    expect([User.count, TripUser.count]).to eq([users, members])
+    expect(AddUserToTrip).not_to have_been_enqueued
+    expect(performed_jobs.pluck('job_class')).to eq(['TripSummaryKickoffJob'])
+    expect(PushNotifier).not_to have_received(:notify)
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
 
-    it 'raises when the trip does not exist' do
-      expect { described_class.new.perform(-1) }.to raise_error(ActiveRecord::RecordNotFound)
-    end
+  it 'raises nothing and reports nothing, so it can never become a failed job' do
+    expect { described_class.perform_now(trip.id) }.not_to raise_error
+    expect { described_class.perform_now(-1) }.not_to raise_error
+
+    expect(Sentry).not_to have_received(:capture_exception)
+    expect(enqueued_jobs).to be_empty
+  end
+
+  it 'is not enqueued when a trip is created' do
+    expect { create(:trip) }.not_to have_enqueued_job(described_class)
   end
 end

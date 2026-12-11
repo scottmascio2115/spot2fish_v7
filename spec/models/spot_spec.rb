@@ -76,15 +76,50 @@ RSpec.describe Spot, type: :model do
 
   describe 'reverse geocoding' do
     it 'enqueues GeocodeSpotJob when created without a city' do
-      allow(GeocodeSpotJob).to receive(:perform_async)
       spot = create(:spot, city: nil, lat: 27.95, long: -82.46)
-      expect(GeocodeSpotJob).to have_received(:perform_async).with(spot.id)
+      expect(GeocodeSpotJob).to have_been_enqueued.with(spot.id, refresh: false)
     end
 
     it 'does not enqueue when a city is already present' do
-      allow(GeocodeSpotJob).to receive(:perform_async)
       create(:spot, city: 'Tampa', lat: 27.95, long: -82.46)
-      expect(GeocodeSpotJob).not_to have_received(:perform_async)
+      expect(GeocodeSpotJob).not_to have_been_enqueued
+    end
+
+    context 'when an already-geocoded spot is edited' do
+      let(:spot) { create(:spot, city: 'Tampa', state: 'Florida', country: 'United States', lat: 27.95, long: -82.46) }
+
+      before { spot }
+
+      it 'asks for a refresh when its coordinates move' do
+        spot.update!(lat: 47.6, long: -122.3)
+
+        expect(GeocodeSpotJob).to have_been_enqueued.with(spot.id, refresh: true).exactly(:once)
+      end
+
+      it 'does not geocode on an unrelated update' do
+        spot.update!(name: 'Renamed', text: 'New notes')
+
+        expect(GeocodeSpotJob).not_to have_been_enqueued
+      end
+
+      it 'does not geocode when the coordinates are re-saved unchanged' do
+        spot.update!(lat: spot.lat, long: spot.long)
+
+        expect(GeocodeSpotJob).not_to have_been_enqueued
+      end
+
+      it 'trusts a location written in the same save as the move' do
+        spot.update!(lat: 47.6, long: -122.3, city: 'Seattle', state: 'Washington')
+
+        expect(GeocodeSpotJob).not_to have_been_enqueued
+      end
+
+      it 'leaves the display rounding for non-owners alone' do
+        spot.update!(lat: 47.61234, long: -122.33456)
+
+        expect(spot.display_lat(nil)).to eq(47.61)
+        expect(spot.display_long(nil)).to eq(-122.33)
+      end
     end
   end
 

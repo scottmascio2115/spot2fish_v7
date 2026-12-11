@@ -31,7 +31,7 @@ class Follow < ApplicationRecord
     return unless followed.email_enrolled?
     return unless followed.followers.count == 1 # this follow is their first
 
-    FirstFollowerEmailJob.perform_async(id)
+    FirstFollowerEmailJob.perform_later(id)
   end
 
   def push_new_follower

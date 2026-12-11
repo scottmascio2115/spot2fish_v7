@@ -18,6 +18,26 @@ RSpec.describe 'Admin', type: :request do
       expect(response.body).to include('Admin: Access Denied')
     end
 
+    # /sentry_test raises on purpose (to confirm Sentry wiring); only admins
+    # should be able to trigger it.
+    it 'hides the Sentry test endpoint from a non-admin' do
+      sign_in create(:user)
+
+      expect { get sentry_test_path }.not_to raise_error
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'sends a guest hitting the Sentry test endpoint to sign in' do
+      get sentry_test_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'still raises the Sentry test error for an admin' do
+      sign_in create(:user, :admin)
+
+      expect { get sentry_test_path }.to raise_error(RuntimeError, 'This is a test error for Sentry.')
+    end
+
     it 'gates the reports queue behind admin access' do
       sign_in create(:user)
       get admin_reports_path
@@ -178,6 +198,51 @@ RSpec.describe 'Admin', type: :request do
           post remove_admin_reports_path,
                params: { reportable_type: 'Comment', reportable_id: comment.id }
         end.to change(Comment, :count).by(-1)
+      end
+
+      context 'when removing a reported trophy' do
+        let(:fish) { create(:fish) }
+        let(:angler) { create(:user) }
+        let!(:winner) { create(:catch, :public, :with_photo, user: angler, fish: fish, length: 40.0, weight: nil) }
+        let(:trophy) { Trophy.find_by!(fish: fish, category: :length) }
+
+        def remove_trophy
+          create(:report, reportable: trophy)
+          post remove_admin_reports_path, params: { reportable_type: 'Trophy', reportable_id: trophy.id }
+        end
+
+        it 'does not come back when another catch of that species is saved' do
+          remove_trophy
+          create(:catch, fish: fish, length: nil, weight: nil) # any save re-runs the awarder
+
+          expect(Trophy.where(fish: fish, category: :length)).to be_empty
+        end
+
+        it 'does not come back when the angler edits the removed catch' do
+          remove_trophy
+          winner.reload.update!(notes: 'edited after removal')
+
+          expect(Trophy.where(catch_id: winner.id)).to be_empty
+        end
+
+        it 'keeps the catch in the angler logbook and clears the pending report' do
+          remove_trophy
+
+          expect(Catch.exists?(winner.id)).to be(true)
+          expect(winner.reload.trophy_revoked_at).to be_present
+          expect(Report.pending.where(reportable_type: 'Trophy')).to be_empty
+        end
+
+        it 'passes the record to the next eligible catch as a fresh trophy' do
+          runner_up = create(:catch, :public, :with_photo, fish: fish, length: 30.0, weight: nil)
+          removed_id = trophy.id
+          remove_trophy
+
+          successor = Trophy.find_by!(fish: fish, category: :length)
+          expect(successor.catch).to eq(runner_up)
+          expect(successor.id).not_to eq(removed_id)
+          expect(successor).not_to be_under_review
+        end
       end
 
       it 'rejects an unknown reportable type' do

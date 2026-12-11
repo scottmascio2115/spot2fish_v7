@@ -66,10 +66,20 @@ class User < ApplicationRecord
   attr_accessor :spots_count
 
   # Include default devise modules. Others available are:
-  # :confirmable, :lockable, :timeoutable and :omniauthable
+  # :timeoutable and :omniauthable
+  #
+  # :lockable — 10 consecutive failed sign-ins pause password sign-in for 30
+  # minutes (config/initializers/devise.rb). SignInLock below limits what a
+  # lock does: signed-in sessions are left alone.
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable,
-         :trackable, :confirmable
+         :trackable, :confirmable, :lockable
+
+  # After `devise`: narrows what a lock blocks.
+  include SignInLock
+
+  # After `devise`: overrides its notification hook for the two security notices.
+  include AccountChangeNotices
 
   # Curated, clearly-labeled Spot2Fish accounts (e.g. "Spot2Fish Guides").
   # New users auto-follow these on signup and they seed the Discover feed.
@@ -78,6 +88,14 @@ class User < ApplicationRecord
   # The founder's account — wears a unique "Founder" badge and is the first
   # account to follow every angler. There is only ever one in practice.
   scope :founder, -> { where(founder: true) }
+
+  # Who a marketing broadcast may reach: real, still-enrolled people with an
+  # address. House personas are `official` accounts with made-up mailboxes, so
+  # they are left out; the founder is official too but is a real person.
+  scope :marketing_recipients, lambda {
+    real.where(email_enrolled: true).where.not(email: [nil, ''])
+        .where.not(official: true, founder: false)
+  }
 
   def self.founder_account
     founder.order(:id).first
@@ -161,6 +179,6 @@ class User < ApplicationRecord
   end
 
   def send_welcome_email
-    UserWelcomeJob.perform_async(id) unless Rails.env.test?
+    UserWelcomeJob.perform_later(id) unless Rails.env.test?
   end
 end

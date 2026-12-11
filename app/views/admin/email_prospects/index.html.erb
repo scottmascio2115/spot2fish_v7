@@ -20,7 +20,7 @@
         <tbody>
           <% @prospects.each_with_index do |prospect, index| %>
             <tr>
-              <td><%= index + 1 %></td>
+              <td><%= @prospects.offset_value + index + 1 %></td>
               <td><%= prospect.email %></td>
               <td><%= prospect.email_enrolled? ? 'Yes' : 'No' %></td>
               <td><%= format_time_to_et(prospect.created_at) %></td>
@@ -29,6 +29,7 @@
         </tbody>
       </table>
     </div>
+    <%= paginate @prospects %>
   <% else %>
     <p class="admin-chart__hint">No email prospects yet.</p>
   <% end %>

@@ -29,6 +29,66 @@ RSpec.describe 'Comments', type: :request do
         expect(response.media_type).to eq('text/vnd.turbo-stream.html')
         expect(response.body).to include(ActionController::Base.helpers.dom_id(post_record, :comment_form))
       end
+
+      # Anglers with too many reported items can't post, add spots or log
+      # catches until an admin reviews them; commenting is closed the same way.
+      context 'when the user is suspended from posting' do
+        before { 3.times { create(:report, reportable: create(:post, user: user)) } }
+
+        it 'does not create the comment and explains why' do
+          expect do
+            post post_comments_path(post_record), params: { comment: { body: 'Sneaky comment' } }
+          end.not_to change(Comment, :count)
+          expect(response).to redirect_to(feed_path)
+          follow_redirect!
+          expect(response.body).to include('under review')
+        end
+
+        it 'answers a turbo submit with a flash stream, never a redirect' do
+          expect do
+            post post_comments_path(post_record), params: { comment: { body: 'Sneaky comment' } },
+                                                  headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+          end.not_to change(Comment, :count)
+          expect(response).not_to be_redirect
+          expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+          expect(response.body).to include('target="flash"', 'under review')
+        end
+
+        it 'does not notify the post author' do
+          allow(PushNotifier).to receive(:notify)
+
+          post post_comments_path(post_record), params: { comment: { body: 'Sneaky comment' } }
+
+          expect(PushNotifier).not_to have_received(:notify)
+        end
+
+        it 'does not create a comment on a spot or a trophy either' do
+          spot = create(:spot, :public, users: [create(:user)])
+          trophy = create(:catch, :public, :with_photo, fish: create(:fish)).trophies.first
+
+          expect do
+            post spot_comments_path(spot), params: { comment: { body: 'Sneaky comment' } }
+            post trophy_comments_path(trophy), params: { comment: { body: 'Sneaky comment' } }
+          end.not_to change(Comment, :count)
+        end
+
+        it 'can still read a thread and delete their own comment' do
+          mine = create(:comment, commentable: post_record, user: user, body: 'Posted before the suspension')
+
+          get post_comments_path(post_record), headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+          expect(response.body).to include('Posted before the suspension')
+
+          expect { delete post_comment_path(post_record, mine) }.to change(Comment, :count).by(-1)
+        end
+
+        it 'can comment again once the reports are resolved' do
+          Report.update_all(status: Report.statuses[:dismissed])
+
+          expect do
+            post post_comments_path(post_record), params: { comment: { body: 'Back in good standing' } }
+          end.to change(post_record.comments, :count).by(1)
+        end
+      end
     end
   end
 
@@ -111,6 +171,139 @@ RSpec.describe 'Comments', type: :request do
         delete spot_comment_path(spot, comment)
       end.not_to change(Comment, :count)
       expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  # A private or shared spot's thread is only for people who can see the spot.
+  describe 'comments on a spot the viewer cannot see' do
+    let(:owner) { create(:user) }
+    let(:turbo) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
+    let(:private_spot) { create(:spot, users: [owner], visibility: :private_spot) }
+
+    before do
+      create(:comment, commentable: private_spot, user: owner, body: 'Launch is behind the green gate')
+      sign_in user
+    end
+
+    it 'does not list the comments of a private spot' do
+      get spot_comments_path(private_spot), headers: turbo
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include('green gate')
+    end
+
+    it 'does not accept a comment on a private spot' do
+      expect do
+        post spot_comments_path(private_spot), params: { comment: { body: 'Found you' } }, headers: turbo
+      end.not_to change(Comment, :count)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'does not accept a comment on a spot shared with someone else' do
+      shared = create(:spot, users: [owner], visibility: :shared)
+      create(:spot_share, spot: shared, user: create(:user))
+
+      expect do
+        post spot_comments_path(shared), params: { comment: { body: 'Found you' } }, headers: turbo
+      end.not_to change(Comment, :count)
+    end
+
+    it 'still lets the owner read and comment on their private spot' do
+      sign_in owner
+
+      get spot_comments_path(private_spot), headers: turbo
+      expect(response.body).to include('green gate')
+
+      expect do
+        post spot_comments_path(private_spot), params: { comment: { body: 'Note to self' } }, headers: turbo
+      end.to change(private_spot.comments, :count).by(1)
+    end
+
+    it 'still lets a shared-with angler comment' do
+      shared = create(:spot, users: [owner], visibility: :shared)
+      create(:spot_share, spot: shared, user: user)
+
+      expect do
+        post spot_comments_path(shared), params: { comment: { body: 'Thanks for sharing' } }, headers: turbo
+      end.to change(shared.comments, :count).by(1)
+    end
+  end
+
+  # A reported item is hidden from everyone but its author and admins until an
+  # admin reviews it; so is its comment thread.
+  describe 'comments on content that is under review' do
+    let(:author) { create(:user) }
+    let(:turbo) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
+    let(:reported_post) { create(:post, user: author) }
+
+    before do
+      create(:comment, commentable: reported_post, user: author, body: 'Thread on a reported post')
+      create(:report, reportable: reported_post, user: create(:user))
+    end
+
+    context 'when another angler' do
+      before { sign_in user }
+
+      it 'does not list the comments' do
+        get post_comments_path(reported_post), headers: turbo
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.body).not_to include('Thread on a reported post')
+      end
+
+      it 'does not accept a new comment' do
+        expect do
+          post post_comments_path(reported_post), params: { comment: { body: 'Piling on' } }, headers: turbo
+        end.not_to change(Comment, :count)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it 'does not accept a comment on a reported public spot' do
+        spot = create(:spot, :public, users: [author])
+        create(:report, reportable: spot, user: create(:user))
+
+        expect do
+          post spot_comments_path(spot), params: { comment: { body: 'Piling on' } }, headers: turbo
+        end.not_to change(Comment, :count)
+      end
+
+      it 'accepts comments again once the report is dismissed' do
+        reported_post.reports.update_all(status: Report.statuses[:dismissed])
+
+        expect do
+          post post_comments_path(reported_post), params: { comment: { body: 'Welcome back' } }, headers: turbo
+        end.to change(reported_post.comments, :count).by(1)
+      end
+    end
+
+    it 'still lets the author read and reply on their own reported post' do
+      sign_in author
+
+      get post_comments_path(reported_post), headers: turbo
+      expect(response.body).to include('Thread on a reported post')
+
+      expect do
+        post post_comments_path(reported_post), params: { comment: { body: 'Context from the author' } }, headers: turbo
+      end.to change(reported_post.comments, :count).by(1)
+    end
+
+    it 'still lets an admin read the thread' do
+      sign_in create(:user, :admin)
+
+      get post_comments_path(reported_post), headers: turbo
+
+      expect(response.body).to include('Thread on a reported post')
+    end
+
+    it 'still lets the owner of a reported spot read its thread' do
+      spot = create(:spot, :public, users: [author])
+      create(:comment, commentable: spot, user: author, body: 'Spot thread')
+      create(:report, reportable: spot, user: create(:user))
+      sign_in author
+
+      get spot_comments_path(spot), headers: turbo
+
+      expect(response.body).to include('Spot thread')
     end
   end
 end

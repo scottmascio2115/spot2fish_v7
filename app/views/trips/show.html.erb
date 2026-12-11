@@ -36,11 +36,13 @@
       </div>
     </div>
   </div>
-  <div class="float-end">
-    <%= link_to trip_path(@trip), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete, data: { "turbo-method": :delete } do %>
-      <%= m3_icon('delete') %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
-    <% end %>
-  </div>
+  <% if @trip.deletable_by?(current_user) %>
+    <div class="float-end">
+      <%= link_to trip_path(@trip), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete, data: { "turbo-method": :delete } do %>
+        <%= m3_icon('delete') %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
+      <% end %>
+    </div>
+  <% end %>
   </br>
   </br>
 <% end %>

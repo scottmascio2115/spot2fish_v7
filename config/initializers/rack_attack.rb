@@ -10,21 +10,46 @@ class Rack::Attack
     req.post? && req.path.start_with?(AI_PATH_PREFIX)
   end
 
+  # The path as the router sees it: without a format suffix or trailing slash.
+  # Rails routes `/users/sign_in.json` and `/users/sign_in/` to the same action
+  # as `/users/sign_in`, so every exact-path rule below compares against this.
+  # Otherwise a client could dodge a throttle by appending `.html`.
+  def self.route_path(req)
+    path = req.path.chomp('/').sub(/\.[A-Za-z0-9]+\z/, '').chomp('/')
+    path.empty? ? '/' : path
+  end
+
+  # The account email a Devise form was submitted for, normalised so that case
+  # and stray whitespace cannot be used to split one address across counters.
+  def self.account_email(req)
+    req.params.dig('user', 'email').to_s.downcase.strip.presence
+  end
+
   # Feed public-spots searches with a typed location forward-geocode via
   # Nominatim (LocationGeocoder). The cache absorbs repeats; these throttles
   # are the backstop keeping us a good Nominatim citizen ('/' also serves
   # feed#index as the authenticated root).
   def self.geocode_search_request?(req)
-    req.get? && ['/', '/feed'].include?(req.path) &&
+    req.get? && ['/', '/feed'].include?(route_path(req)) &&
       req.params['type'] == 'public_spots' && req.params['q'].present?
   end
 
   def self.registration_request?(req)
-    req.post? && req.path == '/users'
+    req.post? && route_path(req) == '/users'
   end
 
   def self.login_request?(req)
-    req.post? && req.path == '/users/sign_in'
+    req.post? && route_path(req) == '/users/sign_in'
+  end
+
+  # Asking for a password-reset email.
+  def self.password_reset_request?(req)
+    req.post? && route_path(req) == '/users/password'
+  end
+
+  # Asking for the confirmation email to be sent again.
+  def self.confirmation_resend_request?(req)
+    req.post? && route_path(req) == '/users/confirmation'
   end
 
   # Per-IP burst limit on AI POSTs.
@@ -63,7 +88,27 @@ class Rack::Attack
   # Per-email cap: stops slow, distributed credential stuffing against a single
   # account even when each attempt comes from a different IP.
   throttle('logins/email', limit: 5, period: 20.minutes) do |req|
-    req.params.dig('user', 'email').to_s.downcase.strip.presence if login_request?(req)
+    account_email(req) if login_request?(req)
+  end
+
+  # Password-reset and confirmation-resend each send an email on demand, so
+  # they get the same caps as login: per IP to stop one source mailing many
+  # accounts (or probing which addresses exist), per email to stop one inbox
+  # being flooded from many sources.
+  throttle('password_resets/ip', limit: 10, period: 20.minutes) do |req|
+    req.ip if password_reset_request?(req)
+  end
+
+  throttle('password_resets/email', limit: 5, period: 20.minutes) do |req|
+    account_email(req) if password_reset_request?(req)
+  end
+
+  throttle('confirmations/ip', limit: 10, period: 20.minutes) do |req|
+    req.ip if confirmation_resend_request?(req)
+  end
+
+  throttle('confirmations/email', limit: 5, period: 20.minutes) do |req|
+    account_email(req) if confirmation_resend_request?(req)
   end
 
   self.throttled_responder = lambda do |_req|

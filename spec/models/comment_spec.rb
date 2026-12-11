@@ -12,18 +12,14 @@ RSpec.describe Comment, type: :model do
       commenter = create(:user)
 
       allow(Rails.env).to receive(:test?).and_return(false)
-      expect(CommentNotificationJob).to receive(:perform_async)
-
-      create(:comment, commentable: post, user: commenter)
+      expect { create(:comment, commentable: post, user: commenter) }.to have_enqueued_job(CommentNotificationJob)
     end
 
     it 'does not email you when you comment on your own post' do
       post = create(:post)
 
       allow(Rails.env).to receive(:test?).and_return(false)
-      expect(CommentNotificationJob).not_to receive(:perform_async)
-
-      create(:comment, commentable: post, user: post.user)
+      expect { create(:comment, commentable: post, user: post.user) }.not_to have_enqueued_job(CommentNotificationJob)
     end
 
     it 'does not email for comments on a spot' do
@@ -31,9 +27,7 @@ RSpec.describe Comment, type: :model do
       commenter = create(:user)
 
       allow(Rails.env).to receive(:test?).and_return(false)
-      expect(CommentNotificationJob).not_to receive(:perform_async)
-
-      create(:comment, commentable: spot, user: commenter)
+      expect { create(:comment, commentable: spot, user: commenter) }.not_to have_enqueued_job(CommentNotificationJob)
     end
 
     it 'does not email an author who opted out of emails' do
@@ -41,9 +35,7 @@ RSpec.describe Comment, type: :model do
       commenter = create(:user)
 
       allow(Rails.env).to receive(:test?).and_return(false)
-      expect(CommentNotificationJob).not_to receive(:perform_async)
-
-      create(:comment, commentable: post, user: commenter)
+      expect { create(:comment, commentable: post, user: commenter) }.not_to have_enqueued_job(CommentNotificationJob)
     end
   end
 

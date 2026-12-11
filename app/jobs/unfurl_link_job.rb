@@ -7,8 +7,16 @@ require 'ipaddr'
 # so the feed can render a rich link card. Video links are parsed locally and
 # never reach this job. Guards against SSRF by refusing private/loopback hosts,
 # and caps timeouts and response size.
-class UnfurlLinkJob
-  include SuckerPunch::Job
+#
+# Idempotent (re-fetching writes the same metadata), so it is safe to re-run
+# after a killed worker. A failed fetch is logged and swallowed as before: an
+# arbitrary third-party page that errors is not worth retrying, and the post
+# simply keeps its bare link card.
+class UnfurlLinkJob < ApplicationJob
+  queue_as :default
+  # Cosmetic catch-up work: let moderation and notifications go first.
+  queue_with_priority 10
+  self.recover_after_process_death = true
 
   MAX_BYTES = 1_000_000
   OPEN_TIMEOUT = 5

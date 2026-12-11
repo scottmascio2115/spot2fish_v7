@@ -40,6 +40,8 @@ class Catch < ApplicationRecord
 
   scope :ordered, -> { order(caught_at: :desc) }
   scope :shared_publicly, -> { where(public: true) }
+  # Catches still allowed to hold a trophy (not revoked by a moderator).
+  scope :trophy_eligible, -> { where(trophy_revoked_at: nil) }
 
   # Catches `user` is allowed to see: their own, plus anyone's public catches.
   scope :visible_to, lambda { |user|

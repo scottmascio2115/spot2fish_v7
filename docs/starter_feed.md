@@ -43,7 +43,7 @@ bundle exec rake starter_feed:fetch_avatars
 bundle exec rake starter_feed:backfill
 bundle exec rake starter_feed:backfill COUNT=500
 
-# 4. Production nightly (Heroku Scheduler): replace every official persona's posts
+# 4. Production nightly job: replace every official persona's posts
 #    with 20 fresh YouTube video posts each (newest uploads from
 #    top_fishing_channels.yml; post title = video title). Uses the quota-cheap
 #    uploads-playlist endpoint (~1 unit/channel), never touches videos.yml, and
@@ -163,25 +163,15 @@ an existing email updates that account; adding a new email creates a new officia
 
 ## Keeping it fresh on a schedule
 
-**Production (nightly, Heroku Scheduler):** persona posts are owned by
-`starter_feed:refresh_video_posts` — every night it replaces each official persona's posts
-with 20 fresh video posts (newest uploads from `top_fishing_channels.yml`, post title =
-video title, `created_at` scattered over the past day). It is all-or-nothing: on a short
-fetch (quota, outage, bad key) it exits non-zero and leaves yesterday's posts in place.
-Any non-video persona post (e.g. from a `backfill` run against production) is swept on the
-next nightly run. One-time setup:
+**Production (nightly):** persona posts are owned by
+`starter_feed:refresh_video_posts`, which runs on a daily schedule. Every night it replaces
+each official persona's posts with 20 fresh video posts (newest uploads from
+`top_fishing_channels.yml`, post title = video title, `created_at` scattered over the past
+day). It is all-or-nothing: on a short fetch (quota, outage, bad key) it exits non-zero and
+leaves yesterday's posts in place. Any non-video persona post (e.g. from a `backfill` run
+against production) is swept on the next nightly run.
 
-```bash
-heroku config:set YOUTUBE_API_KEY=… -a <prod-app>
-heroku addons:create scheduler:standard -a <prod-app>
-heroku addons:open scheduler -a <prod-app>
-# → add job, Every day at… (e.g. 08:00 UTC ≈ overnight US):
-#     bundle exec rake starter_feed:refresh_video_posts
-# then run once by hand and spot-check the feed:
-heroku run rake starter_feed:refresh_video_posts -a <prod-app>
-```
-
-**Dev / self-hosted:** the cached-file pipeline still works for seeding a fresh-looking feed:
+**Dev:** the cached-file pipeline still works for seeding a fresh-looking feed:
 
 ```bash
 YOUTUBE_API_KEY=… bundle exec rake starter_feed:fetch_videos
