@@ -1,0 +1,16 @@
+# work/
+
+Drafts and reports written by the standalone agents in `.claude/agents/`. Nothing here is published automatically; Scott reviews and acts.
+
+| Folder | Agent (command) | Committed? |
+| --- | --- | --- |
+| `release_notes/` | release-notes-writer (`/release-notes`) | yes, when Scott wants |
+| `triage/` | triager (`/triage`) | yes |
+| `feedback/` | feedback-analyst (`/feedback`) | no, gitignored (quotes from users) |
+| `seo/` | seo-writer (`/seo-refresh`) | yes |
+| `moderation/` | moderation-assistant (`/mod-queue`) | no, gitignored (reported content) |
+| `evals/skipper/` | skipper-evaluator (`/eval-skipper`) | yes (`questions.yml` is the fixed set) |
+| `starter_feed/` | starter-feed-curator (`/curate-feed`) | yes |
+| `ideas.md` | triager and feedback-analyst append health/feature ideas for `/feature-loop` | yes |
+
+`privacy-auditor` (`/privacy-audit`) writes no file; its reply is the report.

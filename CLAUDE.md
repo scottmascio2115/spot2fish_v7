@@ -34,6 +34,8 @@ Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suit
 
 Agent feature workflow: `/feature-loop` runs the multi-agent loop (brainstorm or health audit → cards → develop → review → QA → release). Playbook `docs/agent_workflow.md`, subagents in `.claude/agents/`, cards in `work/cards/` (template `_template.md`), ideas in `work/ideas.md`.
 
+Standalone agents (`.claude/agents/`, each behind a slash command; all draft or read only: none post, submit, moderate, or commit): `/release-notes` (App Store "What's New" + changelog), `/triage` (Sentry + report patterns → health ideas), `/feedback` (reviews/support mail → feature ideas), `/seo-refresh` (public species/spot/FAQ copy), `/mod-queue` (keep/remove suggestions + location-leak flags; Scott decides), `/eval-skipper` (fixed question set in `work/evals/skipper/`), `/privacy-audit` (diff scan for spot/user-data leaks), `/curate-feed` (starter feed, real public access points). Outputs land in `work/` (see `work/README.md`).
+
 ## Layout
 
 - `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `Block` (severs follows, hides content, bars interaction — App Store UGC requirement), `SpotShare`; joins (`user_spot`, `spot_trip`, `label_spot`, `trip_user`).
