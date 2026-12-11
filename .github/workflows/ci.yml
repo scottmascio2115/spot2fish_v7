@@ -6,9 +6,15 @@ name: CI
 # against it; the separate smoke.yml runs the same suite against the *deployed*
 # app on a schedule.
 #
-# To save Actions minutes: draft PRs don't run (CI starts when a PR is marked
-# ready for review), and changes that only touch docs, agent config or work
-# cards are skipped. Mixed changes still run everything.
+# Runs on Scott's own Mac as a self-hosted runner (labels: self-hosted, macOS),
+# so it uses no GitHub Actions minutes. The Mac supplies Ruby, Node, Yarn,
+# PostgreSQL and Google Chrome itself; .github/actions/mac-setup checks them.
+# Setup and the security trade-offs: docs/self_hosted_runner.md.
+#
+# Jobs never run for pull requests opened from forks: they would execute
+# someone else's code on that Mac. Draft PRs don't run either (CI starts when a
+# PR is marked ready for review), and changes that only touch docs, agent
+# config or work cards are skipped. Mixed changes still run everything.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -25,36 +31,45 @@ on:
       - ".claude/**"
       - "work/**"
 
-# Cancel superseded runs on the same pull request to save CI minutes. Pushes to
-# main are never cancelled (they queue), so every merge commit gets a completed run.
+# Cancel superseded runs on the same pull request. Pushes to main are never
+# cancelled (they queue), so every merge commit gets a completed run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Each job uses its own database name, so CI never touches the development or
+# test databases you use day to day (spot2fish_clone_*). No user or password:
+# Homebrew's PostgreSQL trusts the macOS user the runner runs as.
 jobs:
   lint:
     name: RuboCop
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: ./.github/actions/mac-setup
         with:
-          bundler-cache: true
+          node: "false"
       - name: RuboCop
         run: bin/rubocop --parallel
 
   security:
     name: Brakeman + bundle-audit
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: ./.github/actions/mac-setup
         with:
-          bundler-cache: true
+          node: "false"
       - name: Brakeman static analysis
         # Use the locked gem directly (not bin/brakeman, which forces
         # --ensure-latest and would fail CI whenever a newer Brakeman ships).
@@ -64,28 +79,19 @@ jobs:
 
   boot:
     name: Production boot
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     # RSpec runs in the test environment, which differs from production (eager
     # loading, the Azure storage service, the mini_magick variant processor,
     # gem groups), so a boot failure there can pass every other job. This loads
     # the whole app the way a deploy does. It needs no secrets and reaches
-    # nothing outside the runner: the database is the throwaway service above
-    # (eager loading the models queries it), and the Azure values are
-    # placeholders that are never used to connect.
+    # nothing outside the Mac: the database is a throwaway local one (eager
+    # loading the models queries it), and the Azure values are placeholders
+    # that are never used to connect.
     #
     # It also runs the asset build a deploy runs (`assets:precompile`: esbuild,
     # Sass, then Sprockets digesting and compression), so a bundle that only
@@ -93,25 +99,24 @@ jobs:
     env:
       RAILS_ENV: production
       SECRET_KEY_BASE_DUMMY: "1"
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_boot_check
+      DATABASE_URL: postgres://localhost:5432/spot2fish_ci_boot
       AZURE_STORAGE_ACCOUNT_NAME: placeholder
       AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
     steps:
       - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: ./.github/actions/mac-setup
         with:
-          bundler-cache: true
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: yarn
-      - name: Install JS dependencies
-        run: yarn install --frozen-lockfile
+          postgres: "true"
       - name: Load schema
-        run: bin/rails db:create db:schema:load
+        run: |
+          bin/rails db:drop db:create db:schema:load
+        env:
+          # Rails refuses to drop a "production" database unless told to; this
+          # one is the throwaway local boot-check database above.
+          DISABLE_DATABASE_ENVIRONMENT_CHECK: "1"
       - name: Boot in production mode
-        # Set here, not on the job, so setup-ruby still installs and caches the
-        # same full bundle as the other jobs.
+        # Set here, not on the job, so the setup step still installs the full
+        # bundle, same as the other jobs.
         env:
           BUNDLE_WITHOUT: development:test
         run: bundle exec rails runner 'puts "Booted in production mode"'
@@ -123,52 +128,37 @@ jobs:
 
   js:
     name: Vitest
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/mac-setup
         with:
-          node-version-file: .node-version
-          cache: yarn
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+          ruby: "false"
       - name: Run JS unit tests
         run: yarn test
 
   test:
     name: RSpec
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       CI: "true"
       RAILS_ENV: test
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_test
+      DATABASE_URL: postgres://localhost:5432/spot2fish_ci_test
     steps:
       - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: ./.github/actions/mac-setup
         with:
-          bundler-cache: true
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: yarn
-      - name: Install JS dependencies
-        run: yarn install --frozen-lockfile
+          postgres: "true"
       - name: Build assets
         # System specs render real pages; the JS/CSS bundles are gitignored,
         # so they must be built before RSpec runs.
@@ -178,6 +168,8 @@ jobs:
       - name: Prepare test database
         run: bin/rails db:test:prepare
       - name: Run RSpec
+        # System specs drive the Mac's Google Chrome in headless mode;
+        # Selenium Manager fetches a matching chromedriver on first use.
         run: bundle exec rspec
       - name: Upload failure screenshots
         if: failure()
@@ -190,42 +182,29 @@ jobs:
 
   e2e:
     name: Playwright e2e
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     # Runs the app in the `test` environment on plain-http localhost: Turnstile is
     # forced off there, mail uses the :test delivery method, and no Sentry/Azure/
-    # APNs credentials exist on the runner (no master key, no secrets). Needs NO
+    # APNs credentials are given to the job (no master key, no secrets). Needs NO
     # repository secrets - the smoke credentials are generated per run below.
+    #
+    # Port 3100, not 3000, so it never collides with your own `bin/dev`.
     env:
       CI: "true"
       RAILS_ENV: test
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_e2e
-      SMOKE_BASE_URL: http://127.0.0.1:3000
+      DATABASE_URL: postgres://localhost:5432/spot2fish_ci_e2e
+      SMOKE_BASE_URL: http://127.0.0.1:3100
       SMOKE_TEST_EMAIL: smoke@example.test
     steps:
       - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: ./.github/actions/mac-setup
         with:
-          bundler-cache: true
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: yarn
-      - name: Install JS dependencies
-        run: yarn install --frozen-lockfile
+          postgres: "true"
       - name: Build assets
         run: |
           yarn build
@@ -241,7 +220,9 @@ jobs:
           echo "SMOKE_TEST_TOKEN=$token" >> "$GITHUB_ENV"
           echo "SMOKE_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Prepare database
-        run: bin/rails db:create db:schema:load
+        # Drop first: unlike a hosted runner, the Mac keeps the database
+        # from the previous run.
+        run: bin/rails db:drop db:create db:schema:load
       - name: Seed smoke account and e2e data
         run: |
           bin/rails smoke_test:setup
@@ -249,7 +230,7 @@ jobs:
       - name: Start Rails server
         run: |
           mkdir -p log tmp/pids
-          nohup bin/rails server -b 127.0.0.1 -p 3000 > log/e2e-server.log 2>&1 &
+          nohup bin/rails server -b 127.0.0.1 -p 3100 -P tmp/pids/e2e-server.pid > log/e2e-server.log 2>&1 &
           for _ in $(seq 1 60); do
             if curl -fsS -o /dev/null "$SMOKE_BASE_URL/users/sign_in"; then
               echo "Server is up."
@@ -261,7 +242,8 @@ jobs:
           cat log/e2e-server.log >&2
           exit 1
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        # Cached in ~/Library/Caches/ms-playwright after the first run.
+        run: npx playwright install chromium
       - name: Run Playwright suite
         run: yarn test:e2e
       - name: Confirm the login used the smoke-token path
@@ -269,6 +251,13 @@ jobs:
         # wiring would not fail the login on its own. The controller logs when
         # the scoped bypass matched; require that line so the wiring is proven.
         run: grep -q '\[smoke\] Turnstile bypass used for smoke@example.test' log/test.log
+      - name: Stop Rails server
+        # A hosted runner is thrown away after the job; the Mac is not.
+        if: always()
+        run: |
+          if [ -f tmp/pids/e2e-server.pid ]; then
+            kill "$(cat tmp/pids/e2e-server.pid)" 2>/dev/null || true
+          fi
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7

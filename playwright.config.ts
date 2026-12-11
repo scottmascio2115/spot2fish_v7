@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 //     workflow (.github/workflows/smoke.yml), configured from repository secrets;
 //   * a locally booted app in the `test` environment - the `e2e` job in
 //     .github/workflows/ci.yml, which starts `bin/rails server` on
-//     http://127.0.0.1:3000, seeds it (`rake smoke_test:setup` + e2e/ci_seed.rb)
+//     http://127.0.0.1:3100, seeds it (`rake smoke_test:setup` + e2e/ci_seed.rb)
 //     and generates throwaway credentials per run (no repository secrets).
 // Configure via env / CI secrets:
 //   SMOKE_BASE_URL        - the URL to hit (e.g. https://app.example.com)

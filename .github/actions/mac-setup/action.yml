@@ -1,0 +1,73 @@
+name: Mac runner setup
+description: >-
+  Prepares a job on the self-hosted macOS runner. Nothing is downloaded or
+  installed system-wide: the Mac already has Ruby, Node, Yarn and PostgreSQL
+  (see docs/self_hosted_runner.md). This checks they match the repo's pinned
+  versions, then installs gems and JS packages into caches that survive between
+  jobs.
+
+inputs:
+  ruby:
+    description: Check Ruby and run bundle install.
+    default: "true"
+  node:
+    description: Check Node and run yarn install.
+    default: "true"
+  postgres:
+    description: Check that PostgreSQL is accepting connections on localhost.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Check tool versions
+      shell: bash
+      env:
+        WANT_RUBY: ${{ inputs.ruby }}
+        WANT_NODE: ${{ inputs.node }}
+        WANT_PG: ${{ inputs.postgres }}
+      run: |
+        set -euo pipefail
+        fail() { echo "::error::$1 (see docs/self_hosted_runner.md)"; exit 1; }
+
+        if [ "$WANT_RUBY" = "true" ]; then
+          command -v ruby >/dev/null || fail "ruby is not on the runner's PATH"
+          want="$(tr -d '[:space:]' < .ruby-version)"
+          have="$(ruby -e 'print RUBY_VERSION')"
+          [ "$have" = "$want" ] || fail "runner has Ruby $have but .ruby-version wants $want"
+          echo "Ruby $have ($(command -v ruby))"
+        fi
+
+        if [ "$WANT_NODE" = "true" ]; then
+          command -v node >/dev/null || fail "node is not on the runner's PATH"
+          command -v yarn >/dev/null || fail "yarn is not on the runner's PATH"
+          want="$(tr -d '[:space:]' < .node-version)"
+          have="$(node -p 'process.versions.node')"
+          case "$have" in
+            "$want"|"$want".*) ;;
+            *) fail "runner has Node $have but .node-version wants $want" ;;
+          esac
+          echo "Node $have, Yarn $(yarn --version)"
+        fi
+
+        if [ "$WANT_PG" = "true" ]; then
+          command -v pg_isready >/dev/null || fail "pg_isready not found; is PostgreSQL installed?"
+          pg_isready -h localhost -p 5432 >/dev/null || fail "PostgreSQL is not running on localhost:5432 (brew services start postgresql@16)"
+          echo "PostgreSQL is up"
+        fi
+
+    - name: Install gems
+      if: inputs.ruby == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Outside the workspace (checkout wipes it each job) and apart from the
+        # gems you use for day-to-day development.
+        echo "BUNDLE_PATH=$HOME/.cache/spot2fish-ci/bundle" >> "$GITHUB_ENV"
+        export BUNDLE_PATH="$HOME/.cache/spot2fish-ci/bundle"
+        bundle install --jobs 4 --quiet
+
+    - name: Install JS packages
+      if: inputs.node == 'true'
+      shell: bash
+      run: yarn install --frozen-lockfile --prefer-offline --silent

@@ -3,6 +3,10 @@ name: Production smoke tests
 # Runs the Playwright end-to-end smoke suite against the deployed app. Trigger
 # manually, or on the schedule below. All connection details are GitHub secrets;
 # nothing sensitive is committed.
+#
+# Runs on the self-hosted Mac runner (docs/self_hosted_runner.md). If the Mac is
+# asleep or offline at the scheduled time, the run waits in the queue (up to 24
+# hours) and starts when the runner comes back.
 on:
   workflow_dispatch:
   schedule:
@@ -13,7 +17,7 @@ on:
 jobs:
   smoke:
     name: Playwright smoke
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 15
     env:
       SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
@@ -23,16 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/mac-setup
         with:
-          node-version: 24
-          cache: yarn
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+          ruby: "false"
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run smoke suite
         run: yarn test:e2e

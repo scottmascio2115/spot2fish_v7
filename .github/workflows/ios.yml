@@ -2,10 +2,12 @@ name: iOS
 
 # Swift unit tests only (Spot2fishTests). The full XCUITest suite needs a
 # seeded development server with the dev quick-login buttons, so it stays a
-# local gate (bin/ios-test). Path-filtered because macOS runners bill at 10x
-# Linux minutes — this only runs when the iOS shell (or this gate) changes,
-# and on pull requests only once the PR carries the `ios` label (adding the
-# label starts a run). Pushes to main always run.
+# local gate (bin/ios-test). Runs on the self-hosted Mac runner (see
+# docs/self_hosted_runner.md), which needs Xcode and the simulator that
+# bin/ios-test targets. Path-filtered so it only runs when the iOS shell (or
+# this gate) changes, and on pull requests only once the PR carries the `ios`
+# label (adding the label starts a run), because it ties up the one runner for
+# several minutes. Pushes to main always run. Fork PRs never run on the Mac.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
@@ -29,13 +31,14 @@ concurrency:
 jobs:
   swift-unit:
     name: Swift unit tests
-    # macos-26 ships Xcode 26.x with the iPhone 17 / iOS 26 simulator that
+    # The Mac needs Xcode 26.x with the iPhone 17 / iOS 26 simulator that
     # bin/ios-test targets by default.
     if: >-
       github.event_name == 'push' ||
       (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'ios'))
-    runs-on: macos-26
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
