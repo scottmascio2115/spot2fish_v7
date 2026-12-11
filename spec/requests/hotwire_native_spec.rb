@@ -237,8 +237,9 @@ RSpec.describe 'Hotwire Native support', type: :request do
     it 'still rejects web sign-in POSTs without a CSRF token' do
       post user_session_path, params: { user: { email: user.email, password: 'password' } }
 
-      # InvalidAuthenticityToken, rendered as 422 by the exception middleware.
-      expect(response).to have_http_status(:unprocessable_content)
+      # InvalidAuthenticityToken: nothing is done with the request, and the
+      # visitor is sent back to sign in (ApplicationController#session_expired).
+      expect(response).to redirect_to(new_user_session_path)
 
       get feed_path
       expect(response).to redirect_to(new_user_session_path)
