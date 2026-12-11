@@ -1,0 +1,40 @@
+---
+id: S2F-000
+title: One-line outcome a user would notice
+status: proposed        # proposed | approved | in_dev | in_review | in_qa | ready_to_release | released | blocked | rejected
+idea: I-000             # the work/ideas.md entry this came from
+branch: card/S2F-000-short-slug
+depends_on: []          # card ids that must be merged first
+touches_schema: false   # true if it adds a migration (only one in flight at a time)
+ios: false              # true if it touches ios/ (needs a supervised bin/ios-test pass)
+overlaps: []            # card ids touching the same hot files (orchestrator serializes them)
+skills: []              # .claude/skills to load, e.g. [feed, spot-privacy, frontend, test]
+attempts: { review: 0, qa: 0 }
+pr: null
+---
+
+## Why
+The problem, for whom, and the evidence (link to analytics, Sentry issue, report, or idea).
+
+## Acceptance criteria
+Each one is observable and has a Verify line naming the test that proves it.
+
+1. <Given / when / then, in user terms>
+   Verify: <spec file and example name, or Playwright test name>
+2. ...
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+- ...
+
+## Out of scope
+- ...
+
+## Notes for the developer
+Files likely involved, invariants that apply (spot privacy, feed seed/anchor, AI caps, N+1), gotchas.
+
+## Log
+- YYYY-MM-DD refiner: created
+
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Release -->
