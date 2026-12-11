@@ -1,0 +1,147 @@
+# Mutation testing subjects (bin/mutation-test, .github/workflows/mutation.yml).
+#
+# Each subject is a file where a wrong line is a privacy leak, an authorization
+# hole or runaway AI spend, plus the spec files that must notice any fault in
+# it. `only` limits a subject to the named methods, scopes and constants (the
+# prefix of a mutant's id, as printed by `bin/mutation-test --list`).
+#
+# `equivalent` lists mutants that survive because the change cannot alter
+# behaviour. Every entry needs a reason; an entry whose mutant is killed, or
+# no longer exists, fails the run until it is removed. Never list a mutant
+# here to get a run green: write the spec that kills it.
+#
+# Keep spec lists short and fast (no system specs): every mutant runs them.
+subjects:
+  - name: Spot location privacy
+    file: app/models/spot.rb
+    only:
+      - APPROX_LOCATION_PRECISION
+      - "scope :publicly_listed"
+      - "scope :not_smoke_owned"
+      - "scope :near"
+      - "scope :visible_to"
+      - "#owned_by?"
+      - "#viewable_by?"
+      - "#display_lat"
+      - "#display_long"
+      - "#exact_location_for?"
+      - "#show_exact_to?"
+      - "#shared_with?"
+      - "#loaded_owner_ids"
+    specs:
+      - spec/models/spot_visibility_spec.rb
+      - spec/models/spot_spec.rb
+      - spec/models/spot_near_spec.rb
+      - spec/models/spot_share_spec.rb
+      - spec/models/spot_seo_spec.rb
+
+  - name: Public spot search
+    file: app/services/public_spot_search.rb
+    specs:
+      - spec/services/public_spot_search_spec.rb
+
+  - name: Spot labels shown to other anglers
+    file: app/helpers/spots_helper.rb
+    only:
+      - "#spot_location_label"
+      - "#spot_distance_label"
+    specs:
+      - spec/helpers/spots_helper_spec.rb
+
+  - name: Comment deletion rights
+    file: app/helpers/comments_helper.rb
+    only:
+      - "#can_delete_comment?"
+      - "#comment_parent_owner?"
+    specs:
+      - spec/requests/comments_spec.rb
+
+  - name: Catch visibility
+    file: app/models/catch.rb
+    only:
+      - "scope :visible_to"
+      - "#viewable_by?"
+      - "#reevaluate_trophies"
+    specs:
+      - spec/models/catch_spec.rb
+      - spec/services/trophy_awarder_spec.rb
+
+  - name: Comment visibility
+    file: app/models/comment.rb
+    only:
+      - "scope :visible_to"
+      - "#viewable_by?"
+    specs:
+      - spec/models/comment_spec.rb
+
+  - name: Controller guards
+    file: app/controllers/application_controller.rb
+    only:
+      - "#sentry_test"
+      - "#ensure_eula!"
+      - "#session_expired"
+      - "#hide_from_blocked!"
+      - "#block_suspended_poster"
+    specs:
+      - spec/requests/expired_session_spec.rb
+      - spec/requests/blocks_spec.rb
+      - spec/requests/admin_spec.rb
+
+  - name: Blocking (user side)
+    file: app/models/concerns/blocking.rb
+    specs:
+      - spec/models/block_spec.rb
+      - spec/requests/blocks_spec.rb
+
+  - name: Blocking (the block itself)
+    file: app/models/block.rb
+    specs:
+      - spec/models/block_spec.rb
+      - spec/requests/blocks_spec.rb
+
+  - name: Skipper prompt caps
+    file: app/controllers/ai_controller.rb
+    specs:
+      - spec/requests/ai_spend_limits_spec.rb
+      - spec/controllers/ai_controller_spec.rb
+      - spec/requests/ai_spec.rb
+
+  - name: Skipper Azure client
+    file: lib/azure_service.rb
+    specs:
+      - spec/lib/azure_service_spec.rb
+
+  - name: Sign-in lock
+    file: app/models/concerns/sign_in_lock.rb
+    specs:
+      - spec/models/sign_in_lock_spec.rb
+
+  - name: Trip deletion and invites switch
+    file: app/models/trip.rb
+    only:
+      - INVITES_ENABLED
+      - "#deletable_by?"
+      - "#trip_summary_kickoff_worker"
+    specs:
+      - spec/models/trip_spec.rb
+      - spec/requests/trips_spec.rb
+
+  - name: Trophy visibility
+    file: app/models/trophy.rb
+    only:
+      - "scope :not_under_review"
+      - "scope :held_by_public_catch"
+      - "scope :visible"
+      - "#viewable_by?"
+      - "#under_review?"
+      - "#value"
+      - "#unit"
+      - "#revoke!"
+      - "#public_spot?"
+    specs:
+      - spec/models/trophy_spec.rb
+
+  - name: Trophy eligibility
+    file: app/services/trophy_awarder.rb
+    specs:
+      - spec/services/trophy_awarder_spec.rb

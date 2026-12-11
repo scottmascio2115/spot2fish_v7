@@ -14,7 +14,9 @@ export default defineConfig({
       // Every file the app ships, including ones no test imports (those count
       // as 0%, they are not left out).
       include: ["app/javascript/**/*.js"],
-      reporter: ["text", "json-summary"],
+      // `json` writes coverage-final.json: per-line and per-branch hits, which
+      // bin/changed-lines-coverage reads to gate the lines a change touches.
+      reporter: ["text", "json-summary", "json"],
       reportsDirectory: "coverage/js",
       // The floor: `yarn test:coverage` fails below these percentages. They are
       // raised when coverage goes up, never lowered (.claude/skills/test/SKILL.md).

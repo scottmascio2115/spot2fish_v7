@@ -1,0 +1,282 @@
+# frozen_string_literal: true
+
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'optparse'
+require 'uri'
+require_relative 'mutation'
+
+module AgentLoop
+  module Mutation
+    # Runs the mutants (bin/mutation-test). Each of `jobs` workers gets its own
+    # copy of the app under tmp/mutation/ and its own database, so mutants run
+    # in parallel without ever touching the working tree. Bounded in time: at
+    # `budget` seconds no new mutant starts and the run fails as unfinished.
+    class Runner
+      WORKER = File.expand_path('mutation_worker.rb', __dir__)
+      # Not needed to run the specs; left out of the copies to keep them small.
+      SKIPPED = %r{\A(?:ios|e2e|docs|work|\.claude|\.github|node_modules|vendor/bundle|tmp|log|coverage)/}
+      # Git-ignored, but the app or its specs need them: linked, not copied.
+      LINKED = %w[node_modules config/master.key].freeze
+      LINKED_CONTENTS = %w[app/assets/builds].freeze
+
+      Job = Struct.new(:subject, :mutant, :source, keyword_init: true)
+
+      def initialize(subjects:, root: Dir.pwd, jobs: 4, budget: 780, mutant: nil, log: $stderr)
+        @subjects = subjects
+        @root = root
+        @jobs = jobs
+        @budget = budget
+        @only_mutant = mutant
+        @log = log
+        @started = now
+        @outcomes = []
+        @lock = Mutex.new
+      end
+
+      def call
+        queue, stale = plan
+        total = queue.size
+        workers = Array.new([@jobs, [total, 1].max].min) { |index| Worker.new(self, index) }
+        workers.each(&:start)
+        baselines = baseline(workers)
+        unfinished = run(workers, queue, baselines)
+        Report.new(ordered(@outcomes + stale), unfinished:, notes: notes(total, workers.size))
+      ensure
+        workers&.each(&:stop)
+      end
+
+      attr_reader :root
+
+      def subject_files = @subjects.map(&:file)
+
+      def say(text) = @lock.synchronize { @log.puts(text) }
+
+      private
+
+      def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      # Every mutant of every subject, plus the equivalent-list entries that
+      # name a mutant which no longer exists.
+      def plan
+        stale = []
+        queue = @subjects.flat_map do |subject|
+          source = File.read(File.join(@root, subject.file))
+          mutants = subject.mutants(source)
+          (subject.equivalent.keys - mutants.map(&:id)).each do |id|
+            stale << Outcome.new(subject:, mutant_id: id, line: 0, status: :stale, reason: 'no such mutant any more')
+          end
+          mutants = mutants.select { |mutant| mutant.id == @only_mutant } if @only_mutant
+          mutants.map { |mutant| Job.new(subject:, mutant:, source: mutant.apply(source)) }
+        end
+        [queue, @only_mutant ? [] : stale]
+      end
+
+      # The specs must pass against the untouched file, or every mutant would
+      # look killed. Also times them, to set each mutant's timeout.
+      def baseline(workers)
+        pending = @subjects.dup
+        times = {}
+        workers.map do |worker|
+          Thread.new do
+            while (subject = @lock.synchronize { pending.shift })
+              result = worker.run(id: "baseline #{subject.file}", file: subject.file, source: nil, specs: subject.specs, timeout: 600)
+              raise "#{subject.file}: #{result['status']} without any mutation:\n#{result['log']}" unless result['status'] == 'passed'
+
+              say format('baseline %<file>s: %<seconds>.1fs', file: subject.file, seconds: result['seconds'])
+              @lock.synchronize { times[subject] = result['seconds'] }
+            end
+          end
+        end.each(&:join)
+        times
+      end
+
+      def run(workers, queue, baselines)
+        deadline = @started + @budget
+        workers.map do |worker|
+          Thread.new do
+            while now < deadline && (job = @lock.synchronize { queue.shift })
+              record(job, worker.run(id: job.mutant.id, file: job.subject.file, source: job.source, specs: job.subject.specs,
+                                     timeout: [baselines.fetch(job.subject) * 4, baselines.fetch(job.subject) + 30].max))
+            end
+          end
+        end.each(&:join)
+        queue.size
+      end
+
+      def record(job, result)
+        raise "#{job.subject.file} was loaded before the fork; mutants cannot be applied" if result['status'] == 'preloaded'
+
+        survived = result['status'] == 'passed'
+        reason = job.subject.equivalent[job.mutant.id]
+        status = if reason then survived ? :equivalent : :stale
+                 elsif survived then :survived
+                 else result['status'] == 'timeout' ? :timeout : :killed
+                 end
+        reason = 'a spec kills this mutant now' if status == :stale
+        say format('%<status>-10s %<seconds>5.1fs %<file>s:%<line>d %<id>s', status:, seconds: result['seconds'],
+                                                                              file: job.subject.file, line: job.mutant.line, id: job.mutant.id)
+        @lock.synchronize do
+          @outcomes << Outcome.new(subject: job.subject, mutant_id: job.mutant.id, line: job.mutant.line, status:, reason:)
+        end
+      end
+
+      def ordered(outcomes)
+        outcomes.sort_by { |outcome| [@subjects.index(outcome.subject), outcome.line, outcome.mutant_id] }
+      end
+
+      def notes(count, workers)
+        [format('%<count>d mutants, %<workers>d workers, %<seconds>d seconds.', count:, workers:, seconds: now - @started), '']
+      end
+    end
+
+    # A private copy of the app, a private database and the long-lived worker
+    # process that runs jobs in it.
+    class Worker
+      def initialize(runner, index)
+        @runner = runner
+        @index = index
+        @dir = File.join(runner.root, 'tmp', 'mutation', "sandbox-#{index}")
+        @database = "spot2fish_mutation_#{index}"
+      end
+
+      def start
+        copy
+        rails('db:drop', 'db:create', 'db:schema:load')
+        files = @runner.subject_files
+        @cold = Child.new(env, @dir, 'cold', files)
+        @warm = Child.new(env, @dir, 'warm', files)
+        @preloaded = @warm.ready.fetch('loaded')
+        @cold.ready
+      end
+
+      # A file the warm process already loaded can only be mutated in the cold
+      # one, where the fork boots the app itself.
+      def run(job)
+        (@preloaded.include?(job.fetch(:file)) ? @cold : @warm).run(job)
+      end
+
+      def stop
+        [@cold, @warm].compact.each(&:stop)
+        rails('db:drop') if File.directory?(@dir)
+        FileUtils.rm_rf(@dir)
+      rescue StandardError => e
+        @runner.say("worker #{@index}: cleanup failed: #{e.message}")
+      end
+
+      # One mutation_worker.rb process and its pipes.
+      class Child
+        def initialize(env, dir, mode, files)
+          @mode = mode
+          @stdin, @stdout, @wait = Open3.popen2(env, 'ruby', Runner::WORKER, mode, *files, chdir: dir)
+        end
+
+        def ready = read
+
+        def run(job)
+          @stdin.puts(JSON.generate(job))
+          @stdin.flush
+          read
+        end
+
+        def stop
+          @stdin.close
+          @wait.value
+        end
+
+        private
+
+        def read
+          line = @stdout.gets or raise "the #{@mode} mutation worker died; see the output above"
+          JSON.parse(line)
+        end
+      end
+
+      private
+
+      def copy
+        FileUtils.rm_rf(@dir)
+        files, status = Open3.capture2('git', '-C', @runner.root, 'ls-files', '-co', '--exclude-standard', '-z')
+        raise 'git ls-files failed' unless status.success?
+
+        files.split("\0").each do |path|
+          source = File.join(@runner.root, path)
+          next if Runner::SKIPPED.match?(path) || !File.file?(source)
+
+          FileUtils.mkdir_p(File.dirname(File.join(@dir, path)))
+          FileUtils.cp(source, File.join(@dir, path), preserve: true)
+        end
+        link
+      end
+
+      def link
+        %w[tmp log].each { |dir| FileUtils.mkdir_p(File.join(@dir, dir)) }
+        Runner::LINKED.each { |path| symlink(path) }
+        Runner::LINKED_CONTENTS.each do |dir|
+          Dir.children(File.join(@runner.root, dir)).each { |name| symlink(File.join(dir, name)) }
+        end
+      end
+
+      def symlink(path)
+        source = File.join(@runner.root, path)
+        target = File.join(@dir, path)
+        return if !File.exist?(source) || File.exist?(target)
+
+        FileUtils.mkdir_p(File.dirname(target))
+        File.symlink(source, target)
+      end
+
+      # Gems resolve through the real checkout's Gemfile (and its bundler
+      # settings); everything else, the database included, is this worker's own.
+      def env
+        base = { 'RAILS_ENV' => 'test', 'BUNDLE_GEMFILE' => File.join(@runner.root, 'Gemfile'),
+                 'TEST_DATABASE_NAME' => @database, 'COVERAGE_COMMAND_NAME' => "mutation #{@index}" }
+        url = ENV.fetch('DATABASE_URL', nil)
+        url ? base.merge('DATABASE_URL' => URI(url).tap { |uri| uri.path = "/#{@database}" }.to_s) : base
+      end
+
+      def rails(*tasks)
+        out, status = Open3.capture2e(env, 'bin/rails', *tasks, chdir: @dir)
+        raise "worker #{@index}: rails #{tasks.join(' ')} failed:\n#{out}" unless status.success?
+      end
+    end
+
+    module_function
+
+    def cli(argv, out: $stdout, err: $stderr)
+      options = { config: 'config/mutation.yml', jobs: 4, budget: 780, subjects: [], mutant: nil, json: nil, list: false }
+      parser(options).parse!(argv)
+      subjects = Config.load(options[:config])
+      subjects = subjects.select { |subject| options[:subjects].include?(subject.file) } if options[:subjects].any?
+      raise ArgumentError, 'no such subject in the config' if subjects.empty?
+      return list(subjects, out) if options[:list]
+
+      report = Runner.new(subjects:, jobs: options[:jobs], budget: options[:budget], mutant: options[:mutant], log: err).call
+      out.puts report.to_markdown
+      report.failed? ? 1 : 0
+    rescue OptionParser::ParseError, ArgumentError, Errno::ENOENT, RuntimeError => e
+      err.puts "mutation-test: #{e.message}"
+      2
+    end
+
+    def list(subjects, out)
+      subjects.each do |subject|
+        subject.mutants(File.read(subject.file)).each { |mutant| out.puts "#{subject.file}:#{mutant.line} #{mutant.id}" }
+      end
+      0
+    end
+
+    def parser(options)
+      OptionParser.new do |opts|
+        opts.banner = 'usage: bin/mutation-test [--subject FILE ...] [--mutant ID] [--jobs N] [--budget SECONDS] [--list]'
+        opts.on('--subject FILE', 'only this file from config/mutation.yml (repeatable)') { |v| options[:subjects] << v }
+        opts.on('--mutant ID', 'only the mutant with this id') { |v| options[:mutant] = v }
+        opts.on('--jobs N', Integer, 'parallel workers (default 4)') { |v| options[:jobs] = v }
+        opts.on('--budget SECONDS', Integer, 'stop starting mutants after this long (default 780)') { |v| options[:budget] = v }
+        opts.on('--config FILE', 'default config/mutation.yml') { |v| options[:config] = v }
+        opts.on('--list', 'print the mutants and exit') { options[:list] = true }
+      end
+    end
+  end
+end
