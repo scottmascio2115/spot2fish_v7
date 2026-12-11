@@ -80,7 +80,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint the gate script
-        run: shellcheck bin/post-deploy-check
+        # Warnings and errors fail; style notes differ between shellcheck versions.
+        run: shellcheck --severity=warning bin/post-deploy-check
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
