@@ -12,7 +12,7 @@ ideas (scott | brainstormer | maintainer | triager | feedback-analyst)
   -> [GATE 2: pre-merge checks]
        risk-scorer  --more_tests-->  test-author  --> risk-scorer (until auto_merge)
        migration-guard (schema cards) · visual-reviewer (UI cards) · privacy-auditor (spot/public cards)
-  -> releaser merges ONE card -> release-watcher: deploy dark, flag on, watch, roll back if bad
+  -> releaser merges ONE card -> deploy (per Settings) -> smoke test
   -> loop
 merge-conflict-resolver runs whenever a card's PR stops being mergeable.
 Review/QA/check failures go BACK to a fresh developer, never forward.
@@ -58,10 +58,9 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Max cards per batch | 5 |
 | Judge minimum score to pick an idea | 3.5 of 5 |
 | Max releases per day | 3 |
-| Release watch | 10 min dark, then 30 min with the flag on (60 for high risk) |
-| Deploy method | `bin/release-watch deploy <sha>` (Heroku build from the GitHub tarball). Heroku GitHub auto-deploy of `main`: unconfirmed. If it is on, every merge deploys straight away: say so here and the watcher waits for that release instead of deploying |
+| Deploy method | TBD. Heroku GitHub auto-deploy of `main` is unconfirmed: if it is on, every merge deploys and the releaser runs the smoke workflow after it; if it is off, the releaser merges and Scott deploys |
 | Production app | integration-spot2fish |
-| Credentials for autonomous release | `HEROKU_API_KEY`, `SENTRY_AUTH_TOKEN` + `SENTRY_ORG` + `SENTRY_PROJECT` (read-only), `SMOKE_BASE_URL`. Set them as environment secrets of the session that runs the loop, never in a file or chat. Missing any: the watcher is "blind", nothing auto-merges, and the releaser stops after checks and asks Scott |
+| Kill switch for a shipped feature | `heroku config:set FEATURE_<NAME>=off -a integration-spot2fish` (every user-visible card ships behind `FeatureFlag`) |
 
 ## Hard stops (always Scott, whatever the Autonomy setting)
 
@@ -94,13 +93,14 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
    was not updated, the step did not happen: re-run it once, then mark `blocked`.
 5. **Merge only through the releaser**, and only when every pre-merge check
    passed for the current head sha (full) or Scott said yes (supervised).
-   Deploy only through the release-watcher.
+   Never deploy, change Heroku config or roll back yourself.
 6. **Never** force-push, rewrite `main`, skip/delete tests to get green, touch
    production data, or change a hard-stop file to unblock a card.
 7. Subagents cannot spawn subagents. Every agent is spawned by you, the
    orchestrator, with the Agent tool and the `subagent_type` named below.
-8. One release in production at a time: the next card merges only after the
-   watcher reports `released` or `rolled_back` for the previous one.
+8. One release at a time: the next card merges only after the previous one's
+   smoke run passed (or, with no auto-deploy, after the releaser reported it
+   merged).
 9. Parallel agents each use their own test database
    (`TEST_DATABASE_NAME=spot2fish_test_<card-id>`) and their own port (`PORT=30<nn>`).
 
@@ -115,11 +115,9 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 | `in_qa` | Review approved | `qa` |
 | `in_checks` | QA passed | pre-merge checks (step 6) |
 | `ready_to_release` | Every check passed | `releaser` (supervised: gate 2, ask Scott) |
-| `releasing` | Merged; watcher deploying and watching | `release-watcher` |
-| `released` | Healthy in production with its flag on | none |
-| `rolled_back` | Watcher turned it off or rolled back | bug idea in `work/ideas.md`; card stays for the record |
+| `released` | Merged (and, with auto-deploy, smoke passed) | none |
 | `blocked` | Retry cap hit or agent stuck | `product-judge` mode blocked |
-| `needs_scott` | Hard stop, or the judge/watcher needs a human | tell Scott once; keep other cards moving |
+| `needs_scott` | Hard stop, failed smoke after release, or the judge needs a human | tell Scott once; keep other cards moving |
 | `rejected` | Judge or Scott said no | none |
 
 ## The loop, step by step
@@ -247,22 +245,17 @@ branch is behind `main`, spawn the resolver: "Bring card `<path>`, branch
 - `needs-decision` -> `blocked` (the judge decides).
 At the cap -> `blocked`.
 
-### 8. Release (agents: `releaser`, then `release-watcher`)
+### 8. Release (agent: `releaser`)
 Full autonomy: any `ready_to_release` card, oldest first, one at a time, at
 most `Max releases per day`. Supervised: only cards Scott named at gate 2.
-1. `releaser`: "Release card `<path>`." It re-verifies every check for the head
-   sha, confirms the watcher can see production, squash-merges with the sha
-   pinned, and writes `work/releases/<date>.md`. Set `status: releasing`.
-   If it reports `blind`, set `ready_to_release` back, tell Scott which
-   credentials are missing, and stop releasing (keep developing).
-2. `release-watcher`: "Ship card `<path>`, merge sha `<sha>`." It deploys dark,
-   watches, turns the flag on, watches again, and rolls back by flag or by
-   Heroku release if anything regresses.
-   - `released` -> `released`.
-   - `rolled_back` -> `rolled_back`; add a `Kind: health` bug idea to
-     `work/ideas.md` with the watcher's reasons as Evidence. It will come back
-     through the judge like any other idea.
-   - `blind` or `needs_scott` -> `needs_scott`; tell Scott immediately.
+Prompt: "Release card `<path>`." It re-verifies every check for the head sha,
+squash-merges with the sha pinned, writes `work/releases/<date>.md`, and, if
+`main` auto-deploys, waits for the deploy and runs the smoke workflow.
+- merged and smoke passed (or no auto-deploy) -> `released`.
+- smoke failed -> `needs_scott`; tell Scott immediately with the run link and
+  the card's flag (he can switch it off with the kill switch in Settings), and
+  add a `Kind: health` bug idea to `work/ideas.md`. Stop releasing until he
+  answers; keep developing.
 
 ### Blocked cards (agent: `product-judge`, mode `blocked`)
 Prompt: "Mode blocked: `<path>`." `re-refine` -> refiner, then gate 1;
@@ -293,7 +286,6 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | Privacy auditor | `privacy-auditor` | no | branch |
 | Merge-conflict resolver | `merge-conflict-resolver` | yes | card path, branch |
 | Releaser | `releaser` | no | card path |
-| Release watcher | `release-watcher` | no | card path, merge sha |
 
 ## Gate scripts
 
@@ -301,16 +293,15 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | --- | --- | --- |
 | `bin/risk-score [--base origin/main] [--json]` | structural tier from size and sensitive areas; changed-line coverage from `coverage/.resultset.json`; required tests per tier; hard stops | 0 auto_merge, 1 more_tests, 2 hard_stop, 3 unknown |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
-| `bin/release-watch check \| deploy \| flag \| watch \| rollback` | Heroku deploy, `FEATURE_*` flags, health + Sentry watch, rollback | `check`/`watch`: 0 ok, 1 regressed, 3 blind |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |
 
 Tiers in `bin/risk-score` (tests can't change the tier, only close the gaps):
 
-| Tier | Structural points | Changed-line coverage | Also required | Watch |
-| --- | --- | --- | --- | --- |
-| low | 0 to 15 | 80% | a spec for every new Ruby file | 30 min |
-| medium | 16 to 40 | 90% | + a request spec for every changed controller, a UI test for UI changes | 30 min |
-| high | over 40 | 95% | + request specs updated in this PR | 60 min |
+| Tier | Structural points | Changed-line coverage | Also required |
+| --- | --- | --- | --- |
+| low | 0 to 15 | 80% | a spec for every new Ruby file |
+| medium | 16 to 40 | 90% | + a request spec for every changed controller, a UI test for UI changes |
+| high | over 40 | 95% | + request specs updated in this PR |
 
 Points: auth 20, spot privacy 20, raw coordinates outside `Spot` 15, Skipper 15,
 schema 15, config 15, feed 10, moderation/blocks 10, iOS contract 10,
@@ -321,4 +312,4 @@ more than 120/300/600 lines changed, 5 for more than 20 files).
 
 Full autonomy: one message when a card hits `needs_scott` (what and why, in
 one line), and a short table at the end of each session: id, title, status,
-PR link, and anything rolled back. Supervised: at each gate as well.
+PR link, and any failed smoke run. Supervised: at each gate as well.

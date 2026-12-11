@@ -103,7 +103,6 @@ RSpec.describe AgentLoop::RiskScore do
       cov = resultset(ctrl => [1], 'app/models/user.rb' => [1])
       r = score(files, coverage: cov, repo_files: ['spec/requests/spots_spec.rb'])
       expect(r[:tier]).to eq(:high)
-      expect(r[:watch_minutes]).to eq(60)
       expect(r[:gaps].map { |g| g[:kind] }).to include(:request_spec_not_updated)
 
       specs = ['spec/requests/spots_spec.rb', 'spec/models/user_spec.rb']

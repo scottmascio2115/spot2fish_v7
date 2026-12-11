@@ -17,7 +17,7 @@ Read `CLAUDE.md`, the card, and `docs/agent_workflow.md` (section "Pre-merge che
 
 Write a `## Risk` section in the card (replace the previous one, keep a one-line history of earlier rounds):
 - `Verdict: auto_merge | more_tests | hard_stop | red`
-- tier, structural points and factors, changed-line coverage vs what the tier needs, watch minutes
+- tier, structural points and factors, changed-line coverage vs what the tier needs
 - numbered gaps exactly as the test-author should close them (file, uncovered lines, what kind of test)
 - hard stops with category and file
 Set the card's front matter `risk:` to `<verdict>/<tier>`.

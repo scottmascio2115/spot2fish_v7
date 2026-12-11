@@ -42,7 +42,7 @@ module AgentLoop
       },
       gate_integrity: {
         why: "changes the loop's own gates, CI, lint or security config",
-        paths: [%r{\A\.github/}, %r{\Abin/(verify|risk-score|migration-guard|release-watch|secret-scan)\z},
+        paths: [%r{\A\.github/}, %r{\Abin/(verify|risk-score|migration-guard|secret-scan)\z},
                 %r{\Ascript/agent_loop/}, %r{\A\.claude/}, %r{\Adocs/agent_workflow\.md\z}, /\A\.rubocop/,
                 %r{\Aspec/support/prosopite\.rb\z}, %r{\Aspec/(spec|rails)_helper\.rb\z}, /\A\.gitleaks\.toml\z/,
                 %r{\A\.githooks/}, %r{\Aconfig/brakeman\.ignore\z}, /\Aplaywright(\.visual)?\.config\.ts\z/,
@@ -85,9 +85,9 @@ module AgentLoop
     COORDINATE_TEXT = /\b(lat|long|latitude|longitude|lng)\b/
 
     TIERS = {
-      low: { max_points: 15, coverage: 0.80, watch_minutes: 30 },
-      medium: { max_points: 40, coverage: 0.90, watch_minutes: 30 },
-      high: { max_points: Float::INFINITY, coverage: 0.95, watch_minutes: 60 }
+      low: { max_points: 15, coverage: 0.80 },
+      medium: { max_points: 40, coverage: 0.90 },
+      high: { max_points: Float::INFINITY, coverage: 0.95 }
     }.freeze
 
     EXIT_CODES = { auto_merge: 0, more_tests: 1, hard_stop: 2, unknown: 3 }.freeze
@@ -115,7 +115,6 @@ module AgentLoop
           coverage: coverage_summary,
           required: TIERS[tier].slice(:coverage).merge(requirements),
           gaps: gaps,
-          watch_minutes: TIERS[tier][:watch_minutes],
           lines_changed: diff.lines_changed,
           files_changed: diff.files.size
         }
@@ -168,7 +167,6 @@ module AgentLoop
       r[:gaps].each do |g|
         lines << "  GAP #{g[:kind]}: #{g[:file] || g[:files]&.join(', ')} #{g[:lines]&.inspect} -> #{g[:need]}"
       end
-      lines << "  release watch: #{r[:watch_minutes]} min"
       lines.join("\n")
     end
 

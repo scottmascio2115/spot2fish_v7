@@ -1,7 +1,7 @@
 ---
 id: S2F-000
 title: One-line outcome a user would notice
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | releasing | released | rolled_back | blocked | needs_scott | rejected
+status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
 idea: I-000             # the work/ideas.md entry this came from
 branch: card/S2F-000-short-slug
 depends_on: []          # card ids that must be merged first

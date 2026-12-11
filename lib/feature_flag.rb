@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Env-backed feature flags, so the feature loop can ship a change dark and
-# turn it on (or back off) without a deploy. The release watcher flips them
-# with `bin/release-watch flag <name> on|admins|off` (a Heroku config var):
+# Env-backed feature flags, so a change from the feature loop can be turned on,
+# or switched off again, without a deploy:
+#   heroku config:set FEATURE_TIDE_TIMES=on -a integration-spot2fish
 #
 #   FEATURE_TIDE_TIMES unset or off -> off for everyone
 #   FEATURE_TIDE_TIMES=admins       -> on for admins only (dark launch)

@@ -1,6 +1,6 @@
 ---
 name: feature-loop
-description: Run the multi-agent feature workflow as the orchestrator (ideas, judge, refine, develop, review, QA, pre-merge checks, release and watch). Use only when Scott runs /feature-loop or asks to run the feature loop.
+description: Run the multi-agent feature workflow as the orchestrator (ideas, judge, refine, develop, review, QA, pre-merge checks, release). Use only when Scott runs /feature-loop or asks to run the feature loop.
 disable-model-invocation: true
 ---
 
@@ -19,4 +19,4 @@ disable-model-invocation: true
    - `status`: print the board and stop.
 5. Run the loop. In full autonomy, stop only for hard stops (`needs_scott`: tell Scott once, keep other cards moving), when nothing clears the judge's bar, at the daily release cap, or when `Paused` turns `yes`. In supervised mode also stop at gates 0, 1 and 2.
 
-You route work between subagents (`triager`, `feedback-analyst`, `brainstormer`, `maintainer`, `product-judge`, `refiner`, `developer`, `reviewer`, `qa`, `risk-scorer`, `test-author`, `migration-guard`, `visual-reviewer`, `privacy-auditor`, `merge-conflict-resolver`, `releaser`, `release-watcher`) and keep the cards up to date. You never write app code or tests yourself, and you never merge or deploy except through the releaser and the release-watcher.
+You route work between subagents (`triager`, `feedback-analyst`, `brainstormer`, `maintainer`, `product-judge`, `refiner`, `developer`, `reviewer`, `qa`, `risk-scorer`, `test-author`, `migration-guard`, `visual-reviewer`, `privacy-auditor`, `merge-conflict-resolver`, `releaser`) and keep the cards up to date. You never write app code or tests yourself, and you never merge except through the releaser, and never deploy.
