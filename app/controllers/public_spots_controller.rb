@@ -35,7 +35,7 @@ class PublicSpotsController < BasePublicController
     @state = matching_state(params[:state])
     raise ActiveRecord::RecordNotFound unless @state
 
-    @spots = Spot.publicly_listed.where(state: @state).order(:name).load
+    @spots = Spot.publicly_listed.where(state: @state).order(:name, :id).load
     cache_listing(@state, listed_rows_digest(@spots))
   end
 
@@ -44,7 +44,7 @@ class PublicSpotsController < BasePublicController
     @city = matching_city(@state, params[:city]) if @state
     raise ActiveRecord::RecordNotFound unless @city
 
-    @spots = Spot.publicly_listed.where(state: @state, city: @city).order(:name).load
+    @spots = Spot.publicly_listed.where(state: @state, city: @city).order(:name, :id).load
     cache_listing(@state, @city, listed_rows_digest(@spots))
   end
 
@@ -55,9 +55,12 @@ class PublicSpotsController < BasePublicController
   # Marker payload for the map. Coordinates use a nil viewer — exact for
   # verified house spots, fuzzed for user public spots, never owner-exact —
   # which keeps the JSON viewer-independent and safe to cache publicly. The
-  # ETag is a digest of the payload itself (display coordinates only).
+  # ETag is a digest of the payload itself (display coordinates only); the
+  # explicit order keeps it stable, since without one Postgres returns rows in
+  # heap order, which shifts whenever any listed row is rewritten.
   def map_data
-    spots = Spot.publicly_listed.select(:id, :name, :slug, :lat, :long, :city, :state, :visibility, :verified)
+    spots = Spot.publicly_listed.order(:id)
+                .select(:id, :name, :slug, :lat, :long, :city, :state, :visibility, :verified)
     markers = spots.map { |spot| map_marker(spot) }
     cache_listing(markers, template: false)
     render json: markers unless performed?

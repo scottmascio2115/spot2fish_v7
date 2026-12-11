@@ -26,6 +26,6 @@ class FishController < BasePublicController
         .joins(:catches)
         .merge(Catch.shared_publicly.not_under_review)
         .where(catches: { fish_id: fish.id })
-        .distinct.order(:name).limit(SPOTS_LIMIT)
+        .distinct.order(:name, :id).limit(SPOTS_LIMIT)
   end
 end
