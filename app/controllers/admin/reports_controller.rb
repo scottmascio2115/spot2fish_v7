@@ -22,7 +22,9 @@ module Admin
 
     # "Delete" — remove the content (cascades its reports, likes, comments).
     def remove
-      reportable.destroy
+      record = reportable
+      # A trophy is derived from its catch; plain destroy would be re-awarded.
+      record.is_a?(Trophy) ? record.revoke! : record.destroy
       redirect_to admin_reports_path, notice: 'Content deleted.'
     end
 

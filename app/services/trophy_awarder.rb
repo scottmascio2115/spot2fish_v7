@@ -10,6 +10,9 @@
 # it has BOTH a photo AND a non-null length; for WEIGHT, a photo AND a non-null
 # weight. No photo => no trophy.
 #
+# A catch whose trophy an admin removed (`trophy_revoked_at`, see
+# Trophy#revoke!) never competes again, so a moderation removal sticks.
+#
 # Tiebreak (DESIGN DECISION 4): greatest value wins; ties go to the earliest
 # created_at (then lowest id) so the holder is fully deterministic.
 class TrophyAwarder
@@ -51,6 +54,7 @@ class TrophyAwarder
   def winning_catch(category)
     measure = category.to_sym # :length or :weight
     Catch.where(fish_id: @fish_id)
+         .trophy_eligible
          .where.not(measure => nil)
          .joins(:photo_attachment)
          .order(measure => :desc, created_at: :asc, id: :asc)

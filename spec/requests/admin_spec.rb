@@ -180,6 +180,51 @@ RSpec.describe 'Admin', type: :request do
         end.to change(Comment, :count).by(-1)
       end
 
+      context 'when removing a reported trophy' do
+        let(:fish) { create(:fish) }
+        let(:angler) { create(:user) }
+        let!(:winner) { create(:catch, :with_photo, user: angler, fish: fish, length: 40.0, weight: nil) }
+        let(:trophy) { Trophy.find_by!(fish: fish, category: :length) }
+
+        def remove_trophy
+          create(:report, reportable: trophy)
+          post remove_admin_reports_path, params: { reportable_type: 'Trophy', reportable_id: trophy.id }
+        end
+
+        it 'does not come back when another catch of that species is saved' do
+          remove_trophy
+          create(:catch, fish: fish, length: nil, weight: nil) # any save re-runs the awarder
+
+          expect(Trophy.where(fish: fish, category: :length)).to be_empty
+        end
+
+        it 'does not come back when the angler edits the removed catch' do
+          remove_trophy
+          winner.reload.update!(notes: 'edited after removal')
+
+          expect(Trophy.where(catch_id: winner.id)).to be_empty
+        end
+
+        it 'keeps the catch in the angler logbook and clears the pending report' do
+          remove_trophy
+
+          expect(Catch.exists?(winner.id)).to be(true)
+          expect(winner.reload.trophy_revoked_at).to be_present
+          expect(Report.pending.where(reportable_type: 'Trophy')).to be_empty
+        end
+
+        it 'passes the record to the next eligible catch as a fresh trophy' do
+          runner_up = create(:catch, :with_photo, fish: fish, length: 30.0, weight: nil)
+          removed_id = trophy.id
+          remove_trophy
+
+          successor = Trophy.find_by!(fish: fish, category: :length)
+          expect(successor.catch).to eq(runner_up)
+          expect(successor.id).not_to eq(removed_id)
+          expect(successor).not_to be_under_review
+        end
+      end
+
       it 'rejects an unknown reportable type' do
         post allow_admin_reports_path,
              params: { reportable_type: 'User', reportable_id: create(:user).id }
