@@ -30,7 +30,12 @@ namespace :smoke_test do
     end
     user.password = password
     user.password_confirmation = password
-    user.update!(smoke_test: true, official: false, admin: false,
+    # Re-hashing the same secret still changes the stored digest; this is a
+    # house-managed account, so don't mail it a "password changed" notice on
+    # every run.
+    user.skip_password_change_notification!
+    # A fresh setup also clears any sign-in lock left by failed attempts.
+    user.update!(smoke_test: true, official: false, admin: false, failed_attempts: 0, locked_at: nil,
                  display_name: user.display_name.presence || 'Smoke Test')
 
     puts "Smoke account ready: #{user.email} (smoke_test=#{user.smoke_test?})."

@@ -6,15 +6,15 @@ require 'rails_helper'
 # before Active Storage has written the file to the storage service. Both run
 # around the commit of the same save: Active Storage uploads from an
 # `after_commit` that `has_one_attached` registers, and PhotoModeratable enqueues
-# the job. If the job is enqueued first, an in-process worker thread can reach
+# the job. If the job is enqueued first, a worker can reach
 # `attachment.download` before the file exists and the photo is never screened.
 RSpec.describe PhotoModeratable, :photo_moderation do
-  # One entry per `perform_async` call: the job arguments, and whether the blob's
+  # One entry per `perform_later` call: the job arguments, and whether the blob's
   # file was already in the storage service at that moment.
   let(:enqueued) { [] }
 
   before do
-    allow(ModeratePhotoJob).to receive(:perform_async) do |type, id, name|
+    allow(ModeratePhotoJob).to receive(:perform_later) do |type, id, name|
       blob = ActiveStorage::Attachment.find_by(record_type: type, record_id: id, name: name)&.blob
       enqueued << { args: [type, id, name], stored: blob.present? && blob.service.exist?(blob.key) }
     end

@@ -68,7 +68,7 @@ see how the app is built; it is not set up as a self-hosted project.
 | Maps | Leaflet with OpenStreetMap tiles; reverse geocoding for spot locations |
 | AI | Azure OpenAI (Skipper); Azure AI Content Safety (photo moderation) |
 | Accounts | Devise |
-| Background work | SuckerPunch jobs; Redis for caching and Action Cable |
+| Background work | Active Job on Solid Queue (Postgres-backed, run inside Puma); Redis for caching and Action Cable |
 | iOS | Swift, Hotwire Native, MapKit, APNs push |
 | Admin charts | Chartkick with Chart.js |
 | Quality | RSpec, FactoryBot, Vitest, Playwright, RuboCop, Brakeman, Prosopite (N+1 checks) |

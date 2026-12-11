@@ -48,7 +48,6 @@ RSpec.describe 'Feed', type: :system, js: true do
       end
 
       it 'shares a web link as a loading card that subscribes for the async unfurl' do
-        allow(UnfurlLinkJob).to receive(:perform_async)
         visit feed_path
 
         open_composer
@@ -62,7 +61,7 @@ RSpec.describe 'Feed', type: :system, js: true do
 
         post = me.posts.reload.last
         expect(page).to have_css("#link_post_#{post.id}")
-        expect(UnfurlLinkJob).to have_received(:perform_async).with(post.id)
+        expect(UnfurlLinkJob).to have_been_enqueued.with(post.id)
       end
 
       it 'embeds a YouTube link as a video player instead of a link card' do

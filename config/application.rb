@@ -21,6 +21,15 @@ module Spot2fishClone
     # canonical site, which is what those links have always pointed at.
     config.x.mailer_site_url = "https://#{ENV.fetch('APP_HOST', 'www.spot2fish.com')}"
 
+    # Solid Queue (production Active Job backend): on SIGTERM give in-flight jobs
+    # 15s to finish before they are handed back to the queue. The default 5s
+    # would interrupt (and so re-run) a job that is mid-way through an SMTP
+    # conversation; the platform sends SIGKILL 30s after SIGTERM, and Puma needs
+    # part of that to finish its in-flight requests first.
+    # SOLID_QUEUE_SHUTDOWN_TIMEOUT (seconds) overrides it; CI uses that to keep
+    # its shutdown check short.
+    config.solid_queue.shutdown_timeout = ENV.fetch('SOLID_QUEUE_SHUTDOWN_TIMEOUT', 15).to_i.seconds
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files
