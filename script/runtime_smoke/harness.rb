@@ -7,6 +7,7 @@
 # child process with the exact command the Procfile uses.
 
 require 'fileutils'
+require 'io/wait'
 require 'net/http'
 require 'securerandom'
 require 'socket'

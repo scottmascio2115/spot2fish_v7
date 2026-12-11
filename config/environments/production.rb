@@ -1,5 +1,6 @@
 require "active_support/core_ext/integer/time"
 require_relative "../../lib/allowed_hosts"
+require_relative "../../lib/redis_config"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -56,20 +57,9 @@ Rails.application.configure do
   # Use Redis so the cache (and Rack::Attack's throttle counters that ride on it)
   # is shared across dynos/processes — an in-process store would let each dyno
   # keep its own counts, defeating the global AI rate limit.
-  redis_url = ENV.fetch('REDIS_URL', 'redis://localhost:6379/1')
-  cache_options = { url: redis_url }
-  # Heroku Redis serves TLS (rediss://) with a self-signed cert chain, so skip
-  # peer verification or the cache (and the Rack::Attack counters riding on it)
-  # silently fail to connect.
-  cache_options[:ssl_params] = { verify_mode: OpenSSL::SSL::VERIFY_NONE } if redis_url.start_with?('rediss://')
-  # The store swallows Redis errors and behaves like an empty cache, which also
-  # switches the Rack::Attack throttles off. Report that to Sentry (rate-limited)
-  # instead of only logging it. See lib/cache_error_reporter.rb. The constant is
-  # resolved when an error happens, long after boot.
-  cache_options[:error_handler] = lambda do |method:, returning:, exception:|
-    CacheErrorReporter.call(method: method, returning: returning, exception: exception)
-  end
-  config.cache_store = :redis_cache_store, cache_options
+  # Options (URL from REDIS_URL, TLS handling, error reporting) are built in
+  # lib/redis_config.rb.
+  config.cache_store = :redis_cache_store, RedisConfig.cache_options
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
   # config.active_job.queue_adapter = :resque
