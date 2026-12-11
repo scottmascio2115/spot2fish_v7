@@ -8,6 +8,7 @@ class ApplicationController < ActionController::Base
   before_action :ensure_eula!
   before_action :configure_permitted_parameters, if: :devise_controller?
   rescue_from ActiveRecord::RecordNotFound, with: :record_not_found
+  rescue_from ActionController::InvalidAuthenticityToken, with: :session_expired
 
   # N+1 query detection, scanned per controller action so test setup (factories,
   # model callbacks) stays out of scope. Development logs to log/prosopite.log
@@ -79,6 +80,17 @@ class ApplicationController < ActionController::Base
     store[:first_create] = kind.to_s
   end
 
+  # For index actions that also have an infinite-scroll `index.turbo_stream.erb`.
+  # Turbo sends "Accept: text/vnd.turbo-stream.html, text/html" with every form
+  # submission and keeps it when it follows the redirect, so a form that
+  # redirects here (a completed password reset lands on the feed) would be
+  # answered with the append-a-page stream: nothing on the screen changes and
+  # the angler is left looking at the form they just sent. Only the sentinel's
+  # paged request is a stream request; anything else gets the page.
+  def page_unless_paging
+    request.format = :html if request.format.turbo_stream? && params[:page].blank?
+  end
+
   def ensure_eula!
     return true unless current_user.present?
     return true if current_user.agreed_to_terms?
@@ -88,6 +100,20 @@ class ApplicationController < ActionController::Base
     # after_sign_out_path_for); web keeps the marketing root.
     redirect_to turbo_native_app? ? new_user_session_path : '/',
                 alert: 'Please agree to terms and conditions.'
+  end
+
+  # A form arrived with a CSRF token its session does not vouch for. For a real
+  # visitor that means the session behind the page is gone: the cookie expired
+  # or was cleared, or they signed out in another tab and then clicked Like,
+  # Comment or Save on a page that was still open. Rails' default answer is the
+  # static 422 page, a dead end. Nothing is done with the request either way
+  # (Devise has already dropped the session for it); send them to sign in.
+  # A redirect is safe inside a turbo-frame: app/javascript/frame_missing.js
+  # promotes it to a full-page visit.
+  def session_expired
+    return head(:unprocessable_content) unless request.format.html? || request.format.turbo_stream?
+
+    redirect_to new_user_session_path, alert: I18n.t('devise.failure.timeout'), status: :see_other
   end
 
   # For turbo_stream requests a redirect would be followed inside whatever

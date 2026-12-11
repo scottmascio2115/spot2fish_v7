@@ -38,6 +38,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             self?.authStateChanged()
         }
 
+        #if DEBUG
+        if UITestNetworkIsolation.isEnabled {
+            UITestNetworkIsolation.prepare(allowing: AppConfig.baseURL) { [weak self] in
+                guard let self else { return }
+                self.tabBarController.load(self.tabs)
+            }
+            return
+        }
+        #endif
+
         tabBarController.load(tabs)
     }
 

@@ -79,6 +79,7 @@ Setup:
   counting until it is back (`CacheErrorReporter` sends that to Sentry, at most
   once a minute per process). The daily caps above are counted in Postgres
   (`ThrottleLog`) and keep working.
-- `rake throttle_logs:prune` runs daily so the
+- `ThrottleLog.prune!` runs daily from `config/recurring.yml` (Solid Queue's
+  scheduler; `rake throttle_logs:prune` is the same thing by hand) so the
   throttle table stays bounded. It keeps `ThrottleLog::RETENTION` (31 days):
   the caps only need 24h, but the admin AI-usage charts read 30 days.

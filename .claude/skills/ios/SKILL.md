@@ -20,7 +20,8 @@ bin/ios-test          # full XCUITest suite against a live dev server
 - The full suite requires a **development**-mode server (it uses the dev quick-login buttons) and always rebuilds JS/CSS first — bridge controllers live in the bundle the webview loads.
 - CI runs the full suite too (`.github/workflows/ios-ui.yml`) when `ios/`, `app/javascript/`, the layouts or the JS/gem lockfiles change; `ios.yml` is the quick unit-only run behind the `ios` label.
 - UI tests write throwaway `uitestspot*` records to the dev DB; the harness sweeps them.
-- Override simulator with `DEVICE=…`, server with `SPOT2FISH_BASE_URL=…`.
+- Override simulator with `DEVICE=…`, server with `SPOT2FISH_BASE_URL=…`. The harness resolves the simulator to a UDID itself (creates it if missing); never pass xcodebuild a device name in CI.
+- Under `--uitest-reset` the app blocks every origin but the Rails server (`UITestNetworkIsolation`): no web fonts, no map tiles, no third-party scripts in UI tests. Do not assert on them; use the `coldLoad`/`warmLoad`/`nativeUI` bounds and `waitForNonExistence`, not ad-hoc short timeouts.
 
 ## How Rails detects the app
 
