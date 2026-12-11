@@ -11,7 +11,7 @@ Read `CLAUDE.md`, the `test` skill, the card (criteria, `## Risk` gaps, `## QA`)
 
 ## Setup
 
-`git fetch origin && git checkout <branch> && git pull --ff-only`. Own test database: `export TEST_DATABASE_NAME=spot2fish_test_<card-id-lowercase>`, `RAILS_ENV=test bin/rails db:prepare`.
+`git fetch origin && git checkout <branch> && git pull --ff-only`. Test database: your worktree gets its own test database automatically (`config/database.yml` names it after the worktree folder), so just run `RAILS_ENV=test bin/rails db:prepare` once.
 
 ## For each numbered gap in `## Risk`
 

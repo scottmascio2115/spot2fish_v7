@@ -1,15 +1,49 @@
 #!/usr/bin/env bash
-# The single convergence signal for the Trophy Case loop (and any change after
-# it): runs the whole test/lint/security suite fail-fast and returns ONE exit
-# code. Green here == done.
+# The single convergence signal for any change: runs the whole
+# test/lint/security suite fail-fast and returns ONE exit code. Green here == done.
 #
+#   bin/app-map   every file belongs to a feature in docs/app_map.yml (<1s)
 #   bin/rspec     full Ruby test suite (models, requests, system, services)
 #   bin/rubocop   style/lint
 #   bin/brakeman  static security scan
 #   yarn test     JS (Vitest) unit suite
+#
+# bin/verify --fast is the inner loop, NOT the gate: app map check, rubocop on
+# changed Ruby files, and only the specs bin/spec-for maps to the change
+# (browser specs skipped). Run the full bin/verify once before hand-off.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+FAST=0
+[[ "${1:-}" == "--fast" ]] && FAST=1
+
+# In a linked git worktree config/database.yml picks a per-worktree test DB
+# (spot2fish_test_<folder>); make sure it exists and has the current schema.
+if [[ -f .git && -z "${DATABASE_URL:-}" ]]; then
+  echo "== test DB for this worktree =="
+  RAILS_ENV=test bin/rails db:prepare >/dev/null
+fi
+
+echo "== bin/app-map --check =="
+bin/app-map --check
+
+if [[ "$FAST" == 1 ]]; then
+  echo "== bin/rubocop (changed files) =="
+  mapfile -t CHANGED_RB < <(ruby -r ./script/agent_loop/spec_for -e \
+    'puts AgentLoop::SpecFor.changed_files.grep(/\.(rb|rake)\z|\A(bin\/|Gemfile)/)')
+  if [[ ${#CHANGED_RB[@]} -gt 0 ]]; then
+    bin/rubocop --force-exclusion "${CHANGED_RB[@]}"
+  else
+    echo "no Ruby changes"
+  fi
+
+  echo "== bin/spec-for --no-system =="
+  bin/spec-for --no-system
+
+  echo "✅ bin/verify --fast passed (inner loop only: run bin/verify before hand-off)"
+  exit 0
+fi
 
 echo "== bin/rspec =="
 bin/rspec
