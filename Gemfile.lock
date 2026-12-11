@@ -77,7 +77,7 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
-    addressable (2.9.0)
+    addressable (2.10.0)
       public_suffix (>= 2.0.2, < 8.0)
     apnotic (1.8.0)
       base64
@@ -181,12 +181,6 @@ GEM
     faraday-retry (1.0.4)
     faraday_middleware (1.2.1)
       faraday (~> 1.0)
-    ffi (1.17.4-aarch64-linux-gnu)
-    ffi (1.17.4-arm-linux-gnu)
-    ffi (1.17.4-arm64-darwin)
-    ffi (1.17.4-x86-linux-gnu)
-    ffi (1.17.4-x86_64-darwin)
-    ffi (1.17.4-x86_64-linux-gnu)
     geocoder (1.8.6)
       base64 (>= 0.1.0)
       csv (>= 3.0.0)
@@ -220,9 +214,7 @@ GEM
       multi_xml (>= 0.5.2)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (1.14.0)
-      mini_magick (>= 4.9.5, < 6)
-      ruby-vips (>= 2.0.17, < 3)
+    image_processing (2.3.1)
     invisible_captcha (2.3.0)
       rails (>= 5.2)
     io-console (0.8.2)
@@ -327,7 +319,7 @@ GEM
     pry-rails (0.3.11)
       pry (>= 0.13.0)
     public_suffix (7.0.5)
-    puma (7.2.1)
+    puma (7.2.4)
       nio4r (~> 2.0)
     racc (1.8.1)
     rack (3.2.9)
@@ -429,9 +421,6 @@ GEM
     rubocop-ast (1.36.2)
       parser (>= 3.3.1.0)
     ruby-progressbar (1.13.0)
-    ruby-vips (2.3.0)
-      ffi (~> 1.12)
-      logger
     ruby2_keywords (0.0.5)
     rubyzip (3.7.1)
     securerandom (0.4.1)
@@ -525,7 +514,7 @@ DEPENDENCIES
   geocoder
   groupdate
   httparty
-  image_processing (~> 1.2)
+  image_processing (~> 2.0, >= 2.0.3)
   invisible_captcha
   jbuilder
   jsbundling-rails

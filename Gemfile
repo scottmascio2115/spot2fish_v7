@@ -144,7 +144,7 @@ gem 'bootsnap', require: false
 # Needed to transcode iPhone HEIC/HEIF uploads to browser-displayable JPEG on
 # display. Uses mini_magick (ImageMagick, with libheif) since the Heroku stack
 # ships ImageMagick but not libvips — see config.active_storage.variant_processor.
-gem 'image_processing', '~> 1.2'
+gem 'image_processing', '~> 2.0', '>= 2.0.3'
 gem 'mini_magick', '~> 4.12'
 
 # Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
