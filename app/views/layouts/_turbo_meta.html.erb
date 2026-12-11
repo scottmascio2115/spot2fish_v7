@@ -1,0 +1,8 @@
+<%# Turbo 8 prefetches a link's page as soon as the pointer rests on it (and
+    WKWebView synthesizes that hover on every tap). That is switched off app-wide:
+    the feed re-composes on every GET, opening Skipper creates the chat row, the
+    public-spot location search is throttled per IP, and the admin pages run
+    heavy aggregations - none of which should fire for a link nobody clicked.
+    Rendered by every layout; spec/requests/turbo_prefetch_spec.rb and
+    spec/system/turbo_drive_spec.rb fail if a layout drops it. %>
+<meta name="turbo-prefetch" content="false">

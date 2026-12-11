@@ -20,7 +20,7 @@ gem 'puma', '~> 8.2'
 gem 'jsbundling-rails'
 
 # Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]
-gem 'turbo-rails', '~> 1.0'
+gem 'turbo-rails', '~> 2.0'
 
 gem 'kaminari'
 

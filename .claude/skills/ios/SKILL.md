@@ -18,6 +18,7 @@ bin/ios-test          # full XCUITest suite against a live dev server
 ```
 
 - The full suite requires a **development**-mode server (it uses the dev quick-login buttons) and always rebuilds JS/CSS first — bridge controllers live in the bundle the webview loads.
+- CI runs the full suite too (`.github/workflows/ios-ui.yml`) when `ios/`, `app/javascript/`, the layouts or the JS/gem lockfiles change; `ios.yml` is the quick unit-only run behind the `ios` label.
 - UI tests write throwaway `uitestspot*` records to the dev DB; the harness sweeps them.
 - Override simulator with `DEVICE=…`, server with `SPOT2FISH_BASE_URL=…`.
 
@@ -40,4 +41,4 @@ Prefer a plain web feature unless the capability genuinely needs native (CoreLoc
 
 ## RSpec coverage lives in
 
-`spec/requests/hotwire_native_spec.rb` (variant layout, config endpoint, menu, native login CSRF carve-out), `spec/requests/api/v1/device_tokens_spec.rb`, `spec/requests/well_known_spec.rb` (universal links / AASA), `spec/services/push_notifier_spec.rb`, `spec/jobs/send_push_notification_job_spec.rb`. Extend these when touching the corresponding surface.
+`spec/system/native_app_variant_spec.rb` (the `:app` variant driven in a browser with the shell's user agent), `spec/requests/hotwire_native_spec.rb` (variant layout, config endpoint, menu, native login CSRF carve-out), `spec/requests/api/v1/device_tokens_spec.rb`, `spec/requests/well_known_spec.rb` (universal links / AASA), `spec/services/push_notifier_spec.rb`, `spec/jobs/send_push_notification_job_spec.rb`. Extend these when touching the corresponding surface.

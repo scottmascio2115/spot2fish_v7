@@ -108,5 +108,29 @@ describe("abraham runtime", () => {
       expect(window.Abraham.tours).toEqual({})
       expect(window.Abraham.incompleteTours).toEqual([])
     })
+
+    it("removes the modal overlay and releases the active tour on turbo:before-cache", () => {
+      // Shepherd renders the click-blocking overlay as a sibling of the step.
+      document.body.innerHTML = `
+        <div class="shepherd-element">step</div>
+        <svg class="shepherd-modal-overlay-container shepherd-modal-is-visible"></svg>
+        <main id="feed">feed</main>`
+      const hide = vi.fn()
+      window.Shepherd.activeTour = { hide }
+
+      document.dispatchEvent(new Event("turbo:before-cache"))
+
+      expect(document.querySelector(".shepherd-modal-overlay-container")).toBeNull()
+      expect(document.getElementById("feed")).not.toBeNull()
+      expect(hide).toHaveBeenCalledOnce()
+      expect(window.Shepherd.activeTour).toBeNull()
+
+      // The restored page registers its tour again and may start it.
+      const checkAndStart = vi.fn()
+      window.Abraham.tours.first = { checkAndStart }
+      window.Abraham.incompleteTours = ["first"]
+      document.dispatchEvent(new Event("turbo:load"))
+      expect(checkAndStart).toHaveBeenCalledOnce()
+    })
   })
 })

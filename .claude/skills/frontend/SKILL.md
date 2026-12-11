@@ -16,6 +16,7 @@ description: Material 3 + Stimulus conventions for views, JS, and SCSS. Use when
 - Controllers in `app/javascript/controllers/`; after adding one, regenerate the manifest: `bin/rails stimulus:manifest:update` (`index.js` is auto-generated — don't hand-edit).
 - Every controller with real logic gets a Vitest unit test in `spec/javascript/controllers/` (`yarn test`), plus system-spec coverage where it matters.
 - Pages are Turbo-driven — no full-page-load assumptions; clean up in `disconnect()`.
+- Turbo 8, with hover prefetch switched off in `layouts/_turbo_meta` (a new layout must render it; `spec/requests/turbo_prefetch_spec.rb` enforces that). Morphing refreshes and view transitions are not enabled. Turbo-runtime behaviour the app leans on is pinned in `spec/javascript/turbo_runtime.test.js` and `spec/system/turbo_drive_spec.rb`.
 
 ## SCSS & bundling
 

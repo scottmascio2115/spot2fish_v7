@@ -39,9 +39,21 @@ const Abraham = {
 window.Abraham = Abraham;
 
 // Tear down any visible tour and reset registry before Turbo caches the page,
-// so a cached page never restores a half-open Shepherd dialog.
+// so a cached page never restores a half-open Shepherd dialog. The modal
+// overlay goes with it: Shepherd appends it to <body> as a sibling of the step,
+// and a snapshot that kept it would come back (Back button) as an invisible
+// sheet over the whole page that swallows every click, with no step left to
+// dismiss it. The active tour is released as well, so the restored page (whose
+// inline tour script registers the tour afresh) can show it again.
 function teardownTours() {
-  document.querySelectorAll(".shepherd-element").forEach((el) => el.remove());
+  const activeTour = Shepherd.activeTour;
+  if (activeTour) {
+    if (typeof activeTour.hide === "function") activeTour.hide();
+    Shepherd.activeTour = null;
+  }
+  document
+    .querySelectorAll(".shepherd-element, .shepherd-modal-overlay-container")
+    .forEach((el) => el.remove());
   Abraham.tours = {};
   Abraham.incompleteTours = [];
 }

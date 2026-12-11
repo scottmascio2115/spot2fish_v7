@@ -115,14 +115,23 @@ Moving to 1.3 requires:
   `spec/requests/api/v1/device_tokens_spec.rb`, `spec/requests/well_known_spec.rb`
   (incl. the configured team ID vs `TEAMID`-placeholder appID branch),
   `spec/services/push_notifier_spec.rb`, `spec/jobs/send_push_notification_job_spec.rb`.
-- Vitest: `spec/javascript/controllers/bridge_*_controller.test.js`.
+- RSpec system: `spec/system/native_app_variant_spec.rb` drives the `:app`
+  variant in headless Chrome with the shell's user agent (native sign-in and
+  sign-out, Turbo visits between screens, likes/comments in card frames, the
+  frameless New Spot form through to its `refresh_historical_location`
+  redirect, Skipper). It runs the same JS bundle the webview loads, but with
+  Turbo's browser adapter: the Swift adapter and native bridge are not in play.
+- Vitest: `spec/javascript/controllers/bridge_*_controller.test.js`, and
+  `spec/javascript/turbo_runtime.test.js`, which checks the bundled Turbo
+  still exposes every member the shell's injected adapter script calls
+  (hotwire-native-ios 1.2.x `turbo.js`). Update that list when the Swift
+  package moves.
 - **Swift: `bin/ios-test`** (separate gate — `bin/verify` never compiles Swift):
   - `bin/ios-test --unit` → `Spot2fishTests` (PushTokenManager, image
     downscaling, bundled path-config sanity, AppConfig, and `PushRouter`
     notification-tap deep-link resolution). No server needed.
-    CI runs this on PRs that touch `ios/**` (`.github/workflows/ios.yml`,
-    macOS runner); the full XCUITest suite stays local-only because it needs
-    a seeded dev server.
+    CI runs this on PRs that touch `ios/**` and carry the `ios` label
+    (`.github/workflows/ios.yml`, macOS runner).
   - `bin/ios-test` → full integration: `Spot2fishUITests` launches the real
     app in the simulator against a live development server (reuses a running
     one, else boots + seeds one and kills it on exit). Covers: signed-out
@@ -134,6 +143,12 @@ Moving to 1.3 requires:
     WKWebsiteDataStore, so runs are isolated and the developer's simulator
     session is untouched) and write only throwaway `uitestspot*` records to
     the dev DB, which the harness sweeps after the run.
+    CI runs the whole of `bin/ios-test` (`.github/workflows/ios-ui.yml`) on a
+    macOS runner, against a development server it boots and seeds there,
+    whenever the shell or the web files the webview loads change
+    (`app/javascript/**`, the layouts, `package.json`/`yarn.lock`,
+    `Gemfile.lock`). It is the check that covers a Turbo or bridge upgrade
+    inside the real WKWebView.
   - Deliberately not automated: UI-driven spot deletion (the edit sheet's
     below-the-fold delete link defeats XCUITest scrolling; the destroy →
     refresh_historical_location behavior is pinned by request specs),

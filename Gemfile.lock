@@ -434,10 +434,9 @@ GEM
     thor (1.5.0)
     timeout (0.6.1)
     tsort (0.2.0)
-    turbo-rails (1.5.0)
-      actionpack (>= 6.0.0)
-      activejob (>= 6.0.0)
-      railties (>= 6.0.0)
+    turbo-rails (2.0.23)
+      actionpack (>= 7.1.0)
+      railties (>= 7.1.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
     unicode-display_width (3.3.0)
@@ -521,7 +520,7 @@ DEPENDENCIES
   solid_queue (~> 1.7)
   sprockets-rails
   stimulus-rails
-  turbo-rails (~> 1.0)
+  turbo-rails (~> 2.0)
   tzinfo-data
   web-console
   webmock
