@@ -101,6 +101,52 @@ RSpec.describe 'Blocks', type: :request do
     end
   end
 
+  # A shared spot gives its recipient the exact coordinates, so a block has to
+  # end the share — otherwise the blocked angler keeps the blocker's honey hole.
+  describe 'spots shared between the pair' do
+    let(:my_spot) do
+      create(:spot, users: [user], visibility: :shared, name: 'blockerhole', lat: 27.123456, long: -82.654321)
+    end
+
+    before { create(:spot_share, spot: my_spot, user: other) }
+
+    it 'takes the shared spot away from the blocked angler' do
+      post block_profile_path(other)
+      sign_in other
+
+      get spot_path(my_spot)
+
+      expect(response).to redirect_to(spots_path)
+      expect(flash[:alert]).to eq('That spot is private.')
+    end
+
+    it "drops it from the blocked angler's My Spots feed tab" do
+      post block_profile_path(other)
+      sign_in other
+
+      get feed_path(type: 'my_spots')
+
+      expect(response.body.downcase).not_to include('blockerhole')
+      expect(response.body).not_to include('27.123456')
+    end
+
+    it 'also ends shares the blocked angler had granted the blocker' do
+      theirs = create(:spot, users: [other], visibility: :shared)
+      create(:spot_share, spot: theirs, user: user)
+
+      expect { post block_profile_path(other) }.to change(SpotShare, :count).by(-2)
+    end
+
+    it 'leaves shares with other anglers alone' do
+      friend = create(:user)
+      create(:spot_share, spot: my_spot, user: friend)
+
+      post block_profile_path(other)
+
+      expect(my_spot.reload.shared_users).to contain_exactly(friend)
+    end
+  end
+
   describe 'commenting' do
     let(:my_post)    { create(:post, user: user) }
     let(:their_post) { create(:post, user: other) }
