@@ -3,10 +3,25 @@ name: CI
 # Pre-deploy gate: runs the same lint, security, and test checks we use locally
 # on every pull request and on pushes to main. A green run = safe to deploy.
 # (The separate smoke.yml runs Playwright against the *deployed* app on a schedule.)
+#
+# To save Actions minutes: draft PRs don't run (CI starts when a PR is marked
+# ready for review), and changes that only touch docs, agent config or work
+# cards are skipped. Mixed changes still run everything.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
 
 # Cancel superseded runs on the same pull request to save CI minutes. Pushes to
 # main are never cancelled (they queue), so every merge commit gets a completed run.
@@ -17,6 +32,7 @@ concurrency:
 jobs:
   lint:
     name: RuboCop
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,6 +45,7 @@ jobs:
 
   security:
     name: Brakeman + bundle-audit
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,6 +62,7 @@ jobs:
 
   js:
     name: Vitest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -60,6 +78,7 @@ jobs:
 
   test:
     name: RSpec
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
