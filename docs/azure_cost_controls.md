@@ -76,4 +76,6 @@ Setup:
 - `config/initializers/rack_attack.rb` — per-IP and global burst throttles.
   Note: `Rack::Attack` uses `Rails.cache`; for multi-process/host deployments
   point it at a shared store (e.g. Redis) so counters are global.
-- Schedule `ThrottleLog.prune!` (daily) so the throttle table stays small.
+- Schedule `rake throttle_logs:prune` (daily, e.g. Heroku Scheduler) so the
+  throttle table stays bounded. It keeps `ThrottleLog::RETENTION` (31 days):
+  the caps only need 24h, but the admin AI-usage charts read 30 days.

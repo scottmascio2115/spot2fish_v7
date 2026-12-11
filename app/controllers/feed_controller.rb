@@ -138,6 +138,7 @@ class FeedController < ApplicationController
   # recast is a reposted post), the Catches tab blends trophies in.
   FILTER_SOURCES = { 'posts' => %i[posts recasts], 'videos' => %i[videos],
                      'my_spots' => %i[my_spots], 'catches' => %i[catches trophies] }.freeze
+  private_constant :FILTER_SOURCES
 
   def filtered_collection
     FILTER_SOURCES.fetch(feed_type, []).flat_map { |source| sources.public_send(source).to_a }

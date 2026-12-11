@@ -102,6 +102,11 @@ ships alone at gate 2, and its acceptance criteria include "`bin/verify` green
 with no new deprecation warnings" plus the specific audit command coming back
 clean.
 
+Routine minor and patch updates do not need a card: Dependabot
+(`.github/dependabot.yml`) opens at most one grouped PR a week each for gems,
+yarn packages and GitHub Actions. It ignores gem and yarn major versions and
+Swift packages, so those upgrades still come through this audit.
+
 ### 2. Refine (agent: `refiner`)
 Prompt: "Refine idea `<I-id>` from `work/ideas.md` into cards." It writes
 `work/cards/S2F-<nnn>-<slug>.md` files with `status: proposed`.

@@ -2,11 +2,28 @@ name: CI
 
 # Pre-deploy gate: runs the same lint, security, and test checks we use locally
 # on every pull request and on pushes to main. A green run = safe to deploy.
-# (The separate smoke.yml runs Playwright against the *deployed* app on a schedule.)
+# The `e2e` job boots the app inside the runner and runs the Playwright suite
+# against it; the separate smoke.yml runs the same suite against the *deployed*
+# app on a schedule.
+#
+# To save Actions minutes: draft PRs don't run (CI starts when a PR is marked
+# ready for review), and changes that only touch docs, agent config or work
+# cards are skipped. Mixed changes still run everything.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
 
 # Cancel superseded runs on the same pull request to save CI minutes. Pushes to
 # main are never cancelled (they queue), so every merge commit gets a completed run.
@@ -17,6 +34,7 @@ concurrency:
 jobs:
   lint:
     name: RuboCop
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,6 +47,7 @@ jobs:
 
   security:
     name: Brakeman + bundle-audit
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,8 +62,53 @@ jobs:
       - name: Dependency vulnerability scan
         run: bin/bundle-audit check --update
 
+  boot:
+    name: Production boot
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # RSpec runs in the test environment, which differs from production (eager
+    # loading, the Azure storage service, the mini_magick variant processor,
+    # gem groups), so a boot failure there can pass every other job. This loads
+    # the whole app the way a deploy does. It needs no secrets and reaches
+    # nothing outside the runner: the database is the throwaway service above
+    # (eager loading the models queries it), and the Azure values are
+    # placeholders that are never used to connect.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_boot_check
+      AZURE_STORAGE_ACCOUNT_NAME: placeholder
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Load schema
+        run: bin/rails db:create db:schema:load
+      - name: Boot in production mode
+        # Set here, not on the job, so setup-ruby still installs and caches the
+        # same full bundle as the other jobs.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails runner 'puts "Booted in production mode"'
+
   js:
     name: Vitest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -60,6 +124,7 @@ jobs:
 
   test:
     name: RSpec
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -105,5 +170,99 @@ jobs:
         with:
           name: capybara-screenshots
           path: tmp/screenshots/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  e2e:
+    name: Playwright e2e
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # Runs the app in the `test` environment on plain-http localhost: Turnstile is
+    # forced off there, mail uses the :test delivery method, and no Sentry/Azure/
+    # APNs credentials exist on the runner (no master key, no secrets). Needs NO
+    # repository secrets - the smoke credentials are generated per run below.
+    env:
+      CI: "true"
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_e2e
+      SMOKE_BASE_URL: http://127.0.0.1:3000
+      SMOKE_TEST_EMAIL: smoke@example.test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Build assets
+        run: |
+          yarn build
+          yarn build:css
+      - name: Generate throwaway smoke credentials
+        # Random per run, masked in logs, and only ever valid for the database
+        # and server that live and die with this job.
+        run: |
+          token="$(openssl rand -hex 32)"
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$token"
+          echo "::add-mask::$password"
+          echo "SMOKE_TEST_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "SMOKE_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Prepare database
+        run: bin/rails db:create db:schema:load
+      - name: Seed smoke account and e2e data
+        run: |
+          bin/rails smoke_test:setup
+          bin/rails runner e2e/ci_seed.rb
+      - name: Start Rails server
+        run: |
+          mkdir -p log tmp/pids
+          nohup bin/rails server -b 127.0.0.1 -p 3000 > log/e2e-server.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$SMOKE_BASE_URL/users/sign_in"; then
+              echo "Server is up."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server did not come up in time." >&2
+          cat log/e2e-server.log >&2
+          exit 1
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright suite
+        run: yarn test:e2e
+      - name: Confirm the login used the smoke-token path
+        # Turnstile is off in the test environment, so a broken token/header
+        # wiring would not fail the login on its own. The controller logs when
+        # the scoped bypass matched; require that line so the wiring is proven.
+        run: grep -q '\[smoke\] Turnstile bypass used for smoke@example.test' log/test.log
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+            log/e2e-server.log
+            log/test.log
           retention-days: 7
           if-no-files-found: ignore

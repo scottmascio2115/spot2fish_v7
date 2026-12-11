@@ -5,9 +5,8 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
 ruby '3.3.14'
 
-# Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-# Pinned to the 8.0 series: security patches are backported here, and staying on
-# a minor keeps this a low-risk bump (8.1 handled separately). See Dependabot sweep.
+# Pinned to the 8.0.x series. The 8.1 upgrade is pending the Active Storage Azure
+# adapter swap and is handled separately.
 gem 'rails', '~> 8.0.5'
 
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
@@ -65,7 +64,8 @@ group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem 'debug', platforms: %i[mri mingw x64_mingw]
   gem 'factory_bot_rails'
-  gem 'letter_opener'
+  # Used by spec/factories, which db/seeds.rb also drives in development
+  gem 'faker'
   gem 'pry-rails'
   gem 'rails-controller-testing'
   gem 'rspec-rails', '~> 8.1'
@@ -93,8 +93,6 @@ group :development do
   gem 'rqrcode'
 end
 
-gem 'faker'
-
 group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem 'capybara'
@@ -105,12 +103,13 @@ group :test do
   gem 'webmock'
 end
 
-gem 'brakeman', group: %i[development]
+# Held at 7.0.x: 7.1+ adds an end-of-life check that fails on Rails 8.0
 
-# Held at 1.71.x: 1.72+ adds Lint/UselessConstantScoping and 1.76+ adds
-# Naming/PredicateMethod, which flag 9 existing methods/constants that need
-# hand edits (no autocorrect). Lift the pin together with those fixes.
-gem 'rubocop', '~> 1.71.0', require: false
+# (security support ended 2026-11-07). Lift the pin with the Rails 8.1 upgrade.
+
+gem 'brakeman', '~> 7.0.0', group: %i[development]
+
+gem 'rubocop', require: false
 
 gem 'bundle-audit'
 
@@ -119,9 +118,6 @@ gem 'stimulus-rails'
 
 # Bundle and process CSS [https://github.com/rails/cssbundling-rails]
 gem 'cssbundling-rails'
-
-# Build JSON APIs with ease [https://github.com/rails/jbuilder]
-gem 'jbuilder'
 
 gem 'observer'
 
@@ -148,7 +144,7 @@ gem 'bootsnap', require: false
 # display. Uses mini_magick (ImageMagick, with libheif) since the Heroku stack
 # ships ImageMagick but not libvips — see config.active_storage.variant_processor.
 gem 'image_processing', '~> 2.0', '>= 2.0.3'
-gem 'mini_magick', '~> 4.12'
+gem 'mini_magick', '~> 5.1'
 
 # Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
 # filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)
