@@ -86,6 +86,10 @@ jobs:
     # nothing outside the runner: the database is the throwaway service above
     # (eager loading the models queries it), and the Azure values are
     # placeholders that are never used to connect.
+    #
+    # It also runs the asset build a deploy runs (`assets:precompile`: esbuild,
+    # Sass, then Sprockets digesting and compression), so a bundle that only
+    # breaks in production mode fails here instead of on the first deploy.
     env:
       RAILS_ENV: production
       SECRET_KEY_BASE_DUMMY: "1"
@@ -97,6 +101,12 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
       - name: Load schema
         run: bin/rails db:create db:schema:load
       - name: Boot in production mode
@@ -105,6 +115,11 @@ jobs:
         env:
           BUNDLE_WITHOUT: development:test
         run: bundle exec rails runner 'puts "Booted in production mode"'
+      - name: Precompile assets in production mode
+        # Same step-level BUNDLE_WITHOUT as the boot above, for the same reason.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails assets:precompile
 
   js:
     name: Vitest
@@ -115,7 +130,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: yarn
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -150,7 +165,7 @@ jobs:
           bundler-cache: true
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: yarn
       - name: Install JS dependencies
         run: yarn install --frozen-lockfile
@@ -207,7 +222,7 @@ jobs:
           bundler-cache: true
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: yarn
       - name: Install JS dependencies
         run: yarn install --frozen-lockfile

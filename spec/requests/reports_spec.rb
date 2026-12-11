@@ -123,6 +123,27 @@ RSpec.describe 'Reports', type: :request do
       expect(ReportNotificationJob).not_to have_received(:perform_async)
     end
 
+    it 'does not report a comment on a private spot' do
+      spot = create(:spot, users: [create(:user)], visibility: :private_spot)
+      comment = create(:comment, commentable: spot, user: spot.users.first)
+
+      expect do
+        post reports_path, params: { reportable_type: 'Comment', reportable_id: comment.id }
+      end.not_to change(Report, :count)
+      expect(comment.reload).not_to be_under_review
+      expect(ReportNotificationJob).not_to have_received(:perform_async)
+    end
+
+    it 'still reports a comment on a spot shared with the reporter' do
+      spot = create(:spot, users: [create(:user)], visibility: :shared)
+      create(:spot_share, spot: spot, user: user)
+      comment = create(:comment, commentable: spot, user: spot.users.first)
+
+      expect do
+        post reports_path, params: { reportable_type: 'Comment', reportable_id: comment.id }
+      end.to change(Report, :count).by(1)
+    end
+
     it 'still reports a public spot' do
       spot = create(:spot, :public, users: [create(:user)])
 
