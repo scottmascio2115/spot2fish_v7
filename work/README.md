@@ -12,5 +12,8 @@ Drafts and reports written by the standalone agents in `.claude/agents/`. Nothin
 | `evals/skipper/` | skipper-evaluator (`/eval-skipper`) | yes (`questions.yml` is the fixed set) |
 | `starter_feed/` | starter-feed-curator (`/curate-feed`) | yes |
 | `ideas.md` | triager and feedback-analyst append health/feature ideas for `/feature-loop` | yes |
+| `strategy.md` | Scott; the product judge scores ideas against it | yes |
+| `decisions.md` | feature loop: every call made without Scott (judge, releaser, release-watcher) | yes |
+| `metrics/` | optional analytics exports from Scott for the product judge | yes, aggregates only |
 
 `privacy-auditor` (`/privacy-audit`) writes no file; its reply is the report.

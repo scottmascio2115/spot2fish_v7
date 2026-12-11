@@ -32,3 +32,20 @@ Naming/PredicateMethod:
     - claim
     - file_report
     - run
+
+# Feature-loop gate scripts (bin/risk-score, bin/migration-guard,
+# bin/release-watch). Each check is a rule table walked in one method, which
+# reads better whole than split to fit the size cops; spec/agent_loop pins the
+# behaviour.
+Metrics/AbcSize:
+  Exclude: &agent_loop_scripts
+    - 'script/agent_loop/**/*'
+    - 'spec/agent_loop/diff_helpers.rb'
+Metrics/MethodLength:
+  Exclude: *agent_loop_scripts
+Metrics/CyclomaticComplexity:
+  Exclude: *agent_loop_scripts
+Metrics/PerceivedComplexity:
+  Exclude: *agent_loop_scripts
+Metrics/ClassLength:
+  Exclude: *agent_loop_scripts
