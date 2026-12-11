@@ -12,7 +12,8 @@ ideas (scott | brainstormer | maintainer | triager | feedback-analyst)
   -> [GATE 2: pre-merge checks]
        risk-scorer  --more_tests-->  test-author  --> risk-scorer (until auto_merge)
        migration-guard (schema cards) · visual-reviewer (UI cards) · privacy-auditor (spot/public cards)
-  -> releaser merges ONE card -> deploy (per Settings) -> smoke test
+  -> releaser merges ONE card -> deploy (per Settings) -> post-deploy gate
+     (fails -> roll back and stop)
   -> loop
 merge-conflict-resolver runs whenever a card's PR stops being mergeable.
 Review/QA/check failures go BACK to a fresh developer, never forward.
@@ -58,7 +59,8 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Max cards per batch | 5 |
 | Judge minimum score to pick an idea | 3.5 of 5 |
 | Max releases per day | 3 |
-| Deploy method | TBD. Heroku GitHub auto-deploy of `main` is unconfirmed: if it is on, every merge deploys and the releaser runs the smoke workflow after it; if it is off, the releaser merges and Scott deploys |
+| Deploy method | TBD. Heroku GitHub auto-deploy of `main` is unconfirmed: if it is on, every merge deploys and the releaser runs the post-deploy gate after it; if it is off, the releaser merges, Scott deploys, and the gate runs once he has |
+| Post-deploy gate | `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>` (`.github/workflows/smoke.yml`): `bin/post-deploy-check`, then the read-only Playwright smoke. A successful run is the only definition of a healthy release; anything else means roll back (`heroku rollback`, run by whoever holds deploy authority) and stop releasing |
 | Production app | integration-spot2fish |
 | Kill switch for a shipped feature | `heroku config:set FEATURE_<NAME>=off -a integration-spot2fish` (every user-visible card ships behind `FeatureFlag`) |
 
@@ -99,8 +101,9 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 7. Subagents cannot spawn subagents. Every agent is spawned by you, the
    orchestrator, with the Agent tool and the `subagent_type` named below.
 8. One release at a time: the next card merges only after the previous one's
-   smoke run passed (or, with no auto-deploy, after the releaser reported it
-   merged).
+   post-deploy gate passed (or, with no auto-deploy, after the releaser
+   reported it merged). A failed gate means roll back and stop: no further
+   release until the rollback is confirmed and the gate is green again.
 9. Parallel agents each use their own test database
    (`TEST_DATABASE_NAME=spot2fish_test_<card-id>`) and their own port (`PORT=30<nn>`).
 
@@ -115,9 +118,9 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 | `in_qa` | Review approved | `qa` |
 | `in_checks` | QA passed | pre-merge checks (step 6) |
 | `ready_to_release` | Every check passed | `releaser` (supervised: gate 2, ask Scott) |
-| `released` | Merged (and, with auto-deploy, smoke passed) | none |
+| `released` | Merged (and, with auto-deploy, post-deploy gate passed) | none |
 | `blocked` | Retry cap hit or agent stuck | `product-judge` mode blocked |
-| `needs_scott` | Hard stop, failed smoke after release, or the judge needs a human | tell Scott once; keep other cards moving |
+| `needs_scott` | Hard stop, failed post-deploy gate after release, or the judge needs a human | tell Scott once; keep other cards moving |
 | `rejected` | Judge or Scott said no | none |
 
 ## The loop, step by step
@@ -249,13 +252,25 @@ At the cap -> `blocked`.
 Full autonomy: any `ready_to_release` card, oldest first, one at a time, at
 most `Max releases per day`. Supervised: only cards Scott named at gate 2.
 Prompt: "Release card `<path>`." It re-verifies every check for the head sha,
-squash-merges with the sha pinned, writes `work/releases/<date>.md`, and, if
-`main` auto-deploys, waits for the deploy and runs the smoke workflow.
-- merged and smoke passed (or no auto-deploy) -> `released`.
-- smoke failed -> `needs_scott`; tell Scott immediately with the run link and
-  the card's flag (he can switch it off with the kill switch in Settings), and
-  add a `Kind: health` bug idea to `work/ideas.md`. Stop releasing until he
-  answers; keep developing.
+squash-merges with the sha pinned and writes `work/releases/<date>.md`. The
+release step is then always the same: **deploy, run the post-deploy gate, and
+on failure roll back and stop.**
+- Deploy: per the Settings table (the merge itself, if `main` auto-deploys).
+- Gate: the releaser triggers the "Post-deploy gate" from Settings with the
+  merge commit as `expected_revision`. The workflow waits for that commit to
+  start answering, runs `bin/post-deploy-check` (health, deployed revision,
+  HTTPS redirect, security headers, public pages and assets, cache headers,
+  robots, sitemap) and then the read-only Playwright smoke. Its conclusion is
+  the verdict; nobody looks at the site to decide.
+- merged and gate passed (or no auto-deploy) -> `released`.
+- gate failed (or could not run) -> roll back and stop: `needs_scott`; tell
+  Scott immediately with `ROLLBACK NEEDED`, the run link, the commit to roll
+  back to and the card's flag (the kill switch in Settings is the fastest first
+  move for a flagged feature; `heroku rollback` restores the previous release),
+  and add a `Kind: health` bug idea to `work/ideas.md`. The rollback itself is
+  never run by an agent (rule 5). Release nothing further until the rollback is
+  confirmed and a gate run against the previous release's commit is green;
+  keep developing.
 
 ### Blocked cards (agent: `product-judge`, mode `blocked`)
 Prompt: "Mode blocked: `<path>`." `re-refine` -> refiner, then gate 1;
@@ -312,4 +327,4 @@ more than 120/300/600 lines changed, 5 for more than 20 files).
 
 Full autonomy: one message when a card hits `needs_scott` (what and why, in
 one line), and a short table at the end of each session: id, title, status,
-PR link, and any failed smoke run. Supervised: at each gate as well.
+PR link, and any failed post-deploy gate run. Supervised: at each gate as well.

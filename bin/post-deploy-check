@@ -1,0 +1,363 @@
+#!/usr/bin/env bash
+# Post-deploy gate: is the release that is answering at <base-url> healthy?
+#
+#   bin/post-deploy-check <base-url> [expected-revision]
+#
+# Plain bash + curl. Needs no secrets and no login, sends only anonymous GETs,
+# and changes nothing on the server. Prints one "PASS"/"FAIL" line per named
+# check and exits 0 only when every check passed (1 on any failure, 2 on bad
+# usage). It is the first half of the "Production smoke tests" workflow
+# (.github/workflows/smoke.yml); the Playwright suite is the second half.
+#
+# What it checks (the things a broken deploy gets wrong):
+#   health            GET /up is 200
+#   revision          GET /up/revision names a commit; with an expected revision
+#                     it must be that commit (so the OLD release cannot pass)
+#   http-redirect     plain HTTP answers 301 to the same URL on HTTPS
+#   https-no-loop     HTTPS answers the page itself, not another redirect
+#   hsts              Strict-Transport-Security with a non-zero max-age
+#   security-headers  X-Frame-Options, X-Content-Type-Options: nosniff,
+#                     Referrer-Policy, X-Permitted-Cross-Domain-Policies
+#   csp-report-only   Content-Security-Policy-Report-Only with a default-src
+#   page:<name>       home, sign-in, public spots index and one public spot page
+#                     are 200 text/html documents
+#   prefetch:<name>   each carries <meta name="turbo-prefetch" content="false">
+#   assets:<name>     every fingerprinted CSS/JS file the page references is 200
+#                     with a long-lived Cache-Control (and there is at least one
+#                     of each)
+#   spot-cache        the public spot page has the short revalidating
+#                     Cache-Control (BasePublicController#cache_listing) + ETag
+#   robots            /robots.txt is 200 and disallows /up
+#   sitemap           /sitemap.xml is 200 XML with a <urlset>
+#
+# The hostname is never printed (the repository and its logs are public): any
+# occurrence in output is replaced with "<host>".
+#
+# Environment (all optional):
+#   EXPECTED_REVISION      same as the second argument
+#   POST_DEPLOY_HTTP_URL   plain-HTTP origin to test the redirect against
+#                          (default: the base URL with http://). For test rigs
+#                          where HTTP and HTTPS listen on different ports.
+#   POST_DEPLOY_CACERT     CA bundle for curl (test rigs with a private CA)
+#   POST_DEPLOY_WAIT       with an expected revision: seconds to wait for that
+#                          revision to start answering before running the
+#                          checks (default 0). A deploy takes a while to go
+#                          live; this lets the gate be triggered straight away.
+#   POST_DEPLOY_RETRIES    curl --retry count for transient errors (default 2)
+#   POST_DEPLOY_TIMEOUT    per-request timeout in seconds (default 20)
+set -u
+
+usage() {
+  echo "usage: bin/post-deploy-check <https-base-url> [expected-revision]" >&2
+  exit 2
+}
+
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+BASE="${1%/}"
+EXPECTED="${2:-${EXPECTED_REVISION:-}}"
+
+case "$BASE" in
+  https://?*) ;;
+  *) echo "post-deploy-check: the base URL must start with https://" >&2; exit 2 ;;
+esac
+if [ -n "$EXPECTED" ] && ! printf '%s' "$EXPECTED" | grep -Eq '^[0-9a-fA-F]{7,40}$'; then
+  echo "post-deploy-check: the expected revision must be a commit sha (7 to 40 hex digits)" >&2
+  exit 2
+fi
+EXPECTED="$(printf '%s' "$EXPECTED" | tr '[:upper:]' '[:lower:]')"
+
+ORIGIN="$(printf '%s' "$BASE" | sed -E 's|^(https://[^/]+).*|\1|')"
+HOST="${ORIGIN#https://}"
+HTTP_BASE="${POST_DEPLOY_HTTP_URL:-http://${BASE#https://}}"
+HTTP_BASE="${HTTP_BASE%/}"
+RETRIES="${POST_DEPLOY_RETRIES:-2}"
+TIMEOUT="${POST_DEPLOY_TIMEOUT:-20}"
+LONG_LIVED=2592000 # 30 days; the app sends a year for digest-stamped assets
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+FAILURES=0
+CHECKS=0
+PAGE_STATUS=000
+
+redact() {
+  # Hide the host (with and without a port) wherever it shows up.
+  sed -e "s|${HOST}|<host>|g" -e "s|${HOST%%:*}|<host>|g"
+}
+
+pass() {
+  CHECKS=$((CHECKS + 1))
+  printf 'PASS  %-22s %s\n' "$1" "$2" | redact
+}
+
+fail() {
+  CHECKS=$((CHECKS + 1))
+  FAILURES=$((FAILURES + 1))
+  printf 'FAIL  %-22s %s\n' "$1" "$2" | redact
+}
+
+# fetch <url> <slot>: anonymous GET, never follows redirects. Leaves the body in
+# $WORK/<slot>.body and the response headers in $WORK/<slot>.headers, and sets
+# STATUS ("000" when no HTTP response arrived).
+fetch() {
+  local url="$1" slot="$2"
+  local -a args=(--silent --show-error --max-time "$TIMEOUT" --retry "$RETRIES" --retry-delay 2
+                 --user-agent 'post-deploy-check' --output "$WORK/$slot.body"
+                 --dump-header "$WORK/$slot.headers" --write-out '%{http_code}')
+  [ -n "${POST_DEPLOY_CACERT:-}" ] && args+=(--cacert "$POST_DEPLOY_CACERT")
+  : > "$WORK/$slot.body"
+  : > "$WORK/$slot.headers"
+  STATUS="$(curl "${args[@]}" "$url" 2> "$WORK/$slot.error")" || true
+  [ -n "$STATUS" ] || STATUS=000
+}
+
+# header <slot> <name>: the value of a response header (last response, any case).
+header() {
+  tr -d '\r' < "$WORK/$1.headers" | awk -v name="$2" '
+    BEGIN { name = tolower(name) ":" }
+    /^HTTP\// { value = "" }
+    { key = tolower(substr($0, 1, length(name))) }
+    key == name { value = substr($0, length(name) + 1); sub(/^[ \t]+/, "", value) }
+    END { print value }'
+}
+
+# max_age <cache-control value>: the max-age in seconds, or empty.
+max_age() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -nE 's/.*max-age=([0-9]+).*/\1/p'
+}
+
+# revision_of <slot>: the revision in a fetched /up/revision body, or empty.
+revision_of() {
+  tr -d '\r\n' < "$WORK/$1.body" |
+    sed -nE 's/^[[:space:]]*\{[[:space:]]*"revision"[[:space:]]*:[[:space:]]*"([0-9a-z]+)"[[:space:]]*\}[[:space:]]*$/\1/p'
+}
+
+# same_commit <a> <b>: true when one sha is a prefix of the other.
+same_commit() {
+  [ -n "$1" ] && [ -n "$2" ] || return 1
+  case "$1" in "$2"*) return 0 ;; esac
+  case "$2" in "$1"*) return 0 ;; esac
+  return 1
+}
+
+# --- wait for the new release ------------------------------------------------
+WAIT="${POST_DEPLOY_WAIT:-0}"
+case "$WAIT" in '' | *[!0-9]*) echo "post-deploy-check: POST_DEPLOY_WAIT must be a number of seconds" >&2; exit 2 ;; esac
+if [ -n "$EXPECTED" ] && [ "$WAIT" -gt 0 ]; then
+  DEADLINE=$(($(date +%s) + WAIT))
+  echo "Waiting up to ${WAIT}s for $EXPECTED to start answering..."
+  while :; do
+    fetch "$BASE/up/revision" wait
+    same_commit "$(revision_of wait)" "$EXPECTED" && break
+    [ "$(date +%s)" -ge "$DEADLINE" ] && break
+    sleep 10
+  done
+fi
+
+# --- health ------------------------------------------------------------------
+fetch "$BASE/up" up
+if [ "$STATUS" = 200 ]; then pass health "/up is 200"; else fail health "/up answered $STATUS, expected 200"; fi
+
+# --- revision ----------------------------------------------------------------
+fetch "$BASE/up/revision" revision
+REVISION="$(revision_of revision)"
+if [ "$STATUS" != 200 ]; then
+  fail revision "/up/revision answered $STATUS, expected 200"
+elif [ -z "$REVISION" ]; then
+  fail revision "/up/revision did not return {\"revision\": \"...\"}"
+elif [ -z "$EXPECTED" ]; then
+  pass revision "release reports $REVISION (no expected revision given, not compared)"
+elif [ "$REVISION" = unknown ]; then
+  fail revision "release reports \"unknown\", cannot confirm it is $EXPECTED (is dyno metadata enabled?)"
+else
+  if same_commit "$REVISION" "$EXPECTED"; then
+    pass revision "release is $REVISION, as expected"
+  else
+    fail revision "release is $REVISION, expected $EXPECTED (the previous release is still answering?)"
+  fi
+fi
+
+# --- http -> https -----------------------------------------------------------
+fetch "$HTTP_BASE/" http
+LOCATION="$(header http location)"
+WANT_LOCATION="https://${HTTP_BASE#http://}/"
+if [ "$STATUS" = 301 ] && [ "$LOCATION" = "$WANT_LOCATION" ]; then
+  pass http-redirect "plain HTTP is a 301 to the same URL on HTTPS"
+elif [ "$STATUS" = 301 ]; then
+  fail http-redirect "plain HTTP is a 301 to \"$LOCATION\", expected \"$WANT_LOCATION\""
+else
+  fail http-redirect "plain HTTP answered $STATUS, expected 301"
+fi
+
+# --- pages -------------------------------------------------------------------
+# page <name> <path>: fetches into the slot <name> and checks status and type.
+page() {
+  local name="$1" path="$2" type
+  fetch "$BASE$path" "$name"
+  PAGE_STATUS="$STATUS"
+  type="$(header "$name" content-type)"
+  if [ "$STATUS" != 200 ]; then
+    fail "page:$name" "$path answered $STATUS, expected 200"
+    return 1
+  fi
+  case "$type" in
+    text/html*) ;;
+    *) fail "page:$name" "$path is \"$type\", expected text/html"; return 1 ;;
+  esac
+  if ! grep -qi '<html' "$WORK/$name.body"; then
+    fail "page:$name" "$path has no <html> document"
+    return 1
+  fi
+  pass "page:$name" "$path is a 200 HTML document"
+}
+
+# prefetch <name>: the Turbo prefetch opt-out (layouts/_turbo_meta.html.erb).
+prefetch() {
+  if tr '\n' ' ' < "$WORK/$1.body" | grep -Eqi '<meta[^>]*name="turbo-prefetch"[^>]*content="false"'; then
+    pass "prefetch:$1" "turbo-prefetch opt-out meta tag present"
+  else
+    fail "prefetch:$1" "no <meta name=\"turbo-prefetch\" content=\"false\">"
+  fi
+}
+
+# assets <name>: every digest-stamped stylesheet and script the page references.
+assets() {
+  local name="$1" refs ref cache age bad=0 css=0 js=0 n=0
+  refs="$(grep -Eo '(href|src)="[^"]*/assets/[^"]*-[0-9a-f]{8,64}\.(css|js)"' "$WORK/$name.body" |
+    sed -E 's/^(href|src)="//; s/"$//' | sort -u)"
+  for ref in $refs; do
+    n=$((n + 1))
+    case "$ref" in *.css) css=$((css + 1)) ;; *.js) js=$((js + 1)) ;; esac
+    case "$ref" in
+      http://* | https://*) ;;
+      /*) ref="$ORIGIN$ref" ;;
+      *) fail "assets:$name" "unexpected asset reference $ref"; bad=1; continue ;;
+    esac
+    fetch "$ref" asset
+    cache="$(header asset cache-control)"
+    age="$(max_age "$cache")"
+    if [ "$STATUS" != 200 ]; then
+      fail "assets:$name" "${ref#"$ORIGIN"} answered $STATUS, expected 200"; bad=1
+    elif [ ! -s "$WORK/asset.body" ]; then
+      fail "assets:$name" "${ref#"$ORIGIN"} is empty"; bad=1
+    elif [ -z "$age" ] || [ "$age" -lt "$LONG_LIVED" ]; then
+      fail "assets:$name" "${ref#"$ORIGIN"} has Cache-Control \"$cache\", expected a long-lived max-age"; bad=1
+    fi
+  done
+  if [ "$css" -eq 0 ] || [ "$js" -eq 0 ]; then
+    fail "assets:$name" "page references $css fingerprinted stylesheet(s) and $js script(s), expected at least one of each"
+  elif [ "$bad" -eq 0 ]; then
+    pass "assets:$name" "$n fingerprinted asset(s) are 200 and long-lived"
+  fi
+}
+
+inspect() {
+  if page "$1" "$2"; then
+    prefetch "$1"
+    assets "$1"
+  else
+    fail "prefetch:$1" "page did not load"
+    fail "assets:$1" "page did not load"
+  fi
+}
+
+inspect home /
+HOME_STATUS="$PAGE_STATUS"
+inspect sign-in /users/sign_in
+inspect spots-index /fishing-spots
+
+# One public spot page, taken from the index (any link that is not a hub page).
+SPOT_PATH="$(grep -Eo 'href="[^"]*/fishing-spots/[^"/?#]+"' "$WORK/spots-index.body" 2> /dev/null |
+  sed -E 's/^href="//; s/"$//; s|^https?://[^/]+||' | grep -Ev '/fishing-spots/(map|map_data)$' | head -n 1)"
+if [ -n "$SPOT_PATH" ]; then
+  inspect spot "${SPOT_PATH#"${BASE#"$ORIGIN"}"}"
+else
+  fail page:spot "the public spots index links to no spot page"
+  fail prefetch:spot "no spot page to check"
+  fail assets:spot "no spot page to check"
+fi
+
+# --- https does not redirect again --------------------------------------------
+case "$HOME_STATUS" in
+  3*) fail https-no-loop "HTTPS / answered $HOME_STATUS with Location \"$(header home location)\"" ;;
+  200) pass https-no-loop "HTTPS / is served directly (no further redirect)" ;;
+  *) fail https-no-loop "HTTPS / answered $HOME_STATUS, expected 200" ;;
+esac
+
+# --- headers (read off the home page response) -------------------------------
+HSTS="$(header home strict-transport-security)"
+HSTS_AGE="$(max_age "$HSTS")"
+if [ -n "$HSTS_AGE" ] && [ "$HSTS_AGE" -gt 0 ]; then
+  pass hsts "Strict-Transport-Security: $HSTS"
+else
+  fail hsts "Strict-Transport-Security is \"$HSTS\", expected a non-zero max-age"
+fi
+
+MISSING=""
+[ -n "$(header home x-frame-options)" ] || MISSING="$MISSING X-Frame-Options"
+[ "$(header home x-content-type-options | tr '[:upper:]' '[:lower:]')" = nosniff ] || MISSING="$MISSING X-Content-Type-Options:nosniff"
+[ -n "$(header home referrer-policy)" ] || MISSING="$MISSING Referrer-Policy"
+[ -n "$(header home x-permitted-cross-domain-policies)" ] || MISSING="$MISSING X-Permitted-Cross-Domain-Policies"
+if [ -z "$MISSING" ]; then
+  pass security-headers "X-Frame-Options, X-Content-Type-Options, Referrer-Policy, X-Permitted-Cross-Domain-Policies"
+else
+  fail security-headers "missing:$MISSING"
+fi
+
+case "$(header home content-security-policy-report-only)" in
+  *default-src*) pass csp-report-only "Content-Security-Policy-Report-Only present" ;;
+  *) fail csp-report-only "no Content-Security-Policy-Report-Only header with a default-src" ;;
+esac
+
+# --- public spot page caching ------------------------------------------------
+if [ -n "$SPOT_PATH" ]; then
+  SPOT_CACHE="$(header spot cache-control | tr '[:upper:]' '[:lower:]')"
+  SPOT_AGE="$(max_age "$SPOT_CACHE")"
+  SPOT_ETAG="$(header spot etag)"
+  PROBLEM=""
+  { [ -n "$SPOT_AGE" ] && [ "$SPOT_AGE" -gt 0 ] && [ "$SPOT_AGE" -le 600 ]; } || PROBLEM="$PROBLEM max-age not between 1 and 600;"
+  case "$SPOT_CACHE" in *must-revalidate*) ;; *) PROBLEM="$PROBLEM no must-revalidate;" ;; esac
+  case "$SPOT_CACHE" in *public*) ;; *) PROBLEM="$PROBLEM not public;" ;; esac
+  case "$SPOT_CACHE" in *stale-*) PROBLEM="$PROBLEM allows stale serving;" ;; esac
+  [ -n "$SPOT_ETAG" ] || PROBLEM="$PROBLEM no ETag;"
+  if [ -z "$PROBLEM" ]; then
+    pass spot-cache "Cache-Control: $SPOT_CACHE, with an ETag"
+  else
+    fail spot-cache "Cache-Control \"$SPOT_CACHE\":$PROBLEM"
+  fi
+else
+  fail spot-cache "no spot page to check"
+fi
+
+# --- robots and sitemap ------------------------------------------------------
+fetch "$BASE/robots.txt" robots
+if [ "$STATUS" != 200 ]; then
+  fail robots "/robots.txt answered $STATUS, expected 200"
+elif tr -d '\r' < "$WORK/robots.body" | grep -Eq '^Disallow:[[:space:]]*/up[[:space:]]*$'; then
+  pass robots "/robots.txt disallows /up"
+else
+  fail robots "/robots.txt has no \"Disallow: /up\" line"
+fi
+
+fetch "$BASE/sitemap.xml" sitemap
+SITEMAP_TYPE="$(header sitemap content-type)"
+if [ "$STATUS" != 200 ]; then
+  fail sitemap "/sitemap.xml answered $STATUS, expected 200"
+elif ! grep -q '<urlset' "$WORK/sitemap.body"; then
+  fail sitemap "/sitemap.xml has no <urlset>"
+else
+  case "$SITEMAP_TYPE" in
+    *xml*) pass sitemap "/sitemap.xml is 200 XML with a <urlset>" ;;
+    *) fail sitemap "/sitemap.xml is \"$SITEMAP_TYPE\", expected XML" ;;
+  esac
+fi
+
+# --- verdict -----------------------------------------------------------------
+echo
+if [ "$FAILURES" -eq 0 ]; then
+  echo "post-deploy-check: HEALTHY ($CHECKS checks passed)"
+  exit 0
+fi
+echo "post-deploy-check: UNHEALTHY ($FAILURES of $CHECKS checks failed)"
+exit 1

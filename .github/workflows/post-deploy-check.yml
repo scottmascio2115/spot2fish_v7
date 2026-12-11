@@ -1,0 +1,116 @@
+name: Post-deploy gate test
+
+# Tests bin/post-deploy-check, the gate that decides "healthy" or "roll back"
+# after a deploy (see .github/workflows/smoke.yml).
+#
+# The app is booted the way a deploy boots it (production environment,
+# precompiled assets, the Procfile's Puma command) behind a stand-in for the
+# platform router that terminates TLS, and the gate is run against it: once
+# healthy (it must pass every check) and once per deliberately broken variant
+# (a 500, a missing header, a missing asset, the previous release still
+# answering, ...), where it must exit non-zero and name what broke. The test is
+# script/post_deploy_check_test.rb.
+#
+# The app the Playwright job in ci.yml boots is not used for this: it runs in
+# the test environment over plain HTTP, where there is no HTTPS redirect, no
+# HSTS and no public cache header for the gate to check.
+#
+# No secrets are used and nothing outside the runner is contacted: every
+# credential below is a placeholder, the database and Redis are throwaway
+# service containers.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: post-deploy-check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    name: Post-deploy gate (healthy and broken releases)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # The same placeholder environment as the "Production boot" job in ci.yml.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_post_deploy_check
+      REDIS_URL: redis://localhost:6379/1
+      AZURE_STORAGE_ACCOUNT_NAME: placeholder
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint the gate script
+        run: shellcheck bin/post-deploy-check
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Load schema and seed one public spot
+        run: |
+          bin/rails db:create db:schema:load
+          bin/rails runner script/post_deploy_check/seed.rb
+      - name: Precompile assets the way a deploy build does
+        # SOURCE_VERSION is what the platform's build sets; `rake revision:write`
+        # (hooked onto assets:precompile) records it in REVISION, which is where
+        # the booted app's /up/revision gets its answer in this job.
+        env:
+          BUNDLE_WITHOUT: development:test
+          SOURCE_VERSION: ${{ github.sha }}
+        run: bundle exec rails assets:precompile
+      - name: Run the gate against healthy and deliberately broken releases
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: ruby script/post_deploy_check_test.rb
+      - name: Upload server log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: post-deploy-check-log
+          path: tmp/runtime_smoke/post-deploy-check.log
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './guard';
 
 // Read-only smoke coverage for recently added UI, run against a DEPLOYED env via
 // the saved smoke session (see playwright.config.ts / global-setup.ts). These add
