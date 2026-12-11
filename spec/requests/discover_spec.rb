@@ -174,6 +174,18 @@ RSpec.describe 'Discover', type: :request do
         expect(response.body).not_to include('My Own Spot')
       end
 
+      # The reference point is attacker-chosen: an exact "0.0 mi away" on a
+      # spot whose card only shows rounded coordinates gives the real location away.
+      it "labels distance to a spot's approximate area, never its exact position" do
+        create(:spot, :public, users: [stranger], name: 'Honeyhole', lat: 26.704900, long: -82.264900)
+
+        get discover_path, params: { lat: 26.704900, lng: -82.264900 }
+
+        expect(response.body).to include('Honeyhole')
+        expect(response.body).not_to include('0.0 mi away')
+        expect(response.body).to include('0.5 mi away') # distance to the rounded 26.7, -82.26
+      end
+
       it 'ignores malformed coordinates and renders the following feed' do
         get discover_path, params: { lat: 'oops', lng: '' }
 

@@ -82,6 +82,16 @@ RSpec.describe TrophyAwarder do
   end
 
   describe 'eligibility (DESIGN DECISION 2)' do
+    it 'never awards a catch whose trophy a moderator revoked' do
+      revoked = catch_for(length: 40)
+      revoked.update_column(:trophy_revoked_at, Time.current)
+      runner_up = catch_for(length: 30)
+
+      described_class.reevaluate_for(fish.id)
+
+      expect(Trophy.find_by(fish: fish, category: :length).catch).to eq(runner_up)
+    end
+
     it 'never awards a length trophy to a photo-less catch' do
       catch_for(length: 30, photo: false)
 
