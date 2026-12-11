@@ -31,6 +31,13 @@ RSpec.describe 'smoke_test rake tasks' do
       expect(user.valid_password?('sup3r-secret-pw')).to be(true)
     end
 
+    it 'does not mail the account a password-change notice when it re-sets the password' do
+      task.invoke
+      task.reenable
+
+      expect { task.invoke }.not_to(change { ActionMailer::Base.deliveries.size })
+    end
+
     it 'is idempotent across repeated runs' do
       task.invoke
       task.reenable
