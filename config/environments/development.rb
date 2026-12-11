@@ -60,6 +60,9 @@ Rails.application.configure do
   # Highlight code that enqueued background job in logs.
   config.active_job.verbose_enqueue_logs = true
 
+  # Highlight code that triggered redirect in logs.
+  config.action_dispatch.verbose_redirect_logs = true
+
   # Jobs run in-process (:async) by default so `bin/dev` needs no worker. Set
   # SOLID_QUEUE_IN_DEV=1 to exercise the production backend instead, then run
   # `bin/jobs` (or start Puma with SOLID_QUEUE_IN_PUMA=1) to work the queue.
