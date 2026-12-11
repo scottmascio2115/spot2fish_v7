@@ -11,7 +11,7 @@
 # cache. This script runs both situations for real:
 #
 #   ruby script/rollback_safety.rb old     # old release alone on the migrated database
-#   ruby script/rollback_safety.rb mixed   # old and new side by side
+#   ruby script/rollback_safety.rb mixed   # old and new side by side (after `old`: it reads what that stage wrote)
 #
 # It expects what .github/workflows/rollback-safety.yml prepares:
 #   * OLD_RELEASE_DIR        a checkout of the old release, bundle installed,
@@ -51,6 +51,8 @@ module RollbackSafety
   def server_env
     @server_env ||= {
       'SECRET_KEY_BASE' => SecureRandom.hex(64),
+      # Would make each release invent its own secret and ignore the one above.
+      'SECRET_KEY_BASE_DUMMY' => nil,
       'DATABASE_URL' => ENV.fetch('DATABASE_URL'),
       'REDIS_URL' => ENV.fetch('REDIS_URL'),
       'AZURE_STORAGE_ACCOUNT_NAME' => 'placeholder',

@@ -60,8 +60,8 @@ module MigrationRoundtrip
                           created_at: now, updated_at: now }).rows.dig(0, 0)
     fish = Fish.insert!({ name: 'Round trip bass', created_at: now, updated_at: now }).rows.dig(0, 0)
     UserSpot.insert!({ user_id: user, spot_id: spot, created_at: now, updated_at: now })
-    connection.execute("INSERT INTO spot_trips (spot_id, trip_id) VALUES (#{spot}, #{trip})")
-    connection.execute("INSERT INTO trip_users (trip_id, user_id) VALUES (#{trip}, #{user}), (#{trip}, #{member})")
+    SpotTrip.insert!({ spot_id: spot, trip_id: trip })
+    TripUser.insert_all!([{ trip_id: trip, user_id: user }, { trip_id: trip, user_id: member }])
     Catch.insert!({ user_id: user, fish_id: fish, spot_id: spot, caught_at: now, trophy_revoked_at: now,
                     created_at: now, updated_at: now })
     EmailProspect.insert!({ email: 'prospect@example.test', created_at: now, updated_at: now })
