@@ -58,8 +58,8 @@ RSpec.describe 'Profile editing', type: :request do
     end
 
     it 'does not enqueue photo moderation for a trusted preset', :photo_moderation do
-      expect(ModeratePhotoJob).not_to receive(:perform_async)
-      patch my_profile_path, params: { user: { default_avatar: 'default-02' } }
+      expect { patch my_profile_path, params: { user: { default_avatar: 'default-02' } } }
+        .not_to have_enqueued_job(ModeratePhotoJob)
     end
 
     it 'lets an uploaded file win over a preset in the same submit' do

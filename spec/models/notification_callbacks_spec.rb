@@ -5,15 +5,15 @@ require 'rails_helper'
 # Comment#notify_post_author, Follow#notify_first_follower and
 # User#send_welcome_email all bail out with `Rails.env.test?`, so the suite
 # never executed the branch production runs. Here the environment check is
-# lifted and SuckerPunch's thread pool is swapped for a same-thread call (the
-# pool can't see the example's transaction), leaving the real chain:
+# lifted and the queue is swapped for a same-thread run of the job (retry and
+# discard handlers included), leaving the real chain:
 # callback -> job -> mailer -> template -> outbox.
 RSpec.describe 'Notification callbacks outside the test environment' do
   let(:deliveries) { ActionMailer::Base.deliveries }
 
   def perform_inline(*job_classes)
     job_classes.each do |job|
-      allow(job).to receive(:perform_async) { |*args| job.new.perform(*args) }
+      allow(job).to receive(:perform_later) { |*args| job.perform_now(*args) }
     end
   end
 
@@ -24,8 +24,6 @@ RSpec.describe 'Notification callbacks outside the test environment' do
   before do
     allow(Rails.env).to receive(:test?).and_return(false)
     perform_inline(CommentNotificationJob, FirstFollowerEmailJob, UserWelcomeJob)
-    # Trip invites stay off; nothing here creates a trip.
-    allow(TripSummaryKickoffJob).to receive(:perform_async)
     deliveries.clear
   end
 

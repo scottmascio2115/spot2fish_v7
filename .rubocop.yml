@@ -32,3 +32,25 @@ Naming/PredicateMethod:
     - claim
     - file_report
     - run
+
+# script/ holds linear check scripts (the runtime smoke stages): one long list
+# of assertions per method reads better than the same list split up to satisfy
+# size metrics.
+Metrics/AbcSize:
+  Exclude:
+    - script/**/*.rb
+Metrics/MethodLength:
+  Exclude:
+    - script/**/*.rb
+Metrics/ModuleLength:
+  Exclude:
+    - script/**/*.rb
+Metrics/ClassLength:
+  Exclude:
+    - script/**/*.rb
+Metrics/CyclomaticComplexity:
+  Exclude:
+    - script/**/*.rb
+Metrics/PerceivedComplexity:
+  Exclude:
+    - script/**/*.rb

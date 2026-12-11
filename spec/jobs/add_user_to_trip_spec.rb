@@ -21,6 +21,27 @@ RSpec.describe AddUserToTrip, type: :job do
         expect(trip_email.trip.users).to include(user)
       end
 
+      it 'does not add the user to the trip twice when the job runs again' do
+        2.times { AddUserToTrip.new.perform(params) }
+
+        user = User.find_by(email: params[:user_email])
+        expect(TripUser.where(trip_id: trip_email.trip_id, user_id: user.id).count).to eq(1)
+      end
+
+      # Two copies of the job racing: each checks, sees no membership, and
+      # inserts. The unique index turns the loser away; it must carry on.
+      it 'carries on when a concurrent run adds the user between the check and the insert' do
+        user = create(:user, email: params[:user_email])
+        trip = trip_email.trip
+        TripUser.insert_all!([{ trip_id: trip.id, user_id: user.id }])
+        allow_any_instance_of(ActiveRecord::Associations::CollectionProxy).to receive(:exists?).and_return(false)
+
+        expect { AddUserToTrip.new.perform(params) }.not_to raise_error
+
+        expect(TripUser.where(trip_id: trip.id, user_id: user.id).count).to eq(1)
+        expect(TripSummaryMailer).to have_received(:summary_email)
+      end
+
       it 'sends the invitee a trip-invite push deep-linking to the trip' do
         allow(PushNotifier).to receive(:notify)
 

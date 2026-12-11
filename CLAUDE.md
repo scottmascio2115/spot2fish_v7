@@ -7,7 +7,7 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 - Ruby 3.3.14, Rails 8.0.x, PostgreSQL
 - Auth: Devise (`User#admin` gates admin features)
 - Frontend: ERB + Material Design 3 SCSS, esbuild + Sass (no Node framework)
-- Background: SuckerPunch jobs (in-process, no queue adapter); Redis for cache + Action Cable · AI: `AzureService` (`app/controllers/ai_controller.rb`)
+- Background: Active Job on Solid Queue (jobs stored in Postgres, run by a supervisor inside Puma: `config/puma.rb`, no worker dyno; dev runs jobs in-process, specs use the `:test` adapter); Redis for cache + Action Cable · AI: `AzureService` (`app/controllers/ai_controller.rb`)
 - Errors: Sentry · Tests: RSpec + FactoryBot · Throttling: rack-attack
 
 ## Commands
@@ -18,11 +18,13 @@ bin/verify         # full gate: rspec + rubocop + brakeman + vitest — green ==
 bin/rspec          # Ruby tests
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
 bin/rubocop        # lint
+ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
 bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
 bin/rails db:seed  # seed dev data (users below, all password "password")
 yarn build         # bundle JS; yarn build:css for SCSS
+bin/rails storage:verify  # release-phase storage guard (Procfile): no-op off Azure; aborts the release if uploads, signed URLs or existing files are broken
 
 rake starter_feed:backfill      # (re)seed personas, posts & public spots — idempotent
 rake starter_feed:fetch_videos  # refresh YouTube video cache (needs YOUTUBE_API_KEY)

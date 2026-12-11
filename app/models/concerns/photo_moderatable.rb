@@ -61,6 +61,6 @@ module PhotoModeratable
     @photo_moderation_pending = false
     return unless ContentModerationService.enabled?
 
-    ModeratePhotoJob.perform_async(self.class.name, id, moderated_attachment)
+    ModeratePhotoJob.perform_later(self.class.name, id, moderated_attachment)
   end
 end

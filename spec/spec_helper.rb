@@ -42,9 +42,16 @@ RSpec.configure do |config|
     DatabaseCleaner.clean_with(:truncation)
   end
 
+  # `without_transaction: true` opts an example out of the wrapping transaction
+  # (for statements Postgres refuses inside one, e.g. CREATE INDEX
+  # CONCURRENTLY). Such a spec must clean up after itself.
   config.around(:each) do |example|
-    DatabaseCleaner.cleaning do
+    if example.metadata[:without_transaction]
       example.run
+    else
+      DatabaseCleaner.cleaning do
+        example.run
+      end
     end
   end
 

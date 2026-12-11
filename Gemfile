@@ -5,9 +5,7 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
 ruby '3.3.14'
 
-# Pinned to the 8.0.x series. The 8.1 upgrade is pending the Active Storage Azure
-# adapter swap and is handled separately.
-gem 'rails', '~> 8.0.5'
+gem 'rails', '~> 8.1.4'
 
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
 gem 'sprockets-rails'
@@ -16,7 +14,7 @@ gem 'sprockets-rails'
 gem 'pg', '~> 1.1'
 
 # Use the Puma web server [https://github.com/puma/puma]
-gem 'puma', '~> 7.2'
+gem 'puma', '~> 8.2'
 
 # Bundle and transpile JavaScript [https://github.com/rails/jsbundling-rails]
 gem 'jsbundling-rails'
@@ -50,7 +48,8 @@ gem 'activerecord-postgres-earthdistance'
 # Reverse-geocode spot coordinates into city/state for human-readable labels
 gem 'geocoder'
 
-gem 'sucker_punch', '~> 3.0'
+# Durable, Postgres-backed Active Job backend (production; see config/queue.yml)
+gem 'solid_queue', '~> 1.7'
 
 # APNs pushes to the iOS app (token-based auth over HTTP/2)
 gem 'apnotic'
@@ -101,11 +100,7 @@ group :test do
   gem 'webmock'
 end
 
-# Held at 7.0.x: 7.1+ adds an end-of-life check that fails on Rails 8.0
-
-# (security support ended 2026-11-07). Lift the pin with the Rails 8.1 upgrade.
-
-gem 'brakeman', '~> 7.0.0', group: %i[development]
+gem 'brakeman', group: %i[development]
 
 gem 'rubocop', require: false
 
@@ -120,7 +115,7 @@ gem 'cssbundling-rails'
 gem 'observer'
 
 # Use Redis adapter to run Action Cable in production
-gem 'redis', '~> 4.0'
+gem 'redis', '~> 5.4'
 
 # Use Kredis to get higher-level data types in Redis [https://github.com/rails/kredis]
 # gem "kredis"
@@ -146,4 +141,4 @@ gem 'mini_magick', '~> 5.1'
 
 # Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
 # filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)
-gem 'azure-storage-blob', '~> 2.0', require: false
+gem 'azure-blob', '~> 0.10', require: false
