@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Run only the tests that cover a change, picked from the test map in
+# docs/app_map.yml (plus any changed spec files themselves).
+#
+#   bin/spec-for                    files changed on this branch vs origin/main (incl. uncommitted)
+#   bin/spec-for app/models/spot.rb specific files
+#   bin/spec-for --list             print the plan, run nothing
+#   bin/spec-for --no-system        skip browser (spec/system) specs for a faster loop
+#
+# This is the inner loop. bin/verify (the full gate) still has to pass before hand-off.
+require_relative '../script/agent_loop/spec_for'
+Dir.chdir(File.expand_path('..', __dir__))
+exit AgentLoop::SpecFor.cli(ARGV.dup)

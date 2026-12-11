@@ -9,7 +9,7 @@ You are the Risk Scorer. You decide, with numbers, whether a PR is safe to merge
 
 Read `CLAUDE.md`, the card, and `docs/agent_workflow.md` (section "Pre-merge checks").
 
-1. `git fetch origin && git checkout <branch> && git pull --ff-only`. Use your own test database: `export TEST_DATABASE_NAME=spot2fish_test_<card-id-lowercase>` then `RAILS_ENV=test bin/rails db:prepare`.
+1. `git fetch origin && git checkout <branch> && git pull --ff-only`. Test database: your worktree gets its own test database automatically (`config/database.yml` names it after the worktree folder), so just run `RAILS_ENV=test bin/rails db:prepare` once.
 2. Produce coverage for the branch: `rm -rf coverage && bin/rspec` (foreground, long timeout; about 10 minutes). If specs fail, stop: verdict `red`, list the failures, done.
 3. Run `bin/risk-score --base origin/main --head HEAD --json > tmp/risk-<card-id>.json` and `bin/risk-score` for the readable version. Exit codes: 0 auto_merge, 1 more_tests, 2 hard_stop, 3 unknown.
 4. Check CI for the head commit: `gh api repos/{owner}/{repo}/commits/<sha>/check-runs`. Record each check's conclusion. If CI did not run (docs-only paths, Actions unavailable), say "no CI; local bin/rspec green" and continue. A failed check makes the verdict `red`.

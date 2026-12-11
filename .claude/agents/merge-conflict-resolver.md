@@ -13,7 +13,7 @@ Read `CLAUDE.md`, the card, and the skills it lists.
 
 ```bash
 git fetch origin && git checkout <branch> && git pull --ff-only
-export TEST_DATABASE_NAME=spot2fish_test_<card-id-lowercase>
+RAILS_ENV=test bin/rails db:prepare   # this worktree's own test DB (config/database.yml)
 git merge --no-edit origin/main
 ```
 Never rebase a pushed branch and never force-push: reviewers' links and the card's history point at these commits.

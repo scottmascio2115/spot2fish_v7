@@ -1,0 +1,52 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bin/verify)",
+      "Bash(bin/verify:*)",
+      "Bash(bin/rspec:*)",
+      "Bash(bin/spec-for:*)",
+      "Bash(bin/app-map:*)",
+      "Bash(bin/rubocop:*)",
+      "Bash(bundle exec brakeman:*)",
+      "Bash(bundle exec rspec:*)",
+      "Bash(bin/risk-score:*)",
+      "Bash(bin/migration-guard:*)",
+      "Bash(bin/secret-scan:*)",
+      "Bash(yarn test:*)",
+      "Bash(yarn vitest:*)",
+      "Bash(yarn build:*)",
+      "Bash(RAILS_ENV=test bin/rails db:prepare)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git fetch:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git worktree:*)",
+      "Bash(git push -u origin card/:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Read(./config/master.key)",
+      "Read(./config/credentials/*.key)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start.sh",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}
