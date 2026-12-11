@@ -12,8 +12,8 @@ RSpec.describe TripSummaryKickoffJob, type: :job do
 
       described_class.new.perform(trip.id)
 
-      expect(AddUserToTrip).to have_received(:perform_async).with(user_email: 'first@example.com')
-      expect(AddUserToTrip).to have_received(:perform_async).with(user_email: 'second@example.com')
+      expect(AddUserToTrip).to have_received(:perform_async).with({ trip_id: trip.id, user_email: 'first@example.com' })
+      expect(AddUserToTrip).to have_received(:perform_async).with({ trip_id: trip.id, user_email: 'second@example.com' })
     end
 
     it 'enqueues nothing when the trip has no invited emails' do

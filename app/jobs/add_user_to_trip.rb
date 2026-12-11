@@ -5,7 +5,7 @@ class AddUserToTrip
 
   def perform(params)
     email = params[:user_email]
-    trip = find_trip_by_email(email)
+    trip = find_trip(params[:trip_id], email)
     return false unless trip
 
     user = find_or_create_user(email)
@@ -18,6 +18,16 @@ class AddUserToTrip
   end
 
   private
+
+  # The invite names its trip. Looking the trip up by email alone returned the
+  # first trip that address was ever invited to, so a repeat invitee was never
+  # added to the new trip. The email-only lookup remains for callers that do
+  # not pass a trip id.
+  def find_trip(trip_id, email)
+    return find_trip_by_email(email) if trip_id.blank?
+
+    TripEmail.find_by(trip_id:, email:)&.trip
+  end
 
   def find_trip_by_email(email)
     TripEmail.find_by(email:)&.trip
@@ -33,7 +43,7 @@ class AddUserToTrip
   end
 
   def add_user_to_trip(trip, user)
-    trip.users << user
+    trip.users << user unless trip.users.exists?(user.id)
   end
 
   def send_trip_summary_emails(trip)

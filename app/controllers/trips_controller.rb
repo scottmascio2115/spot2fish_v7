@@ -20,6 +20,7 @@ class TripsController < ApplicationController
     if @trip.save
       add_spots_to_trip(@trip.reload)
       add_emails_to_trip(@trip.reload)
+      invite_participants(@trip)
       refresh_or_respond_with_success trips_path, 'Trip was successfully created.'
     else
       render :new, status: :unprocessable_content
@@ -62,6 +63,15 @@ class TripsController < ApplicationController
     parsed_participant_emails.each do |email|
       trip.trip_emails.create(email:)
     end
+  end
+
+  # Kick off the invites only now that the invited emails are saved. (This used
+  # to be a Trip after_create callback, which fired before any trip_emails row
+  # existed — the job found nobody to invite.)
+  def invite_participants(trip)
+    return unless trip.trip_emails.exists?
+
+    TripSummaryKickoffJob.perform_async(trip.id)
   end
 
   def parsed_participant_emails

@@ -10,6 +10,9 @@ RSpec.describe 'Trips', type: :system, js: true do
 
     describe 'creating a trip' do
       it 'creates a trip with dates, a spot, and a participant' do
+        # Creating a trip with a participant now enqueues the invite job; keep
+        # its background thread (user creation, mail) out of this UI spec.
+        allow(TripSummaryKickoffJob).to receive(:perform_async)
         spot = create(:spot, users: [user], name: 'Trip Spot')
 
         visit new_trip_path
@@ -27,6 +30,7 @@ RSpec.describe 'Trips', type: :system, js: true do
         expect(trip.name).to eq('Keys Weekend')
         expect(trip.spots).to include(spot)
         expect(trip.trip_emails.pluck(:email)).to include('buddy@example.com')
+        expect(TripSummaryKickoffJob).to have_received(:perform_async).with(trip.id)
       end
     end
 

@@ -15,12 +15,4 @@ class Trip < ApplicationRecord
   validates :end_date, presence: true
 
   scope :ordered, -> { order(id: :desc) }
-
-  after_create :trip_summary_kickoff_worker
-
-  private
-
-  def trip_summary_kickoff_worker
-    TripSummaryKickoffJob.perform_async(id) unless Rails.env.test?
-  end
 end

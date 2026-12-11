@@ -30,6 +30,39 @@ RSpec.describe 'Trips', type: :request do
     end
 
     describe 'POST /trips' do
+      before { allow(TripSummaryKickoffJob).to receive(:perform_async) }
+
+      it 'kicks off the invites once the invited emails are saved' do
+        emails_at_kickoff = nil
+        allow(TripSummaryKickoffJob).to receive(:perform_async) do |trip_id|
+          emails_at_kickoff = TripEmail.where(trip_id: trip_id).pluck(:email)
+        end
+
+        post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, b@example.com') }
+
+        expect(emails_at_kickoff).to match_array(%w[a@example.com b@example.com])
+      end
+
+      it 'does not kick off invites for a trip without invited emails' do
+        post trips_path, params: { trip: base_attrs }
+
+        expect(TripSummaryKickoffJob).not_to have_received(:perform_async)
+      end
+
+      # The whole chain, run inline: create -> kickoff -> AddUserToTrip. The
+      # summary mailer is stubbed here only because its call site is fixed
+      # separately (see the AddUserToTrip spec for that fix).
+      it 'adds each invited address to the new trip' do
+        allow(TripSummaryMailer).to receive(:summary_email).and_return(double(deliver_now: true))
+        allow(TripSummaryKickoffJob).to receive(:perform_async) { |trip_id| TripSummaryKickoffJob.new.perform(trip_id) }
+        allow(AddUserToTrip).to receive(:perform_async) { |args| AddUserToTrip.new.perform(args) }
+
+        post trips_path, params: { trip: base_attrs.merge(emails: 'pal@example.com') }
+
+        trip = user.trips.last
+        expect(trip.users.pluck(:email)).to match_array([user.email, 'pal@example.com'])
+      end
+
       it 'creates a trip without spots or emails' do
         expect { post trips_path, params: { trip: base_attrs } }.to change(user.trips, :count).by(1)
         expect(response).to redirect_to(trips_path)
