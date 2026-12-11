@@ -37,7 +37,7 @@ class ProfilesController < ApplicationController
     @user = User.find(params[:id])
     @heading = 'Followers'
     @empty_message = 'No followers yet.'
-    @users = @user.followers.order(:created_at).page(params[:page]).per(30)
+    @users = @user.followers.with_attached_avatar.order(:created_at).page(params[:page]).per(30)
     @angler_stats = directory_stats(@users)
     render :connections
   end
@@ -46,7 +46,7 @@ class ProfilesController < ApplicationController
     @user = User.find(params[:id])
     @heading = 'Following'
     @empty_message = 'Not following anyone yet.'
-    @users = @user.following.order(:created_at).page(params[:page]).per(30)
+    @users = @user.following.with_attached_avatar.order(:created_at).page(params[:page]).per(30)
     @angler_stats = directory_stats(@users)
     render :connections
   end

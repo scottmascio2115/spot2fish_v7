@@ -21,7 +21,7 @@ module StarterFeed
     end
 
     def run
-      accounts = User.official.order(:id).to_a
+      accounts = personas
       needed = accounts.size * @posts_per_user
       if accounts.empty? || @videos.size < needed
         log("Aborting: need #{needed} videos for #{accounts.size} accounts, have #{@videos.size}; " \
@@ -34,6 +34,15 @@ module StarterFeed
     end
 
     private
+
+    # The house personas whose posts are replaced. The founder's account is
+    # flagged `official` too (so new anglers auto-follow it), but it belongs
+    # to a real person: its posts — the curated `founder:backfill` videos and
+    # anything the founder writes — and the comments on them must survive the
+    # nightly reset.
+    def personas
+      User.official.where(founder: false).order(:id).to_a
+    end
 
     def replace_posts(accounts)
       queue = @videos.shuffle

@@ -5,7 +5,12 @@
 # eligibility + tiebreak rules). Like other feed-visible content it is
 # commentable and reportable (auto-hidden the moment it's flagged).
 #
-# Privacy: a trophy may be won by a catch tied to a PRIVATE spot. The trophy
+# Privacy: only a PUBLIC catch can hold a trophy (TrophyAwarder enforces it and
+# re-awards the moment a catch is made private). `visible` / `viewable_by?`
+# repeat the rule on the read side, so a row that predates the rule, or one left
+# behind by a callback-skipping write, still never reaches another angler.
+#
+# A trophy may be won by a catch tied to a PRIVATE spot. The trophy
 # still displays, but `public_spot?` is false and the UI must redact the spot's
 # name/location (DESIGN DECISION 3) — never read `spot` directly in a view
 # without gating on `public_spot?`.
@@ -31,6 +36,34 @@ class Trophy < ApplicationRecord
   alias angler user
 
   scope :ordered, -> { joins(:fish).order('fishes.name ASC', category: :asc) }
+
+  # A trophy card is its winning catch (photo, angler, measurement), so it is
+  # hidden while EITHER the trophy itself or that catch has a pending report.
+  # Overrides Reportable's scope/predicate so every trophy surface (case, feed,
+  # profile, likes) inherits the rule.
+  scope :not_under_review, lambda {
+    pending = Report.where(status: :pending)
+    where.not(id: pending.where(reportable_type: 'Trophy').select(:reportable_id))
+         .where.not(catch_id: pending.where(reportable_type: 'Catch').select(:reportable_id))
+  }
+
+  # Trophies whose winning catch is public — the only ones anyone but the
+  # catch's owner may see.
+  scope :held_by_public_catch, -> { where(catch_id: Catch.shared_publicly.select(:id)) }
+
+  # What every list surface (trophy case, feed, profile) reads from.
+  scope :visible, -> { not_under_review.held_by_public_catch }
+
+  # Mirrors Catch#viewable_by?: the likes, comments and reports controllers all
+  # consult this, so nobody can interact with a trophy they may not see.
+  def viewable_by?(user)
+    catch.viewable_by?(user)
+  end
+
+  def under_review?
+    # One query covering both the trophy's and the catch's reports.
+    !self.class.not_under_review.exists?(id)
+  end
 
   # The measured value that earned this trophy (length for a length trophy,
   # weight for a weight trophy).

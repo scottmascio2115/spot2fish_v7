@@ -41,7 +41,7 @@ FactoryBot.define do
     end
 
     trait :not_email_enrolled do
-      email_enrolled { true }
+      email_enrolled { false }
     end
   end
 end
