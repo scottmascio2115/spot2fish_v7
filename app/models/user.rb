@@ -66,10 +66,13 @@ class User < ApplicationRecord
   attr_accessor :spots_count
 
   # Include default devise modules. Others available are:
-  # :confirmable, :lockable, :timeoutable and :omniauthable
+  # :timeoutable and :omniauthable
+  #
+  # :lockable — 10 consecutive failed sign-ins lock the account for 30 minutes
+  # (config/initializers/devise.rb). It unlocks by time only: no unlock emails.
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable,
-         :trackable, :confirmable
+         :trackable, :confirmable, :lockable
 
   # Curated, clearly-labeled Spot2Fish accounts (e.g. "Spot2Fish Guides").
   # New users auto-follow these on signup and they seed the Discover feed.

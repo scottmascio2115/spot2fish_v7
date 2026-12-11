@@ -14,7 +14,7 @@ class DevSessionsController < ApplicationController
     return head(:forbidden) unless Rails.env.development?
 
     user = params[:admin].present? ? find_or_create_admin : find_or_create_user
-    user.update!(agreed_to_terms: true) unless user.agreed_to_terms?
+    make_signable(user)
     # Set the remember cookie so dev builds of the iOS app stay signed in
     # across cold starts, matching the real native login flow. Devise's
     # rememberable hook sets the cookie when the attribute is truthy at sign-in.
@@ -24,6 +24,14 @@ class DevSessionsController < ApplicationController
   end
 
   private
+
+  def make_signable(user)
+    user.update!(agreed_to_terms: true) unless user.agreed_to_terms?
+    # A locked account can't be signed in even by `sign_in` (Devise signs it
+    # straight back out), so wrong-password testing in dev would otherwise
+    # break quick-login — and every iOS UI test — for 30 minutes.
+    user.unlock_access! if user.access_locked?
+  end
 
   def find_or_create_admin
     User.where(admin: true).first || create_dev_user('admin@spot2fish.com', admin: true)

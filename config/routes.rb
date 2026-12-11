@@ -1,7 +1,11 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
-  devise_for :users, controllers: { registrations: 'users/registrations', sessions: 'users/sessions' }
+  # :lockable unlocks by time only, so its email-unlock endpoints stay unmounted:
+  # POST /users/unlock would mail an unlock link (and say whether an address is
+  # locked) no matter which unlock strategy is configured.
+  devise_for :users, skip: [:unlocks],
+                     controllers: { registrations: 'users/registrations', sessions: 'users/sessions' }
 
   if Rails.env.development?
     post 'dev/login', to: 'dev_sessions#create', as: :dev_login
