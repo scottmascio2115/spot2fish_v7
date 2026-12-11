@@ -7,10 +7,10 @@ require 'rails_helper'
 # upload to the email a member receives never ran in one piece. Here only the
 # Azure Content Safety HTTP endpoint is faked (WebMock); the upload callback,
 # ModeratePhotoJob, the real service, the notification jobs and the mailers all
-# run for real. SuckerPunch's thread pool can't see the example's transaction,
-# so the notification jobs run on the calling thread, and the moderation job is
-# run with exactly the arguments the upload callback enqueued, once the upload
-# has finished (as the pool would in production).
+# run for real. The notification jobs run on the calling thread, and the
+# moderation job is run (with its retries) with exactly the arguments the
+# upload callback enqueued, once the upload has finished, as the queue would in
+# production.
 RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, type: :job do
   include WebMock::API
   include ActiveJob::TestHelper
@@ -23,7 +23,7 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
 
   def perform_inline(*job_classes)
     job_classes.each do |job|
-      allow(job).to receive(:perform_async) { |*args| job.new.perform(*args) }
+      allow(job).to receive(:perform_later) { |*args| job.perform_now(*args) }
     end
   end
 
@@ -40,10 +40,12 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
     record
   end
 
-  # Attaches the image, then performs whatever the upload callback enqueued.
+  # Attaches the image, then performs whatever the upload callback enqueued,
+  # followed by any retries the job schedules for itself.
   def upload_and_moderate(record, name)
     attach_image(record, name)
-    enqueued_moderations.shift(enqueued_moderations.size).each { |args| ModeratePhotoJob.new.perform(*args) }
+    enqueued_moderations.shift(enqueued_moderations.size).each { |args| ModeratePhotoJob.perform_now(*args) }
+    perform_enqueued_jobs(only: ModeratePhotoJob) while enqueued_jobs.any? { |job| job[:job] == ModeratePhotoJob }
     record
   end
 
@@ -66,7 +68,7 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
     allow(ENV).to receive(:fetch).with('content_safety_threshold', nil).and_return(nil)
     allow(Sentry).to receive(:capture_message)
     allow(Sentry).to receive(:capture_exception)
-    allow(ModeratePhotoJob).to receive(:perform_async) { |*args| enqueued_moderations << args }
+    allow(ModeratePhotoJob).to receive(:perform_later) { |*args| enqueued_moderations << args }
     perform_inline(ReportNotificationJob, AvatarModerationNotificationJob)
   end
 
@@ -108,7 +110,8 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
       expect { upload_and_moderate(user, :avatar) }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
 
       expect(deliveries).to be_empty
-      expect(Sentry).to have_received(:capture_exception).with(instance_of(ContentModerationService::Error))
+      expect(Sentry).to have_received(:capture_exception)
+        .with(instance_of(ContentModerationService::Error), extra: { unscreened_photo: "User##{user.id} avatar" }).once
     end
 
     it 'never screens a trusted preset avatar' do
@@ -130,7 +133,7 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
 
     it 'has already stored the image by the time moderation is enqueued' do
       stored_at_enqueue = nil
-      allow(ModeratePhotoJob).to receive(:perform_async) do
+      allow(ModeratePhotoJob).to receive(:perform_later) do
         stored_at_enqueue = user.avatar.blob.service.exist?(user.avatar.blob.key)
       end
 

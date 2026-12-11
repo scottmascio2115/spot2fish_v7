@@ -99,18 +99,16 @@ RSpec.describe 'Catches', type: :request do
       end
 
       it 'enqueues photo moderation when a catch is logged with a photo', :photo_moderation do
-        allow(ModeratePhotoJob).to receive(:perform_async)
         params = valid_params.deep_merge(catch: { photo: fixture_file_upload('sample.png', 'image/png') })
 
         post catches_path, params: params
 
-        expect(ModeratePhotoJob).to have_received(:perform_async).with('Catch', user.catches.last.id, 'photo')
+        expect(ModeratePhotoJob).to have_been_enqueued.with('Catch', user.catches.last.id, 'photo')
       end
 
       it 'does not enqueue photo moderation for a photoless catch', :photo_moderation do
-        allow(ModeratePhotoJob).to receive(:perform_async)
         post catches_path, params: valid_params
-        expect(ModeratePhotoJob).not_to have_received(:perform_async)
+        expect(ModeratePhotoJob).not_to have_been_enqueued
       end
     end
 

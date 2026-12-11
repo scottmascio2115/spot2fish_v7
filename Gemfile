@@ -50,7 +50,8 @@ gem 'activerecord-postgres-earthdistance'
 # Reverse-geocode spot coordinates into city/state for human-readable labels
 gem 'geocoder'
 
-gem 'sucker_punch', '~> 3.0'
+# Durable, Postgres-backed Active Job backend (production; see config/queue.yml)
+gem 'solid_queue', '~> 1.7'
 
 # APNs pushes to the iOS app (token-based auth over HTTP/2)
 gem 'apnotic'

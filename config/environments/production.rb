@@ -61,8 +61,16 @@ Rails.application.configure do
   # lib/redis_config.rb.
   config.cache_store = :redis_cache_store, RedisConfig.cache_options
 
-  # Replace the default in-process and non-durable queuing backend for Active Job.
-  # config.active_job.queue_adapter = :resque
+  # Durable Active Job backend: Solid Queue, with its tables in the primary
+  # database (single-database setup, so no `config.solid_queue.connects_to`).
+  # Queued jobs live in Postgres and survive dyno restarts and deploys.
+  #
+  # The queue is run by a supervisor inside the web process: config/puma.rb
+  # starts it by default in production, with nothing to set.
+  #
+  # ACTIVE_JOB_QUEUE_ADAPTER is the no-deploy rollback lever: set it to `async`
+  # to go back to in-process, non-durable execution.
+  config.active_job.queue_adapter = ENV.fetch('ACTIVE_JOB_QUEUE_ADAPTER', 'solid_queue').to_sym
 
   # Ignore bad email addresses and do not raise email delivery errors.
   # Set this to true and configure the email server for immediate delivery to raise delivery errors.
