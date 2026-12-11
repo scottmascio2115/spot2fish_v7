@@ -1,0 +1,38 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runtime smoke checks: boot the app in production mode behind the real
+# config/puma.rb and assert behaviour over HTTP. This is the automated stand-in
+# for "deploy it somewhere and look", run by .github/workflows/runtime-smoke.yml.
+#
+#   ruby script/runtime_smoke.rb puma
+#   ruby script/runtime_smoke.rb redis   # needs RUNTIME_SMOKE_REDIS_STOP / _START
+#
+# Expects what a deploy has: a migrated database (DATABASE_URL), a Redis
+# (REDIS_URL), precompiled assets, and the production environment's variables
+# (the workflow uses the same placeholders as the "Production boot" CI job).
+# Uses no secrets and reaches nothing outside the machine. Server logs land in
+# tmp/runtime_smoke/.
+
+require 'fileutils'
+require_relative 'runtime_smoke/harness'
+require_relative 'runtime_smoke/puma_stage'
+require_relative 'runtime_smoke/redis_stage'
+
+STAGES = {
+  'puma' => RuntimeSmoke::PumaStage,
+  'redis' => RuntimeSmoke::RedisStage
+}.freeze
+
+names = ARGV.empty? ? STAGES.keys : ARGV
+unknown = names - STAGES.keys
+abort "Unknown stage(s): #{unknown.join(', ')}. Known: #{STAGES.keys.join(', ')}" if unknown.any?
+
+$stdout.sync = true
+begin
+  names.each { |name| STAGES.fetch(name).run }
+  puts "\nRuntime smoke passed: #{names.join(', ')}"
+rescue RuntimeSmoke::Failure => e
+  warn "\nFAILED: #{e.message}"
+  exit 1
+end
