@@ -205,9 +205,12 @@ module RuntimeSmoke
         status.success? || status.exitstatus == 143 || status.termsig == Signal.list['TERM']
       end
       check('shutdown was graceful') { server.log.include?('Gracefully') }
-      log = server.log
-      check('every Solid Queue supervisor that was started has shut down') do
-        log.scan('Started Supervisor(async)').size == log.scan('Shutdown Supervisor(async)').size
+      # Since the last boot only: on a hot restart the plugin itself starts a
+      # supervisor just before Puma re-executes, and that one never logs a stop.
+      last_boot = server.log.split('Puma starting in').last
+      check('the Solid Queue supervisor shut down with Puma') do
+        last_boot.scan('Started Supervisor(async)').size == 1 &&
+          last_boot.scan('Shutdown Supervisor(async)').size == 1
       end
       check('no worker process is left behind') do
         wait_until(5) { worker_pids.none? { |pid| alive?(pid) } }
