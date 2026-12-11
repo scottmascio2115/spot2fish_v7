@@ -1,0 +1,188 @@
+name: Heroku build
+
+# Builds the app with Heroku's own buildpacks on Heroku's own stack image, then
+# runs what was built. The other workflows boot the app on the runner's Ubuntu
+# with a Ruby from setup-ruby and apt's libraries; that does not show that the
+# buildpacks can build this repo, or that the result runs on the stack image.
+# This is the automated replacement for "push it to Heroku and see".
+#
+#   build    `pack build` with heroku/builder:24 and the buildpacks in
+#            project.toml (heroku/nodejs, heroku/ruby, heroku/procfile). The
+#            Ruby buildpack runs `rake assets:precompile` with no master key
+#            and no database, as a build has. script/heroku_image/build_log_check.rb
+#            then fails the job on anything the buildpacks flagged.
+#   run      script/runtime_smoke.rb heroku_image: the image's `release`
+#            process (storage:verify against Azurite, then db:migrate), then
+#            its default `web` process bound to $PORT, checked over HTTP:
+#            /up, pages with their fingerprinted assets, a sign-in, a job
+#            enqueued by a request and executed by Solid Queue inside that
+#            Puma, and a clean stop on SIGTERM inside 30 seconds.
+#   photos   script/heroku_image/image_processing_check.rb inside the image:
+#            JPEG, PNG and HEIC through the upload path with the stack's own
+#            ImageMagick and codecs.
+#   size     the image's app layers as a compressed tarball, against Heroku's
+#            500 MB slug limit.
+#
+# heroku/builder:24 and its run image heroku/heroku:24 are deliberately NOT
+# pinned to a digest: the point is to build with the buildpacks and stack image
+# Heroku serves today. The digests used are printed in the job summary.
+#
+# No secrets: the database, Redis and storage emulator are throwaway service
+# containers, the storage key is Azurite's published development key, and
+# SECRET_KEY_BASE is random per run. Outgoing mail is pinned to loopback.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heroku-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PACK_VERSION: 0.41.0
+  PACK_SHA256: bfe7d0d2db7516eb1dd3d17a001746cd11e5ac2263f097ca43987fe32f69ed30
+  BUILDER: heroku/builder:24
+  HEROKU_IMAGE: spot2fish-heroku:ci
+
+jobs:
+  build:
+    name: Heroku buildpacks build, release and web
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        ports: ["10000:10000"]
+    # What the containers are given at run time (script/runtime_smoke/
+    # heroku_image_stage.rb passes exactly these, plus PORT). RAILS_ENV is not
+    # here on purpose: the image has to set it. The storage values are
+    # Azurite's fixed development credentials, as in storage-azurite.yml.
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_heroku_build
+      REDIS_URL: redis://localhost:6379/1
+      AZURE_STORAGE_ACCOUNT_NAME: devstoreaccount1
+      AZURE_STORAGE_ACCESS_KEY: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
+      AZURE_STORAGE_BLOB_HOST: http://127.0.0.1:10000/devstoreaccount1
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pack ${{ env.PACK_VERSION }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/pack.tgz" \
+            "https://github.com/buildpacks/pack/releases/download/v${PACK_VERSION}/pack-v${PACK_VERSION}-linux.tgz"
+          echo "${PACK_SHA256}  $RUNNER_TEMP/pack.tgz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/pack"
+          tar -xzf "$RUNNER_TEMP/pack.tgz" -C "$RUNNER_TEMP/pack"
+          echo "$RUNNER_TEMP/pack" >> "$GITHUB_PATH"
+
+      # The buildpacks' own cache (installed gems, node_modules, the Sprockets
+      # cache), which is what Heroku keeps between builds of an app.
+      - name: Restore the buildpack cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/buildpack-cache
+          key: heroku-build-v1-${{ hashFiles('Gemfile.lock', 'yarn.lock', '.ruby-version', 'package.json', 'project.toml') }}
+          restore-keys: heroku-build-v1-
+
+      - name: Build with Heroku's buildpacks
+        # No --env: the build gets no config vars at all, so no master key, no
+        # database and no storage credentials, which is the least a Heroku
+        # build can have. Whatever assets:precompile needs must come from the
+        # buildpack and the repo.
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/buildpack-cache" tmp/heroku_build
+          pack build "$HEROKU_IMAGE" \
+            --builder "$BUILDER" \
+            --descriptor project.toml \
+            --cache "type=build;format=bind;source=$RUNNER_TEMP/buildpack-cache" \
+            2>&1 | tee tmp/heroku_build/build.log
+
+      - name: Make the buildpack cache readable for saving
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/buildpack-cache"
+
+      - name: Save the buildpack cache
+        if: success() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/buildpack-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - uses: ruby/setup-ruby@v1
+
+      - name: The build log has nothing the buildpacks flagged
+        run: ruby script/heroku_image/build_log_check.rb tmp/heroku_build/build.log
+
+      - name: Wait for Azurite
+        run: |
+          for _ in $(seq 1 30); do
+            if (exec 3<>/dev/tcp/127.0.0.1/10000) 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Azurite did not start listening on port 10000" >&2
+          exit 1
+
+      - name: A random SECRET_KEY_BASE for this run
+        run: |
+          key="$(openssl rand -hex 64)"
+          echo "::add-mask::$key"
+          echo "SECRET_KEY_BASE=$key" >> "$GITHUB_ENV"
+
+      - name: Release, then web, checked over HTTP
+        env:
+          HEROKU_IMAGE_POSTGRES: ${{ job.services.postgres.id }}
+        run: ruby script/runtime_smoke.rb heroku_image
+
+      - name: Photos (JPEG, PNG, HEIC) with the stack image's libraries
+        run: ruby script/runtime_smoke.rb heroku_image_photos
+
+      - name: Image and slug size
+        run: ruby script/heroku_image/size_report.rb "$HEROKU_IMAGE" "$BUILDER" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: heroku-build-logs
+          path: |
+            tmp/heroku_build/
+            tmp/runtime_smoke/
+          retention-days: 7
+          if-no-files-found: ignore
