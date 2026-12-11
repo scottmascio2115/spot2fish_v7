@@ -63,11 +63,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         // UI tests launch with --uitest-reset: back every webview with an
         // ephemeral data store so each run starts signed out, with no
-        // cookie-wipe races and no pollution of the developer's session.
-        if ProcessInfo.processInfo.arguments.contains("--uitest-reset") {
+        // cookie-wipe races and no pollution of the developer's session, and
+        // keep it off every origin but the server under test (see
+        // UITestNetworkIsolation; SceneDelegate holds the tabs back until the
+        // rules are compiled).
+        if UITestNetworkIsolation.isEnabled {
             let ephemeralStore = WKWebsiteDataStore.nonPersistent()
             Hotwire.config.makeCustomWebView = { configuration in
                 configuration.websiteDataStore = ephemeralStore
+                UITestNetworkIsolation.apply(to: configuration)
                 return WKWebView(frame: .zero, configuration: configuration)
             }
         }

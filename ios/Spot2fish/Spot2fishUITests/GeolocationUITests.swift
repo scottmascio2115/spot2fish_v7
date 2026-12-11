@@ -21,7 +21,7 @@ final class GeolocationUITests: Spot2fishUITestCase {
         // springboard directly). Absent if a prior run already granted.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.alerts.buttons["Allow While Using App"]
-        if allow.waitForExistence(timeout: 10) {
+        if allow.waitForExistence(timeout: 20) {
             allow.tap()
         }
 

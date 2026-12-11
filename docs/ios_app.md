@@ -149,6 +149,32 @@ Moving to 1.3 requires:
     (`app/javascript/**`, the layouts, `package.json`/`yarn.lock`,
     `Gemfile.lock`). It is the check that covers a Turbo or bridge upgrade
     inside the real WKWebView.
+  - What keeps the gate deterministic (each one answers a CI failure):
+    - The simulator is resolved at run time, never assumed. `bin/ios-test`
+      waits for the simulator runtime, picks the `DEVICE` (default iPhone 17)
+      by UDID, creates it if the machine has none, falls back to any available
+      iPhone, boots it and passes `id=<UDID>` to xcodebuild. A device *name*
+      makes xcodebuild give up after 60 s on a runner whose CoreSimulator is
+      still cold.
+    - The app under test talks to the Rails server and nothing else. The
+      layouts link a render- and script-blocking stylesheet from a third-party
+      font host, so a simulator that cannot finish an HTTPS handshake (seen in
+      CI: its trust daemon stopped answering) never runs the JS bundle, Turbo
+      never boots and every tab sits on the native spinner. With
+      `--uitest-reset` the app installs a WebKit content rule list
+      (`UITestNetworkIsolation`, Debug only) that refuses every other origin
+      at once. Consequence: the suite runs without the web fonts (icons show
+      their ligature names) and without map tiles; it asserts on neither.
+    - The server counts as ready only once the sign-in page renders both
+      quick-login buttons, and the harness requests everything a launch needs
+      (path configuration, tab roots, stylesheet, script) before the first test.
+    - Waits are upper bounds sized for a hosted runner, and return as soon as
+      the element appears: `setUp` waits up to `launchLoad` (300 s) for the
+      first rendered page, so launch cost never eats a test's own waits
+      (`coldLoad` 120 s, `warmLoad` 60 s, `nativeUI` 30 s); "it is gone"
+      checks use `waitForNonExistence` instead of a short fixed pause.
+    - Both workflows have `workflow_dispatch`, so a change to the gate can be
+      run on its branch the way a push to main would run it.
   - Deliberately not automated: UI-driven spot deletion (the edit sheet's
     below-the-fold delete link defeats XCUITest scrolling; the destroy →
     refresh_historical_location behavior is pinned by request specs),
