@@ -16,11 +16,30 @@ VIEWPORT_SIZES = {
   mobile: [390, 844] # iPhone 12/13/14-ish portrait
 }.freeze
 
+# Selenium reuses one browser window for the whole run, so the window keeps the
+# size the previous example left it at. Every JS example therefore asks for its
+# viewport before it starts (desktop unless it is inside `across_viewports`),
+# and this only talks to the browser when the size actually has to change: a
+# real resize costs a few hundred milliseconds, and examples of one viewport
+# run back to back.
+module ViewportSizer
+  class << self
+    def resize(driver, viewport)
+      browser = driver.browser
+      return if @browser.equal?(browser) && @viewport == viewport
+
+      browser.manage.window.resize_to(*VIEWPORT_SIZES.fetch(viewport))
+      @browser = browser
+      @viewport = viewport
+    end
+  end
+end
+
 module ViewportMacros
   def across_viewports(&block)
-    VIEWPORT_SIZES.each do |viewport, (width, height)|
+    VIEWPORT_SIZES.each_key do |viewport|
       context "[#{viewport}]", viewport: viewport do
-        before { page.driver.browser.manage.window.resize_to(width, height) }
+        before { ViewportSizer.resize(page.driver, viewport) }
         class_exec(&block)
       end
     end
@@ -42,12 +61,4 @@ end
 RSpec.configure do |config|
   config.extend ViewportMacros, type: :system
   config.include ViewportHelpers, type: :system
-
-  # Selenium reuses one browser window for the whole run, so a mobile example
-  # would leak its narrow size into the next spec. Reset to desktop after each
-  # JS example; across_viewports' own before hook re-applies mobile where needed.
-  config.after(:each, type: :system, js: true) do
-    width, height = VIEWPORT_SIZES[:desktop]
-    page.driver.browser.manage.window.resize_to(width, height)
-  end
 end

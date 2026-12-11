@@ -48,8 +48,8 @@
       </div>
 
       <p class="m3-landing-hero__trust">
-        Trusted by <strong><%= User.count %></strong> anglers ·
-        <strong><%= Spot.count %></strong> spots saved
+        Trusted by <strong><%= landing_stats.anglers %></strong> anglers ·
+        <strong><%= landing_stats.spots %></strong> spots saved
       </p>
     </div>
 
@@ -85,7 +85,7 @@
   <section class="m3-landing-section">
     <h2 class="md-typescale-headline-medium text-center mb-2">Real spots, on a real map</h2>
     <p class="m3-landing-section__lead">
-      Explore <%= Spot.publicly_listed.count %> public fishing spots — piers, lakes,
+      Explore <%= landing_stats.public_spots %> public fishing spots — piers, lakes,
       jetties and rivers across the US. Click a marker to check one out.
     </p>
     <div class="m3-us-map m3-us-map--teaser"
@@ -147,13 +147,13 @@
       </div>
       <div class="col-md-3">
         <div class="m3-stat-card">
-          <div class="m3-stat-card__value"><%= User.count %></div>
+          <div class="m3-stat-card__value"><%= landing_stats.anglers %></div>
           <div class="m3-stat-card__label">Anglers</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="m3-stat-card">
-          <div class="m3-stat-card__value"><%= Spot.count %></div>
+          <div class="m3-stat-card__value"><%= landing_stats.spots %></div>
           <div class="m3-stat-card__label">Spots Saved</div>
         </div>
       </div>

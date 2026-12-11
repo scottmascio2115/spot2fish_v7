@@ -15,6 +15,7 @@ class PublicSpotsController < BasePublicController
     scope = Spot.publicly_listed
     scope = scope.where('spots.name ILIKE ?', "%#{sanitize_sql_like(@query)}%") if @query.present?
     @spots_by_state = group_by_state(scope)
+    @directory_cache_key = directory_cache_key(@spots_by_state)
   end
 
   def show
@@ -64,6 +65,21 @@ class PublicSpotsController < BasePublicController
          .group_by { |spot| spot.state.presence }
          .sort_by { |state, _spots| [state ? 0 : 1, state.to_s] }
          .to_h
+  end
+
+  # Fragment-cache key for the directory: a digest of exactly the rows about to
+  # be rendered (which spots, and every field a row prints), built from the
+  # records this action already loaded, so it costs no query. Keying on
+  # max(updated_at) alone kept a spot's link in the cached page after it left
+  # the listing (reported, made private, deleted, owner flagged as a smoke
+  # account) unless it happened to be the newest row; a count would still miss
+  # one spot leaving as another joins, and neither notices a backfill that
+  # skips updated_at.
+  def directory_cache_key(spots_by_state)
+    rows = spots_by_state.values.flatten.sort_by(&:id).map do |spot|
+      [spot.id, spot.slug, spot.name, spot.state, spot.location_label, spot.updated_at&.utc&.iso8601(6)]
+    end
+    Digest::SHA256.hexdigest(rows.to_json)
   end
 
   def map_marker(spot)

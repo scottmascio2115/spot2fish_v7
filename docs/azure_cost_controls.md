@@ -76,6 +76,10 @@ Setup:
 - `config/initializers/rack_attack.rb` — per-IP and global burst throttles.
   Note: `Rack::Attack` uses `Rails.cache`; for multi-process/host deployments
   point it at a shared store (e.g. Redis) so counters are global.
+  If Redis is unreachable the cache fails open, so these burst throttles stop
+  counting until it is back (`CacheErrorReporter` sends that to Sentry, at most
+  once a minute per process). The daily caps above are counted in Postgres
+  (`ThrottleLog`) and keep working.
 - Schedule `rake throttle_logs:prune` (daily, e.g. Heroku Scheduler) so the
   throttle table stays bounded. It keeps `ThrottleLog::RETENTION` (31 days):
   the caps only need 24h, but the admin AI-usage charts read 30 days.
