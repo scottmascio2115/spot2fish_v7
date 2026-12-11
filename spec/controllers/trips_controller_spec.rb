@@ -57,33 +57,24 @@ RSpec.describe TripsController, type: :controller do
     end
 
     context 'with invalid parameters' do
-      it 'renders the new template with unprocessable_entity status' do
+      it 'renders the new template with unprocessable_content status' do
         post :create, params: { trip: { name: '', start_date: DateTime.now, end_date: DateTime.now } }
         expect(response).to render_template(:new)
         expect(response).to have_http_status(:unprocessable_content)
       end
 
-      it 'renders the new template with unprocessable_entity status' do
+      it 'renders the new template with unprocessable_content status' do
         post :create, params: { trip: { name: 'foo', start_date: '', end_date: DateTime.now } }
         expect(response).to render_template(:new)
         expect(response).to have_http_status(:unprocessable_content)
       end
 
-      it 'renders the new template with unprocessable_entity status' do
+      it 'renders the new template with unprocessable_content status' do
         post :create, params: { trip: { name: 'foo', start_date: DateTime.now, end_date: '' } }
         expect(response).to render_template(:new)
         expect(response).to have_http_status(:unprocessable_content)
       end
     end
-
-    ## TODO
-    # context 'with Turbo Stream format' do
-    #   it 'responds with Turbo Stream' do
-    #     post :create, params: { trip: valid_trip_params }, format: :turbo_stream
-    #     expect(response).to have_http_status(:success)
-    #     expect(response).to render_template('create.turbo_stream.erb')
-    #   end
-    # end
   end
   ####
 

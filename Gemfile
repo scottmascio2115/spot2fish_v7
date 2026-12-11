@@ -68,7 +68,7 @@ group :development, :test do
   gem 'letter_opener'
   gem 'pry-rails'
   gem 'rails-controller-testing'
-  gem 'rspec-rails', '~> 7.0.0'
+  gem 'rspec-rails', '~> 8.1'
   # N+1 query detection: logs in development, raises in request specs
   # (spec/support/prosopite.rb). pg_query powers its SQL fingerprinting.
   gem 'pg_query'
@@ -107,7 +107,10 @@ end
 
 gem 'brakeman', group: %i[development]
 
-gem 'rubocop', require: false
+# Held at 1.71.x: 1.72+ adds Lint/UselessConstantScoping and 1.76+ adds
+# Naming/PredicateMethod, which flag 9 existing methods/constants that need
+# hand edits (no autocorrect). Lift the pin together with those fixes.
+gem 'rubocop', '~> 1.71.0', require: false
 
 gem 'bundle-audit'
 

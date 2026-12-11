@@ -22,7 +22,7 @@ class TripsController < ApplicationController
       add_emails_to_trip(@trip.reload)
       refresh_or_respond_with_success trips_path, 'Trip was successfully created.'
     else
-      render :new, status: :unprocessable_entity
+      render :new, status: :unprocessable_content
     end
   end
 

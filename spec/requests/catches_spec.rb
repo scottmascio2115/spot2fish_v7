@@ -95,7 +95,7 @@ RSpec.describe 'Catches', type: :request do
 
       it 'rejects a catch without a caught_at' do
         post catches_path, params: { catch: { fish_id: fish.id, spot_id: spot.id, caught_at: '' } }
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it 'enqueues photo moderation when a catch is logged with a photo', :photo_moderation do

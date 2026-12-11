@@ -63,7 +63,7 @@ class ProfilesController < ApplicationController
       # there and is a plain redirect on web.
       refresh_or_redirect_to profile_path(@user), notice: 'Profile updated.'
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   end
 

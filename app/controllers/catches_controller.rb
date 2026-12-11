@@ -29,7 +29,7 @@ class CatchesController < ApplicationController
       flag_first_create(:catch) if current_user.catches.count == 1
       refresh_or_respond_with_success catches_path, 'Catch was successfully logged.'
     else
-      render :new, status: :unprocessable_entity
+      render :new, status: :unprocessable_content
     end
   end
 
@@ -39,7 +39,7 @@ class CatchesController < ApplicationController
     if @catch.update(catch_params)
       refresh_or_respond_with_success catches_path, 'Catch was successfully updated.'
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   end
 

@@ -49,7 +49,7 @@ class CommentsController < ApplicationController
 
   def respond_with_invalid_comment
     respond_to do |format|
-      format.turbo_stream { render :create, status: :unprocessable_entity }
+      format.turbo_stream { render :create, status: :unprocessable_content }
       format.html { redirect_to @commentable, alert: @comment.errors.full_messages.to_sentence }
     end
   end
