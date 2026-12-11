@@ -43,17 +43,33 @@ server_body() { curl -sf --max-time 5 "$BASE_URL/users/sign_in" 2>/dev/null || t
 BODY="$(server_body)"
 if [[ -z "$BODY" ]]; then
   echo "→ No server on $BASE_URL — booting one (development, seeded)"
+  # db:prepare already seeds a database it has just created, and the seeds are
+  # not idempotent (fixed emails), so only seed one that is still empty.
   bin/rails db:prepare >/dev/null
-  bin/rails db:seed >/dev/null
-  bin/rails server -d -p "${BASE_URL##*:}" >/dev/null
+  bin/rails runner 'exit(User.exists? ? 0 : 1)' >/dev/null 2>&1 || bin/rails db:seed >/dev/null
+  # Freshly seeded anglers have never seen the onboarding tour, and its modal
+  # overlay on the feed swallows the taps the composer test needs. Record it as
+  # completed for them (only on a server this script booted; never on one it reuses).
+  bin/rails runner '
+    done = AbrahamHistory.where(tour_name: "skipper_intro").pluck(:creator_id)
+    rows = (User.ids - done).map do |id|
+      { creator_id: id, controller_name: "feed", action_name: "index", tour_name: "skipper_intro",
+        created_at: Time.current, updated_at: Time.current }
+    end
+    AbrahamHistory.insert_all(rows) if rows.any?
+  ' >/dev/null
+  # A background job, not `rails server -d`: on macOS the daemonized server
+  # (forked after boot) dies on its first request.
+  mkdir -p log tmp/pids
+  nohup bin/rails server -p "${BASE_URL##*:}" -P tmp/pids/ios-test-server.pid >log/ios-test-server.log 2>&1 &
   STARTED_SERVER=1
-  trap '[[ "$STARTED_SERVER" == "1" ]] && kill "$(cat tmp/pids/server.pid 2>/dev/null)" 2>/dev/null || true' EXIT
+  trap '[[ "$STARTED_SERVER" == "1" ]] && kill "$(cat tmp/pids/ios-test-server.pid 2>/dev/null)" 2>/dev/null || true' EXIT
   for _ in $(seq 1 60); do
     BODY="$(server_body)"
     [[ -n "$BODY" ]] && break
     sleep 1
   done
-  [[ -n "$BODY" ]] || { echo "❌ server never came up on $BASE_URL"; exit 1; }
+  [[ -n "$BODY" ]] || { echo "❌ server never came up on $BASE_URL"; tail -n 40 log/ios-test-server.log 2>/dev/null || true; exit 1; }
 fi
 
 if ! grep -q "Log in as admin" <<<"$BODY"; then
@@ -73,11 +89,14 @@ UDID=$(xcrun simctl list devices available | grep -F "$DEVICE (" | head -1 | gre
 
 # --- Run ----------------------------------------------------------------------
 echo "→ Full iOS suite against $BASE_URL (results: $RESULTS)"
-if xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -destination "$DEST" \
+# TEST_RUNNER_* reaches the test runner only as an environment variable of
+# xcodebuild (as a build-setting argument it is silently dropped, and the app
+# falls back to localhost:3000 whatever SPOT2FISH_BASE_URL says).
+if TEST_RUNNER_SPOT2FISH_BASE_URL="$BASE_URL" \
+   xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -destination "$DEST" \
      -resultBundlePath "$RESULTS" \
      -parallel-testing-enabled NO \
      -retry-tests-on-failure -test-iterations 2 \
-     TEST_RUNNER_SPOT2FISH_BASE_URL="$BASE_URL" \
      -quiet; then
   # The spot-creation tests intentionally leave their records for the harness
   # to sweep (UI-driven delete proved untestable — see SpotCreationUITests

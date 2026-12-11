@@ -1,0 +1,109 @@
+name: iOS UI
+
+# Full iOS gate: builds the app, boots a seeded development server on the
+# runner and drives the real app in the simulator against it (bin/ios-test:
+# Swift unit tests + the XCUITest integration suite). This is the only check
+# that loads the web bundle (Turbo, Stimulus, the bridge controllers) inside
+# the shell's WKWebView, so it runs whenever either side of that contract
+# changes: the Swift shell, or the JavaScript/layout/dependency files the
+# webview loads. ios.yml stays the quick, label-gated unit-only run.
+#
+# Needs no secrets and reaches nothing of ours outside the runner: the database
+# is a throwaway on the runner, the server runs in development mode with no
+# master key, and the reverse-geocoding host is pointed at localhost below.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "ios/**"
+      - "bin/ios-test"
+      - ".github/workflows/ios-ui.yml"
+      - "app/javascript/**"
+      - "app/views/layouts/**"
+      - "app/controllers/configurations_controller.rb"
+      - "app/controllers/dev_sessions_controller.rb"
+      - "package.json"
+      - "yarn.lock"
+      - "Gemfile.lock"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "bin/ios-test"
+      - ".github/workflows/ios-ui.yml"
+      - "app/javascript/**"
+      - "app/views/layouts/**"
+      - "app/controllers/configurations_controller.rb"
+      - "app/controllers/dev_sessions_controller.rb"
+      - "package.json"
+      - "yarn.lock"
+      - "Gemfile.lock"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ui-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  xcuitest:
+    name: XCUITest (app + dev server)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # macos-26 ships Xcode 26.x with the iPhone 17 / iOS 26 simulator that
+    # bin/ios-test targets by default.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      RAILS_ENV: development
+      DATABASE_URL: postgres://localhost/spot2fish_ios_ui
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start PostgreSQL
+        # Before setup-ruby: the pg gem compiles against this libpq.
+        run: |
+          brew install postgresql@17
+          echo "$(brew --prefix postgresql@17)/bin" >> "$GITHUB_PATH"
+          brew services start postgresql@17
+          for _ in $(seq 1 30); do
+            "$(brew --prefix postgresql@17)/bin/pg_isready" -q && exit 0
+            sleep 2
+          done
+          echo "PostgreSQL did not come up in time." >&2
+          exit 1
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Keep seeded spots from calling the public geocoder
+        # Development mode reverse-geocodes every new spot through Nominatim;
+        # the seeds create hundreds. Resolve that host to the runner so those
+        # jobs fail fast (they rescue and log) instead of flooding a free
+        # public service.
+        run: echo "127.0.0.1 nominatim.openstreetmap.org" | sudo tee -a /etc/hosts > /dev/null
+
+      - name: Run the iOS suite (unit + XCUITest)
+        # Boots and seeds the development server itself, builds the bundles,
+        # then runs the suite with one retry per test.
+        run: bin/ios-test
+
+      - name: Upload results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-ui-results
+          path: |
+            tmp/ios-test/*.xcresult
+            log/development.log
+          retention-days: 7
+          if-no-files-found: ignore
