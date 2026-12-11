@@ -1,11 +1,37 @@
 # frozen_string_literal: true
 
-# Referer can carry the previous page's query string — for a "near me" page
-# that is the angler's coordinates — and Sentry sends request headers as they
-# arrive. Keep the page, drop the query.
-strip_referer_query = lambda do |event, _hint|
+# Two kinds of value must not leave the app inside an event, and the SDK's own
+# settings do not cover every place they turn up.
+#
+# Query strings: a URL can carry coordinates (a "near me" page puts the
+# angler's position there). The SDK already drops the query from the request
+# URL and, since 7.0, from the controller span. Two places still get one:
+#   * the Referer header, which is sent as it arrives;
+#   * a controller span's `path` if the app (or Devise's failure app) rewrites
+#     the request path to a URL that includes its query string.
+#
+# Cache keys: Rack::Attack's keys contain the client IP and the email a sign-in
+# was attempted for, and the geocoder's contain what the angler typed. Traced
+# requests record every cache operation as a span with the key in its data.
+# (Breadcrumbs record keys too; that is switched off in the init block below.)
+#
+# From sentry-ruby 7.1 an exception raised in these hooks drops the event
+# instead of propagating, so they only ever touch values that are present.
+strip_query = ->(url) { url.to_s.split('?').first }
+
+scrub_event = lambda do |event, _hint|
   headers = event.request&.headers
-  headers['Referer'] = headers['Referer'].to_s.split('?').first if headers&.key?('Referer')
+  headers['Referer'] = strip_query.call(headers['Referer']) if headers.is_a?(Hash) && headers.key?('Referer')
+
+  spans = event.respond_to?(:spans) ? event.spans : nil
+  Array(spans).each do |span|
+    data = span[:data] if span.is_a?(Hash)
+    next unless data.is_a?(Hash)
+
+    data[:path] = strip_query.call(data[:path]) if data.key?(:path)
+    data.delete('cache.key')
+  end
+
   event
 end
 
@@ -23,17 +49,23 @@ Sentry.init do |config|
   config.trace_ignore_status_codes = []
 
   # send_default_pii stays at its default (false): no request body, cookies,
-  # query string or user IP on events, and controller spans carry Rails'
-  # filtered params (config/initializers/filter_parameter_logging.rb).
+  # query string or user IP on events. sentry-ruby 7 derives its finer-grained
+  # `data_collection` settings from it; none of those is changed here.
   #
-  # Two things get past that and are closed here. Controller breadcrumbs record
-  # the notification's `path`, which is the raw path with its query string, so
-  # drop that key (controller, action and filtered params remain). And the
-  # Referer header, handled above.
+  # What gets past that is closed here and in the hooks above:
+  #   * Controller breadcrumbs record the notification's `path`, the raw path
+  #     with its query string: drop that key (controller, action, format and
+  #     method remain).
+  #   * Cache breadcrumbs record the cache key: drop it (store and hit remain).
   breadcrumb_items = config.rails.active_support_logger_subscription_items
   %w[start_processing.action_controller process_action.action_controller].each do |name|
     breadcrumb_items[name] = Array(breadcrumb_items[name]) - [:path]
   end
-  config.before_send = strip_referer_query
-  config.before_send_transaction = strip_referer_query
+  breadcrumb_items.each_key do |name|
+    next unless name.start_with?('cache_') || name.end_with?('_fragment.action_controller', '_fragment?.action_controller')
+
+    breadcrumb_items[name] = Array(breadcrumb_items[name]) - [:key]
+  end
+  config.before_send = scrub_event
+  config.before_send_transaction = scrub_event
 end

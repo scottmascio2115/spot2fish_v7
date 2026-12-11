@@ -1,0 +1,171 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Every place the app calls the Sentry SDK itself, run through the real SDK so
+# that each argument form in use (`extra:`, `tags:`, `level:`, a bare message)
+# is known to be accepted and to land where it should in the payload.
+RSpec.describe 'Sentry call sites', :sentry_capture do
+  let(:error) { RuntimeError.new('call site probe') }
+
+  # If this list changes, add an example below for the new call and update it.
+  it 'are exactly the ones exercised in this file' do
+    calls = Dir.glob('{app,lib,config}/**/*.{rb,rake,erb}', base: Rails.root).sort.flat_map do |path|
+      File.readlines(Rails.root.join(path)).grep_v(/^\s*#/).flat_map do |line|
+        line.scan(/\b(?:Sentry\.[a-z_]+|Rails\.error\.[a-z_]+)/).map { |call| "#{path}: #{call}" }
+      end
+    end
+
+    expect(calls).to eq([
+                          'app/jobs/application_job.rb: Sentry.capture_exception',
+                          'app/jobs/moderate_photo_job.rb: Sentry.capture_exception',
+                          'app/jobs/moderate_photo_job.rb: Sentry.capture_message',
+                          'app/jobs/send_push_notification_job.rb: Sentry.capture_exception',
+                          'app/models/concerns/account_change_notices.rb: Sentry.capture_exception',
+                          'app/services/failed_job_sweep.rb: Sentry.capture_message',
+                          'app/services/interrupted_job_recovery.rb: Sentry.capture_message',
+                          'config/initializers/sentry.rb: Sentry.init',
+                          'config/initializers/solid_queue.rb: Rails.error.report',
+                          'lib/cache_error_reporter.rb: Sentry.capture_exception'
+                        ])
+  end
+
+  describe 'CacheErrorReporter (capture_exception with level, tags and extra)' do
+    let(:redis_error) { Redis::CannotConnectError.new('Connection refused') }
+    let(:clock) { [5_000.0] }
+
+    before do
+      CacheErrorReporter.reset!
+      allow(CacheErrorReporter).to receive(:monotonic_now) { clock.first }
+    end
+
+    after { CacheErrorReporter.reset! }
+
+    it 'sends a warning tagged with the cache method' do
+      CacheErrorReporter.call(method: :increment, returning: nil, exception: redis_error)
+
+      event = sent(sentry_error_events.sole)
+      expect(event['level']).to eq('warning')
+      expect(event['tags']).to eq('cache_method' => 'increment')
+      expect(event['extra']).to eq('failures_not_reported_since_last_report' => 0)
+      expect(event['exception']['values'].last).to include('type' => 'Redis::CannotConnectError')
+    end
+
+    it 'is rate limited: one event per interval, the next one carrying the swallowed count' do
+      fail_read = lambda do
+        # A new exception each time, as in a real outage (the SDK skips an
+        # exception object it has already captured).
+        CacheErrorReporter.call(method: :read, returning: nil, exception: Redis::CannotConnectError.new('refused'))
+      end
+      4.times { fail_read.call }
+      expect(sentry_error_events.size).to eq(1)
+
+      clock[0] += CacheErrorReporter::REPORT_INTERVAL + 1
+      fail_read.call
+
+      expect(sentry_error_events.size).to eq(2)
+      expect(sent(sentry_error_events.last)['extra']).to eq('failures_not_reported_since_last_report' => 3)
+    end
+
+    it 'reports through the production cache store when Redis refuses the connection' do
+      RealRedis.cache_store(RealRedis.closed_port_url).read('anything')
+
+      event = sent(sentry_error_events.sole)
+      expect(event['level']).to eq('warning')
+      expect(event['tags']).to eq('cache_method' => 'read_entry')
+      expect(event['exception']['values'].last['type']).to eq('Redis::CannotConnectError')
+    end
+  end
+
+  describe 'ApplicationJob#report_dropped (capture_exception with extra)' do
+    it 'sends the error with the job class, id and execution count, and no arguments' do
+      job = GeocodeSpotJob.new(4242)
+
+      job.report_dropped(error)
+
+      event = sent(sentry_error_events.sole)
+      expect(event['extra']).to eq('dropped_job' => 'GeocodeSpotJob', 'job_id' => job.job_id, 'executions' => 0)
+      expect(event['exception']['values'].last).to include('type' => 'RuntimeError',
+                                                           'value' => a_string_including('call site probe'))
+      expect(event['level']).to eq('error')
+      expect(everything_sent).not_to include('4242')
+    end
+  end
+
+  describe 'SendPushNotificationJob (bare capture_exception)' do
+    it 'sends the error once and keeps the notification text out of it' do
+      user = create(:user)
+      create(:device_token, user: user, platform: 'ios')
+      allow(SendPushNotificationJob).to receive(:configured?).and_return(true)
+      allow_any_instance_of(SendPushNotificationJob).to receive(:push_all).and_raise(error)
+
+      SendPushNotificationJob.perform_now(user.id, 'Private title 8841', 'Private body 8842')
+
+      expect(sentry_error_events.size).to eq(1)
+      expect(sent(sentry_error_events.sole)['exception']['values'].last).to include('type' => 'RuntimeError')
+      expect(everything_sent).not_to include('8841')
+      expect(everything_sent).not_to include('8842')
+    end
+  end
+
+  describe 'AccountChangeNotices (capture_exception with extra)' do
+    it 'sends the mail failure with the notice name and the user id, not the address' do
+      user = create(:user, email: 'notice.target@example.com')
+      allow(user).to receive(:devise_mailer).and_raise(Net::SMTPFatalError, 'mailbox unavailable')
+
+      user.send(:deliver_account_change_notice, :password_change, [])
+
+      event = sent(sentry_error_events.sole)
+      expect(event['extra']).to eq('notification' => 'password_change', 'user_id' => user.id)
+      expect(event['exception']['values'].last['type']).to eq('Net::SMTPFatalError')
+      expect(everything_sent).not_to include('notice.target@example.com')
+    end
+  end
+
+  describe 'FailedJobSweep (capture_message with level and extra)' do
+    it 'sends one error-level message with the per-class counts' do
+      job = SolidQueue::Job.enqueue(GeocodeSpotJob.new(1))
+      job.ready_execution.destroy!
+      SolidQueue::FailedExecution.create!(job: job, exception: RuntimeError.new('boom'), created_at: 2.days.ago)
+
+      FailedJobSweep.call
+
+      event = sent(sentry_error_events.sole)
+      expect(event['message']).to eq('Dropped 1 failed background job(s) left unhandled for over a day')
+      expect(event['level']).to eq('error')
+      expect(event['extra']).to eq('dropped_jobs' => { 'GeocodeSpotJob' => 1 })
+    end
+  end
+
+  # These two sit behind a killed worker process and an exhausted moderation
+  # retry; the calls are made here with the arguments those sites pass.
+  describe 'the remaining argument forms' do
+    it 'capture_message(text, level: :error, extra: {...}) as in InterruptedJobRecovery' do
+      Sentry.capture_message('Dropped GeocodeSpotJob: its worker process died while it was running',
+                             level: :error, extra: { dropped_job: 'GeocodeSpotJob', job_id: 'abc-123' })
+
+      event = sent(sentry_error_events.sole)
+      expect(event).to include('message' => a_string_starting_with('Dropped GeocodeSpotJob'), 'level' => 'error')
+      expect(event['extra']).to eq('dropped_job' => 'GeocodeSpotJob', 'job_id' => 'abc-123')
+    end
+
+    it 'capture_exception(error, extra: { unscreened_photo: ... }) as in ModeratePhotoJob' do
+      Sentry.capture_exception(error, extra: { unscreened_photo: 'Post#12 photo' })
+
+      expect(sent(sentry_error_events.sole)['extra']).to eq('unscreened_photo' => 'Post#12 photo')
+    end
+
+    it 'capture_message(text) as in ModeratePhotoJob' do
+      Sentry.capture_message('Auto-purged unsafe User#7 avatar: sexual content')
+
+      event = sent(sentry_error_events.sole)
+      expect(event).to include('message' => 'Auto-purged unsafe User#7 avatar: sexual content', 'level' => 'error')
+    end
+
+    it 'Rails.error.report is not forwarded to Sentry, as before the upgrade' do
+      Rails.error.report(error, handled: true)
+
+      expect(sentry_events).to be_empty
+    end
+  end
+end

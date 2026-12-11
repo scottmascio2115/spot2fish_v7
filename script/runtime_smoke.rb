@@ -7,6 +7,7 @@
 #
 #   ruby script/runtime_smoke.rb puma
 #   ruby script/runtime_smoke.rb redis   # needs RUNTIME_SMOKE_REDIS_STOP / _START
+#   ruby script/runtime_smoke.rb sentry
 #
 # Expects what a deploy has: a migrated database (DATABASE_URL), a Redis
 # (REDIS_URL), precompiled assets, and the production environment's variables
@@ -18,10 +19,12 @@ require 'fileutils'
 require_relative 'runtime_smoke/harness'
 require_relative 'runtime_smoke/puma_stage'
 require_relative 'runtime_smoke/redis_stage'
+require_relative 'runtime_smoke/sentry_stage'
 
 STAGES = {
   'puma' => RuntimeSmoke::PumaStage,
-  'redis' => RuntimeSmoke::RedisStage
+  'redis' => RuntimeSmoke::RedisStage,
+  'sentry' => RuntimeSmoke::SentryStage
 }.freeze
 
 names = ARGV.empty? ? STAGES.keys : ARGV

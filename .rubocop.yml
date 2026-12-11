@@ -48,3 +48,9 @@ Metrics/ModuleLength:
 Metrics/ClassLength:
   Exclude:
     - script/**/*.rb
+Metrics/CyclomaticComplexity:
+  Exclude:
+    - script/**/*.rb
+Metrics/PerceivedComplexity:
+  Exclude:
+    - script/**/*.rb
