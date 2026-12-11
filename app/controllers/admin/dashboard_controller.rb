@@ -20,11 +20,11 @@ module Admin
     end
 
     def new_users
-      @new_users = User.order(created_at: :desc).limit(20)
+      @new_users = User.real.order(created_at: :desc).limit(20)
     end
 
     def last_logged_in
-      @users = User.where.not(last_sign_in_at: nil).order(last_sign_in_at: :desc).limit(15)
+      @users = User.real.where.not(last_sign_in_at: nil).order(last_sign_in_at: :desc).limit(15)
     end
 
     def messages

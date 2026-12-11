@@ -30,6 +30,7 @@ bin/ci-upgrade-path  # deployed schema + dirty data -> Procfile release -> verif
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
 bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
+bin/post-deploy-check <https-url> [sha]  # post-deploy gate: curl checks of a live release (run by smoke.yml, then Playwright)
 bin/rails db:seed  # seed dev data: idempotent + deterministic; QA fixture users in the run-app skill (password "password")
 yarn build         # bundle JS; yarn build:css for SCSS
 bin/rails storage:verify  # release-phase storage guard (Procfile): no-op off Azure; aborts the release if uploads, signed URLs or existing files are broken

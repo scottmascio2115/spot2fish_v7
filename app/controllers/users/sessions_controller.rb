@@ -40,35 +40,18 @@ module Users
                   alert: 'Please complete the verification challenge and try again.'
     end
 
-    # Lets the dedicated smoke-test account log in without solving Turnstile.
-    # Requires BOTH a constant-time match on the shared secret header AND that
-    # the login is for the configured smoke email, so a leaked token only ever
-    # grants the throwaway account — nothing else. Inert unless both env vars
-    # are set (they are not in normal prod/dev/test).
+    # Lets the smoke suite's accounts log in without solving Turnstile: the
+    # dedicated smoke account, and the throwaway account its sign-up check
+    # creates. Requires BOTH a constant-time match on the shared secret header
+    # AND a smoke address (SmokeGate), so a leaked token only ever skips the
+    # challenge for those accounts (it is not a password) and nothing else.
+    # Inert unless the secret is configured.
     def smoke_login_bypass?
-      return false unless smoke_secret && smoke_email
-      return false unless valid_smoke_token? && smoke_email_login?
+      email = params.dig(:user, :email).to_s.strip
+      return false unless SmokeGate.bypass?(request, email)
 
-      Rails.logger.warn("[smoke] Turnstile bypass used for #{smoke_email} from #{request.remote_ip}")
+      Rails.logger.warn("[smoke] Turnstile bypass used for #{email.downcase} from #{request.remote_ip}")
       true
-    end
-
-    # ENV first, then committed credentials — mirrors TurnstileVerifier.
-    def smoke_secret
-      ENV['SMOKE_TEST_TOKEN'].presence || Rails.application.credentials.SMOKE_TEST_TOKEN.presence
-    end
-
-    def smoke_email
-      ENV['SMOKE_TEST_EMAIL'].presence || Rails.application.credentials.SMOKE_TEST_EMAIL.presence
-    end
-
-    def valid_smoke_token?
-      provided = request.headers['X-Smoke-Test-Token'].to_s
-      ActiveSupport::SecurityUtils.secure_compare(provided, smoke_secret)
-    end
-
-    def smoke_email_login?
-      params.dig(:user, :email).to_s.strip.casecmp?(smoke_email.strip)
     end
   end
 end

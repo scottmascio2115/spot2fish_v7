@@ -12,6 +12,15 @@ module ApplicationHelper
     Rails.root.glob("config/tours/#{controller_path}/#{action_name}.*.yml").any?
   end
 
+  # Whether to render the onboarding tour for this request: a signed-in angler,
+  # with the master switch on (config/initializers/abraham.rb). Never for the
+  # automated smoke-test account: the tour is a modal overlay that intercepts
+  # every click, and completing it writes a row, while the production smoke
+  # suite (e2e/) must stay read-only.
+  def show_onboarding_tour?
+    user_signed_in? && Rails.configuration.x.onboarding_tour_enabled && !current_user.smoke_test?
+  end
+
   # Form pages hide the "Mark Spot" FAB: in the native app they present as
   # modals whose bottom edge holds the save button, and on the web the FAB
   # would float over long forms for no benefit mid-edit.

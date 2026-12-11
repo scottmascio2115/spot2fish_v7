@@ -187,10 +187,14 @@ Run all of them. A failure in 1 to 5 is a stop condition (section 5).
    `trips` are unchanged or higher. The join tables and `email_prospects` are
    lower by exactly the `removed N row(s)` counts in the release log.
 
-5. The production smoke suite passes:
+5. The post-deploy gate passes. It runs `bin/post-deploy-check` (which repeats
+   check 1 and adds the deployed revision, security headers, assets, cache
+   headers, robots and sitemap) and then the Playwright smoke suite: sign-in,
+   the signed-in pages, sign-out and sign-up. Give it the commit that was
+   deployed; it waits for that commit to start answering:
 
    ```bash
-   gh workflow run smoke.yml --ref main
+   gh workflow run smoke.yml --ref main -f expected_revision="$(git rev-parse origin/main)"
    sleep 20 && gh run watch "$(gh run list --workflow smoke.yml -L 1 --json databaseId --jq '.[0].databaseId')" --exit-status
    ```
 
@@ -232,7 +236,8 @@ Stop, do not continue to the next step, and go to section 6 when:
   code is still serving: nothing to roll back, fix forward);
 - `/up` or `/` is not 200 five minutes after the release finished;
 - the boot log shows a crash loop (`heroku ps -a <app>` shows `crashed`);
-- the smoke suite fails twice in a row;
+- the post-deploy gate (check 5) fails. A failed check is a failure: run it again
+  only when the run itself never started or was cancelled by the platform;
 - a new error class appears in Sentry at more than a handful of events, or
   `Completed 500` lines appear for ordinary pages;
 - row counts for `users`, `spots` or `trips` dropped;

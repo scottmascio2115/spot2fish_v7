@@ -52,6 +52,13 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
     req.post? && route_path(req) == '/users/confirmation'
   end
 
+  # The smoke suite's token-authenticated hooks (SmokeSignupsController). A run
+  # makes three calls; the cap also bounds how fast anyone can guess at the
+  # token. Per IP only: a global cap would let a stranger starve the real run.
+  throttle('smoke_hooks/ip', limit: 20, period: 1.hour) do |req|
+    req.ip if route_path(req).start_with?('/smoke_test/')
+  end
+
   # Per-IP burst limit on AI POSTs.
   throttle('ai/ip', limit: 15, period: 1.hour) do |req|
     req.ip if ai_request?(req)
