@@ -83,16 +83,27 @@ class CommentsController < ApplicationController
   end
 
   def set_commentable
-    @commentable =
-      if params[:post_id]
-        Post.find(params[:post_id])
-      elsif params[:spot_id]
-        Spot.find(params[:spot_id])
-      elsif params[:trophy_id]
-        Trophy.find(params[:trophy_id])
-      else
-        raise ActiveRecord::RecordNotFound
-      end
+    @commentable = find_commentable
+    raise ActiveRecord::RecordNotFound unless viewable_commentable?
+  end
+
+  def find_commentable
+    if params[:post_id]
+      Post.find(params[:post_id])
+    elsif params[:spot_id]
+      Spot.find(params[:spot_id])
+    elsif params[:trophy_id]
+      Trophy.find(params[:trophy_id])
+    else
+      raise ActiveRecord::RecordNotFound
+    end
+  end
+
+  # A private or shared spot's comment thread is only for the people who can
+  # see the spot. Without this, any signed-in angler could read or post on it
+  # by guessing the spot id. (Posts and trophies have no per-viewer privacy.)
+  def viewable_commentable?
+    !@commentable.respond_to?(:viewable_by?) || @commentable.viewable_by?(current_user)
   end
 
   def comment_params

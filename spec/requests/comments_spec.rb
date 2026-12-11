@@ -113,4 +113,59 @@ RSpec.describe 'Comments', type: :request do
       expect(response).to have_http_status(:forbidden)
     end
   end
+
+  # A private or shared spot's thread is only for people who can see the spot.
+  describe 'comments on a spot the viewer cannot see' do
+    let(:owner) { create(:user) }
+    let(:turbo) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
+    let(:private_spot) { create(:spot, users: [owner], visibility: :private_spot) }
+
+    before do
+      create(:comment, commentable: private_spot, user: owner, body: 'Launch is behind the green gate')
+      sign_in user
+    end
+
+    it 'does not list the comments of a private spot' do
+      get spot_comments_path(private_spot), headers: turbo
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include('green gate')
+    end
+
+    it 'does not accept a comment on a private spot' do
+      expect do
+        post spot_comments_path(private_spot), params: { comment: { body: 'Found you' } }, headers: turbo
+      end.not_to change(Comment, :count)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'does not accept a comment on a spot shared with someone else' do
+      shared = create(:spot, users: [owner], visibility: :shared)
+      create(:spot_share, spot: shared, user: create(:user))
+
+      expect do
+        post spot_comments_path(shared), params: { comment: { body: 'Found you' } }, headers: turbo
+      end.not_to change(Comment, :count)
+    end
+
+    it 'still lets the owner read and comment on their private spot' do
+      sign_in owner
+
+      get spot_comments_path(private_spot), headers: turbo
+      expect(response.body).to include('green gate')
+
+      expect do
+        post spot_comments_path(private_spot), params: { comment: { body: 'Note to self' } }, headers: turbo
+      end.to change(private_spot.comments, :count).by(1)
+    end
+
+    it 'still lets a shared-with angler comment' do
+      shared = create(:spot, users: [owner], visibility: :shared)
+      create(:spot_share, spot: shared, user: user)
+
+      expect do
+        post spot_comments_path(shared), params: { comment: { body: 'Thanks for sharing' } }, headers: turbo
+      end.to change(shared.comments, :count).by(1)
+    end
+  end
 end
