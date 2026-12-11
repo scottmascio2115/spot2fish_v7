@@ -67,13 +67,15 @@ RSpec.describe 'Authentication', type: :system, js: true do
 
         # The unconfirmed account can't sign in yet.
         sign_in_via_form('rookie@example.com')
-        expect(page).to have_content('confirm your email address before continuing')
+        # Flashes fade out 1.5s after rendering, and these are full page loads
+        # that block on external embeds — match the DOM, not visible text.
+        expect(page).to have_css('#flash', text: 'confirm your email address before continuing', visible: :all)
 
         # Follow the confirmation link from the email (path only — Capybara runs
         # on its own port, so strip the host from the absolute URL in the body).
         link = ActionMailer::Base.deliveries.last.body.encoded[%r{/users/confirmation\?confirmation_token=[^"\s]+}]
         visit link
-        expect(page).to have_content('successfully confirmed')
+        expect(page).to have_css('#flash', text: 'successfully confirmed', visible: :all)
 
         # Now the angler can get in.
         sign_in_via_form('rookie@example.com')
