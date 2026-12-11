@@ -24,7 +24,7 @@ yarn build         # bundle JS; yarn build:css for SCSS
 
 rake starter_feed:backfill      # (re)seed personas, posts & public spots — idempotent
 rake starter_feed:fetch_videos  # refresh YouTube video cache (needs YOUTUBE_API_KEY)
-rake starter_feed:refresh_video_posts  # nightly prod (Heroku Scheduler): 20 fresh video posts per persona (needs YOUTUBE_API_KEY)
+rake starter_feed:refresh_video_posts  # nightly prod job: 20 fresh video posts per persona (needs YOUTUBE_API_KEY)
 rake starter_feed:fetch_avatars # regen committed persona avatar PNGs (DiceBear; FORCE=1 to overwrite)
 rake default_avatars:fetch      # regen preset avatars in app/assets/images/avatars (FORCE=1 to overwrite)
 # Editing/refreshing starter-feed content: docs/starter_feed.md
@@ -63,7 +63,7 @@ Standalone agents (`.claude/agents/`, each behind a slash command; all draft or 
 
 ## iOS app
 
-Hotwire Native shell in `ios/Spot2fish/` (native tabs + bridge components for location, MapKit spot picker, camera uploads, push). Rails side keys off the "Turbo Native" UA → `:app` variant (`application.html+app.erb`, no web nav). Push: `PushNotifier` → `SendPushNotificationJob` (apnotic; inert without APNs credentials). Full details, build commands, and TestFlight checklist: `docs/ios_app.md`. `bin/verify` does not compile Swift — when touching `ios/`, run `bin/ios-test --unit` (Swift unit tests, no server) or `bin/ios-test` (full XCUITest integration against a live dev server).
+Hotwire Native shell in `ios/Spot2fish/` (native tabs + bridge components for location, MapKit spot picker, camera uploads, push). Rails side keys off the "Turbo Native" UA → `:app` variant (`application.html+app.erb`, no web nav). Push: `PushNotifier` → `SendPushNotificationJob` (apnotic; inert without APNs credentials). Full details and build commands: `docs/ios_app.md`. `bin/verify` does not compile Swift — when touching `ios/`, run `bin/ios-test --unit` (Swift unit tests, no server) or `bin/ios-test` (full XCUITest integration against a live dev server).
 
 ## Dev login
 
