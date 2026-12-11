@@ -169,6 +169,8 @@ RSpec.configure do |config|
     message = "Azurite is not reachable at #{AzuriteHelper.endpoint}"
     raise "#{message}, and AZURITE_REQUIRED is set: refusing to skip the storage specs" if AzuriteHelper.required?
 
+    # test-off: the storage specs need an Azurite emulator, which the main RSpec legs do not start |
+    # tracking: storage-azurite.yml runs them against one with AZURITE_REQUIRED set (skip becomes failure)
     skip "#{message} (see spec/support/azurite.rb to start one)"
   end
 end

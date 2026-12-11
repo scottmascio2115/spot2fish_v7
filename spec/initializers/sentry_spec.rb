@@ -9,10 +9,11 @@ RSpec.describe 'Sentry initializer' do
   let(:config) { Sentry.configuration }
 
   describe 'sampling' do
-    it 'samples traces at the explicit default rate instead of tracing every request' do
-      skip 'SENTRY_TRACES_SAMPLE_RATE is set in this environment' if ENV.key?('SENTRY_TRACES_SAMPLE_RATE')
+    # Never skipped: where the variable is set, the rate must be that value.
+    it 'samples traces at 10% unless SENTRY_TRACES_SAMPLE_RATE says otherwise, never every request by default' do
+      expected = ENV.key?('SENTRY_TRACES_SAMPLE_RATE') ? ENV.fetch('SENTRY_TRACES_SAMPLE_RATE').to_f : 0.1
 
-      expect(config.traces_sample_rate).to eq(0.1)
+      expect(config.traces_sample_rate).to eq(expected)
     end
 
     it 'has no custom sampler overriding that rate' do

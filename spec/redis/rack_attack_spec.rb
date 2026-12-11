@@ -6,6 +6,8 @@ require 'rails_helper'
 # other throttle specs use a MemoryStore; these run the same requests with the
 # counters in a real Redis, through rack-attack's RedisCacheStore proxy.
 RSpec.describe 'Rack::Attack throttles through a real Redis', :real_redis, type: :request do
+  include_context 'at the start of a throttle window'
+
   let(:redis) { RealRedis.client }
 
   around do |example|

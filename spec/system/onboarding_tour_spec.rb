@@ -23,11 +23,12 @@ RSpec.describe 'Onboarding tour', :onboarding, type: :system, js: true do
   def walk_tour
     titles = []
     20.times do
-      element = find('.shepherd-element', wait: 5)
-      titles << element.find('.shepherd-title').text
-      break if advance(element) == 'Done'
-
-      sleep 0.2
+      # The step now showing is the one whose title has not been walked yet:
+      # wait for that, so a step that is still on its way out is never read
+      # (or clicked) a second time.
+      title = find('.shepherd-element .shepherd-title', wait: 5) { |heading| titles.exclude?(heading.text) }
+      titles << title.text
+      break if advance(title.ancestor('.shepherd-element')) == 'Done'
     end
     titles
   end
@@ -45,7 +46,7 @@ RSpec.describe 'Onboarding tour', :onboarding, type: :system, js: true do
     until yield
       raise 'Condition not met in time' if Time.current > deadline
 
-      sleep 0.1
+      sleep 0.1 # sleep-ok: poll interval of a bounded wait for a condition
     end
   end
 

@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe 'Login rate limiting', type: :request do
+  include_context 'at the start of a throttle window'
+
   # Rack::Attack tallies requests in Rails.cache, which is a :null_store in test
   # so nothing is ever counted. Swap in a real memory store for these examples
   # and restore it afterward so the throttle doesn't leak into other specs.

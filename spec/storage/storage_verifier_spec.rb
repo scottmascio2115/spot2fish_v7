@@ -119,6 +119,7 @@ RSpec.describe StorageVerifier, :azurite do
 
   it 'fails instead of hanging when storage never answers' do
     stub_const("#{described_class}::TIMEOUT", 0.2)
+    # sleep-ok: stands in for a storage service that never answers, to prove the verifier's own time limit.
     allow(service).to receive(:upload) { sleep 2 }
 
     expect { described_class.run(service:) }.to raise_error(described_class::Failure, /did not answer within/)

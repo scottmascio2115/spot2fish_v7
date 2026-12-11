@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { bootedLocally } from './e2e/support/target';
 
 // End-to-end smoke suite. It runs against whatever SMOKE_BASE_URL points at:
 //   * a DEPLOYED environment (true production) - the "Production smoke tests"
@@ -36,12 +37,18 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   timeout: 30_000,
   expect: { timeout: 10_000 },
-  retries: 1,
+  // No retries against the app booted on the runner (the CI `e2e` job): there a
+  // failure is a failure, and a test that only passes the second time is a bug
+  // to fix (docs/test_reliability.md).
+  // retry-ok: the scheduled smoke run crosses the public internet to a deployed
+  // app, where one dropped connection is not a finding; it keeps one retry, and
+  // e2e/support/retry-reporter.ts reports every test that needed it.
+  retries: bootedLocally ? 0 : 1,
   forbidOnly: !!process.env.CI,
   // The journeys are independent of each other (own anglers, own client
   // address), so the CI runner's four cores can each walk one.
   workers: process.env.CI && journeys ? 4 : undefined,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['html', { open: 'never' }], ['./e2e/support/retry-reporter.ts']],
   use: {
     baseURL,
     storageState: 'e2e/.auth/user.json',

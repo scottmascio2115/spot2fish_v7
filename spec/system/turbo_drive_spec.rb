@@ -26,7 +26,7 @@ RSpec.describe 'Turbo Drive', type: :system, js: true do
   # well past that so a prefetch, if enabled, has reached the server.
   def rest_on(link)
     link.hover
-    sleep 0.4
+    sleep 0.4 # sleep-ok: proving that nothing is sent needs a wait; Turbo's prefetch delay is 100ms
   end
 
   def visible_link_to(path)
@@ -74,6 +74,7 @@ RSpec.describe 'Turbo Drive', type: :system, js: true do
 
         seen = record_requests do |requests|
           visible_link_to('/spots').hover
+          # sleep-ok: poll interval of a bounded wait for a condition
           Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 while requests.empty? }
         end
 
@@ -177,7 +178,7 @@ RSpec.describe 'Turbo Drive', type: :system, js: true do
 
         seen = record_requests do
           within("#post_#{post.id}") { dismiss_confirm { find("button[aria-label='Delete post']").click } }
-          sleep 0.3
+          sleep 0.3 # sleep-ok: proving that nothing is sent needs a wait
         end
 
         expect(seen).to eq([])

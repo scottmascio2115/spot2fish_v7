@@ -47,6 +47,8 @@ test.describe('authenticated', () => {
 const writeEnabled = process.env.SMOKE_WRITE === '1';
 
 test.describe('ephemeral write flow', () => {
+  // test-off: writing to production from a schedule is opt-in (SMOKE_WRITE=1) |
+  // tracking: creating and deleting a spot is covered on every PR by e2e/journeys.spec.ts and spec/system
   test.skip(!writeEnabled, 'Set SMOKE_WRITE=1 after confirming the create/delete selectors.');
 
   let createdSpotUrl: string | null = null;

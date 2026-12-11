@@ -226,3 +226,18 @@ export function pngFixture(note: string, rgb: [number, number, number] = [30, 12
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
 }
+
+// Rack::Attack counts each throttle in fixed windows aligned to the clock: a
+// twenty-minute limit starts a fresh count at :00, :20 and :40. Attempts that
+// straddle one of those moments are split between two windows and the limit is
+// never reached, so a step asserting "the sixth attempt is refused" must run
+// inside one window. When fewer than `neededSeconds` are left in the current
+// window, this waits for the next one to begin (and gives the test that time).
+export async function insideOneThrottleWindow(page: Page, testInfo: TestInfo, periodSeconds: number,
+  neededSeconds: number): Promise<void> {
+  const left = periodSeconds - ((Date.now() / 1000) % periodSeconds);
+  if (left > neededSeconds) return;
+  const wait = Math.ceil(left + 1) * 1000;
+  testInfo.setTimeout(testInfo.timeout + wait);
+  await page.waitForTimeout(wait); // sleep-ok: waits for a known moment, the start of the next throttle window
+}

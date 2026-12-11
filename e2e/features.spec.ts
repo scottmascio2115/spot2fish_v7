@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { bootedLocally } from './support/target';
 
 // Read-only smoke coverage for recently added UI, run against a DEPLOYED env via
 // the saved smoke session (see playwright.config.ts / global-setup.ts). These add
@@ -51,6 +52,9 @@ test.describe('authenticated feature smoke', () => {
 
     const anglerLink = page.locator('a[href^="/profiles/"]').first();
     if ((await anglerLink.count()) === 0) {
+      expect(bootedLocally, 'e2e/ci_seed.rb seeds an angler: none listed is a failure in CI').toBe(false);
+      // test-off: a deployed environment may hold no other angler |
+      // tracking: never skipped in the CI e2e job (the expectation above fails first)
       test.skip(true, 'No anglers in this environment.');
       return;
     }
@@ -72,6 +76,9 @@ test.describe('authenticated feature smoke', () => {
 
     const viewLink = page.getByRole('link', { name: /view trophy/i }).first();
     if ((await viewLink.count()) === 0) {
+      expect(bootedLocally, 'e2e/ci_seed.rb seeds a trophy: none listed is a failure in CI').toBe(false);
+      // test-off: a deployed environment may hold no trophy |
+      // tracking: never skipped in the CI e2e job (the expectation above fails first)
       test.skip(true, 'No trophies seeded in this environment.');
       return;
     }

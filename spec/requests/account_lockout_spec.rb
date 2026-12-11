@@ -420,6 +420,8 @@ RSpec.describe 'Account lockout', type: :request do
   end
 
   describe 'together with the rack-attack sign-in throttles' do
+    include_context 'at the start of a throttle window'
+
     # The throttle (5 attempts per email per 20 minutes) sits in front of Devise.
     around do |example|
       original = Rack::Attack.cache.store
