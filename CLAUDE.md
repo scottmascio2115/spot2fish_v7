@@ -47,6 +47,8 @@ Agent feature workflow: `/feature-loop` runs the multi-agent loop (ideas → pro
 
 Standalone agents (`.claude/agents/`, each behind a slash command; all draft or read only: none post, submit, moderate, or commit): `/release-notes` (App Store "What's New" + changelog), `/triage` (Sentry + report patterns → health ideas), `/feedback` (reviews/support mail → feature ideas), `/seo-refresh` (public species/spot/FAQ copy), `/mod-queue` (keep/remove suggestions + location-leak flags; Scott decides), `/eval-skipper` (fixed question set in `work/evals/skipper/`), `/privacy-audit` (diff scan for spot/user-data leaks), `/curate-feed` (starter feed, real public access points). Outputs land in `work/` (see `work/README.md`).
 
+Deploying or rolling back: `docs/deploy_runbook.md` (ordered procedure, stop conditions, rollback levers). `db/rollback_safety.yml` names the release production runs; the `Rollback safety` workflow boots that release against the branch's migrated schema, so a migration the old code cannot live with fails CI.
+
 ## Layout
 
 Highlights only; `docs/app_map.yml` is the complete feature-by-feature map.
