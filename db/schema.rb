@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_043500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -98,6 +98,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
     t.boolean "public", default: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "trophy_revoked_at"
     t.index ["caught_at"], name: "index_catches_on_caught_at"
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"

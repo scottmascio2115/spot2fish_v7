@@ -75,6 +75,21 @@ class Trophy < ApplicationRecord
     length? ? Catch::LENGTH_UNIT : Catch::WEIGHT_UNIT
   end
 
+  # Moderation removal. Destroying the row alone is not enough: TrophyAwarder
+  # derives trophies from catches, so the same catch would win again on the
+  # next save of any catch of this species. Instead the winning catch is
+  # tombstoned (it stays in the angler's logbook but can no longer hold a
+  # trophy), this trophy and its reports/comments/likes go, and the species is
+  # re-awarded so the next eligible catch, if any, takes the record.
+  def revoke!
+    transaction do
+      winner = self.catch
+      destroy!
+      winner.update_column(:trophy_revoked_at, Time.current)
+      TrophyAwarder.reevaluate_for(winner.fish_id)
+    end
+  end
+
   # True only when the winning catch's spot is publicly visible. Views gate the
   # spot name/coords on this; otherwise they render the redacted placeholder.
   def public_spot?
