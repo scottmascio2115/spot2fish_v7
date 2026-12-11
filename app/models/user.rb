@@ -66,10 +66,17 @@ class User < ApplicationRecord
   attr_accessor :spots_count
 
   # Include default devise modules. Others available are:
-  # :confirmable, :lockable, :timeoutable and :omniauthable
+  # :timeoutable and :omniauthable
+  #
+  # :lockable — 10 consecutive failed sign-ins pause password sign-in for 30
+  # minutes (config/initializers/devise.rb). SignInLock below limits what a
+  # lock does: signed-in sessions are left alone.
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable,
-         :trackable, :confirmable
+         :trackable, :confirmable, :lockable
+
+  # After `devise`: narrows what a lock blocks.
+  include SignInLock
 
   # After `devise`: overrides its notification hook for the two security notices.
   include AccountChangeNotices

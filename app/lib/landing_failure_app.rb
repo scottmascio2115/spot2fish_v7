@@ -9,7 +9,7 @@
 # those failures. Plain unauthenticated access to a protected page (no
 # credentials submitted) still falls through to Devise's default behaviour.
 class LandingFailureApp < Devise::FailureApp
-  LOGIN_FAILURE_MESSAGES = %i[invalid inactive locked not_found_in_database].freeze
+  LOGIN_FAILURE_MESSAGES = %i[invalid inactive locked last_attempt not_found_in_database].freeze
 
   def respond
     redirect_to_landing? ? redirect : super

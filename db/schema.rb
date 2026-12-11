@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_183000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -383,6 +383,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
     t.boolean "smoke_test", default: false, null: false
     t.datetime "feature_announcement_sent_at"
     t.datetime "ios_announcement_sent_at"
+    t.integer "failed_attempts", default: 0, null: false
+    t.datetime "locked_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["created_at"], name: "index_users_on_created_at"
     t.index ["email"], name: "index_users_on_email", unique: true
