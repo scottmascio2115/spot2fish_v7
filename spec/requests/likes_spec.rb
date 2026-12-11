@@ -49,6 +49,42 @@ RSpec.describe 'Likes', type: :request do
     end.to change(comment.likes, :count).by(1)
   end
 
+  # A comment is only as visible as its parent: without this, anyone could like
+  # (and push-notify the author of) a comment on a private spot by guessing ids.
+  describe 'a comment on a spot the user cannot see' do
+    let(:owner) { create(:user) }
+    let(:private_spot) { create(:spot, users: [owner], visibility: :private_spot) }
+    let(:comment) { create(:comment, commentable: private_spot, user: owner) }
+
+    it 'refuses the like and sends no push' do
+      allow(PushNotifier).to receive(:notify)
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id },
+                         headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+      end.not_to change(Like, :count)
+      expect(response).to have_http_status(:not_found)
+      expect(PushNotifier).not_to have_received(:notify)
+    end
+
+    it 'still lets the spot owner like it' do
+      sign_in owner
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }
+      end.to change(comment.likes, :count).by(1)
+    end
+
+    it 'still lets an angler the spot is shared with like it' do
+      private_spot.update!(visibility: :shared)
+      create(:spot_share, spot: private_spot, user: user)
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }
+      end.to change(comment.likes, :count).by(1)
+    end
+  end
+
   it 'is idempotent — liking a comment twice keeps a single like' do
     comment = create(:comment)
     2.times { post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id } }
