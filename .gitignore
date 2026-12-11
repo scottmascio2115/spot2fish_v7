@@ -30,6 +30,9 @@
 
 /public/assets
 
+# Written at build time by `rake revision:write` (see lib/app_revision.rb).
+/REVISION
+
 # Ignore master key for decrypting credentials and more.
 /config/master.key
 

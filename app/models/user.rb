@@ -179,6 +179,8 @@ class User < ApplicationRecord
   end
 
   def send_welcome_email
+    return if smoke_test?
+
     UserWelcomeJob.perform_later(id) if self.class.engagement_mail_enabled?
   end
 end
