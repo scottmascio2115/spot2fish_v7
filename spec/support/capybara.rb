@@ -37,3 +37,19 @@ RSpec.configure do |config|
     driven_by :selenium_chrome_headless
   end
 end
+
+# Chrome 158+ rejects the wildcard origin Capybara 3.40 (latest release) passes
+# to `Storage.clearDataForOrigin` in ChromeDriver#reset!, failing every JS spec
+# with "invalid argument: * is not a valid URL". Clear cookies browser-wide and
+# the remaining storage for the app server's origin instead. Remove once
+# Capybara ships a fix.
+module ChromeWildcardStorageClear
+  def execute_cdp(cmd, params = {})
+    return super unless cmd == 'Storage.clearDataForOrigin' && params[:origin] == '*'
+
+    super('Storage.clearCookies')
+    origin = session&.server&.base_url
+    super(cmd, params.merge(origin: origin)) if origin
+  end
+end
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeWildcardStorageClear)
