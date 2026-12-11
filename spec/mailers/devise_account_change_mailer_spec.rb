@@ -48,4 +48,34 @@ RSpec.describe Devise::Mailer, type: :mailer do
     expect(User.send_password_change_notification).to be(true)
     expect(User.send_email_changed_notification).to be(true)
   end
+
+  # reconfirmable is off, so an email change is immediate and only the old
+  # address is told. Turning it on changes who gets what; revisit these specs.
+  it 'runs without reconfirmable' do
+    expect(Devise.reconfirmable).to be(false)
+  end
+
+  # The notices ride on the app-wide Action Mailer configuration (delivery
+  # method, SMTP settings, link host, sender), which is what production.rb sets.
+  # Nothing here may be overridden for Devise mail alone.
+  describe 'delivery configuration' do
+    it 'uses the same sender as every other app mailer' do
+      expect(Devise.mailer_sender).to eq(ApplicationMailer.default[:from])
+    end
+
+    it 'inherits delivery method, SMTP settings and link host from Action Mailer' do
+      %i[delivery_method smtp_settings default_url_options perform_deliveries raise_delivery_errors]
+        .each do |setting|
+        expect(described_class.public_send(setting)).to equal(ActionMailer::Base.public_send(setting)), setting.to_s
+      end
+    end
+
+    it 'builds its one link on the configured mail host' do
+      host = ActionMailer::Base.default_url_options.fetch(:host)
+
+      links = described_class.password_change(user).body.encoded.scan(/href="([^"]+)"/).flatten
+      expect(links).to eq(["http://#{host}/users/password/new"])
+      expect(described_class.email_changed(user, to: 'old@example.com').body.encoded).not_to include('href=')
+    end
+  end
 end
