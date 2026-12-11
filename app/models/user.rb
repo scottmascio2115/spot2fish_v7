@@ -74,6 +74,9 @@ class User < ApplicationRecord
          :recoverable, :rememberable, :validatable,
          :trackable, :confirmable, :lockable
 
+  # After `devise`: overrides its notification hook for the two security notices.
+  include AccountChangeNotices
+
   # Curated, clearly-labeled Spot2Fish accounts (e.g. "Spot2Fish Guides").
   # New users auto-follow these on signup and they seed the Discover feed.
   scope :official, -> { where(official: true) }
