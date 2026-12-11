@@ -17,6 +17,11 @@ class TrophiesController < ApplicationController
 
   def show
     @trophy = Trophy.includes(eager_loads).find(params[:id])
+    return if !@trophy.under_review? || @trophy.user == current_user || current_user.admin?
+
+    # Same rule as posts, spots and catches: a reported item is hidden from
+    # everyone but its author and admins until it has been reviewed.
+    redirect_to trophies_path, alert: 'That trophy is under review.'
   end
 
   private

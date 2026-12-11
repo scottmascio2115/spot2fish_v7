@@ -32,6 +32,21 @@ class Trophy < ApplicationRecord
 
   scope :ordered, -> { joins(:fish).order('fishes.name ASC', category: :asc) }
 
+  # A trophy card is its winning catch (photo, angler, measurement), so it is
+  # hidden while EITHER the trophy itself or that catch has a pending report.
+  # Overrides Reportable's scope/predicate so every trophy surface (case, feed,
+  # profile, likes) inherits the rule.
+  scope :not_under_review, lambda {
+    pending = Report.where(status: :pending)
+    where.not(id: pending.where(reportable_type: 'Trophy').select(:reportable_id))
+         .where.not(catch_id: pending.where(reportable_type: 'Catch').select(:reportable_id))
+  }
+
+  def under_review?
+    # One query covering both the trophy's and the catch's reports.
+    !self.class.not_under_review.exists?(id)
+  end
+
   # The measured value that earned this trophy (length for a length trophy,
   # weight for a weight trophy).
   def value

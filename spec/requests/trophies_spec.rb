@@ -50,6 +50,72 @@ RSpec.describe 'Trophies', type: :request do
     end
   end
 
+  describe 'a trophy whose winning catch is under review' do
+    let(:fish) { create(:fish, name: 'Snook') }
+    let(:trophy) { award_trophy(fish: fish, spot: create(:spot, visibility: :public_spot)) }
+
+    before { create(:report, reportable: trophy.catch) }
+
+    it 'is hidden from the trophy case' do
+      get trophies_path
+
+      expect(response.body).not_to include('Snook')
+    end
+
+    it 'counts as under review everywhere trophies are scoped' do
+      expect(trophy.reload).to be_under_review
+      expect(Trophy.not_under_review).not_to include(trophy)
+    end
+
+    it 'comes back once the report on the catch is dismissed' do
+      trophy.catch.reports.update_all(status: Report.statuses[:dismissed])
+
+      expect(Trophy.not_under_review).to include(trophy)
+    end
+  end
+
+  describe 'GET /trophies/:id for a trophy under review' do
+    let(:angler) { create(:user) }
+    let(:trophy) do
+      create(:catch, :with_photo, user: angler, fish: create(:fish, name: 'Redfish'), length: 30.0, weight: nil)
+      Trophy.last
+    end
+
+    before { create(:report, reportable: trophy) }
+
+    it 'sends other anglers back to the trophy case' do
+      get trophy_path(trophy)
+
+      expect(response).to redirect_to(trophies_path)
+      expect(flash[:alert]).to eq('That trophy is under review.')
+    end
+
+    it 'hides it when only the winning catch was reported' do
+      trophy.reports.destroy_all
+      create(:report, reportable: trophy.catch)
+
+      get trophy_path(trophy)
+
+      expect(response).to redirect_to(trophies_path)
+    end
+
+    it 'still shows it to the angler who holds it' do
+      sign_in angler
+
+      get trophy_path(trophy)
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'still shows it to an admin' do
+      sign_in create(:user, :admin)
+
+      get trophy_path(trophy)
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   describe 'GET /trophies/:id' do
     it 'renders the trophy and its comment thread' do
       fish = create(:fish, name: 'Tarpon')
