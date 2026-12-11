@@ -10,6 +10,6 @@ class PushNotifier
     return unless user
     return unless user.device_tokens.exists?
 
-    SendPushNotificationJob.perform_async(user.id, title, body, url)
+    SendPushNotificationJob.perform_later(user.id, title, body, url)
   end
 end

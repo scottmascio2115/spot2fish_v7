@@ -6,8 +6,16 @@
 # saves fast. No-ops if the spot is gone or already has a city — unless
 # `refresh: true`, which the spot passes when its coordinates moved and the
 # stored location now describes the old place.
-class GeocodeSpotJob
-  include SuckerPunch::Job
+#
+# Idempotent (a second run finds the city already set, or looks the same
+# coordinates up again), so it is safe to re-run after a killed worker. Errors
+# are logged and swallowed as before -- `rake spots:backfill_locations` is the
+# catch-up path -- so there is nothing for `retry_on` to act on.
+class GeocodeSpotJob < ApplicationJob
+  queue_as :default
+  # Cosmetic catch-up work: let moderation and notifications go first.
+  queue_with_priority 10
+  self.recover_after_process_death = true
 
   LOCATION_COLUMNS = %i[city state country].freeze
 

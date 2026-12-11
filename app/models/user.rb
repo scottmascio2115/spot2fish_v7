@@ -179,6 +179,6 @@ class User < ApplicationRecord
   end
 
   def send_welcome_email
-    UserWelcomeJob.perform_async(id) unless Rails.env.test?
+    UserWelcomeJob.perform_later(id) unless Rails.env.test?
   end
 end

@@ -35,9 +35,7 @@ RSpec.describe Follow, type: :model do
       follower = create(:user)
 
       allow(Rails.env).to receive(:test?).and_return(false)
-      expect(FirstFollowerEmailJob).to receive(:perform_async)
-
-      create(:follow, follower: follower, followed: followed)
+      expect { create(:follow, follower: follower, followed: followed) }.to have_enqueued_job(FirstFollowerEmailJob)
     end
 
     it 'does not email again on a second follower' do
@@ -47,9 +45,7 @@ RSpec.describe Follow, type: :model do
       create(:follow, follower: first, followed: followed)
 
       allow(Rails.env).to receive(:test?).and_return(false)
-      expect(FirstFollowerEmailJob).not_to receive(:perform_async)
-
-      create(:follow, follower: second, followed: followed)
+      expect { create(:follow, follower: second, followed: followed) }.not_to have_enqueued_job(FirstFollowerEmailJob)
     end
 
     it 'does not email a member who opted out of emails' do
@@ -57,9 +53,7 @@ RSpec.describe Follow, type: :model do
       follower = create(:user)
 
       allow(Rails.env).to receive(:test?).and_return(false)
-      expect(FirstFollowerEmailJob).not_to receive(:perform_async)
-
-      create(:follow, follower: follower, followed: followed)
+      expect { create(:follow, follower: follower, followed: followed) }.not_to have_enqueued_job(FirstFollowerEmailJob)
     end
   end
 end
