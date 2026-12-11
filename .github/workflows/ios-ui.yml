@@ -10,8 +10,12 @@ name: iOS UI
 #
 # Needs no secrets and reaches nothing of ours outside the runner: the database
 # is a throwaway on the runner, the server runs in development mode with no
-# master key, and the reverse-geocoding host is pointed at localhost below.
+# master key, the reverse-geocoding host is pointed at localhost below, and the
+# app under test refuses every origin but that server (UITestNetworkIsolation).
+# workflow_dispatch runs it on any branch by hand: the way to exercise the
+# non-pull_request path before a change to this gate reaches main.
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -50,8 +54,8 @@ jobs:
   xcuitest:
     name: XCUITest (app + dev server)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    # macos-26 ships Xcode 26.x with the iPhone 17 / iOS 26 simulator that
-    # bin/ios-test targets by default.
+    # macos-26 ships Xcode 26.x and an iOS 26 simulator runtime; bin/ios-test
+    # resolves (or creates) the simulator itself and hands xcodebuild its UDID.
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -105,5 +109,6 @@ jobs:
           path: |
             tmp/ios-test/*.xcresult
             log/development.log
+            log/ios-test-server.log
           retention-days: 7
           if-no-files-found: ignore

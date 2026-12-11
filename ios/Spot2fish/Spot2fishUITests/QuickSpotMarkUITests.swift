@@ -29,7 +29,7 @@ final class QuickSpotMarkUITests: Spot2fishUITestCase {
         // absent if an earlier test already granted it this run).
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.alerts.buttons["Allow While Using App"]
-        if allow.waitForExistence(timeout: 10) {
+        if allow.waitForExistence(timeout: 20) {
             allow.tap()
         }
 
