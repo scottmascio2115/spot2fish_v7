@@ -1,8 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// End-to-end smoke suite, run against a DEPLOYED environment (true production),
-// not a local test server. Configure via env / CI secrets:
-//   SMOKE_BASE_URL        - the deployed URL to hit (e.g. https://app.example.com)
+// End-to-end smoke suite. It runs against whatever SMOKE_BASE_URL points at:
+//   * a DEPLOYED environment (true production) - the "Production smoke tests"
+//     workflow (.github/workflows/smoke.yml), configured from repository secrets;
+//   * a locally booted app in the `test` environment - the `e2e` job in
+//     .github/workflows/ci.yml, which starts `bin/rails server` on
+//     http://127.0.0.1:3000, seeds it (`rake smoke_test:setup` + e2e/ci_seed.rb)
+//     and generates throwaway credentials per run (no repository secrets).
+// Configure via env / CI secrets:
+//   SMOKE_BASE_URL        - the URL to hit (e.g. https://app.example.com)
 //   SMOKE_TEST_EMAIL      - dedicated, non-admin smoke account
 //   SMOKE_TEST_PASSWORD   - its password
 //   SMOKE_TEST_TOKEN      - shared secret for the scoped Turnstile bypass

@@ -25,11 +25,17 @@ local:
 # (storage_account_name, storage_access_key, container). Credentials always win; the
 # AZURE_STORAGE_* variables are a fallback for hosts with no master key, such as the
 # CI production-boot check, which passes placeholders and never contacts Azure.
+#
+# `storage_blob_host` is normally absent, and the adapter then talks to
+# https://<account>.blob.core.windows.net. AZURE_STORAGE_BLOB_HOST exists only so the
+# storage-azurite workflow (and a local Azurite) can point this exact entry at the
+# emulator. Never set it in production.
 microsoft:
   service: AzureBlob
   storage_account_name: <%= Rails.application.credentials.dig(:azure_storage, :storage_account_name) || ENV["AZURE_STORAGE_ACCOUNT_NAME"] %>
   storage_access_key: <%= Rails.application.credentials.dig(:azure_storage, :storage_access_key) || ENV["AZURE_STORAGE_ACCESS_KEY"] %>
   container: <%= Rails.application.credentials.dig(:azure_storage, :container) || "spot2fish-#{Rails.env}" %>
+  storage_blob_host: <%= ENV["AZURE_STORAGE_BLOB_HOST"].presence %>
 
 # mirror:
 #   service: Mirror

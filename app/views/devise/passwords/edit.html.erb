@@ -5,7 +5,7 @@
     <%= render "devise/shared/error_messages", resource: resource %>
     <%= f.hidden_field :reset_password_token %>
     <%= f.md_text_field :password, label: 'New password', type: 'password', required: true, autofocus: true,
-                        autocomplete: 'new-password',
+                        autocomplete: 'new-password', minlength: @minimum_password_length,
                         supporting_text: (@minimum_password_length ? "#{@minimum_password_length} characters minimum" : nil) %>
     <%= f.md_text_field :password_confirmation, label: 'Confirm your new password', type: 'password', required: true,
                         autocomplete: 'new-password' %>

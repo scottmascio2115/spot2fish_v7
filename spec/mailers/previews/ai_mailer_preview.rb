@@ -2,8 +2,9 @@
 
 class AiMailerPreview < ActionMailer::Preview
   def ai_email
-    AiMailer.ai_email(1).deliver_now
+    # Return the message; the preview UI renders it. Never deliver from a preview.
+    AiMailer.ai_email(User.first!.id)
   end
 end
 
-# http://localhost:3000/rails/mailers
+# http://localhost:3000/rails/mailers/ai_mailer/ai_email

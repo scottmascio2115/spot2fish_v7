@@ -3,11 +3,28 @@
 class Spot < ApplicationRecord
   include Reportable
   include Sluggable
+  include LocationRefresh
 
   # Degrees of latitude/longitude to round to when showing a public spot to a
   # non-owner. ~0.01° ≈ 0.7 mi, enough to obscure a "honey hole" while keeping
   # the spot findable in the general area.
   APPROX_LOCATION_PRECISION = 2
+
+  # SQL twin of display_lat/display_long for a viewer with no special access,
+  # used by the `near` scope: exact for verified public spots, otherwise rounded
+  # to APPROX_LOCATION_PRECISION. Written as a literal (no interpolation) so it
+  # stays statically safe; the 2s are APPROX_LOCATION_PRECISION and the
+  # public_spot visibility value — spec/models/spot_near_spec.rb pins both.
+  NEARBY_POINT_SQL = <<~SQL.squish.freeze
+    ll_to_earth(
+      CASE WHEN spots.verified IS TRUE AND spots.visibility = 2
+           THEN spots.lat::double precision
+           ELSE round(spots.lat::numeric, 2)::double precision END,
+      CASE WHEN spots.verified IS TRUE AND spots.visibility = 2
+           THEN spots.long::double precision
+           ELSE round(spots.long::numeric, 2)::double precision END
+    )
+  SQL
 
   has_many :user_spots, dependent: :destroy
   has_many :users, through: :user_spots
@@ -30,8 +47,6 @@ class Spot < ApplicationRecord
       spot.country ||= geo.country
     end
   end
-
-  after_commit :enqueue_geocode, on: %i[create update], if: :should_geocode?
 
   # private_spot=0, shared=1, public_spot=2 (`private`/`public` are Ruby keywords)
   enum :visibility, { private_spot: 0, shared: 1, public_spot: 2 }
@@ -67,10 +82,14 @@ class Spot < ApplicationRecord
   # rather than the acts_as_geolocated query helpers, whose `joins(nil)` raises
   # under Rails 8 for models without a `:through` table. lat/lng/radius are
   # coerced to floats, so they interpolate as plain numbers (no injection).
+  #
+  # Distance is measured to the coordinates a stranger is shown (see
+  # NEARBY_POINT_SQL), never to a honey hole's exact position: the caller picks
+  # the reference point, so exact distances, the radius cut-off and the ordering
+  # would otherwise let anyone triangulate the real location.
   scope :near, lambda { |lat, lng, radius_meters|
     origin = "ll_to_earth(#{lat.to_f}, #{lng.to_f})"
-    spot_point = 'll_to_earth(spots.lat::double precision, spots.long::double precision)'
-    distance = "earth_distance(#{spot_point}, #{origin})"
+    distance = "earth_distance(#{NEARBY_POINT_SQL}, #{origin})"
     select(Arel.sql("spots.*, #{distance} AS distance"))
       .where(Arel.sql("#{distance} <= #{radius_meters.to_f}"))
       .order(Arel.sql("#{distance} ASC"))
@@ -144,16 +163,5 @@ class Spot < ApplicationRecord
 
   def loaded_owner_ids
     user_spots.loaded? ? user_spots.map(&:user_id) : users.map(&:id)
-  end
-
-  # Geocode only when we have coordinates but no city yet, and the coordinates
-  # are new/changed — avoids hammering Nominatim on unrelated saves.
-  def should_geocode?
-    lat.present? && long.present? && city.blank? &&
-      (saved_change_to_lat? || saved_change_to_long? || previously_new_record?)
-  end
-
-  def enqueue_geocode
-    GeocodeSpotJob.perform_async(id)
   end
 end

@@ -50,6 +50,12 @@ class ReportsController < ApplicationController
   def find_reportable(type, id)
     raise ActiveRecord::RecordNotFound unless REPORTABLE_TYPES.include?(type)
 
-    type.constantize.find(id)
+    record = type.constantize.find(id)
+    # You can only report what you can see. Otherwise anyone could flag (and so
+    # auto-hide, and trigger the "under review" email for) another angler's
+    # private spots and catches by guessing ids.
+    raise ActiveRecord::RecordNotFound if record.respond_to?(:viewable_by?) && !record.viewable_by?(current_user)
+
+    record
   end
 end

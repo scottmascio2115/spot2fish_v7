@@ -7,6 +7,9 @@
 # Ignore bundler config.
 /.bundle
 
+# Ignore a project-local gem install (`bundle config set --local path vendor/bundle`).
+/vendor/bundle/
+
 # Ignore all logfiles and tempfiles.
 /log/*
 /tmp/*
@@ -58,3 +61,4 @@ ios/**/DerivedData/
 # Agent reports that can contain user content (see work/README.md)
 /work/feedback/
 /work/moderation/
+spec/storage/legacy_adapter/Gemfile.lock

@@ -5,7 +5,7 @@ description: Hotwire Native iOS conventions — bridge components, the :app vari
 
 # iOS app (Hotwire Native)
 
-Thin Swift shell in `ios/Spot2fish/` (native tabs: Feed · Discover · Spots · Skipper · More) rendering Rails views in webviews. Full reference incl. TestFlight checklist: `docs/ios_app.md`.
+Thin Swift shell in `ios/Spot2fish/` (native tabs: Feed · Discover · Spots · Skipper · More) rendering Rails views in webviews. Full reference: `docs/ios_app.md`.
 
 ## The separate test gate
 

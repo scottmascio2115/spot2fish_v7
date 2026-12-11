@@ -24,8 +24,10 @@
 <% if @spots_by_state.empty? %>
   <p class="m3-public-empty">No fishing spots matched<%= " “#{@query}”" if @query.present? %>. <%= link_to 'Browse all spots', public_spots_path %>.</p>
 <% else %>
-  <%# Cache the whole grouped directory; the key busts when any public spot changes. %>
-  <% cache ['public-spots-directory', @query, Spot.publicly_listed.maximum(:updated_at)] do %>
+  <%# Cache the whole grouped directory; the key is a digest of the listed rows
+      (PublicSpotsController#directory_cache_key), so it busts when a spot joins,
+      leaves or changes. %>
+  <% cache ['public-spots-directory', @query, @directory_cache_key] do %>
     <% if @spots_by_state.size > 1 %>
       <nav class="m3-public-letter-nav" aria-label="Jump to state">
         <% @spots_by_state.keys.compact.group_by { |state| state[0].upcase }.each do |letter, states| %>

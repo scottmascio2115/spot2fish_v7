@@ -3,17 +3,34 @@
 # Reverse-geocodes a spot's coordinates into its city/state/country columns so
 # the feed can show a human-readable location instead of bare decimals. Runs in
 # the background to respect Nominatim's ~1 req/sec usage policy and to keep spot
-# saves fast. No-ops if the spot is gone or already has a city.
+# saves fast. No-ops if the spot is gone or already has a city — unless
+# `refresh: true`, which the spot passes when its coordinates moved and the
+# stored location now describes the old place.
 class GeocodeSpotJob
   include SuckerPunch::Job
 
-  def perform(spot_id)
-    spot = Spot.find_by(id: spot_id)
-    return if spot.nil? || spot.city.present?
+  LOCATION_COLUMNS = %i[city state country].freeze
 
-    spot.reverse_geocode
+  def perform(spot_id, refresh: false)
+    spot = Spot.find_by(id: spot_id)
+    return if spot.nil?
+    return if spot.city.present? && !refresh
+
+    refresh ? refresh_location(spot) : spot.reverse_geocode
     spot.save if spot.changed?
   rescue StandardError => e
     Rails.logger.warn("GeocodeSpotJob failed for spot #{spot_id}: #{e.message}")
+  end
+
+  private
+
+  # The geocoding block only fills blank columns, so look the new coordinates
+  # up against a cleared location. If the lookup comes back empty, put the old
+  # values back: a stale label beats wiping one on a geocoder hiccup.
+  def refresh_location(spot)
+    previous = spot.slice(*LOCATION_COLUMNS)
+    spot.assign_attributes(LOCATION_COLUMNS.index_with { nil })
+    spot.reverse_geocode
+    spot.assign_attributes(previous) if LOCATION_COLUMNS.all? { |column| spot[column].blank? }
   end
 end

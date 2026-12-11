@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
+  # Liveness probe for uptime monitors and the platform: 200 when the app boots,
+  # 500 when it does not. Served by Rails::HealthController (ActionController::Base),
+  # so it needs no session and is not behind sign-in or the terms gate.
+  get 'up' => 'rails/health#show', as: :rails_health_check
+
   devise_for :users, controllers: { registrations: 'users/registrations', sessions: 'users/sessions' }
 
   if Rails.env.development?

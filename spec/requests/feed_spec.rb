@@ -93,9 +93,47 @@ RSpec.describe 'Feed', type: :request do
 
     describe 'awarded trophies in the feed (item 7)' do
       # weight: nil keeps it to a single (length) trophy so assertions are clean.
-      def award_for(angler, fish_name:, spot:, length: 30.0)
+      # Public by default: only a public catch is trophy-eligible.
+      def award_for(angler, fish_name:, spot:, length: 30.0, public: true)
         fish = create(:fish, name: fish_name)
-        create(:catch, :with_photo, user: angler, fish: fish, spot: spot, length: length, weight: nil)
+        create(:catch, :with_photo, user: angler, fish: fish, spot: spot, length: length, weight: nil,
+                                    public: public)
+      end
+
+      it "never surfaces a followed angler's private catch as a trophy" do
+        user.follow(followed)
+        spot = create(:spot, visibility: :public_spot, users: [followed])
+        award_for(followed, fish_name: 'Private Record Gar', spot: spot, public: false)
+
+        get feed_path
+
+        expect(response.body).not_to include('Private Record Gar')
+        expect(response.body).not_to include('earned a trophy')
+      end
+
+      it 'drops the trophy card once the angler makes the catch private' do
+        user.follow(followed)
+        spot = create(:spot, visibility: :public_spot, users: [followed])
+        catch = award_for(followed, fish_name: 'Withdrawn Gar', spot: spot)
+
+        catch.update!(public: false)
+        get feed_path
+
+        expect(response.body).not_to include('Withdrawn Gar')
+        expect(response.body).not_to include('earned a trophy')
+      end
+
+      it 'hides a leftover trophy still attached to a private catch' do
+        user.follow(followed)
+        spot = create(:spot, visibility: :public_spot, users: [followed])
+        catch = award_for(followed, fish_name: 'Leftover Gar', spot: spot)
+        catch.update_column(:public, false)
+
+        get feed_path
+        expect(response.body).not_to include('Leftover Gar')
+
+        get feed_path(type: 'catches')
+        expect(response.body).not_to include('Leftover Gar')
       end
 
       it 'surfaces a trophy won by a followed angler' do
@@ -338,9 +376,9 @@ RSpec.describe 'Feed', type: :request do
         create(:catch, :public, user: followed, fish: create(:fish, name: 'Crew Snapper'))
         # A trophy-worthy catch on a private spot surfaces a trophy card (grouped
         # with catches) without leaking the spot name or adding a spot card.
-        create(:catch, :with_photo, user: followed, fish: create(:fish, name: 'Filter Marlin'),
-                                    spot: create(:spot, users: [followed], name: 'Hidden Trophy Cove'),
-                                    length: 44, weight: nil)
+        create(:catch, :public, :with_photo, user: followed, fish: create(:fish, name: 'Filter Marlin'),
+                                             spot: create(:spot, users: [followed], name: 'Hidden Trophy Cove'),
+                                             length: 44, weight: nil)
       end
 
       it 'shows every content type by default' do
