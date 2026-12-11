@@ -327,6 +327,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
     t.datetime "end_date", precision: nil, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "creator_id"
+    t.index ["creator_id"], name: "index_trips_on_creator_id"
   end
 
   create_table "trophies", force: :cascade do |t|
@@ -415,6 +417,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
   add_foreign_key "spot_shares", "spots"
   add_foreign_key "spot_shares", "users"
   add_foreign_key "trip_emails", "trips"
+  add_foreign_key "trips", "users", column: "creator_id", on_delete: :nullify
   add_foreign_key "trophies", "catches"
   add_foreign_key "trophies", "fishes"
   add_foreign_key "user_spots", "spots"

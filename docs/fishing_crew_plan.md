@@ -137,8 +137,7 @@ delete 'profiles/:id/follow',  to: 'follows#destroy', as: :unfollow_profile
    forbids a private spot owned by someone else; updating a spot to "shared"
    only accepts `shared_user_ids` that the owner follows. Run `bin/rspec`.
 2. **Lint/security:** `bin/rubocop` and `bin/brakeman` (new controllers/params).
-3. **Manual (dev passwordless login):** `bin/dev`, then at `/users/sign_in` use
-   "Log in as admin" and (separate browser/incognito) "Log in as user".
+3. **Manual:** sign in as two separate users, A and B.
    - As user A: create a spot, set it Public; create another, set it Shared with
      B (B must be followed first).
    - As B: follow A from `/profiles`; open `/discover` → A's public spot appears
@@ -182,7 +181,7 @@ delete 'profiles/:id/follow',  to: 'follows#destroy', as: :unfollow_profile
 - [x] Factories + model specs (follow, visibility, display rounding)
 - [x] Request specs (discover scoping, follows, show authorization, share-id guard)
 - [x] `bin/rspec`, `bin/rubocop`, `bin/brakeman` all green
-- [x] Manual dev-login walkthrough (see Verification section)
+- [x] Manual two-user walkthrough (see Verification section)
 
 ## Out of Scope (v2 candidates)
 - Embedded interactive Discover map.
