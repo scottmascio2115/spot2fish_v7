@@ -132,4 +132,77 @@ RSpec.describe 'Blocks', type: :request do
       expect(response.body).not_to include('HIDDEN-BLOCKED-COMMENT')
     end
   end
+
+  # Likes and recasts push-notify the author ("X liked your post"), so a block
+  # has to bar them too or the blocked side can keep pinging the blocker.
+  describe 'liking and recasting' do
+    let(:turbo)      { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
+    let(:my_post)    { create(:post, user: user) }
+    let(:their_post) { create(:post, user: other) }
+
+    before do
+      allow(PushNotifier).to receive(:notify)
+      user.block(other)
+    end
+
+    it 'bars the blocked angler from liking the blocker content' do
+      sign_in other
+
+      expect do
+        post likes_path, params: { likeable_type: 'Post', likeable_id: my_post.id }, headers: turbo
+      end.not_to change(Like, :count)
+      expect(response).to have_http_status(:not_found)
+      expect(PushNotifier).not_to have_received(:notify)
+    end
+
+    it "bars the blocked angler from liking the blocker's public spot and comments" do
+      spot = create(:spot, :public, users: [user])
+      comment = create(:comment, user: user, commentable: create(:post))
+      sign_in other
+
+      expect do
+        post likes_path, params: { likeable_type: 'Spot', likeable_id: spot.id }, headers: turbo
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }, headers: turbo
+      end.not_to change(Like, :count)
+    end
+
+    it 'bars the blocker from liking the blocked angler content' do
+      expect do
+        post likes_path, params: { likeable_type: 'Post', likeable_id: their_post.id }, headers: turbo
+      end.not_to change(Like, :count)
+    end
+
+    it 'still lets either side retract a like made before the block' do
+      like = create(:like, user: other, likeable: my_post)
+      sign_in other
+
+      expect { delete like_path(like), headers: turbo }.to change(Like, :count).by(-1)
+    end
+
+    it 'bars the blocked angler from recasting the blocker post' do
+      sign_in other
+
+      expect do
+        post recasts_path, params: { post_id: my_post.id }, headers: turbo
+      end.not_to change(Recast, :count)
+      expect(response).to have_http_status(:not_found)
+      expect(PushNotifier).not_to have_received(:notify)
+    end
+
+    it 'bars the blocker from recasting the blocked angler post' do
+      expect do
+        post recasts_path, params: { post_id: their_post.id }, headers: turbo
+      end.not_to change(Recast, :count)
+    end
+
+    it 'allows both again once the block is lifted' do
+      user.unblock(other)
+      sign_in other
+
+      expect do
+        post likes_path, params: { likeable_type: 'Post', likeable_id: my_post.id }, headers: turbo
+        post recasts_path, params: { post_id: my_post.id }, headers: turbo
+      end.to change(Like, :count).by(1).and change(Recast, :count).by(1)
+    end
+  end
 end
