@@ -11,6 +11,11 @@ Rails.application.routes.draw do
   # `Disallow: /up`.
   get 'up/revision' => 'revisions#show', as: :app_revision
 
+  # Token-authenticated steps for the production smoke suite's sign-up check
+  # (SmokeSignupsController): 404 for anyone without the smoke token.
+  post 'smoke_test/signups/confirm', to: 'smoke_signups#confirm'
+  delete 'smoke_test/signups', to: 'smoke_signups#destroy'
+
   # :lockable unlocks by time only, so its email-unlock endpoints stay unmounted:
   # POST /users/unlock would mail an unlock link (and say whether an address is
   # locked) no matter which unlock strategy is configured.

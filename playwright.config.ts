@@ -14,16 +14,19 @@ import { defineConfig, devices } from '@playwright/test';
 //   SMOKE_TEST_TOKEN      - shared secret for the scoped Turnstile bypass
 //                           (see Users::SessionsController#smoke_login_bypass?)
 //
-// The bypass token is sent as X-Smoke-Test-Token on exactly one request, the
-// login POST made by e2e/global-setup.ts, which is the only place the server
-// honors it (and only for the configured smoke email). It is not a context-wide
+// The bypass token is sent as X-Smoke-Test-Token on the sign-in and sign-up
+// POSTs of the tests that ask for it, the only requests on which the server
+// honors it (and only for a smoke address), plus the two token-authenticated
+// hooks called from Node (e2e/support/smoke.ts). It is not a context-wide
 // extra header: that would also hand it to every third-party origin the pages
 // load (fonts, map tiles, video embeds).
 //
-// The suite is read-only: e2e/guard.ts aborts (and fails the test on) any
-// non-GET request to the app and anything addressed to Skipper. The one write
-// is the smoke account's sign-in in e2e/global-setup.ts; e2e/global-teardown.ts
-// deletes the saved session afterwards.
+// What the suite may send is enforced by e2e/guard.ts: any non-GET request to
+// the app, and anything addressed to Skipper, is aborted and fails the test
+// unless that test declared it. The declared writes are: the smoke account's
+// sign-in (e2e/auth.setup.ts), one sign-out, and the sign-up check, which
+// creates one throwaway account on an address that cannot receive mail and
+// deletes it again. e2e/global-teardown.ts deletes the saved session.
 const baseURL = process.env.SMOKE_BASE_URL;
 
 // Anything but an app booted on this machine is treated as a deployed
@@ -37,7 +40,7 @@ const bootedLocally = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(baseU
 // The journey suite (e2e/journeys.spec.ts) signs up, posts, uploads, blocks and
 // deletes, so it only ever runs against the app the CI `e2e` job boots for it
 // (E2E_JOURNEYS=1, set there and nowhere else). Without the variable the spec
-// is not even collected: the scheduled production smoke run stays read-only.
+// is not even collected: the production smoke run never walks the journeys.
 const journeys = process.env.E2E_JOURNEYS === '1';
 const journeyUse = {
   // Each journey signs its own anglers in; none of them is the smoke account.
@@ -65,7 +68,19 @@ export default defineConfig({
     video: 'off',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /journeys\.spec\.ts/ },
+    // Signs the smoke account in through the real form and saves the session
+    // the smoke specs reuse.
+    {
+      name: 'setup',
+      testMatch: /auth\.setup\.ts/,
+      use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } },
+    },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: [/journeys\.spec\.ts/, /auth\.setup\.ts/],
+      dependencies: ['setup'],
+    },
     ...(journeys
       ? [
           {

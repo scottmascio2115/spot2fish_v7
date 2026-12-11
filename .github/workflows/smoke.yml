@@ -6,8 +6,12 @@ name: Production smoke tests
 #   1. bin/post-deploy-check  - anonymous curl checks: health, the deployed
 #      revision, the HTTPS redirect, security headers, public pages and their
 #      fingerprinted assets, cache headers, robots, sitemap.
-#   2. The Playwright suite (e2e/) - signs in as the dedicated smoke account and
-#      walks the signed-in app, read-only.
+#   2. The Playwright suite (e2e/) - signs in as the dedicated smoke account
+#      (and proves a wrong password is refused), walks the signed-in app
+#      read-only, opens Skipper without sending a prompt, signs out, and walks
+#      the sign-up form with a throwaway account on an address that cannot
+#      receive mail, which it deletes again. e2e/guard.ts aborts any write a
+#      test did not declare.
 #
 # Step 2 only runs when step 1 passed; the job result is the verdict. A release
 # agent triggers it right after a deploy with the commit it expects to be live:
@@ -107,7 +111,7 @@ jobs:
       # both, so playwright.config.ts writes none of them for a deployed target,
       # and the flags below say so again. Failures are printed to the job log by
       # the list reporter. Do not add an artifact upload to this workflow.
-      - name: "Gate 2 of 2: Playwright smoke (read-only, smoke account)"
+      - name: "Gate 2 of 2: Playwright smoke (sign-in, signed-in pages, sign-out, sign-up)"
         env:
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}

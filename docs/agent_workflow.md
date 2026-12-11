@@ -60,7 +60,7 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Judge minimum score to pick an idea | 3.5 of 5 |
 | Max releases per day | 3 |
 | Deploy method | TBD. Heroku GitHub auto-deploy of `main` is unconfirmed: if it is on, every merge deploys and the releaser runs the post-deploy gate after it; if it is off, the releaser merges, Scott deploys, and the gate runs once he has |
-| Post-deploy gate | `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>` (`.github/workflows/smoke.yml`): `bin/post-deploy-check`, then the read-only Playwright smoke. A successful run is the only definition of a healthy release; anything else means roll back (`heroku rollback`, run by whoever holds deploy authority) and stop releasing |
+| Post-deploy gate | `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>` (`.github/workflows/smoke.yml`): `bin/post-deploy-check`, then the Playwright smoke. A successful run is the only definition of a healthy release; anything else means roll back (`heroku rollback`, run by whoever holds deploy authority) and stop releasing |
 | Production app | integration-spot2fish |
 | Kill switch for a shipped feature | `heroku config:set FEATURE_<NAME>=off -a integration-spot2fish` (every user-visible card ships behind `FeatureFlag`) |
 
@@ -261,7 +261,8 @@ on failure roll back and stop.**
   merge commit as `expected_revision`. The workflow waits for that commit to
   start answering, runs `bin/post-deploy-check` (health, deployed revision,
   HTTPS redirect, security headers, public pages and assets, cache headers,
-  robots, sitemap) and then the read-only Playwright smoke. Its conclusion is
+  robots, sitemap) and then the Playwright smoke (sign-in, signed-in pages,
+  sign-out, sign-up). Its conclusion is
   the verdict; nobody looks at the site to decide.
 - merged and gate passed (or no auto-deploy) -> `released`.
 - gate failed (or could not run) -> roll back and stop: `needs_scott`; tell

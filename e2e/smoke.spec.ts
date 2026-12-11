@@ -1,9 +1,15 @@
 import { test, expect } from './guard';
+import { expectFlash, mailFor, submitSignIn, typeInto } from './support/journey';
+import { bootedLocally, confirmSignup, onSignIn, signupAddress, sweepSignups } from './support/smoke';
 
-// The production smoke suite's core: can a visitor reach the public pages, and
-// can the smoke account use the signed-in ones? Read-only (see e2e/guard.ts).
+// The production smoke suite's core: can a visitor reach the public pages, can
+// the smoke account sign in, use the signed-in pages and sign out, and can a
+// new angler sign up? Sign-in itself is e2e/auth.setup.ts, which runs first.
+//
 // Every check asserts the HTTP status of the page AND something only the real
 // page renders, because a URL assertion alone also passes on an error page.
+// Anything a test writes is declared to the guard (e2e/guard.ts) on that test;
+// everything else is read-only, and no test can send Skipper a prompt.
 
 // Logged-out surfaces. Clear the stored auth so these run as a guest.
 test.describe('as a guest', () => {
@@ -75,10 +81,128 @@ test.describe('as the smoke account', () => {
     });
   }
 
+  // Opening Skipper is free; asking it something is a paid Azure call. The
+  // page must offer the prompt box, and the guard would abort (and fail on) any
+  // POST to it, so no prompt can be sent from here.
+  test.describe('Skipper', () => {
+    test.use({ guard: { allowSkipperPage: true } });
+
+    test('the Skipper page opens with its prompt box, and no prompt is sent', async ({ page }) => {
+      const prompts: string[] = [];
+      page.on('request', (request) => {
+        if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/ai')) prompts.push(request.url());
+      });
+
+      const response = await page.goto('/ai/fishing_guide');
+      expect(response?.status()).toBe(200);
+      expect(new URL(page.url()).pathname).toBe('/ai/fishing_guide');
+      await expect(page.locator('#new-message-form #prompt-input')).toBeVisible();
+      await expect(page.locator('#new-message-form md-filled-button[type="submit"]')).toBeVisible();
+
+      expect(prompts).toEqual([]);
+    });
+  });
+
   test('the session belongs to the smoke account and is not an admin', async ({ page }) => {
     const response = await page.goto('/admin');
     // Admin surfaces are closed to it: never a rendered admin page.
     expect(new URL(page.url()).pathname).not.toMatch(/^\/admin/);
     expect(response?.status()).toBe(200);
+  });
+});
+
+// Signing out, in a browser of its own that starts from the saved session (the
+// other tests keep theirs: sessions live in the cookie, and this one's cookie
+// is the one that gets cleared).
+test.describe('signing out', () => {
+  test.use({ guard: { allowWrites: ['POST /users/sign_out'] } });
+
+  test('the smoke account signs out and member pages ask for sign-in again', async ({ page }) => {
+    const menu = await page.goto('/menu');
+    expect(menu?.status()).toBe(200);
+
+    await page.locator('.app-menu__signout').click();
+    await expect.poll(() => onSignIn(page)).toBe(true);
+
+    for (const path of ['/feed', '/spots', '/me/edit']) {
+      await page.goto(path);
+      expect(await onSignIn(page), `${path} after sign-out`).toBe(true);
+    }
+  });
+});
+
+// Sign-up, through the real form. The account is a throwaway on an address the
+// server reserves for this (lib/smoke_gate.rb): under `.invalid`, so it cannot
+// receive mail, flagged as a smoke account from the moment it exists (no mail
+// is sent to it, and it is in no listing or metric), confirmed through a
+// token-authenticated hook instead of an emailed link, and deleted before the
+// test ends. Whatever an earlier, crashed run left behind is swept first.
+test.describe('signing up', () => {
+  test.use({
+    storageState: { cookies: [], origins: [] },
+    guard: { allowWrites: ['POST /users', 'POST /users/sign_in'], smokeToken: true },
+  });
+  test.setTimeout(120_000);
+
+  test('a new angler signs up, confirms, signs in to the feed, and is removed again', async ({ page, request }) => {
+    const email = signupAddress();
+    const password = `Smoke-${email.slice(13, 29)}!`;
+    const field = (name: string) => `form[action="/users"] md-outlined-text-field[name="user[${name}]"]`;
+    await sweepSignups(request);
+
+    try {
+      // The landing page opens on the sign-up form.
+      const landing = await page.goto('/');
+      expect(landing?.status()).toBe(200);
+      const signUp = page.locator('form[action="/users"]');
+      await typeInto(page, field('email'), email);
+      await typeInto(page, field('password'), password);
+      await typeInto(page, field('password_confirmation'), password);
+      await typeInto(page, field('birthdate'), '01151990');
+
+      // The form has a submit-timing trap: sent back within four seconds of
+      // being rendered, it is treated as a bot.
+      await page.waitForTimeout(4_500);
+
+      // Terms not ticked: refused, with the reason on the page.
+      await signUp.locator('md-filled-button[type="submit"]').click();
+      await expect(page.getByText(/agreed to terms must be accepted/i).first()).toBeVisible();
+      // No account yet: there is nothing to confirm.
+      expect(await confirmSignup(request, email)).toBe(404);
+
+      // Terms ticked: the account is created and waits for its email check.
+      await typeInto(page, field('password'), password);
+      await typeInto(page, field('password_confirmation'), password);
+      await signUp.locator('md-checkbox[name="user[agreed_to_terms]"]').click();
+      await page.waitForTimeout(4_500);
+      await signUp.locator('md-filled-button[type="submit"]').click();
+      await expectFlash(page, /confirmation link has been sent/i);
+
+      // Unconfirmed accounts cannot sign in.
+      await submitSignIn(page, email, password);
+      await expectFlash(page, /confirm your email address/i);
+      expect(await onSignIn(page)).toBe(true);
+
+      // Confirmed (the hook stands in for the emailed link), the same
+      // credentials reach the feed: terms were accepted at sign-up, so the
+      // terms gate lets the account through.
+      expect(await confirmSignup(request, email)).toBe(204);
+      await submitSignIn(page, email, password);
+      await expect(page).toHaveURL(/\/feed$/, { timeout: 15_000 });
+      await expect(page.locator("[aria-label='Filter feed by type']")).toBeVisible();
+
+      // Where the mail can be seen (the CI boot sends over SMTP to a local
+      // sink), none was sent to the account: no confirmation, no welcome.
+      if (bootedLocally && process.env.E2E_JOURNEYS === '1') {
+        await page.waitForTimeout(3_000);
+        expect(await mailFor(email)).toEqual([]);
+      }
+    } finally {
+      // Always: remove the account (and anything else on the reserved pattern).
+      await sweepSignups(request);
+    }
+
+    // Removed means removed: nothing is left to sweep.
+    expect(await sweepSignups(request)).toBe(0);
   });
 });

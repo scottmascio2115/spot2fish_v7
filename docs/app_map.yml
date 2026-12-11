@@ -675,10 +675,11 @@ features:
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
       smoke, and the agent-loop gate scripts.
-    routes: [/up, /up/revision, /sentry_test]
+    routes: [/up, /up/revision, /smoke_test/signups, /sentry_test]
     code:
       - app/controllers/application_controller.rb
       - app/controllers/revisions_controller.rb
+      - app/controllers/smoke_signups_controller.rb
       - app/models/application_record.rb
       - app/models/concerns/smoke_account.rb
       - app/jobs/application_job.rb
@@ -691,6 +692,7 @@ features:
       - lib/cache_error_reporter.rb
       - lib/feature_flag.rb
       - lib/redis_config.rb
+      - lib/smoke_gate.rb
       - lib/storage_verifier.rb
       - lib/db_integrity/**
       - lib/tasks/db_integrity.rake
@@ -722,6 +724,7 @@ features:
       - spec/requests/direct_uploads_spec.rb
       - spec/requests/azure_storage_flow_spec.rb
       - spec/requests/smoke_login_bypass_spec.rb
+      - spec/requests/smoke_signup_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
