@@ -1,4 +1,5 @@
-import { test, expect, type Request } from '@playwright/test';
+import { type Request } from '@playwright/test';
+import { test, expect } from './guard';
 
 // Read-only checks of the Turbo runtime in a full browser with a real pointer.
 // Safe for the scheduled production smoke run: they only move the mouse and
@@ -12,12 +13,11 @@ test.describe('Turbo runtime', () => {
     await page.goto('/feed');
     await expect(page).not.toHaveURL(/sign_in/);
 
-    // The scheduled smoke run targets whatever is deployed, which can trail
-    // main: skip there until the opt-out has shipped. Against the app booted in
-    // CI (localhost) a missing opt-out is a failure, never a skip.
+    // A missing opt-out is a failure everywhere, deployed or not (the gate in
+    // bin/post-deploy-check requires it too), and it fails here, before the
+    // pointer goes anywhere near a link: with prefetch on, resting on the
+    // Skipper link below would open a chat.
     const optOut = page.locator('meta[name="turbo-prefetch"]');
-    const bootedLocally = /\/\/(127\.0\.0\.1|localhost)[:/]/.test(`${process.env.SMOKE_BASE_URL ?? ''}/`);
-    test.skip(!bootedLocally && (await optOut.count()) === 0, 'Deployed app predates the prefetch opt-out.');
     await expect(optOut).toHaveAttribute('content', 'false');
 
     const documentRequests: string[] = [];

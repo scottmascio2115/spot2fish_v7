@@ -6,6 +6,16 @@ Rails.application.routes.draw do
   # so it needs no session and is not behind sign-in or the terms gate.
   get 'up' => 'rails/health#show', as: :rails_health_check
 
+  # Which commit is answering (lib/app_revision.rb). The post-deploy gate reads
+  # it to tell the new release from the old one. Covered by robots.txt's
+  # `Disallow: /up`.
+  get 'up/revision' => 'revisions#show', as: :app_revision
+
+  # Token-authenticated steps for the production smoke suite's sign-up check
+  # (SmokeSignupsController): 404 for anyone without the smoke token.
+  post 'smoke_test/signups/confirm', to: 'smoke_signups#confirm'
+  delete 'smoke_test/signups', to: 'smoke_signups#destroy'
+
   # :lockable unlocks by time only, so its email-unlock endpoints stay unmounted:
   # POST /users/unlock would mail an unlock link (and say whether an address is
   # locked) no matter which unlock strategy is configured.

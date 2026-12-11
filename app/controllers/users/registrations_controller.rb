@@ -29,7 +29,9 @@ module Users
         return respond_with(resource)
       end
 
-      super { |user| connect_new_angler(user) if user.persisted? }
+      # A smoke sign-up account stays out of the social graph: it follows
+      # nobody and the founder does not follow it back.
+      super { |user| connect_new_angler(user) if user.persisted? && !user.smoke_test? }
     end
 
     private
@@ -41,7 +43,19 @@ module Users
       User.founder_account&.follow(user)
     end
 
+    # The production smoke suite walks this form every day (e2e/smoke.spec.ts).
+    # With the smoke token AND an address on the reserved sign-up pattern
+    # (SmokeGate) the request skips Turnstile and the account is flagged
+    # `smoke_test`, which keeps it out of every listing and metric and stops
+    # all mail to it. Without the token the reserved pattern is refused by a
+    # User validation, and any other address takes the normal path.
+    def smoke_signup?
+      SmokeGate.signup?(request, params.dig(:user, :email))
+    end
+
     def turnstile_verified?
+      return true if smoke_signup?
+
       TurnstileVerifier.verify(params['cf-turnstile-response'], remoteip: request.remote_ip)
     end
 
@@ -63,6 +77,7 @@ module Users
     def build_resource(hash = {})
       super
       resource.age_gated = true
+      resource.smoke_test = true if action_name == 'create' && smoke_signup?
     end
 
     def too_young?

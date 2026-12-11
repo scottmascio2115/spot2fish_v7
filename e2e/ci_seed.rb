@@ -5,19 +5,22 @@
 # the throwaway CI database only. It gives the read-only Playwright suite something
 # to render so its data-dependent tests run instead of self-skipping:
 #
-#   * the onboarding tour is recorded as completed for the smoke account (its modal
-#     overlay would otherwise intercept every click on the feed);
 #   * one ordinary angler exists, so the Anglers directory has a profile to open;
-#   * that angler holds a trophy (a catch with a photo, length and weight).
+#   * that angler holds a trophy (a catch with a photo, length and weight);
+#   * one publicly listed spot exists, so /fishing-spots links to a spot page.
+#
+# The smoke account's onboarding tour is deliberately NOT marked completed here:
+# production's smoke account has no such row either, and the app must not show
+# the tour (a click-intercepting overlay) to a smoke account on its own
+# (ApplicationHelper#show_onboarding_tour?). Seeding it away would hide a
+# regression that only the production run would then hit.
 #
 # Nothing here calls an external service: the photo is a committed house asset
-# flagged `skip_photo_moderation`, and the catch has no spot (so no geocoding).
+# flagged `skip_photo_moderation`, the catch has no spot, and the public spot
+# already has its city and state (so no geocoding job is enqueued).
 abort 'e2e/ci_seed.rb only runs in the test environment.' unless Rails.env.test?
 
 smoke = User.smoke_accounts.first or abort('Run `rake smoke_test:setup` first.')
-
-AbrahamHistory.find_or_create_by!(creator_id: smoke.id, controller_name: 'feed',
-                                  action_name: 'index', tour_name: 'skipper_intro')
 
 angler = User.find_or_initialize_by(email: 'e2e-angler@example.test')
 if angler.new_record?
@@ -38,4 +41,14 @@ unless angler.catches.exists?(fish: fish)
   trophy_catch.save!
 end
 
-puts "E2E seed ready: tour completed for #{smoke.email}, 1 angler, #{Trophy.count} trophies."
+Spot.find_or_create_by!(name: 'E2E Public Pier') do |spot|
+  spot.lat = 27.7634
+  spot.long = -82.6403
+  spot.city = 'St. Petersburg'
+  spot.state = 'Florida'
+  spot.country = 'United States'
+  spot.visibility = :public_spot
+end
+
+puts "E2E seed ready for #{smoke.email}: 1 angler, #{Trophy.count} trophies, " \
+     "#{Spot.publicly_listed.count} public spot(s)."

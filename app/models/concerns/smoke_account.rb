@@ -12,6 +12,18 @@ module SmokeAccount
   included do
     scope :smoke_accounts, -> { where(smoke_test: true) }
     scope :real, -> { where(smoke_test: false) }
+    # The throwaway accounts the smoke suite's sign-up check creates: flagged
+    # AND on the reserved address pattern. The SQL LIKE narrows; the constraint
+    # with the exact pattern is the regex (16 hex digits, nothing else).
+    scope :smoke_signups, lambda {
+      smoke_accounts.where('email LIKE ?', SmokeGate::SIGNUP_EMAIL_LIKE).where('email ~ ?', SmokeGate::SIGNUP_EMAIL_SQL)
+    }
+
+    # A reserved sign-up address can only ever belong to a flagged smoke
+    # account. Users::RegistrationsController sets the flag when the request
+    # carries the smoke token; everyone else who types such an address is
+    # turned away here, so the pattern never names a real person's account.
+    validate :smoke_signup_address_is_flagged, on: :create
   end
 
   # Deletes everything this smoke account has created, leaving the account itself
@@ -27,6 +39,12 @@ module SmokeAccount
   end
 
   private
+
+  def smoke_signup_address_is_flagged
+    return if smoke_test? || !SmokeGate.signup_email?(email)
+
+    errors.add(:email, 'is reserved')
+  end
 
   # spots is a has_many :through, so destroy the Spot records themselves (which
   # cascades user_spots) rather than just unlinking the join rows.

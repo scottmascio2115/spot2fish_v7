@@ -20,7 +20,7 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
 
   def kpis
     {
-      total_users: User.count,
+      total_users: anglers.count,
       total_spots: Spot.count,
       total_posts: Post.count,
       skipper_prompts: skipper_prompt_count,
@@ -31,8 +31,8 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
 
   def growth_counts
     {
-      new_users_today: User.where(created_at: day_range).count,
-      new_users_week: User.where(created_at: week_range).count,
+      new_users_today: anglers.where(created_at: day_range).count,
+      new_users_week: anglers.where(created_at: week_range).count,
       new_spots_today: Spot.where(created_at: day_range).count,
       new_spots_week: Spot.where(created_at: week_range).count
     }
@@ -109,33 +109,33 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation
   # funnel: signed up -> saved a spot -> used Skipper -> posted.
   def activation_funnel
-    signed_up = User.count
+    signed_up = anglers.count
     [
       ['Signed up', signed_up],
-      ['Saved a spot', User.joins(:user_spots).distinct.count],
+      ['Saved a spot', anglers.joins(:user_spots).distinct.count],
       ['Used Skipper', skipper_user_count],
-      ['Posted', User.joins(:posts).distinct.count]
+      ['Posted', anglers.joins(:posts).distinct.count]
     ].map { |label, count| [label, count, percentage_of(count, signed_up)] }
   end
 
   def returning_user_pct
-    percentage_of(User.where('sign_in_count > 1').count, User.count)
+    percentage_of(anglers.where('sign_in_count > 1').count, anglers.count)
   end
 
   def sign_in_count_distribution
     {
-      'Never' => User.where(sign_in_count: 0).count,
-      'Once' => User.where(sign_in_count: 1).count,
-      '2–4' => User.where(sign_in_count: 2..4).count,
-      '5–9' => User.where(sign_in_count: 5..9).count,
-      '10+' => User.where('sign_in_count >= 10').count
+      'Never' => anglers.where(sign_in_count: 0).count,
+      'Once' => anglers.where(sign_in_count: 1).count,
+      '2–4' => anglers.where(sign_in_count: 2..4).count,
+      '5–9' => anglers.where(sign_in_count: 5..9).count,
+      '10+' => anglers.where('sign_in_count >= 10').count
     }
   end
 
   # -------------------------------------------------- Growth & moderation ----
 
   def new_users_per_day
-    User.group_by_day(:created_at, last: @days).count
+    anglers.group_by_day(:created_at, last: @days).count
   end
 
   def new_spots_per_day
@@ -176,7 +176,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   end
 
   def skipper_user_count
-    User.joins(chats: :messages).where(messages: { role: 'user' }).distinct.count
+    anglers.joins(chats: :messages).where(messages: { role: 'user' }).distinct.count
+  end
+
+  # Every count of people here is of real anglers: the automated smoke-test
+  # accounts (the dedicated one and the sign-up accounts a run creates and
+  # deletes) would otherwise show up as daily sign-ups and sign-ins.
+  def anglers
+    User.real
   end
 
   def percentage_of(part, whole)
@@ -184,7 +191,7 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   end
 
   def active_users(within:)
-    User.where(last_sign_in_at: within.ago..).count
+    anglers.where(last_sign_in_at: within.ago..).count
   end
 
   # Lifetime Skipper prompts. Messages persist, so this survives ThrottleLog
