@@ -8,6 +8,8 @@ class ProfilesController < ApplicationController
   # Anglers directory: rank every other angler as a "who's who" browse
   # (popularity- and profile-richness-led), so ghost accounts sink to the bottom.
   # With a `q`, switch to a fuzzy name search ordered best-match first instead.
+  before_action :page_unless_paging, only: :index
+
   def index
     @query = params[:q].to_s.strip
     @users = Kaminari.paginate_array(ordered_anglers).page(params[:page]).per(30)

@@ -13,3 +13,9 @@ production:
   sweep_failed_jobs:
     command: "FailedJobSweep.call"
     schedule: every hour at minute 42
+
+  # Bounds the throttle_logs table (ThrottleLog::RETENTION). This is the daily
+  # `rake throttle_logs:prune` run, without a platform scheduler to set up.
+  prune_throttle_logs:
+    command: "ThrottleLog.prune!"
+    schedule: every day at 4:17am
