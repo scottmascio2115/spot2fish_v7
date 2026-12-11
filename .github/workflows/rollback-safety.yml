@@ -86,7 +86,7 @@ jobs:
       BUNDLE_WITHOUT: development:test
       OLD_RELEASE_DIR: ${{ github.workspace }}/old_release
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Which release does production run?
         id: deployed
@@ -99,7 +99,7 @@ jobs:
           ' >> "$GITHUB_OUTPUT"
 
       - name: Check out the old release
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.deployed.outputs.sha }}
           path: old_release
@@ -112,7 +112,7 @@ jobs:
 
       # ---- the old release: its own Ruby (old_release/.ruby-version), its own bundle
       - name: Ruby and gems for the old release
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           working-directory: old_release
           bundler-cache: true
@@ -120,7 +120,7 @@ jobs:
         run: |
           echo "OLD_RELEASE_RUBY_BIN=$(dirname "$(command -v ruby)")" >> "$GITHUB_ENV"
           echo "Old release: $(cat old_release/.ruby-version) requested, running $(ruby -v)"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # The old release pinned no Node version; this branch's is used for both.
           node-version-file: .node-version
@@ -145,7 +145,7 @@ jobs:
 
       # ---- this branch
       - name: Ruby and gems for this branch
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
       - name: Remember this branch's Ruby
@@ -199,7 +199,7 @@ jobs:
 
       - name: Upload server logs
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rollback-safety-logs
           path: tmp/rollback_safety/
