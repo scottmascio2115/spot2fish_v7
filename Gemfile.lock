@@ -243,7 +243,8 @@ GEM
     marcel (1.2.1)
     matrix (0.4.3)
     method_source (1.1.0)
-    mini_magick (4.13.2)
+    mini_magick (5.4.1)
+      logger
     mini_mime (1.1.5)
     mini_portile2 (2.8.9)
     minitest (6.1.0)
@@ -506,7 +507,7 @@ DEPENDENCIES
   invisible_captcha
   jsbundling-rails
   kaminari
-  mini_magick (~> 4.12)
+  mini_magick (~> 5.1)
   moonphases (~> 1.0, >= 1.0.3)
   observer
   pg (~> 1.1)
