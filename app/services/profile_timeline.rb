@@ -35,7 +35,7 @@ class ProfileTimeline
 
   # Whether the given content type belongs in the current filter view.
   def show?(kind)
-    type == 'all' || type == kind
+    ['all', kind].include?(type)
   end
 
   def posts
