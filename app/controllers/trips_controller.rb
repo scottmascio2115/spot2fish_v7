@@ -3,8 +3,13 @@
 class TripsController < ApplicationController
   before_action :set_trip, only: %i[show destroy]
 
+  # Each trip renders its spots as full spot cards (owners, likes, comment
+  # thread), so eager-load what the card reads and batch the comment lookups
+  # for every spot on the page.
   def index
     @trips = current_user.trips.ordered
+                         .includes(spots: [:likes, :spot_shares, { users: { avatar_attachment: :blob } }])
+    @comment_preload = CommentPreload.new(@trips.flat_map(&:spots).uniq, viewer: current_user)
   end
 
   def new
