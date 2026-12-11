@@ -63,7 +63,12 @@ class MutationJob
     $stderr.reopen($stdout)
     loaded = $LOADED_FEATURES.include?(@path)
     warn "#{@job['file']} was loaded before the fork: its mutants would never run" if loaded
-    code = loaded ? 3 : RSpec::Core::Runner.run(['--fail-fast', '--no-profile', '--format', 'progress', *@job.fetch('specs')])
+    code = if loaded
+             3
+           else
+             RSpec::Core::Runner.run(['--fail-fast', '--no-profile', '--format', 'progress',
+                                      *@job.fetch('specs')])
+           end
     $stdout.flush
     exit!(code.to_i.zero? ? 0 : [code.to_i, 1].max)
   rescue Exception => e # rubocop:disable Lint/RescueException

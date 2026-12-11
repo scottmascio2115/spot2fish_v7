@@ -145,3 +145,9 @@ subjects:
     file: app/services/trophy_awarder.rb
     specs:
       - spec/services/trophy_awarder_spec.rb
+
+  - name: Smoke-suite gate
+    file: lib/smoke_gate.rb
+    specs:
+      - spec/requests/smoke_signup_spec.rb
+      - spec/requests/smoke_login_bypass_spec.rb

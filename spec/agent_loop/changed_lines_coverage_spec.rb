@@ -89,7 +89,8 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
     end
 
     it 'reads results recorded at another checkout path' do
-      check = ruby_check(diff_adding(model_path, [9]), "/home/runner/work/app/app/#{model_path}" => { 'lines' => model_lines })
+      check = ruby_check(diff_adding(model_path, [9]),
+                         "/home/runner/work/app/app/#{model_path}" => { 'lines' => model_lines })
 
       expect(check.uncovered.map(&:line)).to eq([9])
     end
@@ -114,6 +115,60 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
 
       expect(check).not_to be_failed
       expect(check).not_to be_any
+    end
+  end
+
+  describe 'one-line methods' do
+    let(:model) { "class Tide\n  def slack? = level == 2\n\n  def high?\n    level > 3\n  end\nend\n" }
+    let(:lines) { [1, 1, nil, 1, 0, nil, nil] }
+
+    def methods(slack:, high: 0)
+      { '["Tide", :slack?, 2, 2, 2, 25]' => slack, '["Tide", :high?, 4, 2, 6, 5]' => high }
+    end
+
+    it 'fails a changed one-line method no test called, although its line ran on load' do
+      check = ruby_check(diff_adding(model_path, [2]),
+                         "#{root}/#{model_path}" => { 'lines' => lines, 'methods' => methods(slack: 0) })
+
+      expect(check).to be_failed
+      expect(check.uncovered).to be_empty
+      expect(check.uncalled.map do |item|
+        [item.line, item.name, item.text]
+      end).to eq([[2, 'slack?', 'def slack? = level == 2']])
+    end
+
+    it 'passes once either merged result called it' do
+      runs = [0, 3].map do |calls|
+        { "#{root}/#{model_path}" => { 'lines' => lines, 'methods' => methods(slack: calls) } }
+      end
+
+      expect(ruby_check(diff_adding(model_path, [2]), *runs)).not_to be_failed
+    end
+
+    it 'ignores uncalled methods the change did not touch' do
+      check = ruby_check(diff_adding(model_path, [4]),
+                         "#{root}/#{model_path}" => { 'lines' => lines, 'methods' => methods(slack: 0, high: 1) })
+
+      expect(check).not_to be_failed
+    end
+
+    it 'reports a longer uncalled method once, by its unrun lines' do
+      check = ruby_check(diff_adding(model_path, [4, 5]),
+                         "#{root}/#{model_path}" => { 'lines' => lines, 'methods' => methods(slack: 1) })
+
+      expect(check.uncovered.map(&:line)).to eq([5])
+      expect(check.uncalled).to be_empty
+    end
+
+    it 'lets a method skip with a reason through and names the method in the report' do
+      write(model_path, model.sub('level == 2', 'level == 2 # simplecov:disable method only called from the console'))
+      data = { "#{root}/#{model_path}" => { 'lines' => lines, 'methods' => methods(slack: 0) } }
+
+      expect(ruby_check(diff_adding(model_path, [2]), data).uncalled).to be_empty
+      write(model_path, model)
+      report = described_class::Report.new([ruby_check(diff_adding(model_path, [2]), data)],
+                                           base: 'origin/main').to_markdown
+      expect(report).to include('Changed methods no test calls', '`app/models/tide.rb:2`')
     end
   end
 
@@ -249,7 +304,8 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
 
     it 'ignores skip markers inside strings' do
       write(model_path, "class Tide\n  NOTE = <<~TEXT\n    # :nocov:\n  TEXT\n  def a = boom\nend\n")
-      check = ruby_check(diff_adding(model_path, [5]), "#{root}/#{model_path}" => { 'lines' => [1, 1, nil, nil, 0, nil] })
+      check = ruby_check(diff_adding(model_path, [5]),
+                         "#{root}/#{model_path}" => { 'lines' => [1, 1, nil, nil, 0, nil] })
 
       expect(check.uncovered.map(&:line)).to eq([5])
     end
@@ -275,7 +331,8 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
           '2' => { 'start' => { 'line' => 4 } }, '3' => { 'start' => { 'line' => 6 } }
         },
         's' => { '0' => 2, '1' => 2, '2' => 0, '3' => 2 },
-        'branchMap' => { '0' => { 'type' => 'if', 'line' => 3, 'locations' => [{ 'start' => { 'line' => 3 } }, { 'start' => {} }] } },
+        'branchMap' => { '0' => { 'type' => 'if', 'line' => 3,
+                                  'locations' => [{ 'start' => { 'line' => 3 } }, { 'start' => {} }] } },
         'b' => { '0' => [0, 2] }
       } }
     end
@@ -303,8 +360,10 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
     end
 
     it 'lists an ignore hint with its reason and fails one without' do
-      write(js_path, "/* v8 ignore next -- jsdom has no layout */\nexport const a = 1\n// v8 ignore next\nexport const b = 2\n")
-      check = js_check(diff_adding(js_path, [1, 2, 3, 4]), js_path => { 'statementMap' => {}, 's' => {}, 'branchMap' => {}, 'b' => {} })
+      write(js_path,
+            "/* v8 ignore next -- jsdom has no layout */\nexport const a = 1\n// v8 ignore next\nexport const b = 2\n")
+      check = js_check(diff_adding(js_path, [1, 2, 3, 4]),
+                       js_path => { 'statementMap' => {}, 's' => {}, 'branchMap' => {}, 'b' => {} })
 
       expect(check.skips.map { |skip| [skip.line, skip.reason] }).to eq([[1, 'jsdom has no layout'], [3, '']])
       expect(check).to be_failed
@@ -332,7 +391,8 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
 
   describe '.cli against a real repository' do
     def git(*args)
-      _out, err, status = Open3.capture3('git', '-C', root, '-c', 'user.name=spec', '-c', 'user.email=spec@example.test',
+      _out, err, status = Open3.capture3('git', '-C', root, '-c', 'user.name=spec',
+                                         '-c', 'user.email=spec@example.test',
                                          '-c', 'commit.gpgsign=false', *args)
       raise err unless status.success?
     end
@@ -351,9 +411,9 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
       git('branch', 'base')
       write(model_path, model.sub("  def low?\n", "  def slack?\n    level == 2\n  end\n\n  def low?\n"))
       git('commit', '-q', '-am', 'add an untested method')
-      write('coverage/.resultset.json', JSON.dump('RSpec' => { 'coverage' => {
-        "#{root}/#{model_path}" => { 'lines' => [nil, nil, 1, 1, 4, nil, nil, 1, 0, nil, nil, 1, 1, nil, nil] }
-      } }))
+      lines = [nil, nil, 1, 1, 4, nil, nil, 1, 0, nil, nil, 1, 1, nil, nil]
+      write('coverage/.resultset.json',
+            JSON.dump('RSpec' => { 'coverage' => { "#{root}/#{model_path}" => { 'lines' => lines } } }))
     end
 
     it 'exits 1 and names the untested line a commit added' do
@@ -364,7 +424,8 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
     end
 
     it 'exits 0 once a result covers the line' do
-      write('second.json', JSON.dump('RSpec' => { 'coverage' => { "#{root}/#{model_path}" => { 'lines' => [nil] * 8 + [1] } } }))
+      write('second.json',
+            JSON.dump('RSpec' => { 'coverage' => { "#{root}/#{model_path}" => { 'lines' => ([nil] * 8) + [1] } } }))
       status, = run_cli('--resultset', "#{root}/coverage/.resultset.json", '--resultset', "#{root}/second.json")
 
       expect(status).to eq(0)

@@ -34,8 +34,8 @@ RSpec.describe AgentLoop::Mutation do
       source = "def show\n  return false unless user\n  raise Gone if deleted?\n  log if verbose\n  render\nend\n"
 
       expect(mutated(source, 'remove guard')).to eq(
-        '#show: remove guard: `return false unless user`' => "def show\n  nil\n  raise Gone if deleted?\n  log if verbose\n  render\nend\n",
-        '#show: remove guard: `raise Gone if deleted?`' => "def show\n  return false unless user\n  nil\n  log if verbose\n  render\nend\n"
+        '#show: remove guard: `return false unless user`' => source.sub('return false unless user', 'nil'),
+        '#show: remove guard: `raise Gone if deleted?`' => source.sub('raise Gone if deleted?', 'nil')
       )
     end
 
@@ -82,7 +82,7 @@ RSpec.describe AgentLoop::Mutation do
         end
       RUBY
 
-      expect(mutants(source).map { |mutant| mutant.id.split(": ").first }.uniq)
+      expect(mutants(source).map { |mutant| mutant.id.split(': ').first }.uniq)
         .to eq(['LIMIT', 'scope :near', '.sorted', '#owned?', '(class body)'])
     end
 
@@ -152,6 +152,16 @@ RSpec.describe AgentLoop::Mutation do
         expect([subject.file, *subject.specs].reject { |path| File.file?(File.join(root, path)) }).to be_empty
         expect(subject.mutants(File.read(File.join(root, subject.file)))).not_to be_empty, subject.file
       end
+    end
+
+    it 'runs the workflow on a pull request that touches any subject' do
+      root = File.expand_path('../..', __dir__)
+      workflow = File.read(File.join(root, '.github/workflows/mutation.yml'))
+
+      missing = described_class.load(File.join(root, 'config/mutation.yml')).map(&:file).reject do |file|
+        workflow.include?(%(- "#{file}"\n))
+      end
+      expect(missing).to be_empty
     end
 
     it 'lists no equivalent mutant in the real config that the mutator does not produce' do

@@ -23,7 +23,7 @@ module AgentLoop
 
       Job = Struct.new(:subject, :mutant, :source, keyword_init: true)
 
-      def initialize(subjects:, root: Dir.pwd, jobs: 4, budget: 780, mutant: nil, log: $stderr)
+      def initialize(subjects:, root: Dir.pwd, jobs: 4, budget: 780, mutant: nil, log: $stderr) # rubocop:disable Metrics/ParameterLists
         @subjects = subjects
         @root = root
         @jobs = jobs
@@ -38,7 +38,7 @@ module AgentLoop
       def call
         queue, stale = plan
         total = queue.size
-        workers = Array.new([@jobs, [total, 1].max].min) { |index| Worker.new(self, index) }
+        workers = Array.new(total.clamp(1, [@jobs, 1].max)) { |index| Worker.new(self, index) }
         workers.each(&:start)
         baselines = baseline(workers)
         unfinished = run(workers, queue, baselines)
@@ -81,8 +81,11 @@ module AgentLoop
         workers.map do |worker|
           Thread.new do
             while (subject = @lock.synchronize { pending.shift })
-              result = worker.run(id: "baseline #{subject.file}", file: subject.file, source: nil, specs: subject.specs, timeout: 600)
-              raise "#{subject.file}: #{result['status']} without any mutation:\n#{result['log']}" unless result['status'] == 'passed'
+              result = worker.run(id: "baseline #{subject.file}", file: subject.file, source: nil,
+                                  specs: subject.specs, timeout: 600)
+              unless result['status'] == 'passed'
+                raise "#{subject.file}: #{result['status']} without any mutation:\n#{result['log']}"
+              end
 
               say format('baseline %<file>s: %<seconds>.1fs', file: subject.file, seconds: result['seconds'])
               @lock.synchronize { times[subject] = result['seconds'] }
@@ -97,8 +100,9 @@ module AgentLoop
         workers.map do |worker|
           Thread.new do
             while now < deadline && (job = @lock.synchronize { queue.shift })
-              record(job, worker.run(id: job.mutant.id, file: job.subject.file, source: job.source, specs: job.subject.specs,
-                                     timeout: [baselines.fetch(job.subject) * 4, baselines.fetch(job.subject) + 30].max))
+              baseline = baselines.fetch(job.subject)
+              record(job, worker.run(id: job.mutant.id, file: job.subject.file, source: job.source,
+                                     specs: job.subject.specs, timeout: [baseline * 4, baseline + 30].max))
             end
           end
         end.each(&:join)
@@ -106,7 +110,9 @@ module AgentLoop
       end
 
       def record(job, result)
-        raise "#{job.subject.file} was loaded before the fork; mutants cannot be applied" if result['status'] == 'preloaded'
+        if result['status'] == 'preloaded'
+          raise "#{job.subject.file} was loaded before the fork; mutants cannot be applied"
+        end
 
         survived = result['status'] == 'passed'
         reason = job.subject.equivalent[job.mutant.id]
@@ -115,10 +121,12 @@ module AgentLoop
                  else result['status'] == 'timeout' ? :timeout : :killed
                  end
         reason = 'a spec kills this mutant now' if status == :stale
-        say format('%<status>-10s %<seconds>5.1fs %<file>s:%<line>d %<id>s', status:, seconds: result['seconds'],
-                                                                              file: job.subject.file, line: job.mutant.line, id: job.mutant.id)
+        detail = { status:, seconds: result['seconds'], file: job.subject.file, line: job.mutant.line,
+                   id: job.mutant.id }
+        say format('%<status>-10s %<seconds>5.1fs %<file>s:%<line>d %<id>s', detail)
         @lock.synchronize do
-          @outcomes << Outcome.new(subject: job.subject, mutant_id: job.mutant.id, line: job.mutant.line, status:, reason:)
+          @outcomes << Outcome.new(subject: job.subject, mutant_id: job.mutant.id, line: job.mutant.line, status:,
+                                   reason:)
         end
       end
 
@@ -127,7 +135,10 @@ module AgentLoop
       end
 
       def notes(count, workers)
-        [format('%<count>d mutants, %<workers>d workers, %<seconds>d seconds.', count:, workers:, seconds: now - @started), '']
+        [
+          format('%<count>d mutants, %<workers>d workers, %<seconds>d seconds.', count:, workers:,
+                                                                                 seconds: now - @started), ''
+        ]
       end
     end
 
@@ -245,35 +256,44 @@ module AgentLoop
     module_function
 
     def cli(argv, out: $stdout, err: $stderr)
-      options = { config: 'config/mutation.yml', jobs: 4, budget: 780, subjects: [], mutant: nil, json: nil, list: false }
+      options = { config: 'config/mutation.yml', jobs: 4, budget: 780, subjects: [], mutant: nil, json: nil,
+                  list: false }
       parser(options).parse!(argv)
       subjects = Config.load(options[:config])
       subjects = subjects.select { |subject| options[:subjects].include?(subject.file) } if options[:subjects].any?
       raise ArgumentError, 'no such subject in the config' if subjects.empty?
       return list(subjects, out) if options[:list]
 
-      report = Runner.new(subjects:, jobs: options[:jobs], budget: options[:budget], mutant: options[:mutant], log: err).call
+      report = Runner.new(subjects:, jobs: options[:jobs], budget: options[:budget], mutant: options[:mutant],
+                          log: err).call
       out.puts report.to_markdown
       report.failed? ? 1 : 0
-    rescue OptionParser::ParseError, ArgumentError, Errno::ENOENT, RuntimeError => e
+    rescue ArgumentError, Errno::ENOENT, RuntimeError => e # OptionParser errors are RuntimeErrors
       err.puts "mutation-test: #{e.message}"
       2
     end
 
     def list(subjects, out)
       subjects.each do |subject|
-        subject.mutants(File.read(subject.file)).each { |mutant| out.puts "#{subject.file}:#{mutant.line} #{mutant.id}" }
+        subject.mutants(File.read(subject.file)).each do |mutant|
+          out.puts "#{subject.file}:#{mutant.line} #{mutant.id}"
+        end
       end
       0
     end
 
     def parser(options)
       OptionParser.new do |opts|
-        opts.banner = 'usage: bin/mutation-test [--subject FILE ...] [--mutant ID] [--jobs N] [--budget SECONDS] [--list]'
-        opts.on('--subject FILE', 'only this file from config/mutation.yml (repeatable)') { |v| options[:subjects] << v }
+        opts.banner = 'usage: bin/mutation-test [--subject FILE ...] [--mutant ID] [--jobs N] ' \
+                      '[--budget SECONDS] [--list]'
+        opts.on('--subject FILE', 'only this file from config/mutation.yml (repeatable)') do |v|
+          options[:subjects] << v
+        end
         opts.on('--mutant ID', 'only the mutant with this id') { |v| options[:mutant] = v }
         opts.on('--jobs N', Integer, 'parallel workers (default 4)') { |v| options[:jobs] = v }
-        opts.on('--budget SECONDS', Integer, 'stop starting mutants after this long (default 780)') { |v| options[:budget] = v }
+        opts.on('--budget SECONDS', Integer, 'stop starting mutants after this long (default 780)') do |v|
+          options[:budget] = v
+        end
         opts.on('--config FILE', 'default config/mutation.yml') { |v| options[:config] = v }
         opts.on('--list', 'print the mutants and exit') { options[:list] = true }
       end

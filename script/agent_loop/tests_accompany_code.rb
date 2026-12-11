@@ -6,8 +6,11 @@ require_relative 'diff'
 module AgentLoop
   # The tests-accompany-code gate (bin/tests-accompany-code).
   #
-  # RULE: a change that alters behaviour in app/ or lib/ must also add, edit or
-  # remove at least one test file. Behaviour means Ruby, rake, ERB or JS source.
+  # RULE: a change that alters behaviour in app/ or lib/ must also add to or
+  # edit at least one test file. Behaviour means Ruby, rake, ERB or JS source.
+  # Deleting a test (or only removing lines from one) counts only when the
+  # change itself only removes code; otherwise deleting a failing spec would
+  # satisfy the rule.
   # Four kinds of change are not behaviour and need no test:
   #
   #   1. a file that only moved (renamed with identical content),
@@ -24,7 +27,7 @@ module AgentLoop
     # Tool output under app/: nothing a test could accompany.
     GENERATED = [%r{\Aapp/assets/builds/}].freeze
     TESTS = [
-      %r{\Aspec/.+_spec\.rb\z},            # RSpec
+      %r{\Aspec/.+_spec\.rb\z}, # RSpec
       %r{\Aspec/javascript/.+\.test\.js\z}, # Vitest
       %r{\Ae2e/.+\.spec\.[jt]s\z},         # Playwright
       %r{\Aios/.+Tests/.+\.swift\z}        # XCTest
@@ -35,10 +38,12 @@ module AgentLoop
     DIRECTIVE = /:nocov:|simplecov\s*:|rubocop\s*:|(?:v8|c8|istanbul)\s+ignore|eslint-|prosopite/i
     COMMENT = {
       '.rb' => /\A\s*#/, '.rake' => /\A\s*#/, '.jbuilder' => /\A\s*#/,
-      '.js' => %r{\A\s*(?://|/\*|\*)},
+      # `//`, or a block comment line with no code after its closing `*/`.
+      '.js' => %r{\A\s*(?://|(?:/\*|\*)(?:(?!\*/).)*(?:\*/)?\s*\z)},
       '.erb' => /\A\s*(?:<%#.*%>|<!--.*-->)\s*\z/
     }.freeze
     TAG = /<%.*?%>|<[^<>]+>/m
+    INLINE_CODE = /<(?:script|style)\b/i
 
     Finding = Struct.new(:path, :why, keyword_init: true)
 
@@ -50,15 +55,24 @@ module AgentLoop
       def initialize(diff, old_source:, new_source:)
         @old_source = old_source
         @new_source = new_source
-        @tests = diff.paths.select { |path| TESTS.any? { |pattern| pattern.match?(path) } }
         @behaviour = []
         @exempt = []
         diff.files.each { |file| classify(file) }
+        @tests = diff.files.select { |file| test?(file) }.map(&:path)
       end
 
       def failed? = behaviour.any? && tests.empty?
 
       private
+
+      def test?(file)
+        return false unless TESTS.any? { |pattern| pattern.match?(file.path) }
+
+        (!file.deleted? && file.added.any?) || removal_only?
+      end
+
+      # Every behaviour change only takes code away (deleted files, removed lines).
+      def removal_only? = @removal_only
 
       def classify(file)
         return unless BEHAVIOUR.any? { |pattern| pattern.match?(file.path) }
@@ -66,6 +80,7 @@ module AgentLoop
 
         reason = exemption(file)
         (reason ? @exempt : @behaviour) << Finding.new(path: file.path, why: reason || kind(file))
+        @removal_only = (@removal_only.nil? || @removal_only) && (file.deleted? || file.added.empty?) unless reason
       end
 
       def kind(file)
@@ -92,13 +107,16 @@ module AgentLoop
       end
 
       # A view where the sequence of ERB and HTML tags is the same before and
-      # after: whatever changed is text between tags.
+      # after: whatever changed is text between tags. A view with an inline
+      # <script> or <style> never qualifies: the text between those tags is code.
       def copy_only?(file)
         return false unless VIEW.match?(file.path) && file.status == :modified
 
         before = @old_source.call(file.old_path)
         after = @new_source.call(file.path)
-        !before.nil? && !after.nil? && tags(before) == tags(after)
+        return false if before.nil? || after.nil? || [before, after].any? { |source| INLINE_CODE.match?(source) }
+
+        tags(before) == tags(after)
       end
 
       def tags(source) = source.scan(TAG).map { |tag| tag.gsub(/\s+/, ' ') }
@@ -113,7 +131,8 @@ module AgentLoop
                elsif check.failed?
                  '**FAILED: this change alters behaviour in `app/` or `lib/` and touches no test file.**'
                else
-                 "ok: behaviour changed in #{check.behaviour.size} file(s) and #{check.tests.size} test file(s) changed with it."
+                 "ok: behaviour changed in #{check.behaviour.size} file(s) and " \
+                   "#{check.tests.size} test file(s) changed with it."
                end
       lines.push('', *files('Behaviour changed in', check.behaviour), *files('Not counted as behaviour', check.exempt))
       lines.push(*rule) if check.failed?
@@ -128,13 +147,15 @@ module AgentLoop
 
     def rule
       ['### The rule', '',
-       'A change to Ruby, rake, ERB or JS source under `app/` or `lib/` must come with a change to at least one ' \
-       'test file: `spec/**/*_spec.rb`, `spec/javascript/**/*.test.js`, `e2e/**/*.spec.ts` or an iOS `*Tests/*.swift`. ' \
+       'A change to Ruby, rake, ERB or JS source under `app/` or `lib/` must add to or edit at least one ' \
+       'test file: `spec/**/*_spec.rb`, `spec/javascript/**/*.test.js`, `e2e/**/*.spec.ts` or an iOS ' \
+       '`*Tests/*.swift`. ' \
        'Write the spec that would fail if the new behaviour were wrong (`bin/spec-for --list <file>` shows where ' \
-       'the existing ones live).', '',
+       'the existing ones live). Deleting a test only counts when the change itself only removes code.', '',
        'Not counted as behaviour, so no test is needed: a file that only moved; a change to comments or blank ' \
        'lines only (a comment that turns off coverage or lint checking does count); a view where only the text ' \
-       'between tags changed; and anything outside `app/` and `lib/`, such as locale files, docs and styles.', '',
+       'between tags changed (not one with an inline script or style); and anything outside `app/` and `lib/`, ' \
+       'such as locale files, docs and styles.', '',
        'Reproduce: `bin/tests-accompany-code --base origin/main` (commit first).', '']
     end
 
@@ -150,7 +171,7 @@ module AgentLoop
                         **sources(options))
       out.puts report(check)
       check.failed? ? 1 : 0
-    rescue OptionParser::ParseError, RuntimeError => e
+    rescue RuntimeError => e # OptionParser errors included
       err.puts "tests-accompany-code: #{e.message}"
       2
     end

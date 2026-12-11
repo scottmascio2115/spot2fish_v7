@@ -167,7 +167,9 @@ module AgentLoop
       end
 
       def guard_exit?(node)
-        EXITS.any? { |type| node.is_a?(type) } || (node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :raise)
+        EXITS.any? do |type|
+          node.is_a?(type)
+        end || (node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :raise)
       end
 
       def logical(node, symbol, word)
@@ -219,7 +221,10 @@ module AgentLoop
       def equivalent(entry)
         Array(entry['equivalent']).to_h do |item|
           reason = item['reason'].to_s.strip
-          raise ArgumentError, "#{entry['file']}: equivalent mutant #{item['mutant'].inspect} needs a reason" if reason.empty?
+          if reason.empty?
+            raise ArgumentError,
+                  "#{entry['file']}: equivalent mutant #{item['mutant'].inspect} needs a reason"
+          end
 
           [item.fetch('mutant'), reason]
         end
@@ -250,7 +255,8 @@ module AgentLoop
       end
 
       def to_markdown
-        ['## Mutation testing (critical files)', '', verdict, '', *@notes, *table, *survivor_list, *stale_list, *equivalent_list,
+        ['## Mutation testing (critical files)', '', verdict, '', *@notes, *table,
+         *survivor_list, *stale_list, *equivalent_list,
          *(failed? ? how_to_fix : [])].join("\n")
       end
 
@@ -258,7 +264,10 @@ module AgentLoop
 
       def verdict
         return "**FAILED: stopped at the time limit with #{@unfinished} mutant(s) not run.**" if @unfinished.positive?
-        return "**FAILED: #{survivors.size} surviving mutant(s), #{stale.size} stale entr(y/ies) in the equivalent list.**" if failed?
+        if failed?
+          return "**FAILED: #{survivors.size} surviving mutant(s), " \
+                 "#{stale.size} stale entr(y/ies) in the equivalent list.**"
+        end
 
         "ok: every mutant is killed or listed as equivalent. Score #{format('%.1f', score(@outcomes))}%."
       end
@@ -266,10 +275,13 @@ module AgentLoop
       def table
         rows = @outcomes.group_by(&:subject).map do |subject, outcomes|
           counts = outcomes.group_by(&:status).transform_values(&:size)
-          "| #{subject.name} | `#{subject.file}` | #{outcomes.size} | #{counts.fetch(:killed, 0) + counts.fetch(:timeout, 0)} | " \
+          "| #{subject.name} | `#{subject.file}` | #{outcomes.size} | #{counts.fetch(:killed,
+                                                                                     0) + counts.fetch(:timeout,
+                                                                                                       0)} | " \
             "#{counts.fetch(:survived, 0)} | #{counts.fetch(:equivalent, 0)} | #{format('%.1f', score(outcomes))}% |"
         end
-        ['| Subject | File | Mutants | Killed | Survived | Equivalent | Score |', '| :-- | :-- | --: | --: | --: | --: | --: |', *rows, '']
+        ['| Subject | File | Mutants | Killed | Survived | Equivalent | Score |',
+         '| :-- | :-- | --: | --: | --: | --: | --: |', *rows, '']
       end
 
       def survivor_list
@@ -291,7 +303,9 @@ module AgentLoop
         return [] if listed.empty?
 
         ['### Accepted as equivalent (survive by design; each has a reason)', '',
-         *listed.map { |outcome| "- `#{outcome.subject.file}:#{outcome.line}` #{code(outcome.mutant_id)}: #{outcome.reason}" }, '']
+         *listed.map do |outcome|
+           "- `#{outcome.subject.file}:#{outcome.line}` #{code(outcome.mutant_id)}: #{outcome.reason}"
+         end, '']
       end
 
       def code(text) = "`#{text.gsub('`', "'")}`"

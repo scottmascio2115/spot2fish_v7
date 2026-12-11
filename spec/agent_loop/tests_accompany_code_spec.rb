@@ -23,7 +23,8 @@ RSpec.describe AgentLoop::TestsAccompanyCode do
   end
 
   it 'fails a behaviour change in lib/, in a view with logic and in JS' do
-    %w[lib/azure_service.rb lib/tasks/spots.rake app/views/spots/show.html.erb app/javascript/controllers/map_controller.js].each do |path|
+    %w[lib/azure_service.rb lib/tasks/spots.rake app/views/spots/show.html.erb
+       app/javascript/controllers/map_controller.js].each do |path|
       expect(check(path => { added: ['<%= spot.lat %>'] })).to be_failed, path
     end
   end
@@ -36,15 +37,32 @@ RSpec.describe AgentLoop::TestsAccompanyCode do
   end
 
   it 'accepts Vitest, Playwright and iOS tests' do
-    %w[spec/javascript/controllers/map_controller.test.js e2e/journeys.spec.ts ios/Spot2fishTests/BridgeTests.swift].each do |path|
+    %w[spec/javascript/controllers/map_controller.test.js e2e/journeys.spec.ts
+       ios/Spot2fishTests/BridgeTests.swift].each do |path|
       expect(check(model_change.merge(path => { added: ['x'] }))).not_to be_failed, path
     end
   end
 
   it 'does not accept a factory or support file as a test' do
-    result = check(model_change.merge('spec/factories/spots.rb' => { added: ['x'] }, 'spec/support/azure_stub.rb' => { added: ['x'] }))
+    result = check(model_change.merge('spec/factories/spots.rb' => { added: ['x'] },
+                                      'spec/support/azure_stub.rb' => { added: ['x'] }))
 
     expect(result).to be_failed
+  end
+
+  it 'does not accept a deleted or trimmed test for code that was added or edited' do
+    deleted = check(model_change.merge('spec/models/spot_spec.rb' => { removed: ["it 'x'"], status: :deleted }))
+    trimmed = check(model_change.merge('spec/models/spot_spec.rb' => { removed: ["it 'x'"] }))
+
+    expect([deleted, trimmed]).to all(be_failed)
+  end
+
+  it 'accepts a deleted test when the change only removes code' do
+    result = check('app/models/tide.rb' => { removed: ['class Tide; end'], status: :deleted },
+                   'app/models/spot.rb' => { removed: ['  has_many :tides'] },
+                   'spec/models/tide_spec.rb' => { removed: ["it 'x'"], status: :deleted })
+
+    expect(result).not_to be_failed
   end
 
   it 'passes a change with nothing under app/ or lib/' do
@@ -92,6 +110,20 @@ RSpec.describe AgentLoop::TestsAccompanyCode do
       expect(check('app/models/spot.rb' => { added: ['  PRECISION = 3 # was 2'] })).to be_failed
     end
 
+    it 'counts a JS line with code after a block comment' do
+      ['/* note */ leak(spot.lat)', ' * note */ leak(spot.lat)'].each do |line|
+        expect(check('app/javascript/a.js' => { added: [line] })).to be_failed, line
+      end
+    end
+
+    it 'counts a text change in a view with an inline script' do
+      path = 'app/views/spots/show.html.erb'
+      old = { path => "<script>\n  track(false)\n</script>\n" }
+      new = { path => "<script>\n  track(true)\n</script>\n" }
+
+      expect(check({ path => { added: { 2 => 'x' }, removed: ['y'] } }, old:, new:)).to be_failed
+    end
+
     it 'exempts a view where only the text between tags changed' do
       path = 'app/views/spots/show.html.erb'
       old = { path => "<h1 class=\"title\">Your spots</h1>\n<p><%= spot.name %> is saved.</p>\n" }
@@ -107,8 +139,10 @@ RSpec.describe AgentLoop::TestsAccompanyCode do
       path = 'app/views/spots/show.html.erb'
       old = { path => "<p><%= spot.display_lat(current_user) %></p>\n" }
 
-      ["<p><%= spot.lat %></p>\n", "<p data-controller=\"map\"><%= spot.display_lat(current_user) %></p>\n"].each do |after|
-        expect(check({ path => { added: { 1 => 'x' }, removed: ['y'] } }, old:, new: { path => after })).to be_failed, after
+      ["<p><%= spot.lat %></p>\n",
+       "<p data-controller=\"map\"><%= spot.display_lat(current_user) %></p>\n"].each do |after|
+        expect(check({ path => { added: { 1 => 'x' }, removed: ['y'] } }, old:, new: { path => after })).to be_failed,
+                                                                                                            after
       end
     end
 
@@ -144,7 +178,8 @@ RSpec.describe AgentLoop::TestsAccompanyCode do
     end
 
     def git(*args)
-      _out, err, status = Open3.capture3('git', '-C', @root, '-c', 'user.name=spec', '-c', 'user.email=spec@example.test',
+      _out, err, status = Open3.capture3('git', '-C', @root, '-c', 'user.name=spec',
+                                         '-c', 'user.email=spec@example.test',
                                          '-c', 'commit.gpgsign=false', *args)
       raise err unless status.success?
     end

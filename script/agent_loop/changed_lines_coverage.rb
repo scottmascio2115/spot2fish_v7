@@ -34,16 +34,21 @@ module AgentLoop
 
     Uncovered = Struct.new(:path, :line, :text, keyword_init: true)
     UntakenBranch = Struct.new(:path, :line, :text, :arm, keyword_init: true)
+    Uncalled = Struct.new(:path, :line, :text, :name, keyword_init: true)
     Skip = Struct.new(:path, :line, :text, :reason, :changed_lines, :added, keyword_init: true)
 
     # A branch condition and its arms, in one shape for Ruby and JS.
     Branch = Struct.new(:type, :line, :arms, keyword_init: true)
     Arm = Struct.new(:type, :line, :hits, keyword_init: true)
+    # A method definition (Ruby only): its first and last line and its calls.
+    MethodDef = Struct.new(:name, :from, :to, :hits, keyword_init: true)
 
     # Merged SimpleCov results: one or more `.resultset.json` files (one per
     # RSpec leg on CI), hits summed per line and per branch arm.
     class RubyCoverage
       BRANCH_KEY = /\A\[:"?([^",]+)"?, \d+, (\d+), \d+, \d+, \d+\]\z/
+      # `["Spot", :display_lat, 40, 2, 42, 5]`: class, name, first line, column, last line, column.
+      METHOD_KEY = /, :"?(.+?)"?, (\d+), \d+, (\d+), \d+\]\z/
 
       def self.load(paths)
         new(paths.flat_map { |path| JSON.parse(File.read(path)).values.map { |run| run.fetch('coverage') } })
@@ -52,6 +57,7 @@ module AgentLoop
       def initialize(coverages)
         @lines = {}
         @branches = {}
+        @methods = {}
         coverages.each { |coverage| coverage.each { |file, data| merge(file, data) } }
       end
 
@@ -61,7 +67,20 @@ module AgentLoop
       def branches(path)
         (@branches[key_for(path)] || {}).map do |condition, arms|
           type, line = parse(condition)
-          Branch.new(type:, line:, arms: arms.map { |arm, hits| Arm.new(type: parse(arm)[0], line: parse(arm)[1], hits:) })
+          Branch.new(type:, line:, arms: arms.map do |arm, hits|
+            Arm.new(type: parse(arm)[0], line: parse(arm)[1], hits:)
+          end)
+        end
+      end
+
+      # Method definitions with their call counts (`enable_coverage :method` in
+      # spec/coverage/profile.rb). Line coverage counts a one-line method as
+      # run when the file loads, because `def` and body share the line; the
+      # call count is what shows that nothing ever called it.
+      def methods(path)
+        (@methods[key_for(path)] || {}).filter_map do |key, hits|
+          match = METHOD_KEY.match(key) or next
+          MethodDef.new(name: match[1], from: match[2].to_i, to: match[3].to_i, hits:)
         end
       end
 
@@ -75,6 +94,7 @@ module AgentLoop
           into = ((@branches[file] ||= {})[condition] ||= Hash.new(0))
           arms.each { |arm, hits| into[arm] += hits.to_i }
         end
+        (data['methods'] || {}).each { |key, hits| (@methods[file] ||= Hash.new(0))[key] += hits.to_i }
       end
 
       def parse(key)
@@ -108,13 +128,18 @@ module AgentLoop
         end
       end
 
+      # Istanbul counts a function's body as its own statement, so an uncalled
+      # one-line function already shows up as an unrun line.
+      def methods(_path) = []
+
       def branches(path)
         file = file_for(path) or return []
 
         file.fetch('branchMap').map do |id, branch|
           line = branch['line'] || branch.dig('loc', 'start', 'line')
           arms = branch.fetch('locations').each_with_index.map do |location, index|
-            Arm.new(type: "arm #{index + 1}", line: location.dig('start', 'line') || line, hits: file.dig('b', id, index).to_i)
+            Arm.new(type: "arm #{index + 1}", line: location.dig('start', 'line') || line,
+                    hits: file.dig('b', id, index).to_i)
           end
           Branch.new(type: branch['type'], line:, arms:)
         end
@@ -132,7 +157,8 @@ module AgentLoop
     # `# simplecov:disable` / `# simplecov:enable` (block, or inline after code).
     class RubySkips
       NOCOV = /\A#\s*:nocov:(.*)\z/m
-      DIRECTIVE = /#\s*simplecov\s*:\s*(disable|enable)\b(?:\s+((?:line|branch|method)(?:\s*,\s*(?:line|branch|method))*)\b)?(.*)\z/m
+      CATEGORY = /(?:line|branch|method)/
+      DIRECTIVE = /#\s*simplecov\s*:\s*(disable|enable)\b(?:\s+(#{CATEGORY}(?:\s*,\s*#{CATEGORY})*)\b)?(.*)\z/m
 
       Region = Struct.new(:from, :to, :line, :reason, :categories, keyword_init: true)
 
@@ -211,10 +237,10 @@ module AgentLoop
 
     # One language's check over a diff.
     class Check
-      attr_reader :label, :uncovered, :untaken, :skips, :unmeasured,
+      attr_reader :label, :uncovered, :untaken, :uncalled, :skips, :unmeasured,
                   :executable, :covered, :arms, :arms_taken
 
-      def initialize(label:, scope:, coverage:, skips_class:, diff:, root:)
+      def initialize(label:, scope:, coverage:, skips_class:, diff:, root:) # rubocop:disable Metrics/ParameterLists
         @label = label
         @scope = scope
         @coverage = coverage
@@ -222,6 +248,7 @@ module AgentLoop
         @root = root
         @uncovered = []
         @untaken = []
+        @uncalled = []
         @skips = []
         @unmeasured = []
         @executable = @covered = @arms = @arms_taken = 0
@@ -231,11 +258,17 @@ module AgentLoop
       def files(diff)
         diff.select do |file|
           !file.deleted? && file.added.any? &&
-            @scope.any? { |pattern| pattern.match?(file.path) } && EXCLUDED.none? { |pattern| pattern.match?(file.path) }
+            @scope.any? { |pattern| pattern.match?(file.path) } && EXCLUDED.none? do |pattern|
+                                                                     pattern.match?(file.path)
+                                                                   end
         end
       end
 
-      def failed? = uncovered.any? || untaken.any? || unmeasured.any? || skips.any? { |skip| skip.added && skip.reason.empty? }
+      def failed?
+        uncovered.any? || untaken.any? || uncalled.any? || unmeasured.any? ||
+          skips.any? { |skip| skip.added && skip.reason.empty? }
+      end
+
       def any? = @executable.positive? || @arms.positive? || skips.any? || unmeasured.any?
 
       private
@@ -252,6 +285,7 @@ module AgentLoop
 
         check_lines(file, lines, skips, text)
         check_branches(file, skips, text)
+        check_methods(file, skips, text)
         record_skips(file, skips, text)
       end
 
@@ -269,7 +303,12 @@ module AgentLoop
           next if hits.nil? || skips.skipped?(line, :line)
 
           @executable += 1
-          hits.positive? ? @covered += 1 : @uncovered << Uncovered.new(path: file.path, line:, text: text[line - 1].to_s.strip)
+          if hits.positive?
+            @covered += 1
+          else
+            @uncovered << Uncovered.new(path: file.path, line:,
+                                        text: text[line - 1].to_s.strip)
+          end
         end
       end
 
@@ -290,6 +329,19 @@ module AgentLoop
             @untaken << UntakenBranch.new(path: file.path, line: branch.line, text: text[branch.line - 1].to_s.strip,
                                           arm: "#{branch.type}: `#{arm.type}` (line #{arm.line}) never taken")
           end
+        end
+      end
+
+      # A method the change adds or edits that no test ever called, although
+      # its lines count as run (a one-line `def`, whose line runs on load).
+      def check_methods(file, skips, text)
+        @coverage.methods(file.path).each do |method|
+          next if method.hits.positive? || skips.skipped?(method.from, :method)
+          next unless file.added.keys.any? { |line| line.between?(method.from, method.to) }
+          next if @uncovered.any? { |item| item.path == file.path && item.line.between?(method.from, method.to) }
+
+          @uncalled << Uncalled.new(path: file.path, line: method.from, text: text[method.from - 1].to_s.strip,
+                                    name: method.name)
         end
       end
 
@@ -321,7 +373,7 @@ module AgentLoop
       private
 
       def intro
-        "Every executable line this change adds or edits in `app/`, `lib/` and `app/javascript/` must be run by " \
+        'Every executable line this change adds or edits in `app/`, `lib/` and `app/javascript/` must be run by ' \
           "the test suite, and so must every branch arm it introduces (compared with `#{@base}`)."
       end
 
@@ -331,11 +383,16 @@ module AgentLoop
         ["### #{check.label}: #{check.failed? ? 'FAILED' : 'ok'}", '',
          "- Changed executable lines run by a test: #{ratio(check.covered, check.executable)}",
          "- Branch arms of changed conditionals taken by a test: #{ratio(check.arms_taken, check.arms)}", '',
-         *unmeasured(check), *uncovered(check), *untaken(check), *skips(check)]
+         *unmeasured(check), *uncovered(check), *uncalled(check), *untaken(check), *skips(check)]
       end
 
       def ratio(part, whole)
-        whole.zero? ? 'none changed' : format('%<part>d of %<whole>d (%<percent>.2f%%)', part:, whole:, percent: part * 100.0 / whole)
+        if whole.zero?
+          'none changed'
+        else
+          format('%<part>d of %<whole>d (%<percent>.2f%%)', part:, whole:,
+                                                            percent: part * 100.0 / whole)
+        end
       end
 
       def unmeasured(check)
@@ -352,11 +409,22 @@ module AgentLoop
          *check.uncovered.map { |item| "| `#{item.path}:#{item.line}` | #{code(item.text)} |" }, '']
       end
 
+      def uncalled(check)
+        return [] if check.uncalled.empty?
+
+        ['**Changed methods no test calls** (the line runs when the file loads, the method never does):', '',
+         '| File and line | Code |', '| :-- | :-- |',
+         *check.uncalled.map { |item| "| `#{item.path}:#{item.line}` | #{code(item.text)} |" }, '']
+      end
+
       def untaken(check)
         return [] if check.untaken.empty?
 
-        ['**Changed conditionals with an arm no test takes:**', '', '| File and line | Code | Arm |', '| :-- | :-- | :-- |',
-         *check.untaken.map { |item| "| `#{item.path}:#{item.line}` | #{code(item.text)} | #{item.arm.gsub('|', '\\|')} |" }, '']
+        ['**Changed conditionals with an arm no test takes:**', '',
+         '| File and line | Code | Arm |', '| :-- | :-- | :-- |',
+         *check.untaken.map do |item|
+           "| `#{item.path}:#{item.line}` | #{code(item.text)} | #{item.arm.gsub('|', '\\|')} |"
+         end, '']
       end
 
       def skips(check)
@@ -381,7 +449,8 @@ module AgentLoop
         ['### How to fix', '',
          'Write the test that runs each listed line and takes each listed arm. Do not add a coverage skip to get ' \
          'past this: a skip is only for code that cannot run under test, and it must say why on the same line ' \
-         '(`# :nocov: <reason>` ... `# :nocov:`, `# simplecov:disable <reason>`, or `/* v8 ignore next -- <reason> */`).', '',
+         '(`# :nocov: <reason>` ... `# :nocov:`, `# simplecov:disable <reason>`, ' \
+         'or `/* v8 ignore next -- <reason> */`).', '',
          'Reproduce locally (commit first; the check reads the diff between commits):', '',
          '```bash',
          'bin/spec-for --list <file>      # which specs cover the file',
@@ -402,10 +471,12 @@ module AgentLoop
     module_function
 
     # diff: AgentLoop::Diff. ruby: RubyCoverage or nil. js: JsCoverage or nil.
-    def checks(diff:, ruby: nil, js: nil, root: Dir.pwd)
+    def checks(diff:, ruby: nil, js: nil, root: Dir.pwd) # rubocop:disable Naming/MethodParameterName
       [
-        ruby && Check.new(label: 'Ruby (app/, lib/)', scope: RUBY_SCOPE, coverage: ruby, skips_class: RubySkips, diff:, root:),
-        js && Check.new(label: 'JavaScript (app/javascript/)', scope: JS_SCOPE, coverage: js, skips_class: JsSkips, diff:, root:)
+        ruby && Check.new(label: 'Ruby (app/, lib/)', scope: RUBY_SCOPE, coverage: ruby, skips_class: RubySkips, diff:,
+                          root:),
+        js && Check.new(label: 'JavaScript (app/javascript/)', scope: JS_SCOPE, coverage: js, skips_class: JsSkips,
+                        diff:, root:)
       ].compact
     end
 
@@ -416,17 +487,20 @@ module AgentLoop
       report = Report.new(checks(diff:, root: options[:root], **coverages(options)), base: options[:base])
       out.puts report.to_markdown
       report.failed? ? 1 : 0
-    rescue OptionParser::ParseError, Errno::ENOENT, JSON::ParserError, ArgumentError, RuntimeError => e
+    rescue Errno::ENOENT, JSON::ParserError, ArgumentError, RuntimeError => e # OptionParser errors are RuntimeErrors
       err.puts "changed-lines-coverage: #{e.message}"
       2
     end
 
     def parser(options)
       OptionParser.new do |opts|
-        opts.banner = 'usage: bin/changed-lines-coverage [--only ruby|js] [--base REF] [--resultset FILE ...] [--js-coverage FILE]'
+        opts.banner = 'usage: bin/changed-lines-coverage [--only ruby|js] [--base REF] ' \
+                      '[--resultset FILE ...] [--js-coverage FILE]'
         opts.on('--base REF', 'compare with the merge base of REF (default origin/main)') { |v| options[:base] = v }
         opts.on('--head REF', 'the change (default HEAD)') { |v| options[:head] = v }
-        opts.on('--resultset FILE', 'SimpleCov .resultset.json; repeat to merge several') { |v| options[:resultsets] << v }
+        opts.on('--resultset FILE', 'SimpleCov .resultset.json; repeat to merge several') do |v|
+          options[:resultsets] << v
+        end
         opts.on('--js-coverage FILE', 'Vitest coverage-final.json') { |v| options[:js] = v }
         opts.on('--only LANGUAGE', %w[ruby js], 'check one language') { |v| options[:only] = v }
         opts.on('--root DIR', 'repository checkout (default: current directory)') { |v| options[:root] = v }
