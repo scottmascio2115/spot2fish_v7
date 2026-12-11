@@ -25,7 +25,7 @@ RSpec.describe 'Comments', type: :request do
       it 're-renders the form inline (422) when the body is blank on a turbo submit' do
         post post_comments_path(post_record), params: { comment: { body: '' } },
                                               headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
         expect(response.media_type).to eq('text/vnd.turbo-stream.html')
         expect(response.body).to include(ActionController::Base.helpers.dom_id(post_record, :comment_form))
       end

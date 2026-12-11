@@ -38,7 +38,7 @@ class PostsController < ApplicationController
 
   def respond_with_invalid_post
     respond_to do |format|
-      format.turbo_stream { render :create, status: :unprocessable_entity }
+      format.turbo_stream { render :create, status: :unprocessable_content }
       format.html { redirect_to feed_path, alert: @post.errors.full_messages.to_sentence }
     end
   end

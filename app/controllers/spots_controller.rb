@@ -32,7 +32,7 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
       flag_first_create(:spot) if current_user.spots.count == 1
       refresh_or_respond_with_success spots_path, 'Spot was successfully created.'
     else
-      render :new, status: :unprocessable_entity
+      render :new, status: :unprocessable_content
     end
   end
 
@@ -62,7 +62,7 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
       sync_catches(@spot)
       refresh_or_respond_with_success spots_path, 'Spot was successfully updated.'
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   end
 
