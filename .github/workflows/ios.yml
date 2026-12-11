@@ -1,17 +1,20 @@
 name: iOS
 
-# Swift unit tests only (Spot2fishTests). The full XCUITest suite needs a
-# seeded development server with the dev quick-login buttons, so it stays a
-# local gate (bin/ios-test). Path-filtered because macOS runners bill at 10x
-# Linux minutes — this only runs when the iOS shell (or this gate) changes,
-# and on pull requests only once the PR carries the `ios` label (adding the
-# label starts a run). Pushes to main always run, and workflow_dispatch runs it
-# on any branch by hand (the way to exercise the non-pull_request path before
-# a change to this gate reaches main).
+# Swift unit tests only (Spot2fishTests): the fast answer. The full XCUITest
+# suite, which needs a seeded development server, is ios-ui.yml. Path-filtered:
+# this runs when the iOS shell (or this gate) changes, on pull requests and on
+# pushes to main. workflow_dispatch runs it on any branch by hand.
+#
+# It used to need an `ios` label on the pull request as well, to save macOS
+# minutes while the repository was private. A pull request that changed ios/
+# without the label then got a run in which every job was skipped, which reads
+# as "nothing failed" although nothing was tested. The label is gone: an ios/
+# change always runs these tests, and the CI gate (ci-gate.yml) counts a
+# workflow whose jobs were all skipped as a failure.
 on:
   workflow_dispatch:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "ios/**"
       - "bin/ios-test"
@@ -26,11 +29,11 @@ on:
 permissions:
   contents: read
 
+# Superseded pull request runs are cancelled; pushes to main queue instead, so
+# every merge commit gets a finished run.
 concurrency:
-  # Adding some other label must not cancel a real run, so those events get
-  # their own group (their job is skipped anyway).
-  group: ios-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ios') && format('label-{0}', github.event.label.name) || 'run' }}
-  cancel-in-progress: true
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   swift-unit:
@@ -38,10 +41,7 @@ jobs:
     # macos-26 ships Xcode 26.x and an iOS 26 simulator runtime. bin/ios-test
     # does not rely on the image's device list: it waits for the runtime,
     # resolves (or creates) the simulator and hands xcodebuild its UDID.
-    if: >-
-      github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft &&
-       contains(github.event.pull_request.labels.*.name, 'ios'))
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-26
     timeout-minutes: 30
     steps:
