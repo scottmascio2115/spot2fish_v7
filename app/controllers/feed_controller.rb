@@ -27,6 +27,8 @@ class FeedController < ApplicationController
                      ['my_spots', 'My Spots', 'location_on'], ['public_spots', 'Public Spots', 'travel_explore'],
                      ['catches', 'Catches', 'phishing'], ['videos', 'Videos', 'play_circle']].freeze
 
+  before_action :page_unless_paging, only: :index
+
   def index
     @post = current_user.posts.build
     @feed_seed = feed_seed

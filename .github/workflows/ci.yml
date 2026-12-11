@@ -244,16 +244,43 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     # Runs the app in the `test` environment on plain-http localhost: Turnstile is
-    # forced off there, mail uses the :test delivery method, and no Sentry/Azure/
-    # APNs credentials exist on the runner (no master key, no secrets). Needs NO
-    # repository secrets - the smoke credentials are generated per run below.
+    # forced off there and no Sentry/Azure/APNs credentials exist on the runner
+    # (no master key, no secrets). Needs NO repository secrets - the smoke
+    # credentials are generated per run below.
+    #
+    # E2E_REAL_BACKENDS=1 (config/environments/test.rb) makes that boot behave
+    # like production where the journeys (e2e/journeys.spec.ts) need it to: jobs
+    # go through Solid Queue inside Puma, Action Cable and the cache (so
+    # Rack::Attack) through Redis, CSRF protection is on, and mail leaves over
+    # SMTP. Everything outbound points at 127.0.0.1: Playwright starts
+    # e2e/support/stubs.mjs, which stands in for the AI, photo-screening and
+    # geocoding services and collects the mail. The "keys" below are
+    # placeholders for those stubs, not credentials.
     env:
       CI: "true"
       RAILS_ENV: test
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_e2e
+      REDIS_URL: redis://localhost:6379/1
       SMOKE_BASE_URL: http://127.0.0.1:3000
       SMOKE_TEST_EMAIL: smoke@example.test
+      E2E_REAL_BACKENDS: "1"
+      E2E_JOURNEYS: "1"
+      SOLID_QUEUE_IN_PUMA: "1"
+      RAILS_MAX_THREADS: "5"
+      PORT: "3000"
+      azure_url: http://127.0.0.1:4010/azure/chat
+      azure_api_key: local-stub
+      content_safety_url: http://127.0.0.1:4010
+      content_safety_api_key: local-stub
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
@@ -288,7 +315,9 @@ jobs:
       - name: Start Rails server
         run: |
           mkdir -p log tmp/pids
-          nohup bin/rails server -b 127.0.0.1 -p 3000 > log/e2e-server.log 2>&1 &
+          # Puma with its own config, as in production: the Solid Queue
+          # supervisor runs inside it (SOLID_QUEUE_IN_PUMA above).
+          nohup bundle exec puma -C config/puma.rb > log/e2e-server.log 2>&1 &
           for _ in $(seq 1 60); do
             if curl -fsS -o /dev/null "$SMOKE_BASE_URL/users/sign_in"; then
               echo "Server is up."

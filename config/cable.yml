@@ -2,8 +2,16 @@ development:
   adapter: redis
   url: redis://localhost:6379/1
 
+# The Playwright journey boot (E2E_REAL_BACKENDS=1, see config/environments/test.rb)
+# uses Redis like production, so a broadcast really crosses the pub/sub.
 test:
+<% if ENV['E2E_REAL_BACKENDS'] == '1' %>
+  adapter: redis
+  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
+  channel_prefix: spot2fish_clone_e2e
+<% else %>
   adapter: test
+<% end %>
 
 production:
   adapter: redis
