@@ -105,7 +105,7 @@ jobs:
 
       - name: Install pack ${{ env.PACK_VERSION }}
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/pack.tgz" \
+          curl -sSfL --retry 3 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/pack.tgz" \
             "https://github.com/buildpacks/pack/releases/download/v${PACK_VERSION}/pack-v${PACK_VERSION}-linux.tgz"
           echo "${PACK_SHA256}  $RUNNER_TEMP/pack.tgz" | sha256sum --check
           mkdir -p "$RUNNER_TEMP/pack"

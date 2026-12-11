@@ -81,8 +81,9 @@ jobs:
           persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
+          # Bounded retry: an apt mirror answering 403 is not a fact about the commit.
+          bin/ci-retry sudo apt-get update
+          bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
           convert -list format | grep -i heic
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
@@ -183,8 +184,9 @@ jobs:
           persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
+          # Bounded retry: an apt mirror answering 403 is not a fact about the commit.
+          bin/ci-retry sudo apt-get update
+          bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
           convert -list format | grep -i heic
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:

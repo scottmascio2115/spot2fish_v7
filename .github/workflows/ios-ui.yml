@@ -69,7 +69,7 @@ jobs:
       - name: Start PostgreSQL
         # Before setup-ruby: the pg gem compiles against this libpq.
         run: |
-          brew install postgresql@17
+          bin/ci-retry brew install postgresql@17
           echo "$(brew --prefix postgresql@17)/bin" >> "$GITHUB_PATH"
           brew services start postgresql@17
           for _ in $(seq 1 30); do

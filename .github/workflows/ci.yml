@@ -357,11 +357,12 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install Playwright browser
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        # Downloads the browser and apt-installs its libraries: bounded retry.
+        run: bin/ci-retry npx playwright install --with-deps chromium
       - name: Install Playwright OS dependencies
         # The browser came from the cache; only its system packages are needed.
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: bin/ci-retry npx playwright install-deps chromium
       - name: Run Playwright suite
         run: yarn test:e2e
       - name: Confirm the login used the smoke-token path

@@ -40,7 +40,8 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        # Downloads the browser and apt-installs its libraries: bounded retry.
+        run: bin/ci-retry npx playwright install --with-deps chromium
 
       # This job runs against production with the smoke token and a live login,
       # so it must leave nothing downloadable behind: in a public repo anyone can
