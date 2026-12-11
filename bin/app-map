@@ -1,0 +1,12 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The app map (docs/app_map.yml): feature catalog + test map. Plain Ruby, no
+# Rails boot, runs in well under a second.
+#
+#   bin/app-map --check          fail if a file isn't in any feature, or a glob is dead
+#   bin/app-map for <paths...>   which features (and skills) own these files
+#   bin/app-map specs <paths...> which spec files cover these files
+require_relative '../script/agent_loop/app_map'
+Dir.chdir(File.expand_path('..', __dir__))
+exit AgentLoop::AppMap.cli(ARGV.dup)

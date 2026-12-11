@@ -1,0 +1,147 @@
+name: Upgrade path
+
+# Production runs an older commit than main, and main carries migrations that
+# production has never run: some delete duplicate and orphaned join rows, some
+# add unique indexes, foreign keys and NOT NULL, one adds the job queue's
+# tables. The RSpec suite loads db/schema.rb into an empty database, so it
+# never runs those migrations against existing data, and nothing else does.
+#
+# This workflow is the check a person would otherwise do around that deploy.
+# It runs bin/ci-upgrade-path, which builds a database at the DEPLOYED schema
+# (db/schema.rb from the deployed commit, with that commit's
+# schema_migrations), fills it with representative and deliberately dirty data
+# written as raw SQL against the old schema, runs the Procfile's release
+# command in production mode, and then requires: nothing pending; a schema dump
+# identical to the committed db/schema.rb; every row unchanged except exactly
+# the dirty ones the migrations document; no statement unsafe on a live table
+# in the SQL the migrations really ran; migrations that are no-ops the second
+# time and survive a replay; the post-deploy rake tasks behaving on that data;
+# and the app serving pages from it, signed out, signed in and as an admin.
+# See the script for the full list, and script/upgrade_path/ for the checks.
+#
+# The deployed commit is DEPLOYED_SHA in bin/ci-upgrade-path. Move it forward
+# after each production deploy.
+#
+# It needs no secrets and reaches nothing outside the runner: the database,
+# Redis and the storage emulator are the throwaway services below, and every
+# credential is a placeholder. The storage account is one Azurite is told to
+# create for this job (AZURITE_ACCOUNTS), with the same placeholder key ci.yml
+# uses, so the release command's storage:verify step runs for real instead of
+# being skipped.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "db/**"
+      - "config/**"
+      - "lib/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Procfile"
+      - "bin/ci-upgrade-path"
+      - "script/upgrade_path/**"
+      - ".github/workflows/upgrade-path.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-path-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  upgrade:
+    name: Deployed schema migrates to this commit
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        env:
+          AZURITE_ACCOUNTS: "upgradepath:cGxhY2Vob2xkZXI="
+        ports: ["10000:10000"]
+    # The app reads these exactly as it does in production when no credentials
+    # file is present (config/storage.yml); only the host points at the emulator.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_upgrade_path
+      REDIS_URL: redis://localhost:6379/1
+      AZURE_STORAGE_ACCOUNT_NAME: upgradepath
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+      AZURE_STORAGE_BLOB_HOST: http://127.0.0.1:10000/upgradepath
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The deployed commit's schema and migration list are read from history.
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Wait for Azurite
+        run: |
+          for _ in $(seq 1 30); do
+            if (exec 3<>/dev/tcp/127.0.0.1/10000) 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Azurite did not start listening on port 10000" >&2
+          exit 1
+      - name: Migrate the deployed schema with the release command, then verify
+        # BUNDLE_WITHOUT is set per step, not on the job, so setup-ruby still
+        # installs and caches the same full bundle as the other workflows, and
+        # the app loads only what a deploy loads.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bin/ci-upgrade-path
+      - name: Summarise the migrations' SQL
+        if: always()
+        run: |
+          if [ -f tmp/upgrade_path/sql_audit.txt ]; then
+            {
+              echo '### SQL the pending migrations ran, audited for live-table safety'
+              echo '```'
+              cat tmp/upgrade_path/sql_audit.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: upgrade-path-logs
+          # Logs, schema dumps and diffs only; the row snapshots stay behind.
+          path: |
+            tmp/upgrade_path/*.log
+            tmp/upgrade_path/*.diff
+            tmp/upgrade_path/*.txt
+            tmp/upgrade_path/schema_*.rb
+          retention-days: 7
+          if-no-files-found: ignore

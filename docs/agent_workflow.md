@@ -101,8 +101,9 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 8. One release at a time: the next card merges only after the previous one's
    smoke run passed (or, with no auto-deploy, after the releaser reported it
    merged).
-9. Parallel agents each use their own test database
-   (`TEST_DATABASE_NAME=spot2fish_test_<card-id>`) and their own port (`PORT=30<nn>`).
+9. Parallel agents each get their own test database automatically: in a git
+   worktree `config/database.yml` names it `spot2fish_test_<worktree folder>`
+   (`TEST_DATABASE_NAME` still overrides). Each also uses its own port (`PORT=30<nn>`).
 
 ## Card statuses (only the orchestrator changes `status`)
 

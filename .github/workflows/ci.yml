@@ -44,6 +44,8 @@ jobs:
           bundler-cache: true
       - name: RuboCop
         run: bin/rubocop --parallel
+      - name: App map covers every file (docs/app_map.yml)
+        run: bin/app-map --check
 
   security:
     name: Brakeman + bundle-audit
