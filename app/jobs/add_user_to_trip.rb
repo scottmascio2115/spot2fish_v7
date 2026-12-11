@@ -37,6 +37,6 @@ class AddUserToTrip
   end
 
   def send_trip_summary_emails(trip)
-    TripSummaryMailer.summary_email(trip_id: trip.id).deliver_now
+    TripSummaryMailer.summary_email(trip.id).deliver_now
   end
 end

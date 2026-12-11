@@ -21,6 +21,16 @@ RSpec.describe AddUserToTrip, type: :job do
         expect(trip_email.trip.users).to include(user)
       end
 
+      it 'emails the trip summary, passing the trip id the mailer expects' do
+        RSpec::Mocks.space.proxy_for(TripSummaryMailer).reset
+
+        AddUserToTrip.new.perform(params)
+
+        invite = ActionMailer::Base.deliveries.find { |mail| mail.subject.include?('invited to a fishing trip') }
+        expect(invite).to be_present
+        expect(invite.to).to include(params[:user_email])
+      end
+
       it 'sends the invitee a trip-invite push deep-linking to the trip' do
         allow(PushNotifier).to receive(:notify)
 
