@@ -54,6 +54,16 @@ module RuntimeSmoke
     Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
+  # Runs the block with ENV changed as given (nil removes a variable), then
+  # puts the previous values back.
+  def with_env(changes)
+    previous = changes.to_h { |key, _| [key, ENV.fetch(key, nil)] }
+    changes.each { |key, value| ENV[key] = value }
+    yield
+  ensure
+    previous.each { |key, value| ENV[key] = value }
+  end
+
   def free_port
     server = TCPServer.new('127.0.0.1', 0)
     server.addr[1]
@@ -74,7 +84,6 @@ module RuntimeSmoke
   # `bundle exec puma -C config/puma.rb` (the Procfile `web` line), production
   # environment, PORT from the platform.
   class Server
-    COMMAND = %w[bundle exec puma -C config/puma.rb].freeze
     BOOT_TIMEOUT = 120
 
     attr_reader :port, :pid, :log_path, :status
@@ -88,7 +97,15 @@ module RuntimeSmoke
     end
 
     def start
-      @pid = Process.spawn(@env, *COMMAND, chdir: ROOT, out: @log_path, err: %i[child out], pgroup: true)
+      # The Procfile's `web` command, word for word. The child inherits this
+      # process's environment, so the server's variables are set around the
+      # spawn (stages start servers one at a time, from the main thread).
+      File.open(@log_path, 'a') do |log_file|
+        @pid = RuntimeSmoke.with_env(@env) do
+          Process.spawn('bundle', 'exec', 'puma', '-C', 'config/puma.rb',
+                        chdir: ROOT, out: log_file, err: log_file, pgroup: true)
+        end
+      end
       booted = RuntimeSmoke.wait_until(BOOT_TIMEOUT, interval: 0.5) { exited? || up? }
       RuntimeSmoke.fail!("Puma did not come up within #{BOOT_TIMEOUT}s:\n#{log}") unless booted && !exited?
       self
