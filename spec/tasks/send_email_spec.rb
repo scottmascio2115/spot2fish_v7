@@ -30,6 +30,14 @@ RSpec.describe 'send_email:ai_email_to_users rake task' do
     expect(recipients).to eq(['in@example.com'])
   end
 
+  it 'skips the house personas' do
+    create(:user, :official, email: 'persona@example.com', email_enrolled: true)
+
+    task.invoke
+
+    expect(recipients).to be_empty
+  end
+
   it 'skips smoke-test accounts' do
     create(:user, email: 'smoke@example.com', email_enrolled: true, smoke_test: true)
 

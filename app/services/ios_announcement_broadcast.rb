@@ -57,16 +57,25 @@ class IosAnnouncementBroadcast
   end
 
   def pending_users
-    User.real.where(email_enrolled: true, ios_announcement_sent_at: nil)
-        .where.not(email: [nil, ''])
+    User.marketing_recipients.where(ios_announcement_sent_at: nil)
   end
 
   # Skip prospects whose email is already a member — they get (or got) the member
-  # send above, so we don't want to email them twice.
+  # send above, so we don't want to email them twice. Addresses are compared
+  # case-insensitively (prospects are typed in by hand; members are stored
+  # lower-cased), and of several prospect rows for one address only the oldest
+  # is mailed.
   def pending_prospects
     EmailProspect.enrolled.where(ios_announcement_sent_at: nil)
                  .where.not(email: [nil, ''])
-                 .where.not(email: User.select(:email))
+                 .where('LOWER(email_prospects.email) NOT IN (SELECT LOWER(users.email) FROM users)')
+                 .where(<<~SQL.squish)
+                   NOT EXISTS (
+                     SELECT 1 FROM email_prospects earlier
+                     WHERE LOWER(earlier.email) = LOWER(email_prospects.email)
+                       AND earlier.id < email_prospects.id
+                   )
+                 SQL
   end
 
   # Atomically flip NULL -> now; true only for the claim that wins, so duplicate
