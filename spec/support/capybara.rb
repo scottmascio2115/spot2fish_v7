@@ -3,6 +3,7 @@
 require 'capybara/rspec'
 require 'selenium-webdriver'
 require 'capybara/selenium/driver'
+require_relative 'browser_startup'
 
 # Headless Chrome for `js: true` system specs. Relies on Selenium Manager
 # (bundled with selenium-webdriver 4.11+) to resolve the chromedriver binary,
@@ -15,7 +16,8 @@ Capybara.register_driver :selenium_chrome_headless do |app|
   options.add_argument('--disable-dev-shm-usage')
   options.add_argument('--window-size=1400,1400')
 
-  Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
+  Capybara::Selenium::Driver.new(app, browser: :chrome, options: options,
+                                      http_client: BrowserStartup::HttpClient.new)
 end
 
 Capybara.javascript_driver = :selenium_chrome_headless
@@ -53,5 +55,17 @@ RSpec.configure do |config|
 
   config.before(:each, type: :system, js: true) do
     driven_by :selenium_chrome_headless
+    # Start (or confirm) the browser here, with a short timeout and a bounded
+    # retry, so a browser that comes up stuck costs about a minute instead of failing
+    # the first examples. See spec/support/browser_startup.rb.
+    begin
+      BrowserStartup.ensure_ready(page.driver, window_size: VIEWPORT_SIZES.fetch(:desktop))
+    rescue BrowserStartup::Failed
+      # Fail this example now: under the JS driver the failure screenshot would
+      # start yet another browser and wait minutes on it.
+      driven_by :rack_test
+      raise
+    end
+    ViewportSizer.resize(page.driver, :desktop) unless RSpec.current_example.metadata[:viewport]
   end
 end

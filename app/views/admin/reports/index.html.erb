@@ -16,7 +16,7 @@
             <strong><%= reportable.class.name %></strong>
             <% if author %>
               by <%= link_to capitalize_name(author.name), profile_path(author) %>
-              <% if author.posting_suspended? %>
+              <% if reported_author_suspended?(author) %>
                 <span class="m3-chip m3-chip--error">Suspended</span>
               <% end %>
             <% end %>

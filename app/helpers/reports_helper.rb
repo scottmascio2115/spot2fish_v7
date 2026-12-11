@@ -2,9 +2,17 @@
 
 module ReportsHelper
   # The author of a reported record. Post/Catch/Comment belong to a single user;
-  # a Spot has many owners, so fall back to its first.
+  # a Spot has many owners, so fall back to its first. The moderation queue
+  # batches these for the whole page (@report_queue, a ReportQueuePreload).
   def reported_content_author(reportable)
+    return @report_queue.author_of(reportable) if @report_queue
+
     reportable.respond_to?(:user) ? reportable.user : reportable.users.first
+  end
+
+  # Is this author blocked from posting (too much content under review)?
+  def reported_author_suspended?(author)
+    @report_queue ? @report_queue.suspended?(author) : author.posting_suspended?
   end
 
   # A short, human-readable preview of any reportable type for the moderation
