@@ -61,6 +61,11 @@ module RuntimeSmoke
       end
       check('environment is production') { log.match?(/Environment: production/) }
       check("listens on IPv4 0.0.0.0:#{server.port}") { log.include?("Listening on http://0.0.0.0:#{server.port}") }
+      # config/puma.rb loads Solid Queue's Puma plugin in production; it hooks
+      # the launcher's boot, restart and stop events.
+      check('the Solid Queue supervisor and its worker start inside Puma') do
+        wait_until(30) { server.log.include?('Started Supervisor(async)') && server.log.include?('Started Worker') }
+      end
       if workers.zero?
         check('single mode') { log.include?('Puma starting in single mode') }
       else
@@ -200,6 +205,10 @@ module RuntimeSmoke
         status.success? || status.exitstatus == 143 || status.termsig == Signal.list['TERM']
       end
       check('shutdown was graceful') { server.log.include?('Gracefully') }
+      log = server.log
+      check('every Solid Queue supervisor that was started has shut down') do
+        log.scan('Started Supervisor(async)').size == log.scan('Shutdown Supervisor(async)').size
+      end
       check('no worker process is left behind') do
         wait_until(5) { worker_pids.none? { |pid| alive?(pid) } }
       end
