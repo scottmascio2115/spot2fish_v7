@@ -72,10 +72,8 @@ RSpec.describe StarterFeed::Backfill do
     expect(avatar_count.call).to eq(before)
   end
 
-  it 'skips photo moderation for the trusted seed avatars', :photo_moderation do
-    expect(ModeratePhotoJob).not_to receive(:perform_async)
-
-    backfill.run
+  it 'skips photo moderation for the trusted seed avatars', :active_job, :photo_moderation do
+    expect { backfill.run }.not_to have_enqueued_job(ModeratePhotoJob)
   end
 
   it 'only seeds likes from official accounts onto official posts' do

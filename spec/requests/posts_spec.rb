@@ -48,32 +48,28 @@ RSpec.describe 'Posts', type: :request do
       end
 
       it 'creates a link-only post and enqueues unfurling for a web link' do
-        allow(UnfurlLinkJob).to receive(:perform_async)
         expect do
           post posts_path, params: { post: { link_url: 'https://example.com/article' } }
         end.to change(user.posts, :count).by(1)
-        expect(UnfurlLinkJob).to have_received(:perform_async).with(user.posts.last.id)
+        expect(UnfurlLinkJob).to have_been_enqueued.with(user.posts.last.id)
         expect(user.posts.last.link_provider).to eq('web')
       end
 
       it 'does not enqueue unfurling for a video link' do
-        allow(UnfurlLinkJob).to receive(:perform_async)
         post posts_path, params: { post: { link_url: 'https://youtu.be/dQw4w9WgXcQ' } }
-        expect(UnfurlLinkJob).not_to have_received(:perform_async)
+        expect(UnfurlLinkJob).not_to have_been_enqueued
         expect(user.posts.last.link_provider).to eq('youtube')
       end
 
       it 'enqueues photo moderation when a post is created with a photo', :photo_moderation do
-        allow(ModeratePhotoJob).to receive(:perform_async)
         post posts_path,
              params: { post: { body: 'My catch', photo: fixture_file_upload('sample.png', 'image/png') } }
-        expect(ModeratePhotoJob).to have_received(:perform_async).with('Post', user.posts.last.id, 'photo')
+        expect(ModeratePhotoJob).to have_been_enqueued.with('Post', user.posts.last.id, 'photo')
       end
 
       it 'does not enqueue photo moderation for a text-only post', :photo_moderation do
-        allow(ModeratePhotoJob).to receive(:perform_async)
         post posts_path, params: { post: { body: 'No photo here' } }
-        expect(ModeratePhotoJob).not_to have_received(:perform_async)
+        expect(ModeratePhotoJob).not_to have_been_enqueued
       end
     end
   end

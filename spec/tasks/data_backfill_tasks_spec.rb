@@ -12,9 +12,9 @@ RSpec.describe 'data backfill rake tasks' do
     Rails.application.load_tasks if Rake::Task.tasks.empty?
   end
 
-  # Saving a spot enqueues a geocode on SuckerPunch's thread pool; keep that
-  # background work out of these examples.
-  before { allow(GeocodeSpotJob).to receive(:perform_async) }
+  # Saving a spot enqueues a geocode job; keep that background work out of
+  # these examples.
+  before { allow(GeocodeSpotJob).to receive(:perform_later) }
 
   def invoke(name)
     task = Rake::Task[name]

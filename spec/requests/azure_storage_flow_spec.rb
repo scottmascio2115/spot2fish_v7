@@ -217,25 +217,24 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
         seen << bytes
         ContentModerationService::Result.new(flagged: [])
       end
-      # Run the job at the instant the app enqueues it, so a job that starts
-      # before the upload has reached storage would fail here.
-      allow(ModeratePhotoJob).to receive(:perform_async) { |*args| ModeratePhotoJob.new.perform(*args) }
       allow(Sentry).to receive(:capture_exception)
     end
 
     it 'downloads the freshly uploaded photo from the container and screens exactly those bytes' do
-      create_post_with_photo('sample.png', 'image/png')
+      # perform_enqueued_jobs runs the job at the instant the app enqueues it, so
+      # a job that starts before the upload has reached storage would fail here.
+      perform_enqueued_jobs(only: ModeratePhotoJob) { create_post_with_photo('sample.png', 'image/png') }
 
       expect(seen).to eq([png])
       expect(Sentry).not_to have_received(:capture_exception)
     end
 
-    it 'reports a photo whose file is missing from storage instead of failing silently' do
+    it 'retries, then reports, a photo whose file is missing from storage instead of failing silently' do
       photo_post = create_post_with_photo('sample.png', 'image/png')
       service.delete(photo_post.photo.blob.key)
-      seen.clear
+      clear_enqueued_jobs
 
-      ModeratePhotoJob.new.perform('Post', photo_post.id, 'photo')
+      perform_enqueued_jobs(only: ModeratePhotoJob) { ModeratePhotoJob.perform_later('Post', photo_post.id, 'photo') }
 
       expect(seen).to be_empty
       expect(Sentry).to have_received(:capture_exception)

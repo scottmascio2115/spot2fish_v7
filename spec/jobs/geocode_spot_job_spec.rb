@@ -3,9 +3,6 @@
 require 'rails_helper'
 
 RSpec.describe GeocodeSpotJob do
-  # Don't let the Spot after_commit auto-enqueue race with the direct calls below.
-  before { allow(described_class).to receive(:perform_async) }
-
   it 'reverse-geocodes a spot missing a city' do
     spot = create(:spot, city: nil, state: nil, country: nil, lat: 27.95, long: -82.46)
 

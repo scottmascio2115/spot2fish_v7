@@ -6,7 +6,11 @@ Rails.application.routes.draw do
   # so it needs no session and is not behind sign-in or the terms gate.
   get 'up' => 'rails/health#show', as: :rails_health_check
 
-  devise_for :users, controllers: { registrations: 'users/registrations', sessions: 'users/sessions' }
+  # :lockable unlocks by time only, so its email-unlock endpoints stay unmounted:
+  # POST /users/unlock would mail an unlock link (and say whether an address is
+  # locked) no matter which unlock strategy is configured.
+  devise_for :users, skip: [:unlocks],
+                     controllers: { registrations: 'users/registrations', sessions: 'users/sessions' }
 
   if Rails.env.development?
     post 'dev/login', to: 'dev_sessions#create', as: :dev_login

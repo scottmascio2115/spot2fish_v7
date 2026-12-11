@@ -13,14 +13,43 @@
 #     default silhouette.
 #
 # Fails open: if moderation isn't configured or Azure errors, the upload is left
-# untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md). The same
-# goes for a photo whose file can't be read from storage, but never silently:
-# an unscreened photo is always reported to Sentry.
-class ModeratePhotoJob
-  include SuckerPunch::Job
+# untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md). An Azure
+# error or network failure is retried a few times first, so a brief outage no
+# longer means the photo is never screened. The same goes for a photo whose
+# file can't be read from storage. Only once the attempts are used up is the
+# upload left as it is, and never silently: an unscreened photo is always
+# reported to Sentry, saying which photo it was so it can be checked by hand.
+#
+# Safe to run twice: the auto-filed Report is find-or-create on a unique (user,
+# reportable) key, the author is only notified when that report is new, and a
+# purged avatar is no longer attached on the next run. (Every retried error is
+# raised by the download or the Azure call, before any of that has happened.)
+class ModeratePhotoJob < ApplicationJob
+  queue_as :default
+  self.recover_after_process_death = true
 
-  # One line over only for the rescues, each a distinct, documented outcome.
-  def perform(record_type, record_id, attachment_name) # rubocop:disable Metrics/MethodLength
+  # ContentModerationService::Error covers non-2xx and malformed responses;
+  # then the network failures HTTParty lets through (timeouts, DNS, resets).
+  # ActiveStorage::FileNotFoundError: the attachment exists but its file isn't
+  # in storage. PhotoModeratable only enqueues once the upload has finished, so
+  # this should not happen; if it does, the file may still be on its way.
+  TRANSIENT_ERRORS = [
+    ContentModerationService::Error, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError,
+    ActiveStorage::FileNotFoundError
+  ].freeze
+  ATTEMPTS = 5
+
+  # Waits roughly 3s, 18s, 83s, then 4 minutes between the five attempts.
+  retry_on(*TRANSIENT_ERRORS, wait: :polynomially_longer, attempts: ATTEMPTS) do |job, error|
+    # Fail open: never block an upload on a moderation outage.
+    record_type, record_id, attachment_name = job.arguments
+    Sentry.capture_exception(error, extra: { unscreened_photo: "#{record_type}##{record_id} #{attachment_name}" })
+  end
+
+  # The record was removed before moderation ran -- nothing to do.
+  discard_on ActiveRecord::RecordNotFound
+
+  def perform(record_type, record_id, attachment_name)
     return unless ContentModerationService.enabled?
 
     record = record_type.constantize.find(record_id)
@@ -29,25 +58,9 @@ class ModeratePhotoJob
 
     result = ContentModerationService.new.analyze_image(attachment.download)
     handle_unsafe(record, attachment_name, result) unless result.safe?
-  rescue ActiveRecord::RecordNotFound
-    # The record (or its photo) was removed before moderation ran — nothing to do.
-    nil
-  rescue ContentModerationService::Error => e
-    # Fail open: never block an upload on a moderation outage.
-    Sentry.capture_exception(e)
-  rescue ActiveStorage::FileNotFoundError => e
-    report_unscreened(e, "#{record_type}##{record_id} #{attachment_name}")
   end
 
   private
-
-  # The attachment exists but its file isn't in storage, so this photo was NOT
-  # screened. PhotoModeratable only enqueues once the upload has finished, so
-  # this should not happen; if it does, treat it like an outage (leave the
-  # upload alone) and say which photo it was so it can be checked by hand.
-  def report_unscreened(error, photo)
-    Sentry.capture_exception(error, extra: { unscreened_photo: photo })
-  end
 
   def handle_unsafe(record, attachment_name, result)
     if record.is_a?(Reportable)
@@ -60,7 +73,7 @@ class ModeratePhotoJob
       )
       # Only Users (avatars) have an address to notify; other non-reportable
       # attachments are purged silently.
-      AvatarModerationNotificationJob.perform_async(record.id) if record.is_a?(User)
+      AvatarModerationNotificationJob.perform_later(record.id) if record.is_a?(User)
     end
   end
 
@@ -85,7 +98,7 @@ class ModeratePhotoJob
     author = record.content_author
     return if author.nil? || author == reporter
 
-    ReportNotificationJob.perform_async(record.class.name, record.id)
+    ReportNotificationJob.perform_later(record.class.name, record.id)
   end
 
   # The system user that owns auto-filed reports (Report#user_id is NOT NULL).

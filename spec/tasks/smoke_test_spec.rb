@@ -31,6 +31,23 @@ RSpec.describe 'smoke_test rake tasks' do
       expect(user.valid_password?('sup3r-secret-pw')).to be(true)
     end
 
+    it 'does not mail the account a password-change notice when it re-sets the password' do
+      task.invoke
+      task.reenable
+
+      expect { task.invoke }.not_to(change { ActionMailer::Base.deliveries.size })
+    end
+
+    it 'clears a sign-in lock left on the account by failed attempts' do
+      task.invoke
+      User.find_by(email: 'smoke@example.test').lock_access!
+      task.reenable
+
+      task.invoke
+
+      expect(User.find_by(email: 'smoke@example.test')).to have_attributes(locked_at: nil, failed_attempts: 0)
+    end
+
     it 'is idempotent across repeated runs' do
       task.invoke
       task.reenable

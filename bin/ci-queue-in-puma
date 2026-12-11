@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+#
+# Proves, the way a deploy would show it, that background jobs are run by the
+# Solid Queue supervisor inside Puma with nothing configured by hand:
+#
+#   1. runs the Procfile's `release` command against a database that does not
+#      have the queue tables yet (so the migration is what creates them);
+#   2. starts the Procfile's `web` command in production mode and waits for
+#      /up to answer 200;
+#   3. checks exactly one supervisor (with a worker, dispatcher and scheduler)
+#      registered itself, however many Puma workers there are;
+#   4. enqueues jobs from a separate `rails runner` process, as the app or a
+#      console would, and waits for the supervisor inside Puma to finish them;
+#   5. sends SIGTERM and checks Puma exits promptly with every queue process
+#      deregistered;
+#   6. interrupts a running job with SIGTERM and checks it is handed back to
+#      the queue, then finished by the next boot.
+#
+# Used by .github/workflows/queue-in-puma.yml. To run it locally, point
+# DATABASE_URL at a scratch database (it is dropped and recreated) and set
+# SECRET_KEY_BASE_DUMMY=1 plus the placeholder storage values that workflow uses.
+#
+# EXPECT_NO_SUPERVISOR=1 inverts step 3 for a negative control: with the
+# supervisor switched off the script must fail at step 4.
+set -euo pipefail
+
+: "${DATABASE_URL:?point DATABASE_URL at a scratch database}"
+export RAILS_ENV=production
+export PORT="${PORT:-3917}"
+LOG="${QUEUE_CHECK_LOG:-log/queue-in-puma.log}"
+PUMA_PID=""
+mkdir -p "$(dirname "$LOG")"
+: > "$LOG"
+
+say() { printf '\n== %s\n' "$*"; }
+
+fail() {
+  printf '\nFAILED: %s\n' "$*" >&2
+  printf -- '---- last 80 lines of %s ----\n' "$LOG" >&2
+  tail -n 80 "$LOG" >&2 || true
+  exit 1
+}
+
+cleanup() {
+  if [ -n "$PUMA_PID" ] && kill -0 "$PUMA_PID" 2>/dev/null; then
+    kill -KILL "$PUMA_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+sql() { psql "$DATABASE_URL" -X -A -t -q -v ON_ERROR_STOP=1 -c "$1"; }
+
+procfile_command() {
+  local command
+  command="$(sed -n "s/^$1:[[:space:]]*//p" Procfile)"
+  [ -n "$command" ] || fail "Procfile has no '$1' entry"
+  printf '%s' "$command"
+}
+
+# wait_for "<what>" "<sql returning one value>" "<expected>" <timeout seconds>
+wait_for() {
+  local what="$1" query="$2" expected="$3" timeout="$4" value="" waited=0
+  while [ "$waited" -lt "$timeout" ]; do
+    value="$(sql "$query")"
+    if [ "$value" = "$expected" ]; then
+      echo "ok: $what ($value) after ${waited}s"
+      return 0
+    fi
+    if [ -n "$PUMA_PID" ] && ! kill -0 "$PUMA_PID" 2>/dev/null; then
+      fail "Puma exited while waiting for: $what"
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  fail "$what: expected $expected, still $value after ${timeout}s"
+}
+
+expect_sql() {
+  local what="$1" query="$2" expected="$3" value
+  value="$(sql "$query")"
+  [ "$value" = "$expected" ] || fail "$what: expected $expected, got $value"
+  echo "ok: $what ($value)"
+}
+
+start_puma() {
+  local web waited=0 status=""
+  web="$(procfile_command web)"
+  say "Starting web: $web  (WEB_CONCURRENCY=${WEB_CONCURRENCY:-unset})"
+  # `exec` so the PID we hold is Puma itself and SIGTERM reaches it directly.
+  bash -c "exec $web" >> "$LOG" 2>&1 &
+  PUMA_PID=$!
+  while [ "$waited" -lt 120 ]; do
+    kill -0 "$PUMA_PID" 2>/dev/null || fail "Puma exited during boot"
+    status="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/up" || true)"
+    if [ "$status" = "200" ]; then
+      echo "ok: /up answered 200 after ${waited}s"
+      return 0
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  fail "/up never answered 200 (last status: ${status:-none})"
+}
+
+# stop_puma <max seconds>: SIGTERM, then require an exit within the limit.
+stop_puma() {
+  local limit="$1" waited=0 code=0
+  say "Sending SIGTERM to Puma (pid $PUMA_PID)"
+  kill -TERM "$PUMA_PID"
+  while kill -0 "$PUMA_PID" 2>/dev/null; do
+    [ "$waited" -lt "$limit" ] || fail "Puma still running ${limit}s after SIGTERM"
+    sleep 1
+    waited=$((waited + 1))
+  done
+  wait "$PUMA_PID" || code=$?
+  PUMA_PID=""
+  STOP_CODE=$code
+  echo "ok: Puma exited ${waited}s after SIGTERM (status $code)"
+}
+
+runner() { bundle exec rails runner "$1"; }
+
+unfinished="select count(*) from solid_queue_jobs where finished_at is null"
+
+say "Preparing a database that has no queue tables yet"
+bin/rails db:drop db:create db:schema:load > /dev/null
+sql "do \$\$ declare t text; begin
+       for t in select tablename from pg_tables where schemaname = 'public' and tablename like 'solid\\_queue\\_%'
+       loop execute format('drop table %I cascade', t); end loop; end \$\$;
+     delete from schema_migrations where version = '20261211000001';"
+expect_sql "queue tables before the release phase" \
+  "select count(*) from pg_tables where tablename like 'solid\\_queue\\_%'" "0"
+
+release="$(procfile_command release)"
+say "Release phase: $release"
+bash -c "$release"
+expect_sql "queue tables after the release phase" \
+  "select count(*) from pg_tables where tablename like 'solid\\_queue\\_%'" "13"
+
+start_puma
+
+if [ "${EXPECT_NO_SUPERVISOR:-}" = "1" ]; then
+  sleep 5
+  expect_sql "queue processes (negative control)" "select count(*) from solid_queue_processes" "0"
+else
+  say "Exactly one supervisor, with its worker, dispatcher and scheduler"
+  wait_for "registered queue processes" \
+    "select string_agg(kind, ',' order by kind) from solid_queue_processes" \
+    "Dispatcher,Scheduler,Supervisor(async),Worker" 30
+  # One pid, and it is the process the web command started: Puma itself in
+  # single mode, the Puma master in cluster mode -- never a forked web worker.
+  expect_sql "every queue process runs in the Puma (master) process" \
+    "select string_agg(distinct pid::text, ',') from solid_queue_processes" "$PUMA_PID"
+fi
+
+say "Enqueueing from a separate process; nothing in that process runs jobs"
+runner '
+  jobs = [
+    QueueSmokeJob.perform_later,
+    GeocodeSpotJob.perform_later(0, refresh: true),
+    UnfurlLinkJob.perform_later(0),
+    UserWelcomeJob.perform_later(0),
+    TripSummaryKickoffJob.perform_later(0)
+  ]
+  abort "a job was not enqueued" unless jobs.all? { |job| job.respond_to?(:successfully_enqueued?) && job.successfully_enqueued? }
+  abort "wrong adapter" unless ActiveJob::Base.queue_adapter_name == "solid_queue"
+  puts "enqueued #{jobs.size} jobs"
+'
+expect_sql "jobs stored in the queue table" "select count(*) from solid_queue_jobs" "5"
+
+say "The supervisor inside Puma runs them"
+wait_for "unfinished jobs" "$unfinished" "0" 60
+expect_sql "finished jobs" \
+  "select string_agg(class_name, ',' order by class_name) from solid_queue_jobs where finished_at is not null" \
+  "GeocodeSpotJob,QueueSmokeJob,TripSummaryKickoffJob,UnfurlLinkJob,UserWelcomeJob"
+expect_sql "failed jobs" "select count(*) from solid_queue_failed_executions" "0"
+
+stop_puma 25
+case "$STOP_CODE" in
+  0 | 143) ;;
+  *) fail "Puma did not exit cleanly on SIGTERM (status $STOP_CODE)" ;;
+esac
+expect_sql "queue processes left registered after a clean stop" "select count(*) from solid_queue_processes" "0"
+
+say "A job that is running when SIGTERM arrives goes back to the queue"
+export SOLID_QUEUE_SHUTDOWN_TIMEOUT=3
+start_puma
+runner 'QueueSmokeJob.perform_later(20); puts "enqueued a 20s job"'
+wait_for "the job is claimed by the worker" "select count(*) from solid_queue_claimed_executions" "1" 30
+stop_puma 25
+expect_sql "the interrupted job is unfinished" "$unfinished" "1"
+expect_sql "it is ready to be picked up again" "select count(*) from solid_queue_ready_executions" "1"
+expect_sql "it is no longer claimed" "select count(*) from solid_queue_claimed_executions" "0"
+expect_sql "it is not marked failed" "select count(*) from solid_queue_failed_executions" "0"
+expect_sql "queue processes left registered" "select count(*) from solid_queue_processes" "0"
+
+say "The next boot finishes it"
+start_puma
+wait_for "unfinished jobs" "$unfinished" "0" 60
+expect_sql "failed jobs" "select count(*) from solid_queue_failed_executions" "0"
+stop_puma 25
+
+say "PASSED: the in-Puma supervisor ran every job and shut down cleanly"
