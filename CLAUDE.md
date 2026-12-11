@@ -18,6 +18,8 @@ bin/verify         # full gate: rspec + rubocop + brakeman + vitest — green ==
 bin/rspec          # Ruby tests
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
 bin/rubocop        # lint
+bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
+bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
 bin/rails db:seed  # seed dev data (users below, all password "password")
 yarn build         # bundle JS; yarn build:css for SCSS
