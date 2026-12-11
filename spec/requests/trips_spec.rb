@@ -54,6 +54,26 @@ RSpec.describe 'Trips', type: :request do
         expect(user.trips.last.trip_emails.pluck(:email)).to match_array(%w[a@example.com b@example.com])
       end
 
+      # Trip invites are off. With a durable queue a kickoff job would run after
+      # the invited emails are saved, i.e. it would start inviting people, so
+      # creating a trip must not queue anything, whatever runs afterwards.
+      it 'invites nobody: no job, account, membership, push or email for the listed addresses' do
+        allow(PushNotifier).to receive(:notify)
+        ActionMailer::Base.deliveries.clear
+
+        perform_enqueued_jobs do
+          post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, b@example.com') }
+        end
+
+        trip = user.trips.last
+        expect(trip.trip_emails.count).to eq(2)
+        expect(enqueued_jobs + performed_jobs).to be_empty
+        expect(trip.users).to contain_exactly(user)
+        expect(User.where(email: %w[a@example.com b@example.com])).to be_empty
+        expect(PushNotifier).not_to have_received(:notify)
+        expect(ActionMailer::Base.deliveries).to be_empty
+      end
+
       it 'skips all emails when any one is invalid' do
         post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, not-an-email') }
 

@@ -36,8 +36,36 @@ port ENV.fetch("PORT", 3000), "0.0.0.0"
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
 
-# Run the Solid Queue supervisor inside of Puma for single-server deployments
-plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
+# Background jobs: run the Solid Queue supervisor inside this web process, so
+# there is no separate worker dyno to pay for or to remember to start.
+#
+# On by default in production -- nothing has to be set. SOLID_QUEUE_IN_PUMA=0
+# (or false/off/no) turns it off, e.g. if the queue ever moves to its own
+# `bin/jobs` process; elsewhere SOLID_QUEUE_IN_PUMA=1 turns it on (development
+# also needs SOLID_QUEUE_IN_DEV=1, see config/environments/development.rb).
+#
+# Mode: `async` by default. The worker, dispatcher and scheduler run as threads
+# in this process instead of four forked processes, which is what fits a small
+# dyno's memory; every job here is short network I/O. SOLID_QUEUE_SUPERVISOR_MODE=fork
+# switches to Solid Queue's forked supervisor.
+#
+# Exactly one supervisor runs however many Puma workers there are: the plugin
+# hooks Puma's launcher, which lives in the single-mode process or, in cluster
+# mode (WEB_CONCURRENCY >= 1), in the master, never in the forked workers. The
+# master only has the app loaded when it is preloaded, hence `preload_app!`
+# (already Puma's default with two or more workers; a no-op in single mode).
+#
+# On SIGTERM Puma stops taking requests, then the plugin stops the supervisor:
+# running jobs get SolidQueue.shutdown_timeout (config/application.rb) to
+# finish, and any still running are handed back to the queue for the next boot.
+rails_env = ENV["RAILS_ENV"] || ENV["RACK_ENV"] || "development"
+solid_queue_in_puma = ENV.fetch("SOLID_QUEUE_IN_PUMA") { rails_env == "production" ? "1" : "0" }.strip.downcase
+
+unless ["", "0", "false", "off", "no"].include?(solid_queue_in_puma)
+  plugin :solid_queue
+  solid_queue_mode ENV.fetch("SOLID_QUEUE_SUPERVISOR_MODE", "async") == "fork" ? :fork : :async
+  preload_app!
+end
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.

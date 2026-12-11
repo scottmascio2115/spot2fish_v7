@@ -1,7 +1,12 @@
 # frozen_string_literal: true
 
-class AddUserToTrip
-  include SuckerPunch::Job
+# Trip invites are switched off (Trip::INVITES_ENABLED): nothing enqueues this
+# job. It is kept, with its specs, for the day invites are revisited.
+#
+# Not idempotent: every run sends a push and the trip summary email, so it is
+# never retried.
+class AddUserToTrip < ApplicationJob
+  queue_as :default
 
   def perform(params)
     email = params[:user_email]
@@ -41,8 +46,12 @@ class AddUserToTrip
     end
   end
 
+  # Idempotent: a repeat invite (or a re-run job) must not add a second
+  # trip_users row. The unique index backs this up if two jobs race.
   def add_user_to_trip(trip, user)
-    trip.users << user
+    trip.users << user unless trip.users.exists?(user.id)
+  rescue ActiveRecord::RecordNotUnique
+    nil
   end
 
   def send_trip_summary_emails(trip)
