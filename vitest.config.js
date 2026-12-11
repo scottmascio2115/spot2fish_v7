@@ -7,5 +7,19 @@ export default defineConfig({
     include: ["spec/javascript/**/*.test.js"],
     setupFiles: ["spec/javascript/setup.js"],
     globals: true,
+    // Coverage is measured only when asked for (`yarn test:coverage`, which is
+    // what CI runs); plain `yarn test` stays fast and never checks the floor.
+    coverage: {
+      provider: "v8",
+      // Every file the app ships, including ones no test imports (those count
+      // as 0%, they are not left out).
+      include: ["app/javascript/**/*.js"],
+      reporter: ["text", "json-summary"],
+      reportsDirectory: "coverage/js",
+      // The floor: `yarn test:coverage` fails below these percentages. They are
+      // raised when coverage goes up, never lowered (.claude/skills/test/SKILL.md).
+      // Result when last raised: 81.78% of lines, 73.70% of branches.
+      thresholds: { lines: 81.5, branches: 73.4 },
+    },
   },
 })

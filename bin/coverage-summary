@@ -1,0 +1,114 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Prints a Markdown summary of a SimpleCov JSON report (coverage/coverage.json):
+# the total, one row per directory, the floor, and the least covered files.
+#
+#   bin/coverage-summary [coverage/coverage.json] >> "$GITHUB_STEP_SUMMARY"
+require 'json'
+require_relative '../spec/coverage/floor'
+
+# Turns the parsed JSON report into Markdown tables.
+class CoverageSummary
+  WORST_FILES = 25
+  STAT_KEYS = { line: 'lines', branch: 'branches' }.freeze
+
+  def initialize(report)
+    @files = report.fetch('coverage')
+    @total = report.fetch('total')
+  end
+
+  def to_markdown
+    [
+      '## Ruby coverage (all RSpec legs merged)', '',
+      table(%w[Scope Lines Branches], [row('**Whole app**', @total), floor_row]), '',
+      '### By directory', '',
+      table(%w[Directory Files Lines Branches], directory_rows), '',
+      critical_section,
+      "### #{WORST_FILES} files with the most uncovered lines", '',
+      table(['File', 'Lines', 'Branches', 'Uncovered lines'], worst_rows), ''
+    ].flatten.compact.join("\n")
+  end
+
+  private
+
+  def table(header, rows)
+    [
+      "| #{header.join(' | ')} |",
+      "| #{header.each_index.map { |i| i.zero? ? ':--' : '--:' }.join(' | ')} |",
+      *rows.map { |cells| "| #{cells.join(' | ')} |" }
+    ]
+  end
+
+  def cell(stat)
+    return 'n/a' if stat.nil? || stat['total'].to_i.zero?
+
+    format('%<percent>.2f%% (%<covered>d/%<total>d)',
+           percent: stat['percent'], covered: stat['covered'], total: stat['total'])
+  end
+
+  def row(label, stats)
+    [label, cell(stats['lines']), cell(stats['branches'])]
+  end
+
+  def floor_row
+    floor = CoverageFloor::OVERALL
+    ['Floor (the build fails below this)', "#{floor[:line]}%", "#{floor[:branch]}%"]
+  end
+
+  # app/controllers/admin/x.rb -> app/controllers; lib/x.rb -> lib
+  def directory(path)
+    parts = path.split('/')
+    parts.size > 2 ? parts.first(2).join('/') : parts.first
+  end
+
+  def sum(files, key)
+    covered = files.sum { |f| f["covered_#{key}"].to_i }
+    total = files.sum { |f| f["total_#{key}"].to_i }
+    { 'covered' => covered, 'total' => total, 'percent' => total.zero? ? 0.0 : covered * 100.0 / total }
+  end
+
+  def directory_rows
+    @files.group_by { |path, _| directory(path) }.sort.map do |dir, entries|
+      files = entries.map(&:last)
+      [dir, files.size, cell(sum(files, 'lines')), cell(sum(files, 'branches'))]
+    end
+  end
+
+  def file_stats(file)
+    { 'lines' => sum([file], 'lines'), 'branches' => sum([file], 'branches') }
+  end
+
+  def critical_section
+    return nil if CoverageFloor::CRITICAL_FILES.empty?
+
+    rows = CoverageFloor::CRITICAL_FILES.map { |path, minimums| critical_row(path, minimums) }
+    ['### Critical files (each has its own floor)', '',
+     table(%w[File Lines Branches Floor Status], rows), '']
+  end
+
+  def critical_row(path, minimums)
+    file = @files[path]
+    return [path, 'n/a', 'n/a', floor_text(minimums), 'MISSING FROM REPORT'] unless file
+
+    stats = file_stats(file)
+    below = minimums.any? { |criterion, percent| stats[STAT_KEYS.fetch(criterion)]['percent'] < percent }
+    [path, cell(stats['lines']), cell(stats['branches']), floor_text(minimums), below ? 'BELOW FLOOR' : 'ok']
+  end
+
+  def floor_text(minimums)
+    minimums.map { |criterion, percent| "#{criterion} #{percent}%" }.join(', ')
+  end
+
+  def worst_rows
+    uncovered = @files.reject { |_, file| file['missed_lines'].to_i.zero? }
+    worst = uncovered.sort_by { |path, file| [-file['missed_lines'].to_i, path] }.first(WORST_FILES)
+    worst.map do |path, file|
+      [path, cell(sum([file], 'lines')), cell(sum([file], 'branches')), file['missed_lines']]
+    end
+  end
+end
+
+path = ARGV.first || 'coverage/coverage.json'
+abort "coverage-summary: no such file: #{path}" unless File.file?(path)
+puts CoverageSummary.new(JSON.parse(File.read(path))).to_markdown
