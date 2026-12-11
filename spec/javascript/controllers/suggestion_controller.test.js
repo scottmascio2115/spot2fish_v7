@@ -28,3 +28,27 @@ describe("suggestion_controller", () => {
     expect(form.requestSubmit).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("suggestion_controller outside the chat form", () => {
+  afterEach(teardown)
+
+  it("does not fill the prompt when there is no form to submit it", async () => {
+    const { element } = await mount("suggestion", SuggestionController, HTML)
+    document.getElementById("new-message-form").remove()
+
+    element.click()
+
+    expect(document.getElementById("prompt-input").value).toBe("")
+  })
+
+  it("does not submit an empty question when the prompt field is missing", async () => {
+    const { element } = await mount("suggestion", SuggestionController, HTML)
+    const form = document.getElementById("new-message-form")
+    form.requestSubmit = vi.fn()
+    document.getElementById("prompt-input").remove()
+
+    element.click()
+
+    expect(form.requestSubmit).not.toHaveBeenCalled()
+  })
+})

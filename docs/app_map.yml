@@ -282,6 +282,7 @@ features:
       - spec/models/recast_spec.rb
       - spec/models/embeddable_link_spec.rb
       - spec/jobs/unfurl_link_job_spec.rb
+      - spec/jobs/unfurl_link_job_fetch_spec.rb
       - spec/helpers/posts_helper_spec.rb
       - spec/requests/posts_spec.rb
       - spec/requests/likes_spec.rb
@@ -439,6 +440,7 @@ features:
       - spec/models/concerns/photo_moderatable_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
+      - spec/jobs/moderate_photo_job_edges_spec.rb
       - spec/jobs/photo_moderation_chain_spec.rb
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
@@ -661,6 +663,9 @@ features:
       - spec/javascript/frame_missing.test.js
       - spec/javascript/turbo_runtime.test.js
       - spec/javascript/controllers/nav_drawer_controller.test.js
+      - spec/javascript/application.test.js
+      - spec/javascript/controllers/index.test.js
+      - spec/helpers/heic_and_analytics_helper_spec.rb
       - spec/javascript/controllers/theme_controller.test.js
       - e2e/turbo.spec.ts
       - e2e-visual/**
@@ -724,6 +729,9 @@ features:
       - spec/agent_loop/**
       - spec/coverage/**
       - spec/routing/**
+      - spec/jobs/error_paths_spec.rb
+      - spec/requests/failure_paths_spec.rb
+      - spec/tasks/operator_tasks_spec.rb
       - e2e/smoke.spec.ts
       - e2e/features.spec.ts
     skills: [migration, check]
