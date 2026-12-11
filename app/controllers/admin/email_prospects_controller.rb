@@ -3,9 +3,12 @@
 module Admin
   # Marketing lead capture — list collected prospects and add new ones.
   class EmailProspectsController < BaseController
+    PER_PAGE = 50
+
     def index
       @prospect = EmailProspect.new
-      @prospects = EmailProspect.order(created_at: :desc)
+      @prospects = EmailProspect.order(created_at: :desc, id: :desc)
+                                .page(params[:page]).per(PER_PAGE)
     end
 
     def create

@@ -79,6 +79,14 @@ class User < ApplicationRecord
   # account to follow every angler. There is only ever one in practice.
   scope :founder, -> { where(founder: true) }
 
+  # Who a marketing broadcast may reach: real, still-enrolled people with an
+  # address. House personas are `official` accounts with made-up mailboxes, so
+  # they are left out; the founder is official too but is a real person.
+  scope :marketing_recipients, lambda {
+    real.where(email_enrolled: true).where.not(email: [nil, ''])
+        .where.not(official: true, founder: false)
+  }
+
   def self.founder_account
     founder.order(:id).first
   end

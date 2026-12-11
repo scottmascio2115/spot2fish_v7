@@ -13,11 +13,14 @@
 #     default silhouette.
 #
 # Fails open: if moderation isn't configured or Azure errors, the upload is left
-# untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md).
+# untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md). The same
+# goes for a photo whose file can't be read from storage, but never silently:
+# an unscreened photo is always reported to Sentry.
 class ModeratePhotoJob
   include SuckerPunch::Job
 
-  def perform(record_type, record_id, attachment_name)
+  # One line over only for the rescues, each a distinct, documented outcome.
+  def perform(record_type, record_id, attachment_name) # rubocop:disable Metrics/MethodLength
     return unless ContentModerationService.enabled?
 
     record = record_type.constantize.find(record_id)
@@ -32,9 +35,19 @@ class ModeratePhotoJob
   rescue ContentModerationService::Error => e
     # Fail open: never block an upload on a moderation outage.
     Sentry.capture_exception(e)
+  rescue ActiveStorage::FileNotFoundError => e
+    report_unscreened(e, "#{record_type}##{record_id} #{attachment_name}")
   end
 
   private
+
+  # The attachment exists but its file isn't in storage, so this photo was NOT
+  # screened. PhotoModeratable only enqueues once the upload has finished, so
+  # this should not happen; if it does, treat it like an outage (leave the
+  # upload alone) and say which photo it was so it can be checked by hand.
+  def report_unscreened(error, photo)
+    Sentry.capture_exception(error, extra: { unscreened_photo: photo })
+  end
 
   def handle_unsafe(record, attachment_name, result)
     if record.is_a?(Reportable)

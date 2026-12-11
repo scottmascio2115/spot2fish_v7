@@ -25,7 +25,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: yarn
 
       - name: Install dependencies
@@ -34,13 +34,11 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      # This job runs against production with the smoke token and a live login,
+      # so it must leave nothing downloadable behind: in a public repo anyone can
+      # fetch workflow artifacts. Playwright traces record request headers and
+      # cookies (the X-Smoke-Test-Token header and the session), so traces are
+      # off, and the list reporter prints failures straight to the job log
+      # instead of building an HTML report. Do not add an artifact upload here.
       - name: Run smoke suite
-        run: yarn test:e2e
-
-      - name: Upload report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
+        run: yarn test:e2e --trace off --reporter=list

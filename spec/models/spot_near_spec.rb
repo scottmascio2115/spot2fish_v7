@@ -40,4 +40,38 @@ RSpec.describe Spot, '.near', type: :model do
     expect(near(80_467)).to be_present
     expect(near(1_000)).to be_empty # 1km radius excludes it
   end
+
+  # The caller chooses the reference point, so an exact distance (or the radius
+  # cut-off, or the ordering) would let anyone triangulate a honey hole that
+  # every other surface only shows rounded to ~0.7 mi.
+  describe 'location privacy' do
+    let(:ref_lat) { 26.704900 }
+    let(:ref_lng) { -82.264900 }
+
+    it "measures to an unverified spot's approximate coordinates, not its exact ones" do
+      spot = create(:spot, :public, lat: ref_lat, long: ref_lng) # reference sits exactly on the spot
+      shown = described_class.near(spot.display_lat(nil), spot.display_long(nil), 80_467).first
+
+      expect(near.first.distance.to_f).to be > 500 # exact distance would be 0
+      expect(shown.distance.to_f).to be < 1 # zero at the rounded point everyone is shown
+    end
+
+    it 'applies the radius cut-off to the approximate coordinates too' do
+      create(:spot, :public, lat: ref_lat, long: ref_lng)
+
+      expect(near(100)).to be_empty
+    end
+
+    it 'still measures exactly to a verified public access point' do
+      create(:spot, :public, verified: true, lat: ref_lat, long: ref_lng)
+
+      expect(near.first.distance.to_f).to be < 1
+    end
+
+    it 'never treats a verified flag on a non-public spot as exact' do
+      create(:spot, verified: true, visibility: :private_spot, lat: ref_lat, long: ref_lng)
+
+      expect(near.first.distance.to_f).to be > 500
+    end
+  end
 end
