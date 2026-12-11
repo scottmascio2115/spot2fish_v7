@@ -7,8 +7,6 @@ RSpec.describe 'Reports', type: :request do
 
   before do
     sign_in user
-    # Keep the async notifier deterministic; specific examples assert on it.
-    allow(ReportNotificationJob).to receive(:perform_async)
   end
 
   it 'reports a post' do
@@ -72,32 +70,32 @@ RSpec.describe 'Reports', type: :request do
     it 'emails the author the first time their content is reported' do
       target = create(:post)
       post reports_path, params: { reportable_type: 'Post', reportable_id: target.id }
-      expect(ReportNotificationJob).to have_received(:perform_async).with('Post', target.id)
+      expect(ReportNotificationJob).to have_been_enqueued.with('Post', target.id)
     end
 
     it 'notifies for catches and comments too' do
       catch_target = create(:catch, :public)
       post reports_path, params: { reportable_type: 'Catch', reportable_id: catch_target.id }
-      expect(ReportNotificationJob).to have_received(:perform_async).with('Catch', catch_target.id)
+      expect(ReportNotificationJob).to have_been_enqueued.with('Catch', catch_target.id)
     end
 
     it 'does not notify again once the content is already under review' do
       target = create(:post)
       create(:report, reportable: target) # another member already flagged it
       post reports_path, params: { reportable_type: 'Post', reportable_id: target.id }
-      expect(ReportNotificationJob).not_to have_received(:perform_async)
+      expect(ReportNotificationJob).not_to have_been_enqueued
     end
 
     it 'does not notify when an author reports their own content' do
       own_post = create(:post, user: user)
       post reports_path, params: { reportable_type: 'Post', reportable_id: own_post.id }
-      expect(ReportNotificationJob).not_to have_received(:perform_async)
+      expect(ReportNotificationJob).not_to have_been_enqueued
     end
 
     it 'does not notify for reported trophies (auto-awarded, not authored)' do
       trophy = create(:trophy)
       post reports_path, params: { reportable_type: 'Trophy', reportable_id: trophy.id }
-      expect(ReportNotificationJob).not_to have_received(:perform_async)
+      expect(ReportNotificationJob).not_to have_been_enqueued
     end
   end
 
@@ -111,7 +109,7 @@ RSpec.describe 'Reports', type: :request do
         post reports_path, params: { reportable_type: 'Spot', reportable_id: spot.id }
       end.not_to change(Report, :count)
       expect(spot.reload).not_to be_under_review
-      expect(ReportNotificationJob).not_to have_received(:perform_async)
+      expect(ReportNotificationJob).not_to have_been_enqueued
     end
 
     it 'does not report a private catch' do
@@ -120,7 +118,7 @@ RSpec.describe 'Reports', type: :request do
       expect do
         post reports_path, params: { reportable_type: 'Catch', reportable_id: target.id }
       end.not_to change(Report, :count)
-      expect(ReportNotificationJob).not_to have_received(:perform_async)
+      expect(ReportNotificationJob).not_to have_been_enqueued
     end
 
     it 'still reports a public spot' do

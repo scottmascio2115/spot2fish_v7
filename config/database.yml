@@ -19,7 +19,11 @@ default: &default
   encoding: unicode
   # For details on connection pooling, see Rails configuration guide
   # https://guides.rubyonrails.org/configuring.html#database-pooling
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # Sized for the busiest process shape: Puma's threads plus, when the Solid
+  # Queue supervisor runs inside Puma in async mode, the job threads and its
+  # polling/heartbeat connections. Connections are opened lazily, so a process
+  # that only serves web requests never uses more than its thread count.
+  pool: <%= ENV.fetch("DB_POOL") { ENV.fetch("RAILS_MAX_THREADS", 5).to_i + ENV.fetch("JOB_THREADS", 3).to_i + 2 } %>
 
 development:
   <<: *default

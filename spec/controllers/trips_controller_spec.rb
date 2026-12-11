@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe TripsController, type: :controller do
   let(:user) { create(:user) }
   before do
-    allow(TripSummaryKickoffJob).to receive(:perform_async).and_return(nil)
+    allow(TripSummaryKickoffJob).to receive(:perform_later).and_return(nil)
   end
 
   describe 'GET #new' do

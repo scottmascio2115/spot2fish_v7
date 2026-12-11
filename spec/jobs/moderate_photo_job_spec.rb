@@ -9,12 +9,10 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
   let(:safe)   { ContentModerationService::Result.new(flagged: []) }
 
   before do
-    # Attaching a photo in a factory fires the after_commit enqueue; stub it so
-    # only the explicit `.new.perform` call under test runs.
-    allow(ModeratePhotoJob).to receive(:perform_async)
+    # Attaching a photo in a factory fires the after_commit enqueue; under the
+    # :test queue adapter that (and the notification jobs) is recorded, not run,
+    # so only the explicit call under test executes.
     allow(ContentModerationService).to receive(:configured?).and_return(true)
-    allow(ReportNotificationJob).to receive(:perform_async)
-    allow(AvatarModerationNotificationJob).to receive(:perform_async)
     allow(Sentry).to receive(:capture_message)
     allow(Sentry).to receive(:capture_exception)
   end
@@ -47,7 +45,7 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
     it 'notifies the author once' do
       stub_service(unsafe)
       run
-      expect(ReportNotificationJob).to have_received(:perform_async).with('Post', record.id)
+      expect(ReportNotificationJob).to have_been_enqueued.with('Post', record.id).exactly(:once)
     end
 
     it 'is idempotent — re-running does not duplicate the report' do
@@ -88,13 +86,13 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
     it 'emails the user that their avatar was removed' do
       stub_service(unsafe)
       run
-      expect(AvatarModerationNotificationJob).to have_received(:perform_async).with(record.id)
+      expect(AvatarModerationNotificationJob).to have_been_enqueued.with(record.id).exactly(:once)
     end
 
     it 'does not email when the avatar is safe' do
       stub_service(safe)
       run
-      expect(AvatarModerationNotificationJob).not_to have_received(:perform_async)
+      expect(AvatarModerationNotificationJob).not_to have_been_enqueued
     end
   end
 
@@ -108,17 +106,70 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       expect { run }.not_to change(Report, :count)
     end
 
-    it 'swallows a moderation outage and reports it to Sentry' do
+    def stub_failing_service(error, message = 'boom')
       service = instance_double(ContentModerationService)
-      allow(service).to receive(:analyze_image).and_raise(ContentModerationService::Error, 'boom')
+      allow(service).to receive(:analyze_image).and_raise(error, message)
       allow(ContentModerationService).to receive(:new).and_return(service)
+      service
+    end
 
-      expect { run }.not_to change(Report, :count)
-      expect(Sentry).to have_received(:capture_exception)
+    it 'retries a moderation outage instead of giving up on the photo' do
+      stub_failing_service(ContentModerationService::Error)
+      record
+      clear_enqueued_jobs
+
+      expect { described_class.perform_now('Post', record.id, 'photo') }
+        .to have_enqueued_job(described_class).with('Post', record.id, 'photo')
+      expect(Report.count).to eq(0)
+      expect(Sentry).not_to have_received(:capture_exception)
+    end
+
+    it 'retries a network failure reaching the moderation service' do
+      stub_failing_service(Net::ReadTimeout)
+      record
+      clear_enqueued_jobs
+
+      expect { described_class.perform_now('Post', record.id, 'photo') }
+        .to have_enqueued_job(described_class).with('Post', record.id, 'photo')
+    end
+
+    it 'swallows a moderation outage and reports it to Sentry once the retries are used up' do
+      service = stub_failing_service(ContentModerationService::Error)
+      record
+      clear_enqueued_jobs
+
+      expect do
+        perform_enqueued_jobs { described_class.perform_later('Post', record.id, 'photo') }
+      end.not_to change(Report, :count)
+
+      expect(service).to have_received(:analyze_image).exactly(described_class::ATTEMPTS).times
+      expect(Sentry).to have_received(:capture_exception).with(an_instance_of(ContentModerationService::Error)).once
+      expect(enqueued_jobs).to be_empty
+    end
+
+    it 'moderates the photo when a retry succeeds' do
+      create(:user, :admin)
+      service = instance_double(ContentModerationService)
+      attempts = 0
+      allow(service).to receive(:analyze_image) do
+        attempts += 1
+        raise ContentModerationService::Error, 'boom' if attempts == 1
+
+        unsafe
+      end
+      allow(ContentModerationService).to receive(:new).and_return(service)
+      record
+      clear_enqueued_jobs
+
+      perform_enqueued_jobs(only: described_class) { described_class.perform_later('Post', record.id, 'photo') }
+
+      expect(record.reload).to be_under_review
+      expect(Sentry).not_to have_received(:capture_exception)
     end
 
     it 'does nothing when the record was deleted' do
-      expect { described_class.new.perform('Post', -1, 'photo') }.not_to raise_error
+      expect { described_class.perform_now('Post', -1, 'photo') }.not_to raise_error
+      expect(enqueued_jobs).to be_empty
     end
   end
 end

@@ -2,15 +2,20 @@
 
 #
 # TripSummaryKickoffJob -> AddUserToTrip -> SendTripSummary
+#
+# Not idempotent: a second run enqueues a second AddUserToTrip (push + email)
+# per invitee, so it is never retried automatically.
+class TripSummaryKickoffJob < ApplicationJob
+  queue_as :default
 
-class TripSummaryKickoffJob
-  include SuckerPunch::Job
+  # The trip was deleted before the invites went out.
+  discard_on ActiveRecord::RecordNotFound
 
   def perform(trip_id)
     trip = Trip.find(trip_id)
 
     trip.trip_emails.each do |trip_email|
-      AddUserToTrip.perform_async({ user_email: trip_email.email })
+      AddUserToTrip.perform_later({ user_email: trip_email.email })
     end
   end
 end

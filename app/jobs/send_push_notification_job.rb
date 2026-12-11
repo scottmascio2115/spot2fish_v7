@@ -5,8 +5,12 @@
 # don't survive well inside web dynos. Tokens APNs reports as dead
 # (BadDeviceToken/Unregistered) are pruned so we stop pushing to them.
 # No-op unless APNs credentials are configured (see docs/ios_app.md).
-class SendPushNotificationJob
-  include SuckerPunch::Job
+#
+# Not idempotent (a second run is a second notification on the phone), so it is
+# never retried: every error is reported to Sentry and swallowed, exactly as
+# before, which also means it never lands in the failed-jobs table.
+class SendPushNotificationJob < ApplicationJob
+  queue_as :default
 
   PRUNE_REASONS = %w[BadDeviceToken Unregistered].freeze
 

@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-class AddUserToTrip
-  include SuckerPunch::Job
+# Not idempotent: every run sends a push and the trip summary email, so it is
+# never retried automatically. A failure is kept as a failed execution.
+class AddUserToTrip < ApplicationJob
+  queue_as :default
 
   def perform(params)
     email = params[:user_email]

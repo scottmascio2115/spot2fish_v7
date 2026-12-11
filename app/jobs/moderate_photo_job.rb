@@ -13,9 +13,34 @@
 #     default silhouette.
 #
 # Fails open: if moderation isn't configured or Azure errors, the upload is left
-# untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md).
-class ModeratePhotoJob
-  include SuckerPunch::Job
+# untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md). An Azure
+# error or network failure is retried a few times first, so a brief outage no
+# longer means the photo is never screened; only once the attempts are used up
+# is the error reported to Sentry and the upload left as it is.
+#
+# Safe to run twice: the auto-filed Report is find-or-create on a unique (user,
+# reportable) key, the author is only notified when that report is new, and a
+# purged avatar is no longer attached on the next run. (Every retried error is
+# raised by the Azure call, before any of that has happened.)
+class ModeratePhotoJob < ApplicationJob
+  queue_as :default
+  self.recover_after_process_death = true
+
+  # ContentModerationService::Error covers non-2xx and malformed responses; the
+  # rest are the network failures HTTParty lets through (timeouts, DNS, resets).
+  TRANSIENT_ERRORS = [
+    ContentModerationService::Error, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
+  ].freeze
+  ATTEMPTS = 5
+
+  # Waits roughly 3s, 18s, 83s, then 4 minutes between the five attempts.
+  retry_on(*TRANSIENT_ERRORS, wait: :polynomially_longer, attempts: ATTEMPTS) do |_job, error|
+    # Fail open: never block an upload on a moderation outage.
+    Sentry.capture_exception(error)
+  end
+
+  # The record (or its photo) was removed before moderation ran — nothing to do.
+  discard_on ActiveRecord::RecordNotFound, ActiveStorage::FileNotFoundError
 
   def perform(record_type, record_id, attachment_name)
     return unless ContentModerationService.enabled?
@@ -26,12 +51,6 @@ class ModeratePhotoJob
 
     result = ContentModerationService.new.analyze_image(attachment.download)
     handle_unsafe(record, attachment_name, result) unless result.safe?
-  rescue ActiveRecord::RecordNotFound
-    # The record (or its photo) was removed before moderation ran — nothing to do.
-    nil
-  rescue ContentModerationService::Error => e
-    # Fail open: never block an upload on a moderation outage.
-    Sentry.capture_exception(e)
   end
 
   private
@@ -47,7 +66,7 @@ class ModeratePhotoJob
       )
       # Only Users (avatars) have an address to notify; other non-reportable
       # attachments are purged silently.
-      AvatarModerationNotificationJob.perform_async(record.id) if record.is_a?(User)
+      AvatarModerationNotificationJob.perform_later(record.id) if record.is_a?(User)
     end
   end
 
@@ -72,7 +91,7 @@ class ModeratePhotoJob
     author = record.content_author
     return if author.nil? || author == reporter
 
-    ReportNotificationJob.perform_async(record.class.name, record.id)
+    ReportNotificationJob.perform_later(record.class.name, record.id)
   end
 
   # The system user that owns auto-filed reports (Report#user_id is NOT NULL).

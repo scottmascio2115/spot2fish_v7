@@ -49,6 +49,6 @@ class Comment < ApplicationRecord
     return if Rails.env.test?
     return unless author.email_enrolled?
 
-    CommentNotificationJob.perform_async(id)
+    CommentNotificationJob.perform_later(id)
   end
 end

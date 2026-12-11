@@ -23,6 +23,6 @@ class Trip < ApplicationRecord
   private
 
   def trip_summary_kickoff_worker
-    TripSummaryKickoffJob.perform_async(id) unless Rails.env.test?
+    TripSummaryKickoffJob.perform_later(id) unless Rails.env.test?
   end
 end

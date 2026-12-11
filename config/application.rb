@@ -21,6 +21,12 @@ module Spot2fishClone
     # canonical site, which is what those links have always pointed at.
     config.x.mailer_site_url = "https://#{ENV.fetch('APP_HOST', 'www.spot2fish.com')}"
 
+    # Solid Queue (production Active Job backend): on SIGTERM give in-flight jobs
+    # 20s to finish before they are handed back to the queue. Heroku sends
+    # SIGKILL 30s after SIGTERM, and the default 5s would interrupt (and so
+    # re-run) a job that is mid-way through an SMTP conversation.
+    config.solid_queue.shutdown_timeout = 20.seconds
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files

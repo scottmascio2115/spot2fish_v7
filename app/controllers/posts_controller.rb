@@ -12,7 +12,7 @@ class PostsController < ApplicationController
   def create
     @post = current_user.posts.build(post_params)
     if @post.save
-      UnfurlLinkJob.perform_async(@post.id) if @post.link_provider == 'web'
+      UnfurlLinkJob.perform_later(@post.id) if @post.link_provider == 'web'
       respond_with_shared_post
     else
       respond_with_invalid_post

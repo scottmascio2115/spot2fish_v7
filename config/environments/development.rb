@@ -60,6 +60,14 @@ Rails.application.configure do
   # Highlight code that enqueued background job in logs.
   config.active_job.verbose_enqueue_logs = true
 
+  # Jobs run in-process (:async) by default so `bin/dev` needs no worker. Set
+  # SOLID_QUEUE_IN_DEV=1 to exercise the production backend instead, then run
+  # `bin/jobs` (or start Puma with SOLID_QUEUE_IN_PUMA=1) to work the queue.
+  if ENV['SOLID_QUEUE_IN_DEV']
+    config.active_job.queue_adapter = :solid_queue
+    config.solid_queue.logger = ActiveSupport::Logger.new($stdout)
+  end
+
   # Raises error for missing translations.
   # config.i18n.raise_on_missing_translations = true
 

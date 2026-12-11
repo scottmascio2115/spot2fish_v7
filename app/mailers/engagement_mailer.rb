@@ -2,7 +2,7 @@
 
 # Timely transactional nudges that pull a member back into the app when something
 # social happens to them. Fired from model callbacks (see Follow#notify_first_follower
-# and Comment#notify_post_author) via SuckerPunch jobs.
+# and Comment#notify_post_author) via background jobs.
 class EngagementMailer < ApplicationMailer
   def first_follower(follow_id)
     @follow    = Follow.find(follow_id)

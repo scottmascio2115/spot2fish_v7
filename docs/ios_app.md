@@ -46,7 +46,7 @@ app — `BridgeComponent.shouldLoad` checks the UA for
 ## Push notifications
 
 `PushNotifier.notify(user, title:, body:, url:)` → `SendPushNotificationJob`
-(sucker_punch + apnotic). Fires on: comment on your post, new follower, like
+(Active Job + apnotic). Fires on: comment on your post, new follower, like
 on your content, trip invite. `url` is app-relative; the shell routes it on
 notification tap. Dead tokens (BadDeviceToken/Unregistered) are pruned.
 
