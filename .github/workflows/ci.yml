@@ -184,6 +184,11 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run Playwright suite
         run: yarn test:e2e
+      - name: Confirm the login used the smoke-token path
+        # Turnstile is off in the test environment, so a broken token/header
+        # wiring would not fail the login on its own. The controller logs when
+        # the scoped bypass matched; require that line so the wiring is proven.
+        run: grep -q '\[smoke\] Turnstile bypass used for smoke@example.test' log/test.log
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
