@@ -16,7 +16,7 @@ concurrency:
 jobs:
   lint:
     name: RuboCop
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has no prebuilt Ruby 3.3.2
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
 
   security:
     name: Brakeman + bundle-audit
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has no prebuilt Ruby 3.3.2
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -44,13 +44,13 @@ jobs:
 
   js:
     name: Vitest
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has no prebuilt Ruby 3.3.2
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: yarn
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -59,7 +59,7 @@ jobs:
 
   test:
     name: RSpec
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has no prebuilt Ruby 3.3.2
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
     timeout-minutes: 20
     services:
       postgres:
@@ -84,7 +84,7 @@ jobs:
           bundler-cache: true
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: yarn
       - name: Install JS dependencies
         run: yarn install --frozen-lockfile

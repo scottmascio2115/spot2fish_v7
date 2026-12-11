@@ -4,7 +4,7 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ## Stack
 
-- Ruby 3.3.2, Rails (edge), PostgreSQL
+- Ruby 3.3.14, Rails (edge), PostgreSQL
 - Auth: Devise (`User#admin` gates admin features)
 - Frontend: ERB + Material Design 3 SCSS, esbuild + Sass (no Node framework)
 - Background: ActiveJob + Redis · AI: `AzureService` (`app/controllers/ai_controller.rb`)
