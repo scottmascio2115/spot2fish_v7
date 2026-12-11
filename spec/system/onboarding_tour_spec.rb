@@ -106,6 +106,33 @@ RSpec.describe 'Onboarding tour', :onboarding, type: :system, js: true do
       expect(completed_intro?).to be(false)
     end
 
+    # Turbo snapshots the page as the angler leaves it. The runtime tears the
+    # open tour down on turbo:before-cache, so the snapshot that Back restores
+    # carries no dead step and no overlay swallowing clicks; the tour, never
+    # dismissed, starts over once and still works.
+    it 'comes back as one working tour, not a click-blocking overlay, after navigating away and back' do
+      visit feed_path
+      expect(page).to have_css('.shepherd-element', text: 'Welcome aboard!')
+
+      page.execute_script("Turbo.visit('/spots')")
+      expect(page).to have_current_path(spots_path)
+      expect(page).to have_no_css('.shepherd-element')
+      expect(page).to have_no_css('.shepherd-modal-overlay-container', visible: :all)
+      click_link 'New Spot'
+      expect(page).to have_css('#spot_name', visible: :all)
+
+      page.go_back
+      expect(page).to have_current_path(feed_path)
+      expect(page).to have_css('.shepherd-element', text: 'Welcome aboard!', count: 1)
+      expect(page).to have_css('.shepherd-modal-overlay-container', count: 1, visible: :all)
+
+      click_button 'Later'
+      expect(page).to have_no_css('.shepherd-element')
+      find('.m3-composer__trigger').click
+      expect(page).to have_css('#post_body', visible: :all)
+      expect(completed_intro?).to be(false)
+    end
+
     it 'never shows the tour to an angler who has already completed it' do
       AbrahamHistory.create!(creator_id: me.id, controller_name: 'feed',
                              action_name: 'index', tour_name: 'skipper_intro')
