@@ -19,6 +19,8 @@ From the repo root, start Claude Code (`claude`, or a cloud session on this repo
 /feature-loop idea "Tide and solunar times on each spot"   # kick off with YOUR idea
 /feature-loop brainstorm                      # let the agents invent ideas
 /feature-loop brainstorm trip planning        # ...focused on an area
+/feature-loop health                          # audit security, upgrades, tech debt, CI
+/feature-loop health security                 # ...focused on one of those
 /feature-loop refine I-004                    # skip brainstorming, card up an idea
 /feature-loop card work/cards/S2F-007-x.md    # build a card you wrote yourself
 /feature-loop                                 # resume wherever the board stands
@@ -90,6 +92,16 @@ Prompt: "Add 5 ideas to `work/ideas.md`" plus any focus Scott gave. Then show
 Scott the new ideas (title, pitch, why anglers would use it, value/effort).
 If gate 0 is on, wait for Scott to pick one (he may also edit it or merge two).
 
+**c. Health and maintenance** (agent: `maintainer`, `/feature-loop health [focus]`):
+the maintainer audits security advisories, outdated dependencies, Ruby/Rails/
+Node/iOS versions against EOL dates, CI, flaky tests and code health, then adds
+up to 5 `Kind: health` ideas, most urgent first. Show them to Scott like
+brainstormed ideas (gate 0). Health cards follow the same loop with two extra
+rules: a major upgrade (Ruby, Rails, a major gem) is always its own card and
+ships alone at gate 2, and its acceptance criteria include "`bin/verify` green
+with no new deprecation warnings" plus the specific audit command coming back
+clean.
+
 ### 2. Refine (agent: `refiner`)
 Prompt: "Refine idea `<I-id>` from `work/ideas.md` into cards." It writes
 `work/cards/S2F-<nnn>-<slug>.md` files with `status: proposed`.
@@ -149,6 +161,7 @@ Go back to step 1. Tell Scott the loop is starting again and wait for gate 0.
 
 | Role | subagent_type | Worktree | Gets in the prompt |
 | --- | --- | --- | --- |
+| Maintainer | `maintainer` | no | "Audit and add up to 5 health ideas" + optional focus |
 | Brainstormer | `brainstormer` | no | "Add 5 ideas" + optional focus |
 | Refiner | `refiner` | no | idea id |
 | Developer | `developer` | yes | card path, branch |

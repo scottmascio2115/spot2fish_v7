@@ -5,7 +5,8 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `dropped`.
 
 <!--
 ## I-001: Title
-- Source: scott | brainstormer
+- Kind: feature | health
+- Source: scott | brainstormer | maintainer
 - Status: new
 - Problem: who has it and what they experience
 - Why anglers would use it: the moment on the water or at home where this helps

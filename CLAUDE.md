@@ -32,7 +32,7 @@ rake default_avatars:fetch      # regen preset avatars in app/assets/images/avat
 
 Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails), `ios` (Hotwire Native shell, bridge components, `bin/ios-test`), `feed` (composition + seed/anchor determinism), `spot-privacy` (coordinate-fuzzing invariants), `starter-feed` (seeded content workflow), `admin` (admin surfaces + AdminMetrics/Chartkick) — prefer them over ad-hoc workflows.
 
-Agent feature workflow: `/feature-loop` runs the multi-agent loop (brainstorm → cards → develop → review → QA → release). Playbook `docs/agent_workflow.md`, subagents in `.claude/agents/`, cards in `work/cards/` (template `_template.md`), ideas in `work/ideas.md`.
+Agent feature workflow: `/feature-loop` runs the multi-agent loop (brainstorm or health audit → cards → develop → review → QA → release). Playbook `docs/agent_workflow.md`, subagents in `.claude/agents/`, cards in `work/cards/` (template `_template.md`), ideas in `work/ideas.md`.
 
 ## Layout
 
