@@ -129,8 +129,6 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
     end
 
     it 'has already stored the image by the time moderation is enqueued' do
-      pending('PhotoModeratable enqueues ModeratePhotoJob from an after_commit that runs before ' \
-              "ActiveStorage's upload callback, so the job can start before the file exists")
       stored_at_enqueue = nil
       allow(ModeratePhotoJob).to receive(:perform_async) do
         stored_at_enqueue = user.avatar.blob.service.exist?(user.avatar.blob.key)
