@@ -67,6 +67,13 @@ end
 
 blob.purge
 photo.purge
+# Purging a photo hands its variants to ActiveStorage::PurgeJob. In production
+# that job is stored in Solid Queue and run by the supervisor inside Puma
+# (proven by the queue-in-puma workflow); no Puma runs here, so execute what
+# was enqueued, exactly as a worker would.
+if ActiveJob::Base.queue_adapter_name == 'solid_queue'
+  SolidQueue::Job.where(finished_at: nil).order(:id).each { |job| ActiveJob::Base.execute(job.arguments) }
+end
 check('purge deletes the originals and the variant from the container') do
   [blob.key, photo.key, variant_key].none? { |key| service.exist?(key) }
 end
