@@ -63,9 +63,9 @@ class MarketingController < BasePublicController
   ].freeze
 
   def fishing_spot_finder
-    cache_public 1.hour
     @faqs = FAQS
     @top_states = Spot.publicly_listed.where.not(state: [nil, '']).distinct.pluck(:state).sort
+    cache_listing(@top_states, @faqs)
   end
 
   def faq
