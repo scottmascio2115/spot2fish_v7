@@ -489,7 +489,7 @@ DEPENDENCIES
   apnotic
   azure-storage-blob (~> 2.0)
   bootsnap
-  brakeman
+  brakeman (~> 7.0.0)
   bundle-audit
   capybara
   chartkick
