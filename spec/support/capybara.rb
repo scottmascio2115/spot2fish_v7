@@ -2,6 +2,7 @@
 
 require 'capybara/rspec'
 require 'selenium-webdriver'
+require 'capybara/selenium/driver'
 
 # Headless Chrome for `js: true` system specs. Relies on Selenium Manager
 # (bundled with selenium-webdriver 4.11+) to resolve the chromedriver binary,
@@ -18,6 +19,23 @@ Capybara.register_driver :selenium_chrome_headless do |app|
 end
 
 Capybara.javascript_driver = :selenium_chrome_headless
+
+# Chrome 158+ rejects the wildcard origin that Capybara 3.40 (latest) passes to
+# `Storage.clearDataForOrigin` when it resets the session between examples
+# ("invalid argument: * is not a valid URL"), which errors every JS system spec.
+# Clear cookies browser-wide and storage for the app server's origin instead.
+# Remove once Capybara ships a fix.
+module ChromeWildcardStorageClearFix
+  def execute_cdp(cmd, params = {})
+    return super unless cmd == 'Storage.clearDataForOrigin' && params[:origin] == '*'
+
+    super('Network.clearBrowserCookies')
+    origin = Capybara.current_session.server&.base_url
+    super(cmd, params.merge(origin: origin)) if origin
+  end
+end
+Capybara::Selenium::ChromeDriver.prepend(ChromeWildcardStorageClearFix)
+
 # CI runners are slower and headless Chrome cold-starts add latency, so JS specs
 # (form submit -> Devise redirect -> feed render) can exceed the local 5s budget.
 # Give CI more headroom to avoid flaky timeouts without slowing local runs.
