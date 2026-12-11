@@ -717,6 +717,7 @@ features:
       - spec/requests/azure_storage_flow_spec.rb
       - spec/requests/smoke_login_bypass_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
+      - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
       - spec/tasks/smoke_test_spec.rb
       - spec/factories_spec.rb
