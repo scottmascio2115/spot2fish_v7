@@ -64,7 +64,7 @@ class ProfileTimeline
   end
 
   def trophies
-    Trophy.not_under_review.joins(:catch).where(catches: { user_id: @user.id })
+    Trophy.visible.joins(:catch).where(catches: { user_id: @user.id })
           .includes(:fish, :likes, catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }]).to_a
   end
 end
