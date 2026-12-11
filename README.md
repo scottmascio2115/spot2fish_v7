@@ -1,4 +1,4 @@
-[![Ruby on Rails CI](https://github.com/scottmascio2115/spot2fish_v7/actions/workflows/ci.yml/badge.svg)](https://github.com/scottmascio2115/spot2fish_v7/actions/workflows/ci.yml)
+[![CI](https://github.com/scottmascio2115/spot2fish_v7/actions/workflows/ci.yml/badge.svg)](https://github.com/scottmascio2115/spot2fish_v7/actions/workflows/ci.yml)
 
 ## How to run specs
 
