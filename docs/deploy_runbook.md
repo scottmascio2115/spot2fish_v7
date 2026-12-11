@@ -22,7 +22,8 @@ release must keep working on the new schema, and that is tested, not assumed:
 | --- | --- | --- |
 | Rollback safety | `.github/workflows/rollback-safety.yml`, `script/rollback_safety.rb` | The release named in `db/rollback_safety.yml` (what production runs) is booted in production mode on a database migrated to the branch's schema and used over HTTP: sign in, feed, create and edit spots, create trips with spots, post, comment, like, follow, log a catch, admin pages, unsubscribe, account deletion. Then old and new run side by side: sessions, remember-me cookies, CSRF tokens, flash messages and cache entries written by one work in the other, and each reads what the other wrote. Any 5xx or schema-shaped exception fails it. |
 | Round trip | same workflow, last step; `spec/migrations/rollback_roundtrip_spec.rb` | Every migration newer than the deployed release rolls back (to exactly the old `db/schema.rb`) and forward again on a seeded database, or is listed as irreversible with a reason in `db/rollback_safety.yml`. |
-| Unattended migrations | `spec/migrations/join_table_constraints_spec.rb` | The constraint migrations clean up the rows they forbid and can be re-run after a failure part-way. |
+| Unattended migrations | `spec/migrations/join_table_constraints_spec.rb`; `.github/workflows/upgrade-path.yml` | The constraint migrations clean up the rows they forbid and can be re-run after a failure part-way; the deployed schema with data migrates to the branch with the release command. |
+| The platform build | `.github/workflows/heroku-build.yml` | The app builds with the platform's buildpacks and the result boots. |
 
 If `Rollback safety` is red on `main`, **do not deploy**: the deploy could not
 be undone by a rollback. Fix the migration so the old code tolerates it (a
@@ -216,7 +217,9 @@ checks, one var at a time, so a problem has one cause.
 
 Once the release has run clean for a day, make it the rollback baseline: in a
 PR, set `deployed_release` (full sha) and `deployed_schema_version` (the
-`version:` in that commit's `db/schema.rb`) in `db/rollback_safety.yml`. From
+`version:` in that commit's `db/schema.rb`) in `db/rollback_safety.yml`. In the
+same PR move `DEPLOYED_SHA` in `bin/ci-upgrade-path` (the `Upgrade path` check, which proves the deployed
+schema and data migrate forward) to the same commit. From
 then on `Rollback safety` tests every new migration against this release. The
 `SOLID_QUEUE_IN_PUMA` rule in pre-flight step 3 then no longer applies (the
 check prints `skip` for it): delete that step in the same PR.
