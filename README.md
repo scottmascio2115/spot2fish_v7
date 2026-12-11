@@ -3,9 +3,6 @@
 ## How to run specs
 
 bundle exec rspec spec
-bundle exec rails test:system
-bundle exec rails test
-bundle exec rails test test/system/spots_test.rb:14
 
 ## Starter-feed YouTube fetcher
 
