@@ -55,7 +55,15 @@ module RouteAccess
     'devise/passwords#update' => 'reset submit: the emailed token is the credential',
     'devise/confirmations#new' => 'resend-confirmation form',
     'devise/confirmations#create' => 'resends the confirmation email (throttled)',
-    'devise/confirmations#show' => 'confirms an account: the emailed token is the credential'
+    'devise/confirmations#show' => 'confirms an account: the emailed token is the credential',
+
+    # Operations. Neither carries user data.
+    'revisions#show' => 'which commit is answering: read by the post-deploy gate, no user data',
+    # Not open in practice: both answer a bare 404 without the smoke token and
+    # can only touch reserved `.invalid` smoke sign-up accounts
+    # (spec/requests/smoke_signup_spec.rb). Listed because they have no session.
+    'smoke_signups#confirm' => 'production smoke suite: the smoke token is the credential',
+    'smoke_signups#destroy' => 'production smoke suite: the smoke token is the credential'
   }.freeze
 
   # Routes mounted by Rails and gems (see RouteCoverage::FRAMEWORK_CONTROLLER_PREFIXES).
