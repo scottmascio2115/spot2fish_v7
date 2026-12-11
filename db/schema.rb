@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -98,6 +98,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.boolean "public", default: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "trophy_revoked_at"
     t.index ["caught_at"], name: "index_catches_on_caught_at"
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"
@@ -141,6 +142,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.datetime "updated_at", null: false
     t.boolean "email_enrolled", default: true, null: false
     t.datetime "ios_announcement_sent_at"
+    t.index ["email"], name: "index_email_prospects_on_email"
   end
 
   create_table "fishes", force: :cascade do |t|
@@ -281,10 +283,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.string "seed_key"
     t.string "slug"
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
+    t.index ["created_at"], name: "index_spots_on_created_at"
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["long"], name: "index_spots_on_long"
     t.index ["seed_key"], name: "index_spots_on_seed_key", unique: true
     t.index ["slug"], name: "index_spots_on_slug", unique: true
+    t.index ["state", "city"], name: "index_spots_on_state_and_city"
     t.index ["visibility"], name: "index_spots_on_visibility"
   end
 
@@ -306,6 +310,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "trip_id"
+    t.index ["email"], name: "index_trip_emails_on_email"
     t.index ["trip_id"], name: "index_trip_emails_on_trip_id"
   end
 
@@ -322,6 +327,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.datetime "end_date", precision: nil, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "creator_id"
+    t.index ["creator_id"], name: "index_trips_on_creator_id"
   end
 
   create_table "trophies", force: :cascade do |t|
@@ -377,6 +384,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.datetime "feature_announcement_sent_at"
     t.datetime "ios_announcement_sent_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
+    t.index ["created_at"], name: "index_users_on_created_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["founder"], name: "index_users_on_founder"
     t.index ["official"], name: "index_users_on_official"
@@ -405,6 +413,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
   add_foreign_key "spot_shares", "spots"
   add_foreign_key "spot_shares", "users"
   add_foreign_key "trip_emails", "trips"
+  add_foreign_key "trips", "users", column: "creator_id", on_delete: :nullify
   add_foreign_key "trophies", "catches"
   add_foreign_key "trophies", "fishes"
   add_foreign_key "user_spots", "spots"

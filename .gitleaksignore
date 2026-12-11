@@ -1,0 +1,6 @@
+# Fingerprints of past findings that are known safe, so a full-history scan
+# (`bin/secret-scan --history`) comes back clean. Only add a finding here after
+# the secret is rotated or confirmed fake. Format: <commit>:<file>:<rule>:<line>.
+
+# Azure OpenAI key hardcoded in 2024. Rotated 2026-12-11; the old key is dead.
+6abf60c247ea64b08a8adcd74faf631eba81f6bb:lib/azure_service.rb:generic-api-key:17

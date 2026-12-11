@@ -37,7 +37,11 @@ class ApplicationController < ActionController::Base
     turbo_native_app? ? new_user_session_path : super
   end
 
+  # Deliberately raises so an admin can confirm errors reach Sentry. Admin-only:
+  # otherwise any signed-in angler could flood Sentry with errors on demand.
   def sentry_test
+    return head(:not_found) unless current_user&.admin?
+
     raise 'This is a test error for Sentry.'
   end
 
@@ -98,6 +102,16 @@ class ApplicationController < ActionController::Base
       end
       format.html { redirect_to spots_path, alert: 'Record not found' }
     end
+  end
+
+  # A block in either direction hides the pair's content from each other: a
+  # permalink to a post, catch or spot owned by an angler on the other side of
+  # a block answers exactly like a record that isn't there, so a block can't
+  # be told apart from a deleted item. Admins keep full access (moderation).
+  def hide_from_blocked!(owner_ids)
+    return if current_user.admin?
+
+    raise ActiveRecord::RecordNotFound if Array(owner_ids).intersect?(current_user.blocked_either_way_ids)
   end
 
   # Shared guard for create actions: anglers with too many reported items are

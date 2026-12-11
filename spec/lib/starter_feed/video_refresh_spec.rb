@@ -80,6 +80,32 @@ RSpec.describe StarterFeed::VideoRefresh do
     expect(Post.exists?(kept.id)).to be(true)
   end
 
+  context 'with the founder account (official, but a real person)' do
+    let!(:founder) { create(:user, :founder) }
+
+    it 'keeps the founder’s own posts and the comments on them' do
+      own_post = create(:post, user: founder, body: 'Tight lines from the dock', link_url: nil)
+      comment = create(:comment, commentable: own_post, user: real_user, body: 'Nice one!')
+
+      expect(run(videos: Array.new(6) { |i| video(i) })).to be(true)
+
+      expect(Post.exists?(own_post.id)).to be(true)
+      expect(Comment.exists?(comment.id)).to be(true)
+    end
+
+    it 'does not post videos or seed likes as the founder' do
+      expect(run(videos: Array.new(6) { |i| video(i) })).to be(true)
+
+      expect(founder.posts.reload).to be_empty
+      expect(Like.where(user: founder)).to be_empty
+    end
+
+    it 'does not count the founder toward the videos it needs' do
+      expect(run(videos: Array.new(4) { |i| video(i) })).to be(true)
+      expect(personas.sum { |persona| persona.posts.count }).to eq(4)
+    end
+  end
+
   it 'aborts without touching existing posts when the fetch comes back short' do
     existing = create(:post, user: personas.first, link_url: 'https://youtu.be/keepme')
 

@@ -100,4 +100,65 @@ RSpec.describe 'Reports', type: :request do
       expect(ReportNotificationJob).not_to have_received(:perform_async)
     end
   end
+
+  # Reporting auto-hides content and emails its author, so it must be limited
+  # to content the reporter can actually see.
+  describe 'content the reporter cannot see' do
+    it 'does not report a private spot' do
+      spot = create(:spot, users: [create(:user)], visibility: :private_spot)
+
+      expect do
+        post reports_path, params: { reportable_type: 'Spot', reportable_id: spot.id }
+      end.not_to change(Report, :count)
+      expect(spot.reload).not_to be_under_review
+      expect(ReportNotificationJob).not_to have_received(:perform_async)
+    end
+
+    it 'does not report a private catch' do
+      target = create(:catch)
+
+      expect do
+        post reports_path, params: { reportable_type: 'Catch', reportable_id: target.id }
+      end.not_to change(Report, :count)
+      expect(ReportNotificationJob).not_to have_received(:perform_async)
+    end
+
+    it 'does not report a comment on a private spot' do
+      spot = create(:spot, users: [create(:user)], visibility: :private_spot)
+      comment = create(:comment, commentable: spot, user: spot.users.first)
+
+      expect do
+        post reports_path, params: { reportable_type: 'Comment', reportable_id: comment.id }
+      end.not_to change(Report, :count)
+      expect(comment.reload).not_to be_under_review
+      expect(ReportNotificationJob).not_to have_received(:perform_async)
+    end
+
+    it 'still reports a comment on a spot shared with the reporter' do
+      spot = create(:spot, users: [create(:user)], visibility: :shared)
+      create(:spot_share, spot: spot, user: user)
+      comment = create(:comment, commentable: spot, user: spot.users.first)
+
+      expect do
+        post reports_path, params: { reportable_type: 'Comment', reportable_id: comment.id }
+      end.to change(Report, :count).by(1)
+    end
+
+    it 'still reports a public spot' do
+      spot = create(:spot, :public, users: [create(:user)])
+
+      expect do
+        post reports_path, params: { reportable_type: 'Spot', reportable_id: spot.id }
+      end.to change(Report, :count).by(1)
+    end
+
+    it 'still reports a spot shared with the reporter' do
+      spot = create(:spot, users: [create(:user)], visibility: :shared)
+      create(:spot_share, spot: spot, user: user)
+
+      expect do
+        post reports_path, params: { reportable_type: 'Spot', reportable_id: spot.id }
+      end.to change(Report, :count).by(1)
+    end
+  end
 end
