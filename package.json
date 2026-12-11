@@ -12,21 +12,26 @@
     "date-fns": "^3",
     "esbuild": "^0.25.0",
     "flatpickr": "^4.6.13",
+    "immutable": "^4.3.8",
     "js-cookie": "^3.0.7",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
+    "picomatch": "^2.3.2",
     "sass": "^1.62.0",
     "shepherd.js": "^6",
     "stimulus-rails-nested-form": "^4.1.0"
   },
   "resolutions": {
     "picomatch": "^2.3.2",
-    "immutable": "^4.3.8"
+    "immutable": "^4.3.8",
+    "ws": "^8.23.0",
+    "source-map-js": "^1.2.2",
+    "tinypool": "^2.1.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",
     "jsdom": "^24.0.0",
-    "vitest": "^1.6.0"
+    "vitest": "^3.2.6"
   },
   "scripts": {
     "build": "esbuild app/javascript/*.* --bundle --sourcemap --outdir=app/assets/builds --public-path=assets",
