@@ -13,9 +13,12 @@
   </div>
 
   <div class="chat-body m3-chat-window">
+    <%# One read of the conversation serves the list, the "has it started?" check
+        and the suggestions toggle below. %>
+    <% chat_messages = user_signed_in? ? @chat.messages.order(created_at: :asc).to_a : [] %>
     <%= turbo_frame_tag "chat_messages" do %>
-      <% if user_signed_in? && @chat.messages.count > 1 %>
-        <% @chat.messages.order(created_at: :asc).each do |m| %>
+      <% if chat_messages.size > 1 %>
+        <% chat_messages.each do |m| %>
           <%= render partial: 'message', locals: { message: m } %>
         <% end %>
       <% else %>
@@ -27,7 +30,7 @@
       <% end %>
     <% end %>
   </div>
-  <% show_suggestions = user_signed_in? ? @chat.messages.count <= 1 : @guest_prompts_left.positive? %>
+  <% show_suggestions = user_signed_in? ? chat_messages.size <= 1 : @guest_prompts_left.positive? %>
   <% if show_suggestions %>
     <%= render 'ai/suggestions' %>
   <% end %>

@@ -44,6 +44,40 @@ RSpec.describe TripSummaryMailer, type: :mailer do
       expect(mail.body.encoded).to match('View on Google Maps')
     end
 
+    # One email goes to every trip member (owners and non-owners alike), so
+    # the map link carries the rounded coordinates a non-owner sees on the web,
+    # never the spot's exact ones.
+    describe 'spot coordinates' do
+      let(:body) { mail.body.decoded }
+
+      it "links the approximate location, not a private spot's exact coordinates" do
+        expect(body).to include('https://www.google.com/maps?q=25.76,-80.19"')
+        expect(body).not_to include('25.7617')
+        expect(body).not_to include('80.1918')
+      end
+
+      it 'rounds for everyone even when a recipient owns the spot' do
+        spot.users << user
+
+        expect(body).to include('maps?q=25.76,-80.19"')
+        expect(body).not_to include('25.7617')
+        expect(body).not_to include('80.1918')
+      end
+
+      it 'rounds a public spot that is not a verified access point' do
+        spot.update!(visibility: :public_spot)
+
+        expect(body).to include('maps?q=25.76,-80.19"')
+        expect(body).not_to include('25.7617')
+      end
+
+      it 'keeps the exact pin of a verified public access point, as every other surface does' do
+        spot.update!(visibility: :public_spot, verified: true)
+
+        expect(body).to include('maps?q=25.7617,-80.1918"')
+      end
+    end
+
     it 'includes an unsubscribe link' do
       expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
     end

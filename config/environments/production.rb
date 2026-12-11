@@ -61,6 +61,13 @@ Rails.application.configure do
   # peer verification or the cache (and the Rack::Attack counters riding on it)
   # silently fail to connect.
   cache_options[:ssl_params] = { verify_mode: OpenSSL::SSL::VERIFY_NONE } if redis_url.start_with?('rediss://')
+  # The store swallows Redis errors and behaves like an empty cache, which also
+  # switches the Rack::Attack throttles off. Report that to Sentry (rate-limited)
+  # instead of only logging it. See lib/cache_error_reporter.rb. The constant is
+  # resolved when an error happens, long after boot.
+  cache_options[:error_handler] = lambda do |method:, returning:, exception:|
+    CacheErrorReporter.call(method: method, returning: returning, exception: exception)
+  end
   config.cache_store = :redis_cache_store, cache_options
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
