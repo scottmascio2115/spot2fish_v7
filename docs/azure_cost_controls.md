@@ -31,8 +31,8 @@ In **Azure Cost Management → Budgets → Add**:
 ## 3. Key hygiene & content filtering
 
 - **Rotate keys** periodically and on any suspected leak (two keys are provided
-  so you can rotate with zero downtime). Store them in Rails encrypted
-  credentials or env (`azure_api_key`, `azure_url`) — never commit them.
+  so you can rotate with zero downtime). Keep them in Rails encrypted
+  credentials or the environment, never in the repo.
 - Keep Azure's **content filtering** at default or stricter to block abusive
   prompt patterns.
 
@@ -54,9 +54,8 @@ avatar is purged back to the default silhouette.
 
 Setup:
 
-- Create a **Content Safety** resource in Azure and set `content_safety_url` and
-  `content_safety_api_key` (env or Rails credentials), mirroring `azure_url` /
-  `azure_api_key`. Never commit them.
+- It needs its own **Content Safety** resource in Azure, with its endpoint and
+  key kept in credentials or the environment like the OpenAI ones.
 - It **fails open**: with no keys configured (development, test, CI),
   `ContentModerationService.configured?` is false and moderation is skipped, so
   uploads aren't blocked. Enforcement only kicks in once the keys are set.
@@ -76,4 +75,10 @@ Setup:
 - `config/initializers/rack_attack.rb` — per-IP and global burst throttles.
   Note: `Rack::Attack` uses `Rails.cache`; for multi-process/host deployments
   point it at a shared store (e.g. Redis) so counters are global.
-- Schedule `ThrottleLog.prune!` (daily) so the throttle table stays small.
+  If Redis is unreachable the cache fails open, so these burst throttles stop
+  counting until it is back (`CacheErrorReporter` sends that to Sentry, at most
+  once a minute per process). The daily caps above are counted in Postgres
+  (`ThrottleLog`) and keep working.
+- `rake throttle_logs:prune` runs daily so the
+  throttle table stays bounded. It keeps `ThrottleLog::RETENTION` (31 days):
+  the caps only need 24h, but the admin AI-usage charts read 30 days.

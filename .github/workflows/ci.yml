@@ -2,20 +2,39 @@ name: CI
 
 # Pre-deploy gate: runs the same lint, security, and test checks we use locally
 # on every pull request and on pushes to main. A green run = safe to deploy.
-# (The separate smoke.yml runs Playwright against the *deployed* app on a schedule.)
+# The `e2e` job boots the app inside the runner and runs the Playwright suite
+# against it; the separate smoke.yml runs the same suite against the *deployed*
+# app on a schedule.
+#
+# To save Actions minutes: draft PRs don't run (CI starts when a PR is marked
+# ready for review), and changes that only touch docs, agent config or work
+# cards are skipped. Mixed changes still run everything.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
 
-# Cancel superseded runs on the same ref to save CI minutes.
+# Cancel superseded runs on the same pull request to save CI minutes. Pushes to
+# main are never cancelled (they queue), so every merge commit gets a completed run.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     name: RuboCop
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,6 +47,7 @@ jobs:
 
   security:
     name: Brakeman + bundle-audit
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,25 +62,98 @@ jobs:
       - name: Dependency vulnerability scan
         run: bin/bundle-audit check --update
 
+  boot:
+    name: Production boot
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # RSpec runs in the test environment, which differs from production (eager
+    # loading, the Azure storage service, the mini_magick variant processor,
+    # gem groups), so a boot failure there can pass every other job. This loads
+    # the whole app the way a deploy does. It needs no secrets and reaches
+    # nothing outside the runner: the database is the throwaway service above
+    # (eager loading the models queries it), and the Azure values are
+    # placeholders that are never used to connect.
+    #
+    # It also runs the asset build a deploy runs (`assets:precompile`: esbuild,
+    # Sass, then Sprockets digesting and compression), so a bundle that only
+    # breaks in production mode fails here instead of on the first deploy.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_boot_check
+      AZURE_STORAGE_ACCOUNT_NAME: placeholder
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Load schema
+        run: bin/rails db:create db:schema:load
+      - name: Boot in production mode
+        # Set here, not on the job, so setup-ruby still installs and caches the
+        # same full bundle as the other jobs.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails runner 'puts "Booted in production mode"'
+      - name: Precompile assets in production mode
+        # Same step-level BUNDLE_WITHOUT as the boot above, for the same reason.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails assets:precompile
+
   js:
     name: Vitest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: yarn
       - name: Install dependencies
         run: yarn install --frozen-lockfile
       - name: Run JS unit tests
         run: yarn test
 
+  # RSpec is split into two parallel legs (browser-driven system specs, and
+  # everything else), each on its own runner with its own Postgres service. The
+  # `rspec` job below aggregates them under the stable check name "RSpec".
   test:
-    name: RSpec
+    name: RSpec (${{ matrix.leg }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # Let both legs finish so one run reports every failure.
+      fail-fast: false
+      matrix:
+        include:
+          - leg: system
+            rspec_args: spec/system
+          - leg: non-system
+            rspec_args: --exclude-pattern "spec/system/**/*_spec.rb"
     services:
       postgres:
         image: postgres:16
@@ -84,25 +177,159 @@ jobs:
           bundler-cache: true
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: yarn
       - name: Install JS dependencies
         run: yarn install --frozen-lockfile
       - name: Build assets
         # System specs render real pages; the JS/CSS bundles are gitignored,
-        # so they must be built before RSpec runs.
+        # so they must be built before RSpec runs. The non-system leg needs
+        # them too: request specs render the layouts, and Sprockets raises on
+        # a stylesheet/javascript tag whose bundle is missing.
         run: |
           yarn build
           yarn build:css
       - name: Prepare test database
         run: bin/rails db:test:prepare
       - name: Run RSpec
-        run: bundle exec rspec
+        # --profile lists the 15 slowest examples and groups in every log.
+        run: bundle exec rspec ${{ matrix.rspec_args }} --profile 15
       - name: Upload failure screenshots
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: capybara-screenshots
-          path: tmp/screenshots/
+          name: capybara-screenshots-${{ matrix.leg }}
+          # Rails 8.0 writes failure screenshots to tmp/screenshots (no
+          # Capybara.save_path is set); Rails 8.1 moves the default to
+          # tmp/capybara, so that path is listed ahead of the upgrade.
+          path: |
+            tmp/screenshots/
+            tmp/capybara/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  rspec:
+    # Aggregate of the RSpec legs, so the check name "RSpec" stays stable.
+    # `!cancelled()` makes it run (and fail) when a leg failed, instead of
+    # being skipped; the rest is the same draft condition as every other job.
+    name: RSpec
+    needs: test
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every RSpec leg to have succeeded
+        env:
+          LEGS_RESULT: ${{ needs.test.result }}
+        run: |
+          echo "RSpec legs result: $LEGS_RESULT"
+          test "$LEGS_RESULT" = "success"
+
+  e2e:
+    name: Playwright e2e
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # Runs the app in the `test` environment on plain-http localhost: Turnstile is
+    # forced off there, mail uses the :test delivery method, and no Sentry/Azure/
+    # APNs credentials exist on the runner (no master key, no secrets). Needs NO
+    # repository secrets - the smoke credentials are generated per run below.
+    env:
+      CI: "true"
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_e2e
+      SMOKE_BASE_URL: http://127.0.0.1:3000
+      SMOKE_TEST_EMAIL: smoke@example.test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Build assets
+        run: |
+          yarn build
+          yarn build:css
+      - name: Generate throwaway smoke credentials
+        # Random per run, masked in logs, and only ever valid for the database
+        # and server that live and die with this job.
+        run: |
+          token="$(openssl rand -hex 32)"
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$token"
+          echo "::add-mask::$password"
+          echo "SMOKE_TEST_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "SMOKE_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Prepare database
+        run: bin/rails db:create db:schema:load
+      - name: Seed smoke account and e2e data
+        run: |
+          bin/rails smoke_test:setup
+          bin/rails runner e2e/ci_seed.rb
+      - name: Start Rails server
+        run: |
+          mkdir -p log tmp/pids
+          nohup bin/rails server -b 127.0.0.1 -p 3000 > log/e2e-server.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$SMOKE_BASE_URL/users/sign_in"; then
+              echo "Server is up."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server did not come up in time." >&2
+          cat log/e2e-server.log >&2
+          exit 1
+      - name: Resolve Playwright version
+        # The version yarn.lock resolved, as installed by the frozen install above.
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright OS dependencies
+        # The browser came from the cache; only its system packages are needed.
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Run Playwright suite
+        run: yarn test:e2e
+      - name: Confirm the login used the smoke-token path
+        # Turnstile is off in the test environment, so a broken token/header
+        # wiring would not fail the login on its own. The controller logs when
+        # the scoped bypass matched; require that line so the wiring is proven.
+        run: grep -q '\[smoke\] Turnstile bypass used for smoke@example.test' log/test.log
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+            log/e2e-server.log
+            log/test.log
           retention-days: 7
           if-no-files-found: ignore

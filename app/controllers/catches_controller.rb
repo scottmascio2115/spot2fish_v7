@@ -11,7 +11,7 @@ class CatchesController < ApplicationController
 
   def index
     @catches = current_user.catches
-                           .includes(:fish, :spot, :likes)
+                           .includes(:fish, :spot, :likes).with_attached_photo
                            .ordered
                            .page(params[:page]).per(20)
   end
@@ -29,7 +29,7 @@ class CatchesController < ApplicationController
       flag_first_create(:catch) if current_user.catches.count == 1
       refresh_or_respond_with_success catches_path, 'Catch was successfully logged.'
     else
-      render :new, status: :unprocessable_entity
+      render :new, status: :unprocessable_content
     end
   end
 
@@ -39,7 +39,7 @@ class CatchesController < ApplicationController
     if @catch.update(catch_params)
       refresh_or_respond_with_success catches_path, 'Catch was successfully updated.'
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   end
 
@@ -56,13 +56,19 @@ class CatchesController < ApplicationController
   end
 
   # Viewing: the owner, or anyone if the catch is public. A reported catch is
-  # hidden from everyone but its owner and admins until reviewed.
+  # hidden from everyone but its owner and admins until reviewed. A public
+  # catch answers like a missing record to either side of a block with its
+  # angler.
   def set_viewable_catch
     @catch = Catch.find(params[:id])
     return redirect_to catches_path, alert: 'That catch is private.' unless @catch.viewable_by?(current_user)
-    return if !@catch.under_review? || @catch.user_id == current_user.id || current_user.admin?
 
-    redirect_to catches_path, alert: 'That catch is under review.'
+    hide_from_blocked!(@catch.user_id)
+    redirect_to catches_path, alert: 'That catch is under review.' if hidden_for_review?(@catch)
+  end
+
+  def hidden_for_review?(catch_record)
+    catch_record.under_review? && catch_record.user_id != current_user.id && !current_user.admin?
   end
 
   def load_form_collections

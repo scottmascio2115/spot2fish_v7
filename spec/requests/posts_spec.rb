@@ -41,7 +41,7 @@ RSpec.describe 'Posts', type: :request do
       it 're-renders the composer inline (422) with the error when a turbo submit is empty' do
         post posts_path, params: { post: { body: '' } },
                          headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
         expect(response.media_type).to eq('text/vnd.turbo-stream.html')
         expect(response.body).to include('post_composer')
         expect(response.body).to include('Post must have text, a photo, or a link')

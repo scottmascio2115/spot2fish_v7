@@ -32,7 +32,7 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
       flag_first_create(:spot) if current_user.spots.count == 1
       refresh_or_respond_with_success spots_path, 'Spot was successfully created.'
     else
-      render :new, status: :unprocessable_entity
+      render :new, status: :unprocessable_content
     end
   end
 
@@ -62,7 +62,7 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
       sync_catches(@spot)
       refresh_or_respond_with_success spots_path, 'Spot was successfully updated.'
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   end
 
@@ -91,13 +91,19 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
 
   # Viewing: anyone the spot is visible to (owner, shared-with, or public).
   # A reported spot is hidden from everyone but its owner and admins until
-  # an admin reviews it, so direct links can't reach it either.
+  # an admin reviews it, so direct links can't reach it either. A spot the
+  # viewer could otherwise see answers like a missing record when there is a
+  # block, either way, with one of its owners (a co-owner keeps their own spot).
   def set_viewable_spot
     @spot = Spot.find(params[:id])
     return redirect_to spots_path, alert: 'That spot is private.' unless @spot.viewable_by?(current_user)
-    return if !@spot.under_review? || @spot.owned_by?(current_user) || current_user.admin?
 
-    redirect_to spots_path, alert: 'That spot is under review.'
+    hide_from_blocked!(@spot.user_ids) unless @spot.owned_by?(current_user)
+    redirect_to spots_path, alert: 'That spot is under review.' if hidden_for_review?(@spot)
+  end
+
+  def hidden_for_review?(spot)
+    spot.under_review? && !spot.owned_by?(current_user) && !current_user.admin?
   end
 
   def spot_params

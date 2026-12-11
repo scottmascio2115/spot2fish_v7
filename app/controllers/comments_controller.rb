@@ -6,6 +6,7 @@
 class CommentsController < ApplicationController
   PER_PAGE = 2
 
+  before_action :block_suspended_poster, only: %i[create]
   before_action :set_commentable, only: %i[index create]
 
   def index
@@ -49,7 +50,7 @@ class CommentsController < ApplicationController
 
   def respond_with_invalid_comment
     respond_to do |format|
-      format.turbo_stream { render :create, status: :unprocessable_entity }
+      format.turbo_stream { render :create, status: :unprocessable_content }
       format.html { redirect_to @commentable, alert: @comment.errors.full_messages.to_sentence }
     end
   end
@@ -83,16 +84,38 @@ class CommentsController < ApplicationController
   end
 
   def set_commentable
-    @commentable =
-      if params[:post_id]
-        Post.find(params[:post_id])
-      elsif params[:spot_id]
-        Spot.find(params[:spot_id])
-      elsif params[:trophy_id]
-        Trophy.find(params[:trophy_id])
-      else
-        raise ActiveRecord::RecordNotFound
-      end
+    @commentable = find_commentable
+    raise ActiveRecord::RecordNotFound unless viewable_commentable?
+    raise ActiveRecord::RecordNotFound if hidden_for_review?
+  end
+
+  # Reported content is hidden from everyone but its author and admins until
+  # it has been reviewed (see the show actions of posts, spots and catches);
+  # its comment thread follows the same rule, for reading and for posting.
+  def hidden_for_review?
+    return false unless @commentable.under_review?
+
+    !(current_user.admin? || commentable_owners.include?(current_user))
+  end
+
+  def find_commentable
+    if params[:post_id]
+      Post.find(params[:post_id])
+    elsif params[:spot_id]
+      Spot.find(params[:spot_id])
+    elsif params[:trophy_id]
+      Trophy.find(params[:trophy_id])
+    else
+      raise ActiveRecord::RecordNotFound
+    end
+  end
+
+  # A private or shared spot's comment thread is only for the people who can
+  # see the spot. Without this, any signed-in angler could read or post on it
+  # by guessing the spot id. (Posts have no per-viewer privacy; a trophy
+  # follows its winning catch.)
+  def viewable_commentable?
+    !@commentable.respond_to?(:viewable_by?) || @commentable.viewable_by?(current_user)
   end
 
   def comment_params

@@ -4,10 +4,10 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ## Stack
 
-- Ruby 3.3.14, Rails (edge), PostgreSQL
+- Ruby 3.3.14, Rails 8.0.x, PostgreSQL
 - Auth: Devise (`User#admin` gates admin features)
 - Frontend: ERB + Material Design 3 SCSS, esbuild + Sass (no Node framework)
-- Background: ActiveJob + Redis · AI: `AzureService` (`app/controllers/ai_controller.rb`)
+- Background: SuckerPunch jobs (in-process, no queue adapter); Redis for cache + Action Cable · AI: `AzureService` (`app/controllers/ai_controller.rb`)
 - Errors: Sentry · Tests: RSpec + FactoryBot · Throttling: rack-attack
 
 ## Commands
@@ -18,13 +18,15 @@ bin/verify         # full gate: rspec + rubocop + brakeman + vitest — green ==
 bin/rspec          # Ruby tests
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
 bin/rubocop        # lint
+bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
+bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
 bin/rails db:seed  # seed dev data (users below, all password "password")
 yarn build         # bundle JS; yarn build:css for SCSS
 
 rake starter_feed:backfill      # (re)seed personas, posts & public spots — idempotent
 rake starter_feed:fetch_videos  # refresh YouTube video cache (needs YOUTUBE_API_KEY)
-rake starter_feed:refresh_video_posts  # nightly prod (Heroku Scheduler): 20 fresh video posts per persona (needs YOUTUBE_API_KEY)
+rake starter_feed:refresh_video_posts  # nightly prod job: 20 fresh video posts per persona (needs YOUTUBE_API_KEY)
 rake starter_feed:fetch_avatars # regen committed persona avatar PNGs (DiceBear; FORCE=1 to overwrite)
 rake default_avatars:fetch      # regen preset avatars in app/assets/images/avatars (FORCE=1 to overwrite)
 # Editing/refreshing starter-feed content: docs/starter_feed.md
@@ -38,7 +40,7 @@ Standalone agents (`.claude/agents/`, each behind a slash command; all draft or 
 
 ## Layout
 
-- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `Block` (severs follows, hides content, bars interaction — App Store UGC requirement), `SpotShare`; joins (`user_spot`, `spot_trip`, `label_spot`, `trip_user`).
+- `app/models/` — core: `User`, `Spot`, `Trip`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `Block` (severs follows, hides content, bars interaction — App Store UGC requirement), `SpotShare`; joins (`user_spot`, `spot_trip`, `trip_user`).
 - `Reportable` concern (`Post`/`Spot`/`Catch`/`Comment`): any feed-visible item is flag-able and auto-hidden the moment it's reported, until an admin reviews it (`Admin::ReportsController` queue, `reports_helper.rb`).
 - `Comment` is polymorphic (`belongs_to :commentable`) on `Post` & `Spot`; routes nest comments under each. Shared UI in `app/views/comments/*` (local `commentable`) — `render 'comments/section', commentable: <record>`. `CommentsController#set_commentable` resolves from `params[:post_id]`/`:spot_id`; `CommentsHelper#can_delete_comment?` = author or parent owner.
 - `feed_controller.rb` — home "Fishing Crew" feed (public posts + spots + catches from anglers you follow). `discover_controller.rb` — public/chronological surface. `profiles_controller.rb` — Anglers directory (`AnglerRanker` order, fuzzy name search via `AnglerSearch`, infinite scroll).
@@ -63,7 +65,7 @@ Standalone agents (`.claude/agents/`, each behind a slash command; all draft or 
 
 ## iOS app
 
-Hotwire Native shell in `ios/Spot2fish/` (native tabs + bridge components for location, MapKit spot picker, camera uploads, push). Rails side keys off the "Turbo Native" UA → `:app` variant (`application.html+app.erb`, no web nav). Push: `PushNotifier` → `SendPushNotificationJob` (apnotic; inert without APNs credentials). Full details, build commands, and TestFlight checklist: `docs/ios_app.md`. `bin/verify` does not compile Swift — when touching `ios/`, run `bin/ios-test --unit` (Swift unit tests, no server) or `bin/ios-test` (full XCUITest integration against a live dev server).
+Hotwire Native shell in `ios/Spot2fish/` (native tabs + bridge components for location, MapKit spot picker, camera uploads, push). Rails side keys off the "Turbo Native" UA → `:app` variant (`application.html+app.erb`, no web nav). Push: `PushNotifier` → `SendPushNotificationJob` (apnotic; inert without APNs credentials). Full details and build commands: `docs/ios_app.md`. `bin/verify` does not compile Swift — when touching `ios/`, run `bin/ios-test --unit` (Swift unit tests, no server) or `bin/ios-test` (full XCUITest integration against a live dev server).
 
 ## Dev login
 

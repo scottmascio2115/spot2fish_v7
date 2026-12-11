@@ -4,6 +4,8 @@ module Admin
   # Overview dashboard (KPIs + headline charts) plus the simple user-list and
   # message-audit utility pages.
   class DashboardController < BaseController
+    MESSAGES_PER_PAGE = 50
+
     def index
       @metrics = AdminMetrics.new
     end
@@ -26,7 +28,10 @@ module Admin
     end
 
     def messages
-      @messages = Message.order(created_at: :desc)
+      # Paged: the audit trail grows with every Skipper prompt. The id
+      # tie-break keeps rows written in the same instant on one page only.
+      @messages = Message.order(created_at: :desc, id: :desc)
+                         .page(params[:page]).per(MESSAGES_PER_PAGE)
     end
 
     # Fires the welcome / AI demo / announcement emails to the signed-in admin so

@@ -38,7 +38,7 @@ class PostsController < ApplicationController
 
   def respond_with_invalid_post
     respond_to do |format|
-      format.turbo_stream { render :create, status: :unprocessable_entity }
+      format.turbo_stream { render :create, status: :unprocessable_content }
       format.html { redirect_to feed_path, alert: @post.errors.full_messages.to_sentence }
     end
   end
@@ -49,8 +49,10 @@ class PostsController < ApplicationController
 
   # Viewing a post permalink: a reported post is hidden from everyone but its
   # author and admins until an admin reviews it, so direct links can't reach it.
+  # Either side of a block gets the missing-record response instead.
   def set_viewable_post
     @post = Post.find(params[:id])
+    hide_from_blocked!(@post.user_id)
     return if !@post.under_review? || @post.user_id == current_user.id || current_user.admin?
 
     redirect_to feed_path, alert: 'That post is under review.'

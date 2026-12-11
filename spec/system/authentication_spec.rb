@@ -67,13 +67,15 @@ RSpec.describe 'Authentication', type: :system, js: true do
 
         # The unconfirmed account can't sign in yet.
         sign_in_via_form('rookie@example.com')
-        expect(page).to have_content('confirm your email address before continuing')
+        # Flashes fade out 1.5s after rendering, and these are full page loads
+        # that block on external embeds — match the DOM, not visible text.
+        expect(page).to have_css('#flash', text: 'confirm your email address before continuing', visible: :all)
 
         # Follow the confirmation link from the email (path only — Capybara runs
         # on its own port, so strip the host from the absolute URL in the body).
         link = ActionMailer::Base.deliveries.last.body.encoded[%r{/users/confirmation\?confirmation_token=[^"\s]+}]
         visit link
-        expect(page).to have_content('successfully confirmed')
+        expect(page).to have_css('#flash', text: 'successfully confirmed', visible: :all)
 
         # Now the angler can get in.
         sign_in_via_form('rookie@example.com')
@@ -139,7 +141,19 @@ RSpec.describe 'Authentication', type: :system, js: true do
         fill_in_md 'user_email', with: user.email
         click_md_button 'Send me reset password instructions'
 
-        expect(page).to have_content('reset your password')
+        # Paranoid mode: the same wording whether or not the email has an account.
+        expect(page).to have_content('If your email address exists in our database')
+        expect(ActionMailer::Base.deliveries.last.to).to eq([user.email])
+      end
+
+      it 'gives the same answer for an email with no account' do
+        visit new_user_password_path
+
+        fill_in_md 'user_email', with: 'nobody@example.com'
+        click_md_button 'Send me reset password instructions'
+
+        expect(page).to have_content('If your email address exists in our database')
+        expect(page).to have_no_content('not found')
       end
     end
 

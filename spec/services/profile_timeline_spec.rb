@@ -20,10 +20,12 @@ RSpec.describe ProfileTimeline do
     let!(:post)        { create(:post, user: user) }
     let!(:public_spot) { create(:spot, :public, users: [user]) }
     let!(:public_catch) { create(:catch, :public, user: user) }
-    let!(:trophy) do
-      create(:catch, :with_photo, user: user, spot: create(:spot, users: [user]),
-                                  length: 44, weight: nil).trophies.first
+    # Only a public catch can win a trophy, so the winning catch is on the
+    # timeline in its own right too.
+    let!(:trophy_catch) do
+      create(:catch, :public, :with_photo, user: user, spot: create(:spot, users: [user]), length: 44, weight: nil)
     end
+    let!(:trophy) { trophy_catch.trophies.first }
     # A post this user reposted — surfaces on their timeline as a recast.
     let!(:recast) { create(:recast, user: user, post: create(:post, user: create(:user))) }
 
@@ -38,7 +40,7 @@ RSpec.describe ProfileTimeline do
     it 'returns posts, recasts, public spots, public catches, and trophies newest-first' do
       items = described_class.new(user, type: 'all').items
 
-      expect(items).to contain_exactly(post, recast, public_spot, public_catch, trophy)
+      expect(items).to contain_exactly(post, recast, public_spot, public_catch, trophy_catch, trophy)
       expect(items).to eq(items.sort_by(&:created_at).reverse)
     end
 
@@ -57,7 +59,14 @@ RSpec.describe ProfileTimeline do
     end
 
     it 'groups trophies with catches' do
-      expect(described_class.new(user, type: 'catches').items).to contain_exactly(public_catch, trophy)
+      expect(described_class.new(user, type: 'catches').items).to contain_exactly(public_catch, trophy_catch, trophy)
+    end
+
+    it 'never returns a trophy whose winning catch is private' do
+      create(:catch, :with_photo, user: user, length: 50, weight: nil, public: false)
+      trophy_catch.update_column(:public, false) # a leftover row the awarder has not re-evaluated
+
+      expect(described_class.new(user, type: 'catches').items).to contain_exactly(public_catch)
     end
   end
 end

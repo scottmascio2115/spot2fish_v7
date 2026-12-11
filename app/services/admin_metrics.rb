@@ -6,7 +6,7 @@
 # { name:, data: } hashes for multi-series charts).
 #
 # Trend windows default to 30 days. Note that AI-usage history is bounded by
-# ThrottleLog retention (ThrottleLog.prune! trims to ~2 days), so prompt trends
+# ThrottleLog retention (ThrottleLog::RETENTION, 31 days), so prompt trends
 # only have as much history as the prune window keeps.
 class AdminMetrics # rubocop:disable Metrics/ClassLength
   DEFAULT_DAYS = 30

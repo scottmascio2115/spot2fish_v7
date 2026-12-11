@@ -68,8 +68,14 @@ RSpec.describe 'Landing page', type: :system, js: true do
       # Confirmation is required (allow_unconfirmed_access_for = 0): the new,
       # unconfirmed account is created but not signed in, so we stay on the
       # landing page with a "check your email" prompt rather than the feed.
+      #
+      # Match the flash in the DOM (visible: :all), not as visible text: it
+      # auto-dismisses (removals_controller.js). The countdown now waits for
+      # `load`, so the old race — this form is a full page load
+      # (data-turbo="false") that waits on external embeds — is gone, but the
+      # DOM match stays as the timing-independent assertion.
       expect(page).to have_current_path(root_path)
-      expect(page).to have_content('confirmation link')
+      expect(page).to have_css('#flash', text: 'confirmation link', visible: :all)
       new_user = User.find_by(email: 'inline-signup@example.com')
       expect(new_user).to be_present
       expect(new_user).not_to be_confirmed
