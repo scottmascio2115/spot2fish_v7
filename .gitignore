@@ -54,3 +54,7 @@ dump.rdb
 ios/**/xcuserdata/
 ios/**/.DS_Store
 ios/**/DerivedData/
+
+# Agent reports that can contain user content (see work/README.md)
+/work/feedback/
+/work/moderation/
