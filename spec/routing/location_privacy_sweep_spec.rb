@@ -11,7 +11,7 @@ require 'rails_helper'
 # them. Nothing has to know which view or serializer might print a coordinate:
 # if any page leaks one, the route it leaked through is named in the failure.
 #
-# The last example fails when a GET route is missing from PAGES, so a new page
+# The last example fails when a GET route is missing from `pages`, so a new page
 # is swept from the day it is added.
 RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :request do
   # 'controller#action' => block returning the paths to request (run in the
@@ -106,8 +106,10 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     create(:spot, users: [owner], name: 'Privatehole', text: 'PRIVATE-SPOT-NOTES', lat: 27.123456, long: -82.654321)
   end
   let!(:shared_spot) do
-    create(:spot, :shared, users: [owner], name: 'Sharedhole', text: 'SHARED-SPOT-NOTES',
-                           lat: 26.345678, long: -80.456789).tap { |spot| create(:spot_share, spot: spot, user: friend) }
+    spot = create(:spot, :shared, users: [owner], name: 'Sharedhole', text: 'SHARED-SPOT-NOTES',
+                                  lat: 26.345678, long: -80.456789)
+    create(:spot_share, spot: spot, user: friend)
+    spot
   end
   let!(:honey_hole) do
     create(:spot, :public, users: [owner], name: 'Honeyhole', city: 'Tampa', state: 'Florida',
@@ -150,13 +152,17 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     (exact_coordinates + private_text).select { |secret| body.include?(secret) }
   end
 
+  def expect_no_leak(key, path, **)
+    get(path, **)
+
+    leaks = leaks_in(response.body)
+    expect(leaks).to be_empty, "#{key}: GET #{path} (#{response.status}) shows #{leaks}"
+  end
+
   def sweep(key, block)
     instance_exec(&block).each do |path|
-      get path
-      expect(leaks_in(response.body)).to be_empty, "#{key}: GET #{path} (#{response.status}) shows #{leaks_in(response.body)}"
-
-      get path, as: :turbo_stream
-      expect(leaks_in(response.body)).to be_empty, "#{key}: GET #{path} as a Turbo Stream shows #{leaks_in(response.body)}"
+      expect_no_leak(key, path)
+      expect_no_leak(key, path, as: :turbo_stream)
     end
   end
 
@@ -214,7 +220,8 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
       get_actions = RouteCoverage.entries.select { |entry| entry.verb == 'GET' }.map(&:key).uniq
                                  .reject { |key| RouteCoverage.framework?(key) }
 
-      expect(get_actions - pages.keys).to be_empty, "Add to PAGES in #{__FILE__}: #{(get_actions - pages.keys).join(', ')}"
+      missing = get_actions - pages.keys
+      expect(missing).to be_empty, "Add to `pages` in #{__FILE__}: #{missing.join(', ')}"
       expect(pages.keys - get_actions).to be_empty
     end
   end

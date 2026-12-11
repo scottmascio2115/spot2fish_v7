@@ -117,7 +117,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
   end
 
   describe 'trips' do
-    rule_for 'trips#show', "a trip the member is not on answers like a missing record, spots and all" do
+    rule_for 'trips#show', 'a trip the member is not on answers like a missing record, spots and all' do
       get trip_path(owner_trip)
 
       expect_record_not_found
@@ -152,7 +152,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
   describe 'comments' do
     let(:bystander) { create(:user) }
 
-    rule_for 'comments#index', "the thread of a spot or trophy the member may not see answers like a missing record" do
+    rule_for 'comments#index', 'the thread of a spot or trophy the member may not see answers like a missing record' do
       create(:comment, commentable: private_spot, user: owner, body: 'PRIVATE-THREAD-COMMENT')
       hidden_trophy = create(:trophy, catch: create(:catch, :spotless, user: owner))
 
@@ -165,7 +165,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
       expect(reached).not_to include('comments#index')
     end
 
-    rule_for 'comments#create', "nobody can comment on a spot or trophy they may not see" do
+    rule_for 'comments#create', 'nobody can comment on a spot or trophy they may not see' do
       hidden_trophy = create(:trophy, catch: create(:catch, :spotless, user: owner))
 
       expect do
@@ -176,7 +176,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
       expect(reached).not_to include('comments#create')
     end
 
-    rule_for 'comments#destroy', "a comment that is neither yours nor on your content cannot be deleted" do
+    rule_for 'comments#destroy', 'a comment that is neither yours nor on your content cannot be deleted' do
       on_post   = create(:comment, commentable: owner_post, user: bystander)
       on_spot   = create(:comment, commentable: public_spot, user: bystander)
       on_trophy = create(:comment, commentable: create(:trophy, catch: public_catch), user: bystander)
@@ -306,8 +306,8 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
   it 'has a rule for every signed-in route that takes a record id' do
     member_routes = RouteAccess.protected_entries.select { |entry| entry.segments.any? }.map(&:key).uniq
 
-    expect(member_routes - rules.keys).to be_empty,
-                                          "No ownership rule in #{__FILE__} for: #{(member_routes - rules.keys).join(', ')}"
+    missing = member_routes - rules.keys
+    expect(missing).to be_empty, "No ownership rule in #{__FILE__} for: #{missing.join(', ')}"
     expect(rules.keys - member_routes).to be_empty
   end
 end
