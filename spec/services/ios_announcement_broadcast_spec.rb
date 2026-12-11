@@ -61,6 +61,48 @@ RSpec.describe IosAnnouncementBroadcast do
     expect(result.sent).to eq(1)
   end
 
+  it 'skips the house personas but still reaches the founder' do
+    persona = create(:user, :official, email_enrolled: true, email: 'jake.marsh@spot2fish.example')
+    create(:user, :founder, email_enrolled: true, email: 'founder@example.com')
+
+    described_class.run
+
+    expect(smtp).to have_received(:send_message).once
+    expect(smtp).to have_received(:send_message).with(anything, anything, ['founder@example.com'])
+    expect(persona.reload.ios_announcement_sent_at).to be_nil
+  end
+
+  it 'does not double-send a prospect whose address matches a member in a different letter case' do
+    create(:user, email_enrolled: true, email: 'both@example.com')
+    prospect = create(:email_prospect, email: 'Both@Example.com', email_enrolled: true)
+
+    described_class.run
+
+    expect(smtp).to have_received(:send_message).once
+    expect(prospect.reload.ios_announcement_sent_at).to be_nil
+  end
+
+  it 'mails one address once even when it was captured as two prospects' do
+    first = create(:email_prospect, email: 'lead@example.com', email_enrolled: true)
+    create(:email_prospect, email: 'Lead@Example.com', email_enrolled: true)
+
+    described_class.run
+    described_class.run # a re-run must not pick up the duplicate either
+
+    expect(smtp).to have_received(:send_message).once
+    expect(smtp).to have_received(:send_message).with(anything, anything, ['lead@example.com'])
+    expect(first.reload.ios_announcement_sent_at).to be_present
+  end
+
+  it 'does not mail a prospect who is a member that unsubscribed' do
+    create(:user, email_enrolled: false, email: 'gone@example.com')
+    create(:email_prospect, email: 'Gone@Example.com', email_enrolled: true)
+
+    described_class.run
+
+    expect(smtp).not_to have_received(:send_message)
+  end
+
   it 'is idempotent: a second run sends nothing new' do
     create(:user, email_enrolled: true)
     create(:email_prospect)
