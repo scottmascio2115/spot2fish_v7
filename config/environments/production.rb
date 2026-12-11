@@ -1,4 +1,5 @@
 require "active_support/core_ext/integer/time"
+require_relative "../../lib/allowed_hosts"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -29,8 +30,9 @@ Rails.application.configure do
   # variants (e.g. HEIC->JPEG transcoding for display) with mini_magick.
   config.active_storage.variant_processor = :mini_magick
 
-  # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  config.assume_ssl = true
+  # Do not set assume_ssl: it overwrites X-Forwarded-Proto, so force_ssl below
+  # never sees a plain-HTTP request and never redirects it. Heroku's router sets
+  # X-Forwarded-Proto correctly, which is all force_ssl needs.
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
   config.force_ssl = true
@@ -124,12 +126,16 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # Host authorization (protects generated URLs in emails and redirects from a
+  # forged `Host` header). Off until ALLOWED_HOSTS is set: with the variable
+  # unset `config.hosts` stays empty and the app answers any host, as it always
+  # has. Set it to a comma-separated list of every hostname the app is reached
+  # by, e.g. "www.example.com,example.com,my-app-123.herokuapp.com"; requests
+  # for any other host then get a 403. Unset it to roll back. The health check
+  # path is exempt. Parsing lives in lib/allowed_hosts.rb.
+  allowed_hosts = AllowedHosts.from_env
+  if allowed_hosts.any?
+    config.hosts.concat(allowed_hosts)
+    config.host_authorization = { exclude: AllowedHosts::EXCLUDE }
+  end
 end
