@@ -173,7 +173,7 @@ RSpec.describe 'Spots', type: :request do
 
       it 'rejects a spot without a name' do
         post spots_path, params: { spot: { name: '', lat: '26.7', long: '-82.2' } }
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it 'renders inline field validation on the invalid field' do

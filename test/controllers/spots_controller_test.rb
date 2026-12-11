@@ -77,6 +77,6 @@ class SpotsControllerTest < ActionDispatch::IntegrationTest
 
     error_message = 'Name can&#39;t be blank'
     assert_includes response.body, error_message
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
   end
 end
