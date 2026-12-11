@@ -18,6 +18,26 @@ RSpec.describe 'Admin', type: :request do
       expect(response.body).to include('Admin: Access Denied')
     end
 
+    # /sentry_test raises on purpose (to confirm Sentry wiring); only admins
+    # should be able to trigger it.
+    it 'hides the Sentry test endpoint from a non-admin' do
+      sign_in create(:user)
+
+      expect { get sentry_test_path }.not_to raise_error
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'sends a guest hitting the Sentry test endpoint to sign in' do
+      get sentry_test_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'still raises the Sentry test error for an admin' do
+      sign_in create(:user, :admin)
+
+      expect { get sentry_test_path }.to raise_error(RuntimeError, 'This is a test error for Sentry.')
+    end
+
     it 'gates the reports queue behind admin access' do
       sign_in create(:user)
       get admin_reports_path
