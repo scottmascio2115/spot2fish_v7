@@ -35,8 +35,17 @@ class LikesController < ApplicationController
     record = type.constantize.find(id)
     raise ActiveRecord::RecordNotFound if record.respond_to?(:under_review?) && record.under_review?
     raise ActiveRecord::RecordNotFound if record.respond_to?(:viewable_by?) && !record.viewable_by?(current_user)
+    raise ActiveRecord::RecordNotFound if blocked_from?(record)
 
     record
+  end
+
+  # A block in either direction bars liking the other angler's content, the
+  # same as commenting on it: the blocked side must not be able to keep
+  # pinging the blocker with "liked your post" pushes. (Unliking stays open.)
+  def blocked_from?(record)
+    owners = record.is_a?(Spot) ? record.users : [record.try(:user)]
+    owners.any? { |owner| Block.between?(current_user, owner) }
   end
 
   def likeable_gone
