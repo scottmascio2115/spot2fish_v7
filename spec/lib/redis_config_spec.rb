@@ -95,6 +95,13 @@ RSpec.describe RedisConfig do
       expect([config.host, config.port, config.db]).to eq(['redis.example.test', 6380, 2])
     end
 
+    it 'config/cable.yml keeps retrying a lost connection for about half a minute' do
+      cable, _config = cable_client_config(tls_url) # building the client proves redis accepts the list
+
+      expect(cable[:reconnect_attempts]).to eq([0, 0.25, 0.5, 1, 2, 4, 8, 15])
+      expect(cable[:reconnect_attempts].sum).to be_between(25, 40)
+    end
+
     it 'config/cable.yml over redis://: the ssl_params it always carries are accepted and unused' do
       _cable, config = cable_client_config(plain_url)
 

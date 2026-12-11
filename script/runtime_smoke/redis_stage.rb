@@ -19,16 +19,26 @@ module RuntimeSmoke
 
     LOGIN_LIMIT = 10 # throttle('logins/ip') in config/initializers/rack_attack.rb
     STREAM = 'runtime_smoke'
+    # How many sockets stay subscribed through the outage. With two workers,
+    # this many connections all landing on one of them is a 1-in-128 event, so
+    # in practice both workers' pub/sub listeners are put through the outage.
+    HELD_SUBSCRIBERS = 8
+    OUTAGE_SECONDS = 6
     # Prints the loaded client versions and the signed stream name a browser
-    # would subscribe with, waits for a line on stdin, then broadcasts it the
+    # would subscribe with, then broadcasts every line it reads on stdin the
     # way UnfurlLinkJob broadcasts a card.
     BROADCASTER = <<~RUBY.freeze
       $stdout.sync = true
       puts "redis \#{Redis::VERSION} redis-client \#{RedisClient::VERSION}"
       puts Turbo::StreamsChannel.signed_stream_name("#{STREAM}")
-      payload = $stdin.gets.to_s.strip
-      Turbo::StreamsChannel.broadcast_update_to("#{STREAM}", target: "runtime_smoke", html: payload)
-      puts "broadcast sent"
+      while (line = $stdin.gets)
+        begin
+          Turbo::StreamsChannel.broadcast_update_to("#{STREAM}", target: "runtime_smoke", html: line.strip)
+          puts "sent"
+        rescue Redis::BaseError => e
+          puts "failed \#{e.class}"
+        end
+      end
     RUBY
 
     module_function
@@ -39,12 +49,37 @@ module RuntimeSmoke
         begin
           server.start
           throttle_counts_and_blocks(server)
-          cable_round_trip(server)
-          outage(server)
+          with_broadcaster do |broadcaster|
+            cable_round_trip(server, broadcaster)
+            outage(server, broadcaster)
+          end
           check('SIGTERM still stops Puma cleanly') { server.terminate(timeout: 30) }
         ensure
           server.kill
         end
+      end
+    end
+
+    # A second app process (think: another dyno, or a job) that publishes
+    # Action Cable broadcasts on request. Yields an object with the signed
+    # stream name and a `broadcast(payload)` that reports whether the publish
+    # went out.
+    def with_broadcaster
+      Open3.popen2({ 'RAILS_ENV' => 'production' }, 'bundle', 'exec', 'rails', 'runner', BROADCASTER,
+                   chdir: ROOT) do |stdin, stdout, wait|
+        versions = stdout.gets.to_s.strip
+        check("the app runs the locked client (#{versions})") do
+          versions == "redis #{locked_version('redis')} redis-client #{locked_version('redis-client')}"
+        end
+        signed_name = stdout.gets.to_s.strip
+        check('a second process boots and signs the stream name') { !signed_name.empty? }
+        broadcast = lambda do |payload|
+          stdin.puts(payload)
+          stdout.gets.to_s.strip == 'sent'
+        end
+        yield Struct.new(:signed_name, :broadcast).new(signed_name, broadcast)
+        stdin.close
+        check('the broadcasting process exits cleanly') { wait.value.success? }
       end
     end
 
@@ -73,55 +108,72 @@ module RuntimeSmoke
       check('another address is still let through') { login_attempt(server, client_ip).code != '429' }
     end
 
-    def cable_round_trip(server)
-      Open3.popen2({ 'RAILS_ENV' => 'production' }, 'bundle', 'exec', 'rails', 'runner', BROADCASTER,
-                   chdir: ROOT) do |stdin, stdout, wait|
-        versions = stdout.gets.to_s.strip
-        check("the app runs the locked client (#{versions})") do
-          versions == "redis #{locked_version('redis')} redis-client #{locked_version('redis-client')}"
-        end
-        signed_name = stdout.gets.to_s.strip
-        check('a second process boots and signs the stream name') { !signed_name.empty? }
-        socket = subscribe(server, signed_name)
-        payload = "smoke-#{SecureRandom.hex(8)}"
-        stdin.puts(payload)
-        check('the second process publishes the broadcast') { stdout.gets.to_s.include?('broadcast sent') }
-        check('the broadcast arrives on the WebSocket through Redis pub/sub') do
-          socket.wait_for(15) { |text| text.include?(payload) }
-        end
-        socket.close
-        check('the broadcasting process exits cleanly') { wait.value.success? }
+    def cable_round_trip(server, broadcaster)
+      socket = subscribe(server, broadcaster.signed_name)
+      check('GET /cable upgraded to a WebSocket and Action Cable confirmed the subscription') { socket }
+      payload = "smoke-#{SecureRandom.hex(8)}"
+      check('the second process publishes a broadcast') { broadcaster.broadcast.call(payload) }
+      check('the broadcast arrives on the WebSocket through Redis pub/sub') do
+        socket.wait_for(15) { |text| text.include?(payload) }
       end
+    ensure
+      socket&.close
     end
 
+    # Returns the subscribed socket, or nil when the upgrade or the
+    # subscription confirmation (sent once Redis acknowledged SUBSCRIBE) did
+    # not happen.
     def subscribe(server, signed_name)
       socket = WebSocket.new(port: server.port)
-      check('GET /cable upgrades to a WebSocket (101)') { socket.upgraded? }
       identifier = JSON.generate(channel: 'Turbo::StreamsChannel', signed_stream_name: signed_name)
       socket.send_text(JSON.generate(command: 'subscribe', identifier: identifier))
-      check('Action Cable confirms the subscription (the Redis SUBSCRIBE went through)') do
-        socket.wait_for(15) { |text| text.include?('confirm_subscription') }
-      end
-      socket
+      return socket if socket.upgraded? && socket.wait_for(15) { |text| text.include?('confirm_subscription') }
+
+      socket.close
+      nil
     end
 
-    def outage(server)
-      stop = ENV.fetch('RUNTIME_SMOKE_REDIS_STOP') { fail!('RUNTIME_SMOKE_REDIS_STOP is not set') }
-      start = ENV.fetch('RUNTIME_SMOKE_REDIS_START') { fail!('RUNTIME_SMOKE_REDIS_START is not set') }
+    def outage(server, broadcaster)
+      stop, start = %w[RUNTIME_SMOKE_REDIS_STOP RUNTIME_SMOKE_REDIS_START].map do |name|
+        ENV.fetch(name) { fail!("#{name} is not set") }
+      end
+      held = Array.new(HELD_SUBSCRIBERS) { subscribe(server, broadcaster.signed_name) }
+      check("#{HELD_SUBSCRIBERS} browsers are subscribed before the outage") { held.all? }
+      stopped_at = monotonic
       begin
         check('Redis is stopped mid-run') { system(stop, out: File::NULL) && wait_until(30) { !redis_listening? } }
         serves_without_redis(server)
+        # Long enough that one immediate retry cannot paper over it.
+        sleep 0.2 while monotonic - stopped_at < OUTAGE_SECONDS
       ensure
         system(start, out: File::NULL)
       end
       check('Redis is started again') { wait_until(60) { redis_listening? } }
+      puts "       (Redis was away for #{(monotonic - stopped_at).round(1)}s)"
+      recovers(server, broadcaster, held)
+    ensure
+      Array(held).compact.each(&:close)
+    end
+
+    def recovers(server, broadcaster, held)
       check('throttling counts again without a restart') do
         wait_until(30, interval: 1) do
           ip = client_ip
           Array.new(LOGIN_LIMIT + 1) { login_attempt(server, ip).code }.last == '429'
         end
       end
-      cable_round_trip(server)
+      # Every worker's listener has to resubscribe by itself. Broadcast until
+      # each browser that was connected before the outage has heard one.
+      payload = "recovered-#{SecureRandom.hex(8)}"
+      waiting = held.dup
+      check("all #{held.size} browsers connected before the outage receive broadcasts again") do
+        wait_until(90, interval: 1) do
+          broadcaster.broadcast.call(payload)
+          waiting.reject! { |socket| socket.wait_for(1) { |text| text.include?(payload) } }
+          waiting.empty?
+        end
+      end
+      cable_round_trip(server, broadcaster)
     end
 
     def serves_without_redis(server)
