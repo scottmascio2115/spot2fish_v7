@@ -15,13 +15,68 @@ cd "$(dirname "$0")/.."
 PROJECT=ios/Spot2fish/Spot2fish.xcodeproj
 SCHEME=Spot2fish
 DEVICE="${DEVICE:-iPhone 17}"
-DEST="platform=iOS Simulator,name=$DEVICE"
 BASE_URL="${SPOT2FISH_BASE_URL:-http://localhost:3000}"
 RESULTS="tmp/ios-test/$(date +%Y%m%d-%H%M%S).xcresult"
 mkdir -p tmp/ios-test
 
 UNIT_ONLY=0
 [[ "${1:-}" == "--unit" ]] && UNIT_ONLY=1
+
+# --- Simulator: resolve to a concrete, booted device ---------------------------
+# xcodebuild is never handed a device *name*: it gives a name 60 seconds to show
+# up and then fails with "Unable to find a device matching the provided
+# destination specifier", which is what a hosted runner does whenever its
+# CoreSimulator service is still cold or the image ships a different device set.
+# Instead: wait for the service, pick the device by UDID (the requested name,
+# else create it, else any available iPhone), boot it, and pass the UDID.
+simulator_udid() { # $1: grep -E pattern for the device-name column
+  local devices
+  devices="$(xcrun simctl list devices available 2>/dev/null || true)"
+  grep -E "^ +$1 \(" <<<"$devices" | tail -1 \
+    | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | tail -1 || true
+}
+
+resolve_simulator() {
+  local udid="" name runtimes=""
+  name="$(printf '%s' "$DEVICE" | sed 's/[][().*+?^$|\\]/\\&/g')"
+  # On a machine that has only just booted, the simulator runtime is still
+  # being mounted: simctl lists no runtime and no device for a while. Wait for
+  # the device (or at least a runtime to create it on), up to five minutes.
+  for _ in $(seq 1 100); do
+    udid="$(simulator_udid "$name")"
+    [[ -n "$udid" ]] && break
+    runtimes="$(xcrun simctl list runtimes 2>/dev/null | grep -E '^iOS ' | grep -v unavailable || true)"
+    [[ -n "$runtimes" ]] && break
+    sleep 3
+  done
+  if [[ -z "$udid" && -n "$runtimes" ]]; then
+    echo "→ No \"$DEVICE\" simulator on this machine — creating one" >&2
+    udid="$(xcrun simctl create "$DEVICE" "$DEVICE" 2>/dev/null || true)"
+  fi
+  if [[ -z "$udid" ]]; then
+    udid="$(simulator_udid "iPhone[^(]*")"
+    [[ -n "$udid" ]] && echo "→ Falling back to another available iPhone simulator ($udid)" >&2
+  fi
+  if [[ -z "$udid" ]]; then
+    {
+      echo "❌ No usable iPhone simulator (wanted \"$DEVICE\"). What this machine has:"
+      xcodebuild -version || true
+      xcrun simctl list runtimes || true
+      xcrun simctl list devices || true
+    } >&2
+    return 1
+  fi
+  if ! xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1; then
+    echo "❌ Simulator $udid did not boot:" >&2
+    xcrun simctl bootstatus "$udid" -b >&2 || true
+    return 1
+  fi
+  printf '%s' "$udid"
+}
+
+UDID="$(resolve_simulator)"
+DEST="platform=iOS Simulator,id=$UDID"
+echo "→ Simulator: $(xcrun simctl list devices | grep -F "$UDID" | sed 's/^ *//') · $(xcodebuild -version | tr '\n' ' ')"
 
 if [[ "$UNIT_ONLY" == "1" ]]; then
   echo "→ Swift unit tests (no server)"
@@ -38,9 +93,12 @@ yarn build >/dev/null && yarn build:css >/dev/null
 
 # --- Rails server: reuse a running dev server or boot one -------------------
 STARTED_SERVER=0
-server_body() { curl -sf --max-time 5 "$BASE_URL/users/sign_in" 2>/dev/null || true; }
+# The app's own user agent, so the warm-up below renders the :app variant.
+APP_UA="Spot2Fish iOS/1.0; Turbo Native iOS (bin/ios-test)"
+server_body() { curl -sf --max-time 20 -A "$APP_UA" "$BASE_URL/users/sign_in" 2>/dev/null || true; }
+has_quick_login() { grep -q "Log in as admin" <<<"$1" && grep -q "Log in as user" <<<"$1"; }
 
-BODY="$(server_body)"
+BODY="$(curl -sf --max-time 5 -A "$APP_UA" "$BASE_URL/users/sign_in" 2>/dev/null || true)"
 if [[ -z "$BODY" ]]; then
   echo "→ No server on $BASE_URL — booting one (development, seeded)"
   # db:prepare already seeds a database it has just created; seeding is
@@ -62,30 +120,46 @@ if [[ -z "$BODY" ]]; then
   # (forked after boot) dies on its first request.
   mkdir -p log tmp/pids
   nohup bin/rails server -p "${BASE_URL##*:}" -P tmp/pids/ios-test-server.pid >log/ios-test-server.log 2>&1 &
+  SERVER_PID=$!
   STARTED_SERVER=1
-  trap '[[ "$STARTED_SERVER" == "1" ]] && kill "$(cat tmp/pids/ios-test-server.pid 2>/dev/null)" 2>/dev/null || true' EXIT
-  for _ in $(seq 1 60); do
+  trap '[[ "$STARTED_SERVER" == "1" ]] && kill "$SERVER_PID" "$(cat tmp/pids/ios-test-server.pid 2>/dev/null)" 2>/dev/null || true' EXIT
+  # Ready means the sign-in page renders with both quick-login buttons the
+  # suite taps, not merely that the port answers.
+  for _ in $(seq 1 90); do
     BODY="$(server_body)"
-    [[ -n "$BODY" ]] && break
-    sleep 1
+    has_quick_login "$BODY" && break
+    # Stop waiting if the server process itself has died. (Its pid file only
+    # appears once Puma is up, so liveness is checked on the job's own pid.)
+    kill -0 "$SERVER_PID" 2>/dev/null || break
+    sleep 2
   done
-  [[ -n "$BODY" ]] || { echo "❌ server never came up on $BASE_URL"; tail -n 40 log/ios-test-server.log 2>/dev/null || true; exit 1; }
+  if ! has_quick_login "$BODY"; then
+    echo "❌ server never served the sign-in page with the quick-login buttons on $BASE_URL"
+    tail -n 40 log/ios-test-server.log 2>/dev/null || true
+    exit 1
+  fi
 fi
 
-if ! grep -q "Log in as admin" <<<"$BODY"; then
+if ! has_quick_login "$BODY"; then
   echo "❌ $BASE_URL is up but has no dev quick-login buttons."
   echo "   The UI suite needs a development-mode server (RAILS_ENV=development) — refusing to run."
   exit 1
 fi
 
-# Warm the first-render cost so it doesn't eat the suite's launch timeout.
-curl -sf -o /dev/null --max-time 30 "$BASE_URL/" || true
+# Warm everything a launch requests (path configuration, the five tab roots,
+# the sign-in page and its stylesheet/script), so first-render and
+# first-serve costs are paid here and not inside a test's wait.
+warm() { curl -s -o /dev/null --max-time 60 -A "$APP_UA" "$BASE_URL$1" || true; }
+for path in /configurations/ios_v1.json /feed /discover /spots /ai/fishing_guide /menu; do
+  warm "$path"
+done
+for asset in $(grep -oE '/assets/[^"]+\.(css|js)' <<<"$BODY" | sort -u); do
+  warm "$asset"
+done
 
 # --- Simulator prep ----------------------------------------------------------
 # Hardware-keyboard capture breaks XCUITest typeText.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-UDID=$(xcrun simctl list devices available | grep -F "$DEVICE (" | head -1 | grep -oE '[0-9A-F-]{36}')
-[[ -n "$UDID" ]] && xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
 
 # --- Run ----------------------------------------------------------------------
 echo "→ Full iOS suite against $BASE_URL (results: $RESULTS)"
