@@ -25,21 +25,23 @@ test.describe('authenticated feature smoke', () => {
     }
   });
 
-  // Content-type segmented filter on the home feed (All / Posts / Spots / Catches / Videos).
+  // Content-type segmented filter on the home feed
+  // (All / Posts / My Spots / Public Spots / Catches / Videos).
   test('feed content-type filter renders and narrows the feed by type', async ({ page }) => {
     await page.goto('/feed');
     await expect(page).not.toHaveURL(/sign_in/);
 
     const filter = page.locator("[aria-label='Filter feed by type']");
     await expect(filter).toBeVisible();
-    for (const label of ['All', 'Posts', 'Spots', 'Catches', 'Videos']) {
+    for (const label of ['All', 'Posts', 'My Spots', 'Public Spots', 'Catches', 'Videos']) {
       await expect(filter.getByText(label, { exact: true })).toBeVisible();
     }
 
-    // Selecting a segment is a server-side navigation carrying ?type=.
-    await filter.getByRole('link', { name: /spots/i }).click();
-    await expect(page).toHaveURL(/[?&]type=spots/);
-    await expect(filter.locator('.m3-segmented__segment--active')).toContainText('Spots');
+    // Selecting a segment is a server-side navigation carrying ?type=. The
+    // segments are anchors with role="tab" (shared/_content_filter).
+    await filter.getByRole('tab', { name: /my spots/i }).click();
+    await expect(page).toHaveURL(/[?&]type=my_spots/);
+    await expect(filter.locator('.m3-segmented__segment--active')).toContainText('My Spots');
   });
 
   // The same segmented filter on an angler's profile, including the Catches tab.

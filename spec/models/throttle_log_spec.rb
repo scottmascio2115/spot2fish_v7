@@ -19,9 +19,9 @@ RSpec.describe ThrottleLog, type: :model do
   end
 
   describe '.prune!' do
-    it 'deletes rows older than the default cutoff (2 days) and keeps recent ones' do
-      old = create(:throttle_log, timestamp: 3.days.ago)
-      recent = create(:throttle_log, timestamp: 1.hour.ago)
+    it 'deletes rows older than the default cutoff (31 days) and keeps the 30-day chart window' do
+      old = create(:throttle_log, timestamp: 32.days.ago)
+      recent = create(:throttle_log, timestamp: 30.days.ago)
 
       ThrottleLog.prune!
 
