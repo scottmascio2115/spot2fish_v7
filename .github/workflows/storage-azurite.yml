@@ -1,0 +1,232 @@
+name: Storage (Azurite)
+
+# Proves the production file-storage path without a real Azure account. The app
+# stores uploads through Active Storage's AzureBlob service (the `azure-blob`
+# gem); the regular RSpec jobs in ci.yml run on disk storage and never load it.
+# Here the same service runs against Azurite, Microsoft's storage emulator:
+#
+#   * specs:      the adapter's whole surface, the app's upload/serve/variant/
+#                 purge flow, the release-phase guard, and blobs written by the
+#                 OLD adapter (installed from spec/storage/legacy_adapter) read by
+#                 the new one and the other way round.
+#   * production: the app booted with RAILS_ENV=production and its real
+#                 config/storage.yml entry pointed at the emulator, then the
+#                 release command from the Procfile.
+#
+# No secrets: the account name and key below are Azurite's fixed development
+# credentials, published in Microsoft's documentation and valid only against an
+# emulator. Nothing in this workflow can reach a real storage account.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storage-azurite-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  AZURITE_ACCOUNT_NAME: devstoreaccount1
+  AZURITE_ACCOUNT_KEY: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
+  AZURITE_BLOB_ENDPOINT: http://127.0.0.1:10000/devstoreaccount1
+
+jobs:
+  specs:
+    name: Storage specs (Azurite)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        ports:
+          - 10000:10000
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_storage_test
+      # Makes the specs FAIL, not skip, when Azurite, the old-adapter seed or
+      # HEIC-capable ImageMagick is missing.
+      AZURITE_REQUIRED: "1"
+      LEGACY_AZURE_CONTAINER: legacy-adapter-compat
+      LEGACY_AZURE_MANIFEST_DIR: ${{ github.workspace }}/tmp/legacy_adapter
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install ImageMagick with HEIC support
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
+          convert -list format | grep -i heic
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Build assets
+        run: |
+          yarn build
+          yarn build:css
+      - name: Prepare test database
+        run: bin/rails db:create db:schema:load
+      - name: Wait for Azurite
+        run: |
+          for _ in $(seq 1 30); do
+            if (exec 3<>/dev/tcp/127.0.0.1/10000) 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Azurite did not start listening on port 10000" >&2
+          exit 1
+      - name: Install the old adapter (Rails 8.0 AzureStorage + azure-storage-blob)
+        working-directory: spec/storage/legacy_adapter
+        env:
+          BUNDLE_GEMFILE: ${{ github.workspace }}/spec/storage/legacy_adapter/Gemfile
+          BUNDLE_PATH: ${{ github.workspace }}/tmp/legacy_adapter_bundle
+          BUNDLE_DEPLOYMENT: "false"
+          BUNDLE_FROZEN: "false"
+        run: bundle install --jobs 4
+      - name: Write blobs with the old adapter
+        working-directory: spec/storage/legacy_adapter
+        env:
+          BUNDLE_GEMFILE: ${{ github.workspace }}/spec/storage/legacy_adapter/Gemfile
+          BUNDLE_PATH: ${{ github.workspace }}/tmp/legacy_adapter_bundle
+          BUNDLE_DEPLOYMENT: "false"
+          BUNDLE_FROZEN: "false"
+        run: |
+          mkdir -p "$LEGACY_AZURE_MANIFEST_DIR"
+          bundle exec ruby seed.rb
+      - name: Run the storage specs against Azurite
+        run: >-
+          bundle exec rspec spec/storage spec/requests/azure_storage_flow_spec.rb
+          --format documentation --format json --out tmp/storage_specs.json
+      - name: Require that no storage spec was skipped
+        run: |
+          ruby -rjson -e '
+            summary = JSON.parse(File.read("tmp/storage_specs.json")).fetch("summary")
+            puts summary
+            abort("no examples ran") if summary.fetch("example_count") < 50
+            abort("#{summary.fetch("pending_count")} storage specs were skipped") unless summary.fetch("pending_count").zero?
+          '
+      - name: Read the new adapter's blobs back with the old adapter (rollback)
+        working-directory: spec/storage/legacy_adapter
+        env:
+          BUNDLE_GEMFILE: ${{ github.workspace }}/spec/storage/legacy_adapter/Gemfile
+          BUNDLE_PATH: ${{ github.workspace }}/tmp/legacy_adapter_bundle
+          BUNDLE_DEPLOYMENT: "false"
+          BUNDLE_FROZEN: "false"
+        run: bundle exec ruby read_back.rb
+
+  production:
+    name: Storage production mode (Azurite)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        ports:
+          - 10000:10000
+    # The app reads these exactly as it does in production when no credentials
+    # file is present (config/storage.yml); only the host points at the emulator.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_storage_production
+      AZURE_STORAGE_ACCOUNT_NAME: devstoreaccount1
+      AZURE_STORAGE_ACCESS_KEY: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
+      AZURE_STORAGE_BLOB_HOST: http://127.0.0.1:10000/devstoreaccount1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install ImageMagick with HEIC support
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
+          convert -list format | grep -i heic
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Load schema
+        run: bin/rails db:create db:schema:load
+      - name: Wait for Azurite
+        run: |
+          for _ in $(seq 1 30); do
+            if (exec 3<>/dev/tcp/127.0.0.1/10000) 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Azurite did not start listening on port 10000" >&2
+          exit 1
+      - name: Upload, serve, transcode and purge in production mode
+        # Step-level BUNDLE_WITHOUT, as in ci.yml's production boot: setup-ruby
+        # installs the full bundle, the app loads only what a deploy loads.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails runner spec/storage/production_round_trip.rb
+      - name: Run the Procfile's release command
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: |
+          release="$(sed -n 's/^release: //p' Procfile)"
+          echo "release command: $release"
+          case "$release" in
+            *"storage:verify db:migrate"*) ;;
+            *) echo "the release command no longer verifies storage before migrating" >&2; exit 1 ;;
+          esac
+          mkdir -p tmp
+          $release > tmp/release.log 2>&1 || { cat tmp/release.log; exit 1; }
+          cat tmp/release.log
+          grep -q "storage:verify: upload, download and signed URL round trip OK" tmp/release.log
+      - name: The release command must fail when the storage key is wrong
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: |
+          AZURE_STORAGE_ACCESS_KEY="$(printf 'not the real one' | base64)"
+          export AZURE_STORAGE_ACCESS_KEY
+          release="$(sed -n 's/^release: //p' Procfile)"
+          mkdir -p tmp
+          if $release > tmp/release_wrong_key.log 2>&1; then
+            cat tmp/release_wrong_key.log
+            echo "the release succeeded with a wrong storage key" >&2
+            exit 1
+          fi
+          cat tmp/release_wrong_key.log
+          grep -q "storage:verify FAILED" tmp/release_wrong_key.log

@@ -31,9 +31,9 @@ RSpec.describe AzureHealthcheck do
       # blob probe's round-trip comparison succeeds without touching the network.
       def fake_blob_service
         captured = nil
-        # Plain double: the real AzureStorageService class isn't loaded in test
-        # (azure-storage-blob is require:false and this env uses :local storage).
-        svc = double('AzureStorageService', container: 'test-container')
+        # Plain double: the real AzureBlobService class isn't loaded in test
+        # (azure-blob is require:false and this env uses disk storage).
+        svc = double('AzureBlobService', container: 'test-container')
         allow(svc).to receive(:upload) { |_key, io, **| captured = io.read }
         allow(svc).to receive(:download) { captured }
         allow(svc).to receive(:delete)

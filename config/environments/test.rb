@@ -48,8 +48,10 @@ Rails.application.configure do
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: "example.com" }
 
-  # Print deprecation notices to the stderr.
-  config.active_support.deprecation = :stderr
+  # A Rails deprecation fails the spec that triggers it, so the next upgrade's
+  # removals are found by CI and not in production. RAILS_DEPRECATIONS=stderr
+  # prints them instead (useful while working through a framework upgrade).
+  config.active_support.deprecation = ENV['RAILS_DEPRECATIONS'] == 'stderr' ? :stderr : :raise
 
   # Raises error for missing translations.
   # config.i18n.raise_on_missing_translations = true
