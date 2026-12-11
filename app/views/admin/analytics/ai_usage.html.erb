@@ -20,7 +20,7 @@
 <section class="admin-section">
   <div class="admin-chart">
     <h2 class="admin-chart__title">Prompts per Day — Guest vs. Signed-in</h2>
-    <p class="admin-chart__hint">Bounded by ThrottleLog retention (~2 days unless prune window is widened).</p>
+    <p class="admin-chart__hint">Bounded by ThrottleLog retention (<%= ThrottleLog::RETENTION.inspect %>).</p>
     <%= column_chart @metrics.prompts_by_audience, stacked: true, colors: ['#1b6ef3', '#b0bec5'] %>
   </div>
 
