@@ -1,10 +1,50 @@
 name: Production smoke tests
 
-# Runs the Playwright end-to-end smoke suite against the deployed app. Trigger
-# manually, or on the schedule below. All connection details are GitHub secrets;
-# nothing sensitive is committed.
+# The post-deploy gate: one pass/fail answer to "is the release that is live
+# healthy?", with nobody looking at the site.
+#
+#   1. bin/post-deploy-check  - anonymous curl checks: health, the deployed
+#      revision, the HTTPS redirect, security headers, public pages and their
+#      fingerprinted assets, cache headers, robots, sitemap.
+#   2. The Playwright suite (e2e/) - signs in as the dedicated smoke account
+#      (and proves a wrong password is refused), walks the signed-in app
+#      read-only, opens Skipper without sending a prompt, signs out, and walks
+#      the sign-up form with a throwaway account on an address that cannot
+#      receive mail, which it deletes again. e2e/guard.ts aborts any write a
+#      test did not declare.
+#
+# Step 2 only runs when step 1 passed; the job result is the verdict. A release
+# agent triggers it right after a deploy with the commit it expects to be live:
+#
+#   gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>
+#
+# and treats anything but a successful run as "roll back". It also runs daily
+# with no expected revision, as a plain health check.
+#
+# All connection details are repository secrets; nothing sensitive is committed
+# or printed (the gate replaces the host with "<host>" in its output). The same
+# two halves are tested on every pull request without secrets:
+# post-deploy-check.yml (the gate, against healthy and deliberately broken
+# releases) and the `e2e` job in ci.yml (this Playwright suite, against an app
+# booted in the runner).
 on:
   workflow_dispatch:
+    inputs:
+      expected_revision:
+        description: >-
+          Commit sha that must be live (7 to 40 hex digits). The gate waits for
+          it to start answering, then fails unless /up/revision reports it.
+          Leave empty to check whatever is deployed.
+        required: false
+        type: string
+        default: ""
+      wait_minutes:
+        description: >-
+          With an expected revision: how long to wait for that release to start
+          answering before giving up.
+        required: false
+        type: string
+        default: "15"
   schedule:
     # Once a day at 10:23 UTC (5:23 AM Eastern), off the top of the hour to
     # avoid GitHub's scheduling backlog.
@@ -16,20 +56,48 @@ on:
 permissions:
   contents: read
 
-# One smoke run at a time against production; a new one waits, never cancels.
+# One run at a time, never cancelled: two releases checked at once would each
+# see the other's revision.
 concurrency:
   group: production-smoke
   cancel-in-progress: false
 
 jobs:
   smoke:
-    name: Playwright smoke
+    name: Post-deploy gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
+    # The secrets are given only to the steps that use them, so the dependency
+    # install and browser download (third-party code) never see them.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check the workflow is configured
+        env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+        run: |
+          if [ -z "$SMOKE_BASE_URL" ]; then
+            echo "The SMOKE_BASE_URL secret is not set." >&2
+            exit 1
+          fi
+
+      # Inputs reach the script as environment variables only (never spliced
+      # into the command line); the script rejects anything that is not a sha.
+      - name: "Gate 1 of 2: bin/post-deploy-check"
+        env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+          EXPECTED_REVISION: ${{ inputs.expected_revision }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes }}
+        run: |
+          case "${WAIT_MINUTES:-15}" in
+            ''|*[!0-9]*) echo "wait_minutes must be a whole number." >&2; exit 2 ;;
+          esac
+          if [ -n "$EXPECTED_REVISION" ]; then
+            export POST_DEPLOY_WAIT="$(( ${WAIT_MINUTES:-15} * 60 ))"
+          fi
+          bin/post-deploy-check "$SMOKE_BASE_URL"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -43,15 +111,14 @@ jobs:
         # Downloads the browser and apt-installs its libraries: bounded retry.
         run: bin/ci-retry npx playwright install --with-deps chromium
 
-      # This job runs against production with the smoke token and a live login,
+      # This step runs against production with the smoke token and a live login,
       # so it must leave nothing downloadable behind: in a public repo anyone can
       # fetch workflow artifacts. Playwright traces record request headers and
-      # cookies (the X-Smoke-Test-Token header and the session), so traces are
-      # off, and the list reporter prints failures straight to the job log
-      # instead of building an HTML report. Do not add an artifact upload here.
-      # The secrets are given to this step only, so the dependency install and
-      # browser download above (third-party code) never see them.
-      - name: Run smoke suite
+      # cookies, screenshots show a signed-in page, and the HTML report embeds
+      # both, so playwright.config.ts writes none of them for a deployed target,
+      # and the flags below say so again. Failures are printed to the job log by
+      # the list reporter. Do not add an artifact upload to this workflow.
+      - name: "Gate 2 of 2: Playwright smoke (sign-in, signed-in pages, sign-out, sign-up)"
         env:
           SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}

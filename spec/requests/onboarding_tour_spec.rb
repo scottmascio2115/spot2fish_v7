@@ -33,6 +33,22 @@ RSpec.describe 'Onboarding tour', type: :request do
         expect(response.body).to include('Abraham.tours["skipper_intro"]')
       end
 
+      # The production smoke suite (e2e/) signs in as this account and must stay
+      # read-only: the tour's overlay would intercept its clicks, and finishing
+      # the tour writes an AbrahamHistory row.
+      it 'renders no tour at all for the automated smoke-test account' do
+        sign_in create(:user, :smoke_test)
+
+        get feed_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('Abraham.tours')
+        expect(response.body).not_to include('new Shepherd.Tour')
+
+        get feed_path, headers: { 'User-Agent' => 'Turbo Native iOS' }
+        expect(response.body).not_to include('Abraham.tours')
+      end
+
       it 'defines but does not auto-start the tour once it has been completed' do
         AbrahamHistory.create!(creator_id: user.id, controller_name: 'feed',
                                action_name: 'index', tour_name: 'skipper_intro')
