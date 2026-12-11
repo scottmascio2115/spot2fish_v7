@@ -29,6 +29,66 @@ RSpec.describe 'Comments', type: :request do
         expect(response.media_type).to eq('text/vnd.turbo-stream.html')
         expect(response.body).to include(ActionController::Base.helpers.dom_id(post_record, :comment_form))
       end
+
+      # Anglers with too many reported items can't post, add spots or log
+      # catches until an admin reviews them; commenting is closed the same way.
+      context 'when the user is suspended from posting' do
+        before { 3.times { create(:report, reportable: create(:post, user: user)) } }
+
+        it 'does not create the comment and explains why' do
+          expect do
+            post post_comments_path(post_record), params: { comment: { body: 'Sneaky comment' } }
+          end.not_to change(Comment, :count)
+          expect(response).to redirect_to(feed_path)
+          follow_redirect!
+          expect(response.body).to include('under review')
+        end
+
+        it 'answers a turbo submit with a flash stream, never a redirect' do
+          expect do
+            post post_comments_path(post_record), params: { comment: { body: 'Sneaky comment' } },
+                                                  headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+          end.not_to change(Comment, :count)
+          expect(response).not_to be_redirect
+          expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+          expect(response.body).to include('target="flash"', 'under review')
+        end
+
+        it 'does not notify the post author' do
+          allow(PushNotifier).to receive(:notify)
+
+          post post_comments_path(post_record), params: { comment: { body: 'Sneaky comment' } }
+
+          expect(PushNotifier).not_to have_received(:notify)
+        end
+
+        it 'does not create a comment on a spot or a trophy either' do
+          spot = create(:spot, :public, users: [create(:user)])
+          trophy = create(:catch, :public, :with_photo, fish: create(:fish)).trophies.first
+
+          expect do
+            post spot_comments_path(spot), params: { comment: { body: 'Sneaky comment' } }
+            post trophy_comments_path(trophy), params: { comment: { body: 'Sneaky comment' } }
+          end.not_to change(Comment, :count)
+        end
+
+        it 'can still read a thread and delete their own comment' do
+          mine = create(:comment, commentable: post_record, user: user, body: 'Posted before the suspension')
+
+          get post_comments_path(post_record), headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+          expect(response.body).to include('Posted before the suspension')
+
+          expect { delete post_comment_path(post_record, mine) }.to change(Comment, :count).by(-1)
+        end
+
+        it 'can comment again once the reports are resolved' do
+          Report.update_all(status: Report.statuses[:dismissed])
+
+          expect do
+            post post_comments_path(post_record), params: { comment: { body: 'Back in good standing' } }
+          end.to change(post_record.comments, :count).by(1)
+        end
+      end
     end
   end
 
