@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+#
+# Proves that a database at the schema production is running, holding messy
+# data, migrates cleanly to this checkout with the Procfile's release command,
+# and that the app then works on it. It is the check a person would otherwise
+# do by hand around the first deploy that carries these migrations:
+#
+#   1. confirms the deployed commit is an ancestor of this checkout;
+#   2. loads db/schema.rb exactly as it was at that commit into an empty
+#      database, with that commit's schema_migrations, so Rails sees every
+#      migration added since as pending;
+#   3. fills it with script/upgrade_path/seed.sql: ordinary content, rows at
+#      the edges of what the old schema allowed, and deliberately dirty join
+#      rows (duplicates, orphans, NULLs), each kind in more rows than one
+#      delete batch;
+#   4. runs the Procfile's `release` command in production mode;
+#   5. requires: no pending migration; a schema dumped from the migrated
+#      database identical to the committed db/schema.rb; every row of every
+#      table unchanged except exactly the dirty rows the migrations document
+#      (script/upgrade_path/verify_data.rb); no statement in the migrations'
+#      own SQL that is unsafe on a live table (script/upgrade_path/sql_audit.rb);
+#   6. runs the release command again (nothing may run), then replays every
+#      migration that runs outside a transaction against the already-migrated
+#      database, as a retry after a half-finished release would;
+#   7. runs the post-deploy rake tasks (dry runs must change nothing; the
+#      throttle-log prune must delete exactly the expired rows);
+#   8. boots the app on the migrated database and requests pages signed out,
+#      signed in and as an admin (script/upgrade_path/pages.rb).
+#
+# Used by .github/workflows/upgrade-path.yml. To run it locally, point
+# DATABASE_URL at a scratch database whose name contains "upgrade" (it is
+# dropped and recreated), set SECRET_KEY_BASE_DUMMY=1, the placeholder storage
+# values ci.yml uses and SKIP_STORAGE_VERIFY=1 (or run Azurite as the workflow
+# does), after `yarn install`.
+#
+# DEPLOYED_SHA is the commit production runs. Move it forward after each
+# production deploy; the check then covers only what is still undeployed.
+set -euo pipefail
+
+DEPLOYED_SHA="${DEPLOYED_SHA:-954fc19c270b4a3277ddff5e1c08990ce112a600}"
+
+: "${DATABASE_URL:?point DATABASE_URL at a scratch database}"
+export RAILS_ENV=production
+WORK="${UPGRADE_PATH_DIR:-tmp/upgrade_path}"
+PASSWORD="upgrade-path-$$-${RANDOM}"
+
+say() { printf '\n== %s\n' "$*"; }
+fail() {
+  printf '\nFAILED: %s\n' "$*" >&2
+  exit 1
+}
+sql() { psql "$DATABASE_URL" -X -A -t -q -v ON_ERROR_STOP=1 -c "$1"; }
+expect_sql() {
+  local what="$1" query="$2" expected="$3" value
+  value="$(sql "$query")"
+  [ "$value" = "$expected" ] || fail "$what: expected $expected, got $value"
+  echo "ok: $what ($value)"
+}
+procfile_command() {
+  local command
+  command="$(sed -n "s/^$1:[[:space:]]*//p" Procfile)"
+  [ -n "$command" ] || fail "Procfile has no '$1' entry"
+  printf '%s' "$command"
+}
+snapshot() { bundle exec ruby script/upgrade_path/snapshot.rb "$WORK/$1.json"; }
+compare() { ruby script/upgrade_path/verify_data.rb "$1" "$WORK/$2.json" "$WORK/$3.json"; }
+# Runs a command with its output saved to $WORK/<name>.log; shows the log if it fails.
+logged() {
+  local name="$1"
+  shift
+  if ! "$@" > "$WORK/$name.log" 2>&1; then
+    tail -n 150 "$WORK/$name.log" >&2
+    fail "$name failed (last 150 lines above; full log in $WORK/$name.log)"
+  fi
+}
+# The schema file Rails would write from the database as it is now.
+dump_schema() {
+  logged "schema_dump_$1" env SCHEMA="$WORK/schema_$1.rb" bundle exec rails db:schema:dump
+  if ! diff -u db/schema.rb "$WORK/schema_$1.rb" > "$WORK/schema_$1.diff"; then
+    cat "$WORK/schema_$1.diff" >&2
+    fail "the migrated database does not match the committed db/schema.rb ($2)"
+  fi
+  echo "ok: schema dumped from the migrated database is identical to db/schema.rb ($2)"
+}
+no_pending_migrations() {
+  logged "pending_$1" bundle exec rails db:abort_if_pending_migrations
+  expect_sql "migrations recorded" "select count(*) from schema_migrations" "$(find db/migrate -name '*.rb' | wc -l | tr -d ' ')"
+}
+
+rm -rf "$WORK"
+mkdir -p "$WORK"
+
+say "1. The deployed commit is an ancestor of this checkout"
+git cat-file -e "${DEPLOYED_SHA}^{commit}" 2>/dev/null ||
+  fail "commit $DEPLOYED_SHA is not in this clone (the workflow must check out with full history)"
+git merge-base --is-ancestor "$DEPLOYED_SHA" HEAD ||
+  fail "$DEPLOYED_SHA is not an ancestor of HEAD: this checkout does not descend from what is deployed"
+echo "ok: $DEPLOYED_SHA is an ancestor of $(git rev-parse --short HEAD)"
+
+git show "$DEPLOYED_SHA:db/schema.rb" > "$WORK/deployed_schema.rb"
+git ls-tree --name-only "$DEPLOYED_SHA" db/migrate/ | sed -n 's|^db/migrate/\([0-9]*\)_.*\.rb$|\1|p' | sort > "$WORK/deployed_versions.txt"
+find db/migrate -name '*.rb' | sed -n 's|^db/migrate/\([0-9]*\)_.*\.rb$|\1|p' | sort > "$WORK/current_versions.txt"
+comm -13 "$WORK/deployed_versions.txt" "$WORK/current_versions.txt" > "$WORK/pending_versions.txt"
+removed="$(comm -23 "$WORK/deployed_versions.txt" "$WORK/current_versions.txt" | tr '\n' ' ')"
+[ -z "$removed" ] || fail "migrations that production has already run were deleted from db/migrate: $removed"
+edited="$(git diff --name-only --diff-filter=MRT "$DEPLOYED_SHA" HEAD -- db/migrate | tr '\n' ' ')"
+[ -z "$edited" ] || fail "migrations that production has already run were edited (they never run again there): $edited"
+pending_count="$(wc -l < "$WORK/pending_versions.txt" | tr -d ' ')"
+[ "$pending_count" -gt 0 ] || {
+  echo "No migration has been added since $DEPLOYED_SHA: nothing to prove."
+  exit 0
+}
+echo "ok: $pending_count migrations added since the deployed commit:"
+sed 's/^/     /' "$WORK/pending_versions.txt"
+
+say "2. An empty database at the deployed schema"
+database="${DATABASE_URL##*/}"
+database="${database%%\?*}"
+case "$database" in
+  *upgrade*) ;;
+  *) fail "refusing to drop database '$database': its name must contain 'upgrade'" ;;
+esac
+maintenance="${DATABASE_URL%/*}/postgres"
+psql "$maintenance" -X -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"$database\"" -c "CREATE DATABASE \"$database\""
+bundle exec ruby script/upgrade_path/load_deployed_schema.rb "$WORK/deployed_schema.rb" "$WORK/deployed_versions.txt"
+expect_sql "queue tables before the release" "select count(*) from pg_tables where tablename like 'solid\\_queue\\_%'" "0"
+expect_sql "constraints on the trip join tables before the release" \
+  "select count(*) from pg_constraint where conrelid in ('spot_trips'::regclass, 'trip_users'::regclass)" "0"
+
+say "3. Representative and deliberately dirty data, written against the old schema"
+hash="$(PASSWORD="$PASSWORD" bundle exec ruby -rbcrypt -e 'print BCrypt::Password.create(ENV.fetch("PASSWORD"), cost: 4)')"
+psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v "pw_hash=$hash" -f script/upgrade_path/seed.sql > /dev/null
+snapshot before
+
+release="$(procfile_command release)"
+say "4. Release phase: $release"
+if [ -z "${SKIP_STORAGE_VERIFY:-}" ]; then
+  # The release command starts with storage:verify. The workflow points the
+  # app's real storage entry at an Azurite emulator, which starts empty: give
+  # it the container production already has. (Locally, with no emulator, set
+  # SKIP_STORAGE_VERIFY=1; storage-azurite.yml covers that step on its own.)
+  [ -n "${AZURE_STORAGE_BLOB_HOST:-}" ] || fail "set AZURE_STORAGE_BLOB_HOST to a storage emulator, or SKIP_STORAGE_VERIFY=1"
+  logged storage_container bundle exec rails runner '
+    client = ActiveStorage::Blob.service.client
+    client.create_container unless client.container_exist?'
+fi
+# RAILS_LOG_LEVEL=debug changes nothing but the logging: it makes Active
+# Record print every statement the migrations execute, which is what
+# sql_audit.rb reads. The second release run below uses the default level.
+logged release env RAILS_LOG_LEVEL=debug bash -c "$release"
+grep -E '^== |storage:verify' "$WORK/release.log" || true
+migrated="$(grep -c -E '^== [0-9]+ .*: migrated' "$WORK/release.log" || true)"
+[ "$migrated" = "$pending_count" ] || fail "the release ran $migrated migration(s), expected $pending_count"
+if [ -z "${SKIP_STORAGE_VERIFY:-}" ]; then
+  grep -q "storage:verify: upload, download and signed URL round trip OK" "$WORK/release.log" ||
+    fail "the release command did not verify storage"
+fi
+
+say "5. After the release"
+no_pending_migrations after_release
+dump_schema after_release "after the release"
+snapshot after
+compare migrated before after
+ruby script/upgrade_path/sql_audit.rb "$WORK/release.log" "$WORK/deployed_schema.rb" | tee "$WORK/sql_audit.txt"
+
+say "6a. A second release runs nothing"
+logged release_again bash -c "$release"
+if grep -q -E '^== [0-9]+ ' "$WORK/release_again.log"; then
+  grep -E '^== [0-9]+ ' "$WORK/release_again.log" >&2
+  fail "the second release ran a migration"
+fi
+snapshot after_second_release
+compare unchanged after after_second_release
+echo "ok: the second release ran no migration and changed no row"
+
+say "6b. Migrations that run outside a transaction can be run again"
+# A migration with disable_ddl_transaction! that fails part-way leaves its
+# finished steps in place and is not recorded, so the next release runs it
+# from the top against a database it has already partly (here: fully)
+# changed. Transactional migrations cannot get into that state: they roll
+# back whole.
+replayed=0
+while read -r version; do
+  file="$(find db/migrate -name "${version}_*.rb")"
+  if grep -q '^ *disable_ddl_transaction!' "$file"; then
+    sql "delete from schema_migrations where version = '$version'"
+    replayed=$((replayed + 1))
+  fi
+done < "$WORK/pending_versions.txt"
+logged replay bundle exec rails db:migrate
+reran="$(grep -c -E '^== [0-9]+ .*: migrated' "$WORK/replay.log" || true)"
+[ "$reran" = "$replayed" ] || fail "replayed $reran migration(s), expected $replayed"
+no_pending_migrations after_replay
+dump_schema after_replay "after replaying $replayed non-transactional migrations"
+snapshot after_replay
+compare unchanged after after_replay
+expect_sql "invalid indexes" "select count(*) from pg_index where not indisvalid or not indisready" "0"
+expect_sql "constraints left unvalidated" "select count(*) from pg_constraint where not convalidated" "0"
+
+say "7. Post-deploy rake tasks on the migrated data"
+logged trophies bundle exec rails trophies:reevaluate_private
+cat "$WORK/trophies.log"
+grep -q "^1 trophy(ies) held by a private catch, across 1 species\.$" "$WORK/trophies.log" || fail "trophies:reevaluate_private did not find the one private trophy"
+grep -q "trophy 3 (weight) catch 2 fish 2" "$WORK/trophies.log" || fail "trophies:reevaluate_private listed the wrong trophy"
+grep -q "^Dry run: nothing changed" "$WORK/trophies.log" || fail "trophies:reevaluate_private was not a dry run"
+
+logged trips bundle exec rails trips:backfill_creators
+cat "$WORK/trips.log"
+grep -q "^7 trip(s) without a creator\.$" "$WORK/trips.log" || fail "trips:backfill_creators did not see all 7 trips"
+# Trips 1, 4 and 5 have one member only now that the duplicate and orphaned
+# member rows are gone; 2 and 7 have several; 3 and 6 have none.
+grep -q "trip 1: creator would be user 2$" "$WORK/trips.log" || fail "trip 1 should get user 2"
+grep -q "trip 4: creator would be user 3$" "$WORK/trips.log" || fail "trip 4 should get user 3"
+grep -q "trip 5: creator would be user 2$" "$WORK/trips.log" || fail "trip 5 should get user 2"
+grep -q "^Dry run: nothing changed. 3 single-member trip(s) to update, 2 multi-member trip(s) left without a creator (any member can still delete them), 2 with no members\." "$WORK/trips.log" ||
+  fail "trips:backfill_creators printed an unexpected summary"
+snapshot after_dry_runs
+compare unchanged after after_dry_runs
+echo "ok: both dry runs changed no row"
+
+logged prune bundle exec rails throttle_logs:prune
+cat "$WORK/prune.log"
+grep -q "^Pruned 3 throttle log(s)" "$WORK/prune.log" || fail "throttle_logs:prune should delete exactly 3 rows"
+snapshot after_prune
+compare pruned after after_prune
+
+say "8. The app serves pages from the migrated database"
+# The pages are rendered for real, so they need the asset build a deploy has.
+logged assets bundle exec rails assets:precompile
+# Errors only: at the default level every request would be logged here.
+RAILS_LOG_LEVEL=error UPGRADE_PATH_PASSWORD="$PASSWORD" bundle exec rails runner script/upgrade_path/pages.rb
+
+say "Upgrade path proven for $pending_count migrations since ${DEPLOYED_SHA:0:7}"

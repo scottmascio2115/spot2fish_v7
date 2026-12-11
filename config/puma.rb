@@ -36,6 +36,16 @@ port ENV.fetch("PORT", 3000), "0.0.0.0"
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
 
+# One worker means single mode. Puma reads WEB_CONCURRENCY by itself, and would
+# take "1" as cluster mode with one worker: a master plus one forked worker,
+# which serves no more requests than single mode, holds about half as much
+# memory again (245 MB against 158 MB after the same requests in the image the
+# "Heroku build" workflow builds) and makes Puma warn at every boot. Nobody
+# sets "1" by hand, but Heroku's Node.js buildpack exports WEB_CONCURRENCY on
+# every dyno, sized from the dyno's memory, and on a 512 MB dyno that is 1.
+# Two or more still means cluster mode.
+workers 0 if ENV["WEB_CONCURRENCY"].to_s.strip == "1"
+
 # Background jobs: run the Solid Queue supervisor inside this web process, so
 # there is no separate worker dyno to pay for or to remember to start.
 #
@@ -51,7 +61,7 @@ plugin :tmp_restart
 #
 # Exactly one supervisor runs however many Puma workers there are: the plugin
 # hooks Puma's launcher, which lives in the single-mode process or, in cluster
-# mode (WEB_CONCURRENCY >= 1), in the master, never in the forked workers. The
+# mode (WEB_CONCURRENCY >= 2), in the master, never in the forked workers. The
 # master only has the app loaded when it is preloaded, hence `preload_app!`
 # (already Puma's default with two or more workers; a no-op in single mode).
 #
