@@ -64,7 +64,7 @@
       <p>This is how your fishing crew starts. Check out their profile, follow back, and share a spot or catch to keep the stoke going.</p>
     </div>
     <div class="cta">
-      <a href="https://www.spot2fish.com/profiles/<%= @follower.id %>">See who's following you</a>
+      <a href="<%= Rails.configuration.x.mailer_site_url %>/profiles/<%= @follower.id %>">See who's following you</a>
     </div>
     <%= render 'layouts/email_footer' %>
   </div>

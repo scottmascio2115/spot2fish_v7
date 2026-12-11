@@ -1,3 +1,5 @@
+@use 'sass:color';
+
 // Trophy Case — deliberately set apart from the rest of the app. Where spot and
 // catch cards are flat MD3 surfaces, a trophy gets gilded: a warm gold gradient
 // frame, an engraved ribbon, and the record value stamped over the catch photo
@@ -105,7 +107,7 @@ $trophy-bronze-soft: #f0d9bf;
   box-shadow: 0 6px 18px rgba(169, 116, 59, 0.18);
 
   .m3-trophy-card__ribbon {
-    background: linear-gradient(145deg, $trophy-bronze, darken($trophy-bronze, 8%));
+    background: linear-gradient(145deg, $trophy-bronze, color.adjust($trophy-bronze, $lightness: -8%));
   }
 
   &:hover {
@@ -118,7 +120,7 @@ $trophy-bronze-soft: #f0d9bf;
   align-items: center;
   gap: 0.4rem;
   padding: 0.5rem 0.875rem;
-  background: linear-gradient(145deg, $trophy-gold, darken($trophy-gold, 8%));
+  background: linear-gradient(145deg, $trophy-gold, color.adjust($trophy-gold, $lightness: -8%));
   color: #fff;
   font-size: 0.8125rem;
   letter-spacing: 0.02em;

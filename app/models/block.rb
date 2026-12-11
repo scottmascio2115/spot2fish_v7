@@ -14,6 +14,7 @@ class Block < ApplicationRecord
   validate :not_self
 
   after_create :sever_followships
+  after_create :sever_spot_shares
 
   # Whether a block exists between the two users in either direction.
   def self.between?(user, other)
@@ -34,5 +35,15 @@ class Block < ApplicationRecord
     Follow.where(follower_id: blocker_id, followed_id: blocked_id)
           .or(Follow.where(follower_id: blocked_id, followed_id: blocker_id))
           .destroy_all
+  end
+
+  # A shared spot hands its recipient the exact coordinates. Sharing is only
+  # ever allowed with anglers the owner follows (SpotsController#spot_params),
+  # and the block has just ended that follow — so end the shares between the
+  # pair too, both ways, or the blocked angler keeps the honey hole.
+  def sever_spot_shares
+    SpotShare.where(user_id: blocked_id, spot_id: UserSpot.where(user_id: blocker_id).select(:spot_id))
+             .or(SpotShare.where(user_id: blocker_id, spot_id: UserSpot.where(user_id: blocked_id).select(:spot_id)))
+             .destroy_all
   end
 end

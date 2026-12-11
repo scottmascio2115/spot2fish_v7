@@ -33,6 +33,48 @@ RSpec.describe AddUserToTrip, type: :job do
       end
     end
 
+    # Blocking bars interaction between the pair; a trip invite is one more way
+    # to reach (and push-notify) someone who has blocked you.
+    context 'when the invitee and a trip member have a block between them' do
+      let(:organizer) { create(:user) }
+      let(:invitee) { create(:user) }
+      let(:trip) { create(:trip, users: [organizer], name: 'Come fish with me') }
+      let(:params) { { user_email: invitee.email } }
+
+      before do
+        create(:trip_email, trip: trip, email: invitee.email)
+        allow(PushNotifier).to receive(:notify)
+      end
+
+      it 'does not add an angler who blocked the organizer, or notify them' do
+        invitee.block(organizer)
+
+        expect(AddUserToTrip.new.perform(params)).to be(false)
+
+        expect(trip.reload.users).to contain_exactly(organizer)
+        expect(PushNotifier).not_to have_received(:notify)
+        expect(TripSummaryMailer).not_to have_received(:summary_email)
+      end
+
+      it 'does not add an angler the organizer has blocked' do
+        organizer.block(invitee)
+
+        AddUserToTrip.new.perform(params)
+
+        expect(trip.reload.users).to contain_exactly(organizer)
+      end
+
+      it 'adds them as usual once the block is lifted' do
+        invitee.block(organizer)
+        invitee.unblock(organizer)
+
+        AddUserToTrip.new.perform(params)
+
+        expect(trip.reload.users).to contain_exactly(organizer, invitee)
+        expect(PushNotifier).to have_received(:notify)
+      end
+    end
+
     context 'when the trip is not found' do
       let(:params) { { user_email: 'junk' } }
 

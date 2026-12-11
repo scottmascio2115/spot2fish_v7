@@ -3,6 +3,7 @@
 class Spot < ApplicationRecord
   include Reportable
   include Sluggable
+  include LocationRefresh
 
   # Degrees of latitude/longitude to round to when showing a public spot to a
   # non-owner. ~0.01° ≈ 0.7 mi, enough to obscure a "honey hole" while keeping
@@ -30,8 +31,6 @@ class Spot < ApplicationRecord
       spot.country ||= geo.country
     end
   end
-
-  after_commit :enqueue_geocode, on: %i[create update], if: :should_geocode?
 
   # private_spot=0, shared=1, public_spot=2 (`private`/`public` are Ruby keywords)
   enum :visibility, { private_spot: 0, shared: 1, public_spot: 2 }
@@ -144,16 +143,5 @@ class Spot < ApplicationRecord
 
   def loaded_owner_ids
     user_spots.loaded? ? user_spots.map(&:user_id) : users.map(&:id)
-  end
-
-  # Geocode only when we have coordinates but no city yet, and the coordinates
-  # are new/changed — avoids hammering Nominatim on unrelated saves.
-  def should_geocode?
-    lat.present? && long.present? && city.blank? &&
-      (saved_change_to_lat? || saved_change_to_long? || previously_new_record?)
-  end
-
-  def enqueue_geocode
-    GeocodeSpotJob.perform_async(id)
   end
 end

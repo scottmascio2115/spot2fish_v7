@@ -65,6 +65,15 @@ RSpec.describe 'Trips', type: :request do
         trip = create(:trip, users: [user])
         expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
       end
+
+      it 'destroys a trip that has invited emails' do
+        trip = create(:trip, users: [user])
+        create(:trip_email, trip: trip, email: 'pal@example.com')
+
+        expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
+        expect(TripEmail.where(trip_id: trip.id)).to be_empty
+        expect(response).to redirect_to(trips_path)
+      end
     end
   end
 end
