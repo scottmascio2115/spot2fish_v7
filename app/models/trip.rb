@@ -5,7 +5,9 @@ class Trip < ApplicationRecord
   has_many :users, through: :trip_users
   has_many :spot_trips
   has_many :spots, through: :spot_trips
-  has_many :trip_emails
+  # trip_emails carries a foreign key to trips, so a trip with invited emails
+  # can only be deleted once those rows are gone.
+  has_many :trip_emails, dependent: :destroy
 
   accepts_nested_attributes_for :spots, reject_if: :all_blank, allow_destroy: true
   attr_accessor :emails
