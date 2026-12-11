@@ -8,7 +8,7 @@ class AddUserToTrip < ApplicationJob
   def perform(params)
     email = params[:user_email]
     trip = find_trip_by_email(email)
-    return false unless trip
+    return false if trip.nil? || blocked_from_trip?(trip, email)
 
     user = find_or_create_user(email)
     add_user_to_trip(trip, user)
@@ -23,6 +23,15 @@ class AddUserToTrip < ApplicationJob
 
   def find_trip_by_email(email)
     TripEmail.find_by(email:)&.trip
+  end
+
+  # A block in either direction between the invitee and anyone already on the
+  # trip bars the invite: otherwise a blocked angler could still pull the
+  # blocker into a trip (and ping them with a push whose text they control)
+  # just by typing the blocker's email.
+  def blocked_from_trip?(trip, email)
+    invitee = User.find_by(email:)
+    invitee.present? && trip.users.any? { |member| Block.between?(member, invitee) }
   end
 
   def find_or_create_user(email)

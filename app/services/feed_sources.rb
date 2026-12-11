@@ -144,7 +144,7 @@ class FeedSources
 
   def trophy_includes(scope)
     scope.not_under_review
-         .includes(:fish, catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }])
+         .includes(:fish, :likes, catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }])
   end
 
   # A recast renders the underlying post card (with a "recast this" lead-in), so

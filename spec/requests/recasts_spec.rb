@@ -34,6 +34,25 @@ RSpec.describe 'Recasts', type: :request do
     end.not_to change(Recast, :count)
   end
 
+  # Same rule as likes: a reported post is hidden until an admin reviews it.
+  it 'refuses to recast a post that is under review' do
+    target = create(:post)
+    create(:report, reportable: target)
+
+    expect do
+      post recasts_path, params: { post_id: target.id },
+                         headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+    end.not_to change(Recast, :count)
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'still lets you undo a recast of a post that was reported afterwards' do
+    recast = create(:recast, user: user)
+    create(:report, reportable: recast.post)
+
+    expect { delete recast_path(recast) }.to change(Recast, :count).by(-1)
+  end
+
   it 'requires authentication' do
     sign_out user
     target = create(:post)
