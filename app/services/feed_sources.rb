@@ -109,7 +109,7 @@ class FeedSources
     ids = followed_author_ids
     [['Post',   Post.non_videos.where(user_id: ids).not_under_review, %i[id created_at]],
      ['Catch',  Catch.where(user_id: ids).shared_publicly.not_under_review, %i[id created_at]],
-     ['Trophy', Trophy.joins(:catch).where(catches: { user_id: ids }).not_under_review,
+     ['Trophy', Trophy.joins(:catch).where(catches: { user_id: ids }).visible,
       %w[trophies.id trophies.created_at]],
      ['Recast', Recast.visible.where(user_id: ids), %w[recasts.id recasts.created_at]]]
   end
@@ -142,8 +142,10 @@ class FeedSources
          .includes(:likes, :fish, :spot, user: { avatar_attachment: :blob }).with_attached_photo
   end
 
+  # `visible` (not just not_under_review): a trophy never rides into a feed on
+  # a private catch, including one made private mid-scroll.
   def trophy_includes(scope)
-    scope.not_under_review
+    scope.visible
          .includes(:fish, :likes, catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }])
   end
 
