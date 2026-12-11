@@ -9,6 +9,8 @@ production:
   adapter: redis
   url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
   channel_prefix: spot2fish_clone_production
+  # redis 5 cut the default connect/read/write timeout from 5s to 1s; keep 5s.
+  timeout: 5
   # Heroku Redis uses TLS (rediss://) with a self-signed cert; skip verification.
   ssl_params:
     verify_mode: <%= OpenSSL::SSL::VERIFY_NONE %>
