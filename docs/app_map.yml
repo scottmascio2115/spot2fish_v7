@@ -723,6 +723,7 @@ features:
       - spec/factories_spec.rb
       - spec/agent_loop/**
       - spec/coverage/**
+      - spec/routing/**
       - e2e/smoke.spec.ts
       - e2e/features.spec.ts
     skills: [migration, check]
