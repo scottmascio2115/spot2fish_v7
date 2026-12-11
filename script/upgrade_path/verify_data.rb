@@ -1,0 +1,263 @@
+# frozen_string_literal: true
+
+# Compares two snapshots written by script/upgrade_path/snapshot.rb, for
+# bin/ci-upgrade-path. Standard library only.
+#
+#   ruby script/upgrade_path/verify_data.rb migrated  <before.json> <after.json>
+#   ruby script/upgrade_path/verify_data.rb unchanged <a.json> <b.json>
+#   ruby script/upgrade_path/verify_data.rb pruned    <a.json> <b.json>
+#
+# `migrated` is the check on the migrations themselves. It works out, from the
+# BEFORE snapshot and the rules the constraint migrations document, exactly
+# which rows may be gone or changed afterwards, and requires the AFTER snapshot
+# to be that and nothing else, for every column of every table that existed
+# before. So a migration that drops one extra row, rewrites a value, or leaves
+# a dirty row behind fails here, in any table, not only the ones it was meant
+# to touch.
+#
+# The rules are written a second time below as plain literals for the
+# hand-made rows of seed.sql (SENTINELS), so a mistake in the rule code cannot
+# quietly agree with the same mistake in a migration.
+#
+# `unchanged` requires two snapshots to be identical (a second migration run, a
+# dry-run rake task). `pruned` allows exactly the throttle logs that
+# `rake throttle_logs:prune` is documented to delete.
+
+require 'json'
+
+module UpgradePath
+  class DataCheck
+    # Tables the migrations create. They must be new, and empty.
+    NEW_TABLE = /\Asolid_queue_/
+    # Columns the migrations add to existing tables, with the value every
+    # existing row must have afterwards.
+    NEW_COLUMNS = {
+      'catches' => { 'trophy_revoked_at' => nil },
+      'trips' => { 'creator_id' => nil },
+      'users' => { 'failed_attempts' => 0, 'locked_at' => nil }
+    }.freeze
+    # The tables holding what anglers wrote. No row of these may change at all.
+    CONTENT = %w[users spots trips catches trophies posts comments likes recasts follows blocks reports
+                 chats messages spot_shares trip_emails throttle_logs device_tokens fishes abraham_histories].freeze
+    # seed.sql must really contain each kind of dirty row, or passing means nothing.
+    MINIMUM_REMOVED = { 'user_spots' => 5_000, 'spot_trips' => 25_000, 'trip_users' => 25_000,
+                        'email_prospects' => 10_000 }.freeze
+    PRUNED_THROTTLE_LOGS = [4, 5, 6].freeze
+
+    # The hand-made rows of seed.sql as they must be afterwards, as literals.
+    SPOT_TRIPS = [[1, 1], [1, 2], [1, 5], [2, 1], [3, 2], [4, 7], [5, 7], [8, 4]].freeze
+    TRIP_USERS = [[1, 2], [2, 1], [2, 2], [2, 3], [4, 3], [5, 2], [7, 2], [7, 3]].freeze
+    USER_SPOTS = [1, 2, 3, 4, 7, 8, 9, 10, 11, 12].freeze
+    PROSPECTS = [1, 2, 6, 7, 9, 11].freeze
+    CONTENT_COUNTS = { 'users' => 10, 'spots' => 10, 'trips' => 7, 'catches' => 6, 'trophies' => 4, 'posts' => 5,
+                       'comments' => 5, 'likes' => 5, 'follows' => 5, 'blocks' => 1, 'reports' => 5, 'chats' => 3,
+                       'messages' => 5, 'throttle_logs' => 7, 'trip_emails' => 3 }.freeze
+
+    def initialize(before, after)
+      @before = before
+      @after = after
+      @failures = []
+    end
+
+    attr_reader :failures
+
+    def migrated
+      structure
+      expected = expected_after_migration
+      @before.each_key { |table| compare(table, expected.fetch(table), @after.dig(table, 'rows') || []) }
+      new_columns
+      new_tables
+      seed_is_dirty_enough(expected)
+      sentinels
+      self
+    end
+
+    def unchanged(except: {})
+      (@before.keys | @after.keys).each do |table|
+        next failures << "#{table}: table exists in only one snapshot" unless @before[table] && @after[table]
+
+        skip = except.fetch(table, [])
+        rows = @before[table]['rows'].reject { |row| skip.include?(row['id']) }
+        compare(table, rows, @after[table]['rows'], columns: @after[table]['columns'])
+      end
+      self
+    end
+
+    def pruned
+      present = @before.dig('throttle_logs', 'rows').map { |row| row['id'] }
+      missing = PRUNED_THROTTLE_LOGS - present
+      failures << "throttle_logs: rows #{missing} were already gone before the prune" if missing.any?
+      unchanged(except: { 'throttle_logs' => PRUNED_THROTTLE_LOGS })
+    end
+
+    private
+
+    # Every table and column of the deployed schema is still there.
+    def structure
+      @before.each do |table, data|
+        next failures << "#{table}: table is gone after the migrations" unless @after[table]
+
+        gone = data['columns'] - @after[table]['columns']
+        failures << "#{table}: column(s) #{gone.join(', ')} are gone after the migrations" if gone.any?
+      end
+    end
+
+    # ---- what the migrations are documented to do --------------------------
+
+    def expected_after_migration
+      expected = @before.transform_values { |data| data['rows'] }
+      expected['user_spots'] = keep_lowest_id(expected['user_spots'], %w[user_id spot_id])
+      expected['spot_trips'] = clean_join(expected['spot_trips'], 'spot_id' => 'spots', 'trip_id' => 'trips')
+      expected['trip_users'] = clean_join(expected['trip_users'], 'trip_id' => 'trips', 'user_id' => 'users')
+      expected['email_prospects'] = merge_prospects(expected['email_prospects'])
+      expected
+    end
+
+    # AddUniqueIndexToUserSpots: one row per pair, the first one written.
+    def keep_lowest_id(rows, key)
+      rows.group_by { |row| row.values_at(*key) }.map { |_, copies| copies.min_by { |row| row['id'] } }
+    end
+
+    # AddNotNullToTripJoinColumns, AddForeignKeysToTripJoinTables,
+    # AddUniqueIndexesToTripJoinTables: no NULL side, both parents exist (a
+    # soft-deleted parent still exists), one row per pair.
+    def clean_join(rows, parents)
+      ids = parents.transform_values { |table| @before.fetch(table)['rows'].to_set { |row| row['id'] } }
+      rows.select { |row| parents.keys.all? { |column| ids[column].include?(row[column]) } }.uniq
+    end
+
+    # AddUniqueIndexToEmailProspectsEmail: rows without an address go; of each
+    # exact address the first row stays, unsubscribed if any copy was, with the
+    # earliest announcement time any copy had.
+    def merge_prospects(rows)
+      rows.reject { |row| row['email'].nil? }.group_by { |row| row['email'] }.map do |_, copies|
+        survivor = copies.min_by { |row| row['id'] }
+        next survivor if copies.one?
+
+        survivor.merge('email_enrolled' => copies.all? { |row| row['email_enrolled'] },
+                       'ios_announcement_sent_at' => copies.filter_map { |row| row['ios_announcement_sent_at'] }.min)
+      end
+    end
+
+    # ---- comparison ---------------------------------------------------------
+
+    # Compares on the columns the table had BEFORE, so an added column does not
+    # count as a change (new_columns checks those).
+    def compare(table, expected, actual, columns: @before[table]['columns'])
+      want = expected.map { |row| row.slice(*columns) }.tally
+      have = actual.map { |row| row.slice(*columns) }.tally
+      return if want == have
+
+      missing = want.select { |row, count| have.fetch(row, 0) < count }.keys
+      extra = have.select { |row, count| want.fetch(row, 0) < count }.keys
+      failures << "#{table}: #{missing.size} expected row(s) missing or changed, #{extra.size} unexpected row(s). " \
+                  "#{sample('missing', missing)}#{sample('unexpected', extra)}".strip
+    end
+
+    # Ids and key columns only: the log of a public repository's CI should not
+    # carry row contents, even made-up ones.
+    def sample(label, rows)
+      return '' if rows.empty?
+
+      keys = rows.first(5).map { |row| row.slice('id', 'user_id', 'spot_id', 'trip_id').compact }
+      "#{label}: #{keys.inspect}#{' ...' if rows.size > 5} "
+    end
+
+    def new_columns
+      NEW_COLUMNS.each do |table, columns|
+        next unless @after[table] # reported by `structure`
+
+        columns.each do |column, value|
+          if @before[table]['columns'].include?(column)
+            next failures << "#{table}.#{column}: already existed before the migrations"
+          end
+          unless @after[table]['columns'].include?(column)
+            next failures << "#{table}.#{column}: missing after the migrations"
+          end
+
+          wrong = @after[table]['rows'].count { |row| row[column] != value }
+          failures << "#{table}.#{column}: #{wrong} existing row(s) are not #{value.inspect}" if wrong.positive?
+        end
+      end
+      added = @after.to_h do |table, data|
+        [table, data['columns'] - (@before.dig(table, 'columns') || data['columns'])]
+      end
+      added.each do |table, columns|
+        unknown = columns - NEW_COLUMNS.fetch(table, {}).keys
+        next if unknown.empty?
+
+        failures << "#{table}: unexpected new column(s) #{unknown.join(', ')}; " \
+                    'add them to NEW_COLUMNS with the value existing rows get'
+      end
+    end
+
+    def new_tables
+      (@after.keys - @before.keys).each do |table|
+        next failures << "#{table}: unexpected new table; teach this check about it" unless table.match?(NEW_TABLE)
+
+        failures << "#{table}: a new table is not empty after the migrations" if @after[table]['rows'].any?
+      end
+    end
+
+    def seed_is_dirty_enough(expected)
+      MINIMUM_REMOVED.each do |table, minimum|
+        removed = @before[table]['rows'].size - expected[table].size
+        if removed <= minimum
+          failures << "#{table}: seed.sql only holds #{removed} row(s) to remove, expected over #{minimum}"
+        end
+      end
+      CONTENT.each do |table|
+        if @before[table]['rows'].empty?
+          failures << "#{table}: seed.sql holds no rows, so their survival was not tested"
+        end
+      end
+    end
+
+    # ---- the hand-made rows of seed.sql --------------------------------------
+
+    def sentinels
+      rows = ->(table) { @after.dig(table, 'rows') || [] }
+      expect('spot_trips', SPOT_TRIPS, rows['spot_trips'].map { |row| row.values_at('spot_id', 'trip_id') }.sort)
+      expect('trip_users', TRIP_USERS, rows['trip_users'].map { |row| row.values_at('trip_id', 'user_id') }.sort)
+      expect('user_spots ids', USER_SPOTS, rows['user_spots'].map { |row| row['id'] }.sort)
+      prospects = rows['email_prospects'].to_h { |row| [row['id'], row] }
+      expect('email_prospects ids (hand-made)', PROSPECTS, prospects.keys.select { |id| id < 100_000 }.sort)
+      expect('email_prospects ids (bulk)', (100_001..105_100).to_a, prospects.keys.select { |id| id >= 100_000 }.sort)
+      expect('email_prospects 2 (merged from 3 and 4)', [false, '2026-06-01T09:00:00'],
+             prospects[2]&.values_at('email_enrolled', 'ios_announcement_sent_at'))
+      expect('email_prospects 9 (copies identical)', [false, '2026-06-03T08:00:00'],
+             prospects[9]&.values_at('email_enrolled', 'ios_announcement_sent_at'))
+      expect('email_prospects 1, 6, 7 (still subscribed)', [true, true, true],
+             prospects.values_at(1, 6, 7).map { |row| row&.fetch('email_enrolled') })
+      bulk = prospects.select { |id, _| id >= 100_000 }.values
+      expect('bulk prospects unsubscribed', 5_100, bulk.count { |row| !row['email_enrolled'] })
+      states = rows['spots'].to_h { |row| [row['id'], row['state']] }
+      expect('legacy state codes untouched', %w[FL tx CA N/A], states.values_at(2, 3, 4, 9))
+      CONTENT_COUNTS.each { |table, count| expect("#{table} row count", count, rows[table].size) }
+    end
+
+    def expect(what, expected, actual)
+      return if expected == actual
+
+      failures << "#{what}: expected #{expected.inspect[0, 200]}, got #{actual.inspect[0, 200]}"
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  mode, first, second = ARGV
+  abort 'usage: verify_data.rb migrated|unchanged|pruned <first.json> <second.json>' unless second
+  check = UpgradePath::DataCheck.new(JSON.parse(File.read(first)), JSON.parse(File.read(second)))
+  case mode
+  when 'migrated' then check.migrated
+  when 'unchanged' then check.unchanged
+  when 'pruned' then check.pruned
+  else abort "unknown mode #{mode}"
+  end
+  if check.failures.any?
+    warn "FAILED (#{mode}):"
+    check.failures.each { |failure| warn "  - #{failure}" }
+    exit 1
+  end
+  puts "ok: data #{mode} as expected (#{first} -> #{second})"
+end
