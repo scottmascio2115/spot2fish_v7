@@ -107,10 +107,7 @@ end
 
 gem 'brakeman', group: %i[development]
 
-# Held at 1.71.x: 1.72+ adds Lint/UselessConstantScoping and 1.76+ adds
-# Naming/PredicateMethod, which flag 9 existing methods/constants that need
-# hand edits (no autocorrect). Lift the pin together with those fixes.
-gem 'rubocop', '~> 1.71.0', require: false
+gem 'rubocop', require: false
 
 gem 'bundle-audit'
 
