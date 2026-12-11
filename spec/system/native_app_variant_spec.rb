@@ -37,6 +37,12 @@ RSpec.describe 'iOS app variant in a browser', type: :system, js: true do
     page.driver.browser.execute_cdp('Network.setUserAgentOverride', userAgent: @browser_user_agent)
   end
 
+  # The menu rows reflow when the icon font arrives; a click aimed just before
+  # that lands between rows. Wait for the page to settle before clicking a row.
+  def wait_for_fonts
+    page.evaluate_async_script('document.fonts.ready.then(arguments[0])')
+  end
+
   def expect_app_chrome
     expect(page).to have_css('body.hotwire-native')
     expect(page).to have_no_css('.m3-app-bar')
@@ -61,6 +67,7 @@ RSpec.describe 'iOS app variant in a browser', type: :system, js: true do
     expect(me.reload.remember_created_at).to be_present
 
     visit menu_path
+    wait_for_fonts
     click_button 'Sign Out'
 
     # Native lands on the sign-in screen (replace_root), not the marketing page.
@@ -79,6 +86,7 @@ RSpec.describe 'iOS app variant in a browser', type: :system, js: true do
 
       # A Turbo Drive visit (no full reload): the marker set on window survives.
       page.execute_script('window.__sameDocument = true')
+      wait_for_fonts
       click_link 'Trips'
       expect(page).to have_current_path(trips_path)
       expect_app_chrome
@@ -86,6 +94,7 @@ RSpec.describe 'iOS app variant in a browser', type: :system, js: true do
 
       page.go_back
       expect(page).to have_current_path(menu_path)
+      wait_for_fonts
       click_link 'Catches'
       expect(page).to have_current_path(catches_path)
       expect_app_chrome
