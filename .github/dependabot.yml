@@ -1,0 +1,82 @@
+# Dependabot version updates: weekly, grouped, at most one PR per ecosystem.
+#
+# Bundler and npm ignore semver-major updates, so every PR opened from this
+# file is a minor/patch batch that CI can verify on its own. Major upgrades
+# are planned by hand (docs/agent_workflow.md, "Health and maintenance").
+# Swift packages (ios/) are deliberately not listed: hotwire-native-ios is
+# capped on purpose (docs/ios_app.md).
+#
+# Options reference:
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+updates:
+  - package-ecosystem: "bundler"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 3
+    groups:
+      bundler-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "deps"
+      prefix-development: "deps-dev"
+    labels:
+      - "dependencies"
+      - "ruby"
+
+  # Yarn v1 (yarn.lock) is handled by the npm ecosystem.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:30"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "deps"
+      prefix-development: "deps-dev"
+    labels:
+      - "dependencies"
+      - "javascript"
+
+  # Action majors are allowed: the workflows that use them are the check.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 3
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "deps"
+    # Set explicitly so Dependabot does not create its default
+    # "github_actions" label, which this repository does not have.
+    labels:
+      - "dependencies"
