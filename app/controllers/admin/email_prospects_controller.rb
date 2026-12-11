@@ -18,6 +18,10 @@ module Admin
       else
         redirect_to admin_email_prospects_path, alert: @prospect.errors.full_messages.to_sentence.to_s
       end
+    rescue ActiveRecord::RecordNotUnique
+      # A double-submit slipped past the uniqueness validation and the unique
+      # index caught it: same answer the validation gives.
+      redirect_to admin_email_prospects_path, alert: 'Email has already been taken'
     end
 
     private

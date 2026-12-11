@@ -33,6 +33,6 @@ module LocationRefresh
   end
 
   def enqueue_geocode
-    GeocodeSpotJob.perform_async(id, refresh: city.present?)
+    GeocodeSpotJob.perform_later(id, refresh: city.present?)
   end
 end

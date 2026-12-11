@@ -4,11 +4,10 @@ require 'rails_helper'
 
 # The request specs for likes, recasts, comments and follows stub
 # PushNotifier.notify, the PushNotifier spec stubs
-# SendPushNotificationJob.perform_async, and the job spec is called with
+# SendPushNotificationJob.perform_later, and the job spec is called with
 # hand-written arguments — so no spec passed real arguments across
 # controller/model -> PushNotifier -> SendPushNotificationJob. Here that whole
-# chain runs (SuckerPunch's thread pool swapped for a same-thread call, since
-# the pool can't see the example's transaction) and only the APNs connection
+# chain runs (the queue swapped for a same-thread run of the job) and only the APNs connection
 # itself is faked, so the assertions are on the notification Apple would get.
 RSpec.describe 'Push delivery, action to APNs', type: :request do
   let(:actor) { create(:user, display_name: 'Reel Deal') }
@@ -23,8 +22,8 @@ RSpec.describe 'Push delivery, action to APNs', type: :request do
   before do
     allow(ENV).to receive(:[]).and_call_original
     apns_env.each { |key, value| allow(ENV).to receive(:[]).with(key).and_return(value) }
-    allow(SendPushNotificationJob).to receive(:perform_async) do |*args|
-      SendPushNotificationJob.new.perform(*args)
+    allow(SendPushNotificationJob).to receive(:perform_later) do |*args|
+      SendPushNotificationJob.perform_now(*args)
     end
     allow(Apnotic::Connection).to receive(:new).and_return(connection)
     allow(connection).to receive(:push) do |notification|

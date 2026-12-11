@@ -34,7 +34,7 @@ class ReportsController < ApplicationController
     author = reportable.content_author
     return if author.nil? || author == current_user
 
-    ReportNotificationJob.perform_async(reportable.class.name, reportable.id)
+    ReportNotificationJob.perform_later(reportable.class.name, reportable.id)
   end
 
   def respond

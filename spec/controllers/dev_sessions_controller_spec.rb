@@ -62,6 +62,16 @@ RSpec.describe DevSessionsController, type: :controller do
         expect(user.reload.remember_created_at).to be_present
       end
 
+      it 'signs in a dev account even while failed sign-ins have it locked' do
+        user = create(:user)
+        user.lock_access!
+
+        post :create
+
+        expect(response).to have_http_status(:redirect)
+        expect(controller.current_user).to eq(user)
+      end
+
       it 'signs in an existing admin only when asked for one' do
         admin = create(:user, :admin)
         create(:user)

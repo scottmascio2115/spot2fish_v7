@@ -1,0 +1,130 @@
+name: Queue in Puma
+
+# Background jobs are stored in Postgres (Solid Queue) and run by a supervisor
+# that config/puma.rb starts inside the web process. Nothing else runs them, and
+# nothing in the RSpec suite starts Puma, so a slip in that wiring would leave
+# every job stored and never executed without failing a single spec.
+#
+# This workflow is the check a person would otherwise do after a deploy. It
+# runs bin/ci-queue-in-puma, which does what a deploy does -- the Procfile's
+# release command, then its web command, in production mode against a real
+# Postgres -- and then requires that jobs enqueued from another process are
+# executed by the supervisor inside Puma, that SIGTERM stops everything
+# promptly, and that a job interrupted by SIGTERM is handed back to the queue
+# and finished by the next boot. See the script for the full list.
+#
+# It needs no secrets and reaches nothing outside the runner: the database and
+# Redis are the throwaway services below, the storage values are placeholders
+# that are never used to connect, and the jobs it enqueues make no outside call.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+      - "work/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: queue-in-puma-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  queue:
+    name: Jobs run inside Puma (${{ matrix.name }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Puma with no workers: the supervisor shares the one web process.
+          - name: single mode
+            web_concurrency: ""
+            supervisor: "on"
+          # Puma with two forked workers: still exactly one supervisor, in the
+          # master, so no job is run twice.
+          - name: cluster mode
+            web_concurrency: "2"
+            supervisor: "on"
+          # Negative control: with the supervisor switched off the check must
+          # FAIL, which proves it cannot pass when nothing is running the queue.
+          - name: supervisor off must fail
+            web_concurrency: ""
+            supervisor: "off"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_queue_check
+      REDIS_URL: redis://localhost:6379/1
+      AZURE_STORAGE_ACCOUNT_NAME: placeholder
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+      # The release command starts with `storage:verify`, which would try to use
+      # the placeholders above against Azure. Storage is verified against the
+      # Azurite emulator in storage-azurite.yml; here that step is switched off so
+      # this workflow keeps reaching nothing outside the runner.
+      SKIP_STORAGE_VERIFY: "1"
+      # The script drops and recreates its own throwaway database.
+      DISABLE_DATABASE_ENVIRONMENT_CHECK: "1"
+      WEB_CONCURRENCY: ${{ matrix.web_concurrency }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Release, boot Puma, run jobs, SIGTERM
+        if: matrix.supervisor == 'on'
+        run: bin/ci-queue-in-puma
+
+      - name: The check fails when nothing runs the queue
+        if: matrix.supervisor == 'off'
+        env:
+          SOLID_QUEUE_IN_PUMA: "0"
+          EXPECT_NO_SUPERVISOR: "1"
+        run: |
+          if bin/ci-queue-in-puma > negative-control.log 2>&1; then
+            cat negative-control.log
+            echo "::error::The queue check passed with the supervisor switched off"
+            exit 1
+          fi
+          tail -n 15 negative-control.log
+          # It must have failed for the right reason: jobs stored, never run.
+          grep -q "ok: jobs stored in the queue table (5)" negative-control.log
+          grep -q "FAILED: unfinished jobs: expected 0, still 5" negative-control.log
+          echo "Failed as it should: jobs were stored and nothing ran them."
+
+      - name: Show the Puma log
+        if: always()
+        run: tail -n 200 log/queue-in-puma.log || true
