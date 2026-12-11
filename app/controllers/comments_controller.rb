@@ -85,6 +85,16 @@ class CommentsController < ApplicationController
   def set_commentable
     @commentable = find_commentable
     raise ActiveRecord::RecordNotFound unless viewable_commentable?
+    raise ActiveRecord::RecordNotFound if hidden_for_review?
+  end
+
+  # Reported content is hidden from everyone but its author and admins until
+  # it has been reviewed (see the show actions of posts, spots and catches);
+  # its comment thread follows the same rule, for reading and for posting.
+  def hidden_for_review?
+    return false unless @commentable.under_review?
+
+    !(current_user.admin? || commentable_owners.include?(current_user))
   end
 
   def find_commentable
