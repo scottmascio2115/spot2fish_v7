@@ -10,7 +10,8 @@ RSpec.describe 'Sentry initializer' do
 
   describe 'sampling' do
     it 'samples traces at the explicit default rate instead of tracing every request' do
-      skip 'SENTRY_TRACES_SAMPLE_RATE is set in this environment' if ENV.key?('SENTRY_TRACES_SAMPLE_RATE')
+      # Only skips on a machine that overrides the rate; CI does not set it.
+      skip 'SENTRY_TRACES_SAMPLE_RATE is set in this environment' if ENV.key?('SENTRY_TRACES_SAMPLE_RATE') # rubocop:disable RSpec/Pending
 
       expect(config.traces_sample_rate).to eq(0.1)
     end
@@ -95,7 +96,7 @@ RSpec.describe 'Sentry initializer' do
 
       expect(cache_items.keys).to include('cache_read.active_support', 'cache_write.active_support',
                                           'read_fragment.action_controller')
-      expect(cache_items.values).to all(satisfy { |fields| !fields.include?(:key) })
+      expect(cache_items.values).to all(satisfy { |fields| fields.exclude?(:key) })
       expect(items['cache_read.active_support']).to include(:store, :hit)
     end
   end

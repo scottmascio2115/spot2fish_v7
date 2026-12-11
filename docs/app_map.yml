@@ -691,6 +691,7 @@ features:
       - lib/redis_config.rb
       - lib/storage_verifier.rb
       - lib/db_integrity/**
+      - lib/rubocop/**
       - lib/tasks/db_integrity.rake
       - lib/tasks/smoke_test.rake
       - lib/tasks/storage.rake
@@ -724,6 +725,7 @@ features:
       - spec/tasks/smoke_test_spec.rb
       - spec/factories_spec.rb
       - spec/agent_loop/**
+      - spec/lib/rubocop/**
       - e2e/smoke.spec.ts
       - e2e/features.spec.ts
       - e2e/journeys.spec.ts

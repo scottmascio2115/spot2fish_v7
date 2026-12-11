@@ -37,7 +37,7 @@ end
 
 Sentry.init do |config|
   config.breadcrumbs_logger = [:active_support_logger]
-  config.dsn = ENV['SENTRY_DSN']
+  config.dsn = ENV.fetch('SENTRY_DSN', nil)
   # Share of requests traced for performance monitoring (0.0-1.0). Defaults to
   # 10%; set SENTRY_TRACES_SAMPLE_RATE=1.0 to trace every request, 0 to trace
   # none. Error reporting is not sampled by this.
@@ -62,7 +62,8 @@ Sentry.init do |config|
     breadcrumb_items[name] = Array(breadcrumb_items[name]) - [:path]
   end
   breadcrumb_items.each_key do |name|
-    next unless name.start_with?('cache_') || name.end_with?('_fragment.action_controller', '_fragment?.action_controller')
+    next unless name.start_with?('cache_') || name.end_with?('_fragment.action_controller',
+                                                             '_fragment?.action_controller')
 
     breadcrumb_items[name] = Array(breadcrumb_items[name]) - [:key]
   end

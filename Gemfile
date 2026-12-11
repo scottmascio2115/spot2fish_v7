@@ -103,6 +103,12 @@ end
 gem 'brakeman', group: %i[development]
 
 gem 'rubocop', require: false
+# RuboCop plugins behind docs/engineering_principles.md.
+gem 'rubocop-capybara', require: false
+gem 'rubocop-factory_bot', require: false
+gem 'rubocop-performance', require: false
+gem 'rubocop-rails', require: false
+gem 'rubocop-rspec', require: false
 
 gem 'bundle-audit'
 

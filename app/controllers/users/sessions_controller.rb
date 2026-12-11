@@ -12,7 +12,8 @@ module Users
     # as a side effect — so a plain `before_action` would redirect the response
     # while the user was already signed in. `prepend_before_action` guarantees
     # the challenge is checked before any Warden authentication happens.
-    prepend_before_action :verify_turnstile!, only: :create
+    # `create` is Devise's inherited action.
+    prepend_before_action :verify_turnstile!, only: :create # rubocop:disable Rails/LexicallyScopedActionFilter
 
     protected
 

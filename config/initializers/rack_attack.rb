@@ -3,7 +3,7 @@
 # Network-level throttling for the AI endpoints. This stops rapid bursts before
 # they ever reach AiController/Azure, complementing the per-user daily limits in
 # AiController and the Azure-side budget/quota (see docs/azure_cost_controls.md).
-class Rack::Attack
+class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the gem's class
   AI_PATH_PREFIX = '/ai'
 
   def self.ai_request?(req)

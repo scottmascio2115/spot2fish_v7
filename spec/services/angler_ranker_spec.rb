@@ -11,9 +11,7 @@ RSpec.describe AnglerRanker do
     build_stubbed(:user, id: id, **attrs)
   end
 
-  def empty_stats
-    described_class.empty_stats
-  end
+  delegate :empty_stats, to: :described_class
 
   # How often `winner` lands on top of `list` across a fixed band of seeds — lets
   # us assert on biased-but-jittered outcomes deterministically.
