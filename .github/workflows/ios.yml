@@ -3,9 +3,12 @@ name: iOS
 # Swift unit tests only (Spot2fishTests). The full XCUITest suite needs a
 # seeded development server with the dev quick-login buttons, so it stays a
 # local gate (bin/ios-test). Path-filtered because macOS runners bill at 10x
-# Linux minutes — this only runs when the iOS shell (or this gate) changes.
+# Linux minutes — this only runs when the iOS shell (or this gate) changes,
+# and on pull requests only once the PR carries the `ios` label (adding the
+# label starts a run). Pushes to main always run.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
       - "ios/**"
       - "bin/ios-test"
@@ -18,7 +21,9 @@ on:
       - ".github/workflows/ios.yml"
 
 concurrency:
-  group: ios-${{ github.ref }}
+  # Adding some other label must not cancel a real run, so those events get
+  # their own group (their job is skipped anyway).
+  group: ios-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ios') && format('label-{0}', github.event.label.name) || 'run' }}
   cancel-in-progress: true
 
 jobs:
@@ -26,6 +31,10 @@ jobs:
     name: Swift unit tests
     # macos-26 ships Xcode 26.x with the iPhone 17 / iOS 26 simulator that
     # bin/ios-test targets by default.
+    if: >-
+      github.event_name == 'push' ||
+      (!github.event.pull_request.draft &&
+       contains(github.event.pull_request.labels.*.name, 'ios'))
     runs-on: macos-26
     timeout-minutes: 30
     steps:
