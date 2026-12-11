@@ -6,6 +6,7 @@
 class CommentsController < ApplicationController
   PER_PAGE = 2
 
+  before_action :block_suspended_poster, only: %i[create]
   before_action :set_commentable, only: %i[index create]
 
   def index

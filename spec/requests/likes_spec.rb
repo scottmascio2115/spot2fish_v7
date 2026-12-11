@@ -85,6 +85,83 @@ RSpec.describe 'Likes', type: :request do
     end
   end
 
+  # A reported post, spot or trophy is hidden (thread included) from everyone
+  # but its author and admins until it is reviewed; the comments left on it
+  # can't be liked from a stale card in the meantime.
+  describe 'a comment on content that is under review' do
+    let(:author) { create(:user) }
+    let(:commenter) { create(:user) }
+    let(:reported_post) { create(:post, user: author) }
+    let(:comment) { create(:comment, commentable: reported_post, user: commenter) }
+    let(:turbo) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
+
+    before { create(:report, reportable: reported_post, user: create(:user)) }
+
+    it 'refuses the like with a 404 and sends no push' do
+      comment
+      allow(PushNotifier).to receive(:notify)
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }, headers: turbo
+      end.not_to change(Like, :count)
+      expect(response).to have_http_status(:not_found)
+      expect(PushNotifier).not_to have_received(:notify)
+    end
+
+    it 'refuses the like on a comment under a reported public spot' do
+      spot = create(:spot, :public, users: [author])
+      spot_comment = create(:comment, commentable: spot, user: commenter)
+      create(:report, reportable: spot, user: create(:user))
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: spot_comment.id }, headers: turbo
+      end.not_to change(Like, :count)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'refuses the like on a comment under a trophy whose catch is reported' do
+      catch = create(:catch, :public, :with_photo, user: author, fish: create(:fish))
+      trophy_comment = create(:comment, commentable: catch.trophies.first, user: commenter)
+      create(:report, reportable: catch, user: create(:user))
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: trophy_comment.id }, headers: turbo
+      end.not_to change(Like, :count)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'still lets an existing like be removed' do
+      like = create(:like, user: user, likeable: comment)
+
+      expect { delete like_path(like), headers: turbo }.to change(Like, :count).by(-1)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'still lets the author of the reported post like it' do
+      sign_in author
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }
+      end.to change(comment.likes, :count).by(1)
+    end
+
+    it 'still lets an admin like it' do
+      sign_in create(:user, :admin)
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }
+      end.to change(comment.likes, :count).by(1)
+    end
+
+    it 'accepts the like again once the report is dismissed' do
+      reported_post.reports.update_all(status: Report.statuses[:dismissed])
+
+      expect do
+        post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id }
+      end.to change(comment.likes, :count).by(1)
+    end
+  end
+
   it 'is idempotent — liking a comment twice keeps a single like' do
     comment = create(:comment)
     2.times { post likes_path, params: { likeable_type: 'Comment', likeable_id: comment.id } }
