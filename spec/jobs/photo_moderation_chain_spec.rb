@@ -1,0 +1,188 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# spec/jobs/moderate_photo_job_spec.rb replaces ContentModerationService with an
+# instance_double and stubs both notification jobs, so the whole path from an
+# upload to the email a member receives never ran in one piece. Here only the
+# Azure Content Safety HTTP endpoint is faked (WebMock); the upload callback,
+# ModeratePhotoJob, the real service, the notification jobs and the mailers all
+# run for real. SuckerPunch's thread pool can't see the example's transaction,
+# so the notification jobs run on the calling thread, and the moderation job is
+# run with exactly the arguments the upload callback enqueued, once the upload
+# has finished (as the pool would in production).
+RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, type: :job do
+  include WebMock::API
+  include ActiveJob::TestHelper
+
+  let(:endpoint) { 'https://content-safety.example.test' }
+  let(:analyze_url) { %r{\A#{Regexp.escape(endpoint)}/contentsafety/image:analyze} }
+  let(:deliveries) { ActionMailer::Base.deliveries }
+  let(:enqueued_moderations) { [] }
+  let(:screened_requests) { [] }
+
+  def perform_inline(*job_classes)
+    job_classes.each do |job|
+      allow(job).to receive(:perform_async) { |*args| job.new.perform(*args) }
+    end
+  end
+
+  def stub_content_safety(severity: 0, status: 200)
+    body = { categoriesAnalysis: [{ category: 'Sexual', severity: severity },
+                                  { category: 'Violence', severity: 0 }] }.to_json
+    stub_request(:post, analyze_url)
+      .with { |request| screened_requests << request }
+      .to_return(status: status, body: body, headers: { 'Content-Type' => 'application/json' })
+  end
+
+  def attach_image(record, name)
+    record.public_send(name).attach(io: StringIO.new('img-bytes'), filename: 'x.png', content_type: 'image/png')
+    record
+  end
+
+  # Attaches the image, then performs whatever the upload callback enqueued.
+  def upload_and_moderate(record, name)
+    attach_image(record, name)
+    enqueued_moderations.shift(enqueued_moderations.size).each { |args| ModeratePhotoJob.new.perform(*args) }
+    record
+  end
+
+  # `require 'webmock'` alone does not hook the HTTP adapters, so switch WebMock
+  # on for these examples and restore the suite's prior state afterwards.
+  around do |example|
+    WebMock.enable!
+    WebMock.disable_net_connect!
+    example.run
+  ensure
+    WebMock.allow_net_connect!
+    WebMock.reset!
+    WebMock.disable!
+  end
+
+  before do
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with('content_safety_url', nil).and_return(endpoint)
+    allow(ENV).to receive(:fetch).with('content_safety_api_key', nil).and_return('test-key')
+    allow(ENV).to receive(:fetch).with('content_safety_threshold', nil).and_return(nil)
+    allow(Sentry).to receive(:capture_message)
+    allow(Sentry).to receive(:capture_exception)
+    allow(ModeratePhotoJob).to receive(:perform_async) { |*args| enqueued_moderations << args }
+    perform_inline(ReportNotificationJob, AvatarModerationNotificationJob)
+  end
+
+  describe 'an unsafe avatar' do
+    let(:user) { create(:user, email: 'angler@example.com') }
+
+    it 'is screened once, queued for purge, and the member is emailed' do
+      stub_content_safety(severity: 6)
+      user
+      deliveries.clear
+
+      expect { upload_and_moderate(user, :avatar) }.to have_enqueued_job(ActiveStorage::PurgeJob)
+
+      expect(screened_requests.size).to eq(1)
+      expect(screened_requests.first.headers['Ocp-Apim-Subscription-Key']).to eq('test-key')
+      expect(JSON.parse(screened_requests.first.body).dig('image', 'content'))
+        .to eq(Base64.strict_encode64('img-bytes'))
+      expect(deliveries.size).to eq(1)
+      expect(deliveries.last.to).to eq(['angler@example.com'])
+      expect(deliveries.last.subject).to eq('Your profile photo on Spot2Fish was removed')
+      expect(Report.count).to eq(0)
+    end
+
+    it 'is left alone, with no email, when the image is below the threshold' do
+      stub_content_safety(severity: ContentModerationService::DEFAULT_THRESHOLD - 1)
+      user
+      deliveries.clear
+
+      expect { upload_and_moderate(user, :avatar) }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+
+      expect(deliveries).to be_empty
+    end
+
+    it 'fails open on an Azure outage: nothing purged, nobody emailed, Sentry told' do
+      stub_content_safety(status: 503)
+      user
+      deliveries.clear
+
+      expect { upload_and_moderate(user, :avatar) }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+
+      expect(deliveries).to be_empty
+      expect(Sentry).to have_received(:capture_exception).with(instance_of(ContentModerationService::Error))
+    end
+
+    it 'never screens a trusted preset avatar' do
+      stub_content_safety(severity: 6)
+      user.skip_photo_moderation = true
+
+      upload_and_moderate(user, :avatar)
+
+      expect(screened_requests).to be_empty
+      expect(user.avatar).to be_attached
+    end
+
+    it 'enqueues moderation with the record class, id and attachment name' do
+      stub_content_safety
+      attach_image(user, :avatar)
+
+      expect(enqueued_moderations).to eq([['User', user.id, 'avatar']])
+    end
+
+    it 'has already stored the image by the time moderation is enqueued' do
+      pending('PhotoModeratable enqueues ModeratePhotoJob from an after_commit that runs before ' \
+              "ActiveStorage's upload callback, so the job can start before the file exists")
+      stored_at_enqueue = nil
+      allow(ModeratePhotoJob).to receive(:perform_async) do
+        stored_at_enqueue = user.avatar.blob.service.exist?(user.avatar.blob.key)
+      end
+
+      attach_image(user, :avatar)
+
+      expect(stored_at_enqueue).to be(true)
+    end
+  end
+
+  describe 'an unsafe post photo' do
+    let!(:admin) { create(:user, :admin) }
+    let(:author) { create(:user, email: 'author@example.com') }
+
+    it 'hides the post behind a system report and emails the author once' do
+      stub_content_safety(severity: 6)
+      post = create(:post, user: author)
+      deliveries.clear
+
+      upload_and_moderate(post, :photo)
+
+      expect(post.reload).to be_under_review
+      expect(Post.not_under_review).not_to include(post)
+      report = post.reports.pending.sole
+      expect(report.user).to eq(admin)
+      expect(report.reason).to eq('Auto-flagged (image): Sexual (6)')
+      expect(deliveries.size).to eq(1)
+      expect(deliveries.last.to).to eq(['author@example.com'])
+      expect(deliveries.last.subject).to eq('Your post on Spot2Fish is under review')
+    end
+
+    it 'does not email the author again when the same photo is screened twice' do
+      stub_content_safety(severity: 6)
+      post = upload_and_moderate(create(:post, user: author), :photo)
+      deliveries.clear
+
+      ModeratePhotoJob.new.perform('Post', post.id, 'photo')
+
+      expect(post.reports.count).to eq(1)
+      expect(deliveries).to be_empty
+    end
+
+    it 'leaves a safe photo visible and sends nothing' do
+      stub_content_safety(severity: 0)
+      post = create(:post, user: author)
+      deliveries.clear
+
+      upload_and_moderate(post, :photo)
+
+      expect(post.reload).not_to be_under_review
+      expect(deliveries).to be_empty
+    end
+  end
+end
