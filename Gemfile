@@ -147,4 +147,4 @@ gem 'mini_magick', '~> 5.1'
 
 # Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
 # filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)
-gem 'azure-storage-blob', '~> 2.0', require: false
+gem 'azure-blob', '~> 0.10', require: false

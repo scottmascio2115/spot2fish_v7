@@ -90,6 +90,11 @@ jobs:
       REDIS_URL: redis://localhost:6379/1
       AZURE_STORAGE_ACCOUNT_NAME: placeholder
       AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+      # The release command starts with `storage:verify`, which would try to use
+      # the placeholders above against Azure. Storage is verified against the
+      # Azurite emulator in storage-azurite.yml; here that step is switched off so
+      # this workflow keeps reaching nothing outside the runner.
+      SKIP_STORAGE_VERIFY: "1"
       # The script drops and recreates its own throwaway database.
       DISABLE_DATABASE_ENVIRONMENT_CHECK: "1"
       WEB_CONCURRENCY: ${{ matrix.web_concurrency }}

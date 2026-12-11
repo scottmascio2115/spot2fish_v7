@@ -1,0 +1,15 @@
+# frozen_string_literal: true
+
+# NOT part of the app. This bundle exists only for the storage-azurite workflow:
+# it installs the Active Storage Azure adapter the app used before the move to
+# `azure-blob` (Rails 8.0's built-in AzureStorage service on azure-storage-blob),
+# at the exact versions the app's Gemfile.lock held, so seed.rb / read_back.rb can
+# write and read emulator blobs with the real old code. No lockfile is committed;
+# every version that matters is pinned here.
+source 'https://rubygems.org'
+
+gem 'activestorage', '8.0.5.2'
+gem 'azure-storage-blob', '2.0.3'
+gem 'azure-storage-common', '2.0.4'
+gem 'faraday', '1.10.6'
+gem 'net-http-persistent', '4.0.8'
