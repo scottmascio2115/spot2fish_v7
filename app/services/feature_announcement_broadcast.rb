@@ -51,8 +51,7 @@ class FeatureAnnouncementBroadcast
   end
 
   def pending
-    User.real.where(email_enrolled: true, feature_announcement_sent_at: nil)
-        .where.not(email: [nil, ''])
+    User.marketing_recipients.where(feature_announcement_sent_at: nil)
   end
 
   # Atomically flip NULL -> now; true only for the claim that wins, so duplicate

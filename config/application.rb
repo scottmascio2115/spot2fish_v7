@@ -16,6 +16,11 @@ module Spot2fishClone
     config.eager_load_paths << Rails.root.join('lib')
     config.autoload_paths += %W(#{Rails.root}/app/errors)
 
+    # Base URL for the hand-written links in mailer views (calls to action, the
+    # unsubscribe footer). Follows APP_HOST when it is set; otherwise the
+    # canonical site, which is what those links have always pointed at.
+    config.x.mailer_site_url = "https://#{ENV.fetch('APP_HOST', 'www.spot2fish.com')}"
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files

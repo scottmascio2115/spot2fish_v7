@@ -1,0 +1,23 @@
+# Secret scanning config for gitleaks (https://github.com/gitleaks/gitleaks).
+# Used by the pre-push hook (.githooks/pre-push), the `Secret scan` workflow
+# and `bin/secret-scan`. It keeps every built-in gitleaks rule and only adds
+# allowlist entries for known false positives below. Keep each entry narrow
+# and say why it is safe: an allowlist entry hides real leaks too.
+#
+# A one-off false positive in a single commit goes in .gitleaksignore (by
+# fingerprint) instead. To silence one line, end it with `# gitleaks:allow`.
+
+title = "Spot2Fish gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "CI production-boot placeholders (base64 of the word 'placeholder'), never used to connect"
+paths = ['''^\.github/workflows/ci\.yml$''']
+regexes = ['''cGxhY2Vob2xkZXI=''']
+
+[[allowlists]]
+description = "Devise's generated example secret_key, which only ever exists commented out"
+regexTarget = "line"
+regexes = ['''^\s*#\s*config\.secret_key\s*=''']

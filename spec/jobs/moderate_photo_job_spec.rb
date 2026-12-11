@@ -121,4 +121,60 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       expect { described_class.new.perform('Post', -1, 'photo') }.not_to raise_error
     end
   end
+
+  # The attachment row exists but the file is not in the storage service (the
+  # job outran the upload, or the file was lost). The photo cannot be screened;
+  # that must never pass silently.
+  describe 'a photo whose file is missing from storage' do
+    def remove_stored_file(record, name)
+      blob = record.public_send(name).blob
+      blob.service.delete(blob.key)
+    end
+
+    let(:service) { instance_double(ContentModerationService, analyze_image: safe) }
+
+    before { allow(ContentModerationService).to receive(:new).and_return(service) }
+
+    context 'with a post photo' do
+      let(:attachment) { 'photo' }
+      let!(:admin) { create(:user, :admin) }
+      let(:record) { attach_image(create(:post), :photo) }
+
+      before { remove_stored_file(record, :photo) }
+
+      it 'reports the unscreened photo to Sentry instead of raising' do
+        expect { run }.not_to raise_error
+
+        expect(Sentry).to have_received(:capture_exception)
+          .with(instance_of(ActiveStorage::FileNotFoundError),
+                extra: { unscreened_photo: "Post##{record.id} photo" })
+      end
+
+      it 'treats it like a moderation outage: the post stays up and nobody is notified' do
+        expect { run }.not_to change(Report, :count)
+
+        expect(record.reload).not_to be_under_review
+        expect(record.photo).to be_attached
+        expect(service).not_to have_received(:analyze_image)
+        expect(ReportNotificationJob).not_to have_received(:perform_async)
+      end
+    end
+
+    context 'with an avatar' do
+      let(:attachment) { 'avatar' }
+      let(:record) { attach_image(create(:user), :avatar) }
+
+      before { remove_stored_file(record, :avatar) }
+
+      it 'reports to Sentry and leaves the avatar attached, with no email' do
+        expect { run }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+
+        expect(Sentry).to have_received(:capture_exception)
+          .with(instance_of(ActiveStorage::FileNotFoundError),
+                extra: { unscreened_photo: "User##{record.id} avatar" })
+        expect(record.reload.avatar).to be_attached
+        expect(AvatarModerationNotificationJob).not_to have_received(:perform_async)
+      end
+    end
+  end
 end

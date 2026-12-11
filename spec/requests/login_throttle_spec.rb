@@ -45,4 +45,34 @@ RSpec.describe 'Login rate limiting', type: :request do
 
     expect(response).to have_http_status(:too_many_requests)
   end
+
+  # Rails routes a format suffix or trailing slash to the same action, so they
+  # must share the plain path's counters rather than start fresh ones.
+  %w[.html .json /].each do |suffix|
+    it "counts #{suffix.inspect}-suffixed attempts against the per-IP limit" do
+      10.times do
+        post "#{user_session_path}#{suffix}", params: login_params(email: "rate-#{SecureRandom.hex(4)}@example.com")
+        expect(response).not_to have_http_status(:too_many_requests)
+      end
+
+      post "#{user_session_path}#{suffix}", params: login_params(email: 'rate-final@example.com')
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+  end
+
+  it 'counts suffixed and plain attempts against one email together' do
+    ['', '.html', '.json', '/', ''].each_with_index do |suffix, i|
+      post "#{user_session_path}#{suffix}",
+           params: login_params(email: 'angler@example.com'),
+           headers: { 'REMOTE_ADDR' => "10.0.0.#{i}" }
+      expect(response).not_to have_http_status(:too_many_requests)
+    end
+
+    post "#{user_session_path}.json",
+         params: login_params(email: ' Angler@Example.com '),
+         headers: { 'REMOTE_ADDR' => '10.0.0.99' }
+
+    expect(response).to have_http_status(:too_many_requests)
+  end
 end

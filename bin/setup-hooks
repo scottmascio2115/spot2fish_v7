@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Points git at the repo's tracked hooks in .githooks/ (currently: the pre-push
+# secret scan). Safe to run again. Undo with: git config --unset core.hooksPath
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+git config core.hooksPath .githooks
+echo "Git hooks enabled from .githooks/ (pre-push secret scan)."
+
+if command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks $(gitleaks version) found."
+else
+  echo "gitleaks is not installed yet, and pushes are blocked until it is: brew install gitleaks"
+fi

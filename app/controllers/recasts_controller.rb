@@ -23,6 +23,10 @@ class RecastsController < ApplicationController
   def find_post(id)
     post = Post.find(id)
     raise ActiveRecord::RecordNotFound if post.respond_to?(:viewable_by?) && !post.viewable_by?(current_user)
+    # Same rules as likes: a reported post is hidden until an admin reviews it,
+    # and a block in either direction bars interacting with the other's posts.
+    raise ActiveRecord::RecordNotFound if post.under_review?
+    raise ActiveRecord::RecordNotFound if Block.between?(current_user, post.user)
 
     post
   end
