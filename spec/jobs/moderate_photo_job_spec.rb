@@ -143,7 +143,9 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       end.not_to change(Report, :count)
 
       expect(service).to have_received(:analyze_image).exactly(described_class::ATTEMPTS).times
-      expect(Sentry).to have_received(:capture_exception).with(an_instance_of(ContentModerationService::Error)).once
+      expect(Sentry).to have_received(:capture_exception)
+        .with(an_instance_of(ContentModerationService::Error), extra: { unscreened_photo: "Post##{record.id} photo" })
+        .once
       expect(enqueued_jobs).to be_empty
     end
 
@@ -170,6 +172,96 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
     it 'does nothing when the record was deleted' do
       expect { described_class.perform_now('Post', -1, 'photo') }.not_to raise_error
       expect(enqueued_jobs).to be_empty
+    end
+  end
+
+  # The attachment row exists but the file is not in the storage service (the
+  # job outran the upload, or the file was lost). The photo cannot be screened;
+  # that is retried in case the file is still on its way, and must never pass
+  # silently if it is not.
+  describe 'a photo whose file is missing from storage' do
+    def remove_stored_file(record, name)
+      blob = record.public_send(name).blob
+      blob.service.delete(blob.key)
+    end
+
+    def moderate_until_given_up(record, name)
+      clear_enqueued_jobs
+      perform_enqueued_jobs(only: described_class) { described_class.perform_later(record.class.name, record.id, name) }
+    end
+
+    let(:service) { instance_double(ContentModerationService, analyze_image: unsafe) }
+
+    before { allow(ContentModerationService).to receive(:new).and_return(service) }
+
+    context 'with a post photo' do
+      let(:attachment) { 'photo' }
+      let!(:admin) { create(:user, :admin) }
+      let(:record) { attach_image(create(:post), :photo) }
+
+      it 'is retried, not discarded unscreened' do
+        remove_stored_file(record, :photo)
+        clear_enqueued_jobs
+
+        expect { described_class.perform_now('Post', record.id, 'photo') }
+          .to have_enqueued_job(described_class).with('Post', record.id, 'photo')
+        expect(Sentry).not_to have_received(:capture_exception)
+      end
+
+      it 'screens the photo on the retry once the file has arrived' do
+        blob = record.photo.blob
+        remove_stored_file(record, :photo)
+        attempts = 0
+        allow(blob.service).to receive(:download).and_wrap_original do |original, *args, &block|
+          attempts += 1
+          blob.service.upload(blob.key, StringIO.new('img')) if attempts == 2
+          original.call(*args, &block)
+        end
+
+        moderate_until_given_up(record, 'photo')
+
+        expect(record.reload).to be_under_review
+        expect(Sentry).not_to have_received(:capture_exception)
+      end
+
+      it 'reports the unscreened photo to Sentry once the retries are used up' do
+        remove_stored_file(record, :photo)
+
+        expect { moderate_until_given_up(record, 'photo') }.not_to raise_error
+
+        expect(Sentry).to have_received(:capture_exception)
+          .with(instance_of(ActiveStorage::FileNotFoundError),
+                extra: { unscreened_photo: "Post##{record.id} photo" }).once
+        expect(enqueued_jobs).to be_empty
+      end
+
+      it 'treats it like a moderation outage: the post stays up and nobody is notified' do
+        remove_stored_file(record, :photo)
+
+        expect { moderate_until_given_up(record, 'photo') }.not_to change(Report, :count)
+
+        expect(record.reload).not_to be_under_review
+        expect(record.photo).to be_attached
+        expect(service).not_to have_received(:analyze_image)
+        expect(ReportNotificationJob).not_to have_been_enqueued
+      end
+    end
+
+    context 'with an avatar' do
+      let(:attachment) { 'avatar' }
+      let(:record) { attach_image(create(:user), :avatar) }
+
+      it 'reports to Sentry and leaves the avatar attached, with no email' do
+        remove_stored_file(record, :avatar)
+
+        expect { moderate_until_given_up(record, 'avatar') }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+
+        expect(Sentry).to have_received(:capture_exception)
+          .with(instance_of(ActiveStorage::FileNotFoundError),
+                extra: { unscreened_photo: "User##{record.id} avatar" }).once
+        expect(record.reload.avatar).to be_attached
+        expect(AvatarModerationNotificationJob).not_to have_been_enqueued
+      end
     end
   end
 end

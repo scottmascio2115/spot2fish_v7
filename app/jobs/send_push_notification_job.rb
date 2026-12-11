@@ -8,7 +8,7 @@
 #
 # Not idempotent (a second run is a second notification on the phone), so it is
 # never retried: every error is reported to Sentry and swallowed, exactly as
-# before, which also means it never lands in the failed-jobs table.
+# before.
 class SendPushNotificationJob < ApplicationJob
   queue_as :default
 

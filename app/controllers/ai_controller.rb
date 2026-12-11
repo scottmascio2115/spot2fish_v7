@@ -42,6 +42,8 @@ class AiController < ApplicationController
 
     respond_to(&:turbo_stream)
   rescue AiUsageError
+    # Refused before any Azure call — see log_ai_usage.
+    @usage_refused = true
     @chat = current_user.chats.find(params[:chat_id])
     @question = @chat.messages.create!(role: 'user', content: untrimmed_prompt)
     @response = @chat.messages.create!(role: 'assistant', content: 'You have exceeded your AI usage limit for today.')
@@ -115,8 +117,11 @@ class AiController < ApplicationController
 
   def log_ai_usage
     # Don't bill a prompt against the limits when we never called Azure: guest
-    # request blocked by the signup wall, global capacity, or failed Turnstile.
-    return if @signup_wall || @at_capacity || @turnstile_failed
+    # request blocked by the signup wall, global capacity, or failed Turnstile,
+    # or a signed-in request refused by the per-user or global limit. Counting
+    # a refusal would extend the user's own rolling lockout and eat into the
+    # global cap for everyone, for a prompt Skipper never saw.
+    return if @signup_wall || @at_capacity || @turnstile_failed || @usage_refused
 
     ThrottleLog.create(
       ip: request.remote_ip,

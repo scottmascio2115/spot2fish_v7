@@ -1,8 +1,9 @@
 # Solid Queue processes (see https://github.com/rails/solid_queue#configuration).
+# In production the supervisor runs inside Puma (config/puma.rb), in async mode
+# by default, where `processes` is ignored and everything below is a thread.
 # One dispatcher and one worker; every job in this app is short and I/O-bound,
-# and volume is low, so a single worker with a few threads is plenty. Each job
-# thread needs a database connection (plus two for polling and heartbeats) --
-# config/database.yml sizes the pool from the same JOB_THREADS value.
+# and volume is low, so a single worker with a few threads is plenty.
+# config/database.yml sizes the connection pool from the same JOB_THREADS value.
 default: &default
   dispatchers:
     - polling_interval: 1

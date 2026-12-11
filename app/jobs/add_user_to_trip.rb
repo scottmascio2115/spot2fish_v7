@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
+# Trip invites are switched off (Trip::INVITES_ENABLED): nothing enqueues this
+# job. It is kept, with its specs, for the day invites are revisited.
+#
 # Not idempotent: every run sends a push and the trip summary email, so it is
-# never retried automatically. A failure is kept as a failed execution.
+# never retried.
 class AddUserToTrip < ApplicationJob
   queue_as :default
 

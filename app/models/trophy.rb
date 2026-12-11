@@ -5,7 +5,12 @@
 # eligibility + tiebreak rules). Like other feed-visible content it is
 # commentable and reportable (auto-hidden the moment it's flagged).
 #
-# Privacy: a trophy may be won by a catch tied to a PRIVATE spot. The trophy
+# Privacy: only a PUBLIC catch can hold a trophy (TrophyAwarder enforces it and
+# re-awards the moment a catch is made private). `visible` / `viewable_by?`
+# repeat the rule on the read side, so a row that predates the rule, or one left
+# behind by a callback-skipping write, still never reaches another angler.
+#
+# A trophy may be won by a catch tied to a PRIVATE spot. The trophy
 # still displays, but `public_spot?` is false and the UI must redact the spot's
 # name/location (DESIGN DECISION 3) — never read `spot` directly in a view
 # without gating on `public_spot?`.
@@ -42,6 +47,19 @@ class Trophy < ApplicationRecord
          .where.not(catch_id: pending.where(reportable_type: 'Catch').select(:reportable_id))
   }
 
+  # Trophies whose winning catch is public — the only ones anyone but the
+  # catch's owner may see.
+  scope :held_by_public_catch, -> { where(catch_id: Catch.shared_publicly.select(:id)) }
+
+  # What every list surface (trophy case, feed, profile) reads from.
+  scope :visible, -> { not_under_review.held_by_public_catch }
+
+  # Mirrors Catch#viewable_by?: the likes, comments and reports controllers all
+  # consult this, so nobody can interact with a trophy they may not see.
+  def viewable_by?(user)
+    catch.viewable_by?(user)
+  end
+
   def under_review?
     # One query covering both the trophy's and the catch's reports.
     !self.class.not_under_review.exists?(id)
@@ -55,6 +73,21 @@ class Trophy < ApplicationRecord
 
   def unit
     length? ? Catch::LENGTH_UNIT : Catch::WEIGHT_UNIT
+  end
+
+  # Moderation removal. Destroying the row alone is not enough: TrophyAwarder
+  # derives trophies from catches, so the same catch would win again on the
+  # next save of any catch of this species. Instead the winning catch is
+  # tombstoned (it stays in the angler's logbook but can no longer hold a
+  # trophy), this trophy and its reports/comments/likes go, and the species is
+  # re-awarded so the next eligible catch, if any, takes the record.
+  def revoke!
+    transaction do
+      winner = self.catch
+      destroy!
+      winner.update_column(:trophy_revoked_at, Time.current)
+      TrophyAwarder.reevaluate_for(winner.fish_id)
+    end
   end
 
   # True only when the winning catch's spot is publicly visible. Views gate the

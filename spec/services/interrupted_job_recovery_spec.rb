@@ -11,6 +11,8 @@ RSpec.describe InterruptedJobRecovery do
   end
   let(:process_death) { SolidQueue::Processes::ProcessPrunedError.new(10.minutes.ago) }
 
+  before { allow(Sentry).to receive(:capture_message) }
+
   def store_and_claim(active_job)
     SolidQueue::Job.enqueue(active_job).tap do
       SolidQueue::ReadyExecution.claim('*', 10, worker.id)
@@ -41,7 +43,9 @@ RSpec.describe InterruptedJobRecovery do
     expect(jobs.map { |job| job.reload.ready? }).to all(be(true))
   end
 
-  it 'leaves jobs that email or push failed, for a human to decide' do
+  # A second run could send a second email or push, and nobody is watching a
+  # failed-jobs table, so these are reported and removed.
+  it 'reports jobs that email or push to Sentry and drops them, leaving nothing failed' do
     jobs = [
       UserWelcomeJob.new(1), CommentNotificationJob.new(1), FirstFollowerEmailJob.new(1),
       ReportNotificationJob.new('Post', 1), AvatarModerationNotificationJob.new(1),
@@ -51,10 +55,12 @@ RSpec.describe InterruptedJobRecovery do
 
     kill_worker
 
-    jobs.each do |job|
-      expect(job.reload).to be_failed, "#{job.class_name} was re-queued"
-      expect(job).not_to be_ready
-    end
+    expect(SolidQueue::Job.where(id: jobs.map(&:id))).to be_empty
+    expect(SolidQueue::FailedExecution.count).to eq(0)
+    expect(Sentry).to have_received(:capture_message).exactly(jobs.size).times
+    expect(Sentry).to have_received(:capture_message)
+      .with('Dropped UserWelcomeJob: its worker process died while it was running',
+            level: :error, extra: hash_including(dropped_job: 'UserWelcomeJob'))
   end
 
   it 'gives up on a job that takes its worker down again' do
@@ -65,8 +71,9 @@ RSpec.describe InterruptedJobRecovery do
 
     kill_worker
 
-    expect(job.reload).to be_failed
-    expect(job.failed_execution.exception_class).to eq('SolidQueue::Processes::ProcessPrunedError')
+    expect(SolidQueue::Job.where(id: job.id)).to be_empty
+    expect(SolidQueue::FailedExecution.count).to eq(0)
+    expect(Sentry).to have_received(:capture_message).with(/\ADropped ModeratePhotoJob/, any_args).once
   end
 
   it 'ignores claims failed for any other reason' do

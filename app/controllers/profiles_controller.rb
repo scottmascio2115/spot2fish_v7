@@ -23,7 +23,7 @@ class ProfilesController < ApplicationController
   end
 
   def show
-    @user = User.find(params[:id])
+    @user = find_profile_user
     # A blocked angler's profile renders header-only (no activity), with an
     # Unblock control in place of the follow button.
     @blocked = current_user.blocked?(@user)
@@ -34,7 +34,7 @@ class ProfilesController < ApplicationController
   end
 
   def followers
-    @user = User.find(params[:id])
+    @user = find_profile_user
     @heading = 'Followers'
     @empty_message = 'No followers yet.'
     @users = @user.followers.with_attached_avatar.order(:created_at).page(params[:page]).per(30)
@@ -43,7 +43,7 @@ class ProfilesController < ApplicationController
   end
 
   def following
-    @user = User.find(params[:id])
+    @user = find_profile_user
     @heading = 'Following'
     @empty_message = 'Not following anyone yet.'
     @users = @user.following.with_attached_avatar.order(:created_at).page(params[:page]).per(30)
@@ -68,6 +68,18 @@ class ProfilesController < ApplicationController
   end
 
   private
+
+  # An angler who has blocked the viewer looks exactly like an angler who
+  # doesn't exist (same response as an unknown id), so a block can't be told
+  # apart from a missing account. One-directional on purpose: the blocker
+  # still opens the blocked angler's header-only profile, which is where the
+  # Unblock control lives. Admins keep full access (moderation).
+  def find_profile_user
+    user = User.find(params[:id])
+    raise ActiveRecord::RecordNotFound if !current_user.admin? && user.blocked?(current_user)
+
+    user
+  end
 
   def paginated_timeline_items
     items = @blocked ? [] : @timeline.items

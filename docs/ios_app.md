@@ -50,25 +50,15 @@ app — `BridgeComponent.shouldLoad` checks the UA for
 on your content, trip invite. `url` is app-relative; the shell routes it on
 notification tap. Dead tokens (BadDeviceToken/Unregistered) are pruned.
 
-Configuration (ENV or `rails credentials:edit` under `apns:`):
-
-| ENV | credentials | value |
-| --- | --- | --- |
-| `APNS_P8_KEY` | `apns.p8_key` | contents of the `.p8` auth key (Apple Developer → Keys, APNs enabled) |
-| `APNS_KEY_ID` | `apns.key_id` | key ID of that `.p8` |
-| `APNS_TEAM_ID` | `apns.team_id` | Apple Team ID (`XXF39BS9ND`) |
-| `APNS_BUNDLE_ID` | `apns.bundle_id` | `Spot2fish.Spot2fish` (must equal the App Store bundle id) |
-| `APNS_SANDBOX` | — | set truthy when pushing to Debug (Xcode-run) builds |
-
-Without credentials the job no-ops, so the feature is inert until configured.
+It needs APNs credentials (an Apple `.p8` auth key and its IDs) from the
+environment or Rails credentials. Without credentials the job no-ops, so the feature is inert until configured.
 
 ## Universal links
 
 `/.well-known/apple-app-site-association` (`WellKnownController#aasa`) opens
 content links (`/spots/*`, `/posts/*`, `/profiles/*`, `/trips/*`, `/catches/*`,
-`/trophies/*`, Devise confirmation/password links) in the app. Set
-`APPLE_TEAM_ID=XXF39BS9ND` (or `apple.team_id` credentials) in production — the
-file serves a `TEAMID` placeholder otherwise. The Xcode project's Associated
+`/trophies/*`, Devise confirmation/password links) in the app. Until
+the Apple team ID is configured, the file serves a `TEAMID` placeholder. The Xcode project's Associated
 Domains entitlement lists `applinks:www.spot2fish.com` + apex.
 
 ## Native chrome & offline UX
@@ -117,65 +107,13 @@ Moving to 1.3 requires:
 3. Manually checking the offline/Retry screen in airplane mode (see "Native
    chrome & offline UX"); no automated test covers it.
 
-## TestFlight checklist
-
-1. Apple Developer portal: this ships as an **update to the existing app**
-   (App Store Apple ID `1014977861`, bundle id `Spot2fish.Spot2fish`) — reuse
-   its App ID; enable Push Notifications + Associated Domains on it if the
-   shipped version lacked them (then regenerate provisioning). Create an APNs
-   `.p8` key and configure it on Heroku (above).
-2. `APPLE_TEAM_ID=XXF39BS9ND` set in production so the AASA serves real appIDs
-   (until then `/.well-known/apple-app-site-association` serves a `TEAMID`
-   placeholder and universal links won't associate).
-3. Xcode: select team `XXF39BS9ND` under Signing & Capabilities
-   (`DEVELOPMENT_TEAM` is deliberately not committed — set it locally), and flip
-   the `aps-environment` entitlement from `development` to `production` — the
-   committed `Spot2fish.entitlements` is dev-only, so pushes silently miss
-   TestFlight builds until it's flipped.
-4. Xcode: `MARKETING_VERSION` is set to `2.7` (the live App Store version is
-   `2.6`). Set `CURRENT_PROJECT_VERSION` (build) — `1` is fine for the new 2.7
-   train; if App Store Connect rejects it as not higher, bump it. Product →
-   Archive → Distribute (App Store Connect).
-5. App Store Connect — this is an **update to the existing listing**
-   (Apple ID `1014977861`), not a new record. Existing metadata, screenshots,
-   marketing icon, SKU, custom License Agreement, and content-rights
-   attestation are **preserved automatically**; just create a new version,
-   attach the build, write "What's New", and submit. Revisit only what the
-   new capabilities change:
-   - **App Privacy**: confirm the answers still match `PrivacyInfo.xcprivacy`
-     (precise location, photos/videos, email, user content — all *linked to
-     identity, not used for tracking*, App Functionality) — update if the
-     shipped version collected less.
-   - **Screenshots**: only if the UI changed materially; required iPhone sizes
-     are 6.9" and 6.5", captured from the simulator against a seeded server.
-   - **Age rating**: ensure user-generated content (posts, comments) + the
-     moderation controls are declared (lands around 12+/17+).
-   - **Privacy Policy URL** (`/privacy-policy`) and terms/EULA
-     (`/terms-and-conditions`) — already required fields on the listing.
-   - **Demo account** in review notes: dev quick-login is **not** in
-     production, so provide a real account + password. Note how to trigger
-     location ("Find spots near me" on Discover) and camera (composer/catch
-     photo).
-   - **UGC/account guidelines** are covered in-app: self-serve account deletion
-     (5.1.1(v), **More → Account settings → Delete Account**) and user blocking
-     (1.2, Block on profile pages — see `Block`), alongside report/auto-hide.
-   - If App Review asks about `NSAllowsArbitraryLoadsInWebContent`, the
-     justification: it applies only to WKWebView content (standard posture for
-     Hotwire/browser-style apps); native URLSession traffic stays ATS-strict.
-   - **Export compliance**: standard HTTPS/crypto → typically exempt.
-   - Verify Turnstile passes on a TestFlight build early (real reviewer
-     sign-in); the fallback plan (signed native token + App Attest) is
-     documented in the original plan, not built.
-6. Push smoke test needs a real device: like a post from a second account,
-   tap the push, land on the post.
-
 ## Test coverage
 
 - RSpec: `spec/requests/hotwire_native_spec.rb` (variant layout, config
   endpoint, menu, remember-me, refresh redirects, native login CSRF carve-out,
   frameless native form pages),
   `spec/requests/api/v1/device_tokens_spec.rb`, `spec/requests/well_known_spec.rb`
-  (incl. the `APPLE_TEAM_ID` vs `TEAMID`-placeholder appID branch),
+  (incl. the configured team ID vs `TEAMID`-placeholder appID branch),
   `spec/services/push_notifier_spec.rb`, `spec/jobs/send_push_notification_job_spec.rb`.
 - Vitest: `spec/javascript/controllers/bridge_*_controller.test.js`.
 - **Swift: `bin/ios-test`** (separate gate — `bin/verify` never compiles Swift):

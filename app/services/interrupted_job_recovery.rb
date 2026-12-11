@@ -11,9 +11,9 @@
 #
 # Only jobs that opted in with `recover_after_process_death` are re-run, and each
 # stored job at most MAX_RECOVERIES times, so a job that keeps killing its
-# worker ends up failed instead of looping. Everything else (anything that
-# emails or pushes) stays in solid_queue_failed_executions for a human to
-# inspect and retry or discard.
+# worker does not loop. Everything else (anything that emails or pushes, where
+# a second run could send twice) is reported to Sentry and dropped, so nothing
+# is left waiting in solid_queue_failed_executions for a human who isn't there.
 class InterruptedJobRecovery
   MAX_RECOVERIES = 1
   COUNTER_KEY = 'process_death_recoveries'
@@ -37,7 +37,7 @@ class InterruptedJobRecovery
   end
 
   def recover
-    return unless recoverable?
+    return drop unless recoverable?
 
     SolidQueue::Job.transaction do
       # Saved before the retry: `retry` locks (and so reloads) the failed
@@ -50,6 +50,15 @@ class InterruptedJobRecovery
   end
 
   private
+
+  def drop
+    Rails.logger.error("[jobs] Dropped #{@job.class_name} (job #{@job.id}): its worker process died mid-run")
+    Sentry.capture_message(
+      "Dropped #{@job.class_name}: its worker process died while it was running",
+      level: :error, extra: { dropped_job: @job.class_name, job_id: @job.active_job_id }
+    )
+    @failed_execution.discard
+  end
 
   def recoverable?
     job_class = @job.class_name.safe_constantize

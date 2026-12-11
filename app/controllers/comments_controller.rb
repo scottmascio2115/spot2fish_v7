@@ -6,6 +6,7 @@
 class CommentsController < ApplicationController
   PER_PAGE = 2
 
+  before_action :block_suspended_poster, only: %i[create]
   before_action :set_commentable, only: %i[index create]
 
   def index
@@ -111,7 +112,8 @@ class CommentsController < ApplicationController
 
   # A private or shared spot's comment thread is only for the people who can
   # see the spot. Without this, any signed-in angler could read or post on it
-  # by guessing the spot id. (Posts and trophies have no per-viewer privacy.)
+  # by guessing the spot id. (Posts have no per-viewer privacy; a trophy
+  # follows its winning catch.)
   def viewable_commentable?
     !@commentable.respond_to?(:viewable_by?) || @commentable.viewable_by?(current_user)
   end

@@ -15,32 +15,39 @@
 # Fails open: if moderation isn't configured or Azure errors, the upload is left
 # untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md). An Azure
 # error or network failure is retried a few times first, so a brief outage no
-# longer means the photo is never screened; only once the attempts are used up
-# is the error reported to Sentry and the upload left as it is.
+# longer means the photo is never screened. The same goes for a photo whose
+# file can't be read from storage. Only once the attempts are used up is the
+# upload left as it is, and never silently: an unscreened photo is always
+# reported to Sentry, saying which photo it was so it can be checked by hand.
 #
 # Safe to run twice: the auto-filed Report is find-or-create on a unique (user,
 # reportable) key, the author is only notified when that report is new, and a
 # purged avatar is no longer attached on the next run. (Every retried error is
-# raised by the Azure call, before any of that has happened.)
+# raised by the download or the Azure call, before any of that has happened.)
 class ModeratePhotoJob < ApplicationJob
   queue_as :default
   self.recover_after_process_death = true
 
-  # ContentModerationService::Error covers non-2xx and malformed responses; the
-  # rest are the network failures HTTParty lets through (timeouts, DNS, resets).
+  # ContentModerationService::Error covers non-2xx and malformed responses;
+  # then the network failures HTTParty lets through (timeouts, DNS, resets).
+  # ActiveStorage::FileNotFoundError: the attachment exists but its file isn't
+  # in storage. PhotoModeratable only enqueues once the upload has finished, so
+  # this should not happen; if it does, the file may still be on its way.
   TRANSIENT_ERRORS = [
-    ContentModerationService::Error, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
+    ContentModerationService::Error, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError,
+    ActiveStorage::FileNotFoundError
   ].freeze
   ATTEMPTS = 5
 
   # Waits roughly 3s, 18s, 83s, then 4 minutes between the five attempts.
-  retry_on(*TRANSIENT_ERRORS, wait: :polynomially_longer, attempts: ATTEMPTS) do |_job, error|
+  retry_on(*TRANSIENT_ERRORS, wait: :polynomially_longer, attempts: ATTEMPTS) do |job, error|
     # Fail open: never block an upload on a moderation outage.
-    Sentry.capture_exception(error)
+    record_type, record_id, attachment_name = job.arguments
+    Sentry.capture_exception(error, extra: { unscreened_photo: "#{record_type}##{record_id} #{attachment_name}" })
   end
 
-  # The record (or its photo) was removed before moderation ran — nothing to do.
-  discard_on ActiveRecord::RecordNotFound, ActiveStorage::FileNotFoundError
+  # The record was removed before moderation ran -- nothing to do.
+  discard_on ActiveRecord::RecordNotFound
 
   def perform(record_type, record_id, attachment_name)
     return unless ContentModerationService.enabled?

@@ -248,11 +248,13 @@ RSpec.describe 'Feed', type: :system, js: true do
         anchor = Time.current.to_i
         visit feed_path(seed: 7, at: anchor)
         expect(page).to have_css('#feed_items')
-        page_one = markers.select { |m| page.text.include?(m) }
+        page_one_text = page.text # read once: every `page.text` is a browser round trip
+        page_one = markers.select { |m| page_one_text.include?(m) }
 
         visit feed_path(page: 2, seed: 7, at: anchor)
         expect(page).to have_css('#feed_items')
-        page_two = markers.select { |m| page.text.include?(m) }
+        page_two_text = page.text
+        page_two = markers.select { |m| page_two_text.include?(m) }
 
         # 20 per page, so the 25 posts split across two pages with no overlap.
         expect(page_one.size).to eq(20)
