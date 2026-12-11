@@ -1,0 +1,165 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require_relative '../../script/upgrade_path/verify_data'
+
+# bin/ci-upgrade-path snapshots every table before and after the migrations and
+# hands both to this check. These examples are its negative controls: a
+# migration that loses a row, changes a value, or leaves a dirty row behind
+# must fail it. (That the real migrations pass it is what the Upgrade path
+# workflow shows.)
+RSpec.describe UpgradePath::DataCheck do
+  def table(columns, rows) = { 'columns' => columns, 'rows' => rows.map { |values| columns.zip(values).to_h } }
+
+  let(:before) do
+    {
+      'users' => table(%w[id email], [[1, 'a@example.test'], [2, 'b@example.test']]),
+      'spots' => table(%w[id name state], [[1, 'Pier', 'FL'], [2, 'Cove', nil]]),
+      'trips' => table(%w[id name], [[1, 'Solo'], [2, 'Crew']]),
+      'catches' => table(%w[id user_id], [[1, 1]]),
+      'comments' => table(%w[id body commentable_id], [[1, 'hello', 1], [2, 'orphan', 9999]]),
+      'user_spots' => table(%w[id spot_id user_id], [[1, 1, 1], [2, 1, 1], [3, 2, 1]]),
+      'spot_trips' => table(%w[spot_id trip_id], [[1, 1], [1, 1], [nil, 1], [99, 1], [2, 2]]),
+      'trip_users' => table(%w[trip_id user_id], [[1, 1], [1, nil], [1, 99], [2, 1], [2, 1], [2, 2]]),
+      'email_prospects' => table(%w[id email email_enrolled ios_announcement_sent_at],
+                                 [[1, 'x@example.test', true, nil], [2, 'x@example.test', false, '2026-06-02T00:00:00'],
+                                  [3, 'x@example.test', true, '2026-06-01T00:00:00'], [4, nil, true, nil],
+                                  [5, 'y@example.test', true, nil]])
+    }
+  end
+
+  # What correct migrations leave behind.
+  let(:after) do
+    migrated = Marshal.load(Marshal.dump(before))
+    migrated['user_spots']['rows'].reject! { |row| row['id'] == 2 }
+    migrated['spot_trips'] = table(%w[spot_id trip_id], [[1, 1], [2, 2]])
+    migrated['trip_users'] = table(%w[trip_id user_id], [[1, 1], [2, 1], [2, 2]])
+    migrated['email_prospects'] = table(%w[id email email_enrolled ios_announcement_sent_at],
+                                        [[1, 'x@example.test', false, '2026-06-01T00:00:00'],
+                                         [5, 'y@example.test', true, nil]])
+    add_column(migrated, 'users', 'failed_attempts', 0)
+    add_column(migrated, 'users', 'locked_at', nil)
+    add_column(migrated, 'trips', 'creator_id', nil)
+    add_column(migrated, 'catches', 'trophy_revoked_at', nil)
+    migrated['solid_queue_jobs'] = table(%w[id], [])
+    migrated
+  end
+
+  def add_column(snapshot, name, column, value)
+    snapshot[name]['columns'] << column
+    snapshot[name]['rows'].each { |row| row[column] = value }
+  end
+
+  # Only the general comparison: the literal checks on seed.sql's own rows and
+  # its size are exercised by the workflow, against the real seed.
+  def failures
+    check = described_class.new(before, after)
+    %i[seed_is_dirty_enough sentinels].each { |name| allow(check).to receive(name) }
+    check.migrated.failures
+  end
+
+  it 'passes when exactly the documented rows are gone and the survivors carry the merged flags' do
+    expect(failures).to be_empty
+  end
+
+  it 'fails when a content row is lost' do
+    after['comments']['rows'].reject! { |row| row['id'] == 2 }
+
+    expect(failures).to contain_exactly(a_string_matching(/\Acomments: 1 expected row\(s\) missing or changed, 0 /))
+  end
+
+  it 'fails when a value in a content row changes' do
+    after['spots']['rows'].first['state'] = 'Florida'
+
+    expect(failures).to contain_exactly(a_string_matching(/\Aspots: 1 expected row\(s\) missing or changed, 1 /))
+  end
+
+  it 'fails when a clean join row is deleted along with the dirty ones' do
+    after['spot_trips']['rows'].reject! { |row| row['spot_id'] == 2 }
+
+    expect(failures).to contain_exactly(a_string_matching(/\Aspot_trips: 1 expected row\(s\) missing/))
+  end
+
+  it 'fails when the newest duplicate is kept instead of the first' do
+    after['user_spots'] = table(%w[id spot_id user_id], [[2, 1, 1], [3, 2, 1]])
+
+    expect(failures).to contain_exactly(a_string_matching(/\Auser_spots: 1 expected row\(s\) missing or changed, 1 /))
+  end
+
+  it 'fails when a dirty row is left behind' do
+    after['trip_users']['rows'] << { 'trip_id' => 1, 'user_id' => 99 }
+
+    expect(failures).to contain_exactly(a_string_matching(/\Atrip_users: 0 expected row\(s\) missing or changed, 1 /))
+  end
+
+  it 'fails when a duplicate join row survives' do
+    after['trip_users']['rows'] << { 'trip_id' => 2, 'user_id' => 1 }
+
+    expect(failures).to contain_exactly(a_string_matching(/\Atrip_users: .* 1 unexpected/))
+  end
+
+  it 'fails when an unsubscribe is lost in the prospect merge' do
+    after['email_prospects']['rows'].first['email_enrolled'] = true
+
+    expect(failures).to contain_exactly(a_string_matching(/\Aemail_prospects: 1 expected row\(s\) missing or changed/))
+  end
+
+  it 'fails when a table or a column disappears' do
+    after.delete('catches')
+    after['users']['columns'].delete('email')
+    after['users']['rows'].each { |row| row.delete('email') }
+
+    expect(failures).to include(a_string_matching(/\Acatches: table is gone/),
+                                a_string_matching(/\Ausers: column\(s\) email are gone/))
+  end
+
+  it 'fails when a new column is not at its default on existing rows' do
+    after['users']['rows'].first['failed_attempts'] = 3
+
+    expect(failures).to contain_exactly('users.failed_attempts: 1 existing row(s) are not 0')
+  end
+
+  it 'fails on a column or table it has not been taught about' do
+    add_column(after, 'spots', 'surprise', nil)
+    after['mystery'] = table(%w[id], [])
+
+    expect(failures).to contain_exactly(a_string_matching(/\Aspots: unexpected new column\(s\) surprise/),
+                                        a_string_matching(/\Amystery: unexpected new table/))
+  end
+
+  it 'fails when a new table already holds rows' do
+    after['solid_queue_jobs'] = table(%w[id], [[1]])
+
+    expect(failures).to contain_exactly('solid_queue_jobs: a new table is not empty after the migrations')
+  end
+
+  describe '#unchanged' do
+    it 'passes for identical snapshots and fails on any difference' do
+      expect(described_class.new(after, Marshal.load(Marshal.dump(after))).unchanged.failures).to be_empty
+
+      changed = Marshal.load(Marshal.dump(after))
+      changed['trips']['rows'].first['creator_id'] = 1
+      failures = described_class.new(after, changed).unchanged.failures
+      expect(failures).to contain_exactly(a_string_matching(/\Atrips: 1 expected/))
+    end
+  end
+
+  describe '#pruned' do
+    let(:logs) { table(%w[id path], [[3, '/ai/chat'], [4, '/ai/chat'], [5, '/ai/chat'], [6, nil], [7, '/ai/chat']]) }
+    let(:kept) { table(%w[id path], [[3, '/ai/chat'], [7, '/ai/chat']]) }
+
+    it 'allows exactly the expired throttle logs to go' do
+      expect(described_class.new({ 'throttle_logs' => logs }, { 'throttle_logs' => kept }).pruned.failures).to be_empty
+    end
+
+    it 'fails when a recent log is pruned too, or an expired one is kept' do
+      too_many = table(%w[id path], [[7, '/ai/chat']])
+      too_few = table(%w[id path], [[3, '/ai/chat'], [4, '/ai/chat'], [7, '/ai/chat']])
+
+      expect(described_class.new({ 'throttle_logs' => logs },
+                                 { 'throttle_logs' => too_many }).pruned.failures).not_to be_empty
+      expect(described_class.new({ 'throttle_logs' => logs },
+                                 { 'throttle_logs' => too_few }).pruned.failures).not_to be_empty
+    end
+  end
+end
