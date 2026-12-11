@@ -10,6 +10,24 @@ brainstorm -> refine into cards -> [GATE 1: Scott] -> develop (parallel)
 review/QA failures go BACK to a fresh developer, never forward.
 ```
 
+## How to run it
+
+From the repo root, start Claude Code (`claude`, or a cloud session on this repo) and type one of:
+
+```
+/feature-loop status                          # print the board, do nothing else
+/feature-loop brainstorm                      # start a full loop from new ideas
+/feature-loop refine I-004                    # skip brainstorming, card up an idea
+/feature-loop card work/cards/S2F-007-x.md    # build a card you wrote yourself
+/feature-loop                                 # resume wherever the board stands
+```
+
+The session stops and asks you at each gate. Answer in plain words ("approve
+S2F-007 and S2F-008, reject S2F-009", "ship all"). You can also edit any card
+file by hand between runs; the orchestrator re-reads the files every pass.
+For long runs, use auto-accept or a cloud session so agents aren't blocked on
+permission prompts; the gates still stop for you.
+
 ## Settings (Scott edits these)
 
 | Setting | Value |
