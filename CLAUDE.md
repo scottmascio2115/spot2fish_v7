@@ -4,7 +4,7 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ## Stack
 
-- Ruby 3.3.2, Rails (edge), PostgreSQL
+- Ruby 3.3.14, Rails (edge), PostgreSQL
 - Auth: Devise (`User#admin` gates admin features)
 - Frontend: ERB + Material Design 3 SCSS, esbuild + Sass (no Node framework)
 - Background: ActiveJob + Redis · AI: `AzureService` (`app/controllers/ai_controller.rb`)
@@ -30,7 +30,7 @@ rake default_avatars:fetch      # regen preset avatars in app/assets/images/avat
 # Editing/refreshing starter-feed content: docs/starter_feed.md
 ```
 
-Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails), `ios` (Hotwire Native shell, bridge components, `bin/ios-test`), `feed` (composition + seed/anchor determinism), `spot-privacy` (coordinate-fuzzing invariants), `starter-feed` (seeded content workflow), `admin` (admin surfaces + AdminMetrics/Chartkick) — prefer them over ad-hoc workflows.
+Project skills (`.claude/skills/`): `run-app` (launch + dev login), `test` (suite conventions), `check` (`bin/verify` gate), `migration` (schema/backfill patterns), `frontend` (Material 3 + Stimulus), `skipper-ai` (AI guardrails), `ios` (Hotwire Native shell, bridge components, `bin/ios-test`), `feed` (composition + seed/anchor determinism), `spot-privacy` (coordinate-fuzzing invariants), `starter-feed` (seeded content workflow), `admin` (admin surfaces + AdminMetrics/Chartkick), `announce` (`/announce <card|PR|range>` → `announcer` agent drafts a LinkedIn post to `work/announcements/`, never posts) — prefer them over ad-hoc workflows.
 
 Agent feature workflow: `/feature-loop` runs the multi-agent loop (brainstorm or health audit → cards → develop → review → QA → release). Playbook `docs/agent_workflow.md`, subagents in `.claude/agents/`, cards in `work/cards/` (template `_template.md`), ideas in `work/ideas.md`.
 
