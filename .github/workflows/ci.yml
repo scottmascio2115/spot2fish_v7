@@ -16,10 +16,10 @@ concurrency:
 jobs:
   lint:
     name: RuboCop
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
@@ -28,10 +28,10 @@ jobs:
 
   security:
     name: Brakeman + bundle-audit
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
@@ -44,11 +44,11 @@ jobs:
 
   js:
     name: Vitest
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: yarn
@@ -59,7 +59,7 @@ jobs:
 
   test:
     name: RSpec
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest (26.04) has may lack prebuilt Ruby 3.3.x
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
       postgres:
@@ -78,11 +78,11 @@ jobs:
       RAILS_ENV: test
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: yarn
@@ -100,7 +100,7 @@ jobs:
         run: bundle exec rspec
       - name: Upload failure screenshots
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: capybara-screenshots
           path: tmp/screenshots/
