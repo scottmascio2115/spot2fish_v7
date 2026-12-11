@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -141,6 +141,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.datetime "updated_at", null: false
     t.boolean "email_enrolled", default: true, null: false
     t.datetime "ios_announcement_sent_at"
+    t.index ["email"], name: "index_email_prospects_on_email"
   end
 
   create_table "fishes", force: :cascade do |t|
@@ -281,10 +282,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.string "seed_key"
     t.string "slug"
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
+    t.index ["created_at"], name: "index_spots_on_created_at"
     t.index ["lat"], name: "index_spots_on_lat"
     t.index ["long"], name: "index_spots_on_long"
     t.index ["seed_key"], name: "index_spots_on_seed_key", unique: true
     t.index ["slug"], name: "index_spots_on_slug", unique: true
+    t.index ["state", "city"], name: "index_spots_on_state_and_city"
     t.index ["visibility"], name: "index_spots_on_visibility"
   end
 
@@ -306,6 +309,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "trip_id"
+    t.index ["email"], name: "index_trip_emails_on_email"
     t.index ["trip_id"], name: "index_trip_emails_on_trip_id"
   end
 
@@ -377,6 +381,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_05_222036) do
     t.datetime "feature_announcement_sent_at"
     t.datetime "ios_announcement_sent_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
+    t.index ["created_at"], name: "index_users_on_created_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["founder"], name: "index_users_on_founder"
     t.index ["official"], name: "index_users_on_official"
