@@ -30,6 +30,10 @@ namespace :smoke_test do
     end
     user.password = password
     user.password_confirmation = password
+    # Re-hashing the same secret still changes the stored digest; this is a
+    # house-managed account, so don't mail it a "password changed" notice on
+    # every run.
+    user.skip_password_change_notification!
     user.update!(smoke_test: true, official: false, admin: false,
                  display_name: user.display_name.presence || 'Smoke Test')
 
