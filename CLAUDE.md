@@ -26,6 +26,7 @@ bin/rspec          # Ruby tests; --only-failures re-runs what failed last time
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
 bin/rubocop        # lint
 ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)
+bin/ci-upgrade-path  # deployed schema + dirty data -> Procfile release -> verify schema, rows, SQL safety, pages (CI: upgrade-path.yml; scratch DB named *upgrade*; bump DEPLOYED_SHA in it after each prod deploy)
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
 bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)

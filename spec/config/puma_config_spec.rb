@@ -42,9 +42,19 @@ RSpec.describe 'config/puma.rb' do
   end
 
   it 'still runs exactly one supervisor, in the preloaded master, when Puma has workers' do
-    %w[1 2].each do |workers|
+    %w[2 3].each do |workers|
       expect(puma_options('RAILS_ENV' => 'production', 'WEB_CONCURRENCY' => workers))
         .to include(solid_queue: true, mode: 'async', preload_app: true, workers: workers.to_i)
+    end
+  end
+
+  # Heroku's Node.js buildpack exports WEB_CONCURRENCY=1 on a 512 MB dyno. Left
+  # to Puma that is cluster mode with a single worker: a second copy of the app
+  # in memory for nothing, and a warning at every boot.
+  it 'runs in single mode, supervisor included, when WEB_CONCURRENCY is 1' do
+    ['1', ' 1 '].each do |value|
+      expect(puma_options('RAILS_ENV' => 'production', 'WEB_CONCURRENCY' => value))
+        .to include(solid_queue: true, mode: 'async', workers: 0, max_threads: 3)
     end
   end
 
