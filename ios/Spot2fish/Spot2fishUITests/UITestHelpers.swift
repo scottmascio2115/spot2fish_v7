@@ -6,9 +6,20 @@ import XCTest
 /// bin/ios-test TEST_RUNNER_SPOT2FISH_BASE_URL=… → runner ProcessInfo →
 /// app.launchEnvironment → AppConfig (Debug override).
 class Spot2fishUITestCase: XCTestCase {
-    /// First webview render of a run can pay dev-server render + asset cost.
-    static let coldLoad: TimeInterval = 30
-    static let warmLoad: TimeInterval = 15
+    /// Upper bounds, not delays: every wait returns as soon as its element
+    /// shows up, so a healthy run never spends them. They are sized for a
+    /// hosted CI runner, where a launch (ten WebKit content processes, five
+    /// tabs each running the development JS bundle) has been measured at
+    /// 12–20 s on a good day and past 37 s on a busy one; the old 30 s / 15 s
+    /// bounds failed tests that were merely slow.
+    static let coldLoad: TimeInterval = 120
+    static let warmLoad: TimeInterval = 60
+    /// Native UI (sheets, pickers, keyboard) after the tap that summons it.
+    static let nativeUI: TimeInterval = 30
+    /// App launch to first rendered page. The first launches after a simulator
+    /// boots are the slowest thing in a run (CI has taken 90 s just to issue
+    /// the tab requests), so setUp absorbs that here, once, for every test.
+    static let launchLoad: TimeInterval = 300
 
     var app: XCUIApplication!
 
@@ -20,6 +31,14 @@ class Spot2fishUITestCase: XCTestCase {
         app.launchEnvironment["SPOT2FISH_BASE_URL"] =
             ProcessInfo.processInfo.environment["SPOT2FISH_BASE_URL"] ?? "http://localhost:3000"
         app.launch()
+
+        // Every test starts signed out, so the selected tab lands on sign-in.
+        // Waiting for it here keeps launch cost out of the tests' own waits.
+        XCTAssertTrue(
+            app.webText("Log in as admin").waitForExistence(timeout: Self.launchLoad),
+            "the app never rendered the sign-in page with the dev quick-login buttons — "
+                + "is the server running in development mode?"
+        )
     }
 
     /// Signs in via the development quick-login button and waits for the feed

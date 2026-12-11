@@ -53,7 +53,7 @@ class Comment < ApplicationRecord
                         body: "#{user.name} commented on your post",
                         url: "/posts/#{commentable.id}")
 
-    return if Rails.env.test?
+    return unless self.class.engagement_mail_enabled?
     return unless author.email_enrolled?
 
     CommentNotificationJob.perform_later(id)

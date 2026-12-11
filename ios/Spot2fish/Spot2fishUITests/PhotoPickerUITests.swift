@@ -18,16 +18,16 @@ final class PhotoPickerUITests: Spot2fishUITestCase {
         photoLabel.tap()
 
         let sheet = app.sheets["Add a Photo"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "native photo source sheet never appeared")
+        XCTAssertTrue(sheet.waitForExistence(timeout: Self.nativeUI), "native photo source sheet never appeared")
         // Camera presence varies by simulator (newer ones simulate one); the
         // library option is the stable thing to pin.
         XCTAssertTrue(sheet.buttons["Choose from Library"].exists)
 
         sheet.buttons["Cancel"].tap()
-        XCTAssertFalse(sheet.waitForExistence(timeout: 2))
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: Self.nativeUI), "photo source sheet never went away")
 
         // Webview is still alive after the native round-trip: the expanded
         // composer form (with its Photo control) is still on screen.
-        XCTAssertTrue(app.webViews.staticTexts["Photo"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.webViews.staticTexts["Photo"].firstMatch.waitForExistence(timeout: Self.nativeUI))
     }
 }

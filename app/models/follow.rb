@@ -27,7 +27,7 @@ class Follow < ApplicationRecord
 
   # Celebrate the milestone the moment a member picks up their very first follower.
   def notify_first_follower
-    return if Rails.env.test?
+    return unless self.class.engagement_mail_enabled?
     return unless followed.email_enrolled?
     return unless followed.followers.count == 1 # this follow is their first
 
