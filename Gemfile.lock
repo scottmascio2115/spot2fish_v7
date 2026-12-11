@@ -314,7 +314,7 @@ GEM
     pry-rails (0.3.11)
       pry (>= 0.13.0)
     public_suffix (7.1.0)
-    puma (7.2.4)
+    puma (8.2.0)
       nio4r (~> 2.0)
     racc (1.8.1)
     rack (3.2.9)
@@ -521,7 +521,7 @@ DEPENDENCIES
   pg_query
   prosopite
   pry-rails
-  puma (~> 7.2)
+  puma (~> 8.2)
   rack-attack
   rack-test
   rails (~> 8.0.5)
