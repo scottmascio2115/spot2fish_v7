@@ -13,6 +13,8 @@ class DiscoverController < ApplicationController
   # Anglers directory's for the same viewer/login (distinct results).
   DISCOVERY_SALT = 0x5D15C0
 
+  before_action :page_unless_paging, only: :index
+
   def index
     @reference = reference_coords
     @suggested = suggested_anglers

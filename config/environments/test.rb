@@ -61,4 +61,41 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # --- End-to-end boot (Playwright journeys, e2e/journeys.spec.ts) -----------
+  # The CI `e2e` job starts this environment with E2E_REAL_BACKENDS=1 so the
+  # browser suite exercises the same moving parts as a deploy, not the test
+  # doubles RSpec uses: jobs go through Solid Queue (run inside Puma, see
+  # config/puma.rb), Action Cable and the cache go through Redis (so Rack::Attack
+  # throttles for real), mail leaves over SMTP, CSRF protection is on, errors
+  # render the public pages, and the public pages send their cache headers.
+  # Everything that would leave the machine points at the local stub server
+  # (e2e/support/stubs.mjs) instead: Azure OpenAI and Content Safety via their
+  # usual `azure_url` / `content_safety_*` variables, Nominatim and SMTP here.
+  # Never set outside that job: RSpec relies on the defaults above.
+  if ENV['E2E_REAL_BACKENDS'] == '1'
+    require_relative '../../lib/redis_config'
+
+    config.x.e2e_real_backends = true
+    config.active_job.queue_adapter = :solid_queue
+    config.cache_store = :redis_cache_store, RedisConfig.cache_options
+    config.action_controller.perform_caching = true
+    config.action_controller.allow_forgery_protection = true
+    config.consider_all_requests_local = false
+    config.action_dispatch.show_exceptions = :all
+
+    config.action_mailer.delivery_method = :smtp
+    config.action_mailer.raise_delivery_errors = true
+    config.action_mailer.smtp_settings = {
+      address: '127.0.0.1', port: ENV.fetch('E2E_SMTP_PORT', 4025).to_i, enable_starttls_auto: false
+    }
+    config.action_mailer.default_url_options = { host: '127.0.0.1', port: ENV.fetch('PORT', 3000).to_i }
+
+    config.after_initialize do
+      # The Nominatim lookup only speaks HTTPS; the local stub is plain HTTP.
+      Geocoder::Lookup.get(:nominatim).class.prepend(Module.new { def supported_protocols = %i[http https] })
+      Geocoder.configure(use_https: false, nominatim: { host: "127.0.0.1:#{ENV.fetch('E2E_STUB_PORT', 4010)}" })
+    end
+    config.to_prepare { BasePublicController.http_caching_enabled = true }
+  end
 end

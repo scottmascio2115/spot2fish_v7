@@ -1,0 +1,893 @@
+import { test, expect, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import {
+  PASSWORD, UNSAFE_MARKER, backdoor, expectFlash, expectNoBrokenFrame, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  retype, runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
+} from './support/journey';
+
+// Complete angler journeys, walked start to finish in a real browser against
+// the app the CI `e2e` job boots: real Postgres, the built JS/CSS bundles, jobs
+// through Solid Queue inside Puma, Action Cable and the cache through Redis,
+// mail over SMTP, CSRF protection on. Only what would leave the machine is
+// replaced, at the network boundary, by e2e/support/stubs.mjs (Azure OpenAI,
+// Azure Content Safety, Nominatim, the SMTP server).
+//
+// Every journey makes its own anglers (unique per run and retry), so journeys
+// are independent of each other and of order, and run in parallel. Each runs
+// at a desktop and a mobile viewport (the two `journeys-*` projects). They
+// write, so they are only collected when E2E_JOURNEYS=1 (playwright.config.ts).
+test.describe.configure({ mode: 'parallel' });
+
+test.describe('angler journeys', () => {
+  test('new angler: sign up, confirm, accept terms, tour, profile and avatar', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const email = `j-${run}-newbie@example.test`;
+    const context = await newVisitor(browser);
+    const page = await context.newPage();
+
+    // The landing page opens on the sign-up tab.
+    await page.goto('/');
+    const signUp = page.locator('form[action="/users"]');
+    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[email]"]', email);
+    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password]"]', PASSWORD);
+    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password_confirmation]"]', PASSWORD);
+    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[birthdate]"]', '01151990');
+
+    // The sign-up form has a submit-timing trap: a form sent back within four
+    // seconds of being rendered is treated as a bot. People are slower than that.
+    await page.waitForTimeout(4_500);
+
+    // Terms not ticked: no account, and the reason is on the page.
+    await signUp.locator('md-filled-button[type="submit"]').click();
+    await expect(page.getByText(/agreed to terms must be accepted/i).first()).toBeVisible();
+    expect(await mailFor(email)).toEqual([]);
+
+    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password]"]', PASSWORD);
+    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password_confirmation]"]', PASSWORD);
+    await signUp.locator('md-checkbox[name="user[agreed_to_terms]"]').click();
+    await page.waitForTimeout(4_500);
+    await signUp.locator('md-filled-button[type="submit"]').click();
+    await expectFlash(page, /confirmation link has been sent/i);
+
+    // Unconfirmed accounts cannot sign in yet.
+    await submitSignIn(page, email, PASSWORD);
+    await expectFlash(page, /confirm your email address/i);
+    await expect(page).not.toHaveURL(/\/feed/);
+
+    // The confirmation mail went out over SMTP; follow its link.
+    const confirmation = await waitForMail(email, /confirm/i);
+    const link = confirmation.body.match(/http:\/\/[^"\s]+confirmation_token=[\w-]+/)?.[0];
+    expect(link, 'confirmation link in the mail').toBeTruthy();
+    await page.goto(new URL(link as string).pathname + new URL(link as string).search);
+    await expectFlash(page, /successfully confirmed/i);
+    // Confirming is what triggers the welcome mail (a queued job).
+    await waitForMail(email, /welcome to spot2fish/i);
+
+    await signIn(page, email);
+
+    // First visit to the feed: the onboarding tour, start to finish.
+    const tour = page.locator('.shepherd-element');
+    await expect(tour.filter({ hasText: 'Welcome aboard!' })).toBeVisible();
+    for (let step = 0; step < 12; step += 1) {
+      const done = tour.getByRole('button', { name: 'Done' });
+      if (await done.isVisible()) {
+        await done.click();
+        break;
+      }
+      await tour.locator('.shepherd-button:not(.shepherd-button-secondary)').last().click();
+      await page.waitForTimeout(400);
+    }
+    await expect(tour).toHaveCount(0);
+
+    // Completed means completed: it does not come back.
+    await page.reload();
+    await expect(page.locator("[aria-label='Filter feed by type']")).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.locator('.shepherd-element')).toHaveCount(0);
+
+    // Profile: a display name and one of the preset avatars.
+    if (isMobile(testInfo)) {
+      await navigate(page, testInfo, '/me/edit');
+    } else {
+      await page.locator('.m3-app-bar__account').click();
+      await page.getByRole('link', { name: /edit profile/i }).click();
+    }
+    await expect(page).toHaveURL(/\/me\/edit$/);
+    await expect(page.locator('.m3-avatar-picker__img')).toHaveCount(10);
+    await page.locator('.m3-avatar-picker__option').nth(3).click();
+    await typeInto(page, '#user_display_name', `Newbie ${run}`);
+    await page.locator('md-filled-button[type="submit"]').click();
+
+    await expect(page).toHaveURL(/\/profiles\/\d+$/);
+    await expectFlash(page, 'Profile updated.');
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Newbie ${run}`);
+    const avatar = page.locator('.m3-profile-header img').first();
+    await expect(avatar).toHaveAttribute('src', /rails\/active_storage/);
+    expect(await avatar.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+
+    // With an avatar set, the preset gallery is no longer offered.
+    await page.goto('/me/edit');
+    await expect(page.locator('.m3-avatar-picker')).toHaveCount(0);
+    await context.close();
+  });
+
+  test('spots: private stays private, public is fuzzed for everyone else, delete', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'viewer' }]);
+    const owner = await signedInPage(browser, anglers.owner);
+    const viewer = await signedInPage(browser, anglers.viewer);
+    const visitor = await (await newVisitor(browser)).newPage();
+
+    const name = `Honey Hole ${run}`;
+    // Exact pin, unique to this run; everyone but the owner may only ever see
+    // it rounded to two decimals (Spot::APPROX_LOCATION_PRECISION).
+    // (Digits 1-4 only, so rounding to five places never carries.)
+    const tail = [...run.slice(-3)].map((digit) => (Number(digit) % 4) + 1).join('');
+    const exact = { lat: `27.123${tail}`, long: `-82.654${tail}` };
+    const fuzzed = { lat: '27.12', long: '-82.65' };
+    const leaks = [exact.lat.slice(0, 7), exact.long.slice(0, 8)];
+    const expectNoTrace = async (page: Page, where: string) => {
+      const html = await page.content();
+      expect(html, `${where} must not name the spot`).not.toContain(name);
+      for (const leak of leaks) expect(html, `${where} must not carry exact coordinates`).not.toContain(leak);
+    };
+
+    // Create it, private (the default), through the inline form on the Spots page.
+    await navigate(owner, testInfo, '/spots');
+    await owner.getByRole('link', { name: /new spot/i }).first().click();
+    await typeInto(owner, '#spot_name', name);
+    await typeInto(owner, '#spot_text', 'Deep outside bend, fish it on a falling tide.');
+    // The pin is normally set by clicking the Google map, which needs a key the
+    // CI app does not have; the read-only coordinate fields are filled directly.
+    await owner.locator('#spot_lat').evaluate((field: HTMLInputElement, value) => { field.value = value; }, exact.lat);
+    await owner.locator('#spot_long').evaluate((field: HTMLInputElement, value) => { field.value = value; }, exact.long);
+    await owner.locator('form[action="/spots"] md-filled-button[type="submit"]').click();
+    await expectFlash(owner, 'Spot was successfully created.');
+
+    const card = owner.locator('.m3-spot-card').filter({ hasText: name });
+    await expect(card).toBeVisible();
+    const href = await card.locator('.m3-spot-card__title a').getAttribute('href');
+    const spotPath = href as string;
+    expect(spotPath).toMatch(/^\/spots\/\d+$/);
+
+    // The geocoding job ran through the queue: the card gains its place name.
+    await expect(async () => {
+      await owner.goto('/spots');
+      await expect(card.locator('.m3-spot-card__meta').first()).toContainText('Stubhaven, Florida', { timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    // The owner sees the exact pin, in the text and on the rendered map.
+    await expect(card.locator('.m3-spot-card__coords')).toHaveText(`${exact.lat.slice(0, 8)}, ${exact.long.slice(0, 9)}`);
+    await expect(card.locator('.m3-spot-map')).toHaveAttribute('data-map-lat-value', exact.lat);
+    await expect(card.locator('.m3-spot-map')).toHaveAttribute('data-map-lng-value', exact.long);
+    await expect(card.locator('.m3-spot-map')).toHaveClass(/leaflet-container/);
+    await expect(card).toContainText('Private');
+
+    // Private: another angler cannot open it and finds no trace of it anywhere.
+    await viewer.goto(spotPath);
+    await expect(viewer).toHaveURL(/\/spots$/);
+    await expectFlash(viewer, 'That spot is private.');
+    for (const path of ['/spots?tab=public', '/discover', '/feed', '/feed?type=public_spots',
+      `/profiles/${anglers.owner.id}`, `/profiles/${anglers.owner.id}?type=spots`]) {
+      await viewer.goto(path);
+      await expectNoTrace(viewer, `${path} (private spot)`);
+    }
+    await visitor.goto('/fishing-spots');
+    await expectNoTrace(visitor, 'the public directory (private spot)');
+    const mapData = await visitor.request.get('/fishing-spots/map_data');
+    expect(await mapData.text()).not.toContain(name);
+
+    // Make it public.
+    await owner.goto(spotPath);
+    await owner.getByRole('link', { name: /edit/i }).first().click();
+    await owner.locator('#spot_visibility').click();
+    await owner.locator('#spot_visibility md-select-option[value="public_spot"]').click();
+    await owner.locator('form md-filled-button[type="submit"]').click();
+    await expectFlash(owner, 'Spot was successfully updated.');
+
+    // Public: the other angler now finds it, with the rounded location only.
+    const expectFuzzedCard = async (page: Page, where: string) => {
+      const seen = page.locator('.m3-spot-card').filter({ hasText: name });
+      await expect(seen, where).toBeVisible();
+      await expect(seen.locator('.m3-spot-card__coords')).toHaveText(`${fuzzed.lat}, ${fuzzed.long}`);
+      await expect(seen.locator('.m3-spot-map')).toHaveAttribute('data-map-lat-value', fuzzed.lat);
+      await expect(seen.locator('.m3-spot-map')).toHaveAttribute('data-map-lng-value', fuzzed.long);
+      await expect(seen.getByRole('link', { name: /view on map/i }))
+        .toHaveAttribute('href', new RegExp(`query=${fuzzed.lat},${fuzzed.long}$`));
+      const html = await page.content();
+      for (const leak of leaks) expect(html, `${where} must not carry exact coordinates`).not.toContain(leak);
+    };
+    await viewer.goto('/spots?tab=public');
+    await expectFuzzedCard(viewer, 'Public Spots tab');
+    await viewer.goto(spotPath);
+    await expectFuzzedCard(viewer, 'spot page');
+    await viewer.goto(`/profiles/${anglers.owner.id}?type=spots`);
+    await expectFuzzedCard(viewer, "owner's profile");
+
+    // Signed out: the crawlable page, the directory and the map feed are fuzzed too.
+    // (The directory is cacheable for five minutes, so the visitor who looked a
+    // moment ago reloads, which revalidates; a first-time visitor needs nothing.)
+    await visitor.goto('/fishing-spots');
+    await visitor.reload();
+    await visitor.getByRole('link', { name }).first().click();
+    await expect(visitor).toHaveURL(/\/fishing-spots\/[\w-]+$/);
+    const publicUrl = new URL(visitor.url()).pathname;
+    await expect(visitor.locator('.m3-public-spot__coords')).toContainText(`Approximate area: ${fuzzed.lat}, ${fuzzed.long}`);
+    await expect(visitor.locator('.m3-public-spot__map')).toHaveAttribute('data-map-lat-value', fuzzed.lat);
+    await expect(visitor.locator('.m3-public-spot__map')).toHaveAttribute('data-map-lng-value', fuzzed.long);
+    for (const leak of leaks) expect(await visitor.content()).not.toContain(leak);
+    const marker = ((await (await visitor.request.get('/fishing-spots/map_data')).json()) as
+      { name: string; lat: number; lng: number }[]).find((entry) => entry.name === name);
+    expect(marker).toMatchObject({ lat: Number(fuzzed.lat), lng: Number(fuzzed.long) });
+
+    // The owner still sees the exact pin after a reload.
+    await owner.goto(spotPath);
+    await expect(owner.locator('.m3-spot-map').first()).toHaveAttribute('data-map-lat-value', exact.lat);
+    await expect(owner.locator('.m3-spot-card').first()).toContainText('Public');
+
+    // Delete: gone for the owner, the other angler and the public page.
+    await owner.getByRole('link', { name: /edit/i }).first().click();
+    await owner.getByRole('link', { name: /delete .* fishing spot/i }).click();
+    await expectFlash(owner, 'Spot was successfully destroyed.');
+    await owner.goto('/spots');
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toHaveCount(0);
+    await viewer.goto(spotPath);
+    await expectFlash(viewer, 'Record not found');
+    expect((await visitor.request.get(publicUrl)).status()).toBe(404);
+  });
+
+  test('trips: create with spots, only the creator can delete, invites send nothing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);
+    const spots = [`Trip Spot One ${run}`, `Trip Spot Two ${run}`];
+    for (const [index, name] of spots.entries()) {
+      await backdoor('spot', { user_id: anglers.creator.id, name, lat: 28.5 + index / 10, long: -81.4, visibility: 'private_spot',
+        city: 'Stubhaven', state: 'Florida' });
+    }
+    const invitee = `j-${run}-invitee@example.test`;
+    const tripName = `Weekend Run ${run}`;
+    const creator = await signedInPage(browser, anglers.creator);
+
+    await navigate(creator, testInfo, '/trips');
+    await creator.getByRole('link', { name: /trip/i }).filter({ hasText: /new|create|plan/i }).first().click();
+    await typeInto(creator, '#trip_name', tripName);
+    // flatpickr owns the date fields (a calendar on desktop, the native picker
+    // on phones); set them through it.
+    await creator.evaluate(() => {
+      const day = 24 * 60 * 60 * 1000;
+      const pick = (selector: string, offset: number) => {
+        const input = document.querySelector(selector) as HTMLInputElement & { _flatpickr: { setDate: (d: Date, fire: boolean) => void } };
+        const date = new Date(Date.now() + offset * day);
+        date.setHours(9, 0, 0, 0);
+        input._flatpickr.setDate(date, true);
+      };
+      pick('.start_date', 7);
+      pick('.end_date', 9);
+    });
+    const chooseSpot = async (row: number, name: string) => {
+      const select = creator.locator('.nested-form-wrapper md-outlined-select').nth(row);
+      await select.click();
+      await select.locator('md-select-option').filter({ hasText: name }).click();
+    };
+    await chooseSpot(0, spots[0]);
+    await creator.getByRole('button', { name: /add spot/i }).click();
+    await chooseSpot(1, spots[1]);
+    await typeInto(creator, '#trip_emails', invitee);
+    await creator.locator('form[action="/trips"] md-filled-button[type="submit"]').click();
+    await expectFlash(creator, 'Trip was successfully created.');
+
+    // Durable: the trip and both spots are there after a reload.
+    await creator.goto('/trips');
+    const tripCard = creator.locator('turbo-frame[id^="trip_"]').filter({ hasText: tripName });
+    await expect(tripCard).toBeVisible();
+    for (const name of spots) await expect(tripCard).toContainText(name);
+    await tripCard.getByRole('link', { name: tripName }).click();
+    await expect(creator).toHaveURL(/\/trips\/\d+$/);
+    const tripPath = new URL(creator.url()).pathname;
+
+    // Invites are deliberately off: the address is kept, and nothing else happens.
+    await creator.waitForTimeout(3_000); // more than the queue's 1s polling interval
+    const invites = await backdoor<{ invites_enabled: boolean; stored_emails: string[]; members: number;
+      accounts_for_invitees: number; invite_jobs: number }>('trip_invites', { name: tripName, emails: [invitee] });
+    expect(invites).toMatchObject({ invites_enabled: false, stored_emails: [invitee], members: 1,
+      accounts_for_invitees: 0, invite_jobs: 0 });
+    expect(await mailFor(invitee)).toEqual([]);
+    expect(await mailFor(anglers.creator.email)).toEqual([]);
+
+    // A member who did not create the trip sees it but cannot delete it.
+    await backdoor('trip_member', { name: tripName, member_id: anglers.member.id });
+    const member = await signedInPage(browser, anglers.member);
+    await member.goto(tripPath);
+    await expect(member.getByText(tripName).first()).toBeVisible();
+    await expect(member.getByRole('link', { name: /delete/i })).toHaveCount(0);
+    // Even a hand-made request with the member's own valid session is refused.
+    const forged = await member.evaluate(async (path) => {
+      const token = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement).content;
+      const response = await fetch(path, { method: 'DELETE',
+        headers: { 'X-CSRF-Token': token, Accept: 'text/vnd.turbo-stream.html' } });
+      return { status: response.status, body: await response.text() };
+    }, tripPath);
+    expect(forged.status).toBe(403);
+    expect(forged.body).toContain('Only the angler who created this trip can delete it.');
+    await member.reload();
+    await expect(member.getByText(tripName).first()).toBeVisible();
+
+    // The creator can.
+    await creator.reload();
+    await creator.getByRole('link', { name: /delete .* trip/i }).click();
+    await expectFlash(creator, 'Trip was successfully destroyed.');
+    await creator.goto('/trips');
+    await expect(creator.getByText(tripName)).toHaveCount(0);
+    await member.goto(tripPath);
+    await expectFlash(member, 'Record not found');
+  });
+
+  test('logbook: a private catch stays private, a public one reaches the feed and Trophy Case, photos are moderated', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run,
+      [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }, { key: 'moderator', admin: true }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+
+    const logCatch = async (options: { photo: Buffer; weight: string; length: string; notes: string; share: boolean }) => {
+      await navigate(angler, testInfo, '/catches');
+      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(species);
+      await picker.locator('[role="option"]').filter({ hasText: species }).click();
+      await angler.locator('.m3-catch-details__summary').click();
+      await typeInto(angler, '#catch_weight', options.weight);
+      await typeInto(angler, '#catch_length', options.length);
+      await typeInto(angler, '#catch_notes', options.notes);
+      await angler.locator('#catch_photo').setInputFiles({ name: 'catch.png', mimeType: 'image/png', buffer: options.photo });
+      await expect(angler.locator('.m3-photo-feedback')).toBeVisible();
+      if (options.share) await angler.locator('md-checkbox[name="catch[public]"]').click();
+      await angler.locator('form[action="/catches"] md-filled-button[type="submit"]').click();
+      await expectFlash(angler, 'Catch was successfully logged.');
+      const card = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: options.notes });
+      await expect(card).toBeVisible();
+      return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
+    };
+    const moderated = async (photo: Buffer) => {
+      const sha256 = createHash('sha256').update(photo).digest('hex');
+      await expect.poll(async () => (await stubCalls('moderation')).some((call) => call.sha256 === sha256),
+        { message: 'the moderation job sent this exact photo for screening', timeout: 30_000 }).toBe(true);
+    };
+
+    // A private catch with a photo.
+    const photo = pngFixture(`catch ${run}`);
+    const notes = `Private notes ${run}`;
+    const catchPath = await logCatch({ photo, weight: '6.5', length: '21', notes, share: false });
+    await moderated(photo);
+
+    await angler.goto('/catches');
+    const mine = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: notes });
+    await expect(mine.locator('img').first()).toBeVisible();
+    expect(await mine.locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+
+    // Private: nothing of it for a follower, in the feed, the Trophy Case, the profile or by URL.
+    for (const path of ['/feed', '/feed?type=catches', '/trophies', '/discover', `/profiles/${anglers.angler.id}?type=catches`]) {
+      await crew.goto(path);
+      expect(await crew.content(), `${path} must not show a private catch`).not.toContain(species);
+    }
+    await crew.goto(catchPath);
+    await expect(crew).toHaveURL(/\/catches$/);
+    await expectFlash(crew, 'That catch is private.');
+
+    // Share it.
+    await angler.goto(catchPath);
+    await angler.getByRole('link', { name: /edit/i }).first().click();
+    await angler.locator('md-checkbox[name="catch[public]"]').click();
+    await angler.locator('form md-filled-button[type="submit"]').click();
+    await expectFlash(angler, 'Catch was successfully updated.');
+
+    // Public: in the follower's feed, with the photo, and holding both species records.
+    await crew.goto('/feed?type=catches');
+    const shared = crew.locator('.m3-spot-card').filter({ hasText: species }).first();
+    await expect(shared).toBeVisible();
+    await expect(shared).toContainText(anglers.angler.name);
+    await expect(shared.locator('img[alt]').last()).toBeVisible();
+    await crew.goto('/trophies');
+    const trophies = crew.locator('.m3-trophy-card').filter({ hasText: species });
+    await expect(trophies).toHaveCount(2);
+    await expect(trophies.filter({ hasText: 'Longest' })).toContainText('21');
+    await expect(trophies.filter({ hasText: 'Heaviest' })).toContainText('6.5');
+    await expect(trophies.first()).toContainText(anglers.angler.name);
+    await crew.goto(catchPath);
+    await expect(crew.locator('.m3-spot-card').filter({ hasText: species })).toBeVisible();
+
+    // A photo the screening flags: the catch is pulled for review on its own,
+    // through the queue, and its angler is told by mail.
+    const flaggedNotes = `Flagged notes ${run}`;
+    const flaggedPhoto = pngFixture(`${UNSAFE_MARKER} ${run}`, [200, 40, 40]);
+    const flaggedPath = await logCatch({ photo: flaggedPhoto, weight: '9.9', length: '30', notes: flaggedNotes, share: true });
+    await moderated(flaggedPhoto);
+    await waitForMail(anglers.angler.email, /is under review/i);
+    await crew.goto(flaggedPath);
+    await expect(crew).toHaveURL(/\/catches$/);
+    await expectFlash(crew, 'That catch is under review.');
+    await crew.goto('/feed?type=catches');
+    await expect(crew.locator('.m3-spot-card').filter({ hasText: species }).first()).toBeVisible();
+    expect(await crew.content()).not.toContain(flaggedNotes);
+    // Nor does the catch under review show as the species record in the Trophy Case.
+    await crew.goto('/trophies');
+    await expect(crew.locator('.m3-trophy-card').filter({ hasText: species }).filter({ hasText: '9.9' })).toHaveCount(0);
+  });
+
+  test('social: link post, like, comment, follow, report, block', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }]);
+    const keptBody = `Kept post ${run}`;
+    const reportedBody = `Reported post ${run}`;
+    const kept = await backdoor<{ id: number }>('post', { user_id: anglers.author.id, body: keptBody });
+    const reported = await backdoor<{ id: number }>('post', { user_id: anglers.author.id, body: reportedBody });
+    const fan = await signedInPage(browser, anglers.fan);
+    const author = await signedInPage(browser, anglers.author);
+    const authorProfile = `/profiles/${anglers.author.id}`;
+
+    // Post with a link. The card renders at once and subscribes over Action Cable.
+    const subscribed = new Promise<void>((resolve) => {
+      fan.on('websocket', (socket) => socket.on('framereceived', (frame) => {
+        if (String(frame.payload).includes('confirm_subscription')) resolve();
+      }));
+    });
+    const linkBody = `Link post ${run}`;
+    await fan.locator('.m3-composer__trigger').click();
+    await typeInto(fan, '#post_body', linkBody);
+    await typeInto(fan, '#post_link_url', `https://tackle-${run}.invalid/review`);
+    await fan.locator('#post_composer md-filled-button[type="submit"]').click();
+    const linkPost = fan.locator('.m3-post-card').filter({ hasText: linkBody });
+    await expect(linkPost).toBeVisible();
+    await expect(linkPost.locator('.m3-post-card__link-card')).toContainText('Loading preview');
+    const linkPostId = ((await fan.locator('turbo-frame[id^="post_"]').filter({ hasText: linkBody }).getAttribute('id')) as string)
+      .replace('post_', '');
+    // The preview arrives as a broadcast (from another process, through Redis)
+    // and replaces the placeholder with no reload.
+    await subscribed;
+    await backdoor('link_preview', { post_id: Number(linkPostId), title: `Tackle review ${run}`, description: 'Stubbed preview' });
+    await expect(linkPost.locator('.m3-post-card__link-title')).toHaveText(`Tackle review ${run}`);
+    await fan.reload();
+    await expect(linkPost.locator('.m3-post-card__link-title')).toHaveText(`Tackle review ${run}`);
+
+    // Like and comment on another angler's post.
+    await fan.goto(authorProfile);
+    const keptCard = fan.locator('.m3-post-card').filter({ hasText: keptBody });
+    await keptCard.getByRole('button', { name: 'Like', exact: true }).click();
+    await expect(keptCard.getByRole('button', { name: 'Unlike' })).toContainText('1');
+    const comment = `Nice one ${run}`;
+    await typeInto(fan, `#comment_body_post_${kept.id}`, comment);
+    await keptCard.locator('.m3-comments__form md-filled-button[type="submit"]').click();
+    await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toBeVisible();
+    await expectNoBrokenFrame(fan);
+    await fan.reload();
+    await expect(keptCard.getByRole('button', { name: 'Unlike' })).toContainText('1');
+    await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toBeVisible();
+    // The author hears about the comment by mail, sent from the queue.
+    await waitForMail(anglers.author.email, /commented on your post/i);
+
+    // Delete the comment again.
+    fan.once('dialog', (dialog) => dialog.accept());
+    await keptCard.locator('.m3-comment').filter({ hasText: comment }).getByRole('button', { name: 'Delete comment' }).click();
+    await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toHaveCount(0);
+    await fan.reload();
+    await expect(keptCard).toBeVisible();
+    await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toHaveCount(0);
+
+    // Follow: the author's posts join the feed; unfollow: they leave it.
+    await fan.locator('.m3-profile-header').getByRole('button', { name: /^(person_add\s*)?follow$/i }).click();
+    await expect(fan.locator('.m3-profile-header').getByRole('button', { name: /following/i })).toBeVisible();
+    await waitForMail(anglers.author.email, /first follower/i);
+    await fan.goto('/feed?type=posts');
+    await expect(fan.locator('.m3-post-card').filter({ hasText: keptBody })).toBeVisible();
+    await fan.goto(authorProfile);
+    await expect(fan.locator('.m3-profile-header')).toContainText('1 followers');
+    await fan.locator('.m3-profile-header').getByRole('button', { name: /following/i }).click();
+    await expect(fan.locator('.m3-profile-header').getByRole('button', { name: /^(person_add\s*)?follow$/i })).toBeVisible();
+    await fan.goto('/feed?type=posts');
+    await expect(fan.locator('.m3-post-card').filter({ hasText: keptBody })).toHaveCount(0);
+    await fan.goto(authorProfile);
+    await expect(fan.locator('.m3-profile-header')).toContainText('0 followers');
+
+    // Report: the post leaves the page at once and stays hidden.
+    const reportedCard = fan.locator('.m3-post-card').filter({ hasText: reportedBody });
+    await reportedCard.locator('summary.m3-report-btn').click();
+    await reportedCard.locator('select.m3-report__select').selectOption('Spam');
+    await reportedCard.getByRole('button', { name: /submit report/i }).click();
+    await expect(reportedCard).toHaveCount(0);
+    await expectFlash(fan, /reported and hidden while we review it/i);
+    await fan.reload();
+    await expect(fan.locator('.m3-post-card').filter({ hasText: keptBody })).toBeVisible();
+    await expect(reportedCard).toHaveCount(0);
+    await fan.goto(`/posts/${reported.id}`);
+    await expectFlash(fan, 'That post is under review.');
+    await fan.goto('/discover');
+    expect(await fan.content()).not.toContain(reportedBody);
+    await waitForMail(anglers.author.email, /is under review/i);
+
+    // Block: the author's profile and content disappear for the blocker...
+    await fan.goto(authorProfile);
+    fan.once('dialog', (dialog) => dialog.accept());
+    await fan.locator('.m3-profile-header').getByRole('button', { name: /block/i }).click();
+    await expectFlash(fan, /is blocked/i);
+    await expect(fan.getByText("You've blocked this angler, so their activity is hidden.")).toBeVisible();
+    await expect(fan.locator('.m3-post-card')).toHaveCount(0);
+    for (const path of ['/feed', '/feed?type=posts', '/discover', '/profiles']) {
+      await fan.goto(path);
+      const html = await fan.content();
+      expect(html, `${path} must hide a blocked angler's post`).not.toContain(keptBody);
+      expect(html, `${path} must hide a blocked angler`).not.toContain(anglers.author.name);
+    }
+    await fan.goto(`/posts/${kept.id}`);
+    await expectFlash(fan, 'Record not found');
+
+    // ...and the blocker disappears for the blocked angler, who cannot interact.
+    await author.goto(`/profiles/${anglers.fan.id}`);
+    await expectFlash(author, 'Record not found');
+    await author.goto(`/posts/${linkPostId}`);
+    await expectFlash(author, 'Record not found');
+    for (const path of ['/discover', '/profiles']) {
+      await author.goto(path);
+      const html = await author.content();
+      expect(html, `${path} must hide the blocker's post`).not.toContain(linkBody);
+      expect(html, `${path} must hide the blocker`).not.toContain(anglers.fan.name);
+    }
+    const forged = await author.evaluate(async ({ fanId, postId }) => {
+      const token = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement).content;
+      const send = (url: string, body?: string) => fetch(url, { method: 'POST', body,
+        headers: { 'X-CSRF-Token': token, Accept: 'text/vnd.turbo-stream.html', 'Content-Type': 'application/x-www-form-urlencoded' } });
+      await send(`/profiles/${fanId}/follow`);
+      await send(`/likes?likeable_type=Post&likeable_id=${postId}`);
+      await send(`/posts/${postId}/comments`, 'comment[body]=forced+through');
+    }, { fanId: anglers.fan.id, postId: linkPostId });
+    expect(forged).toBeUndefined();
+    await fan.goto(`/profiles/${anglers.fan.id}`);
+    await expect(fan.locator('.m3-profile-header')).toContainText('0 followers');
+    const ownPost = fan.locator('.m3-post-card').filter({ hasText: linkBody });
+    await expect(ownPost.locator('.m3-like-btn__count').first()).toHaveText('0');
+    await expect(ownPost).not.toContainText('forced through');
+
+    // Unblock restores the profile.
+    await fan.goto(authorProfile);
+    await fan.getByRole('button', { name: /unblock/i }).click();
+    await expectFlash(fan, /is unblocked/i);
+    await expect(fan.locator('.m3-post-card').filter({ hasText: keptBody })).toBeVisible();
+  });
+
+  test('skipper: a stubbed answer arrives in the chat, then the daily cap refuses the next prompt', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'asker' }]);
+    const page = await signedInPage(browser, anglers.asker);
+    const question = `Which lure for run ${run} in murky water?`;
+    const azurePrompts = async () => (await stubCalls('azure')).map((call) => String(call.prompt));
+
+    await navigate(page, testInfo, '/ai/fishing_guide');
+    await expect(page.getByText("Ahoy! I'm Skipper")).toBeVisible();
+    await typeInto(page, '#prompt-input', question);
+    await page.locator('#new-message-form md-filled-button[type="submit"]').click();
+
+    // Question and answer are appended to the open chat with no page load.
+    const bubbles = page.locator('#chat_messages .m3-chat-bubble');
+    await expect(bubbles.filter({ hasText: question }).first()).toBeVisible();
+    await expect(page.locator('.m3-chat-bubble--assistant').last()).toContainText('Stubbed Skipper says');
+    await expect(page.locator('.m3-chat-bubble--assistant').last()).toContainText(question);
+    await expect(page.locator('#chat-suggestions')).toHaveCount(0);
+    // The app called the local stand-in, with this prompt, once.
+    expect((await azurePrompts()).filter((prompt) => prompt === question)).toHaveLength(1);
+
+    // The conversation is stored.
+    await page.reload();
+    await expect(bubbles.filter({ hasText: question }).first()).toBeVisible();
+    await expect(page.locator('.m3-chat-bubble--assistant').last()).toContainText('Stubbed Skipper says');
+
+    // At the per-user daily cap the next prompt is refused, and never sent on.
+    const usage = await backdoor<{ limit: number; added: number }>('ai_usage_to_cap', { user_id: anglers.asker.id });
+    expect(usage.added).toBe(usage.limit - 1);
+    const refused = `One too many for run ${run}?`;
+    await typeInto(page, '#prompt-input', refused);
+    await page.locator('#new-message-form md-filled-button[type="submit"]').click();
+    await expect(page.locator('.m3-chat-bubble--assistant').last())
+      .toContainText('You have exceeded your AI usage limit for today.');
+    expect(await azurePrompts()).not.toContain(refused);
+    await page.reload();
+    await expect(page.locator('.m3-chat-bubble--assistant').last())
+      .toContainText('You have exceeded your AI usage limit for today.');
+
+    // A guest gets the free questions, then the sign-up wall, again without a call.
+    const guest = await (await newVisitor(browser)).newPage();
+    await guest.goto('/ai/fishing_guide');
+    for (let asked = 1; asked <= 3; asked += 1) {
+      await typeInto(guest, '#prompt-input', `Guest question ${asked} of run ${run}`);
+      await guest.locator('#new-message-form md-filled-button[type="submit"]').click();
+      await expect(guest.locator('.m3-chat-bubble--assistant').filter({ hasText: `Guest question ${asked} of run ${run}` })).toBeVisible();
+    }
+    const walled = `Guest question 4 of run ${run}`;
+    await typeInto(guest, '#prompt-input', walled);
+    await guest.locator('#new-message-form md-filled-button[type="submit"]').click();
+    await expect(guest.getByRole('link', { name: /sign up|create/i }).first()).toBeVisible();
+    await expect(guest.locator('.m3-chat-bubble--assistant').filter({ hasText: walled })).toHaveCount(0);
+    expect(await azurePrompts()).not.toContain(walled);
+  });
+
+  test('account security: sign-in pause, password reset and change notices, throttle, sign out, expired session', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'member' }, { key: 'guessed' }]);
+    const member = anglers.member;
+    const post = await backdoor<{ id: number }>('post', { user_id: member.id, body: `Own post ${run}` });
+    const context = await newVisitor(browser);
+    const page = await context.newPage();
+    const state = () => backdoor<{ failed_attempts: number; locked: boolean }>('sign_in_state', { user_id: member.id });
+
+    // A second device that is already signed in before the guessing starts.
+    const other = await signedInPage(browser, member);
+
+    // Two wrong passwords on top of eight earlier ones reach the limit of ten.
+    await backdoor('failed_sign_ins', { user_id: member.id, short_of_lock: 2 });
+    await submitSignIn(page, member.email, 'not-the-password-1');
+    await expectFlash(page, 'Invalid Email or password.');
+    expect(await state()).toMatchObject({ failed_attempts: 9, locked: false });
+    await submitSignIn(page, member.email, 'not-the-password-2');
+    await expectFlash(page, 'Invalid Email or password.');
+    expect(await state()).toMatchObject({ failed_attempts: 10, locked: true });
+
+    // Paused: even the right password is refused, with the same neutral message.
+    await submitSignIn(page, member.email, PASSWORD);
+    await expectFlash(page, 'Invalid Email or password.');
+    await expect(page).not.toHaveURL(/\/feed/);
+    // The pause does not sign the angler out anywhere else.
+    await other.reload();
+    await expect(other).toHaveURL(/\/feed$/);
+
+    // The way back in: a password reset from the emailed link.
+    await page.goto('/users/password/new');
+    await typeInto(page, '#user_email', member.email);
+    await page.locator('md-filled-button[type="submit"]').click();
+    await expectFlash(page, /you will receive a password recovery link/i);
+    const reset = await waitForMail(member.email, /reset password/i);
+    const resetLink = new URL((reset.body.match(/http:\/\/[^"\s]+reset_password_token=[\w-]+/) as RegExpMatchArray)[0]);
+    await page.goto(resetLink.pathname + resetLink.search);
+    const firstNew = `first-New-${run}!`;
+    await typeInto(page, '#user_password', firstNew);
+    await typeInto(page, '#user_password_confirmation', firstNew);
+    await page.locator('md-filled-button[type="submit"]').click();
+    await expect(page).toHaveURL(/\/feed$/);
+    expect(await state()).toMatchObject({ failed_attempts: 0, locked: false });
+    await waitForMail(member.email, /password was changed/i);
+
+    // Change the password from account settings: a second notice.
+    await navigate(page, testInfo, isMobile(testInfo) ? '/users/edit' : '/feed');
+    if (!isMobile(testInfo)) await page.goto('/users/edit');
+    const secondNew = `second-New-${run}!`;
+    await typeInto(page, '#user_password', secondNew);
+    await typeInto(page, '#user_password_confirmation', secondNew);
+    await typeInto(page, '#user_current_password', firstNew);
+    await page.locator('form#edit_user md-filled-button[type="submit"]').click();
+    await expectFlash(page, /account has been updated successfully/i);
+    await expect.poll(async () => (await mailFor(member.email)).filter((mail) => /password was changed/i.test(mail.subject)).length)
+      .toBe(2);
+
+    // Sign out; the new password works. (This is the fifth sign-in for this
+    // address, the most Rack::Attack lets through in twenty minutes.)
+    await page.goto('/users/edit');
+    await page.getByRole('button', { name: /sign out/i }).click();
+    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+    await page.goto('/feed');
+    await expect(page).toHaveURL(/\/users\/sign_in$/);
+    await signIn(page, member.email, secondNew);
+
+    // Session gone mid-action (signed out elsewhere, cookies cleared): the next
+    // click inside a card lands on the sign-in page, never in a broken frame.
+    await page.goto(`/posts/${post.id}`);
+    await expect(page.locator('.m3-post-card')).toBeVisible();
+    await context.clearCookies();
+    await page.locator('.m3-post-card').getByRole('button', { name: 'Like', exact: true }).click();
+    await expect(page).toHaveURL(/\/users\/sign_in$/);
+    await expectNoBrokenFrame(page);
+    await expect(page.locator('#user_email')).toBeVisible();
+
+    // Repeated guesses at one address are throttled before the tenth: the
+    // sixth attempt in twenty minutes is turned away outright.
+    const guesser = await (await newVisitor(browser)).newPage();
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      await submitSignIn(guesser, anglers.guessed.email, `guess-${attempt}`);
+      await expectFlash(guesser, 'Invalid Email or password.');
+    }
+    await submitSignIn(guesser, anglers.guessed.email, 'guess-6');
+    await expect(guesser.getByText(/please try again shortly/i)).toBeVisible();
+    const guessed = await backdoor<{ failed_attempts: number }>('sign_in_state', { user_id: anglers.guessed.id });
+    expect(guessed.failed_attempts).toBe(5);
+  });
+
+  test('admin: dashboard, analytics, reports queue; everyone else is refused', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'admin', admin: true }, { key: 'author' }, { key: 'reporter' }]);
+    const allowedBody = `Fine post ${run}`;
+    const removedBody = `Bad post ${run}`;
+    const allowed = await backdoor<{ id: number }>('post', { user_id: anglers.author.id, body: allowedBody });
+    const removed = await backdoor<{ id: number }>('post', { user_id: anglers.author.id, body: removedBody });
+    for (const target of [allowed, removed]) {
+      await backdoor('report', { user_id: anglers.reporter.id, post_id: target.id, reason: `Reason ${run}` });
+    }
+    const adminPaths = ['/admin', '/admin/ai_usage', '/admin/engagement', '/admin/funnel', '/admin/growth', '/admin/top_users',
+      '/admin/new_users', '/admin/last_logged_in', '/admin/messages', '/admin/email_prospects', '/admin/reports'];
+
+    const admin = await signedInPage(browser, anglers.admin);
+    const scriptErrors: string[] = [];
+    admin.on('pageerror', (error) => scriptErrors.push(error.message));
+
+    // Reported content is hidden from the reporter while it waits.
+    const reporter = await signedInPage(browser, anglers.reporter);
+    await reporter.goto(`/posts/${allowed.id}`);
+    await expectFlash(reporter, 'That post is under review.');
+
+    await navigate(admin, testInfo, '/admin');
+    await expect(admin.locator('.admin__sidebar')).toBeVisible();
+    await expect(admin.locator('canvas').first()).toBeVisible();
+    for (const path of adminPaths) {
+      const response = await admin.goto(path);
+      expect(response?.status(), `${path} for an admin`).toBe(200);
+      await expect(admin.locator('.admin__main h1, .admin__main h2').first()).toBeVisible();
+    }
+    expect(scriptErrors).toEqual([]);
+
+    // The queue: allow one post, delete the other.
+    const queued = (body: string) => admin.locator('.card').filter({ hasText: body });
+    await expect(queued(allowedBody)).toContainText(`Reason ${run}`);
+    await expect(queued(allowedBody)).toContainText(anglers.author.name);
+    await queued(allowedBody).getByRole('button', { name: 'Allow' }).click();
+    await expectFlash(admin, 'Content approved and restored to feeds.');
+    await expect(queued(allowedBody)).toHaveCount(0);
+    admin.once('dialog', (dialog) => dialog.accept());
+    await queued(removedBody).getByRole('button', { name: 'Delete' }).click();
+    await expectFlash(admin, 'Content deleted.');
+    await admin.reload();
+    await expect(queued(allowedBody)).toHaveCount(0);
+    await expect(queued(removedBody)).toHaveCount(0);
+
+    // For everyone else: the allowed post is back, the deleted one is gone.
+    await reporter.goto(`/posts/${allowed.id}`);
+    await expect(reporter.locator('.m3-post-card').filter({ hasText: allowedBody })).toBeVisible();
+    await reporter.goto(`/posts/${removed.id}`);
+    await expectFlash(reporter, 'Record not found');
+
+    // A signed-in angler who is not an admin is refused on every admin URL...
+    for (const path of adminPaths) {
+      await reporter.goto(path);
+      await expect(reporter, `${path} for a non-admin`).toHaveURL(/\/(feed)?$/);
+      await expectFlash(reporter, 'Admin: Access Denied');
+      await expect(reporter.locator('.admin__sidebar')).toHaveCount(0);
+    }
+    // ...including the queue's actions, sent by hand with a valid session.
+    await backdoor('report', { user_id: anglers.admin.id, post_id: allowed.id, reason: `Second look ${run}` });
+    const forged = await reporter.evaluate(async (postId) => {
+      const token = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement).content;
+      const response = await fetch('/admin/reports/remove', { method: 'POST', redirect: 'manual',
+        headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `reportable_type=Post&reportable_id=${postId}` });
+      return response.type;
+    }, allowed.id);
+    expect(forged).toBe('opaqueredirect');
+    await admin.goto('/admin/reports');
+    await expect(queued(allowedBody)).toContainText(`Second look ${run}`);
+
+    // ...and a signed-out visitor is sent to sign in.
+    const visitor = await (await newVisitor(browser)).newPage();
+    for (const path of ['/admin', '/admin/reports', '/admin/ai_usage']) {
+      await visitor.goto(path);
+      await expect(visitor, `${path} signed out`).toHaveURL(/\/users\/sign_in$/);
+    }
+  });
+
+  test('public pages, signed out: landing, spot directory and hubs, species, FAQ, sitemap, cache headers', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'owner' }], { fish: true });
+    const city = `Port ${run}`;
+    const secretCity = `Secret ${run}`;
+    const publicName = `Public Pier ${run}`;
+    const privateName = `Hidden Hole ${run}`;
+    const tail = [...run.slice(-3)].map((digit) => (Number(digit) % 4) + 1).join('');
+    const exact = { lat: `29.563${tail}`, long: `-81.214${tail}` };
+    const listed = await backdoor<{ id: number; slug: string }>('spot', { user_id: anglers.owner.id, name: publicName,
+      lat: exact.lat, long: exact.long, visibility: 'public_spot', city, state: 'Georgia', text: `Fish the pilings ${run}` });
+    const hidden = await backdoor<{ id: number; slug: string | null }>('spot', { user_id: anglers.owner.id, name: privateName,
+      lat: '30.111111', long: '-80.222222', visibility: 'private_spot', city: secretCity, state: 'Georgia' });
+    // A spot that was public, and so has a public URL, until its owner took it back.
+    const withdrawnName = `Old Jetty ${run}`;
+    const withdrawn = await backdoor<{ id: number; slug: string }>('spot', { user_id: anglers.owner.id, name: withdrawnName,
+      lat: '30.333333', long: '-80.444444', visibility: 'public_spot', city: secretCity, state: 'Georgia' });
+    const visitor = await (await newVisitor(browser)).newPage();
+    const citySlug = city.toLowerCase().replace(/ /g, '-');
+    const listingCache = 'max-age=300, public, must-revalidate';
+
+    // Landing page.
+    await visitor.goto('/');
+    await expect(visitor.getByRole('heading', { level: 1 })).toContainText('Your A.I. fishing guide.');
+    await expect(visitor.locator('form[action="/users"]')).toBeVisible();
+    await expect(visitor.getByRole('link', { name: /ask skipper free/i })).toBeVisible();
+
+    // Directory -> state hub -> city hub -> spot page, by the links a visitor follows.
+    let response = await visitor.goto('/fishing-spots');
+    expect(response?.headers()['cache-control']).toBe(listingCache);
+    expect(response?.headers().etag).toBeTruthy();
+    await expect(visitor.getByRole('link', { name: publicName })).toBeVisible();
+    await visitor.getByRole('link', { name: 'Georgia Fishing Spots' }).click();
+    await expect(visitor).toHaveURL(/\/fishing-spots\/state\/georgia$/);
+    await expect(visitor.getByRole('link', { name: publicName })).toBeVisible();
+    response = await visitor.goto(`/fishing-spots/city/georgia/${citySlug}`);
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()['cache-control']).toBe(listingCache);
+    await visitor.getByRole('link', { name: publicName }).click();
+    await expect(visitor).toHaveURL(new RegExp(`/fishing-spots/${listed.slug}$`));
+    await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(`${publicName} Fishing`);
+    await expect(visitor.locator('.m3-public-spot__location')).toContainText(`${city}, Georgia`);
+    await expect(visitor.locator('.m3-public-spot__coords')).toContainText('Approximate area: 29.56, -81.21');
+    await expect(visitor.locator('.m3-public-spot__map')).toHaveAttribute('data-map-lat-value', '29.56');
+    await expect(visitor.locator('.m3-public-spot__map')).toHaveAttribute('data-map-lng-value', '-81.21');
+    await expect(visitor.locator('.m3-public-spot__map')).toHaveClass(/leaflet-container/);
+    await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`/fishing-spots/${listed.slug}$`));
+    for (const leak of [exact.lat.slice(0, 7), exact.long.slice(0, 8)]) expect(await visitor.content()).not.toContain(leak);
+
+    // Cache headers as designed: shared, five minutes, revalidated by ETag.
+    const spotPage = await visitor.request.get(`/fishing-spots/${listed.slug}`);
+    expect(spotPage.headers()['cache-control']).toBe(listingCache);
+    const revalidated = await visitor.request.get(`/fishing-spots/${listed.slug}`,
+      { headers: { 'If-None-Match': spotPage.headers().etag } });
+    expect(revalidated.status()).toBe(304);
+
+    // The private spots are nowhere: no page, no hub, no listing, no map marker, no sitemap
+    // entry. That holds for the one whose page was public a moment ago, too.
+    expect(hidden.slug).toBeFalsy();
+    expect(withdrawn.slug).toBeTruthy();
+    expect((await visitor.request.get(`/fishing-spots/${withdrawn.slug}`)).status()).toBe(200);
+    await backdoor('spot_visibility', { id: withdrawn.id, visibility: 'private_spot' });
+    expect((await visitor.request.get(`/fishing-spots/${withdrawn.slug}`)).status()).toBe(404);
+    const privateSlug = privateName.toLowerCase().replace(/ /g, '-');
+    for (const path of [`/fishing-spots/${privateSlug}`, `/fishing-spots/${privateSlug}-georgia`,
+      `/fishing-spots/city/georgia/${secretCity.toLowerCase().replace(/ /g, '-')}`]) {
+      expect((await visitor.request.get(path)).status(), path).toBe(404);
+    }
+    const sitemap = await (await visitor.request.get('/sitemap.xml')).text();
+    expect(sitemap).toContain(`/fishing-spots/${listed.slug}`);
+    expect(sitemap).toContain(`/fishing-spots/city/georgia/${citySlug}`);
+    const mapData = await (await visitor.request.get('/fishing-spots/map_data')).text();
+    expect(mapData).toContain(publicName);
+    for (const [where, body] of [['directory', await (await visitor.request.get('/fishing-spots')).text()],
+      ['state hub', await (await visitor.request.get('/fishing-spots/state/georgia')).text()],
+      ['sitemap', sitemap], ['map data', mapData]] as const) {
+      expect(body, `${where} must not list a private spot`).not.toContain(privateName);
+      expect(body, `${where} must not list a spot taken private`).not.toContain(withdrawnName);
+      expect(body, `${where} must not name a private spot's city`).not.toContain(secretCity);
+      expect(body, `${where} must not carry exact coordinates`).not.toContain(exact.lat.slice(0, 7));
+    }
+    await visitor.goto(`/spots/${hidden.id}`);
+    await expect(visitor).toHaveURL(/\/users\/sign_in$/);
+    await visitor.goto('/fishing-spots/map');
+    await expect(visitor.locator('.leaflet-container')).toBeVisible();
+
+    // Species pages, FAQ and the other keyword pages.
+    response = await visitor.goto('/fish');
+    expect(response?.headers()['cache-control']).toBe('max-age=21600, public');
+    await visitor.getByRole('link', { name: (fish as { name: string }).name }).first().click();
+    await expect(visitor).toHaveURL(/\/fish\/runfish-\d+$/);
+    await expect(visitor.getByRole('heading', { level: 1 })).toContainText((fish as { name: string }).name);
+    response = await visitor.goto('/faq');
+    expect(response?.headers()['cache-control']).toBe('max-age=21600, public');
+    await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
+    response = await visitor.goto('/best-times-to-fish');
+    expect(response?.headers()['cache-control']).toBe('max-age=10800, public');
+    await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
+    for (const path of ['/fishing-spot-finder', '/terms-and-conditions', '/privacy-policy']) {
+      response = await visitor.goto(path);
+      expect(response?.status(), path).toBe(200);
+      await expect(visitor.getByRole('heading').first()).toBeVisible();
+    }
+    expect((await visitor.request.get('/up')).status()).toBe(200);
+    expect((await visitor.request.get('/fishing-spots/no-such-spot')).status()).toBe(404);
+
+    // Signed in, the same listing must not be stored by shared caches.
+    const member = await signedInPage(browser, anglers.owner);
+    const personal = await member.request.get('/fishing-spots');
+    expect(personal.headers()['cache-control']).toBe('max-age=300, private, must-revalidate');
+  });
+});
