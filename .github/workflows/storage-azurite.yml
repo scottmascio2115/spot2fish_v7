@@ -77,6 +77,8 @@ jobs:
       LEGACY_AZURE_MANIFEST_DIR: ${{ github.workspace }}/tmp/legacy_adapter
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
           sudo apt-get update
@@ -177,6 +179,8 @@ jobs:
       AZURE_STORAGE_BLOB_HOST: http://127.0.0.1:10000/devstoreaccount1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
           sudo apt-get update

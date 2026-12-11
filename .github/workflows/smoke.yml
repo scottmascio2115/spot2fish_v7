@@ -10,18 +10,26 @@ on:
     # avoid GitHub's scheduling backlog.
     - cron: '23 10 * * *'
 
+# The four SMOKE_* secrets below reach this workflow only because it never runs
+# on pull_request: a fork cannot trigger it, and a pull request cannot change
+# what the scheduled run executes (that comes from main).
+permissions:
+  contents: read
+
+# One smoke run at a time against production; a new one waits, never cancels.
+concurrency:
+  group: production-smoke
+  cancel-in-progress: false
+
 jobs:
   smoke:
     name: Playwright smoke
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
-      SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
-      SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
-      SMOKE_TEST_TOKEN: ${{ secrets.SMOKE_TEST_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -40,5 +48,12 @@ jobs:
       # cookies (the X-Smoke-Test-Token header and the session), so traces are
       # off, and the list reporter prints failures straight to the job log
       # instead of building an HTML report. Do not add an artifact upload here.
+      # The secrets are given to this step only, so the dependency install and
+      # browser download above (third-party code) never see them.
       - name: Run smoke suite
+        env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+          SMOKE_TEST_TOKEN: ${{ secrets.SMOKE_TEST_TOKEN }}
         run: yarn test:e2e --trace off --reporter=list

@@ -87,6 +87,8 @@ jobs:
       OLD_RELEASE_DIR: ${{ github.workspace }}/old_release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Which release does production run?
         id: deployed
@@ -101,6 +103,7 @@ jobs:
       - name: Check out the old release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ steps.deployed.outputs.sha }}
           path: old_release
 
@@ -185,8 +188,10 @@ jobs:
       - name: Migrations roll back to exactly the old schema, and forward again
         # The last resort (the runbook rolls code back, not migrations). Run here
         # on a database both releases have written to.
+        env:
+          OLD_SCHEMA_VERSION: ${{ steps.deployed.outputs.schema_version }}
         run: |
-          bundle exec rails db:migrate VERSION=${{ steps.deployed.outputs.schema_version }}
+          bundle exec rails db:migrate VERSION="$OLD_SCHEMA_VERSION"
           ( cd old_release && PATH="$OLD_RELEASE_RUBY_BIN:$PATH" SCHEMA="$RUNNER_TEMP/rolled_back_schema.rb" \
               bundle exec rails db:schema:dump )
           diff -u old_release/db/schema.rb "$RUNNER_TEMP/rolled_back_schema.rb"
