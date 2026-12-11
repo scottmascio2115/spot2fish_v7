@@ -57,6 +57,7 @@ class EmbeddableLink
   end
 
   PATH_ID_PREFIXES = %w[shorts embed live v].freeze
+  private_constant :PATH_ID_PREFIXES
 
   def youtube_path_id
     segments = path_segments

@@ -21,3 +21,14 @@ Metrics/BlockLength:
     - Rakefile
     - '**/*.rake'
     - spec/**/*.rb
+
+# These are commands with side effects whose boolean return only reports the
+# outcome (did the report start a review, did the claim win, did the run go
+# ahead) — a `?` name would misread as a side-effect-free query.
+Naming/PredicateMethod:
+  AllowedMethods:
+    - call # cop default, kept because this list replaces it
+    - attach
+    - claim
+    - file_report
+    - run
