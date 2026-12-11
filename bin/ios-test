@@ -120,18 +120,21 @@ if [[ -z "$BODY" ]]; then
   # (forked after boot) dies on its first request.
   mkdir -p log tmp/pids
   nohup bin/rails server -p "${BASE_URL##*:}" -P tmp/pids/ios-test-server.pid >log/ios-test-server.log 2>&1 &
+  SERVER_PID=$!
   STARTED_SERVER=1
-  trap '[[ "$STARTED_SERVER" == "1" ]] && kill "$(cat tmp/pids/ios-test-server.pid 2>/dev/null)" 2>/dev/null || true' EXIT
+  trap '[[ "$STARTED_SERVER" == "1" ]] && kill "$SERVER_PID" "$(cat tmp/pids/ios-test-server.pid 2>/dev/null)" 2>/dev/null || true' EXIT
   # Ready means the sign-in page renders with both quick-login buttons the
   # suite taps, not merely that the port answers.
   for _ in $(seq 1 90); do
     BODY="$(server_body)"
     has_quick_login "$BODY" && break
-    kill -0 "$(cat tmp/pids/ios-test-server.pid 2>/dev/null)" 2>/dev/null || break
+    # Stop waiting if the server process itself has died. (Its pid file only
+    # appears once Puma is up, so liveness is checked on the job's own pid.)
+    kill -0 "$SERVER_PID" 2>/dev/null || break
     sleep 2
   done
-  if [[ -z "$BODY" ]]; then
-    echo "❌ server never came up on $BASE_URL"
+  if ! has_quick_login "$BODY"; then
+    echo "❌ server never served the sign-in page with the quick-login buttons on $BASE_URL"
     tail -n 40 log/ios-test-server.log 2>/dev/null || true
     exit 1
   fi
