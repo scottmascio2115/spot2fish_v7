@@ -38,7 +38,7 @@ Standalone agents (`.claude/agents/`, each behind a slash command; all draft or 
 
 ## Layout
 
-- `app/models/` — core: `User`, `Spot`, `Trip`, `Label`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `Block` (severs follows, hides content, bars interaction — App Store UGC requirement), `SpotShare`; joins (`user_spot`, `spot_trip`, `label_spot`, `trip_user`).
+- `app/models/` — core: `User`, `Spot`, `Trip`, `Chat`/`Message`; `Catch` (a landed fish at a spot), `Fish` (species catalog, table `fishes`); social: `Post`, `Like`, `Comment`, `Report`, `Follow`, `Block` (severs follows, hides content, bars interaction — App Store UGC requirement), `SpotShare`; joins (`user_spot`, `spot_trip`, `trip_user`).
 - `Reportable` concern (`Post`/`Spot`/`Catch`/`Comment`): any feed-visible item is flag-able and auto-hidden the moment it's reported, until an admin reviews it (`Admin::ReportsController` queue, `reports_helper.rb`).
 - `Comment` is polymorphic (`belongs_to :commentable`) on `Post` & `Spot`; routes nest comments under each. Shared UI in `app/views/comments/*` (local `commentable`) — `render 'comments/section', commentable: <record>`. `CommentsController#set_commentable` resolves from `params[:post_id]`/`:spot_id`; `CommentsHelper#can_delete_comment?` = author or parent owner.
 - `feed_controller.rb` — home "Fishing Crew" feed (public posts + spots + catches from anglers you follow). `discover_controller.rb` — public/chronological surface. `profiles_controller.rb` — Anglers directory (`AnglerRanker` order, fuzzy name search via `AnglerSearch`, infinite scroll).
