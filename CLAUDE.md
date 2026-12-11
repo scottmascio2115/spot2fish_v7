@@ -24,6 +24,7 @@ bin/secret-scan    # gitleaks over the working tree; --history for every commit 
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
 bin/rails db:seed  # seed dev data (users below, all password "password")
 yarn build         # bundle JS; yarn build:css for SCSS
+bin/rails storage:verify  # release-phase storage guard (Procfile): no-op off Azure; aborts the release if uploads, signed URLs or existing files are broken
 
 rake starter_feed:backfill      # (re)seed personas, posts & public spots — idempotent
 rake starter_feed:fetch_videos  # refresh YouTube video cache (needs YOUTUBE_API_KEY)

@@ -5,9 +5,7 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
 ruby '3.3.14'
 
-# Pinned to the 8.0.x series. The 8.1 upgrade is pending the Active Storage Azure
-# adapter swap and is handled separately.
-gem 'rails', '~> 8.0.5'
+gem 'rails', '~> 8.1.4'
 
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
 gem 'sprockets-rails'
@@ -102,11 +100,7 @@ group :test do
   gem 'webmock'
 end
 
-# Held at 7.0.x: 7.1+ adds an end-of-life check that fails on Rails 8.0
-
-# (security support ended 2026-11-07). Lift the pin with the Rails 8.1 upgrade.
-
-gem 'brakeman', '~> 7.0.0', group: %i[development]
+gem 'brakeman', group: %i[development]
 
 gem 'rubocop', require: false
 
@@ -147,4 +141,4 @@ gem 'mini_magick', '~> 5.1'
 
 # Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
 # filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)
-gem 'azure-storage-blob', '~> 2.0', require: false
+gem 'azure-blob', '~> 0.10', require: false
