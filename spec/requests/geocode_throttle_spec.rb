@@ -37,6 +37,18 @@ RSpec.describe 'Geocode search rate limiting', type: :request do
     expect(response).to have_http_status(:too_many_requests)
   end
 
+  # /feed.html reaches the same action, so it must share the plain path's counter.
+  it 'counts searches made with a format suffix against the same limit' do
+    30.times do |i|
+      get "#{feed_path}.html", params: { type: 'public_spots', q: "town-#{i}" }
+      expect(response).not_to have_http_status(:too_many_requests)
+    end
+
+    get "#{feed_path}.html", params: { type: 'public_spots', q: 'one-town-too-many' }
+
+    expect(response).to have_http_status(:too_many_requests)
+  end
+
   it 'does not count public-spot browsing without a query' do
     31.times do
       get feed_path(type: 'public_spots')

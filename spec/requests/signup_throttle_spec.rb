@@ -36,4 +36,19 @@ RSpec.describe 'Signup rate limiting', type: :request do
     expect(response).to have_http_status(:too_many_requests)
     expect(response.body).to include('Skipper needs a breather')
   end
+
+  # Rails routes a format suffix or trailing slash to the same action, so they
+  # must share the plain path's counter rather than start a fresh one.
+  %w[.html .json /].each do |suffix|
+    it "counts #{suffix.inspect}-suffixed signups against the same limit" do
+      5.times do
+        post "#{user_registration_path}#{suffix}", params: signup_params
+        expect(response).not_to have_http_status(:too_many_requests)
+      end
+
+      post "#{user_registration_path}#{suffix}", params: signup_params
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+  end
 end
