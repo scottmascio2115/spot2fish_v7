@@ -62,6 +62,50 @@ jobs:
       - name: Dependency vulnerability scan
         run: bin/bundle-audit check --update
 
+  boot:
+    name: Production boot
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # RSpec runs in the test environment, which differs from production (eager
+    # loading, the Azure storage service, the mini_magick variant processor,
+    # gem groups), so a boot failure there can pass every other job. This loads
+    # the whole app the way a deploy does. It needs no secrets and reaches
+    # nothing outside the runner: the database is the throwaway service above
+    # (eager loading the models queries it), and the Azure values are
+    # placeholders that are never used to connect.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_boot_check
+      AZURE_STORAGE_ACCOUNT_NAME: placeholder
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Load schema
+        run: bin/rails db:create db:schema:load
+      - name: Boot in production mode
+        # Set here, not on the job, so setup-ruby still installs and caches the
+        # same full bundle as the other jobs.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails runner 'puts "Booted in production mode"'
+
   js:
     name: Vitest
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
