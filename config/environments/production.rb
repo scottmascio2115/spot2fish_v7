@@ -29,8 +29,9 @@ Rails.application.configure do
   # variants (e.g. HEIC->JPEG transcoding for display) with mini_magick.
   config.active_storage.variant_processor = :mini_magick
 
-  # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  config.assume_ssl = true
+  # Do not set assume_ssl: it overwrites X-Forwarded-Proto, so force_ssl below
+  # never sees a plain-HTTP request and never redirects it. Heroku's router sets
+  # X-Forwarded-Proto correctly, which is all force_ssl needs.
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
   config.force_ssl = true
