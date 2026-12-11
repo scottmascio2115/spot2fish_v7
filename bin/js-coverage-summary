@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// Prints a Markdown summary of Vitest's coverage (coverage/js/coverage-summary.json,
+// written by `yarn test:coverage`): the total, then one row per directory.
+//
+//   bin/js-coverage-summary >> "$GITHUB_STEP_SUMMARY"
+const fs = require("fs")
+const path = require("path")
+
+const file = process.argv[2] || "coverage/js/coverage-summary.json"
+if (!fs.existsSync(file)) {
+  console.error(`js-coverage-summary: no such file: ${file}`)
+  process.exit(1)
+}
+
+const report = JSON.parse(fs.readFileSync(file, "utf8"))
+const root = process.cwd() + path.sep
+const cell = (stat) =>
+  stat.total === 0 ? "n/a" : `${((stat.covered * 100) / stat.total).toFixed(2)}% (${stat.covered}/${stat.total})`
+
+const directories = {}
+for (const [name, stats] of Object.entries(report)) {
+  if (name === "total") continue
+  const dir = path.dirname(name.startsWith(root) ? name.slice(root.length) : name)
+  const sums = (directories[dir] ||= { files: 0, lines: { covered: 0, total: 0 }, branches: { covered: 0, total: 0 } })
+  sums.files += 1
+  for (const key of ["lines", "branches"]) {
+    sums[key].covered += stats[key].covered
+    sums[key].total += stats[key].total
+  }
+}
+
+const rows = Object.keys(directories)
+  .sort()
+  .map((dir) => `| ${dir} | ${directories[dir].files} | ${cell(directories[dir].lines)} | ${cell(directories[dir].branches)} |`)
+
+console.log(
+  [
+    "## JavaScript coverage (Vitest, app/javascript)",
+    "",
+    "| Scope | Lines | Branches |",
+    "| :-- | --: | --: |",
+    `| **All of app/javascript** | ${cell(report.total.lines)} | ${cell(report.total.branches)} |`,
+    "",
+    "### By directory",
+    "",
+    "| Directory | Files | Lines | Branches |",
+    "| :-- | --: | --: | --: |",
+    ...rows,
+    "",
+  ].join("\n"),
+)
