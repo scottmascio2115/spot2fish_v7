@@ -71,7 +71,7 @@
       <p>Jump back in and keep the conversation going.</p>
     </div>
     <div class="cta">
-      <a href="https://www.spot2fish.com/posts/<%= @post.id %>">View the conversation</a>
+      <a href="<%= Rails.configuration.x.mailer_site_url %>/posts/<%= @post.id %>">View the conversation</a>
     </div>
     <%= render 'layouts/email_footer' %>
   </div>

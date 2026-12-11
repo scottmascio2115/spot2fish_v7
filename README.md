@@ -98,3 +98,12 @@ bundle exec rake starter_feed:backfill
 
 To also retire a removed persona, un-flag it (`User.find_by(email: "…").update!(official: false)`)
 or delete the user — see `docs/starter_feed.md`.
+
+## Production environment variables (mail)
+
+Both are optional — leaving them unset keeps the current behaviour.
+
+| Variable | Default | Used for |
+| --- | --- | --- |
+| `APP_HOST` | `integration-spot2fish-61f44ccc9b1c.herokuapp.com` for generated URLs; `www.spot2fish.com` for the hand-written links in mailer views | Hostname in links sent by email: Devise reset/confirmation links and `*_url` helpers (`config.action_mailer.default_url_options` in `config/environments/production.rb`), and the call-to-action and unsubscribe links in mailer views (`config.x.mailer_site_url` in `config/application.rb`). Set it to the public hostname (no scheme) to point every emailed link at one host. |
+| `SMTP_PASSWORD` | falls back to the legacy `password` variable | SMTP password for outgoing mail. Set `SMTP_PASSWORD` and then remove `password`; either one works on its own. |
