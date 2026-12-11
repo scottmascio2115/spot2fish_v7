@@ -337,6 +337,7 @@ features:
       - spec/requests/follows_spec.rb
       - spec/requests/blocks_spec.rb
       - spec/requests/block_visibility_spec.rb
+      - spec/requests/block_sweep_spec.rb
       - spec/jobs/engagement_email_jobs_spec.rb
       - spec/mailers/engagement_mailer_spec.rb
       - spec/system/feed_follow_spec.rb

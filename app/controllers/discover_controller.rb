@@ -60,10 +60,10 @@ class DiscoverController < ApplicationController
     current_user.blocked_user_ids
   end
 
+  # Either direction, like the spot's own page (SpotsController#show): a card
+  # must not lead to a page that answers "not found".
   def without_blocked_owners(scope)
-    return scope if blocked_ids.empty?
-
-    scope.where.not(id: UserSpot.where(user_id: blocked_ids).select(:spot_id))
+    scope.where.not(id: UserSpot.spot_ids_of(current_user.blocked_either_way_ids))
   end
 
   # Tailored "fresh faces": rank anglers you don't follow yet by the discovery
