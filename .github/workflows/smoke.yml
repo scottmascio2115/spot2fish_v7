@@ -6,8 +6,9 @@ name: Production smoke tests
 on:
   workflow_dispatch:
   schedule:
-    # Every 6 hours, on the hour (UTC).
-    - cron: '0 */6 * * *'
+    # Once a day at 10:23 UTC (5:23 AM Eastern), off the top of the hour to
+    # avoid GitHub's scheduling backlog.
+    - cron: '23 10 * * *'
 
 jobs:
   smoke:
