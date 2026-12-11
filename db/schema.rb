@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_000007) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -136,12 +136,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
   end
 
   create_table "email_prospects", force: :cascade do |t|
-    t.string "email"
+    t.string "email", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "email_enrolled", default: true, null: false
     t.datetime "ios_announcement_sent_at"
-    t.index ["email"], name: "index_email_prospects_on_email"
+    t.index ["email"], name: "index_email_prospects_on_email_unique", unique: true
   end
 
   create_table "fishes", force: :cascade do |t|
@@ -242,9 +242,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
   end
 
   create_table "spot_trips", id: false, force: :cascade do |t|
-    t.bigint "spot_id"
-    t.bigint "trip_id"
+    t.bigint "spot_id", null: false
+    t.bigint "trip_id", null: false
     t.index ["spot_id"], name: "index_spot_trips_on_spot_id"
+    t.index ["trip_id", "spot_id"], name: "index_spot_trips_on_trip_id_and_spot_id", unique: true
     t.index ["trip_id"], name: "index_spot_trips_on_trip_id"
   end
 
@@ -308,14 +309,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
     t.string "email", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.bigint "trip_id"
+    t.bigint "trip_id", null: false
     t.index ["email"], name: "index_trip_emails_on_email"
     t.index ["trip_id"], name: "index_trip_emails_on_trip_id"
   end
 
   create_table "trip_users", id: false, force: :cascade do |t|
-    t.bigint "trip_id"
-    t.bigint "user_id"
+    t.bigint "trip_id", null: false
+    t.bigint "user_id", null: false
+    t.index ["trip_id", "user_id"], name: "index_trip_users_on_trip_id_and_user_id", unique: true
     t.index ["trip_id"], name: "index_trip_users_on_trip_id"
     t.index ["user_id"], name: "index_trip_users_on_user_id"
   end
@@ -345,6 +347,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["spot_id"], name: "index_user_spots_on_spot_id"
+    t.index ["user_id", "spot_id"], name: "index_user_spots_on_user_id_and_spot_id", unique: true
     t.index ["user_id"], name: "index_user_spots_on_user_id"
   end
 
@@ -409,7 +412,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_230005) do
   add_foreign_key "reports", "users"
   add_foreign_key "spot_shares", "spots"
   add_foreign_key "spot_shares", "users"
+  add_foreign_key "spot_trips", "spots", on_delete: :cascade
+  add_foreign_key "spot_trips", "trips", on_delete: :cascade
   add_foreign_key "trip_emails", "trips"
+  add_foreign_key "trip_users", "trips", on_delete: :cascade
+  add_foreign_key "trip_users", "users", on_delete: :cascade
   add_foreign_key "trophies", "catches"
   add_foreign_key "trophies", "fishes"
   add_foreign_key "user_spots", "spots"

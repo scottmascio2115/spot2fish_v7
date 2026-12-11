@@ -21,6 +21,13 @@ RSpec.describe AddUserToTrip, type: :job do
         expect(trip_email.trip.users).to include(user)
       end
 
+      it 'does not add the user to the trip twice when the job runs again' do
+        2.times { AddUserToTrip.new.perform(params) }
+
+        user = User.find_by(email: params[:user_email])
+        expect(TripUser.where(trip_id: trip_email.trip_id, user_id: user.id).count).to eq(1)
+      end
+
       it 'sends the invitee a trip-invite push deep-linking to the trip' do
         allow(PushNotifier).to receive(:notify)
 
