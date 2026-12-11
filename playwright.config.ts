@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 //   * a DEPLOYED environment (true production) - the "Production smoke tests"
 //     workflow (.github/workflows/smoke.yml), configured from repository secrets;
 //   * a locally booted app in the `test` environment - the `e2e` job in
-//     .github/workflows/ci.yml, which starts `bin/rails server` on
+//     .github/workflows/ci.yml, which starts Puma on
 //     http://127.0.0.1:3000, seeds it (`rake smoke_test:setup` + e2e/ci_seed.rb)
 //     and generates throwaway credentials per run (no repository secrets).
 // Configure via env / CI secrets:
@@ -38,6 +38,9 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   retries: 1,
   forbidOnly: !!process.env.CI,
+  // The journeys are independent of each other (own anglers, own client
+  // address), so the CI runner's four cores can each walk one.
+  workers: process.env.CI && journeys ? 4 : undefined,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL,

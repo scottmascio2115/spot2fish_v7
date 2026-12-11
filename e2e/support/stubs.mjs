@@ -114,12 +114,28 @@ const httpServer = http.createServer(async (req, res) => {
   return json(res, 404, { error: `No stub for ${route}` });
 });
 
-// Quoted-printable is how Action Mailer encodes any line with "=" or non-ASCII
-// in it, which includes every link with a query string.
 function decodeQuotedPrintable(text) {
-  return text
+  const bytes = text
     .replace(/=\r?\n/g, '')
     .replace(/=([0-9A-F]{2})/g, (_match, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return Buffer.from(bytes, 'latin1').toString('utf8');
+}
+
+// Decodes one MIME entity by what its own headers say. A mail is only
+// quoted-printable when a line needs it; a plain 7bit body must be left alone,
+// or "token=98ab..." in a link would be read as an escape.
+function decodeEntity(entity) {
+  const split = entity.search(/\r?\n\r?\n/);
+  const head = split < 0 ? entity : entity.slice(0, split);
+  const body = split < 0 ? '' : entity.slice(split).replace(/^\r?\n\r?\n/, '');
+  const boundary = head.match(/^Content-Type:\s*multipart\/[^]*?boundary="?([^";\r\n]+)"?/im)?.[1];
+  if (boundary) {
+    return body.split(`--${boundary}`).slice(1).filter((part) => !part.startsWith('--')).map(decodeEntity).join('\n');
+  }
+  const encoding = head.match(/^Content-Transfer-Encoding:\s*([\w-]+)/im)?.[1]?.toLowerCase();
+  if (encoding === 'quoted-printable') return decodeQuotedPrintable(body);
+  if (encoding === 'base64') return Buffer.from(body, 'base64').toString('utf8');
+  return body;
 }
 
 // Subjects with an emoji arrive as RFC 2047 encoded words (=?UTF-8?Q?...?=).
@@ -144,7 +160,7 @@ function storeMessage(envelope, raw) {
     from: envelope.from,
     to: envelope.to,
     subject: decodeEncodedWords(header('Subject')),
-    body: decodeQuotedPrintable(raw.slice(head.length)),
+    body: decodeEntity(raw),
   });
 }
 

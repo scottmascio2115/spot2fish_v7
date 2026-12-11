@@ -68,6 +68,8 @@ test.describe('angler journeys', () => {
     // First visit to the feed: the onboarding tour, start to finish.
     const tour = page.locator('.shepherd-element');
     await expect(tour.filter({ hasText: 'Welcome aboard!' })).toBeVisible();
+    const tourSaved = page.waitForResponse((response) => response.url().includes('/abraham_histories')
+      && response.request().method() === 'POST');
     for (let step = 0; step < 12; step += 1) {
       const done = tour.getByRole('button', { name: 'Done' });
       if (await done.isVisible()) {
@@ -78,6 +80,7 @@ test.describe('angler journeys', () => {
       await page.waitForTimeout(400);
     }
     await expect(tour).toHaveCount(0);
+    expect((await tourSaved).status(), 'tour completion saved').toBe(201);
 
     // Completed means completed: it does not come back.
     await page.reload();

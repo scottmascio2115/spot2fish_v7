@@ -77,6 +77,9 @@ Rails.application.configure do
     require_relative '../../lib/redis_config'
 
     config.x.e2e_real_backends = true
+    # Several journeys run at once: tag each line so one request can be read
+    # out of the interleaved log when a run fails.
+    config.log_tags = [:request_id]
     config.active_job.queue_adapter = :solid_queue
     config.cache_store = :redis_cache_store, RedisConfig.cache_options
     config.action_controller.perform_caching = true

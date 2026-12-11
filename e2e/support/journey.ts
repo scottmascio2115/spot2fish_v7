@@ -58,9 +58,17 @@ async function cachedFont(url: string, userAgent: string): Promise<{ type: strin
   // Google picks the font format from the user agent, so it is part of the key.
   const file = path.join(FONT_CACHE, createHash('sha256').update(`${userAgent}\n${url}`).digest('hex'));
   if (!fs.existsSync(`${file}.type`)) {
-    const response = await fetch(url, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(15_000) });
-    if (!response.ok) return null;
+    // One failed fetch is remembered for a minute, so an unreachable font host
+    // costs the run one short wait instead of one per page.
+    const missed = fs.existsSync(`${file}.miss`) && Date.now() - fs.statSync(`${file}.miss`).mtimeMs < 60_000;
+    if (missed) return null;
     fs.mkdirSync(FONT_CACHE, { recursive: true });
+    const response = await fetch(url, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(8_000) })
+      .catch(() => null);
+    if (!response?.ok) {
+      fs.writeFileSync(`${file}.miss`, '');
+      return null;
+    }
     const partial = `${file}.${process.pid}.${randomInt(1_000_000)}`;
     fs.writeFileSync(partial, Buffer.from(await response.arrayBuffer()));
     fs.renameSync(partial, file);
