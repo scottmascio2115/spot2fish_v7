@@ -69,11 +69,11 @@ RSpec.describe 'Landing page', type: :system, js: true do
       # unconfirmed account is created but not signed in, so we stay on the
       # landing page with a "check your email" prompt rather than the feed.
       #
-      # Match the flash in the DOM (visible: :all), not as visible text: it fades
-      # to opacity 0 1.5s after it renders (removals_controller.js), and this
-      # form is a full page load (data-turbo="false"), so Selenium only answers
-      # once `load` fires — which waits on the page's external embeds (YouTube
-      # iframe, Google Fonts). A slow network outlasts the flash's visible window.
+      # Match the flash in the DOM (visible: :all), not as visible text: it
+      # auto-dismisses (removals_controller.js). The countdown now waits for
+      # `load`, so the old race — this form is a full page load
+      # (data-turbo="false") that waits on external embeds — is gone, but the
+      # DOM match stays as the timing-independent assertion.
       expect(page).to have_current_path(root_path)
       expect(page).to have_css('#flash', text: 'confirmation link', visible: :all)
       new_user = User.find_by(email: 'inline-signup@example.com')

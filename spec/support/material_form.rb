@@ -65,6 +65,7 @@ module MaterialFormHelpers
     if (el.form && el.type !== 'button') { el.form.requestSubmit(); }
     else { el.click(); }
   JS
+  private_constant :SUBMIT_OR_CLICK_JS
 
   # Sets the property, dispatches events, then reports whether the value has
   # reached the *form* (not just the element). Returns true only once the form
@@ -79,6 +80,7 @@ module MaterialFormHelpers
     if (typeof val === 'boolean') return submitted.getAll(el.name).includes(el.value) === val; // tolerant of Rails' hidden companion field
     return submitted.get(el.name) === val;
   JS
+  private_constant :ASSIGN_JS
 
   def set_checkbox(name, value, checked)
     el = find("md-checkbox[name='#{name}'][value='#{value}']", visible: :all)

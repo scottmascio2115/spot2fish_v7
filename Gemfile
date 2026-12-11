@@ -109,10 +109,7 @@ end
 
 gem 'brakeman', '~> 7.0.0', group: %i[development]
 
-# Held at 1.71.x: 1.72+ adds Lint/UselessConstantScoping and 1.76+ adds
-# Naming/PredicateMethod, which flag 9 existing methods/constants that need
-# hand edits (no autocorrect). Lift the pin together with those fixes.
-gem 'rubocop', '~> 1.71.0', require: false
+gem 'rubocop', require: false
 
 gem 'bundle-audit'
 
@@ -147,7 +144,7 @@ gem 'bootsnap', require: false
 # display. Uses mini_magick (ImageMagick, with libheif) since the Heroku stack
 # ships ImageMagick but not libvips — see config.active_storage.variant_processor.
 gem 'image_processing', '~> 2.0', '>= 2.0.3'
-gem 'mini_magick', '~> 4.12'
+gem 'mini_magick', '~> 5.1'
 
 # Active Storage backend for Azure Blob Storage (production image hosting; Heroku's
 # filesystem is ephemeral, so :local disk loses uploads on every deploy/restart)
