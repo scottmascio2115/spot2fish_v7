@@ -81,6 +81,137 @@ RSpec.describe TrophyAwarder do
     end
   end
 
+  # A catch with a pending report (a member's, or the one photo moderation
+  # files) is hidden everywhere, its trophy card included. It must not sit on
+  # the record meanwhile: the next eligible catch holds it until the review is
+  # over.
+  describe 'moderation: a catch under review is not eligible' do
+    let!(:winner) { catch_for(length: 30, weight: 12) }
+
+    def trophy_row(category = :length)
+      Trophy.find_by(fish: fish, category: category)
+    end
+
+    it 'passes both trophies to the next eligible public catch when the holder is reported' do
+      runner_up = catch_for(length: 22, weight: 9)
+
+      create(:report, reportable: winner)
+
+      expect(holder(:length)).to eq(runner_up)
+      expect(holder(:weight)).to eq(runner_up)
+    end
+
+    # Deleting the row would delete its likes and comments, which any member
+    # could then do to any record by reporting the catch.
+    it 'parks the trophy, hidden, with its likes and comments when no other catch can take it' do
+      catch_for(length: 40, weight: 20, public: false)
+      row = trophy_row
+      create(:like, likeable: row)
+      create(:comment, commentable: row)
+
+      create(:report, reportable: winner)
+
+      expect(trophy_row).to eq(row)
+      expect(holder).to eq(winner)
+      expect(Trophy.visible.where(fish: fish)).to be_empty
+      expect([row.likes.count, row.comments.count]).to eq([1, 1])
+    end
+
+    it 'moves a parked trophy to the first catch that can take it' do
+      create(:report, reportable: winner)
+
+      newcomer = catch_for(length: 5)
+
+      expect(holder).to eq(newcomer)
+    end
+
+    it 'removes a parked trophy for good when its catch is made private' do
+      create(:report, reportable: winner)
+
+      winner.update!(public: false)
+      expect(Trophy.where(fish: fish)).to be_empty
+
+      winner.update!(public: true)
+      expect(Trophy.where(fish: fish)).to be_empty
+    end
+
+    it 'never awards a catch that is under review, however often it is re-evaluated' do
+      create(:report, reportable: winner)
+      runner_up = catch_for(length: 10)
+
+      3.times { described_class.reevaluate_for(fish.id) }
+
+      expect(holder).to eq(runner_up)
+    end
+
+    it 'gives the trophy back when the report is dismissed' do
+      runner_up = catch_for(length: 22)
+      report = create(:report, reportable: winner)
+      expect(holder).to eq(runner_up)
+
+      report.dismissed!
+
+      expect(holder).to eq(winner)
+    end
+
+    it 'gives the trophy back when the report is withdrawn (its reporter deletes their account)' do
+      reporter = create(:user)
+      runner_up = catch_for(length: 22)
+      create(:report, reportable: winner, user: reporter)
+      expect(holder).to eq(runner_up)
+
+      reporter.destroy!
+
+      expect(holder).to eq(winner)
+    end
+
+    it 'stays ineligible while any one of several reports is still pending' do
+      runner_up = catch_for(length: 22)
+      first = create(:report, reportable: winner)
+      create(:report, reportable: winner)
+
+      first.dismissed!
+
+      expect(holder).to eq(runner_up)
+    end
+
+    it 'keeps an admin revocation: clearing a review never brings a revoked trophy back' do
+      report = create(:report, reportable: winner)
+      winner.update_column(:trophy_revoked_at, Time.current)
+
+      report.dismissed!
+
+      expect(Trophy.where(fish: fish)).to be_empty
+    end
+
+    it 'does not make a private catch eligible when its review clears' do
+      winner.update!(public: false)
+      report = create(:report, reportable: winner)
+
+      report.dismissed!
+
+      expect(Trophy.where(fish: fish)).to be_empty
+    end
+
+    it 'leaves the current holder and its trophy row alone when a catch under review is deleted' do
+      runner_up = catch_for(length: 22)
+      create(:report, reportable: winner)
+      row = trophy_row
+
+      winner.destroy!
+
+      expect(trophy_row).to eq(row)
+      expect(holder).to eq(runner_up)
+    end
+
+    it 'ignores reports on anything that is not a catch' do
+      create(:report, reportable: create(:post))
+      create(:report, reportable: trophy_row)
+
+      expect(holder).to eq(winner)
+    end
+  end
+
   describe 'eligibility (DESIGN DECISION 2)' do
     it 'never awards a catch whose trophy a moderator revoked' do
       revoked = catch_for(length: 40)

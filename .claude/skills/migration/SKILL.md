@@ -13,7 +13,8 @@ bin/rails db:rollback           # verify reversibility of new migrations
 
 - `# frozen_string_literal: true` atop the file; commit `db/schema.rb` with the migration.
 - Prefer reversible `change`; use `up`/`down` when a backfill is involved.
-- Use `if_not_exists: true` on `add_index` so re-runs are safe.
+- Indexes on existing tables: `include DbIntegrity::SafeConstraints`, `disable_ddl_transaction!`, and `build_lookup_index :table, :column` (or `build_unique_index`). They build concurrently and drop and rebuild an INVALID index left by an interrupted build; a bare `add_index ..., if_not_exists: true` accepts the invalid one and records the migration as done.
+- `ALTER TABLE` on an existing table (add/remove column, add/validate a key): wrap it in `with_lock_retries { ... }` (same module, also needs `disable_ddl_transaction!`) and pass `if_not_exists:` / `if_exists:`. It waits a few seconds for the lock and retries instead of queueing traffic behind a long-running query. The Upgrade path check fails a migration that takes such a lock with no `lock_timeout`.
 
 ## Backfills: migration vs. rake task
 

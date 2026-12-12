@@ -52,8 +52,9 @@ class Spot < ApplicationRecord
   enum :visibility, { private_spot: 0, shared: 1, public_spot: 2 }
 
   # Full state names only ("FL" → "Florida") so public directory groupings and
-  # state hubs never split between a code and its name. Legacy rows:
-  # `rake spots:normalize_states`.
+  # state hubs never split between a code and its name. Legacy rows are
+  # rewritten in the release by the NormalizeLegacySpotStateCodes migration
+  # (`rake spots:normalize_states` does the same by hand).
   normalizes :state, with: ->(value) { UsStates.expand(value) }
 
   validates :name, presence: true

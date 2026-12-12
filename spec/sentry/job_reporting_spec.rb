@@ -94,6 +94,35 @@ RSpec.describe 'Sentry reporting for background jobs', :sentry_capture do
     end
   end
 
+  # A job that rescues an error and hands it to Rails.error. Rails adds the
+  # job it is running, arguments and all, to the report's context.
+  describe 'an error handled inside a job and reported through Rails.error' do
+    before do
+      stub_const('HandlingJob', Class.new(ApplicationJob) do
+        def perform(email)
+          Rails.error.handle(KeyError, context: { recipient: email }) { raise KeyError, 'handled in a job' }
+        end
+      end)
+      HandlingJob.perform_later('private.person@example.com')
+      work_off
+    end
+
+    let(:event) { sent(sentry_error_events.sole) }
+
+    it 'is sent once, as handled, and the job still finishes' do
+      expect(event['exception']['values'].last).to include('type' => 'KeyError',
+                                                           'value' => a_string_including('handled in a job'))
+      expect(event['exception']['values'].last['mechanism']).to include('handled' => true)
+      expect(SolidQueue::Job.sole.finished_at).to be_present
+      expect(SolidQueue::FailedExecution.count).to eq(0)
+    end
+
+    it 'names the job and sends neither its arguments nor the context value' do
+      expect(event['contexts']['rails.error']).to eq('job' => 'HandlingJob', 'recipient' => '[Filtered]')
+      expect(everything_sent).not_to include('private.person@example.com')
+    end
+  end
+
   describe 'what the SDK adds to a stored job' do
     it 'is trace headers only: no user, no request data' do
       Sentry.set_user(email: 'signed.in@example.com', ip_address: '203.0.113.9')

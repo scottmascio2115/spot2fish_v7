@@ -3,7 +3,8 @@
 # Two-letter US postal codes → full state names. Spot#state stores full names
 # (Nominatim geocoding returns them), but imports/seeds have historically used
 # codes, splitting directory groupings ("AL" vs "Alabama"). Spot normalizes its
-# state through .expand; `rake spots:normalize_states` backfills old rows.
+# state through .expand; the NormalizeLegacySpotStateCodes migration rewrites
+# old rows in the release (`rake spots:normalize_states` does it by hand).
 module UsStates
   NAMES_BY_CODE = {
     'AL' => 'Alabama', 'AK' => 'Alaska', 'AZ' => 'Arizona', 'AR' => 'Arkansas',

@@ -17,18 +17,33 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
     end
 
     expect(calls).to eq([
+                          'app/controllers/ai_controller.rb: Sentry.capture_exception',
                           'app/jobs/application_job.rb: Sentry.capture_exception',
                           'app/jobs/moderate_photo_job.rb: Sentry.capture_exception',
                           'app/jobs/moderate_photo_job.rb: Sentry.capture_message',
                           'app/jobs/send_push_notification_job.rb: Sentry.capture_exception',
                           'app/models/concerns/account_change_notices.rb: Sentry.capture_exception',
+                          'app/models/skipper_daily_report.rb: Sentry.capture_message',
                           'app/services/failed_job_sweep.rb: Sentry.capture_message',
                           'app/services/interrupted_job_recovery.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_check_in',
+                          'app/services/turnstile_verifier.rb: Sentry.capture_exception',
                           'config/initializers/sentry.rb: Sentry.init',
+                          'config/initializers/sentry_context.rb: Sentry.configuration',
+                          'config/initializers/sentry_context.rb: Sentry.initialized',
                           'config/initializers/solid_queue.rb: Rails.error.report',
                           'lib/cache_error_reporter.rb: Sentry.capture_exception'
                         ])
   end
+
+  # The calls added with the operations signals are exercised through the real
+  # SDK in their own specs: spec/services/operations_check_spec.rb (the three
+  # messages and the cron check-in), spec/models/skipper_daily_report_spec.rb
+  # (the cap alert) and spec/sentry/error_context_spec.rb (Skipper and
+  # Turnstile failures, and the context every event carries).
 
   describe 'CacheErrorReporter (capture_exception with level, tags and extra)' do
     let(:redis_error) { Redis::CannotConnectError.new('Connection refused') }
@@ -161,9 +176,59 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       event = sent(sentry_error_events.sole)
       expect(event).to include('message' => 'Auto-purged unsafe User#7 avatar: sexual content', 'level' => 'error')
     end
+  end
 
-    it 'Rails.error.report is not forwarded to Sentry, as before the upgrade' do
+  # config/initializers/solid_queue.rb, and every gem that reports through the
+  # Rails error reporter (Solid Queue's worker threads and recurring tasks).
+  describe 'Rails.error (the sentry-rails error subscriber)' do
+    it 'report(error, handled: true) is sent as a handled warning' do
       Rails.error.report(error, handled: true)
+
+      event = sent(sentry_error_events.sole)
+      expect(event['exception']['values'].last).to include('type' => 'RuntimeError',
+                                                           'value' => a_string_including('call site probe'))
+      expect(event['exception']['values'].last['mechanism']).to include('type' => 'rails', 'handled' => true)
+      expect(event['level']).to eq('warning')
+      expect(event['tags']).to include('handled' => true)
+    end
+
+    it 'handle { ... } swallows the error and sends it' do
+      expect(Rails.error.handle { raise error }).to be_nil
+
+      expect(sent(sentry_error_events.sole)['exception']['values'].last)
+        .to include('value' => a_string_including('call site probe'))
+    end
+
+    it "report(error, handled: false), as Solid Queue's thread error hook calls it, is sent as an error" do
+      SolidQueue.on_thread_error.call(error)
+
+      event = sent(sentry_error_events.sole)
+      expect(event['level']).to eq('error')
+      expect(event['exception']['values'].last['mechanism']).to include('handled' => false)
+    end
+
+    it 'sends the same exception once, however many times it is reported' do
+      Rails.error.report(error, handled: true)
+      Rails.error.report(error, handled: false)
+      Sentry.capture_exception(error)
+
+      expect(sentry_error_events.size).to eq(1)
+    end
+
+    it 'sends only the shape of the context a caller passes' do
+      Rails.error.report(error, handled: true, source: 'application.solid_queue',
+                                context: { task: 'nightly angler@example.com', at: Time.utc(2026, 12, 11),
+                                           position: [27.951234, -82.456789], attempt: 2 })
+
+      event = sent(sentry_error_events.sole)
+      expect(event['contexts']['rails.error']).to include('task' => '[Filtered]', 'at' => '2026-12-11T00:00:00Z',
+                                                          'position' => '[Filtered]', 'attempt' => 2)
+      expect(event['tags']).to include('source' => 'application.solid_queue')
+      expect(everything_sent).not_to include('angler@example.com', '27.951234', '82.456789')
+    end
+
+    it 'still leaves cache store failures to CacheErrorReporter' do
+      Rails.error.report(error, handled: true, source: 'redis_cache_store.active_support')
 
       expect(sentry_events).to be_empty
     end

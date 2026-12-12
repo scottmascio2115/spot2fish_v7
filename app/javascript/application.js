@@ -76,7 +76,7 @@ function initMap() {
   if (mapElement.dataset.mapInitialized === 'true') return;
   mapElement.dataset.mapInitialized = 'true';
 
-  var myLatLng = {lat: 26.709552148360842, lng: -82.26318349312675};
+  const myLatLng = {lat: 26.709552148360842, lng: -82.26318349312675};
 
   map = new google.maps.Map(mapElement, {
     center: myLatLng,
@@ -119,7 +119,7 @@ function initMap() {
   autocomplete.addListener('place_changed', function() {
     const place = autocomplete.getPlace();
     if (!place.geometry || !place.geometry.location) {
-      console.log("No details available for input: '" + place.name + "'");
+      console.warn("No details available for input: '" + place.name + "'");
       return;
     }
 

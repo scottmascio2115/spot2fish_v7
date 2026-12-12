@@ -1,0 +1,46 @@
+---
+# ERB lint for app/views (docs/engineering_principles.md). Run: bin/erb-lint
+# House linters live in .erb_linters/ (specs in spec/lib/erb_linters).
+glob: "app/views/**/*.erb"
+EnableDefaultLinters: true
+linters:
+  # No unescaped output: html_safe / raw / <%== in a template, and no ERB
+  # value dropped into a <script> body.
+  ErbSafety:
+    enabled: true
+    exclude:
+      # The abraham gem's tour partial, overridden here. It builds a script
+      # from config/tours/*.yml (committed files), never from a request.
+      - "**/app/views/application/_abraham.html.erb"
+      # The analytics id comes from credentials or ENV, never from a request.
+      - "**/app/views/layouts/_analytics.html.erb"
+  # The house RuboCop cops that apply to template code.
+  Rubocop:
+    enabled: true
+    exclude:
+      - "**/app/views/application/_abraham.html.erb" # as above
+    rubocop_config:
+      require:
+        - ./lib/rubocop/spot2fish
+      plugins:
+        - rubocop-rails
+      AllCops:
+        DisabledByDefault: true
+      Rails/OutputSafety:
+        Enabled: true
+      Spot2fish/RawSpotCoordinates:
+        Enabled: true
+      Spot2fish/RailsEnvTest:
+        Enabled: true
+  # The same two house cops for tags RuboCop cannot parse (block openers).
+  BlockTagCode:
+    enabled: true
+  HouseButtons:
+    enabled: true
+    exclude:
+      # Mail clients get their own inline stylesheet, not the app's Material CSS.
+      - "**/app/views/*_mailer/**"
+      - "**/app/views/welcome_emailer/**"
+      - "**/app/views/layouts/mailer.*"
+  MaterialActionEvent:
+    enabled: true
