@@ -8,16 +8,13 @@ require 'rails_helper'
 RSpec.describe AccountChangeNotices do
   let(:password_subject) { 'Your Spot2Fish password was changed' }
   let(:email_subject) { 'Your Spot2Fish email address was changed' }
+  let!(:user) { create(:user, email: 'angler@example.com') }
 
-  def deliveries
-    ActionMailer::Base.deliveries
-  end
+  delegate :deliveries, to: :'ActionMailer::Base'
 
   def change_password(user, to: 'a-new-password')
     user.update!(password: to, password_confirmation: to)
   end
-
-  let!(:user) { create(:user, email: 'angler@example.com') }
 
   before { deliveries.clear }
 

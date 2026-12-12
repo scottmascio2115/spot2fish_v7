@@ -12,17 +12,16 @@ RSpec.describe AzureHealthcheck do
       before do
         allow(described_class).to receive_messages(azure_openai_configured?: true, azure_storage_configured?: true)
         allow(AzureService).to receive(:new).and_return(instance_double(AzureService, generate_text: 'pong'))
-        allow(ContentModerationService).to receive(:configured?).and_return(true)
-        allow(ContentModerationService).to receive(:new)
-          .and_return(instance_double(ContentModerationService, analyze_image: double(safe?: true)))
+        moderation = instance_double(ContentModerationService, analyze_image: double(safe?: true))
+        allow(ContentModerationService).to receive_messages(configured?: true, new: moderation)
         allow(described_class).to receive(:microsoft_service).and_return(fake_blob_service)
       end
 
       it 'reports OK for all three services' do
         results = described_class.run
 
-        expect(results.map { |r| r[:status] }).to all(eq(:ok))
-        expect(results.map { |r| r[:label] })
+        expect(results.pluck(:status)).to all(eq(:ok))
+        expect(results.pluck(:label))
           .to contain_exactly('Azure OpenAI', 'Content Safety', 'Blob Storage')
         expect(result_for('Blob Storage', results)[:detail]).to match(/round-trip.*OK/)
       end
@@ -33,7 +32,7 @@ RSpec.describe AzureHealthcheck do
         captured = nil
         # Plain double: the real AzureBlobService class isn't loaded in test
         # (azure-blob is require:false and this env uses disk storage).
-        svc = double('AzureBlobService', container: 'test-container')
+        svc = double('AzureBlobService', container: 'test-container') # rubocop:disable RSpec/VerifiedDoubles
         allow(svc).to receive(:upload) { |_key, io, **| captured = io.read }
         allow(svc).to receive(:download) { captured }
         allow(svc).to receive(:delete)

@@ -9,7 +9,7 @@ module ApplicationHelper
   def page_has_onboarding_tour?
     return false if controller_path.blank? || action_name.blank?
 
-    Dir.glob(Rails.root.join('config/tours', controller_path, "#{action_name}.*.yml")).any?
+    Rails.root.glob("config/tours/#{controller_path}/#{action_name}.*.yml").any?
   end
 
   # Whether to render the onboarding tour for this request: a signed-in angler,
@@ -66,7 +66,7 @@ module ApplicationHelper
     # WKWebView "markAllLayersVolatile") drops images as broken in the iOS shell.
     options[:loading]  ||= 'lazy'
     options[:decoding] ||= 'async'
-    options[:data]     = (options[:data] || {}).merge(action: 'click->lightbox#open keydown.enter->lightbox#open')
+    options[:data] = (options[:data] || {}).merge(action: 'click->lightbox#open keydown.enter->lightbox#open')
     image_tag web_image(attachment, resize_to_limit: resize_to_limit), **options
   end
 
@@ -126,10 +126,10 @@ module ApplicationHelper
   # content for the native app, where these pages present as modals and the
   # save redirect (recede) must happen at page level — a frame would swallow
   # it into Turbo's frame-missing path.
-  def app_aware_frame_tag(*args, &block)
-    return capture(&block) if turbo_native_app?
+  def app_aware_frame_tag(*, &)
+    return capture(&) if turbo_native_app?
 
-    turbo_frame_tag(*args, &block)
+    turbo_frame_tag(*, &)
   end
 
   # Gates the Google Maps JS loader: the New/Edit spot map (spots pages) and

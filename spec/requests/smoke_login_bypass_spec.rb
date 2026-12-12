@@ -16,8 +16,7 @@ RSpec.describe 'Smoke-test Turnstile bypass', type: :request do
     allow(TurnstileVerifier).to receive(:verify).and_return(false)
     # Make ENV the only source so the committed credentials (which now carry
     # real SMOKE_TEST_* values) don't bleed into the "inert by default" case.
-    allow(Rails.application.credentials).to receive(:SMOKE_TEST_TOKEN).and_return(nil)
-    allow(Rails.application.credentials).to receive(:SMOKE_TEST_EMAIL).and_return(nil)
+    allow(Rails.application.credentials).to receive_messages(SMOKE_TEST_TOKEN: nil, SMOKE_TEST_EMAIL: nil)
   end
 
   def enable_smoke_env(token: self.token, email: smoke_email)

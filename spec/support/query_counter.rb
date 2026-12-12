@@ -45,7 +45,7 @@ module QueryCounter
   # asked for does not, and a per-record lookup still raises it.
   def expect_flat_query_count(grow:, &request)
     grow.call
-    request.call
+    yield
     before = count_queries(cached: true, &request)
     small_page = response.body
     grow.call
