@@ -85,12 +85,41 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(mail.body.encoded).to match(%r{/users/confirmation\?confirmation_token=[\w-]})
   end
 
+  it 'keeps the sign-up request flat as official accounts grow' do
+    signups = 0
+    batches = [2, 4] # 2 official accounts, then 6
+    grow = -> { batches.shift.times { create(:user, :official) } }
+
+    expect_flat_query_count(grow: grow) do
+      signups += 1
+      params = sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+      params[:user][:email] = "angler#{signups}@example.com"
+      post user_registration_path, params: params
+    end
+
+    expect(User.official.count).to eq(6)
+    expect(User.where(email: %w[angler1@example.com angler2@example.com angler3@example.com]).count).to eq(3)
+  end
+
+  it 'enqueues ConnectNewAnglerJob for the new angler instead of following inline' do
+    create(:user, :founder)
+    create(:user, :official)
+
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+
+    new_user = User.find_by!(email: 'angler@example.com')
+    expect(ConnectNewAnglerJob).to have_been_enqueued.with(new_user.id).exactly(:once)
+    expect(new_user.following).to be_empty
+    expect(new_user.followers).to be_empty
+  end
+
   it 'auto-follows the official accounts so a new angler has a populated feed' do
     official_a = create(:user, :official)
     official_b = create(:user, :official)
     create(:user) # non-official account should not be auto-followed
 
     post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    perform_enqueued_jobs
 
     new_user = User.find_by(email: 'angler@example.com')
     expect(new_user.following).to contain_exactly(official_a, official_b)
@@ -100,9 +129,28 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     founder = create(:user, :founder)
 
     post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+    perform_enqueued_jobs
 
     new_user = User.find_by(email: 'angler@example.com')
     expect(founder.following?(new_user)).to be(true) # founder follows the newcomer
     expect(new_user.following?(founder)).to be(true) # newcomer follows back (founder is official)
+  end
+
+  it 'connects a new angler who signs up from the iOS app the same way' do
+    founder = create(:user, :founder)
+    guide = create(:user, :official)
+
+    native_ua = 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone'
+    post user_registration_path, params: sign_up_params(birthdate: 20.years.ago.to_date.to_s),
+                                 headers: { 'User-Agent' => native_ua }
+
+    new_user = User.find_by!(email: 'angler@example.com')
+    expect(ConnectNewAnglerJob).to have_been_enqueued.with(new_user.id).exactly(:once)
+    expect(new_user.following).to be_empty
+
+    perform_enqueued_jobs
+
+    expect(new_user.following).to contain_exactly(founder, guide)
+    expect(founder.following?(new_user)).to be(true)
   end
 end

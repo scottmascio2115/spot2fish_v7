@@ -31,7 +31,8 @@ module FollowGraph
   end
 
   # Connect a brand-new angler to the curated official accounts so their feed
-  # is populated from day one. Follow uniqueness + the self-follow guard above
+  # is populated from day one. Runs from ConnectNewAnglerJob at sign-up, off
+  # the request path. Follow uniqueness + the self-follow guard above
   # make this safe to call repeatedly.
   def follow_official_accounts
     User.official.where.not(id: id).find_each { |account| follow(account) }

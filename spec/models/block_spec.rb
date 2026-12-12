@@ -37,6 +37,21 @@ RSpec.describe Block, type: :model do
     end
   end
 
+  describe 'User#blocked_either_way_ids' do
+    # Pinned directly: the request specs only see these ids through
+    # where.not(id: ...), which a list of Block records can satisfy by
+    # coincidence of row ids (a surviving mutant in the mutation gate).
+    it 'lists the ids of anglers blocked by and blocking this user, as integers' do
+      blocked_by = create(:user)
+      blocker.block(blocked)
+      blocked_by.block(blocker)
+      create(:user).block(create(:user))
+
+      expect(blocker.blocked_either_way_ids).to contain_exactly(blocked.id, blocked_by.id)
+      expect(blocked.blocked_either_way_ids).to eq([blocker.id])
+    end
+  end
+
   describe 'follow prevention' do
     it 'bars new follows in both directions while the block stands' do
       blocker.block(blocked)

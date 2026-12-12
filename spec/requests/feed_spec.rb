@@ -324,6 +324,17 @@ RSpec.describe 'Feed', type: :request do
         expect(response.body).not_to include('STRANGER-TEXT-POST')
       end
 
+      it "fills a brand-new angler's All feed with platform videos before they follow anyone" do
+        create_video(stranger, 'NEWBIE-VIDEO-A', 1)
+        create_video(stranger, 'NEWBIE-VIDEO-B', 2)
+
+        get feed_path
+
+        expect(user.following).to be_empty
+        expect(response.body).to include('NEWBIE-VIDEO-A', 'NEWBIE-VIDEO-B')
+        expect(response.body).not_to include('Your feed is quiet')
+      end
+
       it 'backfills a short video pool from authored items and spots' do
         user.follow(followed)
         create_video(stranger, 'VIDMIX-ONLY', 1)

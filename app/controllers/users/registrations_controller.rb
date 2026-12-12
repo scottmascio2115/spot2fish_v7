@@ -33,11 +33,11 @@ module Users
 
     private
 
-    # Seed the new angler's social graph: they follow the founder + guides, and
-    # the founder becomes the first account to follow them back.
+    # Seed the new angler's social graph in the background: they follow the
+    # founder + guides, and the founder becomes the first account to follow them
+    # back. Done inline it cost about a second per sign-up (Sentry N+1).
     def connect_new_angler(user)
-      user.follow_official_accounts
-      User.founder_account&.follow(user)
+      ConnectNewAnglerJob.perform_later(user.id)
     end
 
     # The production smoke suite walks this form every day (e2e/smoke.spec.ts).

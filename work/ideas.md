@@ -60,3 +60,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `dropped`.
 - Proposal: Material 3 polish for the trophy card and case page, with badge art for length and weight records.
 - Value: medium  ·  Effort: M
 - Risks: visual-reviewer needs before/after screenshots.
+
+## I-005: Make signup ~1s faster by following the house accounts in the background
+- Kind: health
+- Source: triager (daily Sentry intake); Scott chose to fix it 2026-12-12
+- Status: carded
+- Problem: web signup (`Users::RegistrationsController#create`) follows every official house account inline, one at a time (about 10 queries each, ~9 accounts), adding about 1 s to the signup request. Sentry's N+1 detector flags it.
+- Evidence: Sentry SPOT2FISH_INTEGRATION-10 (N+1 Query, info), 18 events since 2026-08-06; work/triage/2026-12-12.md
+- Sentry: 7657357571
+- Proposal: move `follow_official_accounts` (and the founder follow-back) into an Active Job enqueued after signup, keeping `Follow` validations and callbacks. Make sure a brand-new user's first feed is not empty while the job is pending.
+- Value: low  ·  Effort: S
+- Risks: first-feed experience if the job lags; follow callbacks (first-follower mail, push) must still fire exactly once.

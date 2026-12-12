@@ -1,0 +1,19 @@
+{
+  "issues": [
+    {
+      "id": "7657357571",
+      "short_id": "SPOT2FISH_INTEGRATION-10",
+      "title": "N+1 Query",
+      "culprit": "Users::RegistrationsController#create",
+      "level": "info",
+      "events": 18,
+      "users": 0,
+      "first_seen": "2026-08-06T22:26:24Z",
+      "last_seen": "2026-12-06T21:15:33Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7657357571/",
+      "reason": "new"
+    }
+  ],
+  "in_flight_or_skipped": 0
+}
