@@ -4,6 +4,27 @@ The product judge scores every idea against this page, and it outranks the
 judge's own taste. The loop never edits this file: only Scott changes it, and he
 merges any PR that does. Plan for Q1 2027; revisit at the start of April.
 
+## North star
+
+**A polished app that anglers come back to, with 5,000 active anglers and 10,000
+spots saved**, by the end of 2027.
+
+- **Active angler:** logged a catch or saved a spot in the last 30 days. (The
+  quarterly goal below tracks the weekly version of the same thing, which moves
+  faster and shows progress sooner.)
+- **Spots:** total spots saved, public and private, excluding the seeded
+  starter-feed spots.
+
+It stands on three pillars, and every theme below belongs to one:
+
+1. **Reliability and polish:** nothing breaks, nothing leaks, shipped features
+   feel finished.
+2. **Standout features:** things that make a day on the water better, including
+   new and cutting-edge ones no other fishing app does well.
+3. **Marketing and SEO:** free ways for new anglers to find the app and sign up.
+
+An idea that serves none of the pillars doesn't get built.
+
 ## Who it's for
 
 **Repeat recreational anglers**, mostly US freshwater, who fish the same handful
@@ -17,7 +38,9 @@ saltwater charters, first-time anglers who need a how-to course.
 ## The goal for Q1 2027 (January to March)
 
 **Grow weekly active anglers**: people who log a catch or save a spot in a given
-week. Everything else serves this number. A feature earns its place by making
+week. This is the quarter's step toward the north star's 5,000 active anglers,
+and every catch-or-spot week also adds to the 10,000 spots. Everything else
+serves this number. A feature earns its place by making
 one of these more likely:
 
 1. An angler logs a catch or saves a spot while on the water (the core habit).
@@ -38,16 +61,21 @@ strategy fit is at most 2.
 Score strategy fit from this table. An idea that fits two themes takes the
 higher score.
 
-| # | Theme | Strategy fit | What counts | Examples |
-| --- | --- | --- | --- | --- |
-| 1 | Reliability and trust | 5 | Triage P1/P2 errors, data loss, broken pages, spot-privacy bugs, slow core pages | Sentry fixes, N+1s on feed or logbook, privacy-auditor findings |
-| 2 | The day on the water | 5 | Fewer taps to log a catch or save a spot; works one-handed, with wet hands, on weak signal; useful context at a spot (weather, water, sun, moon) from free sources | Quick catch log, offline queue, conditions captured with a catch |
-| 3 | Finish what shipped | 4 | Closing the gaps left in shipped features before starting new ones | Trophy Case leftovers (I-001 to I-004), empty states, rough edges in logbook and trips |
-| 4 | Crew and comeback | 4 | Reasons to open the app between trips: crew activity, comments, trophies, friendly comparison inside a crew | Crew digest email, "your crew logged 5 catches this weekend", trophy notifications |
-| 5 | Growth: SEO, sharing and invites | 4 | Free ways to bring new anglers in: public SEO pages, share and invite loops, the App Store listing | See "Growth playbook" below |
-| 6 | First week | 3 | New signups reach their first catch or spot | Onboarding that ends in a logged catch, better starter feed for a new account |
-| — | Anything else that fits "who it's for" | 2 | | |
-| — | Hits the never-list | 1 | Mark `dropped` (or `needs-scott` if Scott might want it) | |
+| # | Theme | Pillar | Strategy fit | What counts | Examples |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Reliability and trust | Reliability | 5 | Triage P1/P2 errors, data loss, broken pages, spot-privacy bugs, slow core pages | Sentry fixes, N+1s on feed or logbook, privacy-auditor findings |
+| 2 | The day on the water | Features | 5 | Fewer taps to log a catch or save a spot; works one-handed, with wet hands, on weak signal; useful context at a spot (weather, water, sun, moon) from free sources | Quick catch log, offline queue, conditions captured with a catch |
+| 3 | Finish what shipped | Reliability | 4 | Closing the gaps left in shipped features before starting new ones | Trophy Case leftovers (I-001 to I-004), empty states, rough edges in logbook and trips |
+| 4 | Crew and comeback | Features | 4 | Reasons to open the app between trips: crew activity, comments, trophies, friendly comparison inside a crew | Crew digest email, "your crew logged 5 catches this weekend", trophy notifications |
+| 5 | Growth: SEO, sharing and invites | Marketing | 4 | Free ways to bring new anglers in: public SEO pages, share and invite loops, the App Store listing | See "Growth playbook" below |
+| 6 | First week | Marketing | 3 | New signups reach their first catch or spot | Onboarding that ends in a logged catch, better starter feed for a new account |
+| 7 | Cutting-edge bets | Features | 3 | Something new that could set the app apart, even without evidence yet: AI and smart features within Skipper's existing caps, photo or conditions intelligence, smarter spot suggestions from your own history | Species ID from a catch photo, "best time to fish this spot" from your own logs and free weather data |
+| — | Anything else that fits "who it's for" | | 2 | | |
+| — | Hits the never-list | | 1 | Mark `dropped` (or `needs-scott` if Scott might want it) | |
+
+At most one cutting-edge bet (theme 7) per month, always behind a flag, and only
+with a first slice of Effort S or M. A bet that needs more AI spend is
+`needs-scott`.
 
 Health work (themes 1 and 3) comes before new features when both clear the bar:
 pick the health idea first and the feature second in the same loop.
