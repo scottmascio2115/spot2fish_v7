@@ -157,6 +157,13 @@ Rails/Output:
 Rails/DynamicFindBy:
   AllowedMethods:
     - find_by_slug! # Fish.find_by_slug! is a real class method, not a dynamic finder
+# The route sweeps define their examples through a macro (`rule_for`, a loop
+# over pages), which these two cops cannot see.
+RSpec/EmptyExampleGroup:
+  Exclude: &route_sweeps
+    - 'spec/routing/*_sweep_spec.rb'
+RSpec/NoExpectationExample:
+  Exclude: *route_sweeps
 # Determinism specs compare two calls of the same expression on purpose.
 RSpec/IdenticalEqualityAssertion:
   Enabled: false
