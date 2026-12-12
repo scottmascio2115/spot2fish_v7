@@ -14,8 +14,12 @@
 #   script-src   Google Maps JS (spots pages + public-spots search), Cloudflare
 #                Turnstile, and whichever analytics tag is configured (GA4 via
 #                googletagmanager.com, or Plausible).
-#   style-src    Google Fonts stylesheets (Roboto, Material Symbols).
-#   font-src     Google Fonts files.
+#   style-src    Same-origin only for the app's own pages: the fonts (Roboto,
+#   font-src     Material Symbols) are self-hosted under /assets. The Google
+#                Fonts hosts stay listed for ONE reason: the Google Maps script
+#                (spots pages, public-spots search) injects its own Roboto
+#                stylesheet from fonts.googleapis.com / fonts.gstatic.com at
+#                runtime. No layout or stylesheet of the app references them.
 #   img-src      Any https image. Link-preview cards render the unfurled page's
 #                og:image from whatever host the linked site uses, so this cannot
 #                be an allowlist. It also covers YouTube thumbnails (i.ytimg.com),
@@ -34,9 +38,8 @@
 # 'unsafe-inline' is still required — a nonce strategy is the follow-up:
 #   script-src   layouts/_theme_script (pre-paint dark theme), the GA config
 #                snippet in layouts/_analytics, the Shepherd tour script in
-#                application/_abraham, Chartkick's per-chart <script> on the
-#                admin pages, and the `onload=` handler on the async Roboto
-#                <link> in layouts/_fonts.
+#                application/_abraham, and Chartkick's per-chart <script> on
+#                the admin pages.
 #   style-src    `style=` attributes in views and helpers (avatar_tag sizing,
 #                admin funnel bars, a few form controls), plus styles injected
 #                at runtime by Google Maps.
@@ -67,6 +70,7 @@ Rails.application.configure do
 
     policy.script_src  :self, :unsafe_inline, *google_maps, turnstile,
                        'https://www.googletagmanager.com', plausible
+    # Google Fonts hosts: only for the stylesheet Google Maps injects (see above).
     policy.style_src   :self, :unsafe_inline, 'https://fonts.googleapis.com'
     policy.font_src    :self, 'https://fonts.gstatic.com'
     policy.img_src     :self, :data, :blob, :https

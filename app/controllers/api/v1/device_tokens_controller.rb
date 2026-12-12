@@ -9,6 +9,9 @@ module Api
       def create
         device_token = DeviceToken.find_or_initialize_by(token: params.require(:token))
         device_token.update!(user: current_user, platform: 'ios', last_seen_at: Time.current)
+        # Remembered so that signing out on this device stops its pushes
+        # (Users::SessionsController#forget_push_device).
+        session[:push_device_token_id] = device_token.id
         head :no_content
       end
 

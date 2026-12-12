@@ -78,7 +78,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: [/journeys\.spec\.ts/, /auth\.setup\.ts/],
+      testIgnore: [/journeys\.spec\.ts/, /auth\.setup\.ts/, /gates\//],
       dependencies: ['setup'],
     },
     ...(journeys
@@ -92,6 +92,20 @@ export default defineConfig({
           {
             name: 'journeys-mobile',
             testMatch: /journeys\.spec\.ts/,
+            timeout: 120_000,
+            use: { ...devices['Pixel 7'], ...journeyUse },
+          },
+          // Gates on the same boot (e2e/gates/): third parties unreachable,
+          // accessibility, performance budgets. Same two viewports.
+          {
+            name: 'gates-desktop',
+            testMatch: /gates\/.*\.spec\.ts/,
+            timeout: 120_000,
+            use: { ...devices['Desktop Chrome'], ...journeyUse },
+          },
+          {
+            name: 'gates-mobile',
+            testMatch: /gates\/.*\.spec\.ts/,
             timeout: 120_000,
             use: { ...devices['Pixel 7'], ...journeyUse },
           },

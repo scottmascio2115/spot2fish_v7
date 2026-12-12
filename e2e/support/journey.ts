@@ -1,7 +1,5 @@
 import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
-import { createHash, randomInt } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
+import { randomInt } from 'node:crypto';
 import zlib from 'node:zlib';
 
 // Shared plumbing for e2e/journeys.spec.ts: per-journey anglers, sign-in, the
@@ -41,63 +39,39 @@ export function isMobile(testInfo: TestInfo): boolean {
   return testInfo.project.name.includes('mobile');
 }
 
-// The journeys are about this app, so the browser only talks to it. Two kinds
-// of request would otherwise leave the machine from every page:
-//   * Google Fonts (the render-blocking icon font). Every journey opens several
-//     fresh browser contexts, none with a cache, so the suite would fetch the
-//     same files hundreds of times and stall whenever one fetch hangs. Each
-//     file is fetched once per run and replayed from tmp/e2e-font-cache.
-//   * Everything else third-party (map tiles, the Google Maps script, video
-//     embeds). Nothing here asserts on them; they are refused, so a slow CDN
-//     cannot hold a page's load event.
-const FONT_CACHE = path.resolve(__dirname, '..', '..', 'tmp', 'e2e-font-cache');
-const FONT_HOSTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+// The journeys are about this app, so the browser only talks to it. The app
+// serves its own fonts, scripts and styles; what is left that would leave the
+// machine (map tiles, the Google Maps script, video embeds) is not asserted on
+// here, so it is refused: a slow CDN cannot hold a page's load event.
+//
+// `hang` is the harsher stand-in, used by e2e/gates/third_party.spec.ts: the
+// request is accepted and never answered, which is what an unreachable or
+// stalled host looks like to a browser (a refusal fails fast; a stall is what
+// used to freeze the app while a font stylesheet was render-blocking).
 const LOCAL_HOSTS = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
 
-async function cachedFont(url: string, userAgent: string): Promise<{ type: string; body: Buffer } | null> {
-  // Google picks the font format from the user agent, so it is part of the key.
-  const file = path.join(FONT_CACHE, createHash('sha256').update(`${userAgent}\n${url}`).digest('hex'));
-  if (!fs.existsSync(`${file}.type`)) {
-    // One failed fetch is remembered for a minute, so an unreachable font host
-    // costs the run one short wait instead of one per page.
-    const missed = fs.existsSync(`${file}.miss`) && Date.now() - fs.statSync(`${file}.miss`).mtimeMs < 60_000;
-    if (missed) return null;
-    fs.mkdirSync(FONT_CACHE, { recursive: true });
-    const response = await fetch(url, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(8_000) })
-      .catch(() => null);
-    if (!response?.ok) {
-      fs.writeFileSync(`${file}.miss`, '');
-      return null;
-    }
-    const partial = `${file}.${process.pid}.${randomInt(1_000_000)}`;
-    fs.writeFileSync(partial, Buffer.from(await response.arrayBuffer()));
-    fs.renameSync(partial, file);
-    fs.writeFileSync(`${file}.type`, response.headers.get('content-type') ?? 'application/octet-stream');
-  }
-  return { type: fs.readFileSync(`${file}.type`, 'utf8'), body: fs.readFileSync(file) };
-}
+export type ThirdParty = 'refuse' | 'hang';
+export type VisitorOptions = { thirdParty?: ThirdParty; userAgent?: string; seen?: string[] };
 
-async function keepTrafficLocal(context: BrowserContext): Promise<void> {
-  await context.route((url) => !LOCAL_HOSTS.test(url.href), async (route) => {
-    const request = route.request();
-    if (!FONT_HOSTS.test(request.url())) return route.abort();
-    const font = await cachedFont(request.url(), request.headers()['user-agent'] ?? '').catch(() => null);
-    if (!font) return route.abort();
-    return route.fulfill({ status: 200, contentType: font.type, body: font.body,
-      headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=86400' } });
+async function keepTrafficLocal(context: BrowserContext, mode: ThirdParty, seen?: string[]): Promise<void> {
+  await context.route((url) => !LOCAL_HOSTS.test(url.href) && /^(https?|wss?):$/.test(url.protocol), (route) => {
+    seen?.push(route.request().url());
+    if (mode === 'hang') return new Promise<void>(() => {});
+    return route.abort();
   });
 }
 
 // A browser of its own for one angler (or one signed-out visitor). Each gets a
 // distinct client address: Rack::Attack throttles per IP for real in this boot,
 // and every journey would otherwise share 127.0.0.1's allowance.
-export async function newVisitor(browser: Browser): Promise<BrowserContext> {
+export async function newVisitor(browser: Browser, options: VisitorOptions = {}): Promise<BrowserContext> {
   const address = `198.${randomInt(18, 20)}.${randomInt(1, 255)}.${randomInt(1, 255)}`;
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
     extraHTTPHeaders: { 'X-Forwarded-For': address },
+    ...(options.userAgent ? { userAgent: options.userAgent } : {}),
   });
-  await keepTrafficLocal(context);
+  await keepTrafficLocal(context, options.thirdParty ?? 'refuse', options.seen);
   return context;
 }
 
@@ -130,15 +104,15 @@ export async function signIn(page: Page, email: string, password: string = PASSW
   await expect(page).toHaveURL(/\/feed$/);
 }
 
-export async function signedInPage(browser: Browser, angler: Angler): Promise<Page> {
-  const context = await newVisitor(browser);
+export async function signedInPage(browser: Browser, angler: Angler, options: VisitorOptions = {}): Promise<Page> {
+  const context = await newVisitor(browser, options);
   const page = await context.newPage();
   await signIn(page, angler.email);
   return page;
 }
 
-// The icon font is render-blocking but large; until it arrives an icon is its
-// ligature name in a fallback face ("dynamic_feed"), wide enough to push the
+// Until the icon font arrives (it is preloaded from the app's own assets) an
+// icon is its ligature name ("dynamic_feed"), wide enough to push the
 // phone-width bottom bar's last items off screen. Wait for it before using the
 // primary navigation, as a person would wait for the page to settle.
 export async function fontsReady(page: Page): Promise<void> {
