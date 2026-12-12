@@ -123,7 +123,7 @@ RSpec.describe Readiness do
 
     def stored_file(created_at:)
       ActiveStorage::Blob.create_and_upload!(io: StringIO.new('fish'), filename: 'fish.txt').tap do |blob|
-        blob.update_columns(created_at: created_at) # rubocop:disable Rails/SkipsModelValidations
+        blob.update_columns(created_at: created_at)
       end
     end
 

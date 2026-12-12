@@ -30,7 +30,7 @@ module QueueState
   def recurring_task(key, schedule:, created_at: 1.week.ago, command: 'ThrottleLog.prune!')
     SolidQueue::RecurringTask.from_configuration(key, command: command, schedule: schedule).tap do |task|
       task.save!
-      task.update_columns(created_at: created_at) # rubocop:disable Rails/SkipsModelValidations
+      task.update_columns(created_at: created_at)
     end
   end
 

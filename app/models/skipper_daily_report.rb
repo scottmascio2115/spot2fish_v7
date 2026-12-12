@@ -49,7 +49,7 @@ class SkipperDailyReport < ApplicationRecord
     # Counts one failed answer against today. Never raises: it is called while
     # a request is already handling a failure.
     def record_answer_error(now: Time.current)
-      for_day(now.utc.to_date).increment!(:answer_errors) # rubocop:disable Rails/SkipsModelValidations
+      for_day(now.utc.to_date).increment!(:answer_errors)
     rescue StandardError => e
       Rails.logger.warn("[skipper-report] could not count an answer error: #{e.class}")
       nil

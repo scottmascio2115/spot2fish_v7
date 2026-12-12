@@ -145,8 +145,6 @@ RSpec.describe QueueHealth do
       register_queue_processes
     end
 
-    after { travel_back }
-
     it 'is on schedule when the last due run was recorded' do
       task = recurring_task('hourly', schedule: 'every hour at minute 12')
       recurring_run(task, at: Time.utc(2026, 12, 10, 9, 12))

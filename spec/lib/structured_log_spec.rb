@@ -162,8 +162,8 @@ RSpec.describe StructuredLog do
     end
 
     it 'is an opaque reference, not the id' do
-      expect(described_class.user_ref(1234567)).to match(/\Au_\h{12}\z/)
-      expect(described_class.user_ref(1234567)).not_to include('1234567')
+      expect(described_class.user_ref(1_234_567)).to match(/\Au_\h{12}\z/)
+      expect(described_class.user_ref(1_234_567)).not_to include('1234567')
     end
 
     it 'is nothing for a visitor' do

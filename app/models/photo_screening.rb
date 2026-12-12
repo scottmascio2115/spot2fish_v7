@@ -25,7 +25,7 @@ class PhotoScreening < ApplicationRecord
     # The verdict of a completed analysis. Replaces an earlier `failed`.
     def record_verdict(blob_id, safe:)
       unless_file_gone do
-        upsert({ blob_id: blob_id, status: safe ? 'safe' : 'flagged' }, unique_by: :blob_id) # rubocop:disable Rails/SkipsModelValidations
+        upsert({ blob_id: blob_id, status: safe ? 'safe' : 'flagged' }, unique_by: :blob_id)
       end
     end
 

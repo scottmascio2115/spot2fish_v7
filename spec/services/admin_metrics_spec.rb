@@ -106,7 +106,7 @@ RSpec.describe AdminMetrics do
       waiting, given_up = Array.new(2) do
         create(:post).tap do |post|
           post.photo.attach(io: StringIO.new(SecureRandom.hex), filename: 'x.png', content_type: 'image/png')
-          post.photo.blob.update_columns(created_at: 2.hours.ago) # rubocop:disable Rails/SkipsModelValidations
+          post.photo.blob.update_columns(created_at: 2.hours.ago)
         end
       end
       PhotoModerationSweep::MAX_ATTEMPTS.times { PhotoScreening.record_failure(given_up.photo.blob.id) }

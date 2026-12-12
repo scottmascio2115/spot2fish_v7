@@ -15,8 +15,10 @@ require 'rails_helper'
 # post-deploy-check workflow reads the log of a real production boot.
 RSpec.describe 'Structured request log', type: :request do
   let(:io) { StringIO.new }
-  let(:user) { create(:user, email: 'log.subject@example.com', password: 'hunter2-super-secret',
-                  password_confirmation: 'hunter2-super-secret') }
+  let(:user) do
+    create(:user, email: 'log.subject@example.com', password: 'hunter2-super-secret',
+                  password_confirmation: 'hunter2-super-secret')
+  end
   let(:secrets) do
     ['27.951234', '82.456789', 'log.subject@example.com', 'hunter2-super-secret', 'reset-token-771',
      'where do the snook hide', 'apns-device-token-9917', 'honey hole name 5521']
@@ -39,7 +41,6 @@ RSpec.describe 'Structured request log', type: :request do
   end
 
   before do
-    # rubocop:disable RSpec/AnyInstance
     allow_any_instance_of(Rails::Rack::Logger).to receive(:started_request_message) do |_logger, request|
       StructuredLog.started_entry(request)
     end

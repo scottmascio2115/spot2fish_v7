@@ -16,7 +16,7 @@ RSpec.describe SkipperDailyReport, :sentry_capture do
       { ip: user_id ? '198.51.100.9' : "#{ip_prefix}.#{i / 250}.#{i % 250}", user_id: user_id,
         path: '/ai/fishing_guide', request_method: 'POST', timestamp: at, created_at: at, updated_at: at }
     end
-    ThrottleLog.insert_all(rows) # rubocop:disable Rails/SkipsModelValidations
+    ThrottleLog.insert_all(rows)
   end
 
   describe 'the caps it reports against' do

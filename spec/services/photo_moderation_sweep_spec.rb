@@ -33,7 +33,7 @@ RSpec.describe PhotoModerationSweep, :photo_moderation, type: :job do
   def with_photo(record, name = :photo, age: 2.hours, bytes: nil)
     record.public_send(name).attach(io: StringIO.new(bytes || "img-#{SecureRandom.hex(4)}"), filename: 'x.png',
                                     content_type: 'image/png')
-    record.public_send(name).blob.update_columns(created_at: age.ago) # rubocop:disable Rails/SkipsModelValidations
+    record.public_send(name).blob.update_columns(created_at: age.ago)
     clear_enqueued_jobs
     record
   end
@@ -99,7 +99,7 @@ RSpec.describe PhotoModerationSweep, :photo_moderation, type: :job do
 
     it 'ignores attachments that are not moderated photos' do
       blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('doc'), filename: 'doc.txt')
-      blob.update_columns(created_at: 2.hours.ago) # rubocop:disable Rails/SkipsModelValidations
+      blob.update_columns(created_at: 2.hours.ago)
       ActiveStorage::Attachment.create!(name: 'cover', record: create(:post), blob: blob)
 
       expect(described_class.pending.count).to eq(0)
@@ -109,7 +109,7 @@ RSpec.describe PhotoModerationSweep, :photo_moderation, type: :job do
       preset = create(:user)
       DefaultAvatars.attach(preset, DefaultAvatars.keys.first)
       preset.save!
-      preset.avatar.blob.update_columns(created_at: 2.hours.ago) # rubocop:disable Rails/SkipsModelValidations
+      preset.avatar.blob.update_columns(created_at: 2.hours.ago)
       with_photo(create(:user, :official), :avatar)
       clear_enqueued_jobs
 

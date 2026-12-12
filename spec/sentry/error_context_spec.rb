@@ -177,11 +177,11 @@ RSpec.describe 'Sentry error context', :sentry_capture do
     let(:lng) { '-82.456789' }
 
     it 'replaces quoted strings and decimal numbers, and keeps the shape of the statement' do
-      sql = "SELECT spots.* FROM spots WHERE earth_distance(ll_to_earth(27.951234, -82.456789), x) <= 40000.0 " \
+      sql = 'SELECT spots.* FROM spots WHERE earth_distance(ll_to_earth(27.951234, -82.456789), x) <= 40000.0 ' \
             "AND email = 'angler@example.com' AND note = 'it''s here' AND id = 42 LIMIT 20"
 
       expect(SentryContext.scrub_sql(sql)).to eq(
-        "SELECT spots.* FROM spots WHERE earth_distance(ll_to_earth(?, ?), x) <= ? " \
+        'SELECT spots.* FROM spots WHERE earth_distance(ll_to_earth(?, ?), x) <= ? ' \
         "AND email = '?' AND note = '?' AND id = 42 LIMIT 20"
       )
     end
@@ -198,7 +198,7 @@ RSpec.describe 'Sentry error context', :sentry_capture do
       expect(everything_sent).not_to include('82.456789')
     end
 
-    it 'keeps it out of the query spans of a traced request', type: :request, sentry_traces: 1.0 do
+    it 'keeps it out of the query spans of a traced request', sentry_traces: 1.0, type: :request do
       sign_in create(:user)
 
       get discover_path, params: { lat: lat, lng: lng }

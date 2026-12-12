@@ -121,7 +121,6 @@ RSpec.describe 'Readiness endpoint', type: :request do
       end
 
       before { travel_to Time.zone.at((Time.current.to_i / 60) * 60) }
-      after { travel_back }
 
       it 'lets one address ask 30 times a minute, then answers 429' do
         30.times do

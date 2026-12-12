@@ -44,7 +44,7 @@ RSpec.describe OperationsCheck, :sentry_capture do
       described_class.call
 
       expect(check_ins.sole['monitor_config']).to include('schedule' => { 'type' => 'interval', 'value' => 10,
-                                                                         'unit' => 'minute' })
+                                                                          'unit' => 'minute' })
     end
 
     it 'matches the schedule in config/recurring.yml' do
@@ -161,7 +161,7 @@ RSpec.describe OperationsCheck, :sentry_capture do
     it 'are reported as a warning with counts' do
       post = create(:post)
       post.photo.attach(io: StringIO.new('img'), filename: 'x.png', content_type: 'image/png')
-      post.photo.blob.update_columns(created_at: 2.hours.ago) # rubocop:disable Rails/SkipsModelValidations
+      post.photo.blob.update_columns(created_at: 2.hours.ago)
       PhotoModerationSweep::MAX_ATTEMPTS.times { PhotoScreening.record_failure(post.photo.blob.id) }
 
       expect(described_class.call).to be(false)
@@ -182,7 +182,7 @@ RSpec.describe OperationsCheck, :sentry_capture do
         { ip: "10.8.#{i / 250}.#{i % 250}", path: '/ai/fishing_guide', request_method: 'POST',
           timestamp: at, created_at: at, updated_at: at }
       end
-      ThrottleLog.insert_all(rows) # rubocop:disable Rails/SkipsModelValidations
+      ThrottleLog.insert_all(rows)
 
       described_class.call
 
