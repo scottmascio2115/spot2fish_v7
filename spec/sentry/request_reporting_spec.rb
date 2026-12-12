@@ -241,6 +241,42 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     end
   end
 
+  # Code that rescues an error and hands it to Rails.error mid-request. Rails
+  # adds the controller it is running to the report's context.
+  describe 'an error handled inside a request and reported through Rails.error' do
+    before do
+      sign_in admin
+      get '/', headers: headers
+      report = lambda do |*|
+        Rails.error.report(KeyError.new('handled mid-request'), handled: true,
+                                                                context: { email: admin.email, lat: 27.951234 })
+      end
+      ActiveSupport::Notifications.subscribed(report, 'start_processing.action_controller') do
+        get '/feed?lat=27.951234&lng=-82.456789', headers: headers
+      end
+    end
+
+    let(:event) { sent(sentry_error_events.sole) }
+
+    it 'does not fail the request and is sent once, as handled' do
+      expect(response).to have_http_status(:ok)
+      expect(event['exception']['values'].last).to include('type' => 'KeyError')
+      expect(event['exception']['values'].last['mechanism']).to include('handled' => true)
+    end
+
+    it 'names the controller and filters what the caller put in the context' do
+      expect(event['contexts']['rails.error'])
+        .to eq('controller' => 'FeedController', 'email' => '[Filtered]', 'lat' => '[Filtered]')
+    end
+
+    it 'contains none of the coordinates, the email, the IPs, the token or the session cookie anywhere' do
+      expect(session_cookie.to_s.length).to be > 20
+      secrets.each { |secret| expect(everything_sent).not_to include(secret) }
+      expect(event['request']['url']).to eq('http://www.example.com/feed')
+      expect(event['user']).to eq({})
+    end
+  end
+
   describe 'errors Rails turns into a response' do
     it 'does not report a missing page or a missing record' do
       get '/no-such-page'

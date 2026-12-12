@@ -24,6 +24,7 @@
 # `rake throttle_logs:prune` is documented to delete.
 
 require 'json'
+require_relative '../../lib/us_states'
 
 module UpgradePath
   class DataCheck
@@ -36,12 +37,19 @@ module UpgradePath
       'trips' => { 'creator_id' => nil },
       'users' => { 'failed_attempts' => 0, 'locked_at' => nil }
     }.freeze
-    # The tables holding what anglers wrote. No row of these may change at all.
+    # The tables holding what anglers wrote. No row of these may change at all,
+    # but for the one documented rewrite: a spot's legacy two-letter state code
+    # becomes the full name and its updated_at moves forward.
     CONTENT = %w[users spots trips catches trophies posts comments likes recasts follows blocks reports
                  chats messages spot_shares trip_emails throttle_logs device_tokens fishes abraham_histories].freeze
     # seed.sql must really contain each kind of dirty row, or passing means nothing.
     MINIMUM_REMOVED = { 'user_spots' => 5_000, 'spot_trips' => 25_000, 'trip_users' => 25_000,
                         'email_prospects' => 10_000 }.freeze
+    # More legacy state codes than two batches of NormalizeLegacySpotStateCodes.
+    MINIMUM_REWRITTEN_SPOTS = 2_000
+    # Stands in for the updated_at of a rewritten spot once it is known to
+    # have moved forward (the new value is the time of the run).
+    BUMPED = 'bumped'
     PRUNED_THROTTLE_LOGS = [4, 5, 6].freeze
 
     # The hand-made rows of seed.sql as they must be afterwards, as literals.
@@ -49,7 +57,7 @@ module UpgradePath
     TRIP_USERS = [[1, 2], [2, 1], [2, 2], [2, 3], [4, 3], [5, 2], [7, 2], [7, 3]].freeze
     USER_SPOTS = [1, 2, 3, 4, 7, 8, 9, 10, 11, 12].freeze
     PROSPECTS = [1, 2, 6, 7, 9, 11].freeze
-    CONTENT_COUNTS = { 'users' => 10, 'spots' => 10, 'trips' => 7, 'catches' => 6, 'trophies' => 4, 'posts' => 5,
+    CONTENT_COUNTS = { 'users' => 10, 'spots' => 4_810, 'trips' => 7, 'catches' => 6, 'trophies' => 4, 'posts' => 5,
                        'comments' => 5, 'likes' => 5, 'follows' => 5, 'blocks' => 1, 'reports' => 5, 'chats' => 3,
                        'messages' => 5, 'throttle_logs' => 7, 'trip_emails' => 3 }.freeze
 
@@ -64,7 +72,11 @@ module UpgradePath
     def migrated
       structure
       expected = expected_after_migration
-      @before.each_key { |table| compare(table, expected.fetch(table), @after.dig(table, 'rows') || []) }
+      @before.each_key do |table|
+        actual = @after.dig(table, 'rows') || []
+        actual = bumped_spots(actual) if table == 'spots'
+        compare(table, expected.fetch(table), actual)
+      end
       new_columns
       new_tables
       seed_is_dirty_enough(expected)
@@ -110,7 +122,36 @@ module UpgradePath
       expected['spot_trips'] = clean_join(expected['spot_trips'], 'spot_id' => 'spots', 'trip_id' => 'trips')
       expected['trip_users'] = clean_join(expected['trip_users'], 'trip_id' => 'trips', 'user_id' => 'users')
       expected['email_prospects'] = merge_prospects(expected['email_prospects'])
+      expected['spots'] = normalize_states(expected['spots'])
       expected
+    end
+
+    # NormalizeLegacySpotStateCodes: a two-letter US code, in any case and with
+    # whitespace around it, becomes the full state name and updated_at moves
+    # forward. Every other spot, and every other column, is untouched.
+    def normalize_states(rows)
+      rows.map do |row|
+        next row unless legacy_state?(row)
+
+        row.merge('state' => UsStates.expand(row['state']), 'updated_at' => BUMPED)
+      end
+    end
+
+    def legacy_state?(row)
+      UsStates.expand(row['state']) != row['state']
+    end
+
+    # The rewritten spots as they are afterwards, with an updated_at that
+    # really moved forward replaced by the marker `normalize_states` expects.
+    # One that did not move is left as it is, and so fails the comparison.
+    def bumped_spots(rows)
+      before = @before.fetch('spots')['rows'].to_h { |row| [row['id'], row] }
+      rows.map do |row|
+        was = before[row['id']]
+        next row unless was && legacy_state?(was) && row['updated_at'].to_s > was['updated_at'].to_s
+
+        row.merge('updated_at' => BUMPED)
+      end
     end
 
     # AddUniqueIndexToUserSpots: one row per pair, the first one written.
@@ -206,6 +247,11 @@ module UpgradePath
           failures << "#{table}: seed.sql only holds #{removed} row(s) to remove, expected over #{minimum}"
         end
       end
+      legacy = @before['spots']['rows'].count { |row| legacy_state?(row) }
+      if legacy <= MINIMUM_REWRITTEN_SPOTS
+        failures << "spots: seed.sql only holds #{legacy} legacy state code(s), " \
+                    "expected over #{MINIMUM_REWRITTEN_SPOTS}"
+      end
       CONTENT.each do |table|
         if @before[table]['rows'].empty?
           failures << "#{table}: seed.sql holds no rows, so their survival was not tested"
@@ -232,7 +278,17 @@ module UpgradePath
       bulk = prospects.select { |id, _| id >= 100_000 }.values
       expect('bulk prospects unsubscribed', 5_100, bulk.count { |row| !row['email_enrolled'] })
       states = rows['spots'].to_h { |row| [row['id'], row['state']] }
-      expect('legacy state codes untouched', %w[FL tx CA N/A], states.values_at(2, 3, 4, 9))
+      expect('legacy state codes rewritten to full names (and "N/A" left alone)',
+             %w[Florida Texas California N/A], states.values_at(2, 3, 4, 9))
+      # The bulk rows cycle through eight spellings: four legacy codes, four look-alikes.
+      expect('bulk legacy state codes',
+             ['Washington', 'Oregon', 'North Carolina', 'QC', 'ZZ', 'Georgia', '', 'New York'],
+             states.values_at(*200_001..200_008))
+      expect('spots still carrying a two-letter US code', 0,
+             states.values.count { |state| UsStates.expand(state) != state })
+      expect('bulk spots by state', { 'Washington' => 600, 'Oregon' => 600, 'North Carolina' => 600, 'New York' => 600,
+                                      'QC' => 600, 'ZZ' => 600, 'Georgia' => 600, '' => 600 },
+             states.select { |id, _| id > 200_000 }.values.tally)
       CONTENT_COUNTS.each { |table, count| expect("#{table} row count", count, rows[table].size) }
     end
 
