@@ -39,7 +39,8 @@ Rails.application.routes.draw do
     resources :comments, only: %i[index create destroy]
   end
 
-  resources :trips
+  # A trip is created, shown and deleted; there is no edit form.
+  resources :trips, except: %i[edit update]
 
   get 'feed', to: 'feed#index'
   resources :posts, only: %i[show create destroy] do
@@ -81,7 +82,6 @@ Rails.application.routes.draw do
   end
   root to: 'home#index'
   get '/users', to: redirect('/users/sign_up')
-  get '/terms-and-conditions', to: 'home#terms_and_conditions'
   get '/terms-and-conditions', to: 'home#terms_and_conditions'
   get '/privacy-policy', to: 'home#privacy_policy'
 

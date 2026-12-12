@@ -221,3 +221,95 @@ describe("geolocation_controller #mark", () => {
     expect(document.querySelector(".m3-location-dialog")).toBeNull()
   })
 })
+
+describe("geolocation_controller without a button target", () => {
+  let assignSpy, submitSpy
+
+  const mountBare = (action) =>
+    mount(
+      "geolocation",
+      GeolocationController,
+      `<div data-controller="geolocation" data-geolocation-url-value="/discover?type=public_spots">
+         <a href="/discover" id="trigger" data-action="click->geolocation#${action}">Near me</a>
+       </div>`
+    )
+
+  beforeEach(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (jsdom)", configurable: true })
+    assignSpy = vi.fn()
+    vi.stubGlobal("location", { origin: "http://localhost", assign: assignSpy })
+    submitSpy = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    document.querySelectorAll("form[action$='/spots/quick']").forEach((n) => n.remove())
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    teardown()
+  })
+
+  it("locate still redirects with the fix, keeps existing query params, and cancels the link's own navigation", async () => {
+    setGeolocation({
+      getCurrentPosition: (success) => success({ coords: { latitude: 29.76, longitude: -95.36 } }),
+    })
+    await mountBare("locate")
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true })
+
+    document.getElementById("trigger").dispatchEvent(click)
+
+    expect(click.defaultPrevented).toBe(true)
+    const url = new URL(assignSpy.mock.calls[0][0])
+    expect(url.pathname).toBe("/discover")
+    expect(url.searchParams.get("type")).toBe("public_spots")
+    expect(url.searchParams.get("lat")).toBe("29.76")
+    expect(url.searchParams.get("lng")).toBe("-95.36")
+  })
+
+  it("mark still POSTs the fix to the default quick-create URL", async () => {
+    setGeolocation({
+      getCurrentPosition: (success) => success({ coords: { latitude: 28.1, longitude: -80.6 } }),
+    })
+    await mountBare("mark")
+
+    document.getElementById("trigger").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+
+    expect(submitSpy).toHaveBeenCalledTimes(1)
+    const form = document.querySelector("form[action$='/spots/quick']")
+    expect(form.querySelector("input[name='lat']").value).toBe("28.1")
+    expect(form.querySelector("input[name='long']").value).toBe("-80.6")
+  })
+})
+
+describe("geolocation_controller #locate busy state", () => {
+  let element, button
+
+  beforeEach(async () => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (jsdom)", configurable: true })
+    vi.stubGlobal("location", { origin: "http://localhost", assign: vi.fn() })
+    ;({ element } = await mount("geolocation", GeolocationController, HTML))
+    button = element.querySelector("[data-geolocation-target='button']")
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    teardown()
+  })
+
+  it("disables the button while the browser permission prompt is open", () => {
+    setGeolocation({ getCurrentPosition: () => {} })
+
+    button.click()
+
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute("aria-busy")).toBe("true")
+  })
+
+  it("clears aria-busy again once permission is denied", () => {
+    setGeolocation({ getCurrentPosition: (_success, error) => error({ code: 1 }) })
+
+    button.click()
+
+    expect(button.disabled).toBe(false)
+    expect(button.getAttribute("aria-busy")).toBe("false")
+  })
+})

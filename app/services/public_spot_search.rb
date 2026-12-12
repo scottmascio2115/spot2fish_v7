@@ -28,12 +28,18 @@ class PublicSpotSearch
 
   def results
     scope = Spot.publicly_listed
-                .where.not(id: @viewer.spots.select(:id))
+                .where.not(id: hidden_spot_ids)
                 .includes(:likes, :spot_shares, users: { avatar_attachment: :blob })
     coords ? scope.near(coords[:lat], coords[:lng], RADIUS_METERS) : scope.ordered
   end
 
   private
+
+  # Never the viewer's own spots, and never those of an angler the viewer has
+  # a block with, either way (the spot's page would not open for them).
+  def hidden_spot_ids
+    UserSpot.spot_ids_of([@viewer.id] + @viewer.blocked_either_way_ids)
+  end
 
   def coords_from_params
     return if @params[:lat].blank? || @params[:lng].blank?
