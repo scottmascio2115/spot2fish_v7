@@ -35,8 +35,6 @@ export default class extends Controller {
   }
 
   draw() {
-    if (this.map) return
-
     this.map = L.map(this.element, {
       center: [this.latValue, this.lngValue],
       zoom: this.zoomValue,

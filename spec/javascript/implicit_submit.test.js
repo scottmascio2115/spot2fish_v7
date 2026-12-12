@@ -88,4 +88,10 @@ describe("submitOnEnter", () => {
 
     expect(button.click).not.toHaveBeenCalled()
   })
+
+  it("leaves a text field that sits outside any form alone", () => {
+    document.body.innerHTML = "<md-outlined-text-field></md-outlined-text-field>"
+    const event = press(document.querySelector("md-outlined-text-field"))
+    expect(event.defaultPrevented).toBe(false)
+  })
 })
