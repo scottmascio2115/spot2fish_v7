@@ -7,3 +7,11 @@ export function frameMissingToVisit(event) {
   event.preventDefault()
   event.detail.visit(event.detail.response)
 }
+
+// THROWAWAY (proof that the diff gates fail): untested on purpose, removed in the next commit.
+export function throwawayUntested(event) {
+  if (event.detail) {
+    return event.detail.response
+  }
+  return null
+}
