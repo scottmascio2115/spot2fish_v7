@@ -42,6 +42,7 @@ rake starter_feed:fetch_videos  # refresh YouTube video cache (needs YOUTUBE_API
 rake starter_feed:refresh_video_posts  # nightly prod job: 20 fresh video posts per persona (needs YOUTUBE_API_KEY)
 rake starter_feed:fetch_avatars # regen committed persona avatar PNGs (DiceBear; FORCE=1 to overwrite)
 rake default_avatars:fetch      # regen preset avatars in app/assets/images/avatars (FORCE=1 to overwrite)
+rake photos:scrub_locations     # strip GPS metadata from stored photos/avatars (idempotent; new uploads are scrubbed on arrival)
 # Editing/refreshing starter-feed content: docs/starter_feed.md
 ```
 
@@ -66,7 +67,7 @@ Highlights only; `docs/app_map.yml` is the complete feature-by-feature map.
 - `catches_controller.rb` — logbook; catches private by default, marking one `public` surfaces it in the feed. Owner-scoped edits; `catch_params` never trusts a `spot_id` you don't own.
 - `ai_controller.rb` — Skipper chat; guest/user/global daily prompt caps as constants.
 - Spots: cards show `Spot#location_label` (city/state) + a Leaflet mini-map (`map_controller.js`, OSM tiles, no key). Always use `Spot#display_lat/display_long` (rounded for non-owners, so public "honey holes" stay fuzzy). `city`/`state`/`country` reverse-geocoded by `GeocodeSpotJob` (geocoder + Nominatim, `config/initializers/geocoder.rb`); backfill `rake spots:backfill_locations`.
-- Avatars: `User has_one_attached :avatar`, render via `avatar_tag` (silhouette fallback). Profile edit (`ProfilesController#update`, `PATCH /me`) lets a user upload or pick a 10-image preset (`DefaultAvatars`, PNGs in `app/assets/images/avatars/`). Uploads run async moderation (`moderates_photo`/`ModeratePhotoJob`); trusted house assets set `skip_photo_moderation`.
+- Avatars: `User has_one_attached :avatar`, render via `avatar_tag` (silhouette fallback). Profile edit (`ProfilesController#update`, `PATCH /me`) lets a user upload or pick a 10-image preset (`DefaultAvatars`, PNGs in `app/assets/images/avatars/`). Uploads are type/size-checked and GPS-scrubbed (`accepts_image`, `UploadedImage`) and run async moderation (`moderates_photo`/`ModeratePhotoJob`); trusted house assets set `skip_photo_moderation`.
 - `app/jobs/` — trip summary, welcome email, add-user-to-trip, link unfurl, geocode spot.
 - `app/services/` — `feed_ranker.rb` (recency + engagement + per-login jitter); `lib/azure_service.rb` (`AzureService`, AI calls; hard Azure spend caps, `docs/azure_cost_controls.md`); `admin_metrics.rb` (all admin aggregations, Chartkick-ready).
 - `app/controllers/admin/` — `Admin::`-namespaced, gated by `Admin::BaseController` (admin auth + `layout "admin"`): `dashboard` (KPIs/charts + user/message utilities), `analytics` (AI usage, engagement, funnel/retention, growth/moderation), `reports` (mod queue), `email_prospects`. Charts: `chartkick` + Chart.js (in `application.js`); AI-usage trends read `ThrottleLog` (bounded by its prune window).

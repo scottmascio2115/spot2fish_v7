@@ -20,6 +20,7 @@ class Catch < ApplicationRecord
 
   has_one_attached :photo
   moderates_photo :photo
+  accepts_image :photo
   has_many :likes, as: :likeable, dependent: :destroy
   # A trophy points at its winning catch (FK NOT NULL). Destroying that catch
   # clears the trophy in the same transaction (avoids an FK violation); the
