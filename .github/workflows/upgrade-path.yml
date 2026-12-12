@@ -93,14 +93,15 @@ jobs:
       AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
       AZURE_STORAGE_BLOB_HOST: http://127.0.0.1:10000/upgradepath
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # The deployed commit's schema and migration list are read from history.
           fetch-depth: 0
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: yarn
@@ -134,7 +135,7 @@ jobs:
           fi
       - name: Upload logs
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: upgrade-path-logs
           # Logs, schema dumps and diffs only; the row snapshots stay behind.
