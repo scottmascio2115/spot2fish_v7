@@ -25,16 +25,16 @@ RSpec.describe Follow, type: :model do
     expect(dup).not_to be_valid
   end
 
-  # The notification callback is guarded by `unless Rails.env.test?`, so each
-  # example pre-creates its users under the normal test guard, then flips the env
-  # only for the follow it's asserting on (otherwise user-creation would fire real
-  # async welcome-email jobs).
+  # Engagement mail is switched off in the test environment
+  # (config.x.engagement_mail), so each example creates its users with it off,
+  # then turns it on only for the follow it asserts on (otherwise creating the
+  # users would enqueue welcome-email jobs).
   describe 'first-follower notification' do
     it 'emails the followed member on their very first follower' do
       followed = create(:user)
       follower = create(:user)
 
-      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
       expect { create(:follow, follower: follower, followed: followed) }.to have_enqueued_job(FirstFollowerEmailJob)
     end
 
@@ -44,7 +44,7 @@ RSpec.describe Follow, type: :model do
       second   = create(:user)
       create(:follow, follower: first, followed: followed)
 
-      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
       expect { create(:follow, follower: second, followed: followed) }.not_to have_enqueued_job(FirstFollowerEmailJob)
     end
 
@@ -52,7 +52,7 @@ RSpec.describe Follow, type: :model do
       followed = create(:user, email_enrolled: false)
       follower = create(:user)
 
-      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
       expect { create(:follow, follower: follower, followed: followed) }.not_to have_enqueued_job(FirstFollowerEmailJob)
     end
   end

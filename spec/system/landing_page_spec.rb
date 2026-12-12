@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Landing page', type: :system, js: true do
+RSpec.describe 'Landing page', :js, type: :system do
   across_viewports do
     let(:login_tab) { find("button[data-panel='login'][data-auth-toggle-target='tab']") }
 

@@ -52,7 +52,7 @@ RSpec.describe 'smoke_test rake tasks' do
       task.invoke
       task.reenable
 
-      expect { task.invoke }.not_to(change { User.count })
+      expect { task.invoke }.not_to(change(User, :count))
     end
   end
 

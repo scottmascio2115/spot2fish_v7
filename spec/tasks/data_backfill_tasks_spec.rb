@@ -118,7 +118,7 @@ RSpec.describe 'data backfill rake tasks' do
       clear_location(create(:spot, lat: 27.7712345, long: -82.6398765))
 
       expect { invoke('spots:backfill_locations') }
-        .to output(satisfy { |out| out.include?('Testville') && !out.include?('27.77') && !out.include?('82.63') })
+        .to output(satisfy { |out| out.include?('Testville') && out.exclude?('27.77') && out.exclude?('82.63') })
         .to_stdout
     end
 

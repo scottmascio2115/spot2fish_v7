@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Trophies', type: :system, js: true do
+RSpec.describe 'Trophies', :js, type: :system do
   across_viewports do
     let(:user) { create(:user) }
 
