@@ -24,7 +24,14 @@ one of these more likely:
 2. An angler comes back between trips because their crew did something.
 3. A new signup logs their first catch or spot within 7 days.
 
-If an idea moves none of the three, its strategy fit is at most 2.
+**Second number: new signups per week**, and how many of them reach behaviour 3.
+Scott wants the user base to grow, so growth work is a full theme (5 below), not
+an afterthought. A signup that never logs anything doesn't count as a win: growth
+ideas should bring anglers who match "who it's for", and land them on a page that
+leads to a first catch or spot.
+
+If an idea moves none of the three behaviours and doesn't bring new signups, its
+strategy fit is at most 2.
 
 ## Themes, in priority order
 
@@ -37,13 +44,37 @@ higher score.
 | 2 | The day on the water | 5 | Fewer taps to log a catch or save a spot; works one-handed, with wet hands, on weak signal; useful context at a spot (weather, water, sun, moon) from free sources | Quick catch log, offline queue, conditions captured with a catch |
 | 3 | Finish what shipped | 4 | Closing the gaps left in shipped features before starting new ones | Trophy Case leftovers (I-001 to I-004), empty states, rough edges in logbook and trips |
 | 4 | Crew and comeback | 4 | Reasons to open the app between trips: crew activity, comments, trophies, friendly comparison inside a crew | Crew digest email, "your crew logged 5 catches this weekend", trophy notifications |
-| 5 | First week | 3 | New signups reach their first catch or spot | Onboarding that ends in a logged catch, better starter feed for a new account |
-| 6 | Public pages for growth | 3 | SEO pages for species and public access points, built only on `Spot.publicly_listed` | Species pages, state/city hubs |
+| 5 | Growth: SEO, sharing and invites | 4 | Free ways to bring new anglers in: public SEO pages, share and invite loops, the App Store listing | See "Growth playbook" below |
+| 6 | First week | 3 | New signups reach their first catch or spot | Onboarding that ends in a logged catch, better starter feed for a new account |
 | — | Anything else that fits "who it's for" | 2 | | |
 | — | Hits the never-list | 1 | Mark `dropped` (or `needs-scott` if Scott might want it) | |
 
 Health work (themes 1 and 3) comes before new features when both clear the bar:
 pick the health idea first and the feature second in the same loop.
+
+### Growth playbook (theme 5)
+
+All of it free: no paid ads, sponsored posts, paid influencers or paid SEO tools.
+
+- **Public SEO pages.** Species, state/city hubs, public access points and waters,
+  best-times and FAQ pages, built only on `Spot.publicly_listed`. Each page needs
+  real content (not thin template pages), a clear sign-up call to action, and
+  correct titles, descriptions, structured data and sitemap entries.
+  Run `/seo-refresh` to keep the copy accurate; new page types go through the loop.
+- **Share loops.** Make a catch, trophy or trip worth sharing outside the app: a
+  public share link with a good preview image and an "open in Spot2Fish / sign up"
+  landing. Never a private spot's name or location in the link, preview or image.
+- **Invite loops.** An angler invites their crew from a trip, a spot share or their
+  profile, and the invitee lands in that crew after signing up. Invites go only to
+  people the angler picks one at a time: no address-book upload, no reminder spam
+  (at most one reminder).
+- **App Store listing.** Screenshots, keywords, description: the judge cards it
+  with `hard_stop: [app_store]` and Scott ships it.
+- **Content for social.** `/announce` drafts posts about shipped features; Scott
+  posts them. The loop never posts anywhere itself.
+- **Measure it.** Growth cards name their signup source (SEO page, share link,
+  invite, App Store) and make it visible on `/admin` (for example a signup-source
+  field or UTM capture), so the judge can cite it later.
 
 ### Trophy Case leftovers, in the order to take them
 
@@ -65,6 +96,9 @@ pick the health idea first and the feature second in the same loop.
 - Paid third-party APIs, raising Skipper's prompt caps, or any new AI or Azure
   spend (`needs-scott`).
 - Scraping fishing reports or content from other sites.
+- Paid acquisition: ads, sponsored posts, paid influencers (`needs-scott`).
+- Growth tricks that cost trust: auto-posting for a user, contact-list upload,
+  repeated invite reminders, fake activity, or SEO pages with no real content.
 - Anything that only ships through App Store review: the judge may card it with
   `hard_stop: [app_store]`, Scott ships it.
 - A new UI framework, or a redesign of the existing Material 3 look.
