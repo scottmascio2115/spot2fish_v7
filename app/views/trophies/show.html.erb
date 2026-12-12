@@ -1,7 +1,7 @@
 <% content_for(:title, "#{capitalize_name(@trophy.fish.name)} trophy") %>
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb">
-    <%= link_to 'Trophy Case', trophies_path, class: 'breadcrumb-item' %>
+    <li class="breadcrumb-item"><%= link_to 'Trophy Case', trophies_path %></li>
     <li class="breadcrumb-item active" aria-current="page">
       <%= capitalize_name(@trophy.fish.name) %> · <%= @trophy.length? ? 'Longest' : 'Heaviest' %>
     </li>

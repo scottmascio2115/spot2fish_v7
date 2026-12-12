@@ -50,6 +50,14 @@
   line-height: 1.4;
 }
 
+// A link inside a notice sits on the notice's own colour, where the primary
+// link colour does not hold its contrast: inherit, and mark it by underline.
+.m3-banner a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .m3-banner--warning {
   background-color: var(--app-color-warning-container);
   color: var(--app-color-on-warning-container);

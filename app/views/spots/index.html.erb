@@ -34,14 +34,14 @@
                   data: { turbo_frame: "spots", controller: "spot-search" } do |form| %>
       <%= hidden_field_tag :tab, 'public' if @tab == 'public' %>
       <div class="d-flex align-items-center gap-2 mt-3">
-        <%= form.search_field :q, value: params[:q], placeholder: "Search spots…",
+        <%= form.search_field :q, value: params[:q], placeholder: "Search spots…", aria: { label: "Search spots" },
                               class: "m3-input mb-0",
                               style: "min-height: 40px; padding: 0.375rem 1rem;",
                               data: { action: "input->spot-search#debouncedSubmit" } %>
         <%= form.select :sort,
               options_for_select([["Newest first", "newest"], ["Oldest first", "oldest"]],
                                  params[:sort] || "newest"),
-              {}, class: "m3-input mb-0",
+              {}, class: "m3-input mb-0", aria: { label: "Sort spots" },
               style: "width: auto; min-height: 40px; padding: 0.375rem 1rem;",
               data: { action: "change->spot-search#submit" } %>
         <noscript><%= form.button "Apply", class: "m3-btn m3-btn--tonal" %></noscript>

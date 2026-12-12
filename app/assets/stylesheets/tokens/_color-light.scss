@@ -1,8 +1,10 @@
 // Material 3 system color tokens — light scheme.
-// Palette: Blue 700 primary, Teal 500 secondary (classic Material colors
-// mapped onto M3 token names). @material/web components read these at runtime.
+// Palette: Blue 800 primary, Teal 500 secondary (classic Material colors
+// mapped onto M3 token names). Primary, tertiary/Skipper and error are the
+// shades that reach 4.5:1 as text on every light surface, down to #EEEEEE
+// (e2e/gates/accessibility.spec.ts checks contrast on every page). @material/web components read these at runtime.
 :root {
-  --md-sys-color-primary: #1976D2;
+  --md-sys-color-primary: #1565C0;
   --md-sys-color-on-primary: #FFFFFF;
   --md-sys-color-primary-container: #BBDEFB;
   --md-sys-color-on-primary-container: #0D47A1;
@@ -12,12 +14,12 @@
   --md-sys-color-secondary-container: #B2DFDB;
   --md-sys-color-on-secondary-container: #004D40;
 
-  --md-sys-color-tertiary: #00838F;
+  --md-sys-color-tertiary: #00767F;
   --md-sys-color-on-tertiary: #FFFFFF;
   --md-sys-color-tertiary-container: #B2EBF2;
   --md-sys-color-on-tertiary-container: #006064;
 
-  --md-sys-color-error: #F44336;
+  --md-sys-color-error: #C62828;
   --md-sys-color-on-error: #FFFFFF;
   --md-sys-color-error-container: #FFCDD2;
   --md-sys-color-on-error-container: #B71C1C;
@@ -58,7 +60,7 @@
   // Skipper brand accent (the A.I. guide). Cyan, distinct from primary blue and
   // tonal teal so Skipper actions read as "special" without colliding with the
   // destructive-red error token. Mirrors the M3 tertiary family (AA-compliant).
-  --app-color-skipper: #00838F;
+  --app-color-skipper: #00767F;
   --app-color-on-skipper: #FFFFFF;
   --app-color-skipper-container: #B2EBF2;
   --app-color-on-skipper-container: #006064;

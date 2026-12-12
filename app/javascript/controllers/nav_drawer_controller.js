@@ -23,6 +23,7 @@ export default class extends Controller {
     this.drawerTarget.classList.add("is-open")
     this.scrimTarget.hidden = false
     this.drawerTarget.setAttribute("aria-hidden", "false")
+    this.drawerTarget.inert = false
     if (this.hasToggleTarget) this.toggleTarget.setAttribute("aria-expanded", "true")
     document.body.style.overflow = "hidden"
     // Move focus into the drawer for keyboard/screen-reader users.
@@ -35,6 +36,8 @@ export default class extends Controller {
     this.drawerTarget.classList.remove("is-open")
     this.scrimTarget.hidden = true
     this.drawerTarget.setAttribute("aria-hidden", "true")
+    // Closed, the drawer is off screen: its links must not take keyboard focus.
+    this.drawerTarget.inert = true
     if (this.hasToggleTarget) this.toggleTarget.setAttribute("aria-expanded", "false")
     this.unlockScroll()
   }

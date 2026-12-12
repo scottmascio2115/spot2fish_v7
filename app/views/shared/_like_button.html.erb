@@ -3,6 +3,9 @@
       cards doesn't fire a per-card "did I like this?" lookup plus a COUNT. %>
   <% like = likeable.likes.detect { |l| l.user_id == current_user.id } %>
   <% count = likeable.likes.size %>
+  <%# The accessible name carries the visible count: an aria-label replaces the
+      button's content, so "Like" alone hid the number from screen readers. %>
+  <% tally = pluralize(count, 'like') %>
   <% if like %>
     <%# Carry the likeable along so a stale unlike (like row already gone —
         double-tap, or removed on another device while a native tab held an old
@@ -10,13 +13,13 @@
     <%= button_to like_path(like), method: :delete,
                   params: { likeable_type: likeable.class.name, likeable_id: likeable.id },
                   class: "m3-btn m3-btn--text m3-like-btn m3-like-btn--active",
-                  aria: { label: 'Unlike' } do %>
+                  aria: { label: "Unlike, #{tally}" } do %>
       <%= m3_icon('favorite') %> <span class="m3-like-btn__count"><%= count %></span>
     <% end %>
   <% else %>
     <%= button_to likes_path(likeable_type: likeable.class.name, likeable_id: likeable.id), method: :post,
                   class: "m3-btn m3-btn--text m3-like-btn",
-                  aria: { label: 'Like' } do %>
+                  aria: { label: "Like, #{tally}" } do %>
       <%= m3_icon('favorite') %> <span class="m3-like-btn__count"><%= count %></span>
     <% end %>
   <% end %>

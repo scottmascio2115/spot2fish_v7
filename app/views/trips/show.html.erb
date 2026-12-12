@@ -1,6 +1,6 @@
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb">
-    <%= link_to 'Back to Trips', trips_path, class:"breadcrumb-item" %>
+    <li class="breadcrumb-item"><%= link_to 'Back to Trips', trips_path %></li>
     <li class="breadcrumb-item active" aria-current="page"><%= capitalize_name(@trip.name) %></li>
   </ol>
 </nav>

@@ -457,15 +457,15 @@ test.describe('angler journeys', () => {
     // Like and comment on another angler's post.
     await fan.goto(authorProfile);
     const keptCard = fan.locator('.m3-post-card').filter({ hasText: keptBody });
-    await keptCard.getByRole('button', { name: 'Like', exact: true }).click();
-    await expect(keptCard.getByRole('button', { name: 'Unlike' })).toContainText('1');
+    await keptCard.getByRole('button', { name: /^Like,/ }).click();
+    await expect(keptCard.getByRole('button', { name: /^Unlike,/ })).toContainText('1');
     const comment = `Nice one ${run}`;
     await typeInto(fan, `#comment_body_post_${kept.id}`, comment);
     await keptCard.locator('.m3-comments__form md-filled-button[type="submit"]').click();
     await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toBeVisible();
     await expectNoBrokenFrame(fan);
     await fan.reload();
-    await expect(keptCard.getByRole('button', { name: 'Unlike' })).toContainText('1');
+    await expect(keptCard.getByRole('button', { name: /^Unlike,/ })).toContainText('1');
     await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toBeVisible();
     // The author hears about the comment by mail, sent from the queue.
     await waitForMail(anglers.author.email, /commented on your post/i);
@@ -684,7 +684,7 @@ test.describe('angler journeys', () => {
     await page.goto(`/posts/${post.id}`);
     await expect(page.locator('.m3-post-card')).toBeVisible();
     await context.clearCookies();
-    await page.locator('.m3-post-card').getByRole('button', { name: 'Like', exact: true }).click();
+    await page.locator('.m3-post-card').getByRole('button', { name: /^Like,/ }).click();
     await expect(page).toHaveURL(/\/users\/sign_in$/);
     await expectNoBrokenFrame(page);
     await expect(page.locator('#user_email')).toBeVisible();

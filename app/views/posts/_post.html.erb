@@ -8,7 +8,8 @@
       <% end %>
       <div class="m3-post-card__header">
         <div class="m3-post-card__author">
-          <%= link_to profile_path(post.user), data: { turbo_frame: '_top' } do %>
+          <%= link_to profile_path(post.user), data: { turbo_frame: '_top' },
+                      aria: { label: "#{capitalize_name(post.user.name)}'s profile" } do %>
             <%= avatar_tag(post.user, size: 44) %>
           <% end %>
           <span class="m3-post-card__author-info">

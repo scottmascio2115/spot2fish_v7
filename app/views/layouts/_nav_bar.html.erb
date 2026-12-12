@@ -17,7 +17,9 @@
   </nav>
   <div class="m3-app-bar__spacer"></div>
   <% if user_signed_in? %>
-    <%= link_to profile_path(current_user), class: "m3-btn m3-btn--text m3-app-bar__account" do %>
+    <%# The name is hidden at phone width, leaving only the avatar: name the link. %>
+    <%= link_to profile_path(current_user), class: "m3-btn m3-btn--text m3-app-bar__account",
+                aria: { label: "Your profile, #{capitalize_name(current_user.name)}" } do %>
       <%= avatar_tag(current_user, size: 28) %><span><%= capitalize_name(current_user.name) %></span>
     <% end %>
   <% else %>
@@ -29,7 +31,7 @@
 
   <%# Mobile slide-in navigation drawer (hidden at >=md via CSS). %>
   <div class="m3-nav-drawer__scrim" data-nav-drawer-target="scrim" data-action="click->nav-drawer#close" hidden></div>
-  <nav id="nav-drawer" class="m3-nav-drawer" data-nav-drawer-target="drawer" aria-label="Primary" aria-hidden="true">
+  <nav id="nav-drawer" class="m3-nav-drawer" data-nav-drawer-target="drawer" aria-label="Menu" aria-hidden="true" inert>
     <div class="m3-nav-drawer__head">
       <span class="m3-nav-drawer__title">Menu</span>
       <md-icon-button type="button" data-action="click->nav-drawer#close" aria-label="Close navigation menu">

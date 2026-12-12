@@ -106,8 +106,8 @@ RSpec.describe 'iOS app variant in a browser', type: :system, js: true do
       visit feed_path
       expect_app_chrome
 
-      within("#like_post_#{post.id}") { find('button[aria-label="Like"]').click }
-      within("#like_post_#{post.id}") { expect(page).to have_css('button[aria-label="Unlike"]', text: '1') }
+      within("#like_post_#{post.id}") { find('button[aria-label^="Like,"]').click }
+      within("#like_post_#{post.id}") { expect(page).to have_css('button[aria-label^="Unlike,"]', text: '1') }
 
       within "#post_#{post.id}" do
         fill_in_md "comment_body_post_#{post.id}", with: 'Sand fleas?'
