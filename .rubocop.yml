@@ -9,9 +9,15 @@ plugins:
   - rubocop-capybara
   - rubocop-factory_bot
 
+inherit_mode:
+  merge:
+    - Include
+
 AllCops:
   NewCops: enable
   SuggestExtensions: false
+  Include:
+    - '.erb_linters/**/*.rb' # hidden folders are skipped unless named
   Exclude:
     - 'vendor/bundle/**/*'
     - 'node_modules/**/*'
@@ -31,6 +37,7 @@ Rails:
     - 'spec/agent_loop/**/*'
     - 'lib/rubocop/**/*'
     - 'spec/lib/rubocop/**/*'
+    - '.erb_linters/**/*'
     - 'config/boot.rb'
     - 'config/puma.rb'
     - 'Gemfile'
@@ -56,6 +63,14 @@ Spot2fish/UnverifiedOwnerParam:
   Enabled: true
   Include:
     - 'app/controllers/**/*.rb'
+Spot2fish/PublicSpotScope:
+  Enabled: true
+  Include:
+    - 'app/controllers/**/*.rb'
+Spot2fish/AdminBaseController:
+  Enabled: true
+  Include:
+    - 'app/controllers/admin/**/*.rb'
 Spot2fish/RailsEnvTest:
   Enabled: true
   Include:

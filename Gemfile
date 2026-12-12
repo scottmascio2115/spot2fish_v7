@@ -103,7 +103,8 @@ end
 gem 'brakeman', group: %i[development]
 
 gem 'rubocop', require: false
-# RuboCop plugins behind docs/engineering_principles.md.
+# RuboCop plugins and the ERB linter behind docs/engineering_principles.md.
+gem 'erb_lint', require: false
 gem 'rubocop-capybara', require: false
 gem 'rubocop-factory_bot', require: false
 gem 'rubocop-performance', require: false

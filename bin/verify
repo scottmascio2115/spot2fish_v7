@@ -4,7 +4,8 @@
 #
 #   bin/app-map   every file belongs to a feature in docs/app_map.yml (<1s)
 #   bin/rspec     full Ruby test suite (models, requests, system, services)
-#   bin/rubocop   style/lint
+#   bin/rubocop   style/lint, including the house cops (lib/rubocop/cop/spot2fish)
+#   bin/lint      ERB lint, ESLint, tsc over e2e/, migration guard
 #   bin/brakeman  static security scan
 #   yarn test     JS (Vitest) unit suite
 #
@@ -50,6 +51,9 @@ bin/rspec
 
 echo "== bin/rubocop =="
 bin/rubocop
+
+echo "== bin/lint =="
+bin/lint
 
 echo "== brakeman =="
 # NB: invoked via `bundle exec`, not `bin/brakeman`. The bin/ wrapper forces

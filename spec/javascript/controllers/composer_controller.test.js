@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest"
+import { describe, it, expect, afterEach } from "vitest"
 import ComposerController from "../../../app/javascript/controllers/composer_controller.js"
 import { mount, teardown } from "../test_helper.js"
 

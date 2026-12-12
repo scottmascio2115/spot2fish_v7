@@ -46,7 +46,10 @@ module AgentLoop
                 %r{\Ascript/agent_loop/}, %r{\A\.claude/}, %r{\Adocs/agent_workflow\.md\z}, /\A\.rubocop/,
                 %r{\Aspec/support/prosopite\.rb\z}, %r{\Aspec/(spec|rails)_helper\.rb\z}, /\A\.gitleaks\.toml\z/,
                 %r{\A\.githooks/}, %r{\Aconfig/brakeman\.ignore\z}, /\Aplaywright(\.visual)?\.config\.ts\z/,
-                /\Avitest\.config/]
+                /\Avitest\.config/,
+                # The lint gates behind docs/engineering_principles.md.
+                %r{\Abin/lint\z}, /\A\.erb_lint\.yml\z/, %r{\A\.erb_linters/}, %r{\Alib/rubocop/},
+                /\Aeslint\.config/, %r{\Ae2e/tsconfig\.json\z}]
       }
     }.freeze
 
