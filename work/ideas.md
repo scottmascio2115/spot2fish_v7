@@ -71,3 +71,69 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: move `follow_official_accounts` (and the founder follow-back) into an Active Job enqueued after signup, keeping `Follow` validations and callbacks. Make sure a brand-new user's first feed is not empty while the job is pending.
 - Value: low  ·  Effort: S
 - Risks: first-feed experience if the job lags; follow callbacks (first-follower mail, push) must still fire exactly once.
+
+## I-006: Lapsed anglers on /admin (win-back measurement)
+- Kind: feature
+- Source: scott (win-back plan, 2026-12-12; Scott chose to build it tonight)
+- Status: picked
+- Problem: /admin's "active" numbers come from Devise's `last_sign_in_at`, not the strategy's definition (logged a catch or saved a spot). Nobody can see how many anglers have gone quiet, or whether any win-back effort brings them back.
+- Why anglers would use it: admin-only; it is how Scott sees who to win back and whether the win-back features work.
+- Evidence: `AdminMetrics#active_users_snapshot` uses `last_sign_in_at`; work/strategy.md defines active as a catch or a spot saved in the window and asks every card to be measurable on /admin.
+- Proposal: On /admin, show weekly active anglers (catch logged or spot saved that week) for recent weeks, and lapsed anglers: real anglers who were once active but have had no catch or spot for 30, 60 and 90+ days, plus how many lapsed anglers came back (active again this week after 30+ quiet days). Counts only, aggregated in `AdminMetrics`, no per-user list of activity.
+- Value: high  ·  Effort: S
+- Risks: query cost on catches/user_spots (use indexed aggregates); excludes smoke-test and house accounts (`User.real`, `official`).
+
+## I-007: "Your spots are waiting" win-back email for lapsed anglers
+- Kind: feature
+- Source: scott (win-back plan, 2026-12-12; Scott chose to build it tonight)
+- Status: picked
+- Problem: an angler who stops logging hears nothing from Spot2Fish unless someone follows or comments on them, so quiet anglers drift away for good.
+- Why anglers would use it: a reminder, at the start of a trip, of the spots and catches they already saved, with one tap back to log the next catch.
+- Evidence: no win-back or re-engagement email exists (app/mailers); the only emails are welcome, first follower, new comment, trip summary and one-off announcements.
+- Proposal: A one-time email to real anglers who were active once but have had no catch or spot for 30 days: a recap from their own logbook (number of spots, their best catch, last trip) and a button to log a catch. At most one per angler per 90 days, never to `email_enrolled: false` users. The first slice also replaces the unsigned `?email=` unsubscribe with a signed one-click link (plus a `List-Unsubscribe` header) and adds a per-type opt-out switch in settings, as the strategy requires for any new email type. Runs as a daily recurring job; flag `winback_email` ships `admins` (only admins receive it) and Scott turns on real sends himself.
+- Value: high  ·  Effort: M
+- Risks: bulk send and deliverability (cap per run); spot names only to their owner, never coordinates; additive migration for the opt-out/last-sent columns.
+
+## I-008: Welcome-back screen for returning anglers
+- Kind: feature
+- Source: scott (win-back plan, 2026-12-12; Scott chose to build it tonight)
+- Status: picked
+- Problem: an angler who comes back after weeks away lands on the normal feed with no reason to log anything, so the return doesn't turn into a catch or a spot.
+- Why anglers would use it: the first visit after a break shows what their crew did while they were away and offers a one-tap "log a catch" or "save a spot".
+- Evidence: no "since your last visit" surface exists; strategy behaviour 2 (comes back because the crew did something) and the active-angler definition.
+- Proposal: On the first visit after 30+ days with no catch or spot, show a dismissible welcome-back card at the top of the feed: counts of crew catches and spots since they were last active (public items only, display locations only), and buttons to log a catch or save a spot. Shown once per return. Flag `welcome_back`.
+- Value: medium  ·  Effort: S
+- Risks: feed invariants (seed/anchor untouched); must not count as "active" from page views alone.
+
+## I-009: "Your record was beaten" trophy notice
+- Kind: feature
+- Source: scott (win-back plan, 2026-12-12; scheduled for a Mon/Wed/Fri run)
+- Status: new
+- Problem: when another angler takes a Trophy Case record, the old holder never finds out, though it's the strongest reason to come back and fish.
+- Why anglers would use it: "Your 24-inch walleye record was just beaten" pulls them back to the water and the app.
+- Evidence: `TrophyAwarder` already recomputes the holder on every catch save; no notification exists.
+- Proposal: When a trophy's holder changes to a different angler, email and push the previous holder (respecting opt-out, at most one per day), linking to the Trophy Case. Flag `trophy_beaten_notice`.
+- Value: medium  ·  Effort: S
+- Risks: must not fire on moderation removals or revocations, only a real new record.
+
+## I-010: "While you were away" crew email for lapsed anglers
+- Kind: feature
+- Source: scott (win-back plan, 2026-12-12; scheduled for a Mon/Wed/Fri run)
+- Status: new
+- Problem: lapsed anglers don't see that their crew is still fishing.
+- Why anglers would use it: seeing friends' catches is the strongest pull back to the app.
+- Evidence: strategy theme 4 (crew digest example); no digest email exists.
+- Proposal: A weekly email, only to lapsed anglers (no catch or spot for 30+ days) whose followed anglers logged public catches or spots since they were last active: counts and a few items, display locations only. Uses I-007's opt-out. Flag `crew_away_email`.
+- Value: medium  ·  Effort: M
+- Risks: privacy (public items only, fuzzy locations, respects blocks); depends on I-007's unsubscribe work.
+
+## I-011: "A year ago this week" email for lapsed anglers
+- Kind: feature
+- Source: scott (win-back plan, 2026-12-12; scheduled for a Mon/Wed/Fri run)
+- Status: new
+- Problem: anglers who quit after a season don't come back when the bite returns.
+- Why anglers would use it: "A year ago this week you caught 3 bass at Mill Pond" is a personal, timely reason to go again.
+- Evidence: catches carry `caught_at`; repeat anglers fish the same waters each season (strategy, who it's for).
+- Proposal: A weekly check that emails lapsed anglers who logged catches in the same week last year, with their own catches from that week and a log-a-catch button. Uses I-007's opt-out and caps. Flag `year_ago_email`.
+- Value: medium  ·  Effort: S
+- Risks: own data only; depends on I-007's unsubscribe work.
