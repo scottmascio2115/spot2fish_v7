@@ -1,0 +1,34 @@
+name: Gate proof (temporary)
+
+# TEMPORARY, removed before this pull request is ready to merge. It exists to
+# show the CI gate going red on a real pull request:
+#   attempt 1 hangs until it is cancelled by hand  -> gate must report CANCELLED
+#   attempt 2 fails                                -> gate must report FAILURE
+#   attempt 3 passes                               -> gate may go green
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    name: Gate proof (attempt 1 hangs, 2 fails, 3 passes)
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Behave according to the run attempt
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          case "$ATTEMPT" in
+            1) echo "Attempt 1: waiting to be cancelled."; sleep 1500 ;;
+            2) echo "Attempt 2: failing on purpose."; exit 1 ;;
+            *) echo "Attempt $ATTEMPT: passing." ;;
+          esac
