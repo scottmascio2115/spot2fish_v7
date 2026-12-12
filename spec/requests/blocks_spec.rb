@@ -117,7 +117,7 @@ RSpec.describe 'Blocks', type: :request do
       get spot_path(my_spot)
 
       expect(response).to redirect_to(spots_path)
-      expect(flash[:alert]).to eq('That spot is private.')
+      expect(flash[:alert]).to eq('Record not found')
     end
 
     it "drops it from the blocked angler's My Spots feed tab" do

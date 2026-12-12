@@ -69,6 +69,7 @@ features:
     code:
       - app/controllers/spots_controller.rb
       - app/models/spot.rb
+      - app/models/reference_point.rb
       - app/models/user_spot.rb
       - app/models/spot_share.rb
       - app/models/concerns/location_refresh.rb
@@ -92,6 +93,8 @@ features:
       - spec/controllers/spots_controller_spec.rb
       - spec/requests/spots_spec.rb
       - spec/requests/spot_sharing_spec.rb
+      - spec/requests/private_item_existence_spec.rb
+      - spec/requests/untrusted_values_spec.rb
       - spec/requests/geocode_throttle_spec.rb
       - spec/jobs/geocode_spot_job_spec.rb
       - spec/services/location_geocoder_spec.rb
@@ -608,6 +611,7 @@ features:
       - spec/requests/api/**
       - spec/requests/hotwire_native_spec.rb
       - spec/requests/push_delivery_chain_spec.rb
+      - spec/requests/push_token_sign_out_spec.rb
       - spec/requests/well_known_spec.rb
       - spec/system/native_app_variant_spec.rb
       - spec/javascript/controllers/bridge_*.test.js
