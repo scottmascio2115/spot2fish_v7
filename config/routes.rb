@@ -22,9 +22,7 @@ Rails.application.routes.draw do
   devise_for :users, skip: [:unlocks],
                      controllers: { registrations: 'users/registrations', sessions: 'users/sessions' }
 
-  if Rails.env.development?
-    post 'dev/login', to: 'dev_sessions#create', as: :dev_login
-  end
+  post 'dev/login', to: 'dev_sessions#create', as: :dev_login if Rails.env.development?
 
   resources :spots do
     collection do

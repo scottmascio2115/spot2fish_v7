@@ -46,7 +46,7 @@ RSpec.describe StarterFeed::VideoRefresh do
       end
     end
     # every post embeds a distinct video
-    expect(Post.pluck(:link_url).uniq.size).to eq(4)
+    expect(Post.distinct.pluck(:link_url).size).to eq(4)
   end
 
   it 'seeds 3–7 likes on each fresh post, from other personas only' do

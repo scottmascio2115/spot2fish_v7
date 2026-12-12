@@ -701,6 +701,7 @@ features:
       - lib/smoke_gate.rb
       - lib/storage_verifier.rb
       - lib/db_integrity/**
+      - lib/rubocop/**
       - lib/tasks/db_integrity.rake
       - lib/tasks/revision.rake
       - lib/tasks/smoke_test.rake
@@ -737,6 +738,7 @@ features:
       - spec/tasks/smoke_test_spec.rb
       - spec/factories_spec.rb
       - spec/agent_loop/**
+      - spec/lib/rubocop/**
       - spec/coverage/**
       - spec/routing/**
       - spec/jobs/error_paths_spec.rb

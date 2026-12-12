@@ -183,7 +183,7 @@ RSpec.describe 'PublicSpots', type: :request do
 
       expect(response).to have_http_status(:ok)
       spots = response.parsed_body
-      expect(spots.map { |s| s['name'] }).to eq(['Rocky Point'])
+      expect(spots.pluck('name')).to eq(['Rocky Point'])
       expect(spots.first['slug']).to eq(public_spot.slug)
       # Fuzzed (rounded) coords, exact coords never serialized — for anyone.
       expect(spots.first['lat']).to eq(public_spot.display_lat(nil))

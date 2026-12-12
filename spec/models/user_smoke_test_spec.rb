@@ -34,7 +34,7 @@ RSpec.describe User, 'smoke-test accounts', type: :model do
       real = create(:user)
       create(:post, user: real)
 
-      expect { real.purge_smoke_content! }.not_to(change { Post.count })
+      expect { real.purge_smoke_content! }.not_to(change(Post, :count))
     end
   end
 end

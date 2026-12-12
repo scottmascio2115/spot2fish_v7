@@ -38,7 +38,7 @@ RSpec.describe 'Admin list pagination', type: :request do
       loads = sql_queries { get admin_messages_path }.grep(/\ASELECT "messages"\.\* FROM "messages"/)
 
       expect(loads.size).to eq(1)
-      expect(loads.first).to match(/LIMIT/)
+      expect(loads.first).to include('LIMIT')
     end
 
     it 'renders an empty page past the end rather than failing' do
