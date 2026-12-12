@@ -9,11 +9,11 @@ class Report < ApplicationRecord
 
   validates :user_id, uniqueness: { scope: %i[reportable_type reportable_id] }
 
+  after_destroy :notify_reportable, unless: :reportable_being_destroyed?
   # Whether the reported record is under review is derived from its reports,
   # so anything that follows from that (a catch under review cannot hold a
   # trophy) is brought up to date here, in the same transaction.
   after_save :notify_reportable
-  after_destroy :notify_reportable, unless: :reportable_being_destroyed?
 
   # For writes that skip callbacks (Admin::ReportsController#allow dismisses
   # with update_all).
