@@ -42,6 +42,12 @@ async function problems(page: Page): Promise<Problem[]> {
       probe.remove();
       if (!sizedByAttributes && !sizedByCss) found.push({ kind: 'image without reserved dimensions', element: describe(image) });
 
+      // Map tiles are not page images: Leaflet creates them itself, and
+      // map_controller.js only draws a map once it nears the viewport. How
+      // far ahead "near" reaches depends on the viewport, so a tile can sit
+      // past the 1.5-screen line here; the lazy rule is for images in the markup.
+      if (image.classList.contains('leaflet-tile')) continue;
+
       const top = image.getBoundingClientRect().top + window.scrollY;
       if (top > window.innerHeight * 1.5 && image.loading !== 'lazy' && style.display !== 'none') {
         found.push({ kind: 'below-the-fold image not lazy', element: describe(image) });
