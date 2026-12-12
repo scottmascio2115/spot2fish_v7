@@ -24,6 +24,11 @@ description: Material 3 + Stimulus conventions for views, JS, and SCSS. Use when
 - esbuild bundles `app/javascript/*.*` → `app/assets/builds/`; `bin/dev` runs the watchers. If a change isn't showing, the watcher isn't running (`yarn build` / `yarn build:css` to force).
 - `abraham.js` (onboarding tour) is a separate non-deferred bundle — `Shepherd`/`Abraham`/`Cookies` must exist before body-end scripts; don't fold it into `application.js`.
 
+## Fonts & third parties
+
+- Fonts are self-hosted (`app/assets/fonts`, `@font-face` in `base/_fonts.scss`); never link a third-party stylesheet or a blocking third-party script from a layout (`spec/requests/font_loading_spec.rb`, `e2e/gates/third_party.spec.ts`).
+- The icon font is a **subset**: after using a new Material Symbols icon run `bin/rails fonts:material_symbols` and commit the font + list, or it renders as its name in text (`spec/lib/material_symbols_spec.rb` fails first).
+
 ## Mobile
 
 - Everything ships at phone width too — system specs run desktop **and** mobile viewports (`across_viewports`). Prefer scrollable/wrapping layouts over fixed widths (see `_segmented.scss`); the tour skips steps whose target is hidden on mobile.
