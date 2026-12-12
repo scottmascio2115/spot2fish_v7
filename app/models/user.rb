@@ -28,6 +28,10 @@ class User < ApplicationRecord
   has_many :spot_shares, dependent: :destroy
   has_many :shared_spots, through: :spot_shares, source: :spot
 
+  # Drop blanks and anything outside the known vocabulary so an edited form (or
+  # crafted params) can't persist junk into the array column.
+  before_validation :sanitize_fishing_styles
+
   # Spots are co-ownable (many-to-many via user_spots), so deleting an account
   # normally just removes the membership — but a spot losing its only owner
   # would linger ownerless on public surfaces (no author to render, nobody to
@@ -53,15 +57,11 @@ class User < ApplicationRecord
   # birthdate is present. spots_count is filled in by the admin top-users list.
   attr_accessor :age_gated, :spots_count
 
-  validates_uniqueness_of :email
+  validates :email, uniqueness: true
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
   validates :birthdate, presence: true, if: :age_gated
   validate :meets_minimum_age
   validates :experience_level, inclusion: { in: EXPERIENCE_LEVELS }, allow_blank: true
-
-  # Drop blanks and anything outside the known vocabulary so an edited form (or
-  # crafted params) can't persist junk into the array column.
-  before_validation :sanitize_fishing_styles
 
   # Include default devise modules. Others available are:
   # :timeoutable and :omniauthable
@@ -92,7 +92,7 @@ class User < ApplicationRecord
   # they are left out; the founder is official too but is a real person.
   scope :marketing_recipients, lambda {
     real.where(email_enrolled: true).where.not(email: [nil, ''])
-        .where.not(official: true, founder: false)
+        .where.not(official: true, founder: false) # rubocop:disable Rails/WhereNotWithMultipleConditions -- NAND is the intent
   }
 
   def self.founder_account
@@ -155,7 +155,7 @@ class User < ApplicationRecord
 
   def sanitize_fishing_styles
     self.fishing_styles = Array(fishing_styles).map { |s| s.to_s.strip }
-                                               .reject(&:blank?) & FISHING_STYLES
+                                               .compact_blank & FISHING_STYLES
   end
 
   # Distinct posts and spots authored by this user that have a pending report.

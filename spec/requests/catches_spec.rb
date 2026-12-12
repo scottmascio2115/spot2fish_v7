@@ -121,7 +121,7 @@ RSpec.describe 'Catches', type: :request do
         expect(catch.reload.notes).to eq('new notes')
       end
 
-      it 'will not update another angler\'s catch' do
+      it 'does not update another angler\'s catch' do
         catch = create(:catch, user: create(:user), notes: 'original')
         patch catch_path(catch), params: { catch: { notes: 'hijack' } }
 

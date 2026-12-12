@@ -3,10 +3,11 @@
 require 'rails_helper'
 
 # Comment#notify_post_author, Follow#notify_first_follower and
-# User#send_welcome_email all bail out with `Rails.env.test?`, so the suite
-# never executed the branch production runs. Here the environment check is
-# lifted and the queue is swapped for a same-thread run of the job (retry and
-# discard handlers included), leaving the real chain:
+# User#send_welcome_email all bail out while engagement mail is switched off
+# (config.x.engagement_mail, off under RSpec), so the rest of the suite never
+# runs the branch production runs. Here the switch is on and the queue is
+# swapped for a same-thread run of the job (retry and discard handlers
+# included), leaving the real chain:
 # callback -> job -> mailer -> template -> outbox.
 RSpec.describe 'Notification callbacks outside the test environment' do
   let(:deliveries) { ActionMailer::Base.deliveries }
@@ -22,7 +23,7 @@ RSpec.describe 'Notification callbacks outside the test environment' do
   end
 
   before do
-    allow(Rails.env).to receive(:test?).and_return(false)
+    allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
     perform_inline(CommentNotificationJob, FirstFollowerEmailJob, UserWelcomeJob)
     deliveries.clear
   end
