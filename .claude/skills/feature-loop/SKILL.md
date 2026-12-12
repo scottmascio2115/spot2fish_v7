@@ -14,6 +14,7 @@ disable-model-invocation: true
    - `idea <free text>`: Scott's own idea. Add it to `work/ideas.md` as the next `I-<nnn>` with `Source: scott` and `Status: picked` (fill Problem/Proposal from his words; in supervised mode ask him one or two questions only if the idea is too vague to card; in full autonomy the judge answers them at gate 1), then go straight to step 2 for it. Skip gate 0.
    - `brainstorm [focus]`: start at step 1b; pass any focus (e.g. "trip planning", "catch logging") to the brainstormer.
    - `health [focus]`: start at step 1c; spawn the `maintainer` (focus e.g. `security`, `upgrades`, `tech-debt`, `ci`).
+   - `sentry`: the daily Sentry run, step 1e: resolve what shipped, take in new issues, triage them, claim them, and carry the resulting ideas straight through refine, develop and release like `idea` (no gate 0). This is what the daily scheduled session runs.
    - `refine <idea-id>`: start at step 2 for that idea.
    - `card <path>`: Scott wrote or approved this card himself; treat it as `approved` and start at step 3.
    - `status`: print the board and stop.

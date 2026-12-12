@@ -5,7 +5,7 @@ runs `/feature-loop` is the **orchestrator** and follows this file exactly.
 Design rationale: the "Spot2fish multi-agent feature workflow: architecture" doc.
 
 ```
-ideas (scott | brainstormer | maintainer | triager | feedback-analyst)
+ideas (scott | brainstormer | maintainer | triager | feedback-analyst | daily Sentry intake)
   -> [GATE 0: product-judge picks]  -> refine into cards
   -> [GATE 1: product-judge approves cards]
   -> develop (parallel) -> code review -> QA
@@ -35,6 +35,7 @@ From the repo root, start Claude Code (`claude`, or a cloud session on this repo
 /feature-loop brainstorm trip planning        # ...focused on an area
 /feature-loop health                          # audit security, upgrades, tech debt, CI
 /feature-loop health security                 # ...focused on one of those
+/feature-loop sentry                          # daily: fix new Sentry issues, resolve shipped ones
 /feature-loop refine I-004                    # skip brainstorming, card up an idea
 /feature-loop card work/cards/S2F-007-x.md    # build a card you wrote yourself
 /feature-loop                                 # resume wherever the board stands
@@ -62,6 +63,8 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Deploy method | TBD. Heroku GitHub auto-deploy of `main` is unconfirmed: if it is on, every merge deploys and the releaser runs the post-deploy gate after it; if it is off, the releaser merges, Scott deploys, and the gate runs once he has |
 | Post-deploy gate | `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>` (`.github/workflows/smoke.yml`): `bin/post-deploy-check`, then the Playwright smoke. A successful run is the only definition of a healthy release; anything else means roll back (`heroku rollback`, run by whoever holds deploy authority) and stop releasing |
 | Production app | integration-spot2fish |
+| Max Sentry issues taken in per day | 5 (`bin/sentry-sync intake --limit`); the rest wait for the next day, most frequent first |
+| Sentry soak before resolving | 12 hours after the post-deploy gate passed (`bin/sentry-sync resolve --soak-hours`) |
 | Kill switch for a shipped feature | `heroku config:set FEATURE_<NAME>=off -a integration-spot2fish` (every user-visible card ships behind `FeatureFlag`) |
 
 ## Hard stops (always Scott, whatever the Autonomy setting)
@@ -97,7 +100,9 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
    passed for the current head sha (full) or Scott said yes (supervised).
    Never deploy, change Heroku config or roll back yourself.
 6. **Never** force-push, rewrite `main`, skip/delete tests to get green, touch
-   production data, or change a hard-stop file to unblock a card.
+   production data, or change a hard-stop file to unblock a card. Only
+   `bin/sentry-sync` writes to Sentry (claim notes and resolving); no agent
+   resolves, ignores, assigns or comments on a Sentry issue.
 7. Subagents cannot spawn subagents. Every agent is spawned by you, the
    orchestrator, with the Agent tool and the `subagent_type` named below.
 8. One release at a time: the next card merges only after the previous one's
@@ -157,6 +162,61 @@ at the start of each loop in full autonomy, if `SENTRY_AUTH_TOKEN` is set run
 the `triager` (last 7 days); if Scott dropped review or support exports where
 `/feedback` expects them, run the `feedback-analyst`. Both append evidence-backed
 ideas to `work/ideas.md`. They are the judge's main evidence.
+
+**e. Sentry, daily** (`/feature-loop sentry`; the daily scheduled session runs
+it). Needs `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (and `SENTRY_URL`
+if the org is not on `https://sentry.io`) and the Sentry host allowed by the
+session's network policy. If they are missing, say so once and run the plain
+loop instead. Every Sentry write goes through `bin/sentry-sync`:
+
+1. **Resolve what shipped:** `bin/sentry-sync resolve --soak-hours <setting>`.
+   Log every `resolved` and `still_firing` line in `work/decisions.md`.
+2. **Take in new issues:** `bin/sentry-sync intake --limit <setting> >
+   work/triage/<date>-sentry.json`. No issues: skip to step 6.
+3. **Triage** (agent: `triager`): "batch `work/triage/<date>-sentry.json`".
+   P1/P2 groups become `Kind: health` ideas with a `- Sentry:` line.
+4. **Claim, straight away:** `bin/sentry-sync record --batch
+   work/triage/<date>-sentry.json --skip-reason "triaged as noise or P3, see
+   work/triage/<date>.md"`. Issues on an idea's `- Sentry:` line get a
+   `claimed I-NNN` note; the rest get `skipped`. Claiming before any work
+   starts is what stops the next run (or a parallel one) taking them again.
+5. **Fix:** set each new idea `Status: picked` (Scott asked for these fixes,
+   so there is no gate 0) and go to step 2 for it. Gate 1 and everything after
+   are unchanged: the judge approves the cards, hard stops go to Scott, the
+   releaser ships one card at a time. The refiner puts the ids in the card's
+   `sentry_issues:`, the developer repeats them as `Sentry-Issue: <id>` lines
+   in the PR body.
+6. Carry on with the plain loop (`resume`) for every other card.
+
+Where the state lives, so an ephemeral session loses nothing: notes on the
+Sentry issue (`spot2fish-agent: claimed I-012`, `skipped ...`, `resolved by PR
+#n ...`, `reopened: ...`; notes people write are ignored) and the
+`Sentry-Issue:` lines in pull request bodies. `work/ideas.md` and the cards
+are read too, so an issue an idea or card already names is never taken twice.
+
+| Intake hands an issue back when | `reason` |
+| --- | --- |
+| no note, no PR, no idea or card names it | `new` |
+| we resolved it and Sentry saw it again (Sentry reopens it as a regression) | `regressed` |
+| `resolve` found it still firing after the fix went live | `reopened` |
+| claimed more than 14 days ago and no PR names it (card dropped or stuck) | `stale_claim` |
+
+An issue is resolved only when all of these hold, checked by `resolve`:
+every PR naming it is merged (an open one means wait); a successful
+post-deploy gate (`smoke.yml` dispatched with `expected_revision`, titled
+`Post-deploy gate <sha>`) started after the merge for a revision that contains
+the merge commit; the soak time has passed since that gate finished; and
+Sentry's `lastSeen` for the issue is before that gate finished. If Sentry saw it
+after the fix went live, it is never resolved: `resolve` notes `reopened` once
+and the next intake hands it back to triage. A deploy that is not followed by a
+dispatched gate (for example a manual deploy nobody gated) resolves nothing.
+
+Token: an internal integration (Sentry: Settings, Developer Settings, Custom
+Integrations, New Internal Integration) with **Issue & Event: Read & Write**
+and **Project: Read**, or a personal token with the scopes `event:read`,
+`event:write`, `project:read` and `org:read`. Organization tokens cannot
+change issues. Reads need `event:read`; claim notes and resolving need
+`event:write`.
 
 ### GATE 0: pick the idea (agent: `product-judge`, mode `ideas`)
 Prompt: "Mode ideas." It scores every `new` idea against `work/strategy.md` and
@@ -318,6 +378,7 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | Script | What it decides | Exit codes |
 | --- | --- | --- |
 | `bin/risk-score [--base origin/main] [--json]` | structural tier from size and sensitive areas; changed-line coverage from `coverage/.resultset.json`; required tests per tier; hard stops | 0 auto_merge, 1 more_tests, 2 hard_stop, 3 unknown |
+| `bin/sentry-sync intake\|record\|resolve` | which Sentry issues need triage; claims them for ideas; resolves them once the fix is merged, gated, soaked and quiet (step 1e) | 0 ok, 1 usage or missing env, 2 Sentry or GitHub API error |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |
 | `bin/changed-lines-coverage [--only ruby\|js] [--base origin/main]` | CI check: every executable line, branch arm and method a PR adds or edits in `app/`, `lib/`, `app/javascript/` is run by the suite (100%) | 0 pass, 1 uncovered, 2 no data |
