@@ -23,6 +23,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
                           'app/jobs/moderate_photo_job.rb: Sentry.capture_message',
                           'app/jobs/send_push_notification_job.rb: Sentry.capture_exception',
                           'app/models/concerns/account_change_notices.rb: Sentry.capture_exception',
+                          'app/models/concerns/uploaded_image.rb: Sentry.capture_exception',
                           'app/models/skipper_daily_report.rb: Sentry.capture_message',
                           'app/services/failed_job_sweep.rb: Sentry.capture_message',
                           'app/services/interrupted_job_recovery.rb: Sentry.capture_message',
@@ -30,6 +31,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
                           'app/services/operations_check.rb: Sentry.capture_message',
                           'app/services/operations_check.rb: Sentry.capture_message',
                           'app/services/operations_check.rb: Sentry.capture_check_in',
+                          'app/services/stored_photo_location_scrub.rb: Sentry.capture_exception',
                           'app/services/turnstile_verifier.rb: Sentry.capture_exception',
                           'config/initializers/sentry.rb: Sentry.init',
                           'config/initializers/sentry_context.rb: Sentry.configuration',
@@ -134,6 +136,35 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       expect(event['extra']).to eq('notification' => 'password_change', 'user_id' => user.id)
       expect(event['exception']['values'].last['type']).to eq('Net::SMTPFatalError')
       expect(everything_sent).not_to include('notice.target@example.com')
+    end
+  end
+
+  describe 'UploadedImage.scrub_location (bare capture_exception)' do
+    it 'sends the failure and nothing about the file' do
+      upload = Rack::Test::UploadedFile.new(Rails.root.join('spec/fixtures/files/gps.jpg'), 'image/jpeg')
+      allow(PhotoLocationScrubber).to receive(:scrub_file!).and_raise(error)
+
+      UploadedImage.scrub_location(upload)
+
+      expect(sent(sentry_error_events.sole)['exception']['values'].last).to include('type' => 'RuntimeError')
+      expect(everything_sent).not_to include('gps.jpg')
+    end
+  end
+
+  describe 'StoredPhotoLocationScrub (capture_exception with extra)' do
+    it 'sends the failure with the blob id' do
+      user = create(:user)
+      user.avatar.attach(io: Rails.root.join('spec/fixtures/files/gps.jpg').open, filename: 'private name 7719.jpg',
+                         content_type: 'image/jpeg')
+      allow(PhotoLocationScrubber).to receive(:scrub).and_raise(error)
+
+      result = StoredPhotoLocationScrub.new.call
+
+      expect(result.failed).to eq(1)
+      event = sent(sentry_error_events.sole)
+      expect(event['extra']).to eq('blob_id' => user.avatar.blob.id)
+      expect(event['exception']['values'].last).to include('type' => 'RuntimeError')
+      expect(everything_sent).not_to include('7719')
     end
   end
 

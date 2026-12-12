@@ -70,6 +70,7 @@ features:
     code:
       - app/controllers/spots_controller.rb
       - app/models/spot.rb
+      - app/models/reference_point.rb
       - app/models/user_spot.rb
       - app/models/spot_share.rb
       - app/models/concerns/location_refresh.rb
@@ -93,6 +94,8 @@ features:
       - spec/controllers/spots_controller_spec.rb
       - spec/requests/spots_spec.rb
       - spec/requests/spot_sharing_spec.rb
+      - spec/requests/private_item_existence_spec.rb
+      - spec/requests/untrusted_values_spec.rb
       - spec/requests/geocode_throttle_spec.rb
       - spec/jobs/geocode_spot_job_spec.rb
       - spec/services/location_geocoder_spec.rb
@@ -268,6 +271,7 @@ features:
       - app/models/recast.rb
       - app/models/embeddable_link.rb
       - app/jobs/unfurl_link_job.rb
+      - app/services/public_page_fetcher.rb
       - app/helpers/posts_helper.rb
       - app/views/posts/**
       - app/views/likes/**
@@ -284,7 +288,9 @@ features:
       - spec/models/embeddable_link_spec.rb
       - spec/jobs/unfurl_link_job_spec.rb
       - spec/jobs/unfurl_link_job_fetch_spec.rb
+      - spec/services/public_page_fetcher_spec.rb
       - spec/helpers/posts_helper_spec.rb
+      - spec/helpers/link_image_src_spec.rb
       - spec/requests/posts_spec.rb
       - spec/requests/likes_spec.rb
       - spec/requests/recasts_spec.rb
@@ -415,7 +421,8 @@ features:
     name: Reports, photo moderation and the admin queue
     summary: >-
       Any feed item can be reported and is hidden until an admin reviews it.
-      Uploaded photos are screened by Azure Content Safety.
+      Uploaded photos must be images, have their GPS position stripped, and are
+      screened by Azure Content Safety.
     routes: [POST /reports, /admin/reports]
     code:
       - app/controllers/reports_controller.rb
@@ -423,6 +430,11 @@ features:
       - app/models/report.rb
       - app/models/concerns/reportable.rb
       - app/models/concerns/photo_moderatable.rb
+      - app/models/concerns/uploaded_image.rb
+      - app/services/photo_location_scrubber.rb
+      - app/services/png_chunk_checksums.rb
+      - app/services/stored_photo_location_scrub.rb
+      - lib/tasks/photos.rake
       - app/jobs/report_notification_job.rb
       - app/jobs/moderate_photo_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
@@ -441,6 +453,9 @@ features:
     specs:
       - spec/models/report_spec.rb
       - spec/models/concerns/photo_moderatable_spec.rb
+      - spec/requests/photo_uploads_spec.rb
+      - spec/services/photo_location_scrubber_spec.rb
+      - spec/services/stored_photo_location_scrub_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
       - spec/jobs/moderate_photo_job_edges_spec.rb
@@ -613,6 +628,7 @@ features:
       - spec/requests/api/**
       - spec/requests/hotwire_native_spec.rb
       - spec/requests/push_delivery_chain_spec.rb
+      - spec/requests/push_token_sign_out_spec.rb
       - spec/requests/well_known_spec.rb
       - spec/system/native_app_variant_spec.rb
       - spec/javascript/controllers/bridge_*.test.js
