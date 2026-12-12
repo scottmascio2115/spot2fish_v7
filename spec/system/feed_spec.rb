@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Feed', type: :system, js: true do
+RSpec.describe 'Feed', :js, type: :system do
   across_viewports do
     let(:me)       { create(:user, email: 'me@example.com') }
     let(:angler)   { create(:user, email: 'mike@example.com') }

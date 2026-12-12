@@ -8,7 +8,7 @@ require 'rails_helper'
 # upgrade changes all of these under otherwise untouched app code, so they are
 # pinned here in a real browser at both viewports. Feature flows (auth, feed,
 # likes, comments, spots, trips, Skipper, the tour) keep their own specs.
-RSpec.describe 'Turbo Drive', type: :system, js: true do
+RSpec.describe 'Turbo Drive', :js, type: :system do
   # Every request the app server handles while the block runs, as
   # [method, path, X-Sec-Purpose header] rows.
   def record_requests
@@ -30,7 +30,7 @@ RSpec.describe 'Turbo Drive', type: :system, js: true do
   end
 
   def visible_link_to(path)
-    find(%(a[href="#{path}"]), visible: true, match: :first)
+    find(%(a[href="#{path}"]), visible: :visible, match: :first)
   end
 
   across_viewports do
@@ -55,8 +55,8 @@ RSpec.describe 'Turbo Drive', type: :system, js: true do
           # query), the spots list and an angler profile.
           rest_on(visible_link_to('/ai/fishing_guide'))
           rest_on(visible_link_to('/spots'))
-          rest_on(find('a[href*="type=posts"]', visible: true, match: :first))
-          rest_on(find(%(a[href="#{profile_path(angler)}"]), visible: true, match: :first))
+          rest_on(find('a[href*="type=posts"]', visible: :visible, match: :first))
+          rest_on(find(%(a[href="#{profile_path(angler)}"]), visible: :visible, match: :first))
         end
 
         expect(seen).to eq([])

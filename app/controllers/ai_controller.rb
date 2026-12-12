@@ -123,7 +123,10 @@ class AiController < ApplicationController
 
   # Only invoked for signed-in flows, so current_user is always present here.
   def check_ai_usage
-    raise AiUsageError, 'Skipper is at capacity right now — please try again later.' if global_prompts_used >= GLOBAL_DAILY_PROMPT_LIMIT
+    if global_prompts_used >= GLOBAL_DAILY_PROMPT_LIMIT
+      raise AiUsageError,
+            'Skipper is at capacity right now — please try again later.'
+    end
     raise AiUsageError, 'You have exceeded your AI usage limit for today.' if user_prompts_used >= USER_PROMPT_LIMIT
   end
 
@@ -197,7 +200,8 @@ class AiController < ApplicationController
 
   def create_error_messages(prompt)
     @question = @chat.messages.create!(role: 'user', content: prompt)
-    @response = @chat.messages.create!(role: 'assistant', content: 'Skipper hit a snag answering that one — please try again.')
+    @response = @chat.messages.create!(role: 'assistant',
+                                       content: 'Skipper hit a snag answering that one — please try again.')
   end
 
   def trim_to_150_words(text)

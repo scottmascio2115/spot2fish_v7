@@ -11,7 +11,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
   # If this list changes, add an example below for the new call and update it.
   it 'are exactly the ones exercised in this file' do
     calls = Dir.glob('{app,lib,config}/**/*.{rb,rake,erb}', base: Rails.root).sort.flat_map do |path|
-      File.readlines(Rails.root.join(path)).grep_v(/^\s*#/).flat_map do |line|
+      Rails.root.join(path).readlines.grep_v(/^\s*#/).flat_map do |line|
         line.scan(/\b(?:Sentry\.[a-z_]+|Rails\.error\.[a-z_]+)/).map { |call| "#{path}: #{call}" }
       end
     end

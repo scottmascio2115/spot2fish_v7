@@ -22,7 +22,7 @@ class FollowsController < ApplicationController
   def respond
     respond_to do |format|
       format.turbo_stream
-      format.html { redirect_back fallback_location: profile_path(@target) }
+      format.html { redirect_back_or_to(profile_path(@target)) }
     end
   end
 end

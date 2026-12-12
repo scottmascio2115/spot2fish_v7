@@ -41,7 +41,7 @@ RSpec.describe Fish, type: :model do
     end
 
     it 'has globally unique species names' do
-      names = seed.map { |attrs| attrs['name'] }
+      names = seed.pluck('name')
       expect(names.uniq.size).to eq(names.size)
     end
 

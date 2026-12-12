@@ -12,9 +12,7 @@ RSpec.describe 'Account change notifications', type: :request do
 
   before { deliveries.clear }
 
-  def deliveries
-    ActionMailer::Base.deliveries
-  end
+  delegate :deliveries, to: :'ActionMailer::Base'
 
   # [recipients, subject] for every mail sent, in order: the whole outbox, so an
   # extra or misaddressed mail fails the example.

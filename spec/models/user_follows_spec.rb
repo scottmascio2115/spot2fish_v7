@@ -20,7 +20,7 @@ RSpec.describe User, 'following behaviour', type: :model do
       expect { user.follow(other) }.not_to change(Follow, :count)
     end
 
-    it 'will not follow itself' do
+    it 'does not follow itself' do
       expect { user.follow(user) }.not_to change(Follow, :count)
     end
   end

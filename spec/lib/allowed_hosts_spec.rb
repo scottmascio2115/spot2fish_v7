@@ -48,6 +48,7 @@ RSpec.describe AllowedHosts do
   # config/environments/production.rb wires it.
   describe 'with ActionDispatch::HostAuthorization' do
     let(:inner) { ->(_env) { [200, { 'content-type' => 'text/plain' }, ['ok']] } }
+    let(:hosts) { 'https://www.example.com, example.com, *.herokuapp.com' }
 
     # Rack::MockRequest does not set the Host header from the URL, so set it
     # the way a real client would.
@@ -59,8 +60,6 @@ RSpec.describe AllowedHosts do
                                                   exclude: described_class::EXCLUDE)
       app.call(Rack::MockRequest.env_for(url, headers)).first
     end
-
-    let(:hosts) { 'https://www.example.com, example.com, *.herokuapp.com' }
 
     it 'serves the listed hosts' do
       expect(status_for('https://www.example.com/feed', hosts: hosts)).to eq(200)

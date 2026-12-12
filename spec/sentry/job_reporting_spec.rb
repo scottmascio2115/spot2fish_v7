@@ -21,7 +21,7 @@ RSpec.describe 'Sentry reporting for background jobs', :sentry_capture do
     SolidQueue::Job.destroy_all
     # A job outside ApplicationJob (as Rails' own mail, storage and broadcast
     # jobs are): nothing in the app rescues its error.
-    stub_const('PlainFailingJob', Class.new(ActiveJob::Base) do
+    stub_const('PlainFailingJob', Class.new(ActiveJob::Base) do # rubocop:disable Rails/ApplicationJob -- no handlers, on purpose
       def perform(_email, _note)
         raise ArgumentError, 'plain job failed'
       end
