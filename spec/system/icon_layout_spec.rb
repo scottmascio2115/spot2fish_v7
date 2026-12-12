@@ -8,7 +8,7 @@ require 'rails_helper'
 # or the page rearranges itself when the font arrives and a tap lands on the
 # wrong row. The system-spec browser never reaches the font host
 # (spec/support/capybara.rb), so these pages render exactly that state.
-RSpec.describe 'Icon layout without the icon font', type: :system, js: true do
+RSpec.describe 'Icon layout without the icon font', :js, type: :system do
   let(:me) { create(:user) }
 
   def icon_boxes

@@ -29,7 +29,7 @@ module SuiteClock
 
     def active? = !@offset.nil?
 
-    def start(spec, real_now: Time.now)
+    def start(spec, real_now: Time.now.utc)
       @started_at = resolve(spec, real_now.utc)
       @offset = @started_at - real_now
       install
@@ -71,15 +71,18 @@ module SuiteClock
         alias_method :__suite_clock_real_now, :now
         define_method(:now) { |*args, **opts| __suite_clock_real_now(*args, **opts) + SuiteClock.offset }
       end
+      # rubocop:disable Rails/TimeZone -- this is the clock itself: Date and DateTime follow the moved Time.now
       Date.singleton_class.send(:define_method, :today) { |*| Time.now.to_date }
       DateTime.singleton_class.send(:define_method, :now) { |*| Time.now.to_datetime }
+      # rubocop:enable Rails/TimeZone
       @installed = true
     end
   end
 end
 
-if ENV['SPEC_CLOCK'] && !ENV['SPEC_CLOCK'].empty?
-  SuiteClock.start(ENV['SPEC_CLOCK'])
+# Plain Ruby on purpose: this file loads before (and without) ActiveSupport.
+unless ENV.fetch('SPEC_CLOCK', '').empty?
+  SuiteClock.start(ENV.fetch('SPEC_CLOCK', nil))
   warn "[suite clock] running as if started at #{SuiteClock.started_at.iso8601} (SPEC_CLOCK=#{ENV.fetch('SPEC_CLOCK')})"
 
   RSpec.configure do |config|

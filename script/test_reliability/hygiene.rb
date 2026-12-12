@@ -98,6 +98,8 @@ module TestReliability
       'spec/spec_helper.rb' => [%r{^\s*skip 'spec/rails_helper\.rb'}],
       # These files describe the patterns they look for.
       'spec/test_reliability/hygiene_spec.rb' => [/./],
+      # Source text handed to a cop under test, not a skipped example.
+      'spec/lib/rubocop/cop/spot2fish/rails_env_test_spec.rb' => [/^\s*skip if Rails\.env == 'test'$/],
       'bin/test-hygiene' => [/./],
       'bin/flake-detect' => [/--retries=0/]
     }.freeze

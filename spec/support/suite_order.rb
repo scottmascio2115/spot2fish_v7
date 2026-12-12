@@ -18,6 +18,10 @@ module SuiteOrder
   # Environment that changes what a run does, so it belongs in the command.
   REPRODUCE_ENV = %w[TZ SPEC_CLOCK].freeze
 
+  # Flags the reproduce line sets itself, and the values that switch a flag off.
+  OWN_FLAGS = %w[--seed --order].freeze
+  OFF_VALUES = ['', '0', 'false'].freeze
+
   class << self
     # `--order defined` on the command line, in `.rspec-local` or in `~/.rspec`
     # wins over `config.order` without a word. Refuse to run that way.
@@ -34,22 +38,22 @@ module SuiteOrder
 
     # An environment switch, without ActiveSupport (spec_helper runs without Rails).
     def flag?(name)
-      !['', '0', 'false'].include?(ENV.fetch(name, '').downcase)
+      OFF_VALUES.none?(ENV.fetch(name, '').downcase)
     end
 
     # The arguments this run was started with, minus the ones the reproduce
     # line sets itself.
     def run_arguments(argv = ARGV_AT_LOAD)
       argv.each_with_index.reject do |arg, index|
-        own = %w[--seed --order].include?(arg) || arg.start_with?('--seed=', '--order=') || arg == '--bisect'
-        own || (index.positive? && %w[--seed --order].include?(argv[index - 1]))
+        own = OWN_FLAGS.include?(arg) || arg.start_with?('--seed=', '--order=') || arg == '--bisect'
+        own || (index.positive? && OWN_FLAGS.include?(argv[index - 1]))
       end.map(&:first)
     end
 
     def reproduce_command(seed, argv: ARGV_AT_LOAD, env: ENV, clock: nil)
       settings = REPRODUCE_ENV.filter_map do |name|
         value = name == 'SPEC_CLOCK' ? clock : env[name]
-        "#{name}=#{value.shellescape}" if value && !value.empty?
+        "#{name}=#{value.shellescape}" unless value.to_s.empty?
       end
       [*settings, 'bundle exec rspec', *run_arguments(argv).map(&:shellescape), "--seed #{seed}"].join(' ')
     end
@@ -89,7 +93,7 @@ module SuiteOrder
     # The GitHub job summary: the first thing a reader of a red run sees.
     def write_step_summary(command, summary)
       path = ENV.fetch('GITHUB_STEP_SUMMARY', nil)
-      return if path.nil? || path.empty?
+      return if path.to_s.empty?
 
       File.open(path, 'a') do |file|
         file.puts "### RSpec failed (seed #{@config.seed})", ''

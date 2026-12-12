@@ -128,7 +128,7 @@ These made checks red on commits that had nothing to do with them. None is fixed
 | `Brakeman + bundle-audit`: dependency scan | 47 runs on 13 branches | advisory published for a gem already in `Gemfile.lock` | 2026-06-21 / 2026-12-11 | The advisory database changes under every open pull request | Real finding, wrong place: it blocks unrelated pull requests until the gem is updated on main |
 | `ruby/setup-ruby` | 24 jobs in 8 runs | `Unavailable version 3.3.2 for ruby on ubuntu-26.04` | 2026-12-11 | `ubuntu-latest` moved to an image with no build of the pinned Ruby | Fixed on main (Ruby 3.3.14) |
 | Production smoke tests | 602 of 603 scheduled runs | `Smoke suite requires SMOKE_BASE_URL, SMOKE_TEST_EMAIL, ...` | 2026-06-24 / 2026-12-10 | The workflow's secrets were never set | A standing failure, not a flake |
-| `Storage (Azurite)`: install ImageMagick | 1 | apt: `packages.microsoft.com ... 403 Forbidden` | 2026-12-11 | A third-party apt source on the runner image | Outside the repository |
+| `Storage (Azurite)`: install ImageMagick | 2 on 2 branches | apt: `packages.microsoft.com ... 403 Forbidden` | 2026-12-11 / 2026-12-12 | `apt-get update` refreshed every package source on the runner image, including third-party ones the job never uses; one of them answering 403 failed the step | Fixed: the job keeps only Ubuntu's own sources before updating |
 | `Queue in Puma`: set up job | 1 | `Failed to download action ... codeload.github.com ... timed out` | 2026-12-11 | GitHub | Outside the repository |
 | iOS: Swift unit tests, no step | 1 | `The job was not acquired by Runner of type hosted` | 2026-12-11 | No macOS runner assigned | Outside the repository |
 

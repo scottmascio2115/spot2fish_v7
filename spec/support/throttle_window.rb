@@ -15,5 +15,4 @@ RSpec.shared_context 'at the start of a throttle window' do
   include ActiveSupport::Testing::TimeHelpers
 
   before { travel_to Time.zone.at(((Time.current.to_i / 3600) + 1) * 3600) }
-  after { travel_back }
 end

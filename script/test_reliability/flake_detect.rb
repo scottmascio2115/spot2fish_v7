@@ -24,6 +24,10 @@ module TestReliability
   module FlakeDetect
     OUT_DIR = 'tmp/flake-detect'
 
+    RSPEC_STATUS = { 'passed' => :passed, 'failed' => :failed }.freeze
+    PLAYWRIGHT_STATUS = { 'passed' => :passed, 'failed' => :failed, 'timedOut' => :failed,
+                          'interrupted' => :failed }.freeze
+
     # One run of a test command, and what each test did in it.
     #   label     what distinguishes this run ("seed 4711, clock ..., TZ ...")
     #   command   the exact command that repeats it
@@ -144,7 +148,7 @@ module TestReliability
 
         data = JSON.parse(File.read(json))
         outcomes = data.fetch('examples').each_with_object({}) do |example, all|
-          status = { 'passed' => :passed, 'failed' => :failed }[example['status']]
+          status = RSPEC_STATUS[example['status']]
           next unless status
 
           all[example.fetch('id')] = { title: "#{example['full_description']} (`#{example['id']}`)", status:,
@@ -191,15 +195,14 @@ module TestReliability
         data = JSON.parse(File.read(json))
         each_playwright_test(data.fetch('suites', [])) do |title, test|
           attempt = test.fetch('results', []).last
-          status = { 'passed' => :passed, 'failed' => :failed, 'timedOut' => :failed,
-                     'interrupted' => :failed }[attempt&.fetch('status', nil)]
+          status = PLAYWRIGHT_STATUS[attempt&.fetch('status', nil)]
           next unless status
 
           id = "#{test['projectName']} › #{title}"
           runs[test['repeatEachIndex'].to_i].outcomes[id] =
             { title: id, status:, message: first_line(attempt.dig('error', 'message')) }
         end
-        global = data.fetch('errors', []).map { |error| first_line(error['message']) }.compact
+        global = data.fetch('errors', []).filter_map { |error| first_line(error['message']) }
         runs.first.error = "errors outside any test: #{global.join('; ')}" if global.any?
         if runs.first.error.nil? && exit_status != 0 && runs.none? { |run| failed?(run) }
           runs.first.error = "playwright exited #{exit_status} with no failed test: see the log"
@@ -207,14 +210,14 @@ module TestReliability
         runs
       end
 
-      def each_playwright_test(suites, path = [], &block)
+      def each_playwright_test(suites, path = [], &)
         suites.each do |suite|
           here = path + [suite['title']].reject { |title| title.nil? || title.empty? }
           suite.fetch('specs', []).each do |spec|
             title = (here + [spec['title']]).join(' › ')
-            spec.fetch('tests', []).each { |test| block.call(title, test) }
+            spec.fetch('tests', []).each { |test| yield(title, test) }
           end
-          each_playwright_test(suite.fetch('suites', []), here, &block)
+          each_playwright_test(suite.fetch('suites', []), here, &)
         end
       end
 

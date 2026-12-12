@@ -89,9 +89,9 @@ module BrowserStartup
       warn message
       return unless ENV['GITHUB_ACTIONS']
 
-      puts "::warning title=Browser startup was retried::#{message}"
+      warn "::warning title=Browser startup was retried::#{message}"
       path = ENV.fetch('GITHUB_STEP_SUMMARY', nil)
-      return if path.nil? || path.empty?
+      return if path.blank?
 
       File.write(path, "### Browser startup was retried\n\n- #{message}\n\nNo example was retried " \
                        "(docs/test_reliability.md).\n\n", mode: 'a')
