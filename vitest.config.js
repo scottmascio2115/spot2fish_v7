@@ -18,8 +18,8 @@ export default defineConfig({
       reportsDirectory: "coverage/js",
       // The floor: `yarn test:coverage` fails below these percentages. They are
       // raised when coverage goes up, never lowered (.claude/skills/test/SKILL.md).
-      // Result when last raised: 81.78% of lines, 73.70% of branches.
-      thresholds: { lines: 81.5, branches: 73.4 },
+      // Result when last raised: 100% of lines, 98.96% of branches.
+      thresholds: { lines: 99.5, branches: 98.5 },
     },
   },
 })

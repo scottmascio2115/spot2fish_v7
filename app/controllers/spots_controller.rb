@@ -78,10 +78,12 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   end
 
   # Other anglers' public spots, mirroring DiscoverController's public surface:
-  # never your own, never smoke-test seeds, never spots under review.
+  # never your own, never smoke-test seeds, never spots under review, never
+  # those of an angler you have a block with (their page would not open).
   def public_spots_scope
     Spot.public_spots.not_smoke_owned.not_under_review
         .where.not(id: current_user.spots.select(:id))
+        .where.not(id: UserSpot.spot_ids_of(current_user.blocked_either_way_ids))
   end
 
   # Owner-only: editing/deleting a spot is always scoped to the current user.

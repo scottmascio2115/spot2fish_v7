@@ -97,7 +97,10 @@ export default class extends Controller {
   move(delta) {
     const options = this.visibleOptions
     if (options.length === 0) return
-    const next = (this.activeIndex + delta + options.length) % options.length
+    // Nothing highlighted yet (-1): ArrowUp starts from the last option, the
+    // same way ArrowDown starts from the first.
+    const from = this.activeIndex < 0 && delta < 0 ? 0 : this.activeIndex
+    const next = (from + delta + options.length) % options.length
     this.setActive(next)
   }
 

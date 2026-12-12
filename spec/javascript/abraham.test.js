@@ -132,5 +132,30 @@ describe("abraham runtime", () => {
       document.dispatchEvent(new Event("turbo:load"))
       expect(checkAndStart).toHaveBeenCalledOnce()
     })
+
+    it("releases an active tour that cannot be hidden, so the restored page can start again", () => {
+      document.body.innerHTML = `<div class="shepherd-element">step</div>`
+      window.Shepherd.activeTour = { id: "half-built" } // no hide()
+      const checkAndStart = vi.fn()
+
+      document.dispatchEvent(new Event("turbo:before-cache"))
+
+      expect(window.Shepherd.activeTour).toBeNull()
+      expect(document.querySelector(".shepherd-element")).toBeNull()
+
+      window.Abraham.tours.first = { checkAndStart }
+      window.Abraham.incompleteTours = ["first"]
+      document.dispatchEvent(new Event("turbo:load"))
+      expect(checkAndStart).toHaveBeenCalledOnce()
+    })
+
+    it("leaves the page untouched on turbo:before-cache when no tour is showing", () => {
+      document.body.innerHTML = `<main id="feed">feed</main>`
+
+      document.dispatchEvent(new Event("turbo:before-cache"))
+
+      expect(document.getElementById("feed")).not.toBeNull()
+      expect(window.Shepherd.activeTour).toBeNull()
+    })
   })
 })

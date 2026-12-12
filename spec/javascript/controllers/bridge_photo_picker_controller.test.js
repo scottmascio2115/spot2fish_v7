@@ -88,3 +88,95 @@ describe("bridge/photo_picker_controller", () => {
     expect(changed).not.toHaveBeenCalled()
   })
 })
+
+describe("bridge/photo_picker_controller reply edge cases", () => {
+  let sendSpy, transfers
+
+  const mountPicker = (html = HTML) => mount("bridge--photo-picker", BridgePhotoPickerController, html)
+
+  beforeEach(() => {
+    transfers = 0
+    vi.stubGlobal(
+      "DataTransfer",
+      class {
+        constructor() {
+          transfers += 1
+          this.files = []
+          this.items = { add: (file) => this.files.push(file) }
+        }
+      }
+    )
+    sendSpy = vi.spyOn(BridgePhotoPickerController.prototype, "send")
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    teardown()
+  })
+
+  it("uploads as photo.jpg / image/jpeg when the shell sends bytes with no metadata", async () => {
+    sendSpy.mockImplementation((event, data, callback) => callback({ data: { data: BASE64_PIXEL } }))
+    const { element } = await mountPicker()
+    const input = element.querySelector("input[type='file']")
+    Object.defineProperty(input, "files", { writable: true, value: [] })
+
+    element.click()
+
+    expect(input.files).toHaveLength(1)
+    expect(input.files[0].name).toBe("photo.jpg")
+    expect(input.files[0].type).toBe("image/jpeg")
+  })
+
+  it("keeps the shell's filename and type, and decodes base64 to the original byte count", async () => {
+    sendSpy.mockImplementation((event, data, callback) =>
+      callback({ data: { data: BASE64_PIXEL, filename: "pixel.png", type: "image/png" } })
+    )
+    const { element } = await mountPicker()
+    const input = element.querySelector("input[type='file']")
+    Object.defineProperty(input, "files", { writable: true, value: [] })
+
+    element.click()
+
+    expect(input.files[0].name).toBe("pixel.png")
+    expect(input.files[0].type).toBe("image/png")
+    // Raw bytes, not the (about a third longer) base64 text.
+    expect(input.files[0].size).toBe(atob(BASE64_PIXEL).length)
+    expect(input.files[0].size).toBeLessThan(BASE64_PIXEL.length)
+  })
+
+  it("decodes high bytes without mangling them", async () => {
+    const { controller } = await mountPicker()
+
+    expect(Array.from(controller.decode(btoa("\x89PNG\xff\x00")))).toEqual([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00])
+  })
+
+  it("ignores a reply with no payload at all", async () => {
+    sendSpy.mockImplementation((event, data, callback) => callback({}))
+    const { element } = await mountPicker()
+    const input = element.querySelector("input[type='file']")
+    const changed = vi.fn()
+    input.addEventListener("change", changed)
+
+    element.click()
+
+    expect(transfers).toBe(0)
+    expect(changed).not.toHaveBeenCalled()
+  })
+
+  it("builds no file when the label wraps no file input", async () => {
+    sendSpy.mockImplementation((event, data, callback) => callback({ data: { data: BASE64_PIXEL } }))
+    const { element } = await mountPicker(
+      `<label data-controller="bridge--photo-picker" data-action="click->bridge--photo-picker#pick">Photo</label>`
+    )
+    const changed = vi.fn()
+    document.addEventListener("change", changed)
+
+    element.click()
+    document.removeEventListener("change", changed)
+
+    expect(sendSpy).toHaveBeenCalledWith("pick", {}, expect.any(Function))
+    expect(transfers).toBe(0)
+    expect(changed).not.toHaveBeenCalled()
+  })
+})

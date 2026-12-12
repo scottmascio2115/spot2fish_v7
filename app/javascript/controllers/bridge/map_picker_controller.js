@@ -21,8 +21,14 @@ export default class extends BridgeComponent {
 
   currentCoordinates() {
     return {
-      latitude: parseFloat(this.latTarget.value) || null,
-      longitude: parseFloat(this.longTarget.value) || null
+      latitude: coordinateOrNull(this.latTarget.value),
+      longitude: coordinateOrNull(this.longTarget.value)
     }
   }
+}
+
+// A blank or junk field is "no coordinate" (null); 0 is a real coordinate.
+function coordinateOrNull(value) {
+  const number = parseFloat(value)
+  return Number.isFinite(number) ? number : null
 }

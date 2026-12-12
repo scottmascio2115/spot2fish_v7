@@ -11,6 +11,7 @@
 class TrophiesController < ApplicationController
   def index
     @trophies_by_species = Trophy.visible
+                                 .where.not(catch_id: blocked_catches)
                                  .includes(eager_loads)
                                  .ordered
                                  .group_by(&:fish)
@@ -21,6 +22,9 @@ class TrophiesController < ApplicationController
     # A private catch is not trophy-eligible; a leftover row for one is shown
     # to nobody but the catch's owner.
     return redirect_to(trophies_path, alert: 'That trophy is no longer available.') unless viewable?
+
+    # A block, either way, hides the trophy exactly as it hides the catch.
+    hide_from_blocked!(@trophy.user.id)
     return unless hidden_for_review?
 
     # Same rule as posts, spots and catches: a reported item is hidden from
@@ -29,6 +33,12 @@ class TrophiesController < ApplicationController
   end
 
   private
+
+  # The trophy case is platform-wide, so the catches of anglers the viewer has
+  # a block with (either way) are left out, as they are everywhere else.
+  def blocked_catches
+    Catch.where(user_id: current_user.blocked_either_way_ids).select(:id)
+  end
 
   def viewable?
     @trophy.viewable_by?(current_user)
