@@ -65,7 +65,7 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Max releases per day | 3 |
 | Deploy method | Heroku GitHub auto-deploy of `main`, with "wait for CI to pass" (on since 2026-12-12): every merge deploys once CI on `main` is green. The release-watcher proves it did (step 8b) |
 | Release wait | 35 minutes from merge for Heroku to release the sha (CI on `main`, then build and release phase) |
-| Post-deploy gate | `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha> -f wait_minutes=<n>` (`.github/workflows/smoke.yml`): `bin/post-deploy-check`, then every Playwright spec that is safe against production. A successful run is the only pass |
+| Post-deploy gate | `.github/workflows/smoke.yml`, started by Heroku's GitHub deployment status once the release is live (by hand, only after the release: `gh workflow run smoke.yml --ref main -f expected_revision=<sha> -f wait_minutes=5`): `bin/post-deploy-check`, then every Playwright spec that is safe against production. A successful run is the only pass |
 | Sentry watch | 30 minutes after the release went live (`bin/release-watch watch`): an issue first seen in the release with 5+ events or 2+ users, 3+ new issues, or a resolved issue coming back is a failed release |
 | Release fix attempts | 2: a failed release gets a fix card through the whole loop, and that fix's own failed release gets one more; a third failure goes to Scott |
 | Heroku access for agents | `HEROKU_API_KEY` in the cloud environment's secrets and `api.heroku.com` allowed by its network policy (`bin/release-watch check`). Without it the release-watcher cannot confirm the release or roll back, and a failed release becomes `ROLLBACK NEEDED` for Scott |
@@ -216,13 +216,13 @@ are read too, so an issue an idea or card already names is never taken twice.
 
 An issue is resolved only when all of these hold, checked by `resolve`:
 every PR naming it is merged (an open one means wait); a successful
-post-deploy gate (`smoke.yml` dispatched with `expected_revision`, titled
+post-deploy gate (`smoke.yml` for an expected revision, titled
 `Post-deploy gate <sha>`) started after the merge for a revision that contains
 the merge commit; the soak time has passed since that gate finished; and
 Sentry's `lastSeen` for the issue is before that gate finished. If Sentry saw it
 after the fix went live, it is never resolved: `resolve` notes `reopened` once
 and the next intake hands it back to triage. A deploy that is not followed by a
-dispatched gate (for example a manual deploy nobody gated) resolves nothing.
+gate run (for example a manual deploy nobody gated) resolves nothing.
 
 Token: an internal integration (Sentry: Settings, Developer Settings, Custom
 Integrations, New Internal Integration) with **Issue & Event: Read & Write**
@@ -360,9 +360,11 @@ deploy (Heroku auto-deploys `main` when CI is green). The watcher, through
 1. **Released?** `bin/release-watch released <sha>` waits up to `Release wait`
    for Heroku to run that commit. A failed release phase or CI red on `main`
    means production never ran it: no rollback, straight to the fix idea.
-2. **Gate**, started only once step 1 has an answer: a gate run is a check on
-   the merge commit, and Heroku's "wait for CI" holds the deploy until every
-   check on it passed, so a gate started too early deadlocks the deploy.
+2. **Gate.** It starts by itself: Heroku marks its GitHub deployment
+   `success` when the release is live, and that `deployment_status` event runs
+   `smoke.yml` for the deployed commit. Never start one earlier by hand: a gate
+   run is a check on the merge commit, and Heroku's "wait for CI" holds the
+   deploy until every check on it passed, so it deadlocks the deploy.
    `smoke.yml` with `expected_revision=<sha>` (titled
    `Post-deploy gate <sha>`, which `bin/sentry-sync resolve` needs):
    `bin/post-deploy-check`, then every Playwright spec that is safe against
