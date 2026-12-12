@@ -65,7 +65,7 @@ jobs:
             supervisor: "off"
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.6
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -76,7 +76,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7.4
+        image: redis:7.4.1
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping"
@@ -99,8 +99,10 @@ jobs:
       DISABLE_DATABASE_ENVIRONMENT_CHECK: "1"
       WEB_CONCURRENCY: ${{ matrix.web_concurrency }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
 

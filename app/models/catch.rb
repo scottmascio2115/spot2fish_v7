@@ -42,6 +42,11 @@ class Catch < ApplicationRecord
   scope :shared_publicly, -> { where(public: true) }
   # Catches still allowed to hold a trophy (not revoked by a moderator).
   scope :trophy_eligible, -> { where(trophy_revoked_at: nil) }
+  # Every rule a catch must meet to hold a trophy, apart from having the
+  # measurement and a photo (TrophyAwarder adds those per category): not
+  # revoked, public, and not hidden pending review. The one definition the
+  # awarder and `rake trophies:reevaluate_private` both read.
+  scope :can_hold_trophy, -> { trophy_eligible.shared_publicly.not_under_review }
 
   # Catches `user` is allowed to see: their own, plus anyone's public catches.
   scope :visible_to, lambda { |user|
@@ -50,6 +55,14 @@ class Catch < ApplicationRecord
 
   def viewable_by?(user)
     public? || (user.present? && user_id == user.id)
+  end
+
+  # A report on this catch was filed, resolved or withdrawn (Report calls
+  # this). A catch under review cannot hold a trophy, so the species is
+  # re-awarded: to the next eligible catch when a review starts, back to this
+  # one, if it still qualifies, when the review clears.
+  def review_changed
+    TrophyAwarder.reevaluate_for(fish_id)
   end
 
   private

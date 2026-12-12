@@ -1,0 +1,78 @@
+name: CI gate
+
+# The one check to read before merging. It waits for every other workflow
+# that runs for this commit and is green only if all of them succeeded.
+#
+# The checks live in a dozen workflow files, several behind path filters, so
+# "all green" on a pull request can mean "the workflow that would have failed
+# never started". This job works out, from the workflow files themselves and
+# the files the change touches, which workflows MUST run; it fails if one of
+# them is missing, failed, was cancelled, timed out or skipped every job. A
+# workflow the path filters exclude is listed as "not applicable", never as a
+# pass. The logic is script/ci/gate.rb (specs: spec/ci/gate_spec.rb); how to
+# read the result is in docs/ci.md.
+#
+# No paths filter here, on purpose: this check must exist on every pull
+# request, or a required check would wait for it forever.
+#
+# It only reads. It has no workflow_run or pull_request_target trigger, so a
+# pull request from a fork gets the same gate with a read-only token.
+#
+# By hand (Actions -> CI gate -> Run workflow, with a pull request number) it
+# evaluates that pull request with the gate as it is on the chosen branch.
+# Run from main, that is a verdict the pull request itself cannot have edited.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number to evaluate"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its gate; gates on main never cancel
+# each other, so every merge commit gets a verdict.
+concurrency:
+  group: ci-gate-${{ github.ref }}-${{ inputs.pr || 'event' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    # Branch protection and the release agents look for exactly this name.
+    name: CI gate
+    # Draft pull requests run no CI at all, so there is nothing to gate. GitHub
+    # does not merge a draft, and marking it ready starts every workflow.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    # Above the script's own deadline (GATE_TIMEOUT, 110 minutes), which is
+    # above the slowest workflow (iOS UI: 60 minutes plus a macOS queue).
+    timeout-minutes: 120
+    permissions:
+      contents: read       # the workflow files and the gate script
+      actions: read        # every workflow run for the commit
+      checks: read         # checks reported by anything other than Actions
+      pull-requests: read  # the pull request's changed files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows
+            script/ci
+      - name: Wait for every workflow on this commit and evaluate them
+        # The runner's own Ruby and gh: nothing is installed, so the gate has
+        # no dependency download that could fail it.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_PR: ${{ inputs.pr }}
+          GATE_PR_NUMBER: ${{ github.event.pull_request.number }}
+          GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GATE_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          GATE_BEFORE: ${{ github.event.before }}
+        run: ruby script/ci/gate.rb

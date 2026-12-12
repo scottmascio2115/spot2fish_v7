@@ -265,6 +265,43 @@ RSpec.describe 'Admin', type: :request do
         end.to change(Comment, :count).by(-1)
       end
 
+      # A trophy-holding catch whose photo was flagged: the record passes to the
+      # runner-up for the length of the review, and the admin's decision settles it.
+      context 'when a reported catch held a trophy' do
+        let(:fish) { create(:fish, name: 'Reviewfish') }
+        let!(:winner) { create(:catch, :public, :with_photo, fish: fish, length: 40.0, weight: nil) }
+        let!(:runner_up) { create(:catch, :public, :with_photo, fish: fish, length: 30.0, weight: nil) }
+
+        def holder
+          Trophy.find_by(fish: fish, category: :length)&.catch
+        end
+
+        before do
+          create(:report, reportable: winner)
+          expect(holder).to eq(runner_up)
+        end
+
+        it 'gives the trophy back to the catch when the admin allows it' do
+          post allow_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: winner.id }
+
+          expect(holder).to eq(winner)
+          expect(Trophy.visible.where(fish: fish).map(&:catch)).to eq([winner])
+        end
+
+        it 'shows the restored record in the Trophy Case' do
+          post allow_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: winner.id }
+          get trophies_path
+
+          expect(response.body).to include('Reviewfish', '40')
+        end
+
+        it 'leaves the trophy with the runner-up when the admin deletes the catch' do
+          post remove_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: winner.id }
+
+          expect(holder).to eq(runner_up)
+        end
+      end
+
       context 'when removing a reported trophy' do
         let(:fish) { create(:fish) }
         let(:angler) { create(:user) }
