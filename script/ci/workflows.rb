@@ -96,6 +96,8 @@ module Ci
   #   [...]  a character class
   #   !      at the start: a later pattern that excludes what an earlier one took
   module Glob
+    QUANTIFIERS = ['?', '+'].freeze
+
     module_function
 
     # The last pattern in the list that matches decides, as on GitHub.
@@ -127,7 +129,7 @@ module Ci
             out << '.*'
           end
         elsif char == '*' then out << '[^/]*'
-        elsif ['?', '+'].include?(char) then out << char
+        elsif QUANTIFIERS.include?(char) then out << char
         elsif char == '['
           close = chars[index..].index(']')
           if close

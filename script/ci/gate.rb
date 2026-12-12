@@ -307,7 +307,7 @@ module Ci
           next [] unless run_id
 
           run = @api.run(run_id)
-          jobs_for(run).reject { |j| %w[success skipped].include?(j['conclusion']) }
+          jobs_for(run).reject { |j| Unacquired::DONE.include?(j['conclusion']) }
                        .map { |j| "- #{row.name}: #{j['name']} (#{j['conclusion'] || j['status']}) #{j['html_url']}" }
         rescue GithubApi::Error
           []
