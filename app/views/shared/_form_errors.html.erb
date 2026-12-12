@@ -1,10 +1,14 @@
 <%# Concise form-error summary. Per-field messages now render inline on each input
     (MaterialFormBuilder sets error/error-text/aria-invalid), so this shows only
-    base (field-less) errors, falling back to a short prompt that points the angler
-    at the highlighted fields instead of repeating every message. Local: record. %>
+    errors with no input to sit under: base (field-less) ones, and a refused
+    photo or avatar (the file input is hidden behind its button). Otherwise it
+    falls back to a short prompt that points the angler at the highlighted
+    fields instead of repeating every message. Local: record. %>
 <% if record.errors.any? %>
   <% base_errors = record.errors.full_messages_for(:base) %>
+  <% upload_errors = %i[photo avatar].flat_map { |attribute| record.errors.full_messages_for(attribute) } %>
+  <% summary = [base_errors.to_sentence.capitalize.presence, *upload_errors].compact %>
   <div class="error-message" role="alert">
-    <%= base_errors.any? ? base_errors.to_sentence.capitalize : 'Please fix the highlighted fields below.' %>
+    <%= summary.any? ? safe_join(summary, '. ') : 'Please fix the highlighted fields below.' %>
   </div>
 <% end %>

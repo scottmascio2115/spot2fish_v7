@@ -3,6 +3,9 @@
 class ApplicationRecord < ActiveRecord::Base
   primary_abstract_class
 
+  # `accepts_image :photo` for a model's uploaded photo or avatar.
+  include UploadedImage
+
   # Engagement mail (welcome, first follower, new comment) is not enqueued while
   # the RSpec suite runs: it would only add a job to every unrelated example.
   # The Playwright journey boot is the test environment too, but it exists to

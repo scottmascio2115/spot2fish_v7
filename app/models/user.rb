@@ -22,6 +22,7 @@ class User < ApplicationRecord
   has_many :device_tokens, dependent: :destroy
   has_one_attached :avatar
   moderates_photo :avatar
+  accepts_image :avatar
 
   # Spots other anglers have shared with me
   has_many :spot_shares, dependent: :destroy
@@ -49,8 +50,8 @@ class User < ApplicationRecord
   # Set on self-service sign-up to enforce the age gate. System-created
   # accounts (e.g. trip invites) leave this false and are exempt from the
   # birthdate requirement; the minimum-age check still runs whenever a
-  # birthdate is present.
-  attr_accessor :age_gated
+  # birthdate is present. spots_count is filled in by the admin top-users list.
+  attr_accessor :age_gated, :spots_count
 
   validates_uniqueness_of :email
   validates :agreed_to_terms, acceptance: { message: 'must be accepted' }
@@ -61,9 +62,6 @@ class User < ApplicationRecord
   # Drop blanks and anything outside the known vocabulary so an edited form (or
   # crafted params) can't persist junk into the array column.
   before_validation :sanitize_fishing_styles
-
-  # Define a virtual attribute for spots_count
-  attr_accessor :spots_count
 
   # Include default devise modules. Others available are:
   # :timeoutable and :omniauthable
