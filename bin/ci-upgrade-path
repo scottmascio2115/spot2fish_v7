@@ -238,7 +238,7 @@ echo "ok: $planted INVALID lookup indexes were dropped and rebuilt (the schema d
 say "7. Post-deploy rake tasks on the migrated data"
 logged trophies bundle exec rails trophies:reevaluate_private
 cat "$WORK/trophies.log"
-grep -q "^1 trophy(ies) held by a private catch, across 1 species\.$" "$WORK/trophies.log" || fail "trophies:reevaluate_private did not find the one private trophy"
+grep -q "^1 trophy(ies) held by a catch that cannot hold one, across 1 species\.$" "$WORK/trophies.log" || fail "trophies:reevaluate_private did not find the one trophy held by a private catch"
 grep -q "trophy 3 (weight) catch 2 fish 2" "$WORK/trophies.log" || fail "trophies:reevaluate_private listed the wrong trophy"
 grep -q "^Dry run: nothing changed" "$WORK/trophies.log" || fail "trophies:reevaluate_private was not a dry run"
 
