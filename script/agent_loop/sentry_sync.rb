@@ -6,6 +6,7 @@ require 'open3'
 require 'openssl'
 require 'time'
 require 'uri'
+require_relative 'untrusted_text'
 
 module AgentLoop
   # The daily Sentry hand-off for the feature loop (docs/agent_workflow.md,
@@ -30,6 +31,7 @@ module AgentLoop
     WAIT_OPEN_PR = 'another PR for it is still open'
     WAIT_GATE = 'no successful post-deploy gate for a release containing it'
     HANDED_BACK = %w[reopened claimed].freeze
+    UNTRUSTED_FIELDS = %i[title culprit].freeze
 
     class Error < StandardError; end
 
@@ -75,9 +77,21 @@ module AgentLoop
         break if picked.size >= limit
 
         reason = intake_reason(issue, refs, stale_days)
-        reason ? picked << issue.to_h.merge(reason: reason) : in_flight += 1
+        reason ? picked << untrusted_entry(issue).merge(reason: reason) : in_flight += 1
       end
-      { 'issues' => picked.map { |h| h.transform_keys(&:to_s) }, 'in_flight_or_skipped' => in_flight }
+      { 'untrusted_fields' => UNTRUSTED_FIELDS.map(&:to_s), 'issues' => picked.map { |h| h.transform_keys(&:to_s) },
+        'in_flight_or_skipped' => in_flight }
+    end
+
+    # Whoever triggers an error writes its title and culprit (an exception
+    # message can carry a request param). The batch the triager reads gets them
+    # as one sanitized line each, and `suspect` names any instruction-like text
+    # so the idea built on it waits for Scott (docs/untrusted_input.md).
+    def untrusted_entry(issue)
+      raw = issue.to_h
+      suspect = UNTRUSTED_FIELDS.flat_map { |f| UntrustedText.suspects(raw[f]) }.uniq
+      entry = raw.merge(UNTRUSTED_FIELDS.to_h { |f| [f, UntrustedText.sanitize(raw[f])] })
+      suspect.any? ? entry.merge(suspect: suspect) : entry
     end
 
     # --- record ---------------------------------------------------------

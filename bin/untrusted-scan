@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Feature-loop tripwire for prompt injection (see docs/untrusted_input.md).
+# Plain Ruby, no Rails boot.
+require_relative '../script/agent_loop/untrusted_text'
+exit AgentLoop::UntrustedText.cli(ARGV.dup)
