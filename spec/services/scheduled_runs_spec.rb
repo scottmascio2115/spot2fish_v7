@@ -19,6 +19,7 @@ RSpec.describe ScheduledRuns do
 
     it 'falls back to the raw expression for other shapes' do
       expect(described_class.describe_cron('40 21 * * 3')).to eq('cron 40 21 * * 3')
+      expect(described_class.describe_cron('5 * * * *')).to eq('cron 5 * * * *')
     end
   end
 
