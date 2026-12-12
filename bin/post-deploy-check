@@ -11,6 +11,11 @@
 #
 # What it checks (the things a broken deploy gets wrong):
 #   health            GET /up is 200
+#   ready             GET /up/ready is 200: database and migrations, Redis (cache
+#                     and cable), the job queue's supervisor, backlog, failed
+#                     jobs and recurring tasks, and storage all report ok. A
+#                     503 names the failing dependencies. Retried for a short
+#                     while, because the queue registers a moment after boot.
 #   revision          GET /up/revision names a commit; with an expected revision
 #                     it must be that commit (so the OLD release cannot pass)
 #   http-redirect     plain HTTP answers 301 to the same URL on HTTPS
@@ -43,6 +48,8 @@
 #                          revision to start answering before running the
 #                          checks (default 0). A deploy takes a while to go
 #                          live; this lets the gate be triggered straight away.
+#   POST_DEPLOY_READY_WAIT seconds to keep asking /up/ready before calling the
+#                          release not ready (default 90)
 #   POST_DEPLOY_RETRIES    curl --retry count for transient errors (default 2)
 #   POST_DEPLOY_TIMEOUT    per-request timeout in seconds (default 20)
 set -u
@@ -158,6 +165,33 @@ fi
 # --- health ------------------------------------------------------------------
 fetch "$BASE/up" up
 if [ "$STATUS" = 200 ]; then pass health "/up is 200"; else fail health "/up answered $STATUS, expected 200"; fi
+
+# --- readiness ---------------------------------------------------------------
+# failing_of <slot>: the dependency names in a 503 /up/ready body, or empty.
+# Only lower-case names and commas are kept, whatever the body holds.
+failing_of() {
+  tr -d '\r\n' < "$WORK/$1.body" | sed -nE 's/.*"failing"[[:space:]]*:[[:space:]]*\[([^]]*)\].*/\1/p' |
+    tr -cd 'a-z_,' | sed 's/,/, /g'
+}
+
+READY_WAIT="${POST_DEPLOY_READY_WAIT:-90}"
+case "$READY_WAIT" in '' | *[!0-9]*) echo "post-deploy-check: POST_DEPLOY_READY_WAIT must be a number of seconds" >&2; exit 2 ;; esac
+READY_DEADLINE=$(($(date +%s) + READY_WAIT))
+while :; do
+  fetch "$BASE/up/ready" ready
+  [ "$STATUS" = 200 ] && break
+  [ "$(date +%s)" -ge "$READY_DEADLINE" ] && break
+  sleep 5
+done
+if [ "$STATUS" = 200 ] && grep -q '"status"[[:space:]]*:[[:space:]]*"ok"' "$WORK/ready.body"; then
+  pass ready "/up/ready is 200: every dependency reports ok"
+elif [ "$STATUS" = 200 ]; then
+  fail ready "/up/ready is 200 but does not say {\"status\":\"ok\"}"
+elif [ "$STATUS" = 503 ]; then
+  fail ready "/up/ready is 503, not ready: $(failing_of ready)"
+else
+  fail ready "/up/ready answered $STATUS, expected 200"
+fi
 
 # --- revision ----------------------------------------------------------------
 fetch "$BASE/up/revision" revision

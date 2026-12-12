@@ -54,6 +54,59 @@
   </div>
 </section>
 
+<section class="admin-section" id="operations">
+  <h2 class="admin-section__title">Background jobs</h2>
+  <% queue = @metrics.queue_health %>
+  <% photos = @metrics.photo_moderation_backlog %>
+  <div class="admin-metric-grid">
+    <% if queue %>
+      <div class="admin-metric <%= 'admin-metric--accent' unless queue[:healthy] %>">
+        <span class="admin-metric__label">Queue</span>
+        <span class="admin-metric__value"><%= queue[:healthy] ? 'Healthy' : 'Unhealthy' %></span>
+        <span class="admin-metric__sub">heartbeat <%= queue[:heartbeat_age] ? "#{queue[:heartbeat_age]}s ago" : 'missing' %></span>
+      </div>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Waiting Jobs</span>
+        <span class="admin-metric__value"><%= number_with_delimiter(queue[:waiting_jobs]) %></span>
+        <span class="admin-metric__sub">oldest waited <%= queue[:oldest_waiting_age].to_i %>s · longest running <%= queue[:oldest_running_age].to_i %>s</span>
+      </div>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Failed Jobs</span>
+        <span class="admin-metric__value"><%= number_with_delimiter(queue[:failed_jobs]) %></span>
+        <span class="admin-metric__sub">reported and dropped after a day</span>
+      </div>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Missed Recurring Runs</span>
+        <span class="admin-metric__value"><%= queue[:missed_recurring].size %></span>
+        <span class="admin-metric__sub"><%= queue[:missed_recurring].any? ? queue[:missed_recurring].join(', ') : 'all on schedule' %></span>
+      </div>
+    <% else %>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Queue</span>
+        <span class="admin-metric__value">n/a</span>
+        <span class="admin-metric__sub">Solid Queue is not the job backend in this environment</span>
+      </div>
+    <% end %>
+    <div class="admin-metric <%= 'admin-metric--accent' if photos[:given_up].positive? %>">
+      <span class="admin-metric__label">Unscreened Photos</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(photos[:waiting]) %></span>
+      <span class="admin-metric__sub">re-queued up to <%= photos[:daily_limit] %>/day · <%= photos[:given_up] %> given up on</span>
+    </div>
+  </div>
+  <% if queue && queue[:problems].any? %>
+    <div class="admin-chart">
+      <h3 class="admin-chart__title">What is wrong</h3>
+      <ul>
+        <% queue[:problems].each do |problem| %><li><%= problem %></li><% end %>
+      </ul>
+      <% failed = @metrics.failed_jobs_by_class %>
+      <% if failed.any? %>
+        <p class="admin-chart__hint">Failed jobs by class: <%= failed.map { |name, count| "#{name} (#{count})" }.join(', ') %></p>
+      <% end %>
+    </div>
+  <% end %>
+</section>
+
 <section class="admin-section">
   <h2 class="admin-section__title">Tools</h2>
   <div class="admin-chart">

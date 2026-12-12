@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import {
   PASSWORD, UNSAFE_MARKER, backdoor, expectFlash, expectNoBrokenFrame, isMobile, mailFor, navigate, newVisitor, pngFixture,
-  retype, runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
+  runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
 // Complete angler journeys, walked start to finish in a real browser against

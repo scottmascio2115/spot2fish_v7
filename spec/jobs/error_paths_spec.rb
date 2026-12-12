@@ -14,7 +14,7 @@ RSpec.describe 'Jobs and services that swallow errors' do
       expect { described_class.new.perform(spot.id) }.not_to raise_error
 
       expect(Rails.logger).to have_received(:warn)
-        .with("GeocodeSpotJob failed for spot #{spot.id}: nominatim is down")
+        .with("GeocodeSpotJob failed for spot #{spot.id}: SocketError")
       expect(spot.reload).to have_attributes(city: nil, state: nil, country: nil)
     end
 

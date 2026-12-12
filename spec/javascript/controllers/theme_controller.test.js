@@ -9,12 +9,12 @@ const HTML = `
 `
 
 describe("theme_controller", () => {
-  let controller, element, icon
+  let element, icon
 
   beforeEach(async () => {
     delete document.documentElement.dataset.theme
     localStorage.clear()
-    ;({ controller, element } = await mount("theme", ThemeController, HTML))
+    ;({ element } = await mount("theme", ThemeController, HTML))
     icon = element.querySelector("[data-theme-target='icon']")
   })
 

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# The static checks behind docs/engineering_principles.md that are not RuboCop,
+# Brakeman or a test. Fail-fast, one exit code. Part of bin/verify; CI runs the
+# same commands in .github/workflows/lint.yml.
+#
+#   erb_lint             app/views: unsafe output, raw spot coordinates,
+#                        button classes, Stimulus actions on md-* components
+#   yarn lint            ESLint over app/javascript, spec/javascript, e2e
+#   yarn typecheck       tsc --noEmit over the Playwright suite
+#   bin/migration-guard  new migrations are reversible and safe on live tables
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+echo "== erb_lint =="
+bundle exec erb_lint --lint-all
+
+echo "== yarn lint (ESLint) =="
+yarn -s lint
+
+echo "== yarn typecheck (tsc --noEmit, e2e) =="
+yarn -s typecheck
+
+echo "== bin/migration-guard =="
+bin/migration-guard "$@"

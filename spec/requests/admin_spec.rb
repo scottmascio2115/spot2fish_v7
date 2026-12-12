@@ -68,6 +68,71 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    describe 'operations on the dashboard' do
+      include QueueState
+
+      it 'shows the queue as healthy when it is' do
+        solid_queue_active
+        register_queue_processes
+
+        get admin_root_path
+
+        expect(response.body).to include('Background jobs', 'Healthy', 'all on schedule')
+        expect(response.body).not_to include('What is wrong')
+      end
+
+      it 'shows what is wrong when it is not' do
+        solid_queue_active
+        queue_job(:failed, job_class: 'UserWelcomeJob')
+        recurring_task('prune_throttle_logs', schedule: '*/10 * * * *')
+
+        get admin_root_path
+
+        expect(response.body).to include('Unhealthy', 'What is wrong',
+                                         'no Supervisor, Worker, Dispatcher, Scheduler process is registered',
+                                         '1 failed job(s) are waiting in the failed table',
+                                         'UserWelcomeJob (1)', 'prune_throttle_logs')
+      end
+
+      it 'says so where Solid Queue is not the job backend, and still shows the photo backlog' do
+        get admin_root_path
+
+        expect(response.body).to include('Solid Queue is not the job backend in this environment',
+                                         'Unscreened Photos')
+      end
+
+      it 'is not shown to a member who is not an admin' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Background jobs')
+      end
+    end
+
+    describe 'the Skipper daily report on the AI usage page' do
+      it 'shows usage against each cap, the alert and failed answers' do
+        SkipperDailyReport.create!(day: 1.day.ago.to_date, prompts: 912, signed_in_prompts: 700, guest_prompts: 212,
+                                   members_at_cap: 41, guests_at_cap: 17, answer_errors: 6,
+                                   peak_global_prompts: 930, cap_alerted_at: 1.day.ago, finalized_at: Time.current)
+        SkipperDailyReport.create!(day: Time.current.utc.to_date, peak_global_prompts: 15)
+
+        get admin_ai_usage_path
+
+        expect(response.body).to include('Daily report', '930 (93.0%)', 'alerted', '(so far)')
+        expect(response.body).to match(%r{<td>912</td>\s*<td>700</td>\s*<td>212</td>\s*<td>41</td>\s*<td>17</td>})
+        expect(response.body).to include('reaches 800 (80%)')
+      end
+
+      it 'says there is no report yet on a new install' do
+        get admin_ai_usage_path
+
+        expect(response.body).to include('No daily report yet')
+      end
+    end
+
     describe 'POST /admin/email_prospects' do
       it 'creates a valid prospect' do
         expect do
@@ -198,6 +263,43 @@ RSpec.describe 'Admin', type: :request do
           post remove_admin_reports_path,
                params: { reportable_type: 'Comment', reportable_id: comment.id }
         end.to change(Comment, :count).by(-1)
+      end
+
+      # A trophy-holding catch whose photo was flagged: the record passes to the
+      # runner-up for the length of the review, and the admin's decision settles it.
+      context 'when a reported catch held a trophy' do
+        let(:fish) { create(:fish, name: 'Reviewfish') }
+        let!(:winner) { create(:catch, :public, :with_photo, fish: fish, length: 40.0, weight: nil) }
+        let!(:runner_up) { create(:catch, :public, :with_photo, fish: fish, length: 30.0, weight: nil) }
+
+        def holder
+          Trophy.find_by(fish: fish, category: :length)&.catch
+        end
+
+        before do
+          create(:report, reportable: winner)
+          expect(holder).to eq(runner_up)
+        end
+
+        it 'gives the trophy back to the catch when the admin allows it' do
+          post allow_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: winner.id }
+
+          expect(holder).to eq(winner)
+          expect(Trophy.visible.where(fish: fish).map(&:catch)).to eq([winner])
+        end
+
+        it 'shows the restored record in the Trophy Case' do
+          post allow_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: winner.id }
+          get trophies_path
+
+          expect(response.body).to include('Reviewfish', '40')
+        end
+
+        it 'leaves the trophy with the runner-up when the admin deletes the catch' do
+          post remove_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: winner.id }
+
+          expect(holder).to eq(runner_up)
+        end
       end
 
       context 'when removing a reported trophy' do

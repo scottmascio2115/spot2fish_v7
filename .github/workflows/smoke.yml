@@ -50,6 +50,9 @@ on:
     # avoid GitHub's scheduling backlog.
     - cron: '23 10 * * *'
 
+# The four SMOKE_* secrets below reach this workflow only because it never runs
+# on pull_request: a fork cannot trigger it, and a pull request cannot change
+# what the scheduled run executes (that comes from main).
 permissions:
   contents: read
 
@@ -64,14 +67,16 @@ jobs:
     name: Post-deploy gate
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    env:
-      SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+    # The secrets are given only to the steps that use them, so the dependency
+    # install and browser download (third-party code) never see them.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Check the workflow is configured
+        env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
         run: |
           if [ -z "$SMOKE_BASE_URL" ]; then
             echo "The SMOKE_BASE_URL secret is not set." >&2
@@ -82,6 +87,7 @@ jobs:
       # into the command line); the script rejects anything that is not a sha.
       - name: "Gate 1 of 2: bin/post-deploy-check"
         env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
           EXPECTED_REVISION: ${{ inputs.expected_revision }}
           WAIT_MINUTES: ${{ inputs.wait_minutes }}
         run: |
@@ -93,7 +99,7 @@ jobs:
           fi
           bin/post-deploy-check "$SMOKE_BASE_URL"
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: yarn
@@ -102,7 +108,8 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        # Downloads the browser and apt-installs its libraries: bounded retry.
+        run: bin/ci-retry npx playwright install --with-deps chromium
 
       # This step runs against production with the smoke token and a live login,
       # so it must leave nothing downloadable behind: in a public repo anyone can
@@ -113,6 +120,7 @@ jobs:
       # the list reporter. Do not add an artifact upload to this workflow.
       - name: "Gate 2 of 2: Playwright smoke (sign-in, signed-in pages, sign-out, sign-up)"
         env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
           SMOKE_TEST_TOKEN: ${{ secrets.SMOKE_TEST_TOKEN }}

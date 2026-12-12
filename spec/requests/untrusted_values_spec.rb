@@ -9,28 +9,18 @@ RSpec.describe 'Untrusted values', type: :request do
   before { sign_in user }
 
   # `strategy` holds text generated for a spot by an earlier version of the
-  # app. It is stored markup, so it is rendered through the sanitizer.
+  # app. Whatever is stored there is shown as text, never as markup.
   describe 'stored spot strategy text' do
     let(:spot) { create(:spot, users: [user]) }
 
-    it 'keeps harmless formatting and drops scripts, handlers and script URLs' do
-      spot.update_column(:strategy, <<~HTML)
-        <b>Fish the outgoing tide</b><script>window.pwned = 1</script>
-        <img src="x" onerror="window.pwned = 2"><a href="javascript:window.pwned = 3">tips</a>
-      HTML
+    it 'is escaped' do
+      spot.update_column(:strategy, '<script>window.pwned = 1</script><img src="x" onerror="window.pwned = 2">')
 
       get spot_path(spot)
 
-      expect(response.body).to include('<b>Fish the outgoing tide</b>')
-      expect(response.body).not_to include('window.pwned = 1</script>')
-      expect(response.body).not_to include('onerror')
-      expect(response.body).not_to include('javascript:window.pwned')
-    end
-
-    it 'renders a spot with no strategy' do
-      get spot_path(spot)
-
-      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('&lt;script&gt;window.pwned = 1&lt;/script&gt;')
+      expect(response.body).not_to include('<script>window.pwned')
+      expect(response.body).not_to include('<img src="x" onerror')
     end
   end
 

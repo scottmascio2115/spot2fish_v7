@@ -38,7 +38,7 @@
                  data-map-lat-value="<%= dlat %>"
                  data-map-lng-value="<%= dlong %>"></div>
           <% end %>
-          <p class="card-text"><%= sanitize(spot.strategy) %></p>
+          <p class="card-text"><%= spot.strategy %></p>
           <% if spot.text.present? %>
             <p class="card-text"><%= spot.text %></p>
           <% elsif spot.owned_by?(current_user) %>

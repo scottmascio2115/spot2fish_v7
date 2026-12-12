@@ -46,6 +46,9 @@ class IosAnnouncementBroadcast
     send_message(smtp, record.email, name)
     @sent += 1
   rescue StandardError => e
+    # Deliberately not reported to Sentry: the error and this line name the
+    # recipient's address. The broadcast is run by hand from a console, the
+    # failure is counted in the summary it prints, and a re-run retries it.
     release(record) # delivery failed: let this recipient — and only this one — retry
     @failed += 1
     log("  ! #{record.email}: #{e.class}: #{e.message.to_s.lines.first&.strip}")

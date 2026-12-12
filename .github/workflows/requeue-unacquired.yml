@@ -1,0 +1,55 @@
+name: Requeue unacquired macOS jobs
+
+# GitHub sometimes never assigns a macOS runner: after about 15 minutes the
+# job ends as "The job was not acquired by Runner of type hosted even after
+# multiple attempts" and the run fails without having executed anything. When
+# an iOS workflow completes as a failure, this re-runs its failed jobs ONCE if,
+# and only if, that is what happened. The decision is
+# script/ci/requeue_unacquired.rb (specs: spec/ci/requeue_unacquired_spec.rb).
+#
+# Why this is safe although it uses workflow_run and a write permission:
+#   * It runs the script from the default branch (workflow_run always uses the
+#     default branch's workflow file and checkout), never code from the pull
+#     request whose run completed. The only value taken from the event is a
+#     numeric run id, passed through env and validated as digits.
+#   * Its one write is "re-run the failed jobs of that run": the same code, on
+#     the same commit, with the same token the run already had.
+#   * It cannot loop: it acts only when run_attempt is 1 (checked here and in
+#     the script), and the re-run is attempt 2.
+#   * It cannot turn a real failure green: a job that executed any step, or
+#     that GitHub does not annotate as "not acquired", is left alone.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] no pull request code is checked out or run; see the header
+    workflows: ["iOS", "iOS UI"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: requeue-unacquired-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  requeue:
+    name: Requeue jobs no runner picked up
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read  # the script, from the default branch
+      actions: write  # re-run the failed jobs of the completed run
+      checks: read    # the "not acquired" annotation on the failed job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            script/ci
+      - name: Re-run the failed jobs if no runner ever picked them up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: ruby script/ci/requeue_unacquired.rb
