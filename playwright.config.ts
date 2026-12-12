@@ -73,7 +73,11 @@ export default defineConfig({
   use: {
     baseURL,
     storageState: 'e2e/.auth/user.json',
-    trace: bootedLocally ? 'on-first-retry' : 'off',
+    // With no retries there is no "first retry" to trace: keep the trace of any
+    // test that fails, or a failure that does not repeat cannot be explained.
+    // (The credentials in it are generated per run for an app that no longer
+    // exists when the artifact is read.)
+    trace: bootedLocally ? 'retain-on-failure' : 'off',
     screenshot: bootedLocally ? 'only-on-failure' : 'off',
     video: 'off',
   },
