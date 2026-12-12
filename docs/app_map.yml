@@ -306,6 +306,7 @@ features:
     specs:
       - spec/models/comment_spec.rb
       - spec/requests/comments_spec.rb
+      - spec/helpers/comments_helper_spec.rb
       - spec/requests/comments_turbo_stream_spec.rb
       - spec/system/comments_spec.rb
     skills: [frontend]
@@ -731,6 +732,8 @@ features:
       - spec/requests/azure_storage_flow_spec.rb
       - spec/requests/smoke_login_bypass_spec.rb
       - spec/requests/smoke_signup_spec.rb
+      - spec/lib/smoke_gate_spec.rb
+      - spec/requests/application_guards_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb

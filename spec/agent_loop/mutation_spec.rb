@@ -62,7 +62,7 @@ RSpec.describe AgentLoop::Mutation do
     end
 
     it 'drops the last call of a chain, but not a call on a constant' do
-      expect(mutated('lat.to_f.round(2)', 'drop call').values).to eq(%w[lat.to_f lat.round(2)])
+      expect(mutated('spots.public_spots.near(2)', 'drop call').values).to eq(%w[spots.public_spots spots.near(2)])
       expect(mutated('Spot.where(a: 1)', 'drop call')).to be_empty
     end
 

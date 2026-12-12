@@ -78,9 +78,9 @@ RSpec.describe AzureService do
       expect(service.generate_text('hi')).to eq('first')
     end
 
-    it 'sends each message of a history with its role and content, whether keyed by symbols or strings' do
+    it 'sends only the role and content of each message of a history, keyed by symbols or strings' do
       stub_post
-      service.generate_text([{ role: 'user', content: 'Best lure for bass?' },
+      service.generate_text([{ role: 'user', content: 'Best lure for bass?', id: 7, chat_id: 3 },
                              { 'role' => 'assistant', 'content' => 'A spinnerbait.' }])
 
       expect(described_class).to have_received(:post) do |_url, options|
