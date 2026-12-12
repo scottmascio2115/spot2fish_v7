@@ -47,8 +47,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
     rule_for 'spots#show', "another angler's private spot is not shown" do
       get spot_path(private_spot)
 
-      expect(response).to redirect_to(spots_path)
-      expect(flash[:alert]).to eq('That spot is private.')
+      expect_record_not_found
       expect(reached).not_to include('spots#show')
     end
 
@@ -85,8 +84,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
     rule_for 'catches#show', "another angler's private catch is not shown" do
       get catch_path(private_catch)
 
-      expect(response).to redirect_to(catches_path)
-      expect(flash[:alert]).to eq('That catch is private.')
+      expect_record_not_found
       expect(reached).not_to include('catches#show')
     end
 
@@ -298,8 +296,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
 
       get trophy_path(trophy)
 
-      expect(response).to redirect_to(trophies_path)
-      expect(flash[:alert]).to eq('That trophy is no longer available.')
+      expect_record_not_found
     end
   end
 
