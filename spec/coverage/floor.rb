@@ -13,8 +13,8 @@
 module CoverageFloor
   # Whole-app minimums, in percent. Set just under the merged CI result so
   # ordinary noise (a line that only runs on some CI runs) cannot fail a build.
-  # Merged CI result when last raised: 95.90% of lines, 83.08% of branches.
-  OVERALL = { line: 95.5, branch: 82.7 }.freeze
+  # Merged CI result when last raised: 96.83% of lines, 85.78% of branches.
+  OVERALL = { line: 96.4, branch: 85.4 }.freeze
 
   # Files where an untested line is a production risk on its own: sign-in and
   # ownership checks, spot location privacy, moderation and blocking, Skipper's
@@ -38,12 +38,12 @@ module CoverageFloor
 
     # Ownership checks on member content
     'app/controllers/api/v1/device_tokens_controller.rb' => { line: 100 },
-    'app/controllers/catches_controller.rb' => { line: 97, branch: 83 },
-    'app/controllers/comments_controller.rb' => { line: 95, branch: 88 },
+    'app/controllers/catches_controller.rb' => { line: 100, branch: 91 },
+    'app/controllers/comments_controller.rb' => { line: 96, branch: 92 },
     'app/controllers/follows_controller.rb' => { line: 100 },
     'app/controllers/likes_controller.rb' => { line: 100, branch: 100 },
     'app/controllers/posts_controller.rb' => { line: 100, branch: 100 },
-    'app/controllers/profiles_controller.rb' => { line: 98, branch: 92 },
+    'app/controllers/profiles_controller.rb' => { line: 100, branch: 100 },
     'app/controllers/recasts_controller.rb' => { line: 100, branch: 90 },
     'app/controllers/trips_controller.rb' => { line: 100, branch: 75 },
     'app/controllers/trophies_controller.rb' => { line: 100, branch: 100 },
@@ -55,11 +55,11 @@ module CoverageFloor
     # Spot location privacy
     'app/controllers/public_spots_controller.rb' => { line: 100, branch: 66 },
     'app/controllers/sitemap_controller.rb' => { line: 100, branch: 50 },
-    'app/controllers/spots_controller.rb' => { line: 98, branch: 91 },
+    'app/controllers/spots_controller.rb' => { line: 100, branch: 94 },
     'app/models/spot.rb' => { line: 100, branch: 95 },
     'app/services/public_spot_search.rb' => { line: 100, branch: 100 },
     'app/helpers/spots_helper.rb' => { line: 100, branch: 83 },
-    'app/helpers/seo_helper.rb' => { line: 95, branch: 71 },
+    'app/helpers/seo_helper.rb' => { line: 100, branch: 71 },
 
     # Moderation and blocking
     'app/controllers/blocks_controller.rb' => { line: 100 },
@@ -69,15 +69,20 @@ module CoverageFloor
     'app/models/concerns/photo_moderatable.rb' => { line: 100, branch: 100 },
     'app/models/concerns/reportable.rb' => { line: 100, branch: 100 },
     'app/models/report.rb' => { line: 100 },
-    'app/jobs/moderate_photo_job.rb' => { line: 100, branch: 72 },
+    'app/jobs/moderate_photo_job.rb' => { line: 100, branch: 88 },
+    'app/controllers/discover_controller.rb' => { line: 97, branch: 100 },
+    'app/mailers/report_mailer.rb' => { line: 100, branch: 100 },
     'app/services/content_moderation_service.rb' => { line: 100, branch: 83 },
 
     # Skipper cost caps
     'app/controllers/ai_controller.rb' => { line: 100, branch: 95 },
-    'lib/azure_service.rb' => { line: 96, branch: 100 },
+    'lib/azure_service.rb' => { line: 100, branch: 100 },
+
+    # Fetching a member-supplied URL from inside the network (SSRF guard)
+    'app/jobs/unfurl_link_job.rb' => { line: 100, branch: 100 },
 
     # Outbound push
-    'app/jobs/send_push_notification_job.rb' => { line: 97, branch: 75 },
+    'app/jobs/send_push_notification_job.rb' => { line: 100, branch: 100 },
     'app/services/push_notifier.rb' => { line: 100, branch: 100 }
   }.freeze
 

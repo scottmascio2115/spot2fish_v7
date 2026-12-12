@@ -1,0 +1,228 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Spot location privacy, checked on every page the app can render.
+#
+# A small world is built in which one angler (`owner`) has a private spot, a
+# spot shared with somebody else, and a public "honey hole", each at exact
+# coordinates that appear nowhere else. Then every GET route is requested as
+# somebody with no right to those coordinates, and the response is searched for
+# them. Nothing has to know which view or serializer might print a coordinate:
+# if any page leaks one, the route it leaked through is named in the failure.
+#
+# The last example fails when a GET route is missing from `pages`, so a new page
+# is swept from the day it is added.
+RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :request do
+  # 'controller#action' => block returning the paths to request (run in the
+  # example, so it can use the records below). Several paths per action cover
+  # the tabs, filters and searches that change what a page lists.
+  pages = {
+    'feed#index' => lambda {
+      [feed_path, root_path, feed_path(type: 'posts'), feed_path(type: 'my_spots'), feed_path(type: 'catches'),
+       feed_path(type: 'videos'), feed_path(type: 'public_spots'),
+       feed_path(type: 'public_spots', lat: 28.234567, lng: -81.765432)]
+    },
+    'discover#index' => -> { [discover_path, discover_path(lat: 28.234567, lng: -81.765432)] },
+    'spots#index' => -> { [spots_path, spots_path(tab: 'public'), spots_path(tab: 'public', q: 'honey')] },
+    'spots#show' => -> { [spot_path(honey_hole), spot_path(private_spot), spot_path(shared_spot)] },
+    'spots#new' => -> { [new_spot_path] },
+    'spots#edit' => -> { [edit_spot_path(honey_hole), edit_spot_path(private_spot)] },
+    'catches#index' => -> { [catches_path] },
+    'catches#show' => -> { [catch_path(public_catch), catch_path(private_catch)] },
+    'catches#new' => -> { [new_catch_path] },
+    'catches#edit' => -> { [edit_catch_path(public_catch)] },
+    'trips#index' => -> { [trips_path] },
+    'trips#show' => -> { [trip_path(owner_trip)] },
+    'trips#new' => -> { [new_trip_path] },
+    'trophies#index' => -> { [trophies_path] },
+    'trophies#show' => -> { [trophy_path(trophy)] },
+    'posts#show' => -> { [post_path(owner_post)] },
+    'comments#index' => lambda {
+      [spot_comments_path(honey_hole), spot_comments_path(private_spot), post_comments_path(owner_post),
+       trophy_comments_path(trophy)]
+    },
+    'profiles#index' => -> { [profiles_path, profiles_path(q: 'Owner')] },
+    'profiles#show' => lambda {
+      [profile_path(owner), profile_path(owner, type: 'spots'), profile_path(owner, type: 'catches'),
+       profile_path(owner, type: 'posts')]
+    },
+    'profiles#followers' => -> { [followers_profile_path(owner)] },
+    'profiles#following' => -> { [following_profile_path(owner)] },
+    'profiles#edit' => -> { [edit_my_profile_path] },
+    'menu#show' => -> { [menu_path] },
+    'ai#chat_index' => -> { [ai_fishing_guide_path] },
+    'home#index' => -> { [root_path] },
+    'home#terms_and_conditions' => -> { ['/terms-and-conditions'] },
+    'home#privacy_policy' => -> { ['/privacy-policy'] },
+    'home#email_enroll' => -> { [email_enroll_path] },
+    'public_spots#index' => -> { [public_spots_path, public_spots_path(q: 'honey')] },
+    'public_spots#map' => -> { [public_spots_map_path] },
+    'public_spots#map_data' => -> { [public_spots_map_data_path] },
+    'public_spots#state' => -> { [public_spots_state_path('florida')] },
+    'public_spots#city' => -> { [public_spots_city_path('florida', 'tampa')] },
+    'public_spots#show' => -> { [public_spot_path(honey_hole.slug), public_spot_path(verified_pier.slug)] },
+    'fish#index' => -> { [fish_index_path] },
+    'fish#show' => -> { [fish_page_path(species.slug)] },
+    'marketing#fishing_spot_finder' => -> { [fishing_spot_finder_path] },
+    'marketing#faq' => -> { [faq_path] },
+    'marketing#best_times_to_fish' => -> { [best_times_to_fish_path] },
+    'sitemap#index' => -> { ['/sitemap.xml'] },
+    'revisions#show' => -> { [app_revision_path] },
+    'configurations#ios_v1' => -> { [configurations_ios_v1_path] },
+    'well_known#aasa' => -> { ['/.well-known/apple-app-site-association'] },
+    'users/sessions#new' => -> { [new_user_session_path] },
+    'users/registrations#new' => -> { [new_user_registration_path] },
+    'users/registrations#edit' => -> { [edit_user_registration_path] },
+    'users/registrations#cancel' => -> { [cancel_user_registration_path] },
+    'devise/passwords#new' => -> { [new_user_password_path] },
+    'devise/passwords#edit' => -> { [edit_user_password_path(reset_password_token: 'x')] },
+    'devise/confirmations#new' => -> { [new_user_confirmation_path] },
+    'devise/confirmations#show' => -> { [user_confirmation_path(confirmation_token: 'x')] },
+    # Admin pages are swept as a non-admin (refused) here; admins moderate
+    # content and are allowed to see it.
+    'admin/dashboard#index' => -> { [admin_root_path] },
+    'admin/dashboard#top_users' => -> { [admin_top_users_path] },
+    'admin/dashboard#new_users' => -> { [admin_new_users_path] },
+    'admin/dashboard#last_logged_in' => -> { [admin_last_logged_in_path] },
+    'admin/dashboard#messages' => -> { [admin_messages_path] },
+    'admin/analytics#ai_usage' => -> { [admin_ai_usage_path] },
+    'admin/analytics#engagement' => -> { [admin_engagement_path] },
+    'admin/analytics#funnel' => -> { [admin_funnel_path] },
+    'admin/analytics#growth' => -> { [admin_growth_path] },
+    'admin/email_prospects#index' => -> { [admin_email_prospects_path] },
+    'admin/reports#index' => -> { [admin_reports_path] },
+    'application#sentry_test' => -> { [sentry_test_path] }
+  }
+
+  let(:owner)  { create(:user, display_name: 'Owner Olive') }
+  let(:friend) { create(:user, display_name: 'Friend Fay') }
+  let(:viewer) { create(:user, display_name: 'Viewer Vic') }
+  let(:species) { create(:fish, name: 'Sweepfish') }
+
+  # Exact coordinates no page may show to `viewer` or to a guest. Each rounds
+  # (2 decimals) to something that does not contain the first 3 decimals, so
+  # the fuzzed value a stranger is allowed to see never matches.
+  let!(:private_spot) do
+    create(:spot, users: [owner], name: 'Privatehole', text: 'PRIVATE-SPOT-NOTES', lat: 27.123456, long: -82.654321)
+  end
+  let!(:shared_spot) do
+    spot = create(:spot, :shared, users: [owner], name: 'Sharedhole', text: 'SHARED-SPOT-NOTES',
+                                  lat: 26.345678, long: -80.456789)
+    create(:spot_share, spot: spot, user: friend)
+    spot
+  end
+  let!(:honey_hole) do
+    create(:spot, :public, users: [owner], name: 'Honeyhole', city: 'Tampa', state: 'Florida',
+                           lat: 28.234567, long: -81.765432)
+  end
+  # A verified public spot is a house-curated access point and is exact for
+  # everyone: the control that proves the sweep can see a coordinate at all.
+  let!(:verified_pier) do
+    create(:spot, :public, users: [owner], name: 'Verifiedpier', city: 'Tampa', state: 'Florida', verified: true,
+                           lat: 29.456789, long: -83.567891)
+  end
+
+  let!(:public_catch) do
+    create(:catch, :public, :with_photo, user: owner, fish: species, spot: private_spot, notes: 'PUBLIC-CATCH-NOTES')
+  end
+  let!(:private_catch) { create(:catch, user: owner, fish: species, spot: honey_hole, notes: 'PRIVATE-CATCH-NOTES') }
+  let!(:owner_post)    { create(:post, user: owner, body: 'OWNER-POST-BODY') }
+  let!(:owner_trip) do
+    create(:trip, name: 'Ownerstrip', users: [owner], creator: owner).tap do |trip|
+      trip.spots << [private_spot, honey_hole]
+    end
+  end
+  let(:trophy) { Trophy.find_by!(catch: public_catch) }
+  # Three decimals of an exact coordinate are enough to call it a leak.
+  let(:exact_coordinates) do
+    %w[27.123 82.654 26.345 80.456 28.234 81.765]
+  end
+  let(:private_text) do
+    %w[Privatehole PRIVATE-SPOT-NOTES Sharedhole SHARED-SPOT-NOTES PRIVATE-CATCH-NOTES PRIVATE-THREAD-COMMENT]
+  end
+
+  before do
+    create(:comment, commentable: private_spot, user: owner, body: 'PRIVATE-THREAD-COMMENT')
+    create(:comment, commentable: honey_hole, user: owner, body: 'Great spot')
+    viewer.follow(owner) # the owner's content reaches the viewer's crew feed
+  end
+
+  def leaks_in(body)
+    (exact_coordinates + private_text).select { |secret| body.include?(secret) }
+  end
+
+  def expect_no_leak(key, path, **)
+    get(path, **)
+
+    leaks = leaks_in(response.body)
+    expect(leaks).to be_empty, "#{key}: GET #{path} (#{response.status}) shows #{leaks}"
+  end
+
+  def sweep(key, block)
+    instance_exec(&block).each do |path|
+      expect_no_leak(key, path)
+      expect_no_leak(key, path, as: :turbo_stream)
+    end
+  end
+
+  describe 'for a signed-in angler with no access to the spots' do
+    before { sign_in viewer }
+
+    pages.each do |key, block|
+      it("#{key} shows no exact coordinate and no private spot text") { sweep(key, block) }
+    end
+  end
+
+  describe 'for a guest' do
+    pages.each do |key, block|
+      next unless RouteAccess.public?(key)
+
+      it("#{key} shows no exact coordinate and no private spot text") { sweep(key, block) }
+    end
+  end
+
+  describe 'the sweep itself' do
+    it 'can see a coordinate: the verified public spot is exact for everyone' do
+      get public_spot_path(verified_pier.slug)
+
+      expect(response.body).to include('29.456789', '-83.567891')
+    end
+
+    it 'really renders the honey hole on the pages that list it, rounded' do
+      sign_in viewer
+
+      [spot_path(honey_hole), spots_path(tab: 'public'), public_spot_path(honey_hole.slug),
+       public_spots_map_data_path, profile_path(owner, type: 'spots')].each do |path|
+        get path
+
+        expect(response.body).to include('Honeyhole'), "#{path} does not list the public spot"
+      end
+      get spot_path(honey_hole)
+      expect(response.body).to include('28.23', '-81.77')
+    end
+
+    it 'shows the owner the exact coordinates the sweep looks for' do
+      sign_in owner
+
+      get spot_path(private_spot)
+      expect(leaks_in(response.body)).to include('27.123', '82.654', 'Privatehole')
+    end
+
+    it 'shows the angler a spot was shared with its exact coordinates' do
+      sign_in friend
+
+      get spot_path(shared_spot)
+      expect(leaks_in(response.body)).to include('26.345', '80.456')
+    end
+
+    it 'covers every GET route of the app' do
+      get_actions = RouteCoverage.entries.select { |entry| entry.verb == 'GET' }.map(&:key).uniq
+                                 .reject { |key| RouteCoverage.framework?(key) }
+
+      missing = get_actions - pages.keys
+      expect(missing).to be_empty, "Add to `pages` in #{__FILE__}: #{missing.join(', ')}"
+      expect(pages.keys - get_actions).to be_empty
+    end
+  end
+end

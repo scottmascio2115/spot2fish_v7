@@ -52,3 +52,40 @@ describe("composer_controller", () => {
     expect(form.hidden).toBe(false)
   })
 })
+
+describe("composer_controller focus", () => {
+  afterEach(teardown)
+
+  it("puts the cursor in the post body when the composer opens", async () => {
+    const { element } = await mount("composer", ComposerController, html())
+    const body = element.querySelector("[data-composer-target='body']")
+    expect(document.activeElement).not.toBe(body)
+
+    element.querySelector("[data-composer-target='trigger']").dispatchEvent(new Event("click"))
+
+    expect(document.activeElement).toBe(body)
+  })
+
+  it("does not steal focus when it merely starts expanded after a failed submit", async () => {
+    const { element } = await mount("composer", ComposerController, html(true))
+
+    expect(document.activeElement).not.toBe(element.querySelector("[data-composer-target='body']"))
+  })
+
+  it("still expands when the form has no body field to focus", async () => {
+    const { element } = await mount(
+      "composer",
+      ComposerController,
+      `<div data-controller="composer">
+         <button data-composer-target="trigger" data-action="composer#open">New post</button>
+         <div data-composer-target="form" hidden><input type="file"></div>
+       </div>`
+    )
+    const trigger = element.querySelector("[data-composer-target='trigger']")
+
+    trigger.dispatchEvent(new Event("click"))
+
+    expect(trigger.hidden).toBe(true)
+    expect(element.querySelector("[data-composer-target='form']").hidden).toBe(false)
+  })
+})

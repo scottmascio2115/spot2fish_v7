@@ -104,12 +104,13 @@ gem 'brakeman', group: %i[development]
 
 gem 'rubocop', require: false
 # RuboCop plugins and the ERB linter behind docs/engineering_principles.md.
-gem 'erb_lint', require: false
-gem 'rubocop-capybara', require: false
-gem 'rubocop-factory_bot', require: false
-gem 'rubocop-performance', require: false
-gem 'rubocop-rails', require: false
-gem 'rubocop-rspec', require: false
+# Lint tools stay out of the production bundle.
+gem 'erb_lint', require: false, group: %i[development test]
+gem 'rubocop-capybara', require: false, group: %i[development test]
+gem 'rubocop-factory_bot', require: false, group: %i[development test]
+gem 'rubocop-performance', require: false, group: %i[development test]
+gem 'rubocop-rails', require: false, group: %i[development test]
+gem 'rubocop-rspec', require: false, group: %i[development test]
 
 gem 'bundle-audit'
 

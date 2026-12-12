@@ -123,3 +123,118 @@ describe("place_search_controller", () => {
     expect(plainEvent.defaultPrevented).toBe(false)
   })
 })
+
+describe("place_search_controller polling limits and fallbacks", () => {
+  let assignSpy, mounted
+
+  const mountSearch = async () => {
+    mounted = await mount("place-search", PlaceSearchController, HTML)
+    return mounted
+  }
+
+  beforeEach(() => {
+    assignSpy = vi.fn()
+    vi.stubGlobal("location", { origin: "http://localhost", assign: assignSpy })
+  })
+
+  afterEach(async () => {
+    // Detach so the controller disconnects and clears any pending poll.
+    mounted?.element.remove()
+    await flush()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    teardown()
+  })
+
+  it("stops polling for the Maps API after 20 attempts (5s) and never attaches late", async () => {
+    vi.useFakeTimers()
+    const { controller } = await mountSearch()
+
+    await vi.advanceTimersByTimeAsync(19 * 250)
+    expect(vi.getTimerCount()).toBe(1) // still waiting for the 20th retry
+
+    await vi.advanceTimersByTimeAsync(250)
+    expect(vi.getTimerCount()).toBe(0) // gave up
+
+    const instances = stubGoogle()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(instances).toHaveLength(0)
+    expect(controller.autocomplete).toBeUndefined()
+  })
+
+  it("cancels the pending poll when the form leaves the page before Maps loads", async () => {
+    vi.useFakeTimers()
+    const { element } = await mountSearch()
+    expect(vi.getTimerCount()).toBe(1)
+
+    element.remove()
+    await flush()
+    expect(vi.getTimerCount()).toBe(0)
+
+    const instances = stubGoogle()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(instances).toHaveLength(0)
+  })
+
+  it("drops its Autocomplete reference on disconnect", async () => {
+    stubGoogle()
+    const { controller, element } = await mountSearch()
+    expect(controller.autocomplete).not.toBeNull()
+
+    element.remove()
+    await flush()
+
+    expect(controller.autocomplete).toBeNull()
+  })
+
+  it("navigates with coordinates only when the chosen place has no name", async () => {
+    const instances = stubGoogle()
+    await mountSearch()
+
+    instances[0].firePlaceChanged({
+      geometry: { location: { lat: () => 30.33, lng: () => -81.66 } },
+    })
+
+    const url = new URL(assignSpy.mock.calls[0][0])
+    expect(url.searchParams.get("lat")).toBe("30.33")
+    expect(url.searchParams.get("lng")).toBe("-81.66")
+    expect(url.searchParams.has("q")).toBe(false)
+    expect(url.searchParams.get("type")).toBe("public_spots") // existing query survives
+  })
+
+  it("does not navigate when Places reports nothing at all", async () => {
+    const instances = stubGoogle()
+    await mountSearch()
+
+    instances[0].firePlaceChanged(undefined)
+    instances[0].firePlaceChanged({ name: "Nowhere", geometry: {} })
+
+    expect(assignSpy).not.toHaveBeenCalled()
+  })
+
+  it("only intercepts Enter, and only while the dropdown is actually visible", async () => {
+    stubGoogle()
+    const { element } = await mountSearch()
+    const input = element.querySelector("input")
+    const dropdown = document.createElement("div")
+    dropdown.className = "pac-container"
+    document.body.appendChild(dropdown)
+    const keydown = (key) => {
+      const event = new KeyboardEvent("keydown", { key, cancelable: true, bubbles: true })
+      input.dispatchEvent(event)
+      return event
+    }
+
+    // Present in the DOM but not laid out (Google hides it with display:none).
+    expect(dropdown.offsetParent).toBeNull()
+    expect(keydown("Enter").defaultPrevented).toBe(false)
+
+    Object.defineProperty(dropdown, "offsetParent", { value: document.body })
+    expect(keydown("ArrowDown").defaultPrevented).toBe(false)
+    expect(keydown("a").defaultPrevented).toBe(false)
+    expect(keydown("Enter").defaultPrevented).toBe(true)
+
+    dropdown.remove()
+  })
+})
