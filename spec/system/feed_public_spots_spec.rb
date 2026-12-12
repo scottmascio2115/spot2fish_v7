@@ -5,7 +5,7 @@ require 'rails_helper'
 # End-to-end coverage for the feed's split spot tabs: "My Spots" (own + shared
 # with me) and "Public Spots" (browse everything, or search near a typed /
 # shared location). Runs at desktop and mobile viewports.
-RSpec.describe 'Feed spot tabs', type: :system, js: true do
+RSpec.describe 'Feed spot tabs', :js, type: :system do
   across_viewports do
     let(:me)     { create(:user, email: 'me@example.com') }
     let(:angler) { create(:user, email: 'mike@example.com', display_name: 'Mike') }
@@ -24,7 +24,7 @@ RSpec.describe 'Feed spot tabs', type: :system, js: true do
 
       expect(page).to have_content('Ownspot Reef')
       expect(page).to have_content('Sharedcove Ledge')
-      expect(page).not_to have_content('Strangerhole Flats')
+      expect(page).to have_no_content('Strangerhole Flats')
     end
 
     it 'browses all public spots and narrows to a searched location' do
@@ -45,7 +45,7 @@ RSpec.describe 'Feed spot tabs', type: :system, js: true do
       expect(page).to have_content('nearest first')
       expect(page).to have_content('Tampareef Flats')
       expect(page).to have_content('mi away')
-      expect(page).not_to have_content('Orlandolake Point')
+      expect(page).to have_no_content('Orlandolake Point')
     end
 
     it 'offers a use-my-location button and recovers from an unknown location' do

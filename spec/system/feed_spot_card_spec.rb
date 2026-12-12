@@ -5,7 +5,7 @@ require 'rails_helper'
 # End-to-end coverage for the engagement features on a spot card in the feed:
 # a human-readable location, an embedded Leaflet mini-map, and comments. Runs at
 # both desktop and mobile viewports via `across_viewports`.
-RSpec.describe 'Feed spot card', type: :system, js: true do
+RSpec.describe 'Feed spot card', :js, type: :system do
   across_viewports do
     let(:me)     { create(:user, email: 'me@example.com') }
     let(:angler) { create(:user, email: 'mike@example.com', display_name: 'Mike') }

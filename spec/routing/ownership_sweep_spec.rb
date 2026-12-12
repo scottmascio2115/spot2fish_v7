@@ -13,7 +13,7 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
   rules = {}
   define_singleton_method(:rule_for) do |key, description, &block|
     rules[key] = true
-    it("#{key}: #{description}", &block)
+    it("#{key}: #{description}", &block) # rubocop:disable RSpec/Pending -- the body is the block passed in
   end
 
   let(:owner)    { create(:user, display_name: 'Owner Olive') }

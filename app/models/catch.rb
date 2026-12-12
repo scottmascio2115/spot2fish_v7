@@ -30,13 +30,13 @@ class Catch < ApplicationRecord
   validates :weight, numericality: { greater_than: 0 }, allow_nil: true
   validates :length, numericality: { greater_than: 0 }, allow_nil: true
 
+  after_destroy :reevaluate_trophies
   # A catch competes for its species' length/weight trophies, so re-award on
   # every change. We hook `after_save`/`after_destroy` (not after_commit) so the
   # award runs in the same transaction as the catch — and because `has_one_attached`
   # is declared above, ActiveStorage has already persisted the photo attachment by
   # the time the awarder's `joins(:photo_attachment)` eligibility check runs.
   after_save :reevaluate_trophies
-  after_destroy :reevaluate_trophies
 
   scope :ordered, -> { order(caught_at: :desc) }
   scope :shared_publicly, -> { where(public: true) }

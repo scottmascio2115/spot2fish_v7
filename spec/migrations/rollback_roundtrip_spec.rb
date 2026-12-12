@@ -21,7 +21,7 @@ RSpec.describe 'rolling back the migrations added since the deployed release', :
   config = YAML.load_file(Rails.root.join('db/rollback_safety.yml'))
   deployed = config.fetch('deployed_schema_version').to_i
   irreversible = config.fetch('irreversible_migrations')
-  files = Rails.root.glob('db/migrate/*.rb').to_h { |file| [file.basename.to_s[/\A\d+/].to_i, file] }
+  files = Rails.root.glob('db/migrate/*.rb').index_by { |file| file.basename.to_s[/\A\d+/].to_i }
   newer = files.keys.select { |version| version > deployed }.sort
 
   # The suite's own connection settings with the database name swapped.

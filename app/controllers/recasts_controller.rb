@@ -34,7 +34,7 @@ class RecastsController < ApplicationController
   def respond
     respond_to do |format|
       format.turbo_stream
-      format.html { redirect_back fallback_location: feed_path }
+      format.html { redirect_back_or_to(feed_path) }
     end
   end
 

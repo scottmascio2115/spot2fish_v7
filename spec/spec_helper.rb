@@ -53,7 +53,7 @@ RSpec.configure do |config|
   # `without_transaction: true` opts an example out of the wrapping transaction
   # (for statements Postgres refuses inside one, e.g. CREATE INDEX
   # CONCURRENTLY). Such a spec must clean up after itself.
-  config.around(:each) do |example|
+  config.around do |example|
     if example.metadata[:without_transaction]
       example.run
     else

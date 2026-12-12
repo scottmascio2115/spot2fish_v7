@@ -28,10 +28,10 @@
 #     and verified row by row by verify_data.rb, or a clean-up DELETE with no
 #     LIMIT (one unbounded statement holding its row locks until it ends).
 #
-# NOTE (reported, the check still passes): a statement that needs a brief
-# exclusive lock and runs with no lock_timeout. It is instant once it has the
-# lock, but while it waits behind a long-running query every other query on
-# that table queues behind it.
+#   * a statement that needs a brief exclusive lock and runs with no
+#     lock_timeout. It is instant once it has the lock, but while it waits
+#     behind a long-running query every other query on that table queues
+#     behind it. (Reported per migration as a "note"; any note fails.)
 
 module UpgradePath
   class SqlAudit
@@ -71,6 +71,9 @@ module UpgradePath
 
     def unsafe? = @migrations.any? { |migration| migration.unsafe.any? }
 
+    # A brief exclusive lock taken with no lock_timeout, in any migration.
+    def unguarded_locks? = @migrations.any? { |migration| migration.notes.any? }
+
     def report
       lines = @migrations.flat_map do |migration|
         verdict = migration.unsafe.any? ? 'UNSAFE' : 'ok'
@@ -97,7 +100,7 @@ module UpgradePath
         elsif line.match?(/\A== \d+ \w+: migrated/)
           current = nil
         elsif (match = line.match(STATEMENT)) && match[2].match?(KEYWORDS)
-          sql = match[2].gsub('"', '').squeeze(' ').strip
+          sql = match[2].delete('"').squeeze(' ').strip
           case sql
           when /\ABEGIN\b/i then in_transaction = true
           when /\A(COMMIT|ROLLBACK)\b/i
@@ -212,6 +215,10 @@ if $PROGRAM_NAME == __FILE__
   # was not captured and this audit saw nothing.
   abort "FAILED: no SQL captured for #{silent.map(&:name).join(', ')} (is RAILS_LOG_LEVEL=debug set?)" if silent.any?
   abort 'FAILED: a migration runs a statement that is unsafe on a live table' if audit.unsafe?
+  if audit.unguarded_locks?
+    abort 'FAILED: a migration takes an exclusive lock on a live table with no lock_timeout ' \
+          '(see the notes above; DbIntegrity::SafeConstraints#with_lock_retries)'
+  end
   puts "ok: #{audit.migrations.size} migrations, #{audit.migrations.sum do |m|
     m.statements.size
   end} statements, none unsafe on a live table"
