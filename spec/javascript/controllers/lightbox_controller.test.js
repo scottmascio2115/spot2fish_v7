@@ -71,3 +71,68 @@ describe("lightbox_controller", () => {
     expect(dialog()).not.toBeNull()
   })
 })
+
+describe("lightbox_controller fallbacks", () => {
+  const FALLBACK_HTML = `
+    <div data-controller="lightbox">
+      <a id="link" href="/photos/1">
+        <img id="photo" src="/photo-small.jpg" alt="A nice fish"
+             data-action="click->lightbox#open" />
+      </a>
+      <img id="no-alt" src="/small.jpg" data-action="click->lightbox#open" />
+      <img id="no-src" alt="Still uploading" data-action="click->lightbox#open" />
+    </div>
+  `
+
+  beforeEach(async () => {
+    await mount("lightbox", LightboxController, FALLBACK_HTML)
+    HTMLDialogElement.prototype.showModal = vi.fn(function () {
+      this.setAttribute("open", "")
+    })
+    HTMLDialogElement.prototype.close = vi.fn(function () {
+      this.removeAttribute("open")
+      this.dispatchEvent(new Event("close"))
+    })
+  })
+
+  afterEach(teardown)
+
+  const dialog = () => document.querySelector("dialog.m3-lightbox")
+  const click = (id) => {
+    const event = new Event("click", { bubbles: true, cancelable: true })
+    document.getElementById(id).dispatchEvent(event)
+    return event
+  }
+
+  it("cancels the click so a wrapping link does not navigate away", () => {
+    const event = click("photo")
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(dialog()).not.toBeNull()
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(1)
+  })
+
+  it("opens nothing and leaves the click alone for an image with no source", () => {
+    const event = click("no-src")
+
+    expect(dialog()).toBeNull()
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it("labels the dialog generically when the image has no alt text", () => {
+    click("no-alt")
+
+    expect(dialog().getAttribute("aria-label")).toBe("Image preview")
+    expect(dialog().querySelector("img.m3-lightbox__img").getAttribute("alt")).toBe("")
+    expect(dialog().querySelector(".m3-lightbox__close").getAttribute("aria-label")).toBe("Close image")
+  })
+
+  it("falls back to the open attribute where showModal is unsupported", () => {
+    HTMLDialogElement.prototype.showModal = undefined
+
+    click("photo")
+
+    expect(dialog()).not.toBeNull()
+    expect(dialog().hasAttribute("open")).toBe(true)
+  })
+})
