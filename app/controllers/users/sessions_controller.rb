@@ -7,6 +7,12 @@ module Users
   # (consistent with LandingFailureApp's failed-login UX) before Warden
   # ever checks credentials.
   class SessionsController < Devise::SessionsController
+    include NativeFormCsrf
+
+    # Native sign-in skips CSRF: the shell's racing tab loads make the form's
+    # token unreliable (see NativeFormCsrf).
+    skip_csrf_for_native :create
+
     # Must run before Devise's prepended `allow_params_authentication!` /
     # `require_no_authentication`, which authenticate and persist the session
     # as a side effect — so a plain `before_action` would redirect the response
@@ -17,21 +23,6 @@ module Users
     # Prepended so it runs while the angler is still signed in: Devise's own
     # destroy callbacks come later and end the session.
     prepend_before_action :forget_push_device, only: :destroy # rubocop:disable Rails/LexicallyScopedActionFilter
-
-    protected
-
-    # The iOS shell loads all five tabs at launch; while signed out each tab's
-    # request writes its own session (Devise return-location, CSRF token) and
-    # the parallel Set-Cookie responses race — so the sign-in form's token
-    # usually belongs to a session that lost. Skip CSRF for native login only:
-    # CSRF defends browsers (whose UA an attacker can't spoof) against
-    # ambient-cookie forgery; the webview runs only same-origin pages, and
-    # non-browser clients forging the UA carry no victim cookies.
-    def verify_authenticity_token
-      return if turbo_native_app? && action_name == 'create'
-
-      super
-    end
 
     private
 

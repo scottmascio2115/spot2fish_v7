@@ -26,6 +26,7 @@ features:
     routes: [/users/sign_up, /users/sign_in, /users/edit, /dev/login (dev only)]
     code:
       - app/controllers/users/**
+      - app/controllers/concerns/native_form_csrf.rb
       - app/controllers/dev_sessions_controller.rb
       - app/models/user.rb
       - app/models/concerns/account_change_notices.rb
@@ -49,6 +50,7 @@ features:
       - spec/requests/signup_throttle_spec.rb
       - spec/requests/password_minimum_length_spec.rb
       - spec/requests/registrations_spec.rb
+      - spec/requests/native_account_recovery_spec.rb
       - spec/requests/sessions_spec.rb
       - spec/services/turnstile_verifier_spec.rb
       - spec/system/authentication_spec.rb
@@ -58,9 +60,16 @@ features:
     notes: >-
       ApplicationController enforces authenticate_user! + ensure_eula! globally;
       public controllers skip them explicitly. Throttles live in
+<<<<<<< HEAD
       config/initializers/rack_attack.rb. Sign-up enqueues ConnectNewAnglerJob
       for the house-account follows (new angler follows the official accounts,
       founder follows back) instead of following inline; smoke accounts skip it.
+=======
+      config/initializers/rack_attack.rb. Native sign-in, sign-up, forgot
+      password and resend confirmation skip CSRF (NativeFormCsrf: the iOS
+      shell's racing tab loads break the token). A completed password reset
+      confirms an unconfirmed account.
+>>>>>>> origin/main
 
   - id: spots
     name: Fishing spots ("honey holes")

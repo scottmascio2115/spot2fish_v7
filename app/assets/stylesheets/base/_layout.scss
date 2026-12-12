@@ -146,7 +146,13 @@ $spacers: (0: 0, 1: 0.25rem, 2: 0.5rem, 3: 1rem, 4: 1.5rem, 5: 3rem);
 // pushes its neighbours around; when the font lands, everything jumps back. A
 // tap aimed during that moment lands on the wrong row. The glyph is always one
 // em square, so the box is fixed at that size, font or no font.
+//
+// content-box: the one-em square is the glyph's own room, and any padding a
+// component adds goes around it. Under the app-wide border-box, padding came
+// out of the square instead and clipped the glyph (the mobile bottom nav's
+// 0.75rem pill padding left a 24px icon no room at all).
 .material-symbols-outlined {
+  box-sizing: content-box;
   display: inline-block;
   flex-shrink: 0;
   width: 1em;
