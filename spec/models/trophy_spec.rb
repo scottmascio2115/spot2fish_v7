@@ -111,6 +111,14 @@ RSpec.describe Trophy, type: :model do
       expect(described_class.not_under_review).not_to include(held)
     end
 
+    it 'is hidden while the trophy itself has a pending report' do
+      # An id no trophy has, so the report cannot be matched by its own id.
+      create(:report, id: trophy.id + 10_000, reportable: trophy)
+
+      expect(trophy).to be_under_review
+      expect(described_class.not_under_review).not_to include(trophy)
+    end
+
     it 'is not hidden by a pending report on some other record with the same id' do
       create(:report, reportable: create(:post, id: trophy.id + 20_000))
       create(:report, reportable: create(:post, id: trophy.id))
