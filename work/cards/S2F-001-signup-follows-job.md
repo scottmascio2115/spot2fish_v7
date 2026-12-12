@@ -3,7 +3,7 @@ id: S2F-001
 title: Sign-up returns about a second sooner; the house-account follows happen in a background job
 status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
 idea: I-005             # the work/ideas.md entry this came from
-branch: card/S2F-001-signup-follows-job
+branch: claude/project-thread-3a0ofq
 depends_on: []          # card ids that must be merged first
 touches_schema: false   # true if it adds a migration (only one in flight at a time; additive only)
 ios: false              # true if it touches ios/ (needs a supervised bin/ios-test pass: always a hard stop)
@@ -141,6 +141,6 @@ into a background job.
 
 ## Log
 - 2026-12-12 refiner: created from I-005 (Sentry 7657357571); fix direction chosen by Scott.
+- 2026-12-12 orchestrator: approved (Scott chose the fix on the decision card, standing in for gate 1)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
-- 2026-12-12 orchestrator: approved (Scott chose the fix on the decision card, standing in for gate 1)
