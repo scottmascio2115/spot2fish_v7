@@ -11,7 +11,7 @@ require 'rails_helper'
 # third-party host unreachable; this pins the markup, including the tags the
 # browser suite cannot reach (Turnstile, analytics: not configured in CI).
 RSpec.describe 'Font and third-party loading strategy', type: :request do
-  let(:document) { Nokogiri::HTML(response.body) }
+  let(:document) { response.parsed_body }
   let(:native_agent) { 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
 
   def third_party?(url)

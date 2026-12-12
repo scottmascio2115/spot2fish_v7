@@ -20,15 +20,16 @@ module MaterialSymbols
   NAME = '[a-z][a-z0-9_]*'
 
   # Where a literal icon name can appear, per file type. Each pattern captures
-  # the name; SCANNED_ARRAYS covers the [value, label, icon] segment tables.
+  # the name.
   PATTERNS = {
     '{erb,rb}' => [
       /m3_icon\(\s*['"](#{NAME})['"]/,
       /\bicon:\s*['"](#{NAME})['"]/,
       %r{<md-icon[^>]*>\s*(#{NAME})\s*</md-icon>}m,
       /class="[^"]*material-symbols-outlined[^"]*"[^>]*>\s*(#{NAME})\s*</m,
-      /%w\[\S+ \S+ (#{NAME})\]/,
-      /\[\s*'[^']*',\s*'[^']*',\s*'(#{NAME})'\s*\]/
+      # [value, Label, icon] rows of the segmented filters (the label is capitalised).
+      /%w\[\S+ [A-Z]\S* (#{NAME})\]/,
+      /\[\s*'[^']*',\s*'[A-Z][^']*',\s*'(#{NAME})'\s*\]/
     ],
     'scss' => [/content:\s*['"](#{NAME})['"]/],
     'js' => [/["'](#{NAME}_mode)["']/]
