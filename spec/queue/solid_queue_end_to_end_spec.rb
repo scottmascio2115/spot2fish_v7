@@ -135,9 +135,9 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       post = create(:post, link_url: 'https://example.com/article')
       post.update_columns(link_provider: 'web')
       allow(Resolv).to receive(:getaddresses).and_return(['93.184.216.34'])
-      page = instance_double(HTTParty::Response, success?: true,
-                                                 body: '<html><head><title>Big Bass</title></head></html>')
-      allow(HTTParty).to receive(:get).and_return(page)
+      page = PublicPageFetcher::Page.new('https://example.com/article',
+                                         '<html><head><title>Big Bass</title></head></html>')
+      allow(PublicPageFetcher).to receive(:fetch).and_return(page)
       allow_any_instance_of(Post).to receive(:broadcast_update_to)
 
       expect_stored_then_run(UnfurlLinkJob, post.id)

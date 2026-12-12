@@ -96,8 +96,6 @@ class DiscoverController < ApplicationController
     lng = params[:lng].presence
     return unless lat && lng
 
-    { lat: Float(lat), lng: Float(lng) }
-  rescue ArgumentError
-    nil
+    ReferencePoint.parse(lat, lng)
   end
 end

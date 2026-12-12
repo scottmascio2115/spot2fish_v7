@@ -18,8 +18,8 @@
 <% else %>
   <%= link_to post.link_url, target: '_blank', rel: 'noopener noreferrer nofollow',
               class: 'm3-post-card__link-card' do %>
-    <% if post.link_image_url.present? %>
-      <%= image_tag post.link_image_url, class: 'm3-post-card__link-image', alt: '', loading: 'lazy' %>
+    <% if (image_src = link_image_src(post)) %>
+      <%= image_tag image_src, class: 'm3-post-card__link-image', alt: '', loading: 'lazy' %>
     <% end %>
     <div class="m3-post-card__link-text">
       <span class="m3-post-card__link-title"><%= post.link_title.presence || post.link_url %></span>

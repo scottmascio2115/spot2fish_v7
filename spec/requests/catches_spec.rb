@@ -149,7 +149,8 @@ RSpec.describe 'Catches', type: :request do
       it 'hides another angler\'s private catch' do
         catch = create(:catch, user: create(:user))
         get catch_path(catch)
-        expect(response).to redirect_to(catches_path)
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
       end
 
       it 'shows another angler\'s public catch' do

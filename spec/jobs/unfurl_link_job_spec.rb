@@ -92,8 +92,8 @@ RSpec.describe UnfurlLinkJob, type: :job do
     context 'fetching and parsing Open Graph metadata' do
       before { allow(Resolv).to receive(:getaddresses).and_return(['93.184.216.34']) }
 
-      def http_response(body, success: true)
-        instance_double(HTTParty::Response, success?: success, body: body)
+      def page(body)
+        PublicPageFetcher::Page.new('https://example.com/article', body)
       end
 
       it 'extracts og: tags and stores them on the post' do
@@ -105,7 +105,7 @@ RSpec.describe UnfurlLinkJob, type: :job do
             <meta property="og:image" content="https://example.com/reds.jpg">
           </head></html>
         HTML
-        allow(HTTParty).to receive(:get).and_return(http_response(html))
+        allow(PublicPageFetcher).to receive(:fetch).and_return(page(html))
 
         described_class.new.perform(post.id)
 
@@ -116,8 +116,8 @@ RSpec.describe UnfurlLinkJob, type: :job do
       end
 
       it 'falls back to the <title> tag when og:title is absent' do
-        allow(HTTParty).to receive(:get)
-          .and_return(http_response('<html><head><title>Just A Title</title></head></html>'))
+        allow(PublicPageFetcher).to receive(:fetch)
+          .and_return(page('<html><head><title>Just A Title</title></head></html>'))
 
         described_class.new.perform(post.id)
 
@@ -125,7 +125,7 @@ RSpec.describe UnfurlLinkJob, type: :job do
       end
 
       it 'does not update the post when the response is unsuccessful' do
-        allow(HTTParty).to receive(:get).and_return(http_response('nope', success: false))
+        allow(PublicPageFetcher).to receive(:fetch).and_return(nil)
 
         described_class.new.perform(post.id)
 
