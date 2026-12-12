@@ -11,11 +11,11 @@
       <div class="m3-form-row">
         <%= f.md_text_field :lat, label: turbo_native_app? ? 'Latitude' : 'Latitude (click map to set)',
                                   readonly: true,
-                                  value: spot.lat || '26.709552148360842',
+                                  value: spot.lat || '26.709552148360842', # rubocop:disable Spot2fish/RawSpotCoordinates -- the owner's own form
                                   data: { 'bridge--map-picker-target': 'lat', 'bridge--geolocation-target': 'lat' } %>
         <%= f.md_text_field :long, label: turbo_native_app? ? 'Longitude' : 'Longitude (click map to set)',
                                    readonly: true,
-                                   value: spot.long || '-82.26318349312675',
+                                   value: spot.long || '-82.26318349312675', # rubocop:disable Spot2fish/RawSpotCoordinates -- the owner's own form
                                    data: { 'bridge--map-picker-target': 'long', 'bridge--geolocation-target': 'long' } %>
       </div>
       <% if turbo_native_app? %>

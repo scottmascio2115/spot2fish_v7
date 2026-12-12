@@ -119,14 +119,19 @@ code keeps serving; nothing has to be rolled back.
    Fix the storage credentials; only if the reason is a false alarm, see
    "Levers" below.
 2. `db:migrate` runs the pending migrations. For the first deploy after
-   `954fc19` that is 14:
+   `954fc19` that is 15:
    - five lookup indexes and four unique indexes, built `CONCURRENTLY` (no
      write lock);
    - thirteen new, empty `solid_queue_*` tables;
    - new nullable columns `catches.trophy_revoked_at`, `trips.creator_id`,
      `users.locked_at`, and `users.failed_attempts` (NOT NULL, default 0);
    - NOT NULL and cascading foreign keys on `spot_trips` and `trip_users`,
-     NOT NULL on `email_prospects.email`.
+     NOT NULL on `email_prospects.email`;
+   - one data rewrite: spots whose `state` is a legacy two-letter US code
+     ("FL", "tx") get the full state name and a new `updated_at`, 1,000 rows a
+     statement (`NormalizeLegacySpotStateCodes`; it logs the count). Those
+     spots then appear under their state's hub on `/fishing-spots`. Nothing
+     else on a spot changes, and URLs stay the same.
 
    The constraint migrations **delete** what the constraints forbid and log a
    count per step (never row data): join rows with a NULL id, join rows
@@ -137,7 +142,13 @@ code keeps serving; nothing has to be rolled back.
    Every migration is safe to run again. If the release phase dies part-way,
    push again (or `heroku releases:retry -a <app>`): finished steps are skipped
    and an `INVALID` index left by an interrupted concurrent build is dropped
-   and rebuilt by the constraint migrations.
+   and rebuilt, by the constraint migrations and by the lookup-index ones.
+
+   Every statement that needs an exclusive lock on a live table waits at most
+   a few seconds for it and then tries again, so a long-running query cannot
+   make a migration queue traffic behind itself. A release that fails with
+   `lock timeout` after its retries has changed nothing it will not skip next
+   time: push again.
 
 Read the release log and keep the `removed N row(s)` lines for the release
 notes:
@@ -177,19 +188,22 @@ Run all of them. A failure in 1 to 5 is a stop condition (section 5).
    heroku run -a <app> --no-tty 'rails db:version'   # the version in db/schema.rb
    ```
 
-   An `INVALID` index is the leftover of an interrupted concurrent build. The
-   constraint migrations drop and rebuild their own on a re-run. For one of the
-   five plain lookup indexes (its migration is already recorded as run):
-   `DROP INDEX CONCURRENTLY <name>`, then `CREATE INDEX CONCURRENTLY` with the
-   columns `db/schema.rb` gives for that name. Both are non-blocking.
+   An `INVALID` index is the leftover of an interrupted concurrent build. Its
+   migration failed, so it is not recorded as run: the next release drops the
+   leftover and rebuilds it (constraint and lookup-index migrations alike).
+   By hand, if ever needed: `DROP INDEX CONCURRENTLY <name>`, then
+   `CREATE INDEX CONCURRENTLY` with the columns `db/schema.rb` gives for that
+   name. Both are non-blocking.
 
 4. Row counts: run the query from pre-flight step 7 again. `users`, `spots` and
    `trips` are unchanged or higher. The join tables and `email_prospects` are
    lower by exactly the `removed N row(s)` counts in the release log.
 
 5. The post-deploy gate passes. It runs `bin/post-deploy-check` (which repeats
-   check 1 and adds the deployed revision, security headers, assets, cache
-   headers, robots and sitemap) and then the Playwright smoke suite: sign-in,
+   check 1 and adds readiness (`/up/ready`: database and migrations, Redis, the
+   queue's processes and backlog, recurring tasks, storage; a 503 names the
+   failing dependency, see `docs/operations.md`), the deployed revision,
+   security headers, assets, cache headers, robots and sitemap) and then the Playwright smoke suite: sign-in,
    the signed-in pages, sign-out and sign-up. Give it the commit that was
    deployed; it waits for that commit to start answering:
 
@@ -198,8 +212,16 @@ Run all of them. A failure in 1 to 5 is a stop condition (section 5).
    sleep 20 && gh run watch "$(gh run list --workflow smoke.yml -L 1 --json databaseId --jq '.[0].databaseId')" --exit-status
    ```
 
-6. No new error class in Sentry in the first 15 minutes, and no
-   `Completed 500` in `heroku logs -a <app> -n 1500`.
+6. No new error class in Sentry in the first 15 minutes (events carry the
+   release, so filter on the deployed commit), and no request line with
+   `"status":500` in `heroku logs -a <app> -n 1500` (logs are JSON, one
+   request per line; with `LOG_FORMAT=plain` the line is `Completed 500`).
+
+7. From then on the release is watched without anyone looking: the production
+   monitor workflow every 15 minutes (`gh run list --workflow monitor.yml -L 8`)
+   and the operations check every 10 minutes (Sentry alerts and the
+   `operations-check` cron monitor). `docs/operations.md` says what each alarm
+   means and the first step for it.
 
 ### One-time tasks for this deploy
 
@@ -208,7 +230,7 @@ Run after the checks pass. Each is idempotent and each dry run changes nothing.
 | Task | Command | Notes |
 | --- | --- | --- |
 | Trip creators | `heroku run -a <app> --no-tty 'rails trips:backfill_creators'` then the same with `APPLY=1` in front of `rails` | Fills `creator_id` for single-member trips. Multi-member trips are listed and left without a creator: any member can still delete them, as before. Nothing breaks if this never runs. |
-| Trophies held by private catches | `heroku run -a <app> --no-tty 'rails trophies:reevaluate_private'` then with `APPLY=1` | Only public catches are trophy-eligible now. The dry run prints how many trophies move or go; `APPLY=1` re-awards them. Until it runs, existing trophies on private catches stay as they are. |
+| Trophies held by catches that cannot hold one | `heroku run -a <app> --no-tty 'rails trophies:reevaluate_private'` then with `APPLY=1` | Only a public catch that is not under review (and whose trophy no admin revoked) is trophy-eligible now. The dry run prints how many trophies move or go; `APPLY=1` re-awards them. Until it runs, existing trophies on private or under-review catches stay as they are, shown to nobody but the catch's owner; each also corrects itself the next time a catch of that species is saved or a report on one changes. |
 | Founder posts | `heroku run -a <app> --no-tty 'rails founder:backfill'` | Only if the founder's curated posts are missing from the profile (the nightly persona refresh used to replace them). |
 | Throttle log pruning | none | `ThrottleLog.prune!` now runs daily from `config/recurring.yml` inside the app. If a platform scheduler entry for `rake throttle_logs:prune` exists it is harmless and can be removed. |
 | Mail link host | `heroku config:set -a <app> APP_HOST=<host>` | Optional. Puts every emailed link on the public hostname; unset, Devise links keep using the platform hostname. |
@@ -239,7 +261,7 @@ Stop, do not continue to the next step, and go to section 6 when:
 - the post-deploy gate (check 5) fails. A failed check is a failure: run it again
   only when the run itself never started or was cancelled by the platform;
 - a new error class appears in Sentry at more than a handful of events, or
-  `Completed 500` lines appear for ordinary pages;
+  `"status":500` request lines appear for ordinary pages;
 - row counts for `users`, `spots` or `trips` dropped;
 - jobs are not being worked (check 2) ten minutes after boot.
 
