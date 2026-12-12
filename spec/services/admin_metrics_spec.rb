@@ -242,6 +242,20 @@ RSpec.describe AdminMetrics do
         expect(series.values.sum).to eq(2)
         expect(metrics.returned_anglers(weeks: 2)).to eq(this_week - 1.week => 0, this_week => 1)
       end
+
+      it 'judges a return by the latest earlier event, and counts an event at Monday 00:00 in its week' do
+        # Active long ago, but also 10 days ago: not quiet for 30 days, so no return.
+        steady = create(:user)
+        log_catch(steady, at: now - 100.days)
+        log_catch(steady, at: now - 10.days)
+        save_spot(steady, at: now - 1.hour)
+        # Back at the very first instant of this week after 40 quiet days.
+        on_the_dot = create(:user)
+        log_catch(on_the_dot, at: this_week.in_time_zone - 40.days)
+        save_spot(on_the_dot, at: this_week.in_time_zone)
+
+        expect(metrics.returned_anglers(weeks: 2)).to eq(this_week - 1.week => 0, this_week => 1)
+      end
     end
 
     describe '#winback_series' do
