@@ -20,6 +20,17 @@ class Spot2fishUITestCase: XCTestCase {
     /// boots are the slowest thing in a run (CI has taken 90 s just to issue
     /// the tab requests), so setUp absorbs that here, once, for every test.
     static let launchLoad: TimeInterval = 300
+    /// How long a press on a web control is held when it must not be lost.
+    /// WebKit hands a touch to its tap recognizer when it ends quickly and to
+    /// its highlight recognizer when it is held past about 0.15 s; the
+    /// highlight path asks the page what is under the finger when it begins
+    /// and only clicks if the answer is back when the finger lifts. A
+    /// synthesized `tap()` is normally 60–85 ms, but on a loaded host it has
+    /// been delivered as 160–175 ms: just past the threshold, lifted 5 ms
+    /// after the question was sent, so the button highlighted and no click
+    /// followed. 0.3 s sits clear of both edges: long enough for the answer
+    /// to arrive, short of the 0.5 s long-press menu.
+    static let deliberatePress: TimeInterval = 0.3
 
     var app: XCUIApplication!
 
@@ -43,15 +54,24 @@ class Spot2fishUITestCase: XCTestCase {
 
     /// Signs in via the development quick-login button and waits for the feed
     /// (the composer trigger is the feed's stable marker).
+    ///
+    /// The button gets a deliberate press, not `tap()`: this is the first
+    /// gesture after a cold launch, the busiest moment of a run, and that is
+    /// where a synthesized tap has been lost (see `tapWeb(_:type:timeout:hold:)`).
     func loginAsUser() {
+        let button = "Log in as user"
         XCTAssertTrue(
-            app.tapWeb("Log in as user", timeout: Self.coldLoad),
+            app.tapWeb(button, timeout: Self.coldLoad, hold: Self.deliberatePress),
             "sign-in page never showed the dev quick-login button — is the server running in development mode?"
         )
         XCTAssertTrue(app.tabBars.buttons["Feed"].waitForExistence(timeout: Self.warmLoad))
+        let feedRendered = app.webText("Share something with your crew").waitForExistence(timeout: Self.coldLoad)
         XCTAssertTrue(
-            app.webText("Share something with your crew").waitForExistence(timeout: Self.coldLoad),
-            "feed never rendered after quick login"
+            feedRendered,
+            "feed never rendered after quick login — "
+                + (app.webText(button).exists
+                    ? "the sign-in page is still up, so the press on the button never became a click"
+                    : "the sign-in page is gone, so the login went through and the feed did not load")
         )
     }
 }
@@ -87,18 +107,25 @@ extension XCUIApplication {
     /// background webviews (previous pages, other tabs), which stay in the
     /// accessibility tree with plausible on-screen frames and cause mistaps
     /// when matched blindly. `type: .link` etc. narrows short generic labels.
+    /// `hold` presses for that long instead of tapping
+    /// (`Spot2fishUITestCase.deliberatePress` explains when that matters).
     @discardableResult
     func tapWeb(
         _ label: String,
         type: XCUIElement.ElementType = .any,
-        timeout: TimeInterval = Spot2fishUITestCase.warmLoad
+        timeout: TimeInterval = Spot2fishUITestCase.warmLoad,
+        hold: TimeInterval? = nil
     ) -> Bool {
         let query = webViews.descendants(matching: type)
             .matching(NSPredicate(format: "label CONTAINS[c] %@", label))
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
             for element in query.allElementsBoundByIndex where element.isHittable {
-                element.tap()
+                if let hold {
+                    element.press(forDuration: hold)
+                } else {
+                    element.tap()
+                }
                 return true
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
