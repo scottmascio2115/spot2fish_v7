@@ -25,10 +25,11 @@ class AnglerActivity
   end
 
   def self.events
-    union = [Catch, UserSpot].map do |model|
-      model.unscoped.where(user_id: anglers.select(:id)).select(:user_id, :created_at).to_sql
-    end.join(' UNION ALL ')
-    UserSpot.unscoped.from(Arel.sql("(#{union}) AS #{UserSpot.quoted_table_name}"))
+    catches, saves = [Catch, UserSpot].map do |model|
+      model.unscoped.where(user_id: anglers.select(:id)).select(:user_id, :created_at).arel
+    end
+    union = Arel::Nodes::UnionAll.new(catches, saves)
+    UserSpot.unscoped.from(Arel::Nodes::TableAlias.new(union, UserSpot.table_name))
   end
 
   def self.last_active_at_by_user
