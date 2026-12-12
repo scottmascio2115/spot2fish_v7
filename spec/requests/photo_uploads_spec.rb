@@ -1,0 +1,173 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# What a member may upload as a post photo, a catch photo or an avatar, and
+# what is taken out of it before it is stored: these files are served to
+# other anglers exactly as stored.
+RSpec.describe 'Photo uploads', type: :request do
+  RSpec::Matchers.define_negated_matcher :not_change, :change
+
+  let(:user) { create(:user) }
+  let(:fish) { create(:fish) }
+
+  before { sign_in user }
+
+  def upload(name, type)
+    fixture_file_upload(name, type)
+  end
+
+  # A file with the given bytes, name and declared type.
+  def forged_upload(content, filename, declared_type)
+    file = Tempfile.new([File.basename(filename, '.*'), File.extname(filename)], binmode: true)
+    file.write(content)
+    file.rewind
+    Rack::Test::UploadedFile.new(file.path, declared_type, original_filename: filename)
+  end
+
+  def create_post(photo)
+    post posts_path, params: { post: { body: 'Look at this', photo: photo } }
+  end
+
+  def create_catch(photo)
+    post catches_path, params: { catch: { fish_id: fish.id, caught_at: Time.current, public: '1', photo: photo } }
+  end
+
+  def update_avatar(photo)
+    patch my_profile_path, params: { user: { display_name: 'Angler', avatar: photo } }
+  end
+
+  describe 'where the photo was taken' do
+    {
+      'a JPEG' => ['gps.jpg', 'image/jpeg'],
+      'a HEIC' => ['gps.heic', 'image/heic']
+    }.each do |label, (name, type)|
+      it "is removed from #{label} post photo before it is stored" do
+        create_post(upload(name, type))
+
+        stored = user.posts.last.photo.download
+        expect(PhotoMetadata.exif(stored)).to include(gps_entries: 0, orientation: 6)
+        expect(stored.bytesize).to eq(file_fixture(name).size)
+      end
+
+      it "is removed from #{label} catch photo before it is stored" do
+        create_catch(upload(name, type))
+
+        expect(PhotoMetadata.exif(user.catches.last.photo.download)[:gps_entries]).to eq(0)
+      end
+
+      it "is removed from #{label} avatar before it is stored" do
+        update_avatar(upload(name, type))
+
+        expect(PhotoMetadata.exif(user.reload.avatar.download)[:gps_entries]).to eq(0)
+      end
+    end
+
+    it 'leaves the stored checksum matching the stored bytes' do
+      create_post(upload('gps.jpg', 'image/jpeg'))
+
+      blob = user.posts.last.photo.blob
+      expect(blob.checksum).to eq(Digest::MD5.base64digest(blob.download))
+      expect(blob.checksum).not_to eq(Digest::MD5.base64digest(file_fixture('gps.jpg').binread))
+    end
+
+    it 'still stores the photo if scrubbing fails, and reports it' do
+      allow(PhotoLocationScrubber).to receive(:scrub_file!).and_raise(ArgumentError, 'boom')
+      allow(Sentry).to receive(:capture_exception)
+
+      expect { create_post(upload('gps.jpg', 'image/jpeg')) }.to change(Post, :count).by(1)
+
+      expect(user.posts.last.photo).to be_attached
+      expect(Sentry).to have_received(:capture_exception).with(an_instance_of(ArgumentError))
+    end
+  end
+
+  describe 'files that are not photos' do
+    forgeries = {
+      'an HTML page named .png and declared image/png' =>
+        ['<html><body><script>alert(1)</script></body></html>', 'catch.png', 'image/png'],
+      'an SVG' => ['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'catch.svg',
+                   'image/svg+xml'],
+      'an SVG named .jpg and declared image/jpeg' =>
+        ['<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>', 'catch.jpg', 'image/jpeg'],
+      'a PDF' => ["%PDF-1.4\n1 0 obj\n<<>>\nendobj\n", 'catch.pdf', 'application/pdf'],
+      'a text file' => ['just some words', 'notes.txt', 'text/plain'],
+      'a file with no declared type' => ['just some words', 'notes', 'application/octet-stream']
+    }
+
+    forgeries.each do |label, (content, filename, declared_type)|
+      it "refuses #{label} as a post photo and stores nothing" do
+        expect { create_post(forged_upload(content, filename, declared_type)) }
+          .to not_change(Post, :count).and not_change(ActiveStorage::Blob, :count)
+
+        expect(flash[:alert]).to include('Photo must be a JPEG, PNG, GIF, WebP or HEIC image')
+      end
+
+      it "refuses #{label} as a catch photo and shows the form again" do
+        expect { create_catch(forged_upload(content, filename, declared_type)) }
+          .to not_change(Catch, :count).and not_change(ActiveStorage::Blob, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include('must be a JPEG, PNG, GIF, WebP or HEIC image')
+      end
+
+      it "refuses #{label} as an avatar and shows the form again" do
+        update_avatar(forged_upload(content, filename, declared_type))
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include('must be a JPEG, PNG, GIF, WebP or HEIC image')
+        expect(user.reload.avatar).not_to be_attached
+        expect(user.display_name).not_to eq('Angler')
+      end
+    end
+
+    it 'keeps the avatar the angler already had when a bad file is refused' do
+      update_avatar(upload('sample.png', 'image/png'))
+      original = user.reload.avatar.blob
+
+      update_avatar(forged_upload('<svg xmlns="http://www.w3.org/2000/svg"/>', 'me.svg', 'image/svg+xml'))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(user.reload.avatar.blob).to eq(original)
+    end
+  end
+
+  describe 'size' do
+    it 'refuses a photo over 25 MB' do
+      stub_const('UploadedImage::MAX_BYTES', 50)
+
+      expect { create_post(upload('sample.png', 'image/png')) }.not_to change(Post, :count)
+
+      expect(flash[:alert]).to include('Photo is too large')
+    end
+
+    it 'sets the limit at 25 MB' do
+      expect(UploadedImage::MAX_BYTES).to eq(25.megabytes)
+    end
+  end
+
+  describe 'photos it accepts' do
+    { 'sample.png' => 'image/png', 'sample.heic' => 'image/heic', 'gps.jpg' => 'image/jpeg' }.each do |name, type|
+      it "stores #{name}" do
+        expect { create_post(upload(name, type)) }.to change(Post, :count).by(1)
+
+        expect(user.posts.last.photo.blob.content_type).to eq(type)
+      end
+    end
+
+    it 'lets a record whose stored photo predates the rules be edited without re-uploading' do
+      legacy = create(:post, user: user, body: 'old')
+      legacy.photo.attach(io: StringIO.new('<svg xmlns="http://www.w3.org/2000/svg"/>'), filename: 'old.svg',
+                          content_type: 'image/svg+xml')
+      legacy.save!(validate: false)
+
+      expect(legacy.reload.update(body: 'edited')).to be(true)
+    end
+
+    it 'still attaches the preset avatars' do
+      DefaultAvatars.attach(user, DefaultAvatars.keys.first)
+
+      expect(user.reload.avatar).to be_attached
+    end
+  end
+end

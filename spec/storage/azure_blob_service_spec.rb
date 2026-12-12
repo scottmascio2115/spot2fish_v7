@@ -41,6 +41,20 @@ RSpec.describe 'AzureBlob storage service against Azurite', :azurite do
       expect(service.client.list_blobs(prefix: key).to_a).to eq([key])
     end
 
+    # StoredPhotoLocationScrub (rake photos:scrub_locations) writes a scrubbed
+    # photo back under the key it already has.
+    it 'replaces the bytes and checksum of an existing key when it is uploaded again' do
+      upload(key, data, content_type: 'image/jpeg')
+      replacement = SecureRandom.random_bytes(data.bytesize)
+
+      upload(key, replacement, content_type: 'image/jpeg')
+
+      expect(service.download(key)).to eq(replacement)
+      expect(properties.checksum).to eq(md5(replacement))
+      expect(properties.content_type).to eq('image/jpeg')
+      expect(service.client.list_blobs(prefix: key).to_a).to eq([key])
+    end
+
     it 'has Azure verify the MD5 checksum and raises ActiveStorage::IntegrityError on a mismatch' do
       expect { service.upload(key, StringIO.new(data), checksum: md5('something else')) }
         .to raise_error(ActiveStorage::IntegrityError)

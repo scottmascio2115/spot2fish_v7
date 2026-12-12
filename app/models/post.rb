@@ -14,6 +14,7 @@ class Post < ApplicationRecord
   belongs_to :user
   has_one_attached :photo
   moderates_photo :photo
+  accepts_image :photo
   has_many :likes, as: :likeable, dependent: :destroy
   has_many :comments, as: :commentable, dependent: :destroy
   has_many :recasts, dependent: :destroy

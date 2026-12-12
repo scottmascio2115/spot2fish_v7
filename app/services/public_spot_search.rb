@@ -44,9 +44,7 @@ class PublicSpotSearch
   def coords_from_params
     return if @params[:lat].blank? || @params[:lng].blank?
 
-    { lat: Float(@params[:lat]), lng: Float(@params[:lng]) }
-  rescue ArgumentError, TypeError
-    nil
+    ReferencePoint.parse(@params[:lat], @params[:lng])
   end
 
   def coords_from_query

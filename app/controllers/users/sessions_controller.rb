@@ -14,6 +14,9 @@ module Users
     # the challenge is checked before any Warden authentication happens.
     # `create` is Devise's inherited action.
     prepend_before_action :verify_turnstile!, only: :create # rubocop:disable Rails/LexicallyScopedActionFilter
+    # Prepended so it runs while the angler is still signed in: Devise's own
+    # destroy callbacks come later and end the session.
+    prepend_before_action :forget_push_device, only: :destroy # rubocop:disable Rails/LexicallyScopedActionFilter
 
     protected
 
@@ -31,6 +34,18 @@ module Users
     end
 
     private
+
+    # Signing out on a phone must stop that phone receiving the account's
+    # notifications ("X commented on your post") on its lock screen. The app
+    # registers its push token under the session on every page
+    # (Api::V1::DeviceTokensController), so the session knows which token is
+    # this device's; other devices signed in to the account keep theirs.
+    def forget_push_device
+      token_id = session[:push_device_token_id]
+      return if token_id.blank? || current_user.nil?
+
+      current_user.device_tokens.where(id: token_id).destroy_all
+    end
 
     def verify_turnstile!
       return if smoke_login_bypass?
