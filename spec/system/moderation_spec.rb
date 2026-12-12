@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Moderation', type: :system, js: true do
+RSpec.describe 'Moderation', :js, type: :system do
   include ActionView::RecordIdentifier
 
   across_viewports do

@@ -59,7 +59,7 @@ module RuntimeSmoke
       check("thread pool is #{threads}..#{threads}") do
         log.match?(/Min threads: #{threads}\b/) && log.match?(/Max threads: #{threads}\b/)
       end
-      check('environment is production') { log.match?(/Environment: production/) }
+      check('environment is production') { log.include?('Environment: production') }
       check("listens on IPv4 0.0.0.0:#{server.port}") { log.include?("Listening on http://0.0.0.0:#{server.port}") }
       # config/puma.rb loads Solid Queue's Puma plugin in production; it hooks
       # the launcher's boot, restart and stop events.

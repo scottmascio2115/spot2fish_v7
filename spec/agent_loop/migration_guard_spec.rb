@@ -36,6 +36,31 @@ RSpec.describe AgentLoop::MigrationGuard do
     expect(rules(g)).to include(:blocking_index)
   end
 
+  it 'fails NOT NULL set straight onto a live table, but not when a rollback relaxes it' do
+    expect(rules(up_down('change_column_null :spots, :name, false'))).to include(:blocking_not_null)
+    expect(rules(change('change_column_null :tides, :name, false',
+                        existing: %w[spots]))).not_to include(:blocking_not_null)
+
+    relaxed = guard("  def up\n    enforce_not_null(:spots, :name)\n  end\n\n  " \
+                    "def down\n    change_column_null :spots, :name, true\n  end")
+    expect(rules(relaxed)).not_to include(:blocking_not_null)
+  end
+
+  it 'fails a check constraint that validates a live table in one step' do
+    expect(rules(change("add_check_constraint :spots, 'lat IS NOT NULL', name: 'c'"))).to include(:validating_check)
+    safe = change("add_check_constraint :spots, 'lat IS NOT NULL', name: 'c', validate: false")
+    expect(rules(safe)).not_to include(:validating_check)
+  end
+
+  it 'fails a migration without the frozen string literal comment' do
+    diff = build_diff({ path => { status: :added, added: ['class ChangeThings < ActiveRecord::Migration[8.0]', 'end'] } }
+                        .merge(schema))
+    g = described_class.new(diff: diff, existing_tables: %w[spots], base_schema_version: 20_261_211_120_000)
+
+    expect(g.verdict).to eq(:fail)
+    expect(rules(g)).to include(:frozen_string_literal)
+  end
+
   it 'fails a concurrent index inside a transaction' do
     expect(rules(change('add_index :spots, :x, algorithm: :concurrently'))).to include(:concurrent_in_transaction)
   end

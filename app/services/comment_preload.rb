@@ -60,7 +60,7 @@ class CommentPreload
   def winners
     Comment.where(id: winner_ids)
            .includes(:likes, user: { avatar_attachment: :blob })
-           .each { |comment| attach_commentable(comment) }
+           .each { |comment| attach_commentable(comment) } # rubocop:disable Rails/FindEach -- a handful of ids; the relation is the return value
   end
 
   # Hand each comment the page's own card record as its commentable instead of

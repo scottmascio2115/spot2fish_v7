@@ -135,19 +135,18 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     end
   end
   let(:trophy) { Trophy.find_by!(catch: public_catch) }
-
-  before do
-    create(:comment, commentable: private_spot, user: owner, body: 'PRIVATE-THREAD-COMMENT')
-    create(:comment, commentable: honey_hole, user: owner, body: 'Great spot')
-    viewer.follow(owner) # the owner's content reaches the viewer's crew feed
-  end
-
   # Three decimals of an exact coordinate are enough to call it a leak.
   let(:exact_coordinates) do
     %w[27.123 82.654 26.345 80.456 28.234 81.765]
   end
   let(:private_text) do
     %w[Privatehole PRIVATE-SPOT-NOTES Sharedhole SHARED-SPOT-NOTES PRIVATE-CATCH-NOTES PRIVATE-THREAD-COMMENT]
+  end
+
+  before do
+    create(:comment, commentable: private_spot, user: owner, body: 'PRIVATE-THREAD-COMMENT')
+    create(:comment, commentable: honey_hole, user: owner, body: 'Great spot')
+    viewer.follow(owner) # the owner's content reaches the viewer's crew feed
   end
 
   def leaks_in(body)

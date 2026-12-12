@@ -14,7 +14,9 @@ module Spot2fishClone
     config.load_defaults 8.0
     config.autoload_paths << Rails.root.join('lib')
     config.eager_load_paths << Rails.root.join('lib')
-    config.autoload_paths += %W(#{Rails.root}/app/errors)
+    # lib/rubocop holds lint cops (tooling that needs the rubocop gem), not app code.
+    Rails.autoloaders.main.ignore(Rails.root.join('lib/rubocop'))
+    config.autoload_paths += %W[#{Rails.root.join('app/errors')}]
 
     # Base URL for the hand-written links in mailer views (calls to action, the
     # unsubscribe footer). Follows APP_HOST when it is set; otherwise the

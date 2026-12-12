@@ -259,10 +259,10 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   end
 
   def day_range
-    Time.zone.now.beginning_of_day..Time.zone.now.end_of_day
+    Time.zone.now.all_day
   end
 
   def week_range
-    Time.zone.now.beginning_of_week..Time.zone.now.end_of_week
+    Time.zone.now.all_week
   end
 end

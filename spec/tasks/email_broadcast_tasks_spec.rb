@@ -92,7 +92,7 @@ RSpec.describe 'email broadcast rake tasks' do
 
       expect { invoke(task) }.to output(/sent 2 recipient\(s\); 0 failed/).to_stdout
 
-      expect(recipients).to match_array(['member@example.com', 'lead@example.com'])
+      expect(recipients).to contain_exactly('member@example.com', 'lead@example.com')
       expect(sent.map { |message| message[:mail].subject }.uniq)
         .to eq(['🎣 Spot2Fish is now on iPhone — get the app'])
     end

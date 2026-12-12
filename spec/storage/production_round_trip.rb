@@ -23,7 +23,7 @@ end
 service = ActiveStorage::Blob.service
 emulator = ENV.fetch('AZURE_STORAGE_BLOB_HOST')
 target = service.respond_to?(:client) ? service.client.generate_uri('probe').to_s : service.class.name
-unless Rails.env.production? && target.start_with?("#{emulator}/") && !target.include?('core.windows.net')
+unless Rails.env.production? && target.start_with?("#{emulator}/") && target.exclude?('core.windows.net')
   abort("Refusing to run: expected production mode against #{emulator}, got #{Rails.env} against #{target}")
 end
 

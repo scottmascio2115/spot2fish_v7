@@ -52,7 +52,7 @@ RSpec.describe StarterFeed::YoutubeFetcher do
     end
 
     it 'de-duplicates videos returned across persona queries' do
-      expect(fetcher.run.map { |video| video['url'] }).to eq(['https://www.youtube.com/watch?v=abc123'])
+      expect(fetcher.run.pluck('url')).to eq(['https://www.youtube.com/watch?v=abc123'])
     end
   end
 
@@ -89,7 +89,7 @@ RSpec.describe StarterFeed::YoutubeFetcher do
     end
 
     it 'de-duplicates videos across orders and channels' do
-      expect(fetcher.run.map { |video| video['url'] }).to eq(['https://www.youtube.com/watch?v=abc123'])
+      expect(fetcher.run.pluck('url')).to eq(['https://www.youtube.com/watch?v=abc123'])
     end
 
     it 'uses a channel_id directly, without resolving it via the channels endpoint' do
@@ -154,7 +154,7 @@ RSpec.describe StarterFeed::YoutubeFetcher do
     it 'maps playlist items to the videos.yml shape, dropping off-topic uploads' do
       videos = fetcher.recent_uploads
 
-      expect(videos.map { |video| video['url'] }).to eq(['https://www.youtube.com/watch?v=up1'])
+      expect(videos.pluck('url')).to eq(['https://www.youtube.com/watch?v=up1'])
       expect(videos.first['title']).to eq('Topwater Bass Blowups')
       expect(videos.first['channel']).to eq('Trusted')
       expect(videos.first['link_image_url']).to eq('https://i.ytimg.com/vi/up1/hqdefault.jpg')
@@ -183,7 +183,7 @@ RSpec.describe StarterFeed::YoutubeFetcher do
     end
 
     it 'keeps only the videos that actually read like fishing' do
-      urls = fetcher.run.map { |video| video['url'] }
+      urls = fetcher.run.pluck('url')
 
       expect(urls).to include('https://www.youtube.com/watch?v=fish1')
       expect(urls).not_to include('https://www.youtube.com/watch?v=pop1')

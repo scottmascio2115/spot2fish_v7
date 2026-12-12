@@ -175,9 +175,9 @@ RSpec.describe StructuredLog do
     let(:production) { Rails.root.join('config/environments/production.rb').read }
 
     it 'logs JSON to STDOUT unless LOG_FORMAT=plain' do
-      expect(production).to include('config.logger = StructuredLog.logger(STDOUT)',
+      expect(production).to include('config.logger = StructuredLog.logger($stdout)',
                                     'config.middleware.swap Rails::Rack::Logger, StructuredLog::RequestLogger',
-                                    'if ENV["LOG_FORMAT"] == "plain"')
+                                    "if ENV['LOG_FORMAT'] == 'plain'")
     end
 
     it 'does not switch the format on outside production' do

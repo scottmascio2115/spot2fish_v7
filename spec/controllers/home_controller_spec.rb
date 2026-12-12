@@ -15,12 +15,12 @@ RSpec.describe HomeController, type: :controller do
     end
 
     it 'skips the authentication before action' do
-      expect(controller).to receive(:authenticate_user!).never
+      expect(controller).not_to receive(:authenticate_user!)
       get :index
     end
 
     it 'skips the eula before action' do
-      expect(controller).to receive(:ensure_eula!).never
+      expect(controller).not_to receive(:ensure_eula!)
       get :index
     end
   end
