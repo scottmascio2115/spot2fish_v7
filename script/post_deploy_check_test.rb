@@ -48,7 +48,7 @@ module PostDeployCheckTest
 
   GATE = File.join(RuntimeSmoke::ROOT, 'bin', 'post-deploy-check')
   MONITOR = File.join(RuntimeSmoke::ROOT, 'bin', 'production-monitor')
-  MONITOR_CHECKS = %w[csp-report-only hsts ready revision security-headers tls-certificate].freeze
+  MONITOR_CHECKS = %w[csp hsts ready revision security-headers tls-certificate].freeze
   READY_CHECKS = %w[database migrations cache_redis cable_redis queue_supervisor queue_backlog failed_jobs
                     recurring_tasks storage].freeze
   # Values sent as request parameters that must never reach the log.
@@ -58,7 +58,7 @@ module PostDeployCheckTest
   PAGES = %w[home sign-in spots-index spot].freeze
   # Every check the gate reports. A healthy run must print each one as PASS, so
   # a check that silently stops running is caught too.
-  CHECKS = (%w[health ready revision http-redirect https-no-loop hsts security-headers csp-report-only
+  CHECKS = (%w[health ready revision http-redirect https-no-loop hsts security-headers csp
                spot-cache robots sitemap] +
             PAGES.flat_map { |page| ["page:#{page}", "prefetch:#{page}", "assets:#{page}"] }).sort.freeze
 
@@ -188,7 +188,7 @@ module PostDeployCheckTest
   SPOT = %r{\A/fishing-spots/(?!map)[^/?]+\z}
   PREFETCH_META = /<meta name="turbo-prefetch"[^>]*>/
   PAGE_CHECKS = ->(page) { ["page:#{page}", "prefetch:#{page}", "assets:#{page}"] }
-  HOME_HEADER_CHECKS = %w[https-no-loop hsts security-headers csp-report-only].freeze
+  HOME_HEADER_CHECKS = %w[https-no-loop hsts security-headers csp].freeze
 
   # name => [fault, the checks it must fail (exactly), extra gate arguments]
   SCENARIOS = {
@@ -208,8 +208,8 @@ module PostDeployCheckTest
     'no HSTS header' => [on('/', &without('strict-transport-security')), %w[hsts]],
     'HSTS switched off (max-age=0)' => [on('/', &with_header('strict-transport-security', 'max-age=0')), %w[hsts]],
     'a security header is missing' => [on('/', &without('x-content-type-options')), %w[security-headers]],
-    'the CSP report-only header is missing' =>
-      [on('/', &without('content-security-policy-report-only')), %w[csp-report-only]],
+    'the CSP header is missing' =>
+      [on('/', &without('content-security-policy', 'content-security-policy-report-only')), %w[csp]],
     'the home page is a 500' => [on('/', &status(500)), PAGE_CHECKS['home'] + HOME_HEADER_CHECKS],
     'the sign-in page is a 500' => [on('/users/sign_in', &status(500)), PAGE_CHECKS['sign-in']],
     'the sign-in page is not HTML' =>
@@ -382,8 +382,8 @@ module PostDeployCheckTest
         [on('/up/revision', &body { '{"revision":"unknown"}' }), %w[revision]],
       'no HSTS header' => [on(page, &without('strict-transport-security')), %w[hsts]],
       'a security header is missing' => [on(page, &without('referrer-policy')), %w[security-headers]],
-      'the CSP report-only header is missing' =>
-        [on(page, &without('content-security-policy-report-only')), %w[csp-report-only]]
+      'the CSP header is missing' =>
+        [on(page, &without('content-security-policy', 'content-security-policy-report-only')), %w[csp]]
     }
   end
 

@@ -66,7 +66,7 @@ red run is an alarm; the failing check names are in the log
 | `tls-certificate` | The certificate expires in under 14 days (or the handshake fails). | Managed certificates renew by themselves about a month ahead, so under 14 days means renewal is failing: check the platform's certificate status and DNS. 14 days leaves time for a human. |
 | `hsts` | No `Strict-Transport-Security` header, or its max-age is zero. | `config.force_ssl` was lost or a proxy strips headers. Treat as a bad deploy. |
 | `security-headers` | `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` or `X-Permitted-Cross-Domain-Policies` is missing. | Same. |
-| `csp-report-only` | The report-only Content Security Policy header is missing. | Same. |
+| `csp` | No Content Security Policy header (enforced, or report-only while `CSP_REPORT_ONLY` is set). | Same. |
 
 Limits of this signal: GitHub may start a scheduled run late or skip one under
 load, and disables schedules in a repository with no activity for 60 days. A
