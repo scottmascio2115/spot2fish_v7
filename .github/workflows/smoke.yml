@@ -13,14 +13,22 @@ name: Production smoke tests
 #      receive mail, which it deletes again. e2e/guard.ts aborts any write a
 #      test did not declare.
 #
-# Step 2 only runs when step 1 passed; the job result is the verdict. The
-# release-watcher agent triggers it right after each merge (main auto-deploys)
-# with the commit it expects to be live:
+# Step 2 only runs when step 1 passed; the job result is the verdict.
 #
-#   gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>
+# It starts by itself after every deploy: Heroku's GitHub integration creates a
+# GitHub deployment for each release of main and marks it `success` once the
+# release is live, and that deployment_status event runs this workflow with the
+# deployed commit as the expected revision. Starting it then, and never
+# earlier, matters: a run is a check on that commit, and Heroku's "wait for CI"
+# holds a deploy until every check on the commit passed, so a gate started
+# before the release deadlocks the deploy (2026-12-12). The release-watcher
+# agent reads the result and treats anything but success as "roll back".
 #
-# and treats anything but a successful run as "roll back". It also runs daily
-# with no expected revision, as a plain health check.
+# By hand, for a manual deploy that made no GitHub deployment:
+#
+#   gh workflow run smoke.yml --ref main -f expected_revision=<sha>
+#
+# It also runs daily with no expected revision, as a plain health check.
 #
 # All connection details are repository secrets; nothing sensitive is committed
 # or printed (the gate replaces the host with "<host>" in its output). The same
@@ -32,9 +40,11 @@ name: Production smoke tests
 # can tell which release passed (it resolves a Sentry issue only once a gate
 # covering its fix is green). Scheduled runs keep the plain name.
 run-name: >-
-  ${{ inputs.expected_revision && format('Post-deploy gate {0}', inputs.expected_revision) || 'Production smoke tests' }}
+  ${{ (inputs.expected_revision || github.event.deployment.sha) && format('Post-deploy gate {0}', inputs.expected_revision || github.event.deployment.sha) || 'Production smoke tests' }}
 
 on:
+  # Heroku marks its GitHub deployment `success` once the release is live.
+  deployment_status:
   workflow_dispatch:
     inputs:
       expected_revision:
@@ -59,7 +69,9 @@ on:
 
 # The four SMOKE_* secrets below reach this workflow only because it never runs
 # on pull_request: a fork cannot trigger it, and a pull request cannot change
-# what the scheduled run executes (that comes from main).
+# what the scheduled run executes (that comes from main). A deployment status
+# can only be posted by someone with write access (here: Heroku, acting for
+# the owner, for releases of main).
 permissions:
   contents: read
 
@@ -72,10 +84,15 @@ concurrency:
 jobs:
   smoke:
     name: Post-deploy gate
+    # A deployment run only for Heroku's "this release is live" status; the
+    # earlier and later statuses of the same deployment (pending, inactive)
+    # start nothing.
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' && github.event.deployment.description == 'Heroku')
     runs-on: ubuntu-24.04
-    # main auto-deploys once CI on main is green, so a gate dispatched right
-    # after a merge may wait up to 35 minutes (wait_minutes) for the release
-    # before the checks themselves start.
+    # A gate dispatched by hand before the release is live may wait up to
+    # wait_minutes for it before the checks themselves start.
     timeout-minutes: 60
     # The secrets are given only to the steps that use them, so the dependency
     # install and browser download (third-party code) never see them.
@@ -98,8 +115,10 @@ jobs:
       - name: "Gate 1 of 2: bin/post-deploy-check"
         env:
           SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
-          EXPECTED_REVISION: ${{ inputs.expected_revision }}
-          WAIT_MINUTES: ${{ inputs.wait_minutes }}
+          # A deployment run: the deployed commit, already live, so a short wait
+          # covers dynos still restarting.
+          EXPECTED_REVISION: ${{ inputs.expected_revision || github.event.deployment.sha }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes || '5' }}
         run: |
           case "${WAIT_MINUTES:-15}" in
             ''|*[!0-9]*) echo "wait_minutes must be a whole number." >&2; exit 2 ;;

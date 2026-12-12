@@ -341,7 +341,7 @@ module AgentLoop
       end
 
       CONTAINS = %w[identical ahead].freeze
-      GATE_RUNS = 'event=workflow_dispatch&status=success&per_page=100'
+      GATE_RUNS = 'status=success&per_page=100' # dispatched or started by a deployment; the title marks a gate
 
       def initialize(repo:, runner: nil)
         @repo = repo
@@ -356,7 +356,7 @@ module AgentLoop
         end
       end
 
-      # The earliest successful dispatched post-deploy gate, started after the
+      # The earliest successful post-deploy gate (titled with its revision), started after the
       # merge, whose expected revision contains the merge commit.
       def gate_covering(merge_sha, after:)
         runs = call("repos/#{@repo}/actions/workflows/smoke.yml/runs?#{GATE_RUNS}")
