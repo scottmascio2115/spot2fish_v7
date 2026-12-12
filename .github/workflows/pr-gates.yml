@@ -67,7 +67,11 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Run JS unit tests with coverage
         # Writes coverage/js/coverage-final.json (per-line and per-branch hits).
-        run: yarn test:coverage
+        # The whole-app JS floor is the Vitest job's to enforce: when only that
+        # floor fails here the report is still written, and the next step must
+        # run to name the lines. When a test fails no report is written, and
+        # the next step fails for want of it.
+        run: yarn test:coverage || echo "::warning::yarn test:coverage failed; see the Vitest check"
       - name: Every changed JS line is run by a test
         run: |
           set -o pipefail
