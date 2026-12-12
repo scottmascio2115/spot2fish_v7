@@ -166,7 +166,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       event = sent(sentry_error_events.sole)
       expect(event['extra']).to eq('blob_id' => user.avatar.blob.id)
       expect(event['exception']['values'].last).to include('type' => 'RuntimeError')
-      expect(everything_sent).not_to include('7719')
+      expect(everything_sent).not_to include('private name')
     end
   end
 
