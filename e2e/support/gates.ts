@@ -89,11 +89,14 @@ export async function openAs(browser: Browser, role: Role, world: World, theme?:
 }
 
 // Opens a page and waits until it has settled the way a person sees it: the
-// Material components are upgraded, fonts are in, and the busy spinner is gone.
+// Material components are upgraded, fonts are in, charts are drawn, and the
+// busy spinner is gone.
 export async function visit(page: Page, path: string): Promise<void> {
   const response = await page.goto(path);
   expect(response?.status(), `GET ${path}`).toBe(200);
+  // Chartkick paints a grey "Loading..." into each chart box until it draws.
   await page.waitForFunction(() => document.fonts.status === 'loaded'
-    && document.querySelectorAll(':not(:defined)').length === 0);
+    && document.querySelectorAll(':not(:defined)').length === 0
+    && ![...document.querySelectorAll('[id^="chart-"]')].some((chart) => chart.textContent?.trim() === 'Loading...'));
   await expect(page.locator('#spinner.show')).toHaveCount(0);
 }

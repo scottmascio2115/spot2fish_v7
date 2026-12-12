@@ -20,3 +20,6 @@ document.addEventListener('turbo:before-cache', () => {
   document.querySelectorAll('md-menu[open]').forEach((el) => el.close());
   document.querySelectorAll('md-dialog[open]').forEach((el) => el.close());
 });
+
+import { submitOnEnter } from "./implicit_submit"
+document.addEventListener('keydown', submitOnEnter);

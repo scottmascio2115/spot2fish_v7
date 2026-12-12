@@ -1,5 +1,7 @@
 <% flash.each do |type, message| %>
-  <div class="m3-snackbar m3-snackbar--<%= flash_css_class(type) %>" data-controller="removals" role="status">
+  <%# A failure interrupts (role="alert"); anything else waits its turn (role="status"). %>
+  <div class="m3-snackbar m3-snackbar--<%= flash_css_class(type) %>" data-controller="removals"
+       role="<%= flash_css_class(type) == 'error' ? 'alert' : 'status' %>">
     <%= message %>
   </div>
 <% end %>
