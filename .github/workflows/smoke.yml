@@ -27,6 +27,12 @@ name: Production smoke tests
 # post-deploy-check.yml (the gate, against healthy and deliberately broken
 # releases) and the `e2e` job in ci.yml (this Playwright suite, against an app
 # booted in the runner).
+# A gate run is titled with the revision it proved live, so bin/sentry-sync
+# can tell which release passed (it resolves a Sentry issue only once a gate
+# covering its fix is green). Scheduled runs keep the plain name.
+run-name: >-
+  ${{ inputs.expected_revision && format('Post-deploy gate {0}', inputs.expected_revision) || 'Production smoke tests' }}
+
 on:
   workflow_dispatch:
     inputs:

@@ -10,6 +10,7 @@ ios: false              # true if it touches ios/ (needs a supervised bin/ios-te
 flag: none              # feature flag for user-visible changes (FeatureFlag.enabled?(:name)); none for invisible health work
 hard_stop: []           # categories only Scott decides: secrets, billing, user_data_deletion, app_store, gate_integrity, product
 overlaps: []            # card ids touching the same hot files (orchestrator serializes them)
+sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: []              # .claude/skills to load, e.g. [feed, spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer

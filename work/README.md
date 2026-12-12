@@ -5,7 +5,7 @@ Drafts and reports written by the standalone agents in `.claude/agents/`. Nothin
 | Folder | Agent (command) | Committed? |
 | --- | --- | --- |
 | `release_notes/` | release-notes-writer (`/release-notes`) | yes, when Scott wants |
-| `triage/` | triager (`/triage`) | yes |
+| `triage/` | triager (`/triage`, and `/feature-loop sentry`: `<date>-sentry.json` is the day's intake batch) | yes |
 | `feedback/` | feedback-analyst (`/feedback`) | no, gitignored (quotes from users) |
 | `seo/` | seo-writer (`/seo-refresh`) | yes |
 | `moderation/` | moderation-assistant (`/mod-queue`) | no, gitignored (reported content) |

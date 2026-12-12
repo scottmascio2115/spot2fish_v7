@@ -32,6 +32,7 @@ ruby script/ci/workflow_policy.rb  # house rules for .github/workflows (with act
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
 bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
+bin/sentry-sync intake|record|resolve  # daily Sentry hand-off for /feature-loop sentry (only writer to Sentry; docs/agent_workflow.md step 1e)
 bin/post-deploy-check <https-url> [sha]  # post-deploy gate: curl checks of a live release (run by smoke.yml, then Playwright)
 bin/rails db:seed  # seed dev data: idempotent + deterministic; QA fixture users in the run-app skill (password "password")
 yarn build         # bundle JS; yarn build:css for SCSS

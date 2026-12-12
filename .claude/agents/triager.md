@@ -13,6 +13,7 @@ Your prompt gives any of:
 - pasted Sentry issues, stack traces, or a Sentry export (JSON/CSV),
 - Sentry issue URLs or ids,
 - `since <date>` (default: last 7 days),
+- `batch <path>`: the JSON written by `bin/sentry-sync intake` (the daily Sentry run). Triage exactly those issues, no others; each entry has its `reason` (`new`, `regressed` after a fix we shipped, `reopened` because it was still seen after the fix went live, `stale_claim` when an earlier idea for it went nowhere). For `regressed`/`reopened`, find the earlier PR (`gh api 'search/issues?q=repo:{owner}/{repo}+is:pr+"Sentry-Issue: <id>"'`) and say in the idea why that fix did not hold.
 - "reports": also look at the admin report queue for patterns.
 
 ## Gather (read-only)
@@ -49,9 +50,12 @@ Strip user data from everything you write: no emails, names, IPs, request params
 - Status: new
 - Problem: <who hits it and what they see>
 - Evidence: <Sentry link or triage report section>, <events>/<users> since <date>
+- Sentry: <every issue id in the group, comma-separated>
 - Proposal: <fix direction, 2 sentences>
 - Value: high | medium | low  ·  Effort: S | M | L
 - Risks: <invariants at risk>
 ```
+
+Every P1/P2 idea carries the `- Sentry:` line with the ids of all issues in its group: that line is how `bin/sentry-sync record` claims the issues for the idea, and an issue from a batch that is on no idea's `- Sentry:` line is marked skipped (noise/P3) in Sentry. So put each batch issue you think needs fixing on an idea, and say in the report's "Ignored" line why each other one was skipped.
 
 Do not write cards directly; the refiner turns ideas into cards. Reply with the report path, the P1/P2 lines, and the new idea ids.
