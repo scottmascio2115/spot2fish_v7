@@ -117,6 +117,24 @@ RSpec.describe TrophyAwarder do
       expect([row.likes.count, row.comments.count]).to eq([1, 1])
     end
 
+    # The parked holder is found through the trophy row's catch_id. Rows here
+    # are numbered far from any catch, so looking it up by the row's own id
+    # (or anything but catch_id) finds nobody and the row would be dropped.
+    it 'finds the parked holder by the trophy row\'s catch, not by the row\'s own id' do
+      Trophy.where(fish: fish).delete_all
+      ActiveRecord::Base.connection.execute(
+        "SELECT setval(pg_get_serial_sequence('trophies', 'id'), (SELECT COALESCE(MAX(id), 0) FROM trophies) + 100000)"
+      )
+      described_class.reevaluate_for(fish.id)
+      row = trophy_row
+      expect(row.id).not_to eq(winner.id)
+
+      create(:report, reportable: winner)
+
+      expect(trophy_row).to eq(row)
+      expect(holder).to eq(winner)
+    end
+
     it 'moves a parked trophy to the first catch that can take it' do
       create(:report, reportable: winner)
 
