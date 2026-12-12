@@ -40,7 +40,7 @@ class ReportsController < ApplicationController
         render turbo_stream: turbo_stream.prepend('flash', partial: 'layouts/flash_messages'),
                status: :too_many_requests
       end
-      format.html { redirect_back fallback_location: feed_path, alert: message }
+      format.html { redirect_back_or_to feed_path, alert: message }
     end
   end
 
