@@ -63,6 +63,12 @@ class PublicPageFetcher
     Timeout.timeout(TOTAL_TIMEOUT) { follow(url) }
   end
 
+  # A host whose last label is a number ("2130706433", "0177.0.0.1", "0x7f.1",
+  # "127.0.0.1.") is an address in some spelling, never a domain name. Only the
+  # plain forms IPAddr reads are taken; the others are read differently by
+  # different resolvers, so they are never looked up.
+  NUMERIC_HOST = /(?:\A|\.)(?:\d+|0x\h*)\.?\z/i
+
   # The address to connect to for `host`, or nil when the name does not
   # resolve or any of its addresses is not public.
   def public_address(host)
@@ -99,7 +105,10 @@ class PublicPageFetcher
   end
 
   def resolve(host)
-    Resolv.getaddresses(host.to_s).map { |address| parse_address(address) }
+    host = host.to_s
+    return [parse_address(host)] if host.include?(':') || host.match?(NUMERIC_HOST)
+
+    Resolv.getaddresses(host).map { |address| parse_address(address) }
   rescue Resolv::ResolvError
     []
   end

@@ -54,6 +54,12 @@ RSpec.describe PublicPageFetcher do
       expect(fetch).to have_attributes(url: 'https://www.example.test/final', body: 'moved here')
     end
 
+    it 'stops at a redirect whose target is not a URL' do
+      stub_request(:get, url).to_return(status: 302, headers: { 'Location' => 'http://exa mple.test/%' })
+
+      expect(fetch).to be_nil
+    end
+
     it 'follows a relative redirect on the same host' do
       stub_request(:get, url).to_return(status: 301, headers: { 'Location' => '/redfish/' })
       stub_request(:get, "#{url}/").to_return(status: 200, body: 'slash')
@@ -247,13 +253,31 @@ RSpec.describe PublicPageFetcher do
       expect(fetch).to be_nil
     end
 
-    # Resolv does not treat these as addresses, so they do not resolve and are
-    # never handed to a resolver that would.
-    %w[http://2130706433/ http://0177.0.0.1/ http://0x7f.0.0.1/ http://127.1/].each do |disguised|
+    it 'refuses a host whose lookup fails' do
+      allow(Resolv).to receive(:getaddresses).and_raise(Resolv::ResolvError)
+
+      expect(fetch).to be_nil
+    end
+
+    # Other spellings of an address. Some resolvers read them as one, so they
+    # are refused by their shape and never looked up, whatever a lookup says.
+    %w[http://2130706433/ http://0177.0.0.1/ http://0x7f.0.0.1/ http://127.1/ http://0x7f000001/
+       http://017700000001/ http://1.0x7f.0.1/ http://127.0.0.1./].each do |disguised|
       it "refuses the disguised loopback URL #{disguised}" do
+        allow(Resolv).to receive(:getaddresses).and_return([public_ip])
+
         expect(fetch(disguised)).to be_nil
         expect(a_request(:any, /.*/)).not_to have_been_made
       end
+    end
+
+    it 'never looks up a name that is shaped like an address' do
+      allow(Resolv).to receive(:getaddresses).and_return([public_ip])
+
+      fetch('http://0177.0.0.1/')
+      fetch('http://2130706433/')
+
+      expect(Resolv).not_to have_received(:getaddresses)
     end
 
     it 'accepts ordinary public addresses' do
