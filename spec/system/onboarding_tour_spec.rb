@@ -4,7 +4,7 @@ require 'rails_helper'
 
 # The `:onboarding` tag flips the master switch back on for these examples; it's
 # off for every other system spec (spec/support/onboarding_tour.rb).
-RSpec.describe 'Onboarding tour', :onboarding, type: :system, js: true do
+RSpec.describe 'Onboarding tour', :js, :onboarding, type: :system do
   let(:me) { create(:user, email: 'newangler@example.com') }
   let(:guide) { create(:user, email: 'guide@example.com') }
 

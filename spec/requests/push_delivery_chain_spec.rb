@@ -94,7 +94,7 @@ RSpec.describe 'Push delivery, action to APNs', type: :request do
 
       post likes_path, params: { likeable_type: 'Post', likeable_id: target.id }
 
-      expect(pushed.map(&:token)).to match_array([device.token, second.token])
+      expect(pushed.map(&:token)).to contain_exactly(device.token, second.token)
       expect(Apnotic::Connection).to have_received(:new).once
     end
 

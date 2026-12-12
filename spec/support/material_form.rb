@@ -115,10 +115,10 @@ module MaterialFormHelpers
   end
 
   def wait_until(description)
-    deadline = Time.now + Capybara.default_max_wait_time
+    deadline = Time.zone.now + Capybara.default_max_wait_time
     loop do
       return if yield
-      raise "timed out trying to #{description}" if Time.now > deadline
+      raise "timed out trying to #{description}" if Time.zone.now > deadline
 
       sleep 0.05 # sleep-ok: poll interval of a bounded wait for a condition
     end

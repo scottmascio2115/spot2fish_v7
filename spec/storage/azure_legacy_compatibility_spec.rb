@@ -86,7 +86,7 @@ RSpec.describe 'Blobs stored by the old Azure adapter', :azurite do
 
       # test-off: needs blobs written by the old adapter, which lives in its own bundle |
       # tracking: storage-azurite.yml seeds them and sets AZURITE_REQUIRED, which turns this skip into a failure
-      skip 'run spec/storage/legacy_adapter/seed.rb first (see its header) to enable'
+      skip 'run spec/storage/legacy_adapter/seed.rb first (see its header) to enable' # rubocop:disable RSpec/Pending
     end
 
     let(:manifest) { JSON.parse(File.read(manifest_file), symbolize_names: true) }

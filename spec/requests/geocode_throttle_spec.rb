@@ -19,12 +19,12 @@ RSpec.describe 'Geocode search rate limiting', type: :request do
   # a boundary splits its tally across two windows and never trips the limit.
   # Freeze the clock at the start of a 5-minute slot (which also opens a
   # 1-minute geocode/global slot) so every request lands in the same window.
-  before { travel_to Time.zone.at((Time.current.to_i / 300) * 300) }
-  after { travel_back }
+  before do
+    travel_to Time.zone.at((Time.current.to_i / 300) * 300)
+    sign_in user
+  end
 
   let(:user) { create(:user) }
-
-  before { sign_in user }
 
   it 'lets a burst of 30 location searches from one IP through, then 429s the 31st' do
     30.times do |i|

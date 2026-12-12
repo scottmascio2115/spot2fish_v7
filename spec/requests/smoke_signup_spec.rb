@@ -16,8 +16,7 @@ RSpec.describe 'Smoke sign-up accounts', type: :request do
 
   before do
     allow(TurnstileVerifier).to receive(:verify).and_return(false)
-    allow(Rails.application.credentials).to receive(:SMOKE_TEST_TOKEN).and_return(nil)
-    allow(Rails.application.credentials).to receive(:SMOKE_TEST_EMAIL).and_return(nil)
+    allow(Rails.application.credentials).to receive_messages(SMOKE_TEST_TOKEN: nil, SMOKE_TEST_EMAIL: nil)
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:[]).with('SMOKE_TEST_TOKEN').and_return(token)
     allow(ENV).to receive(:[]).with('SMOKE_TEST_EMAIL').and_return(smoke_email)

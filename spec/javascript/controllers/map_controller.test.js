@@ -82,6 +82,18 @@ describe("map_controller coordinate guards and options", () => {
     expect(L.circleMarker).not.toHaveBeenCalled()
   })
 
+  it("does not turn a blank coordinate into 0", async () => {
+    await mount("map", MapController, html('data-map-lat-value="27.95" data-map-lng-value=""'))
+    expect(L.map).not.toHaveBeenCalled()
+
+    await mount("map", MapController, html('data-map-lat-value="" data-map-lng-value="-82.46"'))
+    expect(L.map).not.toHaveBeenCalled()
+
+    await mount("map", MapController, html('data-map-lat-value="27.95" data-map-lng-value="   "'))
+    expect(L.map).not.toHaveBeenCalled()
+    expect(L.circleMarker).not.toHaveBeenCalled()
+  })
+
   it("does not build a map from non-numeric coordinates", async () => {
     await mount("map", MapController, html('data-map-lat-value="abc" data-map-lng-value="-82.46"'))
     expect(L.map).not.toHaveBeenCalled()

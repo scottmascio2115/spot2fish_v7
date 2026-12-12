@@ -20,7 +20,6 @@ RSpec.describe 'Account email rate limiting', type: :request do
   # Rack::Attack windows are epoch-aligned; start at the top of a 20-minute
   # slot so a burst can never straddle two windows.
   before { travel_to Time.zone.at((Time.current.to_i / 1200) * 1200) }
-  after { travel_back }
 
   let!(:user) { create(:user, email: 'angler@example.com') }
 

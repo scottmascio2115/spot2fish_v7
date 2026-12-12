@@ -59,7 +59,7 @@ RSpec.configure do |config|
     driven_by :rack_test
   end
 
-  config.before(:each, type: :system, js: true) do
+  config.before(:each, :js, type: :system) do
     driven_by :selenium_chrome_headless
     # Start (or confirm) the browser here, with a short timeout and a bounded
     # retry, so a browser that comes up stuck costs about a minute instead of failing

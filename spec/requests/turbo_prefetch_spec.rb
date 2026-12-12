@@ -11,7 +11,7 @@ RSpec.describe 'Turbo prefetch opt-out', type: :request do
 
   def layout_files
     Rails.root.glob('app/views/layouts/*.html*.erb').reject do |file|
-      file.basename.to_s.start_with?('_') || file.basename.to_s.start_with?('mailer')
+      file.basename.to_s.start_with?('_', 'mailer')
     end
   end
 

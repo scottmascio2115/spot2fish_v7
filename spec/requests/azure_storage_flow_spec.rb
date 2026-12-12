@@ -33,14 +33,14 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
   # The src of the first <img> on the page that points at Active Storage and
   # belongs to `blob` (redirect mode: /rails/active_storage/...).
   def image_src_for(blob)
-    sources = Nokogiri::HTML(response.body).css('img').pluck('src').compact
+    sources = response.parsed_body.css('img').pluck('src').compact
     sources.find { |src| src.include?('/rails/active_storage/') && src.include?(blob.signed_id) } ||
       raise("no Active Storage <img> for blob #{blob.id} among #{sources.inspect}")
   end
 
   # The src of the JPEG variant <img> (a HEIC original is never linked directly).
   def variant_src
-    Nokogiri::HTML(response.body).css('img').pluck('src').compact
+    response.parsed_body.css('img').pluck('src').compact
             .find { |candidate| candidate.include?('/rails/active_storage/representations/') }
   end
 
@@ -152,7 +152,7 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
 
       # test-off: a developer machine may have an ImageMagick without HEIC |
       # tracking: storage-azurite.yml installs one and sets AZURITE_REQUIRED, which turns this skip into a failure
-      skip 'needs ImageMagick with HEIC support'
+      skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending
     end
 
     def expect_jpeg(served)
@@ -178,7 +178,7 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(service.exist?(variant_blob.key)).to be(true)
 
       # A second request reuses the stored variant instead of making another.
-      expect { expect_jpeg(fetch_through_app(src)) }.not_to(change { stored_keys.size })
+      expect { expect_jpeg(fetch_through_app(src)) }.not_to(change(stored_keys, :size))
     end
 
     it 'has the original and its variant removed from the container when the post is deleted' do

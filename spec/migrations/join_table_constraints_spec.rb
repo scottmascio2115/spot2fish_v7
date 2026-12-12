@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-Dir[Rails.root.join('db/migrate/2026121119000*.rb')].each { |file| require file }
+Rails.root.glob('db/migrate/2026121119000*.rb').each { |file| require file }
 
 # The constraint migrations must run unattended on a database that still holds
 # the rows the constraints forbid. Nobody inspects the data first, so this spec
@@ -26,7 +26,7 @@ module JoinConstraintsMigrationSpec
 
   # The four tables exactly as db/schema.rb had them before these migrations,
   # plus bare parents for the foreign keys to point at.
-  PRE_MIGRATION_DDL = <<~SQL
+  PRE_MIGRATION_DDL = <<~SQL.squish
     CREATE TABLE users (id bigserial PRIMARY KEY);
     CREATE TABLE spots (id bigserial PRIMARY KEY);
     CREATE TABLE trips (id bigserial PRIMARY KEY);

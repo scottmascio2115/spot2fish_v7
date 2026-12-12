@@ -24,6 +24,8 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
     @spot = Spot.new
   end
 
+  def edit; end
+
   def create
     @spot = build_spot
 
@@ -54,8 +56,6 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
       redirect_to spots_path, alert: "Couldn't mark this spot. Please try again."
     end
   end
-
-  def edit; end
 
   def update
     if @spot.update(spot_params)
@@ -182,6 +182,6 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   end
 
   def selected_catch_ids
-    Array(params.dig(:spot, :catch_ids)).reject(&:blank?).map(&:to_i)
+    Array(params.dig(:spot, :catch_ids)).compact_blank.map(&:to_i)
   end
 end

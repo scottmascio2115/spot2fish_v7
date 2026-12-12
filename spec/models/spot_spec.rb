@@ -132,11 +132,11 @@ RSpec.describe Spot, type: :model do
     end
 
     it 'returns all spots when the query is blank' do
-      expect(Spot.search_by_name('')).to match_array([bass_spot, trout_spot])
+      expect(Spot.search_by_name('')).to contain_exactly(bass_spot, trout_spot)
     end
 
     it 'returns all spots when the query is nil' do
-      expect(Spot.search_by_name(nil)).to match_array([bass_spot, trout_spot])
+      expect(Spot.search_by_name(nil)).to contain_exactly(bass_spot, trout_spot)
     end
 
     it 'treats LIKE wildcards in the query as literal characters' do
