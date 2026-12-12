@@ -1,0 +1,132 @@
+name: Mutation testing
+
+# Coverage says a line ran. It does not say a test would fail if the line were
+# wrong. For the files where a wrong line is a privacy leak, an authorization
+# hole or runaway AI spend (config/mutation.yml), bin/mutation-test makes one
+# small fault at a time (a flipped comparison, a negated condition, a removed
+# guard clause, a limit off by one) and runs the specs named for the file. A
+# fault no spec notices is a surviving mutant, and it fails this workflow
+# unless config/mutation.yml lists it as equivalent, with the reason.
+#
+# Runs on pull requests that touch those files, their specs or the runner;
+# nightly, so a spec weakened elsewhere is still caught; and on demand.
+# Bounded in time: the mutants are split over four parallel jobs, and each
+# stops starting mutants after 13 minutes and fails as unfinished rather than
+# run on.
+#
+# Needs no secrets and reaches nothing outside the runner: the databases are
+# created in the throwaway Postgres service below.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "config/mutation.yml"
+      - "bin/mutation-test"
+      - "script/agent_loop/mutation*.rb"
+      - ".github/workflows/mutation.yml"
+      # The subjects in config/mutation.yml.
+      - "app/models/spot.rb"
+      - "app/services/public_spot_search.rb"
+      - "app/helpers/spots_helper.rb"
+      - "app/helpers/comments_helper.rb"
+      - "app/models/catch.rb"
+      - "app/models/comment.rb"
+      - "app/controllers/application_controller.rb"
+      - "app/models/concerns/blocking.rb"
+      - "app/models/block.rb"
+      - "app/controllers/ai_controller.rb"
+      - "lib/azure_service.rb"
+      - "app/models/concerns/sign_in_lock.rb"
+      - "app/models/trip.rb"
+      - "app/models/trophy.rb"
+      - "app/services/trophy_awarder.rb"
+      - "lib/smoke_gate.rb"
+      # Their specs, and what every spec loads.
+      - "spec/models/**"
+      - "spec/services/**"
+      - "spec/helpers/**"
+      - "spec/requests/**"
+      - "spec/controllers/**"
+      - "spec/lib/**"
+      - "spec/support/**"
+      - "spec/factories/**"
+      - "spec/*_helper.rb"
+      - "db/schema.rb"
+      - "Gemfile.lock"
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mutation:
+    name: Mutants of the critical files are killed (${{ matrix.part }}/4)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # Let every part finish so one run lists every surviving mutant.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CI: "true"
+      RAILS_ENV: test
+      # Each worker replaces the database name with its own.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_mutation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Build assets
+        # Request specs render the layouts, which need the JS/CSS bundles.
+        run: |
+          yarn build
+          yarn build:css
+      - name: Run the mutants
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -o pipefail
+          bin/mutation-test --shard "$PART/4" --jobs "$(nproc)" --budget 780 | tee mutation-report.md
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f mutation-report.md ]; then
+            cat mutation-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report-${{ matrix.part }}
+          path: mutation-report.md
+          retention-days: 14
+          if-no-files-found: ignore

@@ -107,4 +107,68 @@ RSpec.describe Spot, 'visibility', type: :model do
       expect(hidden.display_lat(viewer)).to eq(41.88)
     end
   end
+
+  # The ownership and sharing checks run once per card on list pages, which
+  # preload the associations: they must answer from what is loaded, with no
+  # query, and answer the same as the query would.
+  describe 'ownership and sharing read from preloaded associations' do
+    include QueryCounter
+
+    let(:other) { create(:user) }
+    let!(:spot) { create(:spot, users: [owner]) }
+
+    # The anglers are created lazily: make them before any query is counted.
+    before { viewer }
+
+    def answers(spot)
+      [spot.owned_by?(owner), spot.owned_by?(viewer), spot.viewable_by?(viewer), spot.display_lat(viewer) == spot.lat]
+    end
+
+    it 'asks the database when nothing is loaded' do
+      fresh = described_class.find(spot.id)
+
+      expect(fresh.owned_by?(owner)).to be(true)
+      expect(described_class.find(spot.id).owned_by?(viewer)).to be(false)
+      expect(count_queries { described_class.find(spot.id).owned_by?(owner) }).to eq(2)
+    end
+
+    it 'answers from loaded user_spots without a query' do
+      loaded = described_class.includes(:user_spots, :spot_shares).find(spot.id)
+
+      expect(count_queries { expect(answers(loaded)).to eq([true, false, false, false]) }).to eq(0)
+    end
+
+    it 'answers from loaded users without a query' do
+      loaded = described_class.includes(:spot_shares).find(spot.id)
+      loaded.users.load
+
+      expect(loaded.user_spots).not_to be_loaded
+      expect(count_queries { expect(answers(loaded)).to eq([true, false, false, false]) }).to eq(0)
+    end
+
+    it 'finds a share in loaded spot_shares without a query' do
+      create(:spot_share, spot: spot, user: viewer)
+      loaded = described_class.includes(:user_spots, :spot_shares).find(spot.id)
+
+      expect(count_queries { expect(answers(loaded)).to eq([true, false, true, true]) }).to eq(0)
+    end
+
+    it 'does not take a share with someone else for a share with the viewer' do
+      create(:spot_share, spot: spot, user: other)
+      loaded = described_class.includes(:user_spots, :spot_shares).find(spot.id)
+
+      expect(answers(loaded)).to eq([true, false, false, false])
+      expect(answers(described_class.find(spot.id))).to eq([true, false, false, false])
+    end
+  end
+
+  describe '.visible_to with several owners and shares' do
+    it 'returns the spot once, however many rows the joins produce' do
+      spot = create(:spot, :public, users: [owner, create(:user)])
+      create(:spot_share, spot: spot, user: owner)
+      create(:spot_share, spot: spot, user: viewer)
+
+      expect(described_class.visible_to(owner).to_a.count(spot)).to eq(1)
+    end
+  end
 end

@@ -109,4 +109,46 @@ RSpec.describe Comment, type: :model do
       expect(post.comments.most_liked).to eq([newer, older])
     end
   end
+
+  describe '.visible_to' do
+    let(:viewer) { create(:user) }
+    let(:blocked_author) { create(:user) }
+    let!(:own) { create(:comment, user: viewer) }
+    let!(:from_blocked) { create(:comment, user: blocked_author) }
+    let!(:from_other) { create(:comment) }
+
+    it 'hides comments written by anglers the viewer has blocked, and only those' do
+      viewer.block(blocked_author)
+
+      expect(described_class.visible_to(viewer)).to contain_exactly(own, from_other)
+    end
+
+    it 'shows everything, the viewer\'s own comments included, to a viewer with no blocks' do
+      expect(described_class.visible_to(viewer)).to contain_exactly(own, from_blocked, from_other)
+    end
+
+    it 'shows everything when there is no viewer' do
+      expect(described_class.visible_to(nil)).to contain_exactly(own, from_blocked, from_other)
+    end
+  end
+
+  describe '#viewable_by?' do
+    let(:owner) { create(:user) }
+    let(:stranger) { create(:user) }
+
+    it 'follows the spot it was left on' do
+      comment = create(:comment, commentable: create(:spot, users: [owner]))
+
+      expect(comment.viewable_by?(owner)).to be(true)
+      expect(comment.viewable_by?(stranger)).to be(false)
+      expect(comment.viewable_by?(nil)).to be(false)
+    end
+
+    it 'is true for anyone on a post, which has no visibility rule of its own' do
+      comment = create(:comment)
+
+      expect(comment.viewable_by?(stranger)).to be(true)
+      expect(comment.viewable_by?(nil)).to be(true)
+    end
+  end
 end

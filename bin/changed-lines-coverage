@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Changed-lines coverage gate: fails when executable lines a change adds or
+# edits in app/, lib/ or app/javascript/ are not run by the tests.
+# Plain Ruby, no Rails boot. See .claude/skills/test/SKILL.md.
+#
+#   bin/changed-lines-coverage --only ruby --base origin/main
+#   bin/changed-lines-coverage --only js --base origin/main
+require_relative '../script/agent_loop/changed_lines_coverage'
+exit AgentLoop::ChangedLinesCoverage.cli(ARGV.dup)

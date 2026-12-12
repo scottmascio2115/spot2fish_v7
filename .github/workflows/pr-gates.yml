@@ -1,0 +1,78 @@
+name: PR gates
+
+# Two checks on what a pull request changes, as opposed to what the whole app
+# looks like afterwards. Agents write and merge code here with no human review,
+# so the diff itself has to prove it was tested.
+#
+#   Tests accompany code: a change to behaviour in app/ or lib/ must touch at
+#   least one test file (bin/tests-accompany-code states the rule and the
+#   narrow list of changes that need no test).
+#
+#   Changed JS lines are tested: every executable line the pull request adds
+#   or edits in app/javascript/ must be run by Vitest, and every branch arm it
+#   introduces must be taken (bin/changed-lines-coverage --only js).
+#
+# The Ruby half of the changed-lines gate is a step of the aggregate "RSpec"
+# job in ci.yml, the only place both RSpec legs' coverage is merged.
+#
+# Both jobs compare the pull request's merge commit with its first parent (the
+# base branch as it is now), so they see exactly what merging would change.
+# Needs no secrets and reaches nothing outside the runner.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-accompany-code:
+    name: Tests accompany code
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its parents: enough to diff against the base.
+          fetch-depth: 2
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - name: Behaviour changes come with a test change
+        # Standard-library Ruby only: no bundle install.
+        run: |
+          set -o pipefail
+          bin/tests-accompany-code --base "HEAD^1" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  js-changed-lines:
+    name: Changed JS lines are tested
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+      - name: Run JS unit tests with coverage
+        # Writes coverage/js/coverage-final.json (per-line and per-branch hits).
+        # The whole-app JS floor is the Vitest job's to enforce: when only that
+        # floor fails here the report is still written, and the next step must
+        # run to name the lines. When a test fails no report is written, and
+        # the next step fails for want of it.
+        run: yarn test:coverage || echo "::warning::yarn test:coverage failed; see the Vitest check"
+      - name: Every changed JS line is run by a test
+        run: |
+          set -o pipefail
+          bin/changed-lines-coverage --only js --base "HEAD^1" | tee -a "$GITHUB_STEP_SUMMARY"

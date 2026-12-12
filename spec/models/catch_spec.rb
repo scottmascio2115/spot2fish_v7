@@ -111,4 +111,34 @@ RSpec.describe Catch, type: :model do
       expect(described_class::WEIGHT_UNIT).to eq('lb')
     end
   end
+
+  describe '#viewable_by? for a signed-out visitor' do
+    it 'is false for a private catch' do
+      expect(create(:catch).viewable_by?(nil)).to be(false)
+    end
+  end
+
+  describe 'trophies after a save' do
+    it 'hands the old species its trophy back to the next catch when a catch changes species' do
+      bass = create(:fish)
+      trout = create(:fish)
+      winner = create(:catch, :public, :with_photo, fish: bass, length: 30)
+      runner_up = create(:catch, :public, :with_photo, fish: bass, length: 20)
+      expect(Trophy.find_by(fish: bass, category: :length).catch).to eq(winner)
+
+      winner.update!(fish: trout)
+
+      expect(Trophy.find_by(fish: bass, category: :length).catch).to eq(runner_up)
+      expect(Trophy.find_by(fish: trout, category: :length).catch).to eq(winner)
+    end
+
+    it 're-evaluates only its own species when the species did not change' do
+      catch = create(:catch, :public, :with_photo, length: 30)
+      allow(TrophyAwarder).to receive(:reevaluate_for).and_call_original
+
+      catch.update!(notes: 'released')
+
+      expect(TrophyAwarder).to have_received(:reevaluate_for).once.with(catch.fish_id)
+    end
+  end
 end

@@ -58,4 +58,15 @@ RSpec.describe Spot, 'SEO (slugs & public listing)', type: :model do
       expect(spot.slug).to eq('now-public-utah')
     end
   end
+
+  describe '.publicly_listed and smoke-test accounts' do
+    it 'leaves out a public spot owned by a smoke account and keeps one owned by a member' do
+      smoke_owned = create(:spot, :public, users: [create(:user, smoke_test: true)])
+      member_owned = create(:spot, :public, users: [create(:user)])
+      unowned = create(:spot, :public)
+
+      expect(Spot.publicly_listed).to contain_exactly(member_owned, unowned)
+      expect(Spot.not_smoke_owned).not_to include(smoke_owned)
+    end
+  end
 end
