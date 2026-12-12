@@ -14,11 +14,12 @@ class BasePublicController < ApplicationController
   # in a copy somebody already holds. See cache_listing.
   LISTING_MAX_AGE = 5.minutes
 
-  # Off in test: Capybara reuses one Chrome session across the suite, so a
-  # cacheable response (e.g. the map_data JSON) fetched in one example would be
-  # served from the browser's HTTP cache in later examples with different DBs.
+  # On unless the environment switches it off. Only config/environments/test.rb
+  # does: Capybara reuses one Chrome session across the suite, so a cacheable
+  # response (e.g. the map_data JSON) fetched in one example would be served
+  # from the browser's HTTP cache in later examples with different DBs.
   # Request specs that cover the caching switch it on for themselves.
-  class_attribute :http_caching_enabled, default: !Rails.env.test?
+  class_attribute :http_caching_enabled, default: Rails.configuration.x.public_http_caching != false
 
   # Part of every ETag this controller family sends: the two things the shared
   # layout varies on besides the action's own data.

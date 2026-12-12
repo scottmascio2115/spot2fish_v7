@@ -6,7 +6,7 @@ require 'rails_helper'
 # and fishing-style checkbox grid are form-associated custom elements, so this
 # drives them in a real browser (the request spec only posts raw params). Runs at
 # desktop and mobile so the form is exercised on both surfaces.
-RSpec.describe 'Profile editing', type: :system, js: true do
+RSpec.describe 'Profile editing', :js, type: :system do
   across_viewports do
     let(:me) { create(:user, display_name: 'Reel Deal') }
 

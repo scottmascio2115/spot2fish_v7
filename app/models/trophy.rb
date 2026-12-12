@@ -56,9 +56,7 @@ class Trophy < ApplicationRecord
 
   # Mirrors Catch#viewable_by?: the likes, comments and reports controllers all
   # consult this, so nobody can interact with a trophy they may not see.
-  def viewable_by?(user)
-    catch.viewable_by?(user)
-  end
+  delegate :viewable_by?, to: :catch
 
   def under_review?
     # One query covering both the trophy's and the catch's reports.

@@ -28,7 +28,7 @@ class Spot < ApplicationRecord
 
   has_many :user_spots, dependent: :destroy
   has_many :users, through: :user_spots
-  has_many :spot_trips
+  has_many :spot_trips, dependent: :delete_all # the foreign key cascades too
   has_many :trips, through: :spot_trips
   has_many :spot_shares, dependent: :destroy
   has_many :shared_users, through: :spot_shares, source: :user
@@ -138,7 +138,7 @@ class Spot < ApplicationRecord
   # Best human-readable location, e.g. "Tampa, FL". Falls back to the free-text
   # location/address columns, then to nothing (callers show coords instead).
   def location_label
-    city_state = [city, state].select(&:present?).join(', ')
+    city_state = [city, state].compact_blank.join(', ')
     city_state.presence || location.presence || address.presence
   end
 

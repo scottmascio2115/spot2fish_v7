@@ -5,7 +5,7 @@ require 'rails_helper'
 # The public /fishing-spots/map page: a clustered Leaflet map of every
 # publicly listed spot. Guests get name/location popups; signed-in users also
 # see the approximate coords. Runs at desktop and mobile viewports.
-RSpec.describe 'Public spots map', type: :system, js: true do
+RSpec.describe 'Public spots map', :js, type: :system do
   across_viewports do
     # Central-US coords so the marker is inside the initial viewport even at
     # mobile width (zoom 4 over [39.8, -98.6] shows a narrow longitude band).
@@ -27,7 +27,7 @@ RSpec.describe 'Public spots map', type: :system, js: true do
       within('.leaflet-popup') do
         expect(page).to have_content('Rocky Point')
         expect(page).to have_content('Kansas City, Missouri')
-        expect(page).not_to have_content('approx.')
+        expect(page).to have_no_content('approx.')
         expect(page).to have_link('View spot', href: public_spot_path(public_spot.slug))
       end
     end

@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Navigation', type: :system, js: true do
+RSpec.describe 'Navigation', :js, type: :system do
   let(:user) { create(:user) }
 
   before { sign_in_as(user) }

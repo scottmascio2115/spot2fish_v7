@@ -6,7 +6,7 @@ require 'rails_helper'
 # Feed⇆Discover segmented toggle and the per-card Follow button (which lets an
 # angler follow a content author without leaving the page). Runs at both desktop
 # and mobile viewports via `across_viewports`.
-RSpec.describe 'Feed discovery', type: :system, js: true do
+RSpec.describe 'Feed discovery', :js, type: :system do
   across_viewports do
     let(:me)     { create(:user, email: 'me@example.com') }
     let(:angler) { create(:user, email: 'mike@example.com', display_name: 'Mike') }

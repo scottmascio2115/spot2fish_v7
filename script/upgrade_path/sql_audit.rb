@@ -103,7 +103,7 @@ module UpgradePath
         elsif line.match?(/\A== \d+ \w+: migrated/)
           current = nil
         elsif (match = line.match(STATEMENT)) && match[2].match?(KEYWORDS)
-          sql = match[2].gsub('"', '').squeeze(' ').strip
+          sql = match[2].delete('"').squeeze(' ').strip
           case sql
           when /\ABEGIN\b/i then in_transaction = true
           when /\A(COMMIT|ROLLBACK)\b/i

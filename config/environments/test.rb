@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # The test environment is used exclusively to run your application's
 # test suite. You never need to work with it otherwise. Remember that
 # your test database is "scratch space" for the test suite and is wiped
@@ -20,12 +22,12 @@ Rails.application.configure do
   # this is usually not necessary, and can slow down your test suite. However, it's
   # recommended that you enable it in continuous integration systems to ensure eager
   # loading is working properly before deploying your code.
-  config.eager_load = ENV["CI"].present?
+  config.eager_load = ENV['CI'].present?
 
   config.eager_load_routes = true
 
   # Configure public file server for tests with cache-control for performance.
-  config.public_file_server.headers = { "cache-control" => "public, max-age=3600" }
+  config.public_file_server.headers = { 'cache-control' => 'public, max-age=3600' }
 
   # Show full error reports.
   config.consider_all_requests_local = true
@@ -46,7 +48,7 @@ Rails.application.configure do
   config.action_mailer.delivery_method = :test
 
   # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "example.com" }
+  config.action_mailer.default_url_options = { host: 'example.com' }
 
   # A Rails deprecation fails the spec that triggers it, so the next upgrade's
   # removals are found by CI and not in production. RAILS_DEPRECATIONS=stderr
@@ -62,6 +64,15 @@ Rails.application.configure do
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
 
+  # Switches the app reads instead of asking which environment it is in
+  # (Spot2fish/RailsEnvTest). Both default to on everywhere else; the
+  # end-to-end boot below turns them back on.
+  #   engagement_mail      ApplicationRecord.engagement_mail_enabled?
+  #   public_http_caching  BasePublicController.http_caching_enabled
+  real_backends = ENV['E2E_REAL_BACKENDS'] == '1'
+  config.x.engagement_mail = real_backends
+  config.x.public_http_caching = real_backends
+
   # --- End-to-end boot (Playwright journeys, e2e/journeys.spec.ts) -----------
   # The CI `e2e` job starts this environment with E2E_REAL_BACKENDS=1 so the
   # browser suite exercises the same moving parts as a deploy, not the test
@@ -73,7 +84,7 @@ Rails.application.configure do
   # (e2e/support/stubs.mjs) instead: Azure OpenAI and Content Safety via their
   # usual `azure_url` / `content_safety_*` variables, Nominatim and SMTP here.
   # Never set outside that job: RSpec relies on the defaults above.
-  if ENV['E2E_REAL_BACKENDS'] == '1'
+  if real_backends
     require_relative '../../lib/redis_config'
 
     config.x.e2e_real_backends = true
@@ -99,6 +110,5 @@ Rails.application.configure do
       Geocoder::Lookup.get(:nominatim).class.prepend(Module.new { def supported_protocols = %i[http https] })
       Geocoder.configure(use_https: false, nominatim: { host: "127.0.0.1:#{ENV.fetch('E2E_STUB_PORT', 4010)}" })
     end
-    config.to_prepare { BasePublicController.http_caching_enabled = true }
   end
 end

@@ -4,6 +4,7 @@ require 'rails_helper'
 
 RSpec.describe TripsController, type: :controller do
   let(:user) { create(:user) }
+
   before do
     allow(TripSummaryKickoffJob).to receive(:perform_later).and_return(nil)
   end
@@ -30,7 +31,7 @@ RSpec.describe TripsController, type: :controller do
     it 'assigns the user trips to @trips' do
       get :index
 
-      expect(assigns(:trips)).to match_array([trip1, trip2])
+      expect(assigns(:trips)).to contain_exactly(trip1, trip2)
     end
 
     it 'renders the index template' do
@@ -57,19 +58,19 @@ RSpec.describe TripsController, type: :controller do
     end
 
     context 'with invalid parameters' do
-      it 'renders the new template with unprocessable_content status' do
+      it 'renders the new template with unprocessable_content status for a blank name' do
         post :create, params: { trip: { name: '', start_date: DateTime.now, end_date: DateTime.now } }
         expect(response).to render_template(:new)
         expect(response).to have_http_status(:unprocessable_content)
       end
 
-      it 'renders the new template with unprocessable_content status' do
+      it 'renders the new template with unprocessable_content status for a blank start date' do
         post :create, params: { trip: { name: 'foo', start_date: '', end_date: DateTime.now } }
         expect(response).to render_template(:new)
         expect(response).to have_http_status(:unprocessable_content)
       end
 
-      it 'renders the new template with unprocessable_content status' do
+      it 'renders the new template for a blank end date' do
         post :create, params: { trip: { name: 'foo', start_date: DateTime.now, end_date: '' } }
         expect(response).to render_template(:new)
         expect(response).to have_http_status(:unprocessable_content)
@@ -87,9 +88,8 @@ RSpec.describe TripsController, type: :controller do
     before do
       user.spots << spot1
       user.spots << spot2
+      sign_in user
     end
-
-    before { sign_in user }
 
     context 'with valid parameters' do
       let(:valid_trip_params) do
@@ -107,7 +107,7 @@ RSpec.describe TripsController, type: :controller do
         expect(created_trip.spots).to include(spot1, spot2)
       end
 
-      it 'creates a new trip and adds spots to the trip' do
+      it 'creates one spot_trips row per spot' do
         expect do
           post :create, params: { trip: valid_trip_params }
         end.to change(SpotTrip, :count).by(2)
@@ -159,8 +159,8 @@ RSpec.describe TripsController, type: :controller do
       {
         trip: {
           name: 'Test Trip',
-          start_date: Date.today,
-          end_date: Date.today + 1.week,
+          start_date: Time.zone.today,
+          end_date: Time.zone.today + 1.week,
           emails: 'test1@example.com, test2@example.com'
         }
       }
@@ -198,8 +198,8 @@ RSpec.describe TripsController, type: :controller do
         {
           trip: {
             name: '',
-            start_date: Date.today,
-            end_date: Date.today + 1.week,
+            start_date: Time.zone.today,
+            end_date: Time.zone.today + 1.week,
             emails: 'invalid_email'
           }
         }
@@ -219,8 +219,8 @@ RSpec.describe TripsController, type: :controller do
         {
           trip: {
             name: 'Test Trip',
-            start_date: Date.today,
-            end_date: Date.today + 1.week,
+            start_date: Time.zone.today,
+            end_date: Time.zone.today + 1.week,
             spots_attributes: [{ name: 'Spot 1' }, { name: 'Spot 2' }],
             emails: 'test1@example.com, test2@example.com'
           }

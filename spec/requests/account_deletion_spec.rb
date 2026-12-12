@@ -14,7 +14,7 @@ RSpec.describe 'Account deletion', type: :request do
   # allow_n_plus_one: AR dependent-destroy cascades load each destroyed
   # post/catch's reports/likes/attachments individually. Bounded by the
   # account's own content and runs once, ever, per user — not a feed-style N+1.
-  it 'deletes an account with a full history, including Skipper chats', allow_n_plus_one: true do
+  it 'deletes an account with a full history, including Skipper chats', :allow_n_plus_one do
     chat = create(:chat, user: user)
     chat.messages.create!(role: 'user', content: 'What lures for stripers?')
     post = create(:post, user: user)
