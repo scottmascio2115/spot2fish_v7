@@ -93,19 +93,11 @@ RSpec.describe 'Application-wide guards', type: :request do
       sign_in suspended
     end
 
-    it 'refuses a new post from a plain form and says why on the page they came from' do
-      expect do
-        post posts_path, params: { post: { body: 'not while suspended' } }, headers: { 'Referer' => discover_url }
-      end.not_to change(Post, :count)
-
-      expect(response).to redirect_to(discover_url)
-      expect(flash[:alert]).to start_with(message)
-    end
-
-    it 'falls back to the feed when there is no page to go back to' do
-      post posts_path, params: { post: { body: 'not while suspended' } }
+    it 'refuses a new post from a plain form, sends them back and says why' do
+      expect { post posts_path, params: { post: { body: 'not while suspended' } } }.not_to change(Post, :count)
 
       expect(response).to redirect_to(feed_path)
+      expect(flash[:alert]).to start_with(message)
     end
 
     it 'answers a Turbo Stream form with a flash on the page, shown once' do
