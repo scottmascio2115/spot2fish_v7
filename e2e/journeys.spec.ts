@@ -189,8 +189,14 @@ test.describe('angler journeys', () => {
     // Make it public.
     await owner.goto(spotPath);
     await owner.getByRole('link', { name: /edit/i }).first().click();
-    await owner.locator('#spot_visibility').click();
-    await owner.locator('#spot_visibility md-select-option[value="public_spot"]').click();
+    const visibility = owner.locator('#spot_visibility');
+    await visibility.click();
+    await visibility.locator('md-select-option[value="public_spot"]').click();
+    // Wait for the choice to land and the menu to finish closing: a click on
+    // Save while the menu is still closing only dismisses it, and the form is
+    // never submitted.
+    await expect(visibility).toHaveJSProperty('value', 'public_spot');
+    await expect(visibility.locator('md-menu')).toHaveJSProperty('open', false);
     await owner.locator('form md-filled-button[type="submit"]').click();
     await expectFlash(owner, 'Spot was successfully updated.');
 
