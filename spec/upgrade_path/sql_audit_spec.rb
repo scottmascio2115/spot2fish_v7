@@ -108,10 +108,11 @@ RSpec.describe UpgradePath::SqlAudit do
   describe 'lock_timeout notes' do
     let(:add_column) { 'ALTER TABLE "users" ADD "locked_at" timestamp(6)' }
 
-    it 'notes a brief exclusive lock taken with no lock_timeout, without failing' do
+    it 'notes a brief exclusive lock taken with no lock_timeout, which fails the check' do
       result = audit(add_column)
 
       expect(result.migrations.first.notes).to contain_exactly(a_string_matching(/no lock_timeout/))
+      expect(result).to be_unguarded_locks
       expect(result).not_to be_unsafe
     end
 
@@ -123,7 +124,10 @@ RSpec.describe UpgradePath::SqlAudit do
     end
 
     it 'has nothing to note between SET and RESET lock_timeout' do
-      expect(audit("SET lock_timeout = '5s'", add_column, 'RESET lock_timeout').migrations.first.notes).to be_empty
+      result = audit("SET lock_timeout = '5s'", add_column, 'RESET lock_timeout')
+
+      expect(result.migrations.first.notes).to be_empty
+      expect(result).not_to be_unguarded_locks
     end
   end
 
