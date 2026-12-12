@@ -29,6 +29,11 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('Production smoke tests', 'Daily, 10:23 UTC')
     end
 
+    it 'presents the post-deploy stage as live, not rolling out' do
+      expect(response.body).to include('Merge is deploy, so deploy has to watch itself')
+      expect(response.body).not_to match(/rolling out/i)
+    end
+
     it 'leaves out environment values and internal hosts' do
       sensitive = [ENV.fetch('SENTRY_ORG', nil), ENV.fetch('SENTRY_PROJECT', nil), 'herokuapp.com',
                    'sentry.io/organizations']
