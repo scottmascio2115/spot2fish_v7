@@ -133,6 +133,22 @@ RSpec.describe 'Spots', type: :request do
         expect(checkbox).to be_present
         expect(checkbox).not_to include('checked')
       end
+
+      # Opened as its own page there is no spots list for the create stream to
+      # add to: the form must leave its frame and ask for a full visit.
+      it 'marks the form standalone when the page is opened directly' do
+        get new_spot_path
+
+        expect(response.body).to include('data-turbo-frame="_top"')
+        expect(response.body).to match(/<input[^>]*name="standalone"[^>]*value="1"/)
+      end
+
+      it 'leaves the form in its frame when the spots index loads it' do
+        get new_spot_path, headers: { 'Turbo-Frame' => 'new_spot' }
+
+        expect(response.body).not_to include('data-turbo-frame="_top"')
+        expect(response.body).not_to include('name="standalone"')
+      end
     end
 
     describe 'GET /spots/:id/edit' do
@@ -163,6 +179,31 @@ RSpec.describe 'Spots', type: :request do
       it 'surfaces the first-spot next-step nudge on the first spot' do
         post spots_path, params: valid_params, as: :turbo_stream
         expect(response.body).to include('First spot saved')
+      end
+
+      context 'from the standalone form (/spots/new opened directly)' do
+        it 'sends the browser to the spots index, where the new spot and the notice are' do
+          post spots_path, params: valid_params.merge(standalone: '1'), as: :turbo_stream
+
+          expect(response).to redirect_to(spots_path)
+          expect(response).to have_http_status(:see_other)
+          follow_redirect!
+          expect(response.body).to include('New Spot', 'Spot was successfully created.')
+        end
+
+        it 'still surfaces the first-spot nudge, after the redirect' do
+          post spots_path, params: valid_params.merge(standalone: '1'), as: :turbo_stream
+          follow_redirect!
+
+          expect(response.body).to include('First spot saved')
+        end
+
+        it 're-renders the whole form page, still standalone, when the spot is invalid' do
+          post spots_path, params: { spot: { name: '' }, standalone: '1' }
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.body).to include('data-turbo-frame="_top"')
+        end
       end
 
       it 'omits the nudge once the angler already has a spot' do
