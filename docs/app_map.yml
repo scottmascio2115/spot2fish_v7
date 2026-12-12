@@ -595,6 +595,35 @@ features:
       Every public surface must build on Spot.publicly_listed and fuzzed
       coordinates. Copy refresh: /seo-refresh (work/seo/).
 
+  - id: agentic_flow
+    name: Agentic workflow showcase page
+    summary: >-
+      Public engineering page at /agentic-flow describing the multi-agent Claude
+      Code workflow that builds and runs Spot2Fish: diagrams of the loop, the
+      merge gate, deploy and rollback, hard stops and the Sentry loop, a real
+      case study, every AI agent, and the scheduled jobs.
+    routes: [/agentic-flow]
+    code:
+      - app/controllers/agentic_flows_controller.rb
+      - app/helpers/agentic_flows_helper.rb
+      - app/services/agent_catalog.rb
+      - app/services/scheduled_runs.rb
+      - app/views/agentic_flows/**
+      - app/assets/stylesheets/components/_agentic-flow.scss
+      - config/agentic_flow.yml
+    specs:
+      - spec/requests/agentic_flow_spec.rb
+      - spec/services/agent_catalog_spec.rb
+      - spec/services/scheduled_runs_spec.rb
+    skills: [frontend]
+    notes: >-
+      Public, so no secrets, env values, hostnames, account ids or emails. The
+      agent list is read from .claude/agents/*.md front matter and the CI
+      schedules from .github/workflows crons; agent-run schedules live in
+      config/agentic_flow.yml (update it when a scheduled task changes). The
+      case study and copy describe the workflow in docs/agent_workflow.md: keep
+      them in step when the loop changes.
+
   - id: starter_feed
     name: Starter feed (house personas and seeded content)
     summary: >-

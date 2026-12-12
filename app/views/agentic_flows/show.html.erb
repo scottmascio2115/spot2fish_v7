@@ -1,0 +1,88 @@
+<% content_for :title, 'The Agentic Flow — How Spot2Fish Ships with Autonomous AI Agents' %>
+<% content_for :meta_description, "How Spot2Fish is built and run by #{@stats[:agents]} Claude Code agents: idea to cards to parallel test-first builds, independent review, numeric risk gates, auto-deploy, post-deploy checks and Sentry-driven self-repair, with a human only for what can't be undone." %>
+<% content_for :canonical, agentic_flow_url %>
+
+<article class="af">
+  <header class="af-hero">
+    <div class="af-hero__inner">
+     <div class="af-hero__copy">
+      <p class="af-eyebrow">Engineering at Spot2Fish</p>
+      <h1 class="af-hero__title">An autonomous software team of <%= @stats[:agents] %> AI agents, with one human who sets the rules</h1>
+      <p class="af-hero__lede">
+        Spot2Fish is a production Rails and iOS app for anglers. A multi-agent loop built on Claude Code decides
+        what to build, specs it, builds it test-first in parallel, reviews and proves it, then ships it and
+        watches production. A person is pulled in only for what can't be undone.
+      </p>
+      <dl class="af-stats">
+        <div class="af-stat"><dt>AI agents</dt><dd><%= @stats[:agents] %></dd></div>
+        <div class="af-stat"><dt>Project skills</dt><dd><%= @stats[:skills] %></dd></div>
+        <div class="af-stat"><dt>Gate scripts</dt><dd><%= @stats[:gates] %></dd></div>
+        <div class="af-stat"><dt>CI workflows</dt><dd><%= @stats[:workflows] %></dd></div>
+        <div class="af-stat"><dt>Test files</dt><dd><%= number_with_delimiter(@stats[:specs]) %></dd></div>
+      </dl>
+      <p class="af-hero__byline">
+        Designed, built and operated by Scott ·
+        <%= link_to 'Read the playbook on GitHub', af_repo_url('blob/main/docs/agent_workflow.md'), class: 'af-link-inverse' %>
+      </p>
+      <ul class="af-stack" aria-label="Built with">
+        <% ['Claude Code', 'Subagents', 'Skills', 'Git worktrees', 'GitHub Actions', 'Heroku', 'Sentry', 'Playwright', 'RSpec'].each do |tool| %>
+          <li><%= tool %></li>
+        <% end %>
+      </ul>
+     </div>
+      <figure class="af-terminal" aria-label="The commands that drive the loop">
+        <div class="af-terminal__bar" aria-hidden="true"><i></i><i></i><i></i><span>claude · spot2fish</span></div>
+        <pre class="af-terminal__body"><span class="c"># build my idea, end to end</span>
+<b>/feature-loop</b> idea "Tide times on each spot"
+
+<span class="c"># agents invent ideas, a judge picks</span>
+<b>/feature-loop</b> brainstorm
+
+<span class="c"># security, upgrades, CI, flaky tests</span>
+<b>/feature-loop</b> health
+
+<span class="c"># fix production errors, close shipped ones</span>
+<b>/feature-loop</b> sentry
+
+<span class="c"># where every card stands</span>
+<b>/feature-loop</b> status</pre>
+      </figure>
+    </div>
+  </header>
+
+  <nav class="af-toc" aria-label="On this page">
+    <a href="#principles">Principles</a>
+    <a href="#loop">The loop</a>
+    <a href="#case-study">A real run</a>
+    <a href="#gate-2">Merge gate</a>
+    <a href="#deploy">Deploy &amp; watch</a>
+    <a href="#hard-stops">Hard stops</a>
+    <a href="#sentry">Self-repair</a>
+    <a href="#context">Context</a>
+    <a href="#agents">Agents</a>
+    <a href="#schedule">Schedule</a>
+    <a href="#lessons">Lessons</a>
+  </nav>
+
+  <%= render 'agentic_flows/principles' %>
+  <%= render 'agentic_flows/loop' %>
+  <%= render 'agentic_flows/case_study' %>
+  <%= render 'agentic_flows/gate_two' %>
+  <%= render 'agentic_flows/deploy' %>
+  <%= render 'agentic_flows/hard_stops' %>
+  <%= render 'agentic_flows/sentry' %>
+  <%= render 'agentic_flows/context' %>
+  <%= render 'agentic_flows/agents', agents: @agents %>
+  <%= render 'agentic_flows/schedule', agent_runs: @agent_runs, workflows: @workflows %>
+  <%= render 'agentic_flows/lessons' %>
+
+  <section class="af-cta">
+    <h2>Everything here is in the repo</h2>
+    <p>The agents' prompts, the gate scripts, the CI policy and the playbook the orchestrator follows are all versioned next to the app they ship.</p>
+    <div class="af-cta__actions">
+      <%= link_to 'Browse the agents', af_repo_url('tree/main/.claude/agents'), class: 'm3-btn m3-btn--filled m3-btn--large' %>
+      <%= link_to 'Read the orchestrator playbook', af_repo_url('blob/main/docs/agent_workflow.md'), class: 'm3-btn m3-btn--outlined m3-btn--large' %>
+      <%= link_to 'Try Spot2Fish', root_path, class: 'm3-btn m3-btn--text m3-btn--large' %>
+    </div>
+  </section>
+</article>
