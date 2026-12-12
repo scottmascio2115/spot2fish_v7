@@ -15,13 +15,36 @@
 # requests record every cache operation as a span with the key in its data.
 # (Breadcrumbs record keys too; that is switched off in the init block below.)
 #
+# Rails.error context: an error reported through Rails.error (see the init
+# block) arrives with the reporter's context attached as the "rails.error"
+# context: whatever the caller passed, plus the controller or job Rails was
+# running. A caller can put anything there (an address, a position, a token),
+# so only the shape of it is sent: an integer, boolean, symbol or time as it
+# is, any other object as its class name, and every string, float, hash and
+# array as "[Filtered]".
+#
 # From sentry-ruby 7.1 an exception raised in these hooks drops the event
 # instead of propagating, so they only ever touch values that are present.
 strip_query = ->(url) { url.to_s.split('?').first }
 
+context_shape = lambda do |value|
+  case value
+  when Integer, Symbol, true, false, nil then value
+  when Time, Date then value.iso8601
+  when String, Float, Hash, Array then '[Filtered]'
+  when Module then value.name
+  else value.class.name
+  end
+end
+
 scrub_event = lambda do |event, _hint|
   headers = event.request&.headers
   headers['Referer'] = strip_query.call(headers['Referer']) if headers.is_a?(Hash) && headers.key?('Referer')
+
+  contexts = event.respond_to?(:contexts) ? event.contexts : nil
+  if contexts.is_a?(Hash) && contexts['rails.error'].is_a?(Hash)
+    contexts['rails.error'] = contexts['rails.error'].transform_values(&context_shape)
+  end
 
   spans = event.respond_to?(:spans) ? event.spans : nil
   Array(spans).each do |span|
@@ -67,6 +90,14 @@ Sentry.init do |config|
 
     breadcrumb_items[name] = Array(breadcrumb_items[name]) - [:key]
   end
+  # Off by default in sentry-rails, which left every error the app or a gem
+  # hands to Rails.error (Rails.error.report / handle / record, Solid Queue's
+  # thread and recurring-task errors) out of Sentry: reported, then seen by
+  # nobody. On, sentry-rails subscribes to the Rails error reporter. An
+  # exception Sentry has already captured is not sent twice (the SDK marks the
+  # object), and cache-store failures still go through CacheErrorReporter only
+  # (the subscriber skips that source).
+  config.rails.register_error_subscriber = true
   config.before_send = scrub_event
   config.before_send_transaction = scrub_event
 end

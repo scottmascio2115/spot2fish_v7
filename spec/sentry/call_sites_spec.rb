@@ -176,9 +176,59 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       event = sent(sentry_error_events.sole)
       expect(event).to include('message' => 'Auto-purged unsafe User#7 avatar: sexual content', 'level' => 'error')
     end
+  end
 
-    it 'Rails.error.report is not forwarded to Sentry, as before the upgrade' do
+  # config/initializers/solid_queue.rb, and every gem that reports through the
+  # Rails error reporter (Solid Queue's worker threads and recurring tasks).
+  describe 'Rails.error (the sentry-rails error subscriber)' do
+    it 'report(error, handled: true) is sent as a handled warning' do
       Rails.error.report(error, handled: true)
+
+      event = sent(sentry_error_events.sole)
+      expect(event['exception']['values'].last).to include('type' => 'RuntimeError',
+                                                           'value' => a_string_including('call site probe'))
+      expect(event['exception']['values'].last['mechanism']).to include('type' => 'rails', 'handled' => true)
+      expect(event['level']).to eq('warning')
+      expect(event['tags']).to include('handled' => true)
+    end
+
+    it 'handle { ... } swallows the error and sends it' do
+      expect(Rails.error.handle { raise error }).to be_nil
+
+      expect(sent(sentry_error_events.sole)['exception']['values'].last)
+        .to include('value' => a_string_including('call site probe'))
+    end
+
+    it "report(error, handled: false), as Solid Queue's thread error hook calls it, is sent as an error" do
+      SolidQueue.on_thread_error.call(error)
+
+      event = sent(sentry_error_events.sole)
+      expect(event['level']).to eq('error')
+      expect(event['exception']['values'].last['mechanism']).to include('handled' => false)
+    end
+
+    it 'sends the same exception once, however many times it is reported' do
+      Rails.error.report(error, handled: true)
+      Rails.error.report(error, handled: false)
+      Sentry.capture_exception(error)
+
+      expect(sentry_error_events.size).to eq(1)
+    end
+
+    it 'sends only the shape of the context a caller passes' do
+      Rails.error.report(error, handled: true, source: 'application.solid_queue',
+                                context: { task: 'nightly angler@example.com', at: Time.utc(2026, 12, 11),
+                                           position: [27.951234, -82.456789], attempt: 2 })
+
+      event = sent(sentry_error_events.sole)
+      expect(event['contexts']['rails.error']).to include('task' => '[Filtered]', 'at' => '2026-12-11T00:00:00Z',
+                                                          'position' => '[Filtered]', 'attempt' => 2)
+      expect(event['tags']).to include('source' => 'application.solid_queue')
+      expect(everything_sent).not_to include('angler@example.com', '27.951234', '82.456789')
+    end
+
+    it 'still leaves cache store failures to CacheErrorReporter' do
+      Rails.error.report(error, handled: true, source: 'redis_cache_store.active_support')
 
       expect(sentry_events).to be_empty
     end
