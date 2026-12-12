@@ -360,7 +360,10 @@ deploy (Heroku auto-deploys `main` when CI is green). The watcher, through
 1. **Released?** `bin/release-watch released <sha>` waits up to `Release wait`
    for Heroku to run that commit. A failed release phase or CI red on `main`
    means production never ran it: no rollback, straight to the fix idea.
-2. **Gate.** `smoke.yml` with `expected_revision=<sha>` (titled
+2. **Gate**, started only once step 1 has an answer: a gate run is a check on
+   the merge commit, and Heroku's "wait for CI" holds the deploy until every
+   check on it passed, so a gate started too early deadlocks the deploy.
+   `smoke.yml` with `expected_revision=<sha>` (titled
    `Post-deploy gate <sha>`, which `bin/sentry-sync resolve` needs):
    `bin/post-deploy-check`, then every Playwright spec that is safe against
    production (sign-in, signed-in pages, sign-out, a sign-up it deletes; the

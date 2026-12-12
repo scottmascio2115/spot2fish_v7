@@ -24,11 +24,17 @@ The releaser recorded the previous release in `## Release` (`bin/release-watch c
 - exit 0 `released`: note the release version, its `created_at` (that is `SINCE`, when it went live) and `previous` (the rollback target).
 - exit 1 `failed`: the release phase failed (migration or `storage:verify`). Heroku keeps serving the previous release, so there is nothing to roll back, but `main` now holds code production does not run. Go to step 4 with reason `release failed`, skipping the rollback.
 - exit 2 `timeout`: Heroku never released it. Check `CI gate` on the merge commit (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs`): red means auto-deploy (which waits for CI) correctly held it back, and that is the failure to fix (step 4, no rollback). Green means the deploy itself is stuck: `needs_scott` with what you saw.
-- exit 3 `blind`: carry on with step 2; it waits for the revision itself (pass `wait_minutes` from Settings).
+- exit 3 `blind`: do not start the gate yet (see the warning in step 2). Wait until `CI gate` on the merge commit has concluded `success` plus 15 minutes for the build, then go to step 2 with `wait_minutes` from Settings.
+
+Never start step 2 before this step has an answer. Heroku's "wait for CI" holds the deploy until every check on the merge commit has passed, and the gate run is a check on that same commit. A gate started while Heroku is still waiting deadlocks: Heroku waits for the gate, the gate waits for the release, and neither finishes (this happened on the first auto-deploy, 2026-12-12).
 
 ## 2. Post-deploy gate (curl checks + Playwright)
 
+Only after step 1 said `released` (or, when blind, after the wait it describes):
+
 `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha> -f wait_minutes=<10 if step 1 confirmed the release, else Settings: release wait>`
+
+If GitHub refuses the dispatch (cloud sessions' GitHub access cannot start workflows: HTTP 403 "Resource not accessible by integration"), ask Scott once, through the orchestrator, to run it from the Actions tab with those two inputs, and wait for the run to appear. Do not count the gate as passed without a run.
 
 then find it (`gh run list --workflow smoke.yml --event workflow_dispatch -L 1`) and `gh run watch <id> --exit-status`. The run is titled `Post-deploy gate <sha>`; `bin/sentry-sync resolve` depends on that title, so always pass `expected_revision`. It runs `bin/post-deploy-check` and then every Playwright spec that is safe against production (`e2e/smoke`, `features`, `turbo`, `guard`: sign-in, signed-in pages, sign-out, sign-up with a throwaway account it deletes; `e2e/guard.ts` aborts any other write). The journeys and gates specs, which post, upload, block and delete, never run against production; they ran in CI on this commit already. Success is the only pass. Never re-run a failed gate hoping for green (one re-trigger is allowed only if it never started or the platform cancelled it). A `revision` failure saying the release reports "unknown" means the app cannot name its commit: still a failed gate, and `heroku labs:enable runtime-dyno-metadata` (Scott's call) is the fix to name.
 
