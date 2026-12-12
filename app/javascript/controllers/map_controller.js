@@ -14,8 +14,11 @@ export default class extends Controller {
   }
 
   connect() {
-    // Stimulus defaults a missing Number value to 0, so check presence too.
-    if (!this.hasLatValue || !this.hasLngValue) return
+    // Stimulus defaults a missing Number value to 0, and reads a blank one
+    // (data-map-lng-value="") as 0 too, because Number("") is 0. Either would
+    // pin the spot on the equator or the prime meridian, so both attributes
+    // must hold something before the numbers are trusted.
+    if (!this.hasCoordinate("lat") || !this.hasCoordinate("lng")) return
     if (!Number.isFinite(this.latValue) || !Number.isFinite(this.lngValue)) return
 
     this.map = L.map(this.element, {
@@ -46,6 +49,11 @@ export default class extends Controller {
     // The card may be hidden/animating when the map mounts; recalculate size
     // once it's laid out so tiles don't render grey.
     requestAnimationFrame(() => this.map.invalidateSize())
+  }
+
+  hasCoordinate(name) {
+    const raw = this.element.getAttribute(`data-map-${name}-value`)
+    return raw !== null && raw.trim() !== ""
   }
 
   disconnect() {
