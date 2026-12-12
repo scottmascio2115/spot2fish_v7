@@ -41,8 +41,7 @@ class ReportsController < ApplicationController
     respond_to do |format|
       format.turbo_stream
       format.html do
-        redirect_back fallback_location: feed_path,
-                      notice: 'Thanks — this content has been reported for review.'
+        redirect_back_or_to(feed_path, notice: 'Thanks — this content has been reported for review.')
       end
     end
   end

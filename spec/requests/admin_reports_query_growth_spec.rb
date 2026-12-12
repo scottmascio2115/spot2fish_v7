@@ -18,7 +18,7 @@ RSpec.describe 'Admin moderation queue: query growth', type: :request do
   # One reported item of every reportable type, each by a different author.
   def report_one_of_each
     report(create(:post))
-    report(create(:spot, :public, users: [create(:user), create(:user)]))
+    report(create(:spot, :public, users: create_list(:user, 2)))
     report(create(:comment))
     landed = create(:catch, :public, :with_photo, fish: create(:fish))
     report(landed)

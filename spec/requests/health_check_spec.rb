@@ -26,7 +26,7 @@ RSpec.describe 'Health check', type: :request do
 
   it 'is not listed in the sitemap and is disallowed in robots.txt' do
     get '/sitemap.xml'
-    expect(response.body).not_to match(%r{/up</loc>})
+    expect(response.body).not_to include('/up</loc>')
 
     robots = Rails.public_path.join('robots.txt').read
     expect(robots).to match(%r{^Disallow: /up$})

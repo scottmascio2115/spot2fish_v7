@@ -49,6 +49,6 @@ RSpec.describe FailedJobSweep do
     tasks = YAML.load_file(Rails.root.join('config/recurring.yml')).fetch('production')
 
     expect(tasks.fetch('sweep_failed_jobs')).to include('command' => 'FailedJobSweep.call')
-    expect(tasks.fetch('sweep_failed_jobs').fetch('schedule')).to match(/every hour/)
+    expect(tasks.fetch('sweep_failed_jobs').fetch('schedule')).to include('every hour')
   end
 end

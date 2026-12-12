@@ -5,7 +5,7 @@ require 'rails_helper'
 # The Anglers directory loads more anglers automatically as you scroll, and a
 # debounced search box fuzzy-filters by display name without leaving the page.
 # Runs at both desktop and mobile viewports via `across_viewports`.
-RSpec.describe 'Anglers directory', type: :system, js: true do
+RSpec.describe 'Anglers directory', :js, type: :system do
   across_viewports do
     let(:me) { create(:user, email: 'me@example.com') }
 

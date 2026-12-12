@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Authentication', type: :system, js: true do
+RSpec.describe 'Authentication', :js, type: :system do
   across_viewports do
     describe 'signing up' do
       it 'creates an account and lands on the feed' do

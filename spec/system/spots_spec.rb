@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Spots', type: :system, js: true do
+RSpec.describe 'Spots', :js, type: :system do
   across_viewports do
     let(:user) { create(:user) }
 
@@ -128,7 +128,7 @@ RSpec.describe 'Spots', type: :system, js: true do
         visit edit_spot_path(spot)
         click_link "Delete #{spot.name.titleize} Fishing Spot"
 
-        expect(page).to have_no_selector("#spot_#{spot.id}")
+        expect(page).to have_no_css("#spot_#{spot.id}")
         expect(Spot.exists?(spot.id)).to be(false)
       end
     end

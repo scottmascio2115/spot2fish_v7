@@ -6,7 +6,7 @@
 # live Azure call — slow and flaky. Disable it for the whole suite by default; opt
 # back in with the `:photo_moderation` tag (the moderation feature's own specs).
 RSpec.configure do |config|
-  config.around(:each) do |example|
+  config.around do |example|
     original = Rails.configuration.x.photo_moderation_enabled
     Rails.configuration.x.photo_moderation_enabled = example.metadata[:photo_moderation] ? true : false
     example.run

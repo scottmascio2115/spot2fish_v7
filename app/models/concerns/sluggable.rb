@@ -33,7 +33,7 @@ module Sluggable
   # the name alone when the record hasn't been geocoded yet, then to "spot".
   # Appends -2, -3… on collision (guarded by the unique index).
   def generate_unique_slug
-    base = [name, state].select(&:present?).join(' ').parameterize.presence || 'spot'
+    base = [name, state].compact_blank.join(' ').parameterize.presence || 'spot'
     candidate = base
     suffix = 2
     while self.class.where.not(id: id).exists?(slug: candidate)
