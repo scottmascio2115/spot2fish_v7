@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -103,6 +103,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"
     t.index ["user_id", "caught_at"], name: "index_catches_on_user_id_and_caught_at"
+    t.index ["user_id", "created_at"], name: "index_catches_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_catches_on_user_id"
     t.index ["user_id"], name: "index_catches_on_user_id_public", where: "(public = true)"
   end
@@ -526,6 +527,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["spot_id"], name: "index_user_spots_on_spot_id"
+    t.index ["user_id", "created_at"], name: "index_user_spots_on_user_id_and_created_at"
     t.index ["user_id", "spot_id"], name: "index_user_spots_on_user_id_and_spot_id", unique: true
     t.index ["user_id"], name: "index_user_spots_on_user_id"
   end

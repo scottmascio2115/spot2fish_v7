@@ -3,6 +3,7 @@
 require 'rails_helper'
 
 Rails.root.glob('db/migrate/2026121119000*.rb').each { |file| require file }
+require Rails.root.join('db/migrate/20261212120000_index_catches_and_user_spots_on_user_id_and_created_at.rb')
 
 # The constraint migrations must run unattended on a database that still holds
 # the rows the constraints forbid. Nobody inspects the data first, so this spec
@@ -512,8 +513,13 @@ RSpec.describe 'join-table constraint migrations', :without_transaction do
   # tables, which were loaded from db/schema.rb. That fails if the tables
   # above drift from the real pre-migration shape, or if schema.rb does not
   # match what the migrations actually produce.
+  # Later migrations that change these tables run here too, so the scratch
+  # copy reaches the state db/schema.rb records. IndexCatchesAndUserSpots...
+  # also indexes catches, which needs only a stand-in table.
   it 'ends with the same columns, indexes and constraints as db/schema.rb' do
     migrate(:up)
+    connection.execute('CREATE TABLE catches (id bigserial PRIMARY KEY, user_id bigint, created_at timestamp(6))')
+    migrate(:up, only: [IndexCatchesAndUserSpotsOnUserIdAndCreatedAt])
 
     expect(shape(scratch)).to eq(shape('public'))
   end
