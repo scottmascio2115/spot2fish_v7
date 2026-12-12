@@ -77,6 +77,7 @@ export function pagesFor(role: Role, world: World): GatePage[] {
       { name: 'species index', path: '/fish' },
       ...(world.fish_slug ? [{ name: 'species page', path: `/fish/${world.fish_slug}` }] : []),
       { name: 'FAQ', path: '/faq' },
+      { name: 'agentic flow', path: '/agentic-flow' },
       { name: 'spot finder', path: '/fishing-spot-finder' },
       { name: 'best times to fish', path: '/best-times-to-fish' },
       { name: 'Skipper (guest)', path: '/ai/fishing_guide' },

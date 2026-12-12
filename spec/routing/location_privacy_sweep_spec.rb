@@ -66,6 +66,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'fish#show' => -> { [fish_page_path(species.slug)] },
     'marketing#fishing_spot_finder' => -> { [fishing_spot_finder_path] },
     'marketing#faq' => -> { [faq_path] },
+    'agentic_flows#show' => -> { [agentic_flow_path] },
     'marketing#best_times_to_fish' => -> { [best_times_to_fish_path] },
     'sitemap#index' => -> { ['/sitemap.xml'] },
     'revisions#show' => -> { [app_revision_path] },

@@ -1,0 +1,43 @@
+<section class="af-section" id="case-study" aria-labelledby="case-study-title">
+  <p class="af-kicker">Case study</p>
+  <h2 id="case-study-title">A real run: a production slowdown, fixed by the loop</h2>
+  <p class="af-lede">
+    The first issue the Sentry intake picked up was an N+1 query: every sign-up followed each house account
+    one by one, inline, adding about a second to the request. Here is what happened next, all in public in
+    <%= link_to 'pull request #241', af_repo_url('pull/241') %>.
+  </p>
+
+  <dl class="af-metrics">
+    <div><dt>acceptance criteria, each tied to a named spec</dt><dd>11</dd></div>
+    <div><dt>lines across 16 files, mostly tests</dt><dd>+454 / −8</dd></div>
+    <div><dt>review round sent back for a missing test</dt><dd>1</dd></div>
+    <div><dt>from pull request opened to merged</dt><dd>~2 h</dd></div>
+  </dl>
+
+  <ol class="af-timeline">
+    <li>
+      <span class="af-timeline__who af-node af-node--agent">triager</span>
+      <div><h3>Diagnosed</h3><p>Grouped the Sentry events, traced them to the sign-up controller and wrote an idea with the evidence and a proposed fix: move the follows into a background job.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--agent">refiner</span>
+      <div><h3>Specified</h3><p>One card with <strong>11 acceptance criteria</strong>, each naming the spec that proves it: a flat query count as house accounts grow, idempotent retries, blocked accounts skipped, iOS sign-up unchanged, and a new angler's feed never empty while the job is pending.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--agent">developer</span>
+      <div><h3>Built</h3><p>A new job plus specs: 16 files, +454 / −8 lines, almost all of it tests. Opened the pull request with each criterion mapped to its spec.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--agent">reviewer</span>
+      <div><h3>Pushed back</h3><p>Round 1: changes requested. The new job was missing from the queue's end-to-end spec, which runs every job class through the real Solid Queue. A developer added it; round 2 approved.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--check">CI gate</span>
+      <div><h3>Proved and merged</h3><p>Green for the head commit, with every changed line covered. Merged about two hours after the pull request opened. Sign-up no longer waits on the follows.</p></div>
+    </li>
+  </ol>
+  <p class="af-caption">
+    On this first run the loop was supervised: Scott chose the fix direction at gate 1 and pressed merge himself.
+    The same path now runs on a weekly schedule with the product judge and the risk score in those seats.
+  </p>
+</section>

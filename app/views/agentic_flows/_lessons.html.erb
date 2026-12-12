@@ -1,0 +1,22 @@
+<section class="af-section" id="lessons" aria-labelledby="lessons-title">
+  <p class="af-kicker">Lessons learned</p>
+  <h2 id="lessons-title">Lessons from running an agent team</h2>
+  <ol class="af-lessons">
+    <li>
+      <h3>Prompts are suggestions; scripts are rules</h3>
+      <p>Anything that must always hold, from coverage to hard stops to "only one script writes to Sentry", ended up as code with exit codes that CI runs. Prompts describe the job; scripts decide whether it was done.</p>
+    </li>
+    <li>
+      <h3>Start supervised, then earn autonomy</h3>
+      <p>Every gate began with a person saying yes. The product judge and the risk score took those seats only after their calls could be written down, scored and audited, and supervised mode is still one setting away.</p>
+    </li>
+    <li>
+      <h3>Make the repo legible before making agents smarter</h3>
+      <p>The feature map, per-feature spec lists and per-worktree databases did more for agent quality than any prompt tweak. An agent that reads the right three files beats one that searches the whole app.</p>
+    </li>
+    <li>
+      <h3>Cut what doesn't pay, add it back when it does</h3>
+      <p>A post-deploy watcher was dropped early as overkill, then brought back the day merges started deploying automatically. The workflow is a product too, and it gets the same judgment about scope.</p>
+    </li>
+  </ol>
+</section>

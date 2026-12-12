@@ -1,0 +1,40 @@
+<%# Driven by .claude/agents/*.md front matter (AgentCatalog): the list follows the repo. %>
+<% loop_agents, standalone = agents.partition(&:in_loop?) %>
+<section class="af-section" id="agents" aria-labelledby="agents-title">
+  <p class="af-kicker">The roster</p>
+  <h2 id="agents-title">Every AI agent, and what it's for</h2>
+  <p class="af-lede">
+    Read live from the agent definitions in the repo, so this list is always the team that's actually
+    running: <%= pluralize(loop_agents.size, 'agent') %> in the feature loop and
+    <%= pluralize(standalone.size, 'standalone agent') %> behind slash commands. Standalone agents only draft or
+    read; none of them posts, submits, moderates or commits.
+  </p>
+
+  <% [['In the feature loop', loop_agents, 'loop'], ['Standalone, on demand', standalone, 'standalone']].each do |heading, group, key| %>
+    <% next if group.empty? %>
+    <h3 class="af-group-title" id="agents-<%= key %>"><%= heading %> <span><%= group.size %></span></h3>
+    <ul class="af-agents" aria-labelledby="agents-<%= key %>">
+      <% group.each do |agent| %>
+        <li class="af-agent">
+          <div class="af-agent__head">
+            <h4 class="af-agent__name"><%= agent.title %></h4>
+            <span class="af-chip <%= 'af-chip--stage' if agent.in_loop? %>"><%= agent.in_loop? ? agent.stage : (agent.command || 'On demand') %></span>
+          </div>
+          <p class="af-agent__purpose"><%= agent.purpose %></p>
+          <% if agent.guardrails.any? %>
+            <ul class="af-agent__limits" aria-label="Limits">
+              <% agent.guardrails.each do |limit| %>
+                <li><%= limit %></li>
+              <% end %>
+            </ul>
+          <% end %>
+          <p class="af-agent__meta">
+            <%= link_to agent.name, af_repo_url("blob/main/.claude/agents/#{agent.name}.md"), class: 'af-agent__file' %>
+            <span><%= agent.model_label %></span>
+            <span title="<%= agent.tools.join(', ') %>"><%= pluralize(agent.tools.size, 'tool') %></span>
+          </p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

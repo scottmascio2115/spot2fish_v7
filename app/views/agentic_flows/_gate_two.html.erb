@@ -1,0 +1,66 @@
+<section class="af-section" id="gate-2" aria-labelledby="gate-2-title">
+  <p class="af-kicker">Gate 2, up close</p>
+  <h2 id="gate-2-title">"Would a senior engineer merge this?" as a number</h2>
+  <p class="af-lede">
+    Instead of asking a human to feel OK about a pull request, <%= af_code('bin/risk-score', path: 'bin/risk-score') %>
+    scores how much the diff could break, and the score sets how much proof is required. Tests can close the
+    gap; they can't lower the tier.
+  </p>
+
+  <div class="af-split">
+    <div class="af-panel">
+      <h3>What raises the score</h3>
+      <p class="af-panel__note">Each sensitive area the diff touches adds weight, and so does size. The exact weights live in the script.</p>
+      <ul class="af-points">
+        <li><span>Authentication and sign-in</span><b class="af-weight af-weight--high">Highest</b></li>
+        <li><span>Spot location privacy</span><b class="af-weight af-weight--high">Highest</b></li>
+        <li><span>The AI guide, schema and config</span><b class="af-weight af-weight--med">High</b></li>
+        <li><span>Feed, moderation, iOS contract, dependencies</span><b class="af-weight af-weight--low">Medium</b></li>
+        <li><span>Routes, jobs, admin</span><b class="af-weight af-weight--low">Low</b></li>
+        <li><span>Lines and files changed</span><b class="af-weight af-weight--low">Scales</b></li>
+      </ul>
+    </div>
+
+    <div class="af-panel">
+      <h3>Tier sets the bar</h3>
+      <div class="af-table-wrap">
+        <table class="af-table">
+          <thead>
+            <tr><th scope="col">Tier</th><th scope="col">Changed-line coverage</th><th scope="col">Also required</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><span class="af-tier af-tier--low">Low</span></th><td>80%</td><td>A spec for every new Ruby file</td></tr>
+            <tr><th scope="row"><span class="af-tier af-tier--med">Medium</span></th><td>90%</td><td>+ a request spec per changed controller, a UI test for UI changes</td></tr>
+            <tr><th scope="row"><span class="af-tier af-tier--high">High</span></th><td>95%</td><td>+ request specs updated in this PR</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ol class="af-mini-flow" aria-label="Verdicts">
+        <li><span class="af-node af-node--agent">risk-scorer</span></li>
+        <li><span class="af-verdict af-verdict--ok">auto_merge</span> → ready to release</li>
+        <li><span class="af-verdict af-verdict--warn">more_tests</span> → test-author writes tests only, then rescore (3 rounds)</li>
+        <li><span class="af-verdict af-verdict--stop">hard_stop</span> → a person decides</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="af-checks">
+    <div class="af-check">
+      <h3><%= af_code('changed-lines-coverage', path: 'bin/changed-lines-coverage') %></h3>
+      <p>On every PR in CI: every line, branch arm and method the PR adds or edits must be executed by the suite. 100%, Ruby and JavaScript.</p>
+    </div>
+    <div class="af-check">
+      <h3><%= af_code('tests-accompany-code', path: 'bin/tests-accompany-code') %></h3>
+      <p>A behaviour change in app code without a test change fails the build, so "I'll add tests later" is not an option for an agent either.</p>
+    </div>
+    <div class="af-check">
+      <h3><%= af_code('mutation-test', path: 'bin/mutation-test') %></h3>
+      <p>For files where a wrong line means a privacy leak, an auth hole or runaway AI spend, small faults are injected one at a time. Any fault no spec notices fails CI.</p>
+    </div>
+    <div class="af-check">
+      <h3><%= af_code('migration-guard', path: 'bin/migration-guard') %></h3>
+      <p>Migrations must be reversible, safe while the old code is still serving, and non-blocking on live tables, proven with a real migrate-and-rollback round trip.</p>
+    </div>
+  </div>
+</section>

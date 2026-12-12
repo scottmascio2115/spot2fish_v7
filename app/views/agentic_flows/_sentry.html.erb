@@ -1,0 +1,54 @@
+<section class="af-section" id="sentry" aria-labelledby="sentry-title">
+  <p class="af-kicker">Diagram 4</p>
+  <h2 id="sentry-title">Self-repair: the Sentry intake loop</h2>
+  <p class="af-lede">
+    Once a week a scheduled session runs <%= af_code('/feature-loop sentry') %>. Production errors become
+    ideas, ideas become shipped fixes, and an issue is only closed once production has proven the fix.
+  </p>
+
+  <figure class="af-diagram af-cycle" aria-labelledby="sentry-caption">
+    <svg class="af-cycle__svg" viewBox="0 0 790 480" role="img" aria-labelledby="sentry-svg-title sentry-svg-desc">
+      <title id="sentry-svg-title">Sentry intake loop</title>
+      <desc id="sentry-svg-desc">A six-step cycle: intake, triage, claim, fix through the full loop, post-deploy gate and soak, resolve, then back to intake.</desc>
+      <defs>
+        <marker id="af-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="af-cycle__head" />
+        </marker>
+      </defs>
+      <path class="af-cycle__arc" d="M497.6 75.6 A300 175 0 0 1 587.8 105.9" marker-end="url(#af-arrow)" />
+      <path class="af-cycle__arc" d="M690.4 209.6 A300 175 0 0 1 690.4 270.4" marker-end="url(#af-arrow)" />
+      <path class="af-cycle__arc" d="M587.8 374.1 A300 175 0 0 1 497.6 404.4" marker-end="url(#af-arrow)" />
+      <path class="af-cycle__arc" d="M292.4 404.4 A300 175 0 0 1 202.2 374.1" marker-end="url(#af-arrow)" />
+      <path class="af-cycle__arc" d="M99.6 270.4 A300 175 0 0 1 99.6 209.6" marker-end="url(#af-arrow)" />
+      <path class="af-cycle__arc" d="M202.2 105.9 A300 175 0 0 1 292.4 75.6" marker-end="url(#af-arrow)" />
+      <g class="af-cycle__node"><rect x="300.0" y="27.0" width="190" height="76" rx="14" /><text x="395.0" y="53.0" class="af-cycle__title"><tspan class="af-cycle__num">1</tspan> Intake</text><text x="395.0" y="73.0" class="af-cycle__sub">up to 5 new issues</text><text x="395.0" y="90.0" class="af-cycle__sub">most frequent first</text></g>
+      <g class="af-cycle__node"><rect x="559.8" y="114.5" width="190" height="76" rx="14" /><text x="654.8" y="140.5" class="af-cycle__title"><tspan class="af-cycle__num">2</tspan> Triage</text><text x="654.8" y="160.5" class="af-cycle__sub">triager groups them</text><text x="654.8" y="177.5" class="af-cycle__sub">and finds the likely cause</text></g>
+      <g class="af-cycle__node"><rect x="559.8" y="289.5" width="190" height="76" rx="14" /><text x="654.8" y="315.5" class="af-cycle__title"><tspan class="af-cycle__num">3</tspan> Claim</text><text x="654.8" y="335.5" class="af-cycle__sub">note on each issue</text><text x="654.8" y="352.5" class="af-cycle__sub">before any work starts</text></g>
+      <g class="af-cycle__node af-cycle__node--loop"><rect x="300.0" y="377.0" width="190" height="76" rx="14" /><text x="395.0" y="403.0" class="af-cycle__title"><tspan class="af-cycle__num">4</tspan> Fix</text><text x="395.0" y="423.0" class="af-cycle__sub">the full loop: cards,</text><text x="395.0" y="440.0" class="af-cycle__sub">build, prove, ship</text></g>
+      <g class="af-cycle__node"><rect x="40.2" y="289.5" width="190" height="76" rx="14" /><text x="135.2" y="315.5" class="af-cycle__title"><tspan class="af-cycle__num">5</tspan> Gate + soak</text><text x="135.2" y="335.5" class="af-cycle__sub">post-deploy gate passes,</text><text x="135.2" y="352.5" class="af-cycle__sub">then 12 hours quiet</text></g>
+      <g class="af-cycle__node"><rect x="40.2" y="114.5" width="190" height="76" rx="14" /><text x="135.2" y="140.5" class="af-cycle__title"><tspan class="af-cycle__num">6</tspan> Resolve</text><text x="135.2" y="160.5" class="af-cycle__sub">only if Sentry hasn't</text><text x="135.2" y="177.5" class="af-cycle__sub">seen it since the gate</text></g>
+
+      <g class="af-cycle__center">
+        <text x="395" y="214" class="af-cycle__center-title">Weekly, Wednesday 9:40 PM ET</text>
+        <text x="395" y="242" class="af-cycle__center-sub">Seen again after the fix? Never resolved:</text>
+        <text x="395" y="262" class="af-cycle__center-sub">it is reopened and goes back to intake.</text>
+      </g>
+    </svg>
+
+    <ol class="af-cycle__list">
+      <li><strong>Intake</strong> up to 5 new issues, most frequent first.</li>
+      <li><strong>Triage</strong> the triager groups them and finds the likely cause in the code.</li>
+      <li><strong>Claim</strong> a note on each issue before any work starts, so no run takes it twice.</li>
+      <li><strong>Fix</strong> through the full loop: cards, build, prove, ship.</li>
+      <li><strong>Gate + soak</strong> the post-deploy gate passes, then 12 hours of quiet.</li>
+      <li><strong>Resolve</strong> only if Sentry hasn't seen it since the gate. Seen again? Reopened, back to intake.</li>
+    </ol>
+
+    <figcaption id="sentry-caption" class="af-caption">
+      Sessions are disposable, so the loop keeps no state of its own: it lives in notes on each Sentry issue
+      and in <%= af_code('Sentry-Issue:') %> lines in pull request bodies. Only one script,
+      <%= af_code('bin/sentry-sync', path: 'bin/sentry-sync') %>, is allowed to write to Sentry; no agent
+      can resolve, ignore or comment on an issue.
+    </figcaption>
+  </figure>
+</section>

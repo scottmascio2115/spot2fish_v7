@@ -108,6 +108,9 @@ Rails.application.routes.draw do
   get 'faq',                 to: 'marketing#faq'
   get 'best-times-to-fish',  to: 'marketing#best_times_to_fish'
 
+  # Public engineering page: the multi-agent workflow that builds and runs this app.
+  get 'agentic-flow', to: 'agentic_flows#show', as: :agentic_flow
+
   namespace :admin do
     root to: 'dashboard#index'
 

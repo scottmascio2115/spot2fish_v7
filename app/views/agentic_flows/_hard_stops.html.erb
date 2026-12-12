@@ -1,0 +1,62 @@
+<section class="af-section" id="hard-stops" aria-labelledby="hard-stops-title">
+  <p class="af-kicker">Diagram 3</p>
+  <h2 id="hard-stops-title">Hard stops: where the agents must ask</h2>
+  <p class="af-lede">
+    Full autonomy has a short, explicit list of exceptions. A card that hits one parks in
+    <%= af_code('needs_scott') %>, the owner is told once, and every other card keeps moving.
+  </p>
+
+  <figure class="af-diagram af-stops" aria-labelledby="stops-caption">
+    <ol class="af-nets" aria-label="Three independent detectors">
+      <li>
+        <span class="af-nets__step">1</span>
+        <div><strong>At planning</strong><span>refiner and product-judge set the card's <%= af_code('hard_stop:') %></span></div>
+      </li>
+      <li>
+        <span class="af-nets__step">2</span>
+        <div><strong>In the diff</strong><span><%= af_code('bin/risk-score') %> scans every changed path and line</span></div>
+      </li>
+      <li>
+        <span class="af-nets__step">3</span>
+        <div><strong>In migrations</strong><span><%= af_code('bin/migration-guard') %> catches data deletion</span></div>
+      </li>
+      <li class="af-nets__out">
+        <span class="af-nets__step" aria-hidden="true">→</span>
+        <div><strong>needs_scott</strong><span>one message, nothing merges</span></div>
+      </li>
+    </ol>
+
+    <div class="af-stop-grid">
+      <div class="af-stop">
+        <h3>Secrets</h3>
+        <p>Credentials, <%= af_code('.env') %> files, keys, anything in the diff that looks like a token.</p>
+      </div>
+      <div class="af-stop">
+        <h3>Billing and AI spend</h3>
+        <p>The AI service's spend caps, the guide's prompt limits, dynos, add-ons, any paid API.</p>
+      </div>
+      <div class="af-stop">
+        <h3>Deleting user data</h3>
+        <p>Dropping tables or columns; <%= af_code('delete_all') %>, <%= af_code('destroy_all') %> or raw <%= af_code('DELETE') %> in migrations, tasks or seeds.</p>
+      </div>
+      <div class="af-stop">
+        <h3>App Store</h3>
+        <p>Anything in the iOS app needs a supervised native test pass before it ships.</p>
+      </div>
+      <div class="af-stop">
+        <h3>Gate integrity</h3>
+        <p>The loop changing its own rules: CI, gate scripts, agent prompts, linters, or any skipped, focused or deleted test.</p>
+      </div>
+      <div class="af-stop">
+        <h3>Product judgment</h3>
+        <p>Pricing, legal, brand voice, or anything the written product strategy doesn't answer.</p>
+      </div>
+    </div>
+
+    <figcaption id="stops-caption" class="af-caption">
+      Hard stops are looked for at three independent points, so no single agent's judgment, or a cleverly
+      worded diff, can wave a change through. Merging, deploying and rolling back are reserved to dedicated
+      roles: the orchestrator that routes the work can do none of them.
+    </figcaption>
+  </figure>
+</section>

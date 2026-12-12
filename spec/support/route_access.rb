@@ -19,6 +19,7 @@ module RouteAccess
     'home#email' => 'unsubscribe submit: must work without an account',
     'marketing#fishing_spot_finder' => 'SEO landing page',
     'marketing#faq' => 'SEO page',
+    'agentic_flows#show' => 'public engineering page',
     'marketing#best_times_to_fish' => 'SEO page',
 
     # Crawlable directory. Every query derives from Spot.publicly_listed and

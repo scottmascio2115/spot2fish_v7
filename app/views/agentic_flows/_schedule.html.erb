@@ -1,0 +1,33 @@
+<%# Agent runs: config/agentic_flow.yml. Workflow schedules: read from .github/workflows (ScheduledRuns). %>
+<section class="af-section" id="schedule" aria-labelledby="schedule-title">
+  <p class="af-kicker">On the clock</p>
+  <h2 id="schedule-title">Scheduled jobs</h2>
+  <p class="af-lede">
+    The loop doesn't wait to be asked. Scheduled agent sessions start real work on their own, and scheduled
+    CI keeps checking production and the test suite between changes.
+  </p>
+
+  <h3 class="af-group-title">Scheduled agent runs <span><%= agent_runs.size %></span></h3>
+  <div class="af-schedules">
+    <% agent_runs.each do |run| %>
+      <article class="af-schedule af-schedule--agent">
+        <p class="af-schedule__when"><span class="af-schedule__cadence"><%= run.cadence %></span> <%= run.schedule %></p>
+        <h4><%= run.name %></h4>
+        <p><%= run.summary %></p>
+        <p class="af-schedule__meta"><% if run.command %><code><%= run.command %></code> · <% end %><%= run.agents.one? ? 'Agent' : 'Agents' %>: <%= run.agents.join(', ') %></p>
+      </article>
+    <% end %>
+  </div>
+
+  <h3 class="af-group-title">Scheduled CI <span><%= workflows.size %></span></h3>
+  <div class="af-schedules">
+    <% workflows.each do |workflow| %>
+      <article class="af-schedule">
+        <p class="af-schedule__when"><%= workflow.schedule_label %></p>
+        <h4><%= workflow.name %></h4>
+        <% if workflow.summary %><p><%= workflow.summary %></p><% end %>
+        <p class="af-schedule__meta"><%= link_to workflow.file, af_repo_url("blob/main/.github/workflows/#{workflow.file}") %></p>
+      </article>
+    <% end %>
+  </div>
+</section>

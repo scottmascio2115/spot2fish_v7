@@ -27,6 +27,7 @@ export const BUDGETS = {
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,
   "application.css": 21_000,
+  "agentic_flow.css": 5_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
 }
 
 const gzipped = (bytes) => gzipSync(bytes, { level: 9 }).length
@@ -50,8 +51,10 @@ export async function measure() {
     const output = Object.entries(result.metafile.outputs).find(([path]) => basename(path) === name)?.[1]
     return { name, raw: file.contents.length, gzip: gzipped(file.contents), detail: heaviest(output) }
   })
-  const css = sass.compile("app/assets/stylesheets/application.scss", { style: "compressed", loadPaths: ["node_modules"] }).css
-  sizes.push({ name: "application.css", raw: Buffer.byteLength(css), gzip: gzipped(Buffer.from(css)), detail: "" })
+  for (const name of ["application", "agentic_flow"]) {
+    const css = sass.compile(`app/assets/stylesheets/${name}.scss`, { style: "compressed", loadPaths: ["node_modules"] }).css
+    sizes.push({ name: `${name}.css`, raw: Buffer.byteLength(css), gzip: gzipped(Buffer.from(css)), detail: "" })
+  }
   return sizes
 }
 

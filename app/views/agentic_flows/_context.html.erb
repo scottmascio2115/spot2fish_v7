@@ -1,0 +1,39 @@
+<section class="af-section" id="context" aria-labelledby="context-title">
+  <p class="af-kicker">Context engineering</p>
+  <h2 id="context-title">How each agent knows where to look</h2>
+  <p class="af-lede">
+    Agents start with an empty head. The repo is built so that a fresh one finds the right code, the right
+    rules and the right tests in a few reads, instead of grepping a large Rails app and guessing.
+  </p>
+
+  <div class="af-layers">
+    <div class="af-layer">
+      <span class="af-layer__tag">Map</span>
+      <div>
+        <h3><%= af_code('docs/app_map.yml', path: 'docs/app_map.yml') %></h3>
+        <p>Every feature in one line, with its routes, code globs, specs, skills and invariants. <%= af_code('bin/app-map for <path>') %> answers "what owns this file?" and <%= af_code('bin/spec-for') %> runs just the specs that cover a change. CI fails if a new file isn't on the map.</p>
+      </div>
+    </div>
+    <div class="af-layer">
+      <span class="af-layer__tag">Rules</span>
+      <div>
+        <h3>Skills and principles</h3>
+        <p>Project skills for spot privacy, feed determinism, migrations, the AI guide's cost guardrails, the iOS shell and more. Each card names the skills its developer must read. Engineering rules each come with the check that fails when they're broken.</p>
+      </div>
+    </div>
+    <div class="af-layer">
+      <span class="af-layer__tag">Roles</span>
+      <div>
+        <h3>One prompt per agent</h3>
+        <p>Each agent has a narrow job, the minimum tool set, a model chosen for the task, and explicit limits such as "tests only" or "never commits". Bounded, checklist-style roles run on a smaller, faster model.</p>
+      </div>
+    </div>
+    <div class="af-layer">
+      <span class="af-layer__tag">Isolation</span>
+      <div>
+        <h3>Worktrees all the way down</h3>
+        <p>Every developer runs in its own git worktree, which gets its own test database and port automatically, so parallel agents never collide. A session-start hook brings any fresh cloud container to a working app in one step.</p>
+      </div>
+    </div>
+  </div>
+</section>
