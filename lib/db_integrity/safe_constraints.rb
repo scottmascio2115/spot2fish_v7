@@ -6,6 +6,11 @@ module DbIntegrity
   # first removes the violating rows, then adds the constraint, and is safe to
   # run again after a failure part-way through.
   #
+  # Two helpers are for any migration, with no rows involved:
+  # `build_lookup_index` (a plain index that rebuilds an INVALID leftover) and
+  # `with_lock_retries` (short DDL that gives up and retries instead of
+  # queueing traffic behind it).
+  #
   # What gets deleted (the migrations log a count per step, never row data):
   #   * rows with a NULL in a column that becomes NOT NULL
   #   * rows whose foreign key points at a parent row that no longer exists
@@ -17,7 +22,7 @@ module DbIntegrity
   #
   # Table and column names are interpolated into SQL. They are constants
   # written in the migrations, never user input.
-  module SafeConstraints
+  module SafeConstraints # rubocop:disable Metrics/ModuleLength
     BATCH_SIZE = 5_000
     # A concurrent unique build fails if a duplicate is inserted between the
     # dedupe and the end of the build; clean up and try again this many times.
@@ -80,6 +85,17 @@ module DbIntegrity
         say "#{table}: a duplicate arrived during the index build, cleaning up and retrying"
         retry
       end
+    end
+
+    # Builds a plain (non-unique) index concurrently. An INVALID index of the
+    # same name, left by a concurrent build that was interrupted (a cancelled
+    # release, a deadlock, a lock timeout), is dropped and rebuilt first:
+    # `IF NOT EXISTS` alone accepts it, the migration is recorded as run, and
+    # Postgres never reads an invalid index, so the lookup it was added for
+    # stays a full scan with nothing saying so.
+    def build_lookup_index(table, columns, name: index_name(table, column: columns))
+      drop_invalid_index(table, name)
+      add_index table, columns, name:, algorithm: :concurrently, if_not_exists: true
     end
 
     # Keeps one row per key and deletes the rest. `key` identifies a row: the

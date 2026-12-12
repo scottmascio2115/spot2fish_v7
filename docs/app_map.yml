@@ -552,6 +552,7 @@ features:
       - spec/requests/home_spec.rb
       - spec/requests/public_spots_spec.rb
       - spec/requests/public_spots_directory_cache_spec.rb
+      - spec/requests/template_digests_spec.rb
       - spec/requests/public_pages_http_cache_spec.rb
       - spec/requests/public_cta_spec.rb
       - spec/requests/fish_spec.rb

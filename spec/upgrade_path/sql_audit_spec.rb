@@ -14,7 +14,7 @@ RSpec.describe UpgradePath::SqlAudit do
      '== 20270101000000 ChangeThings: migrated (0.01s) ==='].join("\n")
   end
 
-  def audit(*statements, live: %w[users trips spot_trips email_prospects])
+  def audit(*statements, live: %w[users trips spots spot_trips email_prospects])
     described_class.new(log_for(*statements), live).run
   end
 
@@ -54,6 +54,15 @@ RSpec.describe UpgradePath::SqlAudit do
       'a delete from a table no migration is documented to clean' =>
         ['DELETE FROM users WHERE confirmed_at IS NULL', /writes to live table users/],
       'an update of user content' => ["UPDATE \"trips\" SET \"name\" = 'x'", /writes to live table trips/],
+      'a rewrite of spot states with no batch limit' =>
+        ["UPDATE spots SET state = names.name, updated_at = NOW() FROM (VALUES ('FL', 'Florida')) AS names " \
+         '(code, name) WHERE UPPER(spots.state) = names.code', /unbatched rewrite of spots/],
+      'a rewrite of a spot column no migration is documented to change' =>
+        ["UPDATE spots SET state = 'Florida', lat = 0 WHERE spots.id = ANY (ARRAY(SELECT id FROM spots LIMIT 1000))",
+         /rewrites spots column\(s\) no migration is documented to change \(lat\)/],
+      'a delete from the table whose states are rewritten' =>
+        ['DELETE FROM spots WHERE id = ANY (ARRAY(SELECT id FROM spots LIMIT 1000))',
+         /writes to live table spots other than the documented UPDATE/],
       'a clean-up delete with no batch limit' =>
         ['DELETE FROM spot_trips WHERE spot_id IS NULL', /unbatched clean-up of spot_trips/],
       'a merge of a table no migration is documented to clean' =>
@@ -92,6 +101,13 @@ RSpec.describe UpgradePath::SqlAudit do
                     'ALTER TABLE "spot_trips" DROP CONSTRAINT "spot_id_not_null"')).to be_empty
     end
 
+    it 'passes the batched rewrite of legacy spot state codes' do
+      expect(unsafe("UPDATE spots SET state = names.name, updated_at = NOW() FROM (VALUES ('FL', 'Florida')) " \
+                    'AS names (code, name) WHERE spots.id = ANY (ARRAY(SELECT id FROM spots WHERE ' \
+                    "UPPER(spots.state) IN ('FL') ORDER BY id LIMIT 1000)) AND UPPER(spots.state) = names.code"))
+        .to be_empty
+    end
+
     it 'passes a nullable column and a NOT NULL column with a constant default' do
       expect(unsafe('ALTER TABLE "users" ADD "locked_at" timestamp(6)',
                     'ALTER TABLE "users" ADD "failed_attempts" integer DEFAULT 0 NOT NULL')).to be_empty
@@ -108,10 +124,11 @@ RSpec.describe UpgradePath::SqlAudit do
   describe 'lock_timeout notes' do
     let(:add_column) { 'ALTER TABLE "users" ADD "locked_at" timestamp(6)' }
 
-    it 'notes a brief exclusive lock taken with no lock_timeout, without failing' do
+    it 'notes a brief exclusive lock taken with no lock_timeout, which fails the check' do
       result = audit(add_column)
 
       expect(result.migrations.first.notes).to contain_exactly(a_string_matching(/no lock_timeout/))
+      expect(result).to be_unguarded_locks
       expect(result).not_to be_unsafe
     end
 
@@ -123,7 +140,10 @@ RSpec.describe UpgradePath::SqlAudit do
     end
 
     it 'has nothing to note between SET and RESET lock_timeout' do
-      expect(audit("SET lock_timeout = '5s'", add_column, 'RESET lock_timeout').migrations.first.notes).to be_empty
+      result = audit("SET lock_timeout = '5s'", add_column, 'RESET lock_timeout')
+
+      expect(result.migrations.first.notes).to be_empty
+      expect(result).not_to be_unguarded_locks
     end
   end
 

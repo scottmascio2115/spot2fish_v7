@@ -119,14 +119,19 @@ code keeps serving; nothing has to be rolled back.
    Fix the storage credentials; only if the reason is a false alarm, see
    "Levers" below.
 2. `db:migrate` runs the pending migrations. For the first deploy after
-   `954fc19` that is 14:
+   `954fc19` that is 15:
    - five lookup indexes and four unique indexes, built `CONCURRENTLY` (no
      write lock);
    - thirteen new, empty `solid_queue_*` tables;
    - new nullable columns `catches.trophy_revoked_at`, `trips.creator_id`,
      `users.locked_at`, and `users.failed_attempts` (NOT NULL, default 0);
    - NOT NULL and cascading foreign keys on `spot_trips` and `trip_users`,
-     NOT NULL on `email_prospects.email`.
+     NOT NULL on `email_prospects.email`;
+   - one data rewrite: spots whose `state` is a legacy two-letter US code
+     ("FL", "tx") get the full state name and a new `updated_at`, 1,000 rows a
+     statement (`NormalizeLegacySpotStateCodes`; it logs the count). Those
+     spots then appear under their state's hub on `/fishing-spots`. Nothing
+     else on a spot changes, and URLs stay the same.
 
    The constraint migrations **delete** what the constraints forbid and log a
    count per step (never row data): join rows with a NULL id, join rows
@@ -137,7 +142,13 @@ code keeps serving; nothing has to be rolled back.
    Every migration is safe to run again. If the release phase dies part-way,
    push again (or `heroku releases:retry -a <app>`): finished steps are skipped
    and an `INVALID` index left by an interrupted concurrent build is dropped
-   and rebuilt by the constraint migrations.
+   and rebuilt, by the constraint migrations and by the lookup-index ones.
+
+   Every statement that needs an exclusive lock on a live table waits at most
+   a few seconds for it and then tries again, so a long-running query cannot
+   make a migration queue traffic behind itself. A release that fails with
+   `lock timeout` after its retries has changed nothing it will not skip next
+   time: push again.
 
 Read the release log and keep the `removed N row(s)` lines for the release
 notes:
@@ -177,11 +188,12 @@ Run all of them. A failure in 1 to 5 is a stop condition (section 5).
    heroku run -a <app> --no-tty 'rails db:version'   # the version in db/schema.rb
    ```
 
-   An `INVALID` index is the leftover of an interrupted concurrent build. The
-   constraint migrations drop and rebuild their own on a re-run. For one of the
-   five plain lookup indexes (its migration is already recorded as run):
-   `DROP INDEX CONCURRENTLY <name>`, then `CREATE INDEX CONCURRENTLY` with the
-   columns `db/schema.rb` gives for that name. Both are non-blocking.
+   An `INVALID` index is the leftover of an interrupted concurrent build. Its
+   migration failed, so it is not recorded as run: the next release drops the
+   leftover and rebuilds it (constraint and lookup-index migrations alike).
+   By hand, if ever needed: `DROP INDEX CONCURRENTLY <name>`, then
+   `CREATE INDEX CONCURRENTLY` with the columns `db/schema.rb` gives for that
+   name. Both are non-blocking.
 
 4. Row counts: run the query from pre-flight step 7 again. `users`, `spots` and
    `trips` are unchanged or higher. The join tables and `email_prospects` are

@@ -26,12 +26,14 @@
 #     adding a primary key or unique constraint directly, TRUNCATE;
 #   * writing to a live table other than the ones whose clean-up is documented
 #     and verified row by row by verify_data.rb, or a clean-up DELETE with no
-#     LIMIT (one unbounded statement holding its row locks until it ends).
+#     LIMIT (one unbounded statement holding its row locks until it ends);
+#   * on a table a migration is documented to rewrite values in (REWRITTEN),
+#     anything but an UPDATE of exactly those columns, or one with no LIMIT.
 #
-# NOTE (reported, the check still passes): a statement that needs a brief
-# exclusive lock and runs with no lock_timeout. It is instant once it has the
-# lock, but while it waits behind a long-running query every other query on
-# that table queues behind it.
+#   * a statement that needs a brief exclusive lock and runs with no
+#     lock_timeout. It is instant once it has the lock, but while it waits
+#     behind a long-running query every other query on that table queues
+#     behind it. (Reported per migration as a "note"; any note fails.)
 
 module UpgradePath
   class SqlAudit
@@ -40,6 +42,10 @@ module UpgradePath
 
     # Tables whose rows the constraint migrations are documented to delete or merge.
     CLEANED_UP = %w[user_spots spot_trips trip_users email_prospects].freeze
+    # Tables whose rows a migration is documented to rewrite in place, with the
+    # only columns it may set (NormalizeLegacySpotStateCodes). verify_data.rb
+    # checks the values row by row.
+    REWRITTEN = { 'spots' => %w[state updated_at] }.freeze
     BOOKKEEPING = %w[schema_migrations ar_internal_metadata].freeze
     STATEMENT = /\A\s+(?:[A-Z][\w:]*(?: [A-Z][\w:]*)* )?\((\d+(?:\.\d+)?)ms\)\s+(.*)\z/
     VERBS = %w[SELECT INSERT UPDATE DELETE WITH CREATE ALTER DROP TRUNCATE BEGIN COMMIT ROLLBACK SET RESET LOCK].freeze
@@ -70,6 +76,9 @@ module UpgradePath
     attr_reader :migrations
 
     def unsafe? = @migrations.any? { |migration| migration.unsafe.any? }
+
+    # A brief exclusive lock taken with no lock_timeout, in any migration.
+    def unguarded_locks? = @migrations.any? { |migration| migration.notes.any? }
 
     def report
       lines = @migrations.flat_map do |migration|
@@ -161,11 +170,22 @@ module UpgradePath
 
     def judge_write(sql, table, unsafe)
       return if BOOKKEEPING.include?(table)
+      return judge_rewrite(sql, table, unsafe) if REWRITTEN.key?(table)
       unless CLEANED_UP.include?(table)
         return unsafe["writes to live table #{table}, whose rows no migration is documented to change"]
       end
 
       unsafe["unbatched clean-up of #{table} (no LIMIT)"] unless sql.match?(/\bLIMIT \d+/i)
+    end
+
+    def judge_rewrite(sql, table, unsafe)
+      assignments = sql[/\AUPDATE #{table} SET (.+?) (?:FROM|WHERE)\b/i, 1]
+      return unsafe["writes to live table #{table} other than the documented UPDATE"] unless assignments
+
+      columns = assignments.split(',').map { |assignment| assignment[/\A\s*(\w+)\s*=/, 1].to_s }
+      extra = columns - REWRITTEN.fetch(table)
+      unsafe["rewrites #{table} column(s) no migration is documented to change (#{extra.join(', ')})"] if extra.any?
+      unsafe["unbatched rewrite of #{table} (no LIMIT)"] unless sql.match?(/\bLIMIT \d+/i)
     end
 
     def judge_alter(migration, statement, table, seen, unsafe)
@@ -212,6 +232,10 @@ if $PROGRAM_NAME == __FILE__
   # was not captured and this audit saw nothing.
   abort "FAILED: no SQL captured for #{silent.map(&:name).join(', ')} (is RAILS_LOG_LEVEL=debug set?)" if silent.any?
   abort 'FAILED: a migration runs a statement that is unsafe on a live table' if audit.unsafe?
+  if audit.unguarded_locks?
+    abort 'FAILED: a migration takes an exclusive lock on a live table with no lock_timeout ' \
+          '(see the notes above; DbIntegrity::SafeConstraints#with_lock_retries)'
+  end
   puts "ok: #{audit.migrations.size} migrations, #{audit.migrations.sum do |m|
     m.statements.size
   end} statements, none unsafe on a live table"
