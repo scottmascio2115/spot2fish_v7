@@ -1,0 +1,52 @@
+# Scheduled runs listed on the public /agentic-flow page (ScheduledRuns).
+#
+# agent_runs: Claude Code sessions that start on a schedule (cloud scheduled
+# tasks; their schedules live outside the repo, so they are written here).
+# Update this list when a scheduled task is added, moved or dropped.
+#
+# workflows: the copy for each scheduled GitHub Actions workflow. The schedule
+# itself is read from the workflow's `on.schedule` cron, so it never drifts; a
+# scheduled workflow missing from this list is still shown, under its name.
+#
+# This page is public: no secrets, env values, hostnames, account ids or
+# addresses here.
+agent_runs:
+  - name: Sentry auto-fix
+    cadence: Weekly
+    schedule: Wednesdays, 9:40 PM ET
+    command: /feature-loop sentry
+    agents: [triager, refiner, product-judge, developer, reviewer, qa, risk-scorer, releaser]
+    summary: >-
+      Resolves the Sentry issues whose fix has shipped, passed the post-deploy
+      gate and stayed quiet through a 12-hour soak, then takes in up to five
+      new ones. The triager groups them and finds the likely cause; each real
+      bug becomes an idea that goes through the full loop, from cards to a
+      merged, deployed and gated fix.
+  - name: Health digest
+    cadence: Weekly
+    schedule: Mondays, 7:47 AM ET
+    agents: [maintainer]
+    summary: >-
+      Audits security advisories, outdated dependencies, Ruby, Rails, Node and
+      iOS end-of-life dates, CI health and flaky tests. Opens up to three small
+      draft fix PRs; anything bigger becomes a proposed card. Never merges or
+      deploys.
+
+workflows:
+  smoke.yml: >-
+    End-to-end smoke test of production: curl checks of health, the deployed
+    revision, HTTPS, security headers, public pages, robots and sitemap, then
+    Playwright journeys through the main signed-out and signed-in flows.
+    The same workflow is the post-deploy gate after every merge.
+  monitor.yml: >-
+    Uptime record: every dependency (database, Redis, job queue, storage), the
+    live commit, the TLS certificate and security headers. Red only when a
+    retry a minute later fails too.
+  mutation.yml: >-
+    Mutation testing of the files where a wrong line is a privacy leak, an
+    authorization hole or runaway AI spend: every injected fault must make a
+    spec fail.
+  flake-detection.yml: >-
+    Runs the suite several times with different seeds, clocks set just before
+    midnight, month end, year end and leap day, and far-off time zones, and
+    names any test that passes in one run and fails in another.

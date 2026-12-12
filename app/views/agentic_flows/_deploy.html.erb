@@ -1,0 +1,38 @@
+<section class="af-section" id="deploy" aria-labelledby="deploy-title">
+  <p class="af-kicker">Diagram 2 <span class="af-badge">Rolling out</span></p>
+  <h2 id="deploy-title">Merge is deploy, so deploy has to watch itself</h2>
+  <p class="af-lede">
+    <%= af_code('main') %> deploys automatically once CI is green, which makes every merge a production
+    release. The post-deploy stage proves the new release is live and healthy, and if it isn't, rolls back
+    first and fixes second, through the same loop that shipped the bug.
+  </p>
+
+  <figure class="af-diagram af-deploy" aria-labelledby="deploy-caption">
+    <ol class="af-deploy__happy">
+      <li class="af-node af-node--agent">Merge <small>releaser, one card</small></li>
+      <li class="af-node af-node--ext">Auto-deploy <small>migrations run in the release phase</small></li>
+      <li class="af-node af-node--check">Live? <small>released sha = merge sha</small></li>
+      <li class="af-node af-node--check">Post-deploy gate <small>health, headers, pages, then Playwright journeys</small></li>
+      <li class="af-node af-node--agent">Sentry watch <small>30 min, new issues tagged with this release</small></li>
+      <li class="af-node af-node--done">Released <small>the card is done; the next one may ship</small></li>
+    </ol>
+
+    <div class="af-deploy__fail">
+      <p class="af-deploy__fail-label"><span aria-hidden="true">✕</span> Gate or watch fails</p>
+      <ol class="af-deploy__sad">
+        <li class="af-node af-node--stop">Roll back <small>feature flag off first, else the previous release</small></li>
+        <li class="af-node af-node--gate">Release freeze <small>nothing else ships</small></li>
+        <li class="af-node af-node--agent">Fix idea <small>source: release, skips gate 0</small></li>
+        <li class="af-node af-node--agent">Full loop <small>cards → build → prove</small></li>
+        <li class="af-node af-node--check">Redeploy + gate <small>freeze lifts when green</small></li>
+      </ol>
+      <p class="af-deploy__cap">Two fix rounds, then a person takes over.</p>
+    </div>
+
+    <figcaption id="deploy-caption" class="af-caption">
+      Every user-visible card ships behind a <%= af_code('FeatureFlag') %>, so the fastest rollback is turning
+      one feature off without touching the release. The same smoke workflow also runs daily as a health
+      check, and an uptime monitor checks every dependency every 15 minutes.
+    </figcaption>
+  </figure>
+</section>

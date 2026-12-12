@@ -1,0 +1,35 @@
+<section class="af-section" id="principles" aria-labelledby="principles-title">
+  <p class="af-kicker">Design principles</p>
+  <h2 id="principles-title">Autonomy is only useful if you can trust it</h2>
+  <p class="af-lede">
+    Letting agents merge to production is easy. Letting them do it without a human re-checking their work took
+    a handful of rules, each enforced by a script or a separate agent rather than by a prompt asking nicely.
+  </p>
+
+  <div class="af-principles">
+    <div class="af-principle">
+      <h3>The card is the contract</h3>
+      <p>Every change starts as a card with numbered acceptance criteria, a feature flag and risk metadata. Agents pass file paths, not prose; results are written back into the card, and the orchestrator reads the card, never an agent's summary of itself.</p>
+    </div>
+    <div class="af-principle">
+      <h3>Fresh eyes, every time</h3>
+      <p>The reviewer never sees the developer's reasoning, only the card and the diff. QA writes down how it will prove each criterion before reading the code. A failed review goes back to a <em>new</em> developer, never forward, with a cap of three rounds.</p>
+    </div>
+    <div class="af-principle">
+      <h3>Numbers, not vibes</h3>
+      <p>"Is this safe to merge?" is a score. <%= af_code('bin/risk-score', path: 'bin/risk-score') %> grades the diff's blast radius and sets the test bar; CI demands 100% changed-line coverage and kills injected mutants in critical files. If the proof is short, an agent writes more tests.</p>
+    </div>
+    <div class="af-principle">
+      <h3>One signal, no shortcuts</h3>
+      <p>The only merge signal is a single <%= af_code('CI gate', path: 'docs/ci.md') %> check that is red if any applicable workflow failed, was cancelled or never ran. Skipping, focusing or deleting a test is itself a hard stop.</p>
+    </div>
+    <div class="af-principle">
+      <h3>Humans for the irreversible</h3>
+      <p>Six categories always stop for a person: secrets, spend, deleting user data, the App Store, the loop editing its own gates, and product questions the strategy doc can't answer. Everything else keeps moving.</p>
+    </div>
+    <div class="af-principle">
+      <h3>State on disk, decisions logged</h3>
+      <p>Cards, ideas and every autonomous decision live in the repo, one line each in a decision log. Sessions are disposable; any new session resumes from the files, and every call an agent made can be audited later.</p>
+    </div>
+  </div>
+</section>

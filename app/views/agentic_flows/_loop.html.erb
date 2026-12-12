@@ -1,0 +1,83 @@
+<section class="af-section" id="loop" aria-labelledby="loop-title">
+  <p class="af-kicker">Diagram 1</p>
+  <h2 id="loop-title">The loop, end to end</h2>
+  <p class="af-lede">
+    One command, <%= af_code('/feature-loop') %>, starts an orchestrator that runs the whole team. It hands each
+    step to a specialist agent: developer agents write the production code and tests for every feature and
+    fix, two at a time in parallel, each in its own git worktree with its own branch, port and test database.
+    The orchestrator only coordinates, so no agent ever reviews or approves its own work. Cards ship one at a time.
+  </p>
+
+  <ul class="af-legend" aria-label="Legend">
+    <li><span class="af-node af-node--agent af-node--swatch"></span>AI agent</li>
+    <li><span class="af-node af-node--check af-node--swatch"></span>Script or CI check</li>
+    <li><span class="af-node af-node--gate af-node--swatch"></span>Gate</li>
+    <li><span class="af-node af-node--ext af-node--swatch"></span>Platform</li>
+  </ul>
+
+  <figure class="af-diagram af-flow" aria-labelledby="loop-caption">
+    <ol class="af-flow__phases">
+      <li class="af-phase">
+        <h3 class="af-phase__title"><span>01</span>Discover</h3>
+        <p class="af-phase__sub">Five sources of ideas</p>
+        <div class="af-node af-node--ext">Scott's idea</div>
+        <div class="af-node af-node--agent">brainstormer</div>
+        <div class="af-node af-node--agent">maintainer <small>health audit</small></div>
+        <div class="af-node af-node--agent">triager <small>Sentry errors</small></div>
+        <div class="af-node af-node--agent">feedback-analyst <small>reviews, support</small></div>
+        <div class="af-node af-node--gate">Gate 0 · product-judge picks one, scored against the strategy doc</div>
+      </li>
+      <li class="af-phase">
+        <h3 class="af-phase__title"><span>02</span>Specify</h3>
+        <p class="af-phase__sub">Idea to testable cards</p>
+        <div class="af-node af-node--agent">refiner</div>
+        <div class="af-node af-node--doc">card <small>acceptance criteria · flag · touches_schema · hard_stop</small></div>
+        <div class="af-node af-node--gate">Gate 1 · product-judge approves, revises (×2) or rejects</div>
+      </li>
+      <li class="af-phase">
+        <h3 class="af-phase__title"><span>03</span>Build</h3>
+        <p class="af-phase__sub">Parallel, test-first</p>
+        <div class="af-node-pair">
+          <div class="af-node af-node--agent">developer <small>worktree A</small></div>
+          <div class="af-node af-node--agent">developer <small>worktree B</small></div>
+        </div>
+        <div class="af-node af-node--check">bin/verify green <small>specs · lint · Brakeman · Vitest</small></div>
+        <div class="af-node af-node--agent">merge-conflict-resolver <small>when main moves</small></div>
+      </li>
+      <li class="af-phase">
+        <h3 class="af-phase__title"><span>04</span>Prove</h3>
+        <p class="af-phase__sub">Independent checks</p>
+        <div class="af-node af-node--agent">reviewer <small>never sees dev's reasoning</small></div>
+        <div class="af-node af-node--agent">qa <small>each criterion, end to end</small></div>
+        <div class="af-node af-node--gate">Gate 2 · parallel pre-merge checks</div>
+        <div class="af-node-grid">
+          <div class="af-node af-node--agent">risk-scorer <span aria-hidden="true">⇄</span> test-author</div>
+          <div class="af-node af-node--agent">migration-guard</div>
+          <div class="af-node af-node--agent">visual-reviewer</div>
+          <div class="af-node af-node--agent">privacy-auditor</div>
+        </div>
+        <div class="af-node af-node--check">CI gate <small>one green check for the head sha</small></div>
+      </li>
+      <li class="af-phase">
+        <h3 class="af-phase__title"><span>05</span>Ship</h3>
+        <p class="af-phase__sub">One card at a time</p>
+        <div class="af-node af-node--agent">releaser <small>squash-merge, sha pinned</small></div>
+        <div class="af-node af-node--ext">Heroku auto-deploy <small>after CI passes on main</small></div>
+        <div class="af-node af-node--check">post-deploy gate <small>curl checks + Playwright</small></div>
+        <div class="af-node af-node--agent">release-watcher <small>30-min Sentry watch · rolling out</small></div>
+        <div class="af-node af-node--done">Released</div>
+      </li>
+    </ol>
+
+    <div class="af-flow__returns" aria-hidden="true">
+      <div class="af-return af-return--retry"><span>changes · fail · bug found → a fresh developer, max 3 rounds, then blocked</span></div>
+      <div class="af-return af-return--loop"><span>next card · the loop runs until nothing clears the judge's bar, 3 releases a day, or someone pauses it</span></div>
+    </div>
+
+    <figcaption id="loop-caption" class="af-caption">
+      Review, QA and check failures always flow <strong>back</strong> to a fresh developer with the findings
+      written into the card. A push after the checks invalidates them, so the card goes through review and
+      checks again. Blocked cards go to the product judge, who re-refines, splits or drops them.
+    </figcaption>
+  </figure>
+</section>
