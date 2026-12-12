@@ -8,3 +8,4 @@ the bottom. Format:
 
 - 2026-12-12 orchestrator pick I-005: picked because Scott chose 'fix' on the decision card (Sentry 7657357571; triager rated it P3); evidence: work/triage/2026-12-12.md
 - 2026-12-12 orchestrator gate1 S2F-001: approved because Scott picked this fix himself; evidence: work/cards/S2F-001-signup-follows-job.md
+- 2026-12-12 orchestrator review S2F-001: approved in round 2 because the Solid Queue spec finding was fixed and CI gate is green on 8c92126; evidence: PR 241

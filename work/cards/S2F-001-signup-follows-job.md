@@ -1,7 +1,7 @@
 ---
 id: S2F-001
 title: Sign-up returns about a second sooner; the house-account follows happen in a background job
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
 idea: I-005             # the work/ideas.md entry this came from
 branch: claude/project-thread-3a0ofq
 depends_on: []          # card ids that must be merged first
@@ -142,6 +142,7 @@ into a background job.
 ## Log
 - 2026-12-12 refiner: created from I-005 (Sentry 7657357571); fix direction chosen by Scott.
 - 2026-12-12 orchestrator: approved (Scott chose the fix on the decision card, standing in for gate 1)
+- 2026-12-12 orchestrator: review round 2 approved, CI gate green on 8c92126; stopped here, Scott merges (he asked for PRs). QA, risk and release not run.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -158,17 +159,15 @@ into a background job.
   1. Added "ConnectNewAnglerJob makes the new angler follow the house accounts and the founder follow back" to the `each job class is stored, claimed and executed` group in `spec/queue/solid_queue_end_to_end_spec.rb`. With a founder and an official guide present, it runs `expect_stored_then_run(ConnectNewAnglerJob, angler.id)`, then asserts that the angler follows exactly the founder and the guide and that the founder is the angler's only follower. I also added `ConnectNewAnglerJob` to the covered list. Whether `CI gate` and the changed-lines coverage step pass will only be known from the CI run on the new head.
 
 ## Review
-History: round 1 (this one).
+History: round 1 changes (1 finding: `ConnectNewAnglerJob` missing from the Solid Queue end-to-end spec, `CI gate` red on 8faa642). Round 2 (this one).
 
-Verdict: changes
+Verdict: approve
 
-1. `spec/queue/solid_queue_end_to_end_spec.rb:192-200` (not in the diff): `CI gate` on head 8faa642 is red. `RSpec (non-system)` fails with 3615 examples, 1 failure: "Jobs through Solid Queue each job class is stored, claimed and executed covers every job class in app/jobs" ("new job: run it through Solid Queue in this spec"). Every job class in `app/jobs` must also go through the real Solid Queue path, and `ConnectNewAnglerJob` does not. Because the legs failed, the aggregate `RSpec` check never reached the changed-lines coverage step, so that gate has not been shown to pass yet. Done looks like this: add an example to the `each job class is stored, claimed and executed` group that runs `expect_stored_then_run(ConnectNewAnglerJob, angler.id)` with a founder and an official account present, and asserts the follows that result (the angler follows both, the founder follows back), not only that the job finished. Add `ConnectNewAnglerJob` to the covered list on line 195-196. Then `CI gate` is green on the new head sha, with the changed-lines coverage step having run and passed.
+No blocking findings.
 
-Everything else checks out on reading. Each of the 11 criteria has the named spec, and the specs for criteria 1-10 would fail on main: criterion 1's flat-count spec grows with the inline follows, and it also asserts that all 3 sign-ups succeeded. Criterion 11 is a pin of current behaviour and passes on main, as the card designs it. Nothing was deleted, skipped or loosened: the two existing follow examples and the smoke example now run `perform_enqueued_jobs` after the request, and the smoke example gained assertions. The job follows the card's design: `find_by`, nil/smoke guard, `follow_official_accounts`, then `founder_account&.follow`, `retry_transient RecordNotUnique, attempts: 3`, `recover_after_process_death`. Both arms of `&.` are covered, because the request specs run the job without a founder. The controller guard and `ensure_eula!`/Devise flow are unchanged, the prosopite allowlist is untouched, and `docs/app_map.yml` lists the new job and spec and updates `accounts.notes`. RuboCop is clean on all 8 changed Ruby files.
+Round-1 finding 1 is fixed in 8c92126. `spec/queue/solid_queue_end_to_end_spec.rb:192-201` adds an example to the `each job class is stored, claimed and executed` group. It creates a founder (`:founder` sets `official` too) and an `:official` guide, runs `expect_stored_then_run(ConnectNewAnglerJob, angler.id)` (stored, ready, worked off and finished cleanly through the real Solid Queue path), then asserts the resulting graph: `angler.following` is exactly the founder and the guide, and `angler.followers` is exactly the founder. It asserts on the follows, not only on job completion. `ConnectNewAnglerJob` is in the covered list (line 207). This commit touches nothing else in code. `CI gate` on head 8c92126dd3cb452dbaa91d67fde705d0ba84f1d9 concluded success (checked via the GitHub API): `RSpec (non-system)` and `RSpec (system)` succeeded, and the aggregate `RSpec` job ran "Changed-lines coverage gate" and "Merge coverage and enforce the floor" to success. Everything approved in round 1 is unchanged.
 
 Optional:
-- `spec/requests/feed_spec.rb:327` almost duplicates the existing "includes video posts from anglers you do not follow" example just above it. It is fine as the pin criterion 11 asks for.
-- The PR body's platform attribution header carries the owner's first name ("Requested by ..."). The text is generated by the platform, not written by the developer. Strip it if principle 12 is meant to cover it.
-- The `work/triage`, `work/ideas.md` and `work/decisions.md` changes are loop artifacts for this card (triage, pick, gate 1), not out-of-scope code.
+- The round-1 optional notes still apply (the near-duplicate pin in `spec/requests/feed_spec.rb:327`, and the owner's first name in the platform attribution header of the PR body).
 
-Review-only principles: 1 ok (no coordinates touched) · 2 n/a (no signed-out surface) · 3 ok (no disabled checks added; the prosopite allowlist entry is unchanged, and its reason still holds because the call-site is still `follow_official_accounts`) · 4 n/a · 5 n/a (Devise form flow unchanged, no turbo-frame) · 6 ok (no feed code changed; criterion 11 is spec-only) · 7 n/a · 8 ok (the job is idempotent via `find_or_create_by` plus the unique index; no migration or backfill) · 9 ok (the new specs fail without the change; the retry examples stub `follow_official_accounts` to raise, but the thing under test there is the retry policy, not the follows) · 10 ok (`Follow#not_blocked` still applies; the block in either direction is pinned by the job spec) · 11 n/a (no UI) · 12 ok (commits and code comments clean; see the optional note on the PR attribution header)
+Review-only principles: 1 ok · 2 n/a · 3 ok (no disabled checks added; the prosopite allowlist is unchanged) · 4 n/a · 5 n/a · 6 ok (no feed code changed) · 7 n/a · 8 ok (the job is idempotent; no migration) · 9 ok (the new end-to-end example fails without the job and asserts the follows it creates; no stub replaces the job) · 10 ok (`Follow#not_blocked` still applies) · 11 n/a · 12 ok (the fix commit message is clean)
