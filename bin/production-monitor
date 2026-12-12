@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# Production monitor: is the site healthy right now?
+#
+#   bin/production-monitor <base-url>
+#
+# The every-15-minutes check behind .github/workflows/monitor.yml. Where
+# bin/post-deploy-check is the thorough gate run once per deploy, this is the
+# cheap one run all day: four anonymous requests and one TLS handshake. Plain
+# bash, curl and openssl; no secrets, no login, nothing changed on the server.
+# Prints one "PASS"/"FAIL" line per named check and exits 0 only when every
+# check passed (1 on any failure, 2 on bad usage).
+#
+#   ready             GET /up/ready is 200 (database, Redis, job queue, storage:
+#                     see lib/readiness.rb). A 503 names what is failing.
+#   revision          GET /up/revision names the commit that is answering
+#   tls-certificate   the certificate is valid for at least MONITOR_TLS_MIN_DAYS
+#                     more days (default 14)
+#   hsts              Strict-Transport-Security with a non-zero max-age
+#   security-headers  X-Frame-Options, X-Content-Type-Options: nosniff,
+#                     Referrer-Policy, X-Permitted-Cross-Domain-Policies
+#   csp-report-only   Content-Security-Policy-Report-Only with a default-src
+#
+# docs/operations.md says what each failure means and what to do about it.
+#
+# The hostname is never printed (the repository and its logs are public): any
+# occurrence in output is replaced with "<host>".
+#
+# Environment (all optional):
+#   MONITOR_TLS_MIN_DAYS  fail when the certificate expires sooner (default 14)
+#   MONITOR_CACERT        CA bundle for curl (test rigs with a private CA)
+#   MONITOR_RETRIES       curl --retry count for transient errors (default 2)
+#   MONITOR_TIMEOUT       per-request timeout in seconds (default 20)
+set -u
+
+if [ $# -ne 1 ]; then
+  echo "usage: bin/production-monitor <https-base-url>" >&2
+  exit 2
+fi
+BASE="${1%/}"
+case "$BASE" in
+  https://?*) ;;
+  *) echo "production-monitor: the base URL must start with https://" >&2; exit 2 ;;
+esac
+MIN_DAYS="${MONITOR_TLS_MIN_DAYS:-14}"
+case "$MIN_DAYS" in '' | *[!0-9]*) echo "production-monitor: MONITOR_TLS_MIN_DAYS must be a number of days" >&2; exit 2 ;; esac
+
+ORIGIN="$(printf '%s' "$BASE" | sed -E 's|^(https://[^/]+).*|\1|')"
+HOST="${ORIGIN#https://}"
+HOSTNAME_ONLY="${HOST%%:*}"
+case "$HOST" in *:*) PORT="${HOST##*:}" ;; *) PORT=443 ;; esac
+RETRIES="${MONITOR_RETRIES:-2}"
+TIMEOUT="${MONITOR_TIMEOUT:-20}"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+FAILURES=0
+CHECKS=0
+
+redact() {
+  sed -e "s|${HOST}|<host>|g" -e "s|${HOSTNAME_ONLY}|<host>|g"
+}
+
+pass() {
+  CHECKS=$((CHECKS + 1))
+  printf 'PASS  %-18s %s\n' "$1" "$2" | redact
+}
+
+fail() {
+  CHECKS=$((CHECKS + 1))
+  FAILURES=$((FAILURES + 1))
+  printf 'FAIL  %-18s %s\n' "$1" "$2" | redact
+}
+
+# fetch <url> <slot>: anonymous GET, never follows redirects. Body in
+# $WORK/<slot>.body, headers in $WORK/<slot>.headers, status in STATUS.
+fetch() {
+  local url="$1" slot="$2"
+  local -a args=(--silent --show-error --max-time "$TIMEOUT" --retry "$RETRIES" --retry-delay 2
+                 --user-agent 'production-monitor' --output "$WORK/$slot.body"
+                 --dump-header "$WORK/$slot.headers" --write-out '%{http_code}')
+  if [ -n "${MONITOR_CACERT:-}" ]; then args+=(--cacert "$MONITOR_CACERT"); fi
+  : > "$WORK/$slot.body"
+  : > "$WORK/$slot.headers"
+  STATUS="$(curl "${args[@]}" "$url" 2> "$WORK/$slot.error")" || true
+  [ -n "$STATUS" ] || STATUS=000
+}
+
+# header <slot> <name>: the value of a response header (last response, any case).
+header() {
+  tr -d '\r' < "$WORK/$1.headers" | awk -v name="$2" '
+    BEGIN { name = tolower(name) ":" }
+    /^HTTP\// { value = "" }
+    { key = tolower(substr($0, 1, length(name))) }
+    key == name { value = substr($0, length(name) + 1); sub(/^[ \t]+/, "", value) }
+    END { print value }'
+}
+
+# --- readiness ---------------------------------------------------------------
+fetch "$BASE/up/ready" ready
+if [ "$STATUS" = 200 ] && grep -q '"status"[[:space:]]*:[[:space:]]*"ok"' "$WORK/ready.body"; then
+  pass ready "/up/ready is 200: every dependency reports ok"
+elif [ "$STATUS" = 200 ]; then
+  fail ready "/up/ready is 200 but does not say {\"status\":\"ok\"}"
+elif [ "$STATUS" = 503 ]; then
+  # Only lower-case names and commas are kept, whatever the body holds.
+  FAILING="$(tr -d '\r\n' < "$WORK/ready.body" | sed -nE 's/.*"failing"[[:space:]]*:[[:space:]]*\[([^]]*)\].*/\1/p' |
+    tr -cd 'a-z_,' | sed 's/,/, /g')"
+  fail ready "/up/ready is 503, not ready: ${FAILING:-no dependency named}"
+else
+  fail ready "/up/ready answered $STATUS, expected 200"
+fi
+
+# --- revision ----------------------------------------------------------------
+fetch "$BASE/up/revision" revision
+REVISION="$(tr -d '\r\n' < "$WORK/revision.body" |
+  sed -nE 's/^[[:space:]]*\{[[:space:]]*"revision"[[:space:]]*:[[:space:]]*"([0-9a-z]+)"[[:space:]]*\}[[:space:]]*$/\1/p')"
+if [ "$STATUS" != 200 ]; then
+  fail revision "/up/revision answered $STATUS, expected 200"
+elif printf '%s' "$REVISION" | grep -Eq '^[0-9a-f]{7,40}$'; then
+  pass revision "release $REVISION is answering"
+else
+  fail revision "/up/revision does not name a commit (got \"${REVISION:-nothing}\")"
+fi
+
+# --- TLS certificate ---------------------------------------------------------
+# The chain is verified by curl in every request above; this reads the expiry.
+CERT="$WORK/certificate.pem"
+openssl s_client -connect "${HOSTNAME_ONLY}:${PORT}" -servername "$HOSTNAME_ONLY" < /dev/null 2> /dev/null |
+  openssl x509 -outform PEM > "$CERT" 2> /dev/null
+if [ ! -s "$CERT" ]; then
+  fail tls-certificate "could not read the certificate"
+else
+  NOT_AFTER="$(openssl x509 -in "$CERT" -noout -enddate | sed 's/^notAfter=//')"
+  if openssl x509 -in "$CERT" -noout -checkend "$((MIN_DAYS * 86400))" > /dev/null; then
+    pass tls-certificate "valid for more than $MIN_DAYS days (until $NOT_AFTER)"
+  elif openssl x509 -in "$CERT" -noout -checkend 0 > /dev/null; then
+    fail tls-certificate "expires within $MIN_DAYS days (on $NOT_AFTER)"
+  else
+    fail tls-certificate "expired on $NOT_AFTER"
+  fi
+fi
+
+# --- security headers (read off the sign-in page) -----------------------------
+fetch "$BASE/users/sign_in" page
+if [ "$STATUS" != 200 ]; then
+  fail hsts "/users/sign_in answered $STATUS, expected 200"
+  fail security-headers "/users/sign_in answered $STATUS, expected 200"
+  fail csp-report-only "/users/sign_in answered $STATUS, expected 200"
+else
+  HSTS="$(header page strict-transport-security)"
+  HSTS_AGE="$(printf '%s' "$HSTS" | tr '[:upper:]' '[:lower:]' | sed -nE 's/.*max-age=([0-9]+).*/\1/p')"
+  if [ -n "$HSTS_AGE" ] && [ "$HSTS_AGE" -gt 0 ]; then
+    pass hsts "Strict-Transport-Security: $HSTS"
+  else
+    fail hsts "Strict-Transport-Security is \"$HSTS\", expected a non-zero max-age"
+  fi
+
+  MISSING=""
+  [ -n "$(header page x-frame-options)" ] || MISSING="$MISSING X-Frame-Options"
+  [ "$(header page x-content-type-options | tr '[:upper:]' '[:lower:]')" = nosniff ] || MISSING="$MISSING X-Content-Type-Options:nosniff"
+  [ -n "$(header page referrer-policy)" ] || MISSING="$MISSING Referrer-Policy"
+  [ -n "$(header page x-permitted-cross-domain-policies)" ] || MISSING="$MISSING X-Permitted-Cross-Domain-Policies"
+  if [ -z "$MISSING" ]; then
+    pass security-headers "X-Frame-Options, X-Content-Type-Options, Referrer-Policy, X-Permitted-Cross-Domain-Policies"
+  else
+    fail security-headers "missing:$MISSING"
+  fi
+
+  case "$(header page content-security-policy-report-only)" in
+    *default-src*) pass csp-report-only "Content-Security-Policy-Report-Only present" ;;
+    *) fail csp-report-only "no Content-Security-Policy-Report-Only header with a default-src" ;;
+  esac
+fi
+
+# --- verdict -----------------------------------------------------------------
+echo
+if [ "$FAILURES" -eq 0 ]; then
+  echo "production-monitor: HEALTHY ($CHECKS checks passed)"
+  exit 0
+fi
+echo "production-monitor: UNHEALTHY ($FAILURES of $CHECKS checks failed)"
+exit 1

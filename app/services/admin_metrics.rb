@@ -83,6 +83,64 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     Message.group(:role).count
   end
 
+  # The daily Skipper reports (SkipperDailyReport) in the window, oldest first:
+  # prompts against each cap and failed answers, one row per UTC day.
+  def skipper_daily_reports
+    @skipper_daily_reports ||= SkipperDailyReport.recent(@days).to_a
+  end
+
+  # How close each day's busiest rolling 24 hours came to the global cap, with
+  # the cap and the alert line to read it against.
+  def skipper_cap_series
+    reports = skipper_daily_reports
+    [
+      { name: 'Peak prompts in 24h', data: reports.to_h { |report| [report.day, report.peak_global_prompts] } },
+      { name: 'Alert (80%)', data: reports.to_h { |report| [report.day, SkipperDailyReport.alert_threshold] } },
+      { name: 'Global cap', data: reports.to_h { |report| [report.day, global_cap_limit] } }
+    ]
+  end
+
+  def skipper_answer_errors_per_day
+    skipper_daily_reports.to_h { |report| [report.day, report.answer_errors] }
+  end
+
+  # The caps the report is measured against (read-only: set in AiController).
+  def skipper_caps
+    { global: global_cap_limit, member: AiController::USER_PROMPT_LIMIT, guest: AiController::GUEST_PROMPT_LIMIT,
+      alert_at: SkipperDailyReport.alert_threshold }
+  end
+
+  # ---------------------------------------------------------- Operations ----
+
+  # The background queue right now (QueueHealth), or nil where Solid Queue is
+  # not what runs the jobs. Counts, ages in seconds and task names only.
+  def queue_health
+    return unless QueueHealth.active?
+
+    snapshot = QueueHealth.snapshot
+    {
+      healthy: snapshot.healthy?, problems: snapshot.problems, waiting_jobs: snapshot.waiting_count,
+      oldest_waiting_age: snapshot.oldest_waiting_age, oldest_running_age: snapshot.oldest_running_age,
+      failed_jobs: snapshot.failed_count, heartbeat_age: snapshot.heartbeat_age,
+      missed_recurring: snapshot.missed_recurring
+    }
+  end
+
+  # Failed jobs still in the failed table, by job class (FailedJobSweep drops
+  # them after a day).
+  def failed_jobs_by_class
+    SolidQueue::FailedExecution.joins(:job).group('solid_queue_jobs.class_name').count
+  end
+
+  # Photo moderation's backlog: photos with no verdict that the sweep will
+  # re-queue, and photos it has given up on (PhotoModerationSweep).
+  def photo_moderation_backlog
+    {
+      waiting: PhotoModerationSweep.pending.count, given_up: PhotoModerationSweep.abandoned.count,
+      daily_limit: PhotoModerationSweep.daily_limit
+    }
+  end
+
   # ---------------------------------------------------------- Engagement ----
 
   # Point-in-time "active in the last N" counts from Devise's last_sign_in_at.
@@ -201,10 +259,10 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   end
 
   def day_range
-    Time.zone.now.beginning_of_day..Time.zone.now.end_of_day
+    Time.zone.now.all_day
   end
 
   def week_range
-    Time.zone.now.beginning_of_week..Time.zone.now.end_of_week
+    Time.zone.now.all_week
   end
 end

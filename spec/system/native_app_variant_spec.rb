@@ -15,7 +15,7 @@ require 'rails_helper'
 # turbo_runtime.test.js (adapter surface), the bridge_* Vitest files, the
 # request specs in spec/requests/hotwire_native_spec.rb and the XCUITest suite
 # (.github/workflows/ios-ui.yml).
-RSpec.describe 'iOS app variant in a browser', type: :system, js: true do
+RSpec.describe 'iOS app variant in a browser', :js, type: :system do
   # No bridge components are advertised, so the bridge controllers stay
   # unloaded: there is no native side here to answer them.
   let(:native_user_agent) do

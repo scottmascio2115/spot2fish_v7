@@ -130,7 +130,7 @@ Moving to 1.3 requires:
   - `bin/ios-test --unit` → `Spot2fishTests` (PushTokenManager, image
     downscaling, bundled path-config sanity, AppConfig, and `PushRouter`
     notification-tap deep-link resolution). No server needed.
-    CI runs this on PRs that touch `ios/**` and carry the `ios` label
+    CI runs this on every PR that touches `ios/**`
     (`.github/workflows/ios.yml`, macOS runner).
   - `bin/ios-test` → full integration: `Spot2fishUITests` launches the real
     app in the simulator against a live development server (reuses a running

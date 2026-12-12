@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Runs a command, and runs it again if it fails: at most CI_RETRY_ATTEMPTS
+# times (default 3), waiting CI_RETRY_DELAY seconds (default 10) before the
+# second try and twice as long before each one after.
+#
+#   bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick
+#
+# For the network steps of the workflows only (apt, Homebrew, browser and tool
+# downloads), where a mirror answering 403 or a dropped connection says
+# nothing about the commit under test. Never wrap a test, a build or a
+# migration in it: a second attempt there hides a real failure.
+set -uo pipefail
+
+attempts="${CI_RETRY_ATTEMPTS:-3}"
+delay="${CI_RETRY_DELAY:-10}"
+
+if [ "$#" -eq 0 ]; then
+  echo "usage: bin/ci-retry <command> [arguments...]" >&2
+  exit 64
+fi
+
+attempt=1
+while true; do
+  "$@"
+  status=$?
+  if [ "$status" -eq 0 ]; then
+    exit 0
+  fi
+  if [ "$attempt" -ge "$attempts" ]; then
+    echo "ci-retry: '$*' failed with exit $status on attempt $attempt of $attempts; giving up." >&2
+    exit "$status"
+  fi
+  echo "ci-retry: '$*' failed with exit $status on attempt $attempt of $attempts; retrying in ${delay}s." >&2
+  sleep "$delay"
+  attempt=$((attempt + 1))
+  delay=$((delay * 2))
+done

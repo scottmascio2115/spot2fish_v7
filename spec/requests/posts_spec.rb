@@ -150,11 +150,33 @@ RSpec.describe 'Posts', type: :request do
       end.to change(Post, :count).by(-1)
     end
 
-    it 'does not delete another user post' do
-      other = create(:post)
-      expect do
-        delete post_path(other)
-      end.not_to change(Post, :count)
+    context "when the post is another angler's" do
+      let!(:other) { create(:post) }
+
+      it 'refuses in HTML: nothing is deleted and the answer does not say it was' do
+        expect { delete post_path(other) }.not_to change(Post, :count)
+
+        expect(response).to redirect_to(feed_path)
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq('You can only delete your own posts.')
+      end
+
+      it 'refuses in Turbo Stream: 403, the card stays and the refusal is shown' do
+        expect { delete post_path(other), as: :turbo_stream }.not_to change(Post, :count)
+
+        expect(response).to have_http_status(:forbidden)
+        expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+        expect(response.body).not_to include('action="remove"')
+        expect(response.body).to include('target="flash"', 'You can only delete your own posts.')
+      end
+    end
+
+    it 'answers the owner in Turbo Stream by removing the card' do
+      own = create(:post, user: user)
+
+      expect { delete post_path(own), as: :turbo_stream }.to change(Post, :count).by(-1)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('action="remove"', "post_#{own.id}")
     end
   end
 end

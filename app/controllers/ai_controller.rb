@@ -87,6 +87,7 @@ class AiController < ApplicationController
     AzureService.new.generate_text(prompt)
   rescue StandardError => e
     Rails.logger.error "Error in guest chat_completions: #{e.message}"
+    note_answer_failure(e)
     'Skipper is busy helping another angler right now — please try again in a moment.'
   end
 
@@ -102,7 +103,10 @@ class AiController < ApplicationController
 
   # Only invoked for signed-in flows, so current_user is always present here.
   def check_ai_usage
-    raise AiUsageError, 'Skipper is at capacity right now — please try again later.' if global_prompts_used >= GLOBAL_DAILY_PROMPT_LIMIT
+    if global_prompts_used >= GLOBAL_DAILY_PROMPT_LIMIT
+      raise AiUsageError,
+            'Skipper is at capacity right now — please try again later.'
+    end
     raise AiUsageError, 'You have exceeded your AI usage limit for today.' if user_prompts_used >= USER_PROMPT_LIMIT
   end
 
@@ -139,8 +143,17 @@ class AiController < ApplicationController
       create_assistant_message(answer)
     end
   rescue StandardError => e
+    note_answer_failure(e)
     log_error(e.message)
     create_error_messages(prompt)
+  end
+
+  # An answer that failed is shown as a friendly fallback, so nobody sees the
+  # failure unless it is counted (the admin AI usage page) and reported. The
+  # error carries Azure's status or a network error, never the prompt.
+  def note_answer_failure(error)
+    SkipperDailyReport.record_answer_error
+    Sentry.capture_exception(error, level: :warning, tags: { source: 'skipper' })
   end
 
   def create_user_message(prompt)
@@ -172,7 +185,8 @@ class AiController < ApplicationController
 
   def create_error_messages(prompt)
     @question = @chat.messages.create!(role: 'user', content: prompt)
-    @response = @chat.messages.create!(role: 'assistant', content: 'Skipper hit a snag answering that one — please try again.')
+    @response = @chat.messages.create!(role: 'assistant',
+                                       content: 'Skipper hit a snag answering that one — please try again.')
   end
 
   def trim_to_150_words(text)

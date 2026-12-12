@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Trips', type: :system, js: true do
+RSpec.describe 'Trips', :js, type: :system do
   across_viewports do
     let(:user) { create(:user) }
 
@@ -36,9 +36,9 @@ RSpec.describe 'Trips', type: :system, js: true do
 
         visit new_trip_path
 
-        expect(page).to have_selector('.nested-form-wrapper', count: 1)
+        expect(page).to have_css('.nested-form-wrapper', count: 1)
         click_button 'Add Spot'
-        expect(page).to have_selector('.nested-form-wrapper', count: 2)
+        expect(page).to have_css('.nested-form-wrapper', count: 2)
       end
     end
 
@@ -66,7 +66,7 @@ RSpec.describe 'Trips', type: :system, js: true do
         click_link "Delete #{trip.name.titleize} Trip"
 
         expect(page).to have_content('Trip was successfully destroyed')
-        expect(page).to have_no_selector("##{ActionView::RecordIdentifier.dom_id(trip)}")
+        expect(page).to have_no_css("##{ActionView::RecordIdentifier.dom_id(trip)}")
         expect(Trip.exists?(trip.id)).to be(false)
       end
     end

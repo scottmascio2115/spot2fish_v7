@@ -33,6 +33,9 @@ class UnfurlLinkJob < ApplicationJob
     post.update(metadata)
     broadcast_link_card(post)
   rescue StandardError => e
+    # Deliberately not reported to Sentry: third-party pages time out and
+    # return junk all day (noise), and the error can quote the link a member
+    # posted. The post simply keeps its bare link card.
     Rails.logger.warn("UnfurlLinkJob failed for post #{post_id}: #{e.message}")
   end
 

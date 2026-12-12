@@ -102,6 +102,8 @@ for (const mode of ['hang', 'refuse'] as ThirdParty[]) {
   test.describe(`third-party hosts unreachable (${mode})`, () => {
     let people: Record<string, Angler>;
 
+    // Playwright reads fixtures from the destructuring; this hook needs none.
+    // eslint-disable-next-line no-empty-pattern
     test.beforeAll(async ({}, testInfo) => {
       ({ anglers: people } = await seedAnglers(runId(testInfo), [{ key: 'angler' }, { key: 'admin', admin: true }]));
     });

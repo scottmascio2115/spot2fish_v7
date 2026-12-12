@@ -59,7 +59,7 @@ module RuntimeSmoke
       check("thread pool is #{threads}..#{threads}") do
         log.match?(/Min threads: #{threads}\b/) && log.match?(/Max threads: #{threads}\b/)
       end
-      check('environment is production') { log.match?(/Environment: production/) }
+      check('environment is production') { log.include?('Environment: production') }
       check("listens on IPv4 0.0.0.0:#{server.port}") { log.include?("Listening on http://0.0.0.0:#{server.port}") }
       # config/puma.rb loads Solid Queue's Puma plugin in production; it hooks
       # the launcher's boot, restart and stop events.
@@ -144,7 +144,9 @@ module RuntimeSmoke
         %w[302 303 422].include?(response.code)
       end
       check('the refused sign-in was looked up in the database by the worker that served it') do
-        wait_until(5) { server.log.match?(/Completed 401 Unauthorized .*ActiveRecord: [\d.]+ms \([1-9]/) }
+        # The request's JSON log line (lib/structured_log.rb): a 401 that spent
+        # time in the database.
+        wait_until(5) { server.log.match?(/"event":"request".*"status":401.*"db_ms":(?!0\.0[,}])[\d.]+/) }
       end
     end
 
@@ -234,10 +236,10 @@ module RuntimeSmoke
       check("no error was logged while serving#{": #{errors.first(5).inspect}" if errors.any?}") { errors.empty? }
     end
 
-    # Rails tags every request log line with the request id; what is left is
-    # Puma's own output.
+    # Rails writes every log line as a JSON object (or, with LOG_FORMAT=plain,
+    # tagged with the request id); what is left is Puma's own output.
     def puma_lines(log)
-      log.lines.grep_v(/\A\[\h{8}-\h{4}-/)
+      log.lines.grep_v(/\A(\[\h{8}-\h{4}-|\{"time":)/)
     end
   end
 end

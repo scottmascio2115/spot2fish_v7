@@ -85,7 +85,7 @@ module RouteCoverage
       all_routed_actions.reject { |key| framework?(key) }
     end
 
-    def reached_during_example
+    def reached_during_example # rubocop:disable Rails/Delegate -- a plain module method
       Recorder.reached_during_example
     end
 
@@ -232,8 +232,9 @@ module RouteCoverage
   end
 end
 
-ActionController::Base.prepend(RouteCoverage::Probe)
-ActionController::API.prepend(RouteCoverage::Probe)
+# Prepended now, not in an on_load hook: both classes are already loaded here.
+ActionController::Base.prepend(RouteCoverage::Probe) # rubocop:disable Rails/ActiveSupportOnLoad
+ActionController::API.prepend(RouteCoverage::Probe) # rubocop:disable Rails/ActiveSupportOnLoad
 
 # Every request that got as far as a controller, refused or not.
 ActiveSupport::Notifications.subscribe('process_action.action_controller') do |*, payload|
@@ -242,7 +243,7 @@ ActiveSupport::Notifications.subscribe('process_action.action_controller') do |*
 end
 
 RSpec.configure do |config|
-  config.around(:each) do |example|
+  config.around do |example|
     RouteCoverage::Recorder.start_example(recording: !example.metadata[:route_sweep])
     example.run
   ensure

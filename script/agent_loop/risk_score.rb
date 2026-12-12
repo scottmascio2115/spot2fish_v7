@@ -43,10 +43,14 @@ module AgentLoop
       gate_integrity: {
         why: "changes the loop's own gates, CI, lint or security config",
         paths: [%r{\A\.github/}, %r{\Abin/(verify|risk-score|migration-guard|secret-scan)\z},
-                %r{\Ascript/agent_loop/}, %r{\A\.claude/}, %r{\Adocs/agent_workflow\.md\z}, /\A\.rubocop/,
+                %r{\Ascript/agent_loop/}, %r{\Ascript/ci/}, %r{\Abin/ci-},
+                %r{\A\.claude/}, %r{\Adocs/agent_workflow\.md\z}, /\A\.rubocop/,
                 %r{\Aspec/support/prosopite\.rb\z}, %r{\Aspec/(spec|rails)_helper\.rb\z}, /\A\.gitleaks\.toml\z/,
                 %r{\A\.githooks/}, %r{\Aconfig/brakeman\.ignore\z}, /\Aplaywright(\.visual)?\.config\.ts\z/,
-                /\Avitest\.config/]
+                /\Avitest\.config/,
+                # The lint gates behind docs/engineering_principles.md.
+                %r{\Abin/lint\z}, /\A\.erb_lint\.yml\z/, %r{\A\.erb_linters/}, %r{\Alib/rubocop/},
+                /\Aeslint\.config/, %r{\Ae2e/tsconfig\.json\z}]
       }
     }.freeze
 
@@ -393,19 +397,19 @@ module AgentLoop
     end
 
     def spec_candidates(path)
-      rel = path.sub(%r{\Aapp/}, '').sub(%r{\Alib/}, 'lib/').sub(/\.rb\z/, '_spec.rb')
+      rel = path.delete_prefix('app/').sub(%r{\Alib/}, 'lib/').sub(/\.rb\z/, '_spec.rb')
       cands = ["spec/#{rel}"]
       cands << request_spec_path(path) if path.include?('_controller.rb')
       cands
     end
 
     def request_spec_path(controller_path)
-      name = controller_path.sub(%r{\Aapp/controllers/}, '').sub(/_controller\.rb\z/, '')
+      name = controller_path.delete_prefix('app/controllers/').delete_suffix('_controller.rb')
       "spec/requests/#{name}_spec.rb"
     end
 
     def request_specs_for(controller_path)
-      name = controller_path.sub(%r{\Aapp/controllers/}, '').sub(/_controller\.rb\z/, '')
+      name = controller_path.delete_prefix('app/controllers/').delete_suffix('_controller.rb')
       leaf = File.basename(name)
       all = (@repo_files + diff.paths).uniq
       all.select do |p|

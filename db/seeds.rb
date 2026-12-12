@@ -32,7 +32,7 @@ else
   t.users << FactoryBot.create_list(:user, 5)
 
   # Create 25 spots for each user
-  User.all.each do |user|
+  User.find_each do |user|
     25.times do
       user.spots << FactoryBot.create(:spot)
     end
@@ -138,6 +138,7 @@ puts "Seeded #{Fish.count} fish species"
 # something to show. A couple are public so they surface in the Fishing Crew feed.
 species = Fish.order(:id).to_a
 baits = ['Spinnerbait', 'Live shrimp', 'Crankbait', 'Plastic worm', 'Topwater plug']
+weather = ['Sunny, light wind', 'Overcast', 'Falling pressure after rain']
 User.joins(:spots).distinct.find_each do |angler|
   next if angler.catches.exists?
 
@@ -149,7 +150,7 @@ User.joins(:spots).distinct.find_each do |angler|
       length: rand(8..31).to_f,
       bait_used: baits.sample,
       caught_at: rand(60).days.ago,
-      weather_conditions: ['Sunny, light wind', 'Overcast', 'Falling pressure after rain'].sample,
+      weather_conditions: weather.sample,
       public: i.zero?
     )
   end

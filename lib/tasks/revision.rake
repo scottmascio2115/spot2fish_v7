@@ -8,7 +8,7 @@
 # wrong commit. Needs no database and no app boot.
 namespace :revision do
   desc 'Write the commit being built (SOURCE_VERSION) to REVISION'
-  task :write do
+  task :write do # rubocop:disable Rails/RakeEnvironment -- runs in the build, before the app can boot
     require_relative '../app_revision'
 
     path = File.expand_path("../../#{AppRevision::FILE}", __dir__)

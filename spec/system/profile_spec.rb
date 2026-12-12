@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Profile timeline', type: :system, js: true do
+RSpec.describe 'Profile timeline', :js, type: :system do
   across_viewports do
     let(:me)     { create(:user, email: 'me@example.com') }
     let(:angler) { create(:user, email: 'mike@example.com') }

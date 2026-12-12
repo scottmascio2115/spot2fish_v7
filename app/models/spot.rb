@@ -28,7 +28,7 @@ class Spot < ApplicationRecord
 
   has_many :user_spots, dependent: :destroy
   has_many :users, through: :user_spots
-  has_many :spot_trips
+  has_many :spot_trips, dependent: :delete_all # the foreign key cascades too
   has_many :trips, through: :spot_trips
   has_many :spot_shares, dependent: :destroy
   has_many :shared_users, through: :spot_shares, source: :user
@@ -52,8 +52,9 @@ class Spot < ApplicationRecord
   enum :visibility, { private_spot: 0, shared: 1, public_spot: 2 }
 
   # Full state names only ("FL" → "Florida") so public directory groupings and
-  # state hubs never split between a code and its name. Legacy rows:
-  # `rake spots:normalize_states`.
+  # state hubs never split between a code and its name. Legacy rows are
+  # rewritten in the release by the NormalizeLegacySpotStateCodes migration
+  # (`rake spots:normalize_states` does the same by hand).
   normalizes :state, with: ->(value) { UsStates.expand(value) }
 
   validates :name, presence: true
@@ -137,7 +138,7 @@ class Spot < ApplicationRecord
   # Best human-readable location, e.g. "Tampa, FL". Falls back to the free-text
   # location/address columns, then to nothing (callers show coords instead).
   def location_label
-    city_state = [city, state].select(&:present?).join(', ')
+    city_state = [city, state].compact_blank.join(', ')
     city_state.presence || location.presence || address.presence
   end
 
