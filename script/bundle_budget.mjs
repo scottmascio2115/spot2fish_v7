@@ -27,7 +27,7 @@ export const BUDGETS = {
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,
   "application.css": 21_000,
-  "agentic_flow.css": 5_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
+  "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
 }
 
 const gzipped = (bytes) => gzipSync(bytes, { level: 9 }).length

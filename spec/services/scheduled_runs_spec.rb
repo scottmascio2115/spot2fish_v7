@@ -51,7 +51,7 @@ RSpec.describe ScheduledRuns do
     it 'reads the scheduled agent runs, with optional fields left nil' do
       runs = described_class.agent_runs
 
-      expect(runs.map(&:name)).to include('Sentry auto-fix', 'Health digest')
+      expect(runs.map(&:name)).to include('Autonomous new feature', 'Sentry auto-fix', 'Health digest')
       expect(runs.find { |run| run.name == 'Health digest' }.command).to be_nil
     end
 

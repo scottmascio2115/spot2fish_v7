@@ -1,0 +1,47 @@
+<%# The loop starting itself on a schedule. Schedule and command: config/agentic_flow.yml (first agent run). Goals and pillars: work/strategy.md. %>
+<section class="af-section af-autopilot" id="autopilot" aria-labelledby="autopilot-title">
+  <p class="af-kicker"><span class="af-new">New</span> Autopilot</p>
+  <h2 id="autopilot-title">Nobody presses go: the loop ships features on its own schedule</h2>
+  <p class="af-lede">
+    <% if autopilot %>On <strong><%= autopilot.schedule %></strong>,<% else %>Several nights a week,<% end %>
+    a scheduled Claude Code session starts the loop with no prompt from anyone. Agents invent features, a judge
+    picks the one that best serves a written product strategy, and the same pipeline that handles human ideas
+    specs it, builds it, proves it, deploys it behind a flag and watches production. The morning starts with a
+    shipped feature, or a note in the decision log saying why nothing cleared the bar.
+  </p>
+
+  <div class="af-autopilot__grid">
+    <div class="af-panel af-autopilot__goal">
+      <h3>Steered by a north star, not the model's taste</h3>
+      <p class="af-panel__note">
+        <%= af_code('work/strategy.md', path: 'blob/main/work/strategy.md') %> is the brief. The product judge re-reads
+        it on every run, and strategy fit carries triple weight in its score.
+      </p>
+      <dl class="af-metrics af-metrics--two">
+        <div><dt>active anglers, by the end of 2027</dt><dd>5,000</dd></div>
+        <div><dt>fishing spots saved</dt><dd>10,000</dd></div>
+      </dl>
+      <ul class="af-pillars" aria-label="Strategy pillars">
+        <li><b>Reliability</b> Production errors and flaky tests come before new features.</li>
+        <li><b>Cutting-edge features</b> One bold, flagged bet a month, inside the AI spend caps.</li>
+        <li><b>Growth and SEO</b> Public pages, share and invite loops; no paid acquisition.</li>
+      </ul>
+    </div>
+
+    <figure class="af-diagram af-autopilot__run" aria-labelledby="autopilot-caption">
+      <ol class="af-mini-flow af-autopilot__steps">
+        <li><span class="af-node af-node--ext">Scheduled session</span> wakes up, resumes any cards in flight</li>
+        <li><span class="af-node af-node--agent">brainstormer</span> new ideas, each tied to a pillar</li>
+        <li><span class="af-node af-node--gate">product-judge</span> scores them, picks at most one feature</li>
+        <li><span class="af-node af-node--agent">refiner → developers → reviewer → QA</span> cards, test-first build, independent proof</li>
+        <li><span class="af-node af-node--check">bin/risk-score</span> merge gate, plus migration, visual and privacy checks</li>
+        <li><span class="af-node af-node--agent">releaser → release-watcher</span> deploy, smoke gate, 30-minute Sentry watch</li>
+        <li><span class="af-node af-node--done">Shipped behind a flag</span> four weeks later, a keep-or-kill review</li>
+      </ol>
+      <figcaption id="autopilot-caption" class="af-caption">
+        Every guardrail on this page still applies: the never-list in the strategy, the hard stops, the retry caps and
+        the rollback. The schedule only removes the one step a person used to do, typing the command.
+      </figcaption>
+    </figure>
+  </div>
+</section>

@@ -1,5 +1,5 @@
 <% content_for :title, 'The Agentic Flow — How Spot2Fish Ships with Autonomous AI Agents' %>
-<% content_for :meta_description, "How Spot2Fish is built and run by #{@stats[:agents]} Claude Code agents: idea to cards to parallel test-first builds, independent review, numeric risk gates, auto-deploy, post-deploy checks and Sentry-driven self-repair, with a human only for what can't be undone." %>
+<% content_for :meta_description, "How Spot2Fish is built and run by #{@stats[:agents]} Claude Code agents: idea to cards to parallel test-first builds, independent review, numeric risk gates, auto-deploy, post-deploy checks, Sentry-driven self-repair and a strategy-steered run that ships features on its own three nights a week, with a human only for what can't be undone." %>
 <% content_for :canonical, agentic_flow_url %>
 <% content_for :stylesheets, stylesheet_link_tag('agentic_flow', 'data-turbo-track': 'reload') %>
 
@@ -8,6 +8,7 @@
     <div class="af-hero__inner">
      <div class="af-hero__copy">
       <p class="af-eyebrow">Engineering at Spot2Fish</p>
+      <p class="af-hero__news"><a href="#autopilot"><span class="af-new">New</span> The loop now picks, builds and ships a feature on its own, three nights a week</a></p>
       <h1 class="af-hero__title">An autonomous software team of <%= @stats[:agents] %> AI agents, with one human who sets the rules</h1>
       <p class="af-hero__lede">
         Spot2Fish is a production Rails and iOS app for anglers. A multi-agent loop built on Claude Code decides
@@ -38,7 +39,8 @@
         <pre class="af-terminal__body"><span class="c"># build my idea, end to end</span>
 <b>/feature-loop</b> idea "Tide times on each spot"
 
-<span class="c"># agents invent ideas, a judge picks</span>
+<span class="c"># agents invent ideas, a judge picks; also</span>
+<span class="c"># runs itself Mon, Wed and Fri at 1:53 AM</span>
 <b>/feature-loop</b> brainstorm
 
 <span class="c"># security, upgrades, CI, flaky tests</span>
@@ -54,6 +56,7 @@
   </header>
 
   <nav class="af-toc" aria-label="On this page">
+    <a href="#autopilot">Autopilot</a>
     <a href="#principles">Principles</a>
     <a href="#loop">The loop</a>
     <a href="#case-study">A real run</a>
@@ -67,6 +70,7 @@
     <a href="#lessons">Lessons</a>
   </nav>
 
+  <%= render 'agentic_flows/autopilot', autopilot: @autopilot %>
   <%= render 'agentic_flows/principles' %>
   <%= render 'agentic_flows/loop' %>
   <%= render 'agentic_flows/case_study' %>
