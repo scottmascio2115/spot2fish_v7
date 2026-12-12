@@ -71,6 +71,35 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       expect { run }.to change(Report.pending, :count).by(1)
       expect(record.reload).to be_under_review
     end
+
+    # The trophy card shows the photo, so a flagged photo cannot keep the record.
+    context 'when the catch holds a trophy' do
+      let(:fish) { create(:fish) }
+      let(:record) { create(:catch, :public, :with_photo, fish: fish, length: 30, weight: nil) }
+      let!(:runner_up) { create(:catch, :public, :with_photo, fish: fish, length: 20, weight: nil) }
+
+      def holder
+        Trophy.find_by(fish: fish, category: :length)&.catch
+      end
+
+      it 'passes the trophy to the next eligible catch while the photo is under review' do
+        expect(record.trophies).to be_present
+        stub_service(unsafe)
+
+        run
+
+        expect(holder).to eq(runner_up)
+        expect(Trophy.visible.where(fish: fish).map(&:catch)).to eq([runner_up])
+      end
+
+      it 'leaves the trophy where it is when the photo is safe' do
+        stub_service(safe)
+
+        run
+
+        expect(holder).to eq(record)
+      end
+    end
   end
 
   describe 'a user avatar (not reportable) that is unsafe' do

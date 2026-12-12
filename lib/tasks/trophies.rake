@@ -1,17 +1,22 @@
 # frozen_string_literal: true
 
 namespace :trophies do
-  desc 'Re-evaluate trophies held by PRIVATE catches: only public catches are trophy-eligible, ' \
-       'so each one passes to the next eligible public catch or is removed (idempotent). ' \
-       'Dry run by default — prints counts and ids only; APPLY=1 to write.'
+  desc 'Re-evaluate trophies held by a catch that cannot hold one (private, under review, or revoked ' \
+       'by a moderator; Catch.can_hold_trophy): each passes to the next eligible catch or is removed; ' \
+       'one under review with no other catch to pass to stays put, hidden ' \
+       '(idempotent). Dry run by default — prints counts and ids only; APPLY=1 to write.'
   task reevaluate_private: :environment do
     apply = ENV['APPLY'].present?
-    scope = Trophy.where.not(id: Trophy.held_by_public_catch.select(:id))
-    total = scope.count
-    fish_ids = scope.distinct.pluck(:fish_id).sort
-    puts "#{total} trophy(ies) held by a private catch, across #{fish_ids.size} species."
-    scope.order(:id).pluck(:id, :catch_id, :fish_id, :category).each do |id, catch_id, fish_id, category|
-      puts "  trophy #{id} (#{category}) catch #{catch_id} fish #{fish_id}"
+    # Rows whose catch is not eligible, minus the ones the awarder leaves in
+    # place on purpose (parked for a review with no other catch to pass to).
+    misplaced = Trophy.where.not(catch_id: Catch.can_hold_trophy.select(:id)).order(:id).reject do |trophy|
+      TrophyAwarder.new(trophy.fish_id).rightful_holder(trophy.category)&.id == trophy.catch_id
+    end
+    total = misplaced.size
+    fish_ids = misplaced.map(&:fish_id).uniq.sort
+    puts "#{total} trophy(ies) held by a catch that cannot hold one, across #{fish_ids.size} species."
+    misplaced.each do |trophy|
+      puts "  trophy #{trophy.id} (#{trophy.category}) catch #{trophy.catch_id} fish #{trophy.fish_id}"
     end
 
     unless apply
@@ -26,7 +31,7 @@ namespace :trophies do
     end
     removed = before - Trophy.where(fish_id: fish_ids).pluck(:id)
 
-    puts "Done: #{total - removed.size} re-awarded to a public catch, #{removed.size} removed " \
+    puts "Done: #{total - removed.size} re-awarded to an eligible catch, #{removed.size} removed " \
          "(ids: #{removed.sort.join(', ').presence || 'none'})."
   end
 end

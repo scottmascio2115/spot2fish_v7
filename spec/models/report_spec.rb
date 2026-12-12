@@ -22,6 +22,27 @@ RSpec.describe Report, type: :model do
     expect(create(:report, reason: 'Spam').reason).to eq('Spam')
   end
 
+  # The reported record can be gone already (a row from before reports were
+  # deleted with their record).
+  it 'can still be resolved and deleted when what it reported no longer exists' do
+    report = create(:report)
+    Post.where(id: report.reportable_id).delete_all
+
+    expect { report.reload.dismissed! }.not_to raise_error
+    expect { report.destroy! }.to change(Report, :count).by(-1)
+  end
+
+  it 'tells the reported record when its review state changes' do
+    landed = create(:catch)
+    allow(TrophyAwarder).to receive(:reevaluate_for).and_call_original
+
+    report = create(:report, reportable: landed)
+    report.dismissed!
+    report.destroy!
+
+    expect(TrophyAwarder).to have_received(:reevaluate_for).with(landed.fish_id).exactly(3).times
+  end
+
   it 'is valid without a reason' do
     expect(build(:report, reason: nil)).to be_valid
   end
