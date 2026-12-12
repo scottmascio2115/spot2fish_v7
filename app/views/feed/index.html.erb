@@ -31,7 +31,13 @@
   </div>
 
   <% if @items.none? %>
-    <%= render @feed_type == 'public_spots' ? 'feed/public_spots_empty' : 'feed/empty' %>
+    <%# One call per literal name, not a single call with a ternary: the
+        template digest reads the source and can only follow a literal name. %>
+    <% if @feed_type == 'public_spots' %>
+      <%= render 'feed/public_spots_empty' %>
+    <% else %>
+      <%= render 'feed/empty' %>
+    <% end %>
   <% end %>
 
   <%# Infinite scroll: the sentinel auto-loads the next page. The :seed keeps the
