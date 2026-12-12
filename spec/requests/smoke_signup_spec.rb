@@ -63,9 +63,12 @@ RSpec.describe 'Smoke sign-up accounts', type: :request do
       guide = create(:user, official: true)
 
       sign_up
+      expect(ConnectNewAnglerJob).not_to have_been_enqueued
+      perform_enqueued_jobs
 
       user = User.find_by!(email: signup_email)
       expect(user.following).to be_empty
+      expect(user.followers).to be_empty
       expect(founder.following).not_to include(user)
       expect(guide.followers).not_to include(user)
     end

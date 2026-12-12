@@ -58,7 +58,9 @@ features:
     notes: >-
       ApplicationController enforces authenticate_user! + ensure_eula! globally;
       public controllers skip them explicitly. Throttles live in
-      config/initializers/rack_attack.rb.
+      config/initializers/rack_attack.rb. Sign-up enqueues ConnectNewAnglerJob
+      for the house-account follows (new angler follows the official accounts,
+      founder follows back) instead of following inline; smoke accounts skip it.
 
   - id: spots
     name: Fishing spots ("honey holes")
@@ -334,6 +336,7 @@ features:
       - app/models/concerns/blocking.rb
       - app/models/concerns/follow_graph.rb
       - app/jobs/first_follower_email_job.rb
+      - app/jobs/connect_new_angler_job.rb
       - app/mailers/engagement_mailer.rb
       - app/views/follows/**
       - app/views/engagement_mailer/**
@@ -347,6 +350,7 @@ features:
       - spec/requests/block_visibility_spec.rb
       - spec/requests/block_sweep_spec.rb
       - spec/jobs/engagement_email_jobs_spec.rb
+      - spec/jobs/connect_new_angler_job_spec.rb
       - spec/mailers/engagement_mailer_spec.rb
       - spec/system/feed_follow_spec.rb
 

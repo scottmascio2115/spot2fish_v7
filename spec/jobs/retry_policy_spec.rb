@@ -20,7 +20,7 @@ RSpec.describe 'Job retry policy', type: :job do
     AddUserToTrip => [{ user_email: 'angler@example.com' }],
     TripSummaryKickoffJob => [1]
   }
-  idempotent_jobs = [ModeratePhotoJob, GeocodeSpotJob, UnfurlLinkJob, QueueSmokeJob]
+  idempotent_jobs = [ModeratePhotoJob, GeocodeSpotJob, UnfurlLinkJob, QueueSmokeJob, ConnectNewAnglerJob]
 
   before { allow(Sentry).to receive(:capture_exception) }
 
