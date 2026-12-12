@@ -60,16 +60,12 @@ features:
     notes: >-
       ApplicationController enforces authenticate_user! + ensure_eula! globally;
       public controllers skip them explicitly. Throttles live in
-<<<<<<< HEAD
-      config/initializers/rack_attack.rb. Sign-up enqueues ConnectNewAnglerJob
-      for the house-account follows (new angler follows the official accounts,
-      founder follows back) instead of following inline; smoke accounts skip it.
-=======
       config/initializers/rack_attack.rb. Native sign-in, sign-up, forgot
       password and resend confirmation skip CSRF (NativeFormCsrf: the iOS
       shell's racing tab loads break the token). A completed password reset
-      confirms an unconfirmed account.
->>>>>>> origin/main
+      confirms an unconfirmed account. Sign-up enqueues ConnectNewAnglerJob
+      for the house-account follows (new angler follows the official accounts,
+      founder follows back) instead of following inline; smoke accounts skip it.
 
   - id: spots
     name: Fishing spots ("honey holes")
