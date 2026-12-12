@@ -161,6 +161,52 @@ done
 # Hardware-keyboard capture breaks XCUITest typeText.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 
+# --- Retries are reported ------------------------------------------------------
+# Each failed test gets one more attempt. A test that needed it leaves the run
+# green, so report_retried_tests names it: in the log, as a warning annotation
+# and in the job summary (docs/test_reliability.md).
+# retry-ok: hosted macOS runners vary several-fold in speed and the waits are
+# sized for the slowest seen so far; a slower one is outside the repository.
+RETRY_FLAGS=(-retry-tests-on-failure -test-iterations 2)
+
+report_retried_tests() { # $1: result bundle
+  local retried
+  # shellcheck disable=SC2016 # the Ruby below is meant to reach ruby unexpanded
+  retried="$(xcrun xcresulttool get test-results tests --path "$1" 2>/dev/null | ruby -rjson -e '
+    failed_inside = lambda do |node|
+      (node["children"] || []).any? do |child|
+        child["result"] == "Failed" || child["nodeType"] == "Failure Message" || failed_inside.call(child)
+      end
+    end
+    walk = lambda do |node, found|
+      if node["nodeType"] == "Test Case"
+        found << (node["nodeIdentifier"] || node["name"]) if node["result"] == "Passed" && failed_inside.call(node)
+      else
+        (node["children"] || []).each { |child| walk.call(child, found) }
+      end
+      found
+    end
+    data = JSON.parse($stdin.read) rescue exit
+    puts (data["testNodes"] || []).flat_map { |node| walk.call(node, []) }.uniq
+  ' 2>/dev/null || true)"
+  [[ -z "$retried" ]] && return 0
+  echo "RETRIED: these tests failed and then passed on their second attempt. A retry is not a pass:"
+  while IFS= read -r name; do
+    echo "  $name"
+    [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::warning title=iOS test passed only on retry::$name"
+  done <<<"$retried"
+  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+    {
+      echo "### iOS: tests that passed only on their second attempt"
+      echo
+      while IFS= read -r name; do echo "- $name"; done <<<"$retried"
+      echo
+      echo "Each of these is a flaky test or a real intermittent fault: see docs/test_reliability.md."
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
+  return 0
+}
+
 # --- Run ----------------------------------------------------------------------
 echo "→ Full iOS suite against $BASE_URL (results: $RESULTS)"
 # TEST_RUNNER_* reaches the test runner only as an environment variable of
@@ -170,8 +216,9 @@ if TEST_RUNNER_SPOT2FISH_BASE_URL="$BASE_URL" \
    xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -destination "$DEST" \
      -resultBundlePath "$RESULTS" \
      -parallel-testing-enabled NO \
-     -retry-tests-on-failure -test-iterations 2 \
+     "${RETRY_FLAGS[@]}" \
      -quiet; then
+  report_retried_tests "$RESULTS"
   # The spot-creation tests intentionally leave their records for the harness
   # to sweep (UI-driven delete proved untestable — see SpotCreationUITests
   # header). Idempotent. Covers the map-picker test's uitestspot* records and
