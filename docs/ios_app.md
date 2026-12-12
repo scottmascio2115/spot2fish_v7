@@ -25,6 +25,16 @@ APNs push registration.
   `config/initializers/devise.rb`) re-authenticates after WKWebView drops the
   session cookie on a cold start. Signing out (More tab) invalidates the
   remember token server-side (`expire_all_remember_me_on_sign_out`).
+- CSRF in the app: the shell loads its tabs in parallel, and while there is
+  no session cookie (signed out, or any cold start) each request starts its
+  own session with its own CSRF token; only the last Set-Cookie survives, so
+  forms on the other tabs carry a token the session never issued. Two
+  defences: the signed-out account forms (sign in, sign up, forgot password,
+  resend confirmation) skip CSRF for native requests (`NativeFormCsrf`), and
+  `ApplicationController#verified_request?` accepts any native request whose
+  `Origin` is our own origin or whose `Sec-Fetch-Site` is `same-origin`.
+  Specs: `spec/requests/native_account_recovery_spec.rb`,
+  `spec/requests/native_stale_csrf_spec.rb`.
 - Modal forms (spot/catch/trip/profile new+edit) finish with
   `refresh_or_respond_with_success` / `refresh_or_redirect_to` so the native
   modal dismisses AND the screen underneath reloads (shows the new record);
