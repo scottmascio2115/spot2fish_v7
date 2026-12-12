@@ -119,14 +119,19 @@ code keeps serving; nothing has to be rolled back.
    Fix the storage credentials; only if the reason is a false alarm, see
    "Levers" below.
 2. `db:migrate` runs the pending migrations. For the first deploy after
-   `954fc19` that is 14:
+   `954fc19` that is 15:
    - five lookup indexes and four unique indexes, built `CONCURRENTLY` (no
      write lock);
    - thirteen new, empty `solid_queue_*` tables;
    - new nullable columns `catches.trophy_revoked_at`, `trips.creator_id`,
      `users.locked_at`, and `users.failed_attempts` (NOT NULL, default 0);
    - NOT NULL and cascading foreign keys on `spot_trips` and `trip_users`,
-     NOT NULL on `email_prospects.email`.
+     NOT NULL on `email_prospects.email`;
+   - one data rewrite: spots whose `state` is a legacy two-letter US code
+     ("FL", "tx") get the full state name and a new `updated_at`, 1,000 rows a
+     statement (`NormalizeLegacySpotStateCodes`; it logs the count). Those
+     spots then appear under their state's hub on `/fishing-spots`. Nothing
+     else on a spot changes, and URLs stay the same.
 
    The constraint migrations **delete** what the constraints forbid and log a
    count per step (never row data): join rows with a NULL id, join rows
