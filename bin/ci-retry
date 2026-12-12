@@ -31,6 +31,10 @@ while true; do
     exit "$status"
   fi
   echo "ci-retry: '$*' failed with exit $status on attempt $attempt of $attempts; retrying in ${delay}s." >&2
+  # A retried step leaves the run green: say so on the run page too.
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    echo "::warning title=Network step was retried::'$1 ...' failed with exit $status on attempt $attempt of $attempts"
+  fi
   sleep "$delay"
   attempt=$((attempt + 1))
   delay=$((delay * 2))

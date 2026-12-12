@@ -41,7 +41,7 @@ jobs:
   rspec:
     name: RSpec ${{ matrix.leg }} (repeated)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -58,7 +58,7 @@ jobs:
             rspec_args: spec/system
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.6
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -74,11 +74,13 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_test
       COVERAGE_COMMAND_NAME: Flake detection (${{ matrix.leg }})
     steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: yarn
@@ -94,7 +96,7 @@ jobs:
         run: bin/flake-detect rspec --name "${{ matrix.leg }}" ${{ matrix.detect_args }} -- ${{ matrix.rspec_args }}
       - name: Upload results and failure screenshots
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flake-detection-${{ matrix.leg }}
           path: |
@@ -107,11 +109,11 @@ jobs:
   playwright:
     name: Playwright (every test twice)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.6
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -150,11 +152,13 @@ jobs:
       content_safety_url: http://127.0.0.1:4010
       content_safety_api_key: local-stub
     steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: yarn
@@ -196,12 +200,13 @@ jobs:
           cat log/e2e-server.log >&2
           exit 1
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        # Downloads the browser and apt-installs its libraries: bounded retry.
+        run: bin/ci-retry npx playwright install --with-deps chromium
       - name: Run every Playwright test twice and compare
         run: bin/flake-detect playwright --repeat-each 2
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flake-detection-playwright
           path: |

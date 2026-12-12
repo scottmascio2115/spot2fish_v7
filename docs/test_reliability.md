@@ -96,6 +96,7 @@ Every retry in the test tooling, and why it is still there. None of them retries
 | Browser startup, up to 3 attempts | `spec/support/browser_startup.rb` | A hosted runner's Chrome occasionally comes up unresponsive. This restarts the browser process before any example has used it. | Warning annotation and a job-summary section, plus a line in the log |
 | Playwright `retries: 1`, only against a deployed app | `playwright.config.ts` | The scheduled smoke run crosses the public internet; one dropped connection is not a finding. Against the app booted in CI retries are 0. | `e2e/support/retry-reporter.ts`: warning annotation, job-summary section, log line |
 | `xcodebuild -retry-tests-on-failure -test-iterations 2` | `bin/ios-test` (full suite only) | Hosted macOS runners vary several-fold in speed; the waits are sized for the slowest seen, and a slower one is outside the repository. | `bin/ios-test` prints every test that needed its second attempt, as a warning annotation and in the job summary |
+| `bin/ci-retry`, up to 3 attempts | network steps of the workflows only (apt, browser and tool downloads) | A package mirror or download host having a bad moment says nothing about the commit. Never wraps a test, a build or a migration. | A line in the log per failed attempt and a warning annotation on the run |
 
 Removed: Playwright's retry in the CI `e2e` job (it was `retries: 1` everywhere). A test that passes only the second time against a server on the same machine is a bug to fix.
 
