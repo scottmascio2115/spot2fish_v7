@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'json'
 require_relative '../../script/upgrade_path/sql_audit'
 
 # bin/ci-upgrade-path reads the SQL the pending migrations really ran and fails
@@ -23,6 +24,19 @@ RSpec.describe UpgradePath::SqlAudit do
   it 'reads the live tables out of a schema file' do
     schema = %(  create_table "users", force: :cascade do |t|\n  end\n  create_table "spot_trips", id: false do |t|\n)
     expect(described_class.live_tables(schema)).to eq(%w[users spot_trips])
+  end
+
+  it 'reads the same statements out of a JSON production log' do
+    sql = 'CREATE INDEX "index_users_on_created_at" ON "users" ("created_at")'
+    line = JSON.generate(time: '2026-12-12T00:00:00.000Z', level: 'DEBUG', env: 'production',
+                         message: "  \e[1m\e[35m (0.4ms)\e[0m  \e[1m\e[35m#{sql}\e[0m")
+    log = ['== 20270101000000 ChangeThings: migrating ===', line,
+           '== 20270101000000 ChangeThings: migrated (0.01s) ==='].join("\n")
+
+    migration = described_class.new(log, %w[users]).run.migrations.first
+
+    expect(migration.statements.size).to eq(1)
+    expect(migration.unsafe).to contain_exactly(a_string_matching(/without CONCURRENTLY/))
   end
 
   describe 'unsafe statements on a live table' do

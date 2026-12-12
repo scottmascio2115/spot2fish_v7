@@ -17,18 +17,33 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
     end
 
     expect(calls).to eq([
+                          'app/controllers/ai_controller.rb: Sentry.capture_exception',
                           'app/jobs/application_job.rb: Sentry.capture_exception',
                           'app/jobs/moderate_photo_job.rb: Sentry.capture_exception',
                           'app/jobs/moderate_photo_job.rb: Sentry.capture_message',
                           'app/jobs/send_push_notification_job.rb: Sentry.capture_exception',
                           'app/models/concerns/account_change_notices.rb: Sentry.capture_exception',
+                          'app/models/skipper_daily_report.rb: Sentry.capture_message',
                           'app/services/failed_job_sweep.rb: Sentry.capture_message',
                           'app/services/interrupted_job_recovery.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_message',
+                          'app/services/operations_check.rb: Sentry.capture_check_in',
+                          'app/services/turnstile_verifier.rb: Sentry.capture_exception',
                           'config/initializers/sentry.rb: Sentry.init',
+                          'config/initializers/sentry_context.rb: Sentry.configuration',
+                          'config/initializers/sentry_context.rb: Sentry.initialized',
                           'config/initializers/solid_queue.rb: Rails.error.report',
                           'lib/cache_error_reporter.rb: Sentry.capture_exception'
                         ])
   end
+
+  # The calls added with the operations signals are exercised through the real
+  # SDK in their own specs: spec/services/operations_check_spec.rb (the three
+  # messages and the cron check-in), spec/models/skipper_daily_report_spec.rb
+  # (the cap alert) and spec/sentry/error_context_spec.rb (Skipper and
+  # Turnstile failures, and the context every event carries).
 
   describe 'CacheErrorReporter (capture_exception with level, tags and extra)' do
     let(:redis_error) { Redis::CannotConnectError.new('Connection refused') }
@@ -79,7 +94,9 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
 
   describe 'ApplicationJob#report_dropped (capture_exception with extra)' do
     it 'sends the error with the job class, id and execution count, and no arguments' do
-      job = GeocodeSpotJob.new(4242)
+      # Eighteen digits: the payload is full of random ids and timestamps, and a
+      # short number turns up in one of those by chance.
+      job = GeocodeSpotJob.new(424_242_424_242_424_242)
 
       job.report_dropped(error)
 
@@ -88,7 +105,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       expect(event['exception']['values'].last).to include('type' => 'RuntimeError',
                                                            'value' => a_string_including('call site probe'))
       expect(event['level']).to eq('error')
-      expect(everything_sent).not_to include('4242')
+      expect(everything_sent).not_to include('424242424242424242')
     end
   end
 
@@ -103,8 +120,8 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
 
       expect(sentry_error_events.size).to eq(1)
       expect(sent(sentry_error_events.sole)['exception']['values'].last).to include('type' => 'RuntimeError')
-      expect(everything_sent).not_to include('8841')
-      expect(everything_sent).not_to include('8842')
+      expect(everything_sent).not_to include('Private title')
+      expect(everything_sent).not_to include('Private body')
     end
   end
 

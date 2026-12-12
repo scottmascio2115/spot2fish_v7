@@ -18,13 +18,14 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ```bash
 bin/dev            # run app (web + js/css watchers, Procfile.dev)
-bin/verify         # full gate: app map + rspec + rubocop + brakeman + vitest (~11 min) — green == done
+bin/verify         # full gate: app map + rspec + rubocop + lint + brakeman + vitest (~11 min) — green == done
 bin/verify --fast  # inner loop only: app map, rubocop on changed files, mapped specs minus browser specs
 bin/spec-for       # run just the specs covering your change (test map in docs/app_map.yml); --list, --no-system
 bin/app-map        # --check (drift gate) · for <paths> (owning features + skills) · specs <paths>
 bin/rspec          # Ruby tests; --only-failures re-runs what failed last time
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
-bin/rubocop        # lint
+bin/rubocop        # Ruby lint, including the house cops (lib/rubocop/cop/spot2fish)
+bin/lint           # ERB lint, ESLint, tsc over e2e/, migration guard (also in .github/workflows/lint.yml)
 ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)
 bin/ci-upgrade-path  # deployed schema + dirty data -> Procfile release -> verify schema, rows, SQL safety, pages (CI: upgrade-path.yml; scratch DB named *upgrade*; bump DEPLOYED_SHA in it after each prod deploy)
 ruby script/ci/workflow_policy.rb  # house rules for .github/workflows (with actionlint + zizmor: workflow-lint.yml)
@@ -73,6 +74,8 @@ Highlights only; `docs/app_map.yml` is the complete feature-by-feature map.
 
 ## Conventions
 
+The full list of rules, each with its reason and the check that fails when it is broken, is [docs/engineering_principles.md](docs/engineering_principles.md). A new rule goes there together with its check.
+
 - `# frozen_string_literal: true` atop every Ruby file.
 - Use the existing Material `m3-btn m3-btn--{filled,outlined,tonal,text}` classes in views.
 - `ApplicationController` enforces `authenticate_user!` + `ensure_eula!` (terms agreement) globally; skip explicitly when needed.
@@ -81,6 +84,10 @@ Highlights only; `docs/app_map.yml` is the complete feature-by-feature map.
 - Feed composition: the "All" feed is a per-page recipe — 10 videos (public video posts platform-wide, `Post.videos` via `link_provider`), 5 authored items (posts/catches/trophies from your crew), 5 spots — assembled by `FeedComposer` (seeded weighted sampling) from `FeedSources` candidate pools. Filtered views (`?type=`) rank with `FeedRanker`.
 - Feed determinism: `FeedController` makes a random `feed_seed` per fresh load and threads it through pagination (`:seed` param) together with the pool anchor (`:at`, epoch seconds — `:anchor` is Rails' URL-fragment option, don't rename it back), so a load's pages stay consistent (no dupes/drops) while a refresh reshuffles. Never ignore `:seed`/`:at` on paged requests; the composer's recency weights must use the anchor, never wall-clock time. The per-login `RankingSeed` (from `current_sign_in_at`) backs `AnglerRanker` (discover/profiles suggestions), stable within a session.
 - N+1 guard: prosopite scans every controller action in dev (logs) and test (raises; `spec/support/prosopite.rb` has the allowlist + `allow_n_plus_one: true` opt-out). Card lists batch comment counts/top-comments via `CommentPreload` (`@comment_preload`) and angler-card stats via `AnglerStats`.
+
+## Production health
+
+How agents know production is healthy, without a dashboard: `GET /up/ready` (per-dependency status words; 503 names what is failing), the 15-minute `monitor.yml` workflow (`gh run list --workflow monitor.yml`), the 10-minute `OperationsCheck` recurring task (Sentry alerts + `operations-check` cron check-in; re-runs missed recurring tasks), queue health and the unscreened-photo backlog on `/admin`, the daily Skipper cap report on `/admin/ai_usage`, and JSON logs (`lib/structured_log.rb`). Every alarm, its meaning, first runbook step and threshold: `docs/operations.md`. Signals carry counts, class names and status words only: never coordinates, emails, tokens or message contents.
 
 ## iOS app
 

@@ -65,7 +65,7 @@ RSpec.describe 'Sentry reporting for background jobs', :sentry_capture do
     it 'names the job and does not send its arguments' do
       expect(JSON.generate(event)).to include('PlainFailingJob')
       expect(everything_sent).not_to include('private.person@example.com')
-      expect(everything_sent).not_to include('7781')
+      expect(everything_sent).not_to include('secret note')
     end
 
     it 'is marked unhandled and attaches no user' do

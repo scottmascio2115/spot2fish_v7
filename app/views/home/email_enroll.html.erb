@@ -5,7 +5,7 @@
   <%= form_with url: email_path, method: :post, local: true, class: 'form-inline' do %>
     <div class="form-group mb-2">
       <%= label_tag :email, 'Email', class: 'visually-hidden' %>
-      <%= email_field_tag :email, nil, class: 'm3-input', placeholder: 'Enter your email', required: true %>
+      <%= email_field_tag :email, nil, class: 'm3-input', placeholder: 'Enter your email', required: true, autocomplete: 'email' %>
     </div>
     <button type="submit" class="m3-btn m3-btn--filled mb-2">Unsubscribe</button>
   <% end %>

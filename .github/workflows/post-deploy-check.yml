@@ -11,6 +11,11 @@ name: Post-deploy gate test
 # answering, ...), where it must exit non-zero and name what broke. The test is
 # script/post_deploy_check_test.rb.
 #
+# The same boot also tests the readiness endpoint the gate reads (GET /up/ready,
+# against releases whose job queue or Redis really is down), the production
+# monitor (bin/production-monitor, healthy and broken, including a certificate
+# about to expire) and the production log format (JSON lines, no parameters).
+#
 # The app the Playwright job in ci.yml boots is not used for this: it runs in
 # the test environment over plain HTTP, where there is no HTTPS redirect, no
 # HSTS and no public cache header for the gate to check.
@@ -81,7 +86,7 @@ jobs:
           persist-credentials: false
       - name: Lint the gate script
         # Warnings and errors fail; style notes differ between shellcheck versions.
-        run: shellcheck --severity=warning bin/post-deploy-check
+        run: shellcheck --severity=warning bin/post-deploy-check bin/production-monitor
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true

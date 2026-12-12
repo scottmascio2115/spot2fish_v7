@@ -25,7 +25,7 @@ module SentryCapture
 
   # sentry-rails only subscribes its span recorders (SQL, views, cache, storage)
   # at boot when a DSN is set, which the test environment never has. Traced
-  # examples switch them on, as they are in production, and off again.
+  # examples switch them on, as they are in production.
   def self.with_tracing_subscribers(enabled)
     return yield unless enabled
 
@@ -33,7 +33,10 @@ module SentryCapture
       subscribe_tracing
       yield
     ensure
-      Sentry::Rails::Tracing.unsubscribe_tracing_events
+      # The recorders stay subscribed: outside a transaction they do nothing,
+      # and the SDK's own unsubscribe works by event name, which removes every
+      # other subscriber to `sql.active_record` and the rest (the breadcrumb
+      # logger, Rails' log subscribers) for whatever runs next.
       Sentry::Rails::Tracing.remove_active_support_notifications_patch
     end
   end
