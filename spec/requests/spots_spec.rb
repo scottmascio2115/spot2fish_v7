@@ -198,6 +198,15 @@ RSpec.describe 'Spots', type: :request do
           expect(response.body).to include('First spot saved')
         end
 
+        it 'omits the nudge once the angler already has a spot' do
+          create(:spot, users: [user])
+          post spots_path, params: valid_params.merge(standalone: '1'), as: :turbo_stream
+          follow_redirect!
+
+          expect(response.body).to include('Spot was successfully created.')
+          expect(response.body).not_to include('First spot saved')
+        end
+
         it 're-renders the whole form page, still standalone, when the spot is invalid' do
           post spots_path, params: { spot: { name: '' }, standalone: '1' }
 
