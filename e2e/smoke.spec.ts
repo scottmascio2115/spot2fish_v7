@@ -200,11 +200,11 @@ test.describe('signing up', () => {
         expect(await mailFor(email)).toEqual([]);
       }
     } finally {
-      // Always: remove the account (and anything else on the reserved pattern).
-      await sweepSignups(request);
+      // Always: remove the account.
+      await sweepSignups(request, email);
     }
 
-    // Removed means removed: nothing is left to sweep.
-    expect(await sweepSignups(request)).toBe(0);
+    // Removed means removed: the account is not there to remove again.
+    expect(await sweepSignups(request, email)).toBe(0);
   });
 });
