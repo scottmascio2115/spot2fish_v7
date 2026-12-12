@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
-require 'resolv'
-require 'ipaddr'
-
 # Fetches Open Graph metadata (title/description/image) for a post's "web" link
 # so the feed can render a rich link card. Video links are parsed locally and
-# never reach this job. Guards against SSRF by refusing private/loopback hosts,
-# and caps timeouts and response size.
+# never reach this job. The fetch goes through PublicPageFetcher, which refuses
+# anything but the public internet (for the link and for every redirect) and
+# caps time and response size.
 #
 # Idempotent (re-fetching writes the same metadata), so it is safe to re-run
 # after a killed worker. A failed fetch is logged and swallowed as before: an
@@ -18,9 +16,7 @@ class UnfurlLinkJob < ApplicationJob
   queue_with_priority 10
   self.recover_after_process_death = true
 
-  MAX_BYTES = 1_000_000
-  OPEN_TIMEOUT = 5
-  READ_TIMEOUT = 5
+  MAX_BYTES = PublicPageFetcher::MAX_BYTES
   MAX_FIELD = 500
 
   def perform(post_id)
@@ -53,25 +49,38 @@ class UnfurlLinkJob < ApplicationJob
     return false unless post&.link? && post.link_provider == 'web'
 
     uri = parse_uri(post.link_url)
-    uri.present? && safe_remote?(uri)
+    uri.present? && PublicPageFetcher.public_host?(uri.hostname)
   end
 
+  # PublicPageFetcher re-checks the address of the link and of every redirect
+  # and connects only to the address it checked.
   def fetch_metadata(url)
-    response = HTTParty.get(url, follow_redirects: true, limit: 3,
-                                 open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT,
-                                 headers: { 'User-Agent' => 'Spot2FishBot/1.0 (+https://spot2fish.com)' })
-    return {} unless response.success?
+    page = PublicPageFetcher.fetch(url)
+    return {} if page.nil?
 
-    extract_open_graph(response.body.to_s.byteslice(0, MAX_BYTES).to_s)
+    extract_open_graph(page.body, page.url)
   end
 
-  def extract_open_graph(html)
+  def extract_open_graph(html, page_url)
     doc = Nokogiri::HTML(html)
     {
       link_title: meta(doc, 'og:title') || doc.at_css('title')&.text&.strip,
       link_description: meta(doc, 'og:description'),
-      link_image_url: meta(doc, 'og:image')
+      link_image_url: image_url(meta(doc, 'og:image'), page_url)
     }.compact_blank.transform_values { |value| value.to_s.truncate(MAX_FIELD) }
+  end
+
+  # The card image is rendered as an <img src>, so only an absolute http(s)
+  # URL is kept. A relative og:image is resolved against the page it came
+  # from; anything else (data:, javascript:, a bare word the asset helpers
+  # would try to look up) is dropped, as is a URL too long to store whole.
+  def image_url(value, page_url)
+    return if value.blank?
+
+    uri = URI.join(page_url, value.strip)
+    uri.to_s if uri.is_a?(URI::HTTP) && uri.host.present? && uri.to_s.length <= MAX_FIELD
+  rescue URI::InvalidURIError
+    nil
   end
 
   def meta(doc, property)
@@ -84,20 +93,5 @@ class UnfurlLinkJob < ApplicationJob
     uri if uri.is_a?(URI::HTTP) && uri.host.present?
   rescue URI::InvalidURIError
     nil
-  end
-
-  # SSRF guard: only fetch hosts that resolve exclusively to public addresses.
-  def safe_remote?(uri)
-    addresses = Resolv.getaddresses(uri.host)
-    addresses.any? && addresses.none? { |ip| blocked_ip?(ip) }
-  rescue Resolv::ResolvError
-    false
-  end
-
-  def blocked_ip?(ip)
-    addr = IPAddr.new(ip)
-    addr.loopback? || addr.private? || addr.link_local?
-  rescue IPAddr::Error
-    true
   end
 end
