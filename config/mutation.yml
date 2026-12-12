@@ -1,0 +1,231 @@
+# Mutation testing subjects (bin/mutation-test, .github/workflows/mutation.yml).
+#
+# Each subject is a file where a wrong line is a privacy leak, an authorization
+# hole or runaway AI spend, plus the spec files that must notice any fault in
+# it. `only` limits a subject to the named methods, scopes and constants (the
+# prefix of a mutant's id, as printed by `bin/mutation-test --list`).
+#
+# `equivalent` lists mutants that survive because the change cannot alter
+# behaviour. Every entry needs a reason; an entry whose mutant is killed, or
+# no longer exists, fails the run until it is removed. Never list a mutant
+# here to get a run green: write the spec that kills it.
+#
+# Keep spec lists short and fast (no system specs): every mutant runs them.
+subjects:
+  - name: Spot location privacy
+    file: app/models/spot.rb
+    only:
+      - APPROX_LOCATION_PRECISION
+      - "scope :publicly_listed"
+      - "scope :not_smoke_owned"
+      - "scope :near"
+      - "scope :visible_to"
+      - "#owned_by?"
+      - "#viewable_by?"
+      - "#display_lat"
+      - "#display_long"
+      - "#exact_location_for?"
+      - "#show_exact_to?"
+      - "#shared_with?"
+      - "#loaded_owner_ids"
+    specs:
+      - spec/models/spot_visibility_spec.rb
+      - spec/models/spot_spec.rb
+      - spec/models/spot_near_spec.rb
+      - spec/models/spot_share_spec.rb
+      - spec/models/spot_seo_spec.rb
+    equivalent:
+      - mutant: "scope :not_smoke_owned: drop call: `joins(:user_spots).where(user_spots: { user_id: User.smoke_accounts }).select('spots.id')`: drop `.select`"
+        reason: "ActiveRecord selects the primary key of a relation used as a subquery for an id, which is the column the explicit select names."
+
+  - name: Public spot search
+    file: app/services/public_spot_search.rb
+    specs:
+      - spec/services/public_spot_search_spec.rb
+    equivalent:
+      - mutant: "#coords_from_params: keep left operand: `@params[:lat].blank? || @params[:lng].blank?`: keep only the left side"
+        reason: "Without the guard a missing latitude or longitude reaches Float(nil) or Float(''), which raises the TypeError or ArgumentError rescued two lines below: nil either way."
+      - mutant: "#coords_from_params: keep right operand: `@params[:lat].blank? || @params[:lng].blank?`: keep only the right side"
+        reason: "As above: the rescue returns nil for a missing latitude."
+      - mutant: "#coords_from_params: remove guard: `return if @params[:lat].blank? || @params[:lng].blank?`"
+        reason: "As above: the rescue returns nil when either value is missing."
+      - mutant: "#coords_from_params: swap and/or: `@params[:lat].blank? || @params[:lng].blank?`: || -> &&"
+        reason: "As above: the rescue returns nil when only one value is missing."
+
+  - name: Spot labels shown to other anglers
+    file: app/helpers/spots_helper.rb
+    only:
+      - "#spot_location_label"
+      - "#spot_distance_label"
+    specs:
+      - spec/helpers/spots_helper_spec.rb
+    equivalent:
+      - mutant: "#spot_location_label: drop call: `spot.location_label.presence`: drop `.presence`"
+        reason: "Spot#location_label already ends in `.presence`: it returns a non-empty string or nil, never an empty one."
+
+  - name: Comment deletion rights
+    file: app/helpers/comments_helper.rb
+    only:
+      - "#can_delete_comment?"
+      - "#comment_parent_owner?"
+    specs:
+      - spec/helpers/comments_helper_spec.rb
+    equivalent:
+      - mutant: "#can_delete_comment?: remove guard: `return false unless current_user`"
+        reason: "With no current_user neither comparison on the next line can be true (a comment and a post always have a user; Spot#owned_by?(nil) is false), so the result is false with or without the guard."
+
+  - name: Catch visibility
+    file: app/models/catch.rb
+    only:
+      - "scope :visible_to"
+      - "#viewable_by?"
+      - "#reevaluate_trophies"
+    specs:
+      - spec/models/catch_spec.rb
+      - spec/services/trophy_awarder_spec.rb
+
+  - name: Comment visibility
+    file: app/models/comment.rb
+    only:
+      - "scope :visible_to"
+      - "#viewable_by?"
+    specs:
+      - spec/models/comment_spec.rb
+
+  - name: Controller guards
+    file: app/controllers/application_controller.rb
+    only:
+      - "#sentry_test"
+      - "#ensure_eula!"
+      - "#session_expired"
+      - "#hide_from_blocked!"
+      - "#block_suspended_poster"
+    specs:
+      - spec/requests/application_guards_spec.rb
+      - spec/requests/expired_session_spec.rb
+      - spec/requests/blocks_spec.rb
+      - spec/requests/admin_spec.rb
+    equivalent:
+      - mutant: "#ensure_eula!: flip boolean: true -> false"
+        reason: "Rails ignores the return value of a before_action; only a render or redirect halts the request."
+      - mutant: "#ensure_eula!: flip boolean: true -> false (#2)"
+        reason: "Rails ignores the return value of a before_action; only a render or redirect halts the request."
+      - mutant: "#session_expired: keep left operand: `request.format.html? || request.format.turbo_stream?`: keep only the left side"
+        reason: "Mime::Type#html? matches any type whose string contains 'html', and Turbo Stream is text/vnd.turbo-stream.html, so the left side is already true for it."
+
+  - name: Blocking (user side)
+    file: app/models/concerns/blocking.rb
+    specs:
+      - spec/models/block_spec.rb
+      - spec/requests/blocks_spec.rb
+
+  - name: Blocking (the block itself)
+    file: app/models/block.rb
+    specs:
+      - spec/models/block_spec.rb
+      - spec/requests/blocks_spec.rb
+
+  - name: Skipper prompt caps
+    file: app/controllers/ai_controller.rb
+    specs:
+      - spec/requests/ai_spend_limits_spec.rb
+      - spec/controllers/ai_controller_spec.rb
+      - spec/requests/ai_spec.rb
+      - spec/requests/ai_cap_evasion_spec.rb
+    equivalent:
+      - mutant: "#user_chat_completions: flip boolean: true -> false"
+        reason: "@usage_refused is read only by the first guard of log_ai_usage, which is redundant: see the reason on its `remove guard` entry."
+      - mutant: "#log_ai_usage: remove guard: `return if @signup_wall || @at_capacity || @turnstile_failed || @usage_refused`"
+        reason: "The four refusal flags are only set on paths that return before any Azure call, so @prompt_sent is still nil there and the guard on the next line (`return unless @prompt_sent`, killed by spec/requests/ai_cap_evasion_spec.rb) already stops the row being written. The first guard is redundant with it."
+      - mutant: "#log_ai_usage: swap and/or: `@signup_wall || @at_capacity || @turnstile_failed || @usage_refused`: || -> &&"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep left operand: `@signup_wall || @at_capacity || @turnstile_failed || @usage_refused`: keep only the left side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep right operand: `@signup_wall || @at_capacity || @turnstile_failed || @usage_refused`: keep only the right side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: swap and/or: `@signup_wall || @at_capacity || @turnstile_failed`: || -> &&"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep left operand: `@signup_wall || @at_capacity || @turnstile_failed`: keep only the left side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep right operand: `@signup_wall || @at_capacity || @turnstile_failed`: keep only the right side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: swap and/or: `@signup_wall || @at_capacity`: || -> &&"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep left operand: `@signup_wall || @at_capacity`: keep only the left side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep right operand: `@signup_wall || @at_capacity`: keep only the right side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#block_guest_request: change number: 0 -> -1"
+        reason: "The value is only shown through `positive?` (guest banner, suggestions): 0 and -1 both render the used-up banner."
+      - mutant: "#serve_guest_answer: flip boolean: true -> false"
+        reason: "@served is assigned and never read, by the controller or any view."
+      - mutant: "#guest_answer: drop call: `e.message`: drop `.message`"
+        reason: "The exception is interpolated into the log line, and an exception's to_s is its message."
+      - mutant: "#guest_prompts_left: change number: 0 -> -1"
+        reason: "Every reader treats anything below 1 alike: the wall check is `< 1` (and then sets 0), the banner and suggestions use `positive?`."
+      - mutant: "#handle_chat_completions: drop call: `e.message`: drop `.message`"
+        reason: "log_error interpolates its argument into strings, and an exception's to_s is its message."
+
+  - name: Skipper Azure client
+    file: lib/azure_service.rb
+    specs:
+      - spec/lib/azure_service_spec.rb
+    equivalent:
+      - mutant: "#extract_content: drop call: `e.message`: drop `.message`"
+        reason: "The exception is interpolated into a string, and an exception's to_s is its message."
+
+  - name: Sign-in lock
+    file: app/models/concerns/sign_in_lock.rb
+    specs:
+      - spec/models/sign_in_lock_spec.rb
+
+  - name: Trip deletion and invites switch
+    file: app/models/trip.rb
+    only:
+      - INVITES_ENABLED
+      - "#deletable_by?"
+      - "#trip_summary_kickoff_worker"
+    specs:
+      - spec/models/trip_spec.rb
+      - spec/requests/trips_spec.rb
+
+  - name: Trophy visibility
+    file: app/models/trophy.rb
+    only:
+      - "scope :not_under_review"
+      - "scope :held_by_public_catch"
+      - "scope :visible"
+      - "#viewable_by?"
+      - "#under_review?"
+      - "#value"
+      - "#unit"
+      - "#revoke!"
+      - "#public_spot?"
+    specs:
+      - spec/models/trophy_spec.rb
+    equivalent:
+      - mutant: "scope :held_by_public_catch: drop call: `Catch.shared_publicly.select(:id)`: drop `.select`"
+        reason: "ActiveRecord selects the primary key of a relation used as a subquery for an id, which is the column the explicit select names."
+      - mutant: "#revoke!: drop call: `winner.fish_id`: drop `.fish_id`"
+        reason: "TrophyAwarder.reevaluate_for accepts a Catch and reads its fish_id itself (spec/services/trophy_awarder_spec.rb pins that)."
+
+  - name: Trophy eligibility
+    file: app/services/trophy_awarder.rb
+    specs:
+      - spec/services/trophy_awarder_spec.rb
+    equivalent:
+      - mutant: "#award: drop call: `trophy.persisted?`: drop `.persisted?`"
+        reason: "Destroying a trophy that was never saved touches no row; the result is the same with or without the check."
+      - mutant: "#award: drop call: `trophy.catch_id`: drop `.catch_id`"
+        reason: "When the holder is unchanged the assignment that follows changes nothing, and saving a record with no changes writes nothing."
+      - mutant: "#winning_catch: drop call: `category.to_sym`: drop `.to_sym`"
+        reason: "The measure is only used as a hash key in where.not and order, where ActiveRecord treats a string and a symbol column name alike."
+      - mutant: "#contenders: drop call: `category.to_sym`: drop `.to_sym`"
+        reason: "The measure is only used as a hash key in where.not and order, where ActiveRecord treats a string and a symbol column name alike."
+
+  - name: Smoke-suite gate
+    file: lib/smoke_gate.rb
+    specs:
+      - spec/lib/smoke_gate_spec.rb
+      - spec/requests/smoke_signup_spec.rb
+      - spec/requests/smoke_login_bypass_spec.rb

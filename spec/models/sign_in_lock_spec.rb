@@ -61,6 +61,16 @@ RSpec.describe SignInLock do
   end
 
   describe 'an unlocked account' do
+    it 'has nothing to unlock on a password reset, so its record of failed attempts stands' do
+      user.update_column(:failed_attempts, 3)
+      allow(user).to receive(:unlock_access!).and_call_original
+
+      expect(user.reset_password('a-new-password', 'a-new-password')).to be(true)
+
+      expect(user).not_to have_received(:unlock_access!)
+      expect(user.reload.failed_attempts).to eq(3)
+    end
+
     it 'behaves as plain Devise' do
       expect(user).to be_active_for_authentication
       expect(user.valid_for_authentication? { true }).to be(true)

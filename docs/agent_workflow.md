@@ -320,6 +320,18 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | `bin/risk-score [--base origin/main] [--json]` | structural tier from size and sensitive areas; changed-line coverage from `coverage/.resultset.json`; required tests per tier; hard stops | 0 auto_merge, 1 more_tests, 2 hard_stop, 3 unknown |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |
+| `bin/changed-lines-coverage [--only ruby\|js] [--base origin/main]` | CI check: every executable line, branch arm and method a PR adds or edits in `app/`, `lib/`, `app/javascript/` is run by the suite (100%) | 0 pass, 1 uncovered, 2 no data |
+| `bin/tests-accompany-code [--base origin/main]` | CI check: a behaviour change in `app/` or `lib/` comes with a test change | 0 pass, 1 fail, 2 error |
+| `bin/mutation-test [--subject FILE]` | CI check: every small fault injected into the critical files (`config/mutation.yml`) makes a spec fail | 0 pass, 1 survivor, 2 error |
+
+The last three run on GitHub for every pull request (mutation testing: when a
+critical file, its specs or the runner change, and nightly). They are checks,
+not advice: a red one blocks the merge like a failing spec. The only honest
+way through is to write the test. Coverage skips (`# :nocov:`), entries in the
+`equivalent` list and touching an unrelated spec are visible in the job
+summary and are a `changes` verdict in review unless the reason holds up.
+Details and how to reproduce: `.claude/skills/test/SKILL.md`, "Gates on the
+change itself".
 
 Tiers in `bin/risk-score` (tests can't change the tier, only close the gaps):
 

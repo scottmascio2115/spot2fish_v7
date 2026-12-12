@@ -15,6 +15,8 @@ Then check out the card's branch (`git fetch origin && git checkout <branch>`), 
 5. Try the obvious unhappy paths: signed out, another user's record, blocked user, empty and invalid input, mobile width, the `:app` variant if relevant.
 6. If `ios: true`, mark iOS criteria "needs supervised native pass (bin/ios-test)"; you cannot run Swift here.
 
+7. Check the tests are worth the green tick: the pull request's `Tests accompany code`, changed-lines coverage and (if it ran) mutation checks are green, and for each criterion, break the behaviour in your head (flip the condition, change the boundary by one) and confirm a named example would fail. A spec that only runs the code without asserting on the outcome is a finding. If the diff touches a file in `config/mutation.yml`, `bin/mutation-test --subject <file>` must report no survivors; kill a survivor by adding a spec, never by listing it as equivalent.
+
 Finish with `bin/verify` once (foreground, long timeout). Write a `## QA` section in the card (replace the previous one, keep a one-line history): a table of criterion, result (pass/fail/needs-native), evidence (spec name, screenshot path, repro steps); then `Verdict: pass`, `Verdict: fail`, or `Verdict: card-wrong` (the criteria themselves are wrong or missing something, with what is missing).
 
 Reply with the verdict and one line per criterion.

@@ -7,13 +7,16 @@
 # What is measured: every Ruby file the app ships, whether a spec loads it or
 # not (a file nothing requires counts as 0%, it is not left out):
 #   app/**/*.rb, lib/**/*.rb, lib/tasks/**/*.rake, config/initializers/**/*.rb
-# Line AND branch coverage are both recorded.
+# Line AND branch coverage are both recorded, and so is how often each method
+# was called (bin/changed-lines-coverage needs that to see a one-line method
+# nothing calls: its line runs when the file loads).
 #
 # The minimum (the "floor") is NOT set here. A partial run (one spec file, or
 # one CI leg) is always below the whole suite's number, so the floor lives in
 # spec/coverage/floor.rb and only bin/coverage-collate applies it.
 SimpleCov.profiles.define 'spot2fish' do
   enable_coverage :branch
+  enable_coverage :method
   primary_coverage :line
 
   cover '{app,lib}/**/*.rb', 'lib/tasks/**/*.rake', 'config/initializers/**/*.rb'

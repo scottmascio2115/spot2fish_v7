@@ -75,4 +75,28 @@ RSpec.describe PublicSpotSearch do
       expect(search(lat: '27.95', lng: '-82.46').results).to eq([tampa_spot])
     end
   end
+
+  describe 'the search radius' do
+    it 'is 80,467 metres (50 miles)' do
+      expect(described_class::RADIUS_METERS).to eq(80_467)
+    end
+  end
+
+  describe '#coords with half a location' do
+    it 'ignores a latitude without a longitude, and the reverse, and falls back to the typed query' do
+      expect(search(lat: '27.95').coords).to be_nil
+      expect(search(lng: '-82.46').coords).to be_nil
+      expect(search(lat: '27.95', q: 'tampa').coords).to eq(lat: 27.95, lng: -82.46)
+    end
+
+    it 'geocodes a typed query once, however often the result is read' do
+      allow(LocationGeocoder).to receive(:coords_for).and_call_original
+      lookup = search(q: 'atlantis')
+
+      3.times { lookup.coords }
+      lookup.geocode_failed?
+
+      expect(LocationGeocoder).to have_received(:coords_for).once
+    end
+  end
 end

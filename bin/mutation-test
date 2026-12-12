@@ -1,0 +1,13 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Mutation testing of the critical files in config/mutation.yml: makes one
+# small fault at a time and checks that a spec fails. Fails when a mutant
+# survives. See .claude/skills/test/SKILL.md.
+#
+#   bin/mutation-test                              # everything (minutes)
+#   bin/mutation-test --subject app/models/trip.rb # one file
+#   bin/mutation-test --list                       # print the mutants, run nothing
+require 'bundler/setup'
+require_relative '../script/agent_loop/mutation_runner'
+exit AgentLoop::Mutation.cli(ARGV.dup)

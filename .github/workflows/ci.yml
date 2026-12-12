@@ -287,6 +287,20 @@ jobs:
           path: coverage-legs
       - name: Merge coverage and enforce the floor
         run: bin/coverage-collate coverage-legs/*/.resultset.json
+      - name: Changed-lines coverage gate
+        # Every executable line this pull request adds or edits in app/ and
+        # lib/ must be run by a spec, and every branch arm it introduces taken
+        # (script/agent_loop/changed_lines_coverage.rb). It lives here because
+        # this job is the only place both legs' results are together. The fetch
+        # adds the merge commit's parents, so the diff is against the base
+        # branch as it is now. (The JS half is .github/workflows/pr-gates.yml.)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.test.result == 'success' }}
+        run: |
+          set -o pipefail
+          git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+          resultsets=()
+          for file in coverage-legs/*/.resultset.json; do resultsets+=(--resultset "$file"); done
+          bin/changed-lines-coverage --only ruby --base "HEAD^1" "${resultsets[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Coverage summary
         if: ${{ !cancelled() }}
         run: |
