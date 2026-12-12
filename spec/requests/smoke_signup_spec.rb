@@ -21,11 +21,13 @@ RSpec.describe 'Smoke sign-up accounts', type: :request do
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:[]).with('SMOKE_TEST_TOKEN').and_return(token)
     allow(ENV).to receive(:[]).with('SMOKE_TEST_EMAIL').and_return(smoke_email)
-    InvisibleCaptcha.timestamp_enabled = false
     ActionMailer::Base.deliveries.clear
   end
 
-  after { InvisibleCaptcha.timestamp_enabled = true }
+  # The timing trap is off for the whole suite (spec/support/invisible_captcha.rb):
+  # these examples post straight to the form like every other request spec.
+  # Nothing here may switch it back on: a global left changed outlives the
+  # example and refuses every sign-up in whichever specs happen to run next.
 
   def sign_up(email: signup_email, headers: auth, terms: '1')
     post user_registration_path, headers: headers, params: {

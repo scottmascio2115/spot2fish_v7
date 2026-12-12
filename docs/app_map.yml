@@ -661,6 +661,7 @@ features:
       - spec/requests/turbo_prefetch_spec.rb
       - spec/system/navigation_spec.rb
       - spec/system/turbo_drive_spec.rb
+      - spec/system/icon_layout_spec.rb
       - spec/requests/expired_session_spec.rb
       - spec/requests/turbo_form_redirect_format_spec.rb
       - spec/javascript/frame_missing.test.js

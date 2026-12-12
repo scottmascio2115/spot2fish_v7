@@ -172,7 +172,8 @@ module TestReliability
         FileUtils.mkdir_p(OUT_DIR)
         json = File.join(OUT_DIR, 'playwright.json')
         FileUtils.rm_f(json)
-        command = ['npx', 'playwright', 'test', "--repeat-each=#{repeat}", '--retries=0', '--reporter=list,json', *rest]
+        command = ['npx', 'playwright', 'test', '--repeat-each', repeat.to_s, '--retries=0', '--reporter=list,json',
+                   *rest]
         out.puts '', "=== #{command.shelljoin}"
         system({ 'PLAYWRIGHT_JSON_OUTPUT_NAME' => json }, *command)
         playwright_result(json, repeat, command.shelljoin, Process.last_status.exitstatus)
