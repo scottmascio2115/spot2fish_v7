@@ -17,19 +17,19 @@ module NativeFormCsrf
   extend ActiveSupport::Concern
 
   class_methods do
+    # Names the actions whose native requests skip CSRF. Every class that
+    # includes this concern calls it once.
     def skip_csrf_for_native(*actions)
-      self.native_csrf_free_actions = actions.map(&:to_s).freeze
+      names = actions.map(&:to_s).freeze
+      define_method(:native_csrf_free_action?) { names.include?(action_name) }
+      private :native_csrf_free_action?
     end
-  end
-
-  included do
-    class_attribute :native_csrf_free_actions, instance_writer: false, default: [].freeze
   end
 
   protected
 
   def verify_authenticity_token
-    return if turbo_native_app? && native_csrf_free_actions.include?(action_name)
+    return if turbo_native_app? && native_csrf_free_action?
 
     super
   end
