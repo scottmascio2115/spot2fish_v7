@@ -24,6 +24,7 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(git worktree:*)",
+      "Bash(bin/untrusted-scan:*)",
       "Bash(git push -u origin card/:*)"
     ],
     "deny": [
