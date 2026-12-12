@@ -18,7 +18,8 @@
 #   hsts              Strict-Transport-Security with a non-zero max-age
 #   security-headers  X-Frame-Options, X-Content-Type-Options: nosniff,
 #                     Referrer-Policy, X-Permitted-Cross-Domain-Policies
-#   csp-report-only   Content-Security-Policy-Report-Only with a default-src
+#   csp               Content-Security-Policy with a default-src (or the
+#                     report-only header while CSP_REPORT_ONLY is set)
 #
 # docs/operations.md says what each failure means and what to do about it.
 #
@@ -146,7 +147,7 @@ fetch "$BASE/users/sign_in" page
 if [ "$STATUS" != 200 ]; then
   fail hsts "/users/sign_in answered $STATUS, expected 200"
   fail security-headers "/users/sign_in answered $STATUS, expected 200"
-  fail csp-report-only "/users/sign_in answered $STATUS, expected 200"
+  fail csp "/users/sign_in answered $STATUS, expected 200"
 else
   HSTS="$(header page strict-transport-security)"
   HSTS_AGE="$(printf '%s' "$HSTS" | tr '[:upper:]' '[:lower:]' | sed -nE 's/.*max-age=([0-9]+).*/\1/p')"
@@ -167,9 +168,17 @@ else
     fail security-headers "missing:$MISSING"
   fi
 
-  case "$(header page content-security-policy-report-only)" in
-    *default-src*) pass csp-report-only "Content-Security-Policy-Report-Only present" ;;
-    *) fail csp-report-only "no Content-Security-Policy-Report-Only header with a default-src" ;;
+  # Enforced is the default. Report-only still passes: it is what a release
+  # answers with CSP_REPORT_ONLY set, the switch back if the policy blocks
+  # something it should not.
+  case "$(header page content-security-policy)" in
+    *default-src*) pass csp "Content-Security-Policy present (enforced)" ;;
+    *)
+      case "$(header page content-security-policy-report-only)" in
+        *default-src*) pass csp "Content-Security-Policy-Report-Only present (CSP_REPORT_ONLY is set: not enforced)" ;;
+        *) fail csp "no Content-Security-Policy header with a default-src" ;;
+      esac
+      ;;
   esac
 fi
 

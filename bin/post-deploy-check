@@ -23,7 +23,8 @@
 #   hsts              Strict-Transport-Security with a non-zero max-age
 #   security-headers  X-Frame-Options, X-Content-Type-Options: nosniff,
 #                     Referrer-Policy, X-Permitted-Cross-Domain-Policies
-#   csp-report-only   Content-Security-Policy-Report-Only with a default-src
+#   csp               Content-Security-Policy with a default-src (or the
+#                     report-only header while CSP_REPORT_ONLY is set)
 #   page:<name>       home, sign-in, public spots index and one public spot page
 #                     are 200 text/html documents
 #   prefetch:<name>   each carries <meta name="turbo-prefetch" content="false">
@@ -339,9 +340,17 @@ else
   fail security-headers "missing:$MISSING"
 fi
 
-case "$(header home content-security-policy-report-only)" in
-  *default-src*) pass csp-report-only "Content-Security-Policy-Report-Only present" ;;
-  *) fail csp-report-only "no Content-Security-Policy-Report-Only header with a default-src" ;;
+# Enforced is the default. Report-only still passes: it is what a release
+# answers with CSP_REPORT_ONLY set, the switch back if the policy blocks
+# something it should not.
+case "$(header home content-security-policy)" in
+  *default-src*) pass csp "Content-Security-Policy present (enforced)" ;;
+  *)
+    case "$(header home content-security-policy-report-only)" in
+      *default-src*) pass csp "Content-Security-Policy-Report-Only present (CSP_REPORT_ONLY is set: not enforced)" ;;
+      *) fail csp "no Content-Security-Policy header with a default-src" ;;
+    esac
+    ;;
 esac
 
 # --- public spot page caching ------------------------------------------------

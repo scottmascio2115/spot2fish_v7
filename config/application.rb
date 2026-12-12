@@ -12,6 +12,13 @@ module Spot2fishClone
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.0
+
+    # Browser features a page of this app (or anything framed in it) may use.
+    # Location is the only one the app asks for (near-me search, spot picker);
+    # photo uploads go through a file input, which this does not govern.
+    config.action_dispatch.default_headers['Permissions-Policy'] =
+      'geolocation=(self), camera=(), microphone=(), payment=(), usb=(), ' \
+      'accelerometer=(), gyroscope=(), magnetometer=(), midi=(), browsing-topics=()'
     config.autoload_paths << Rails.root.join('lib')
     config.eager_load_paths << Rails.root.join('lib')
     # lib/rubocop holds lint cops (tooling that needs the rubocop gem), not app code.
