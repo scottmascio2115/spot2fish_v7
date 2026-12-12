@@ -14,6 +14,10 @@ export type World = {
   // admin starts from these cookies instead of signing in again (the sign-in
   // form is throttled per account, and dozens of sign-ins would trip it).
   sessions: { angler: Session; admin: Session };
+  // Epoch seconds at which the world was complete. Given to the feed as its
+  // pool anchor (:at), it keeps content that other tests add later out of a
+  // measured page.
+  anchor: number;
   fish_slug: string | null; public_spot: { id: number; slug: string };
   my_spot_id: number; my_catch_id: number; trip_id: number; post_id: number; trophy_id: number | null;
 };
@@ -36,9 +40,9 @@ export async function seedWorld(browser: Browser, testInfo: TestInfo): Promise<W
   if (builder) {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'me', follows: ['crew'] }, { key: 'crew' }, { key: 'admin', admin: true }]);
-    const made = await backdoor<Omit<World, 'me' | 'crew' | 'admin' | 'sessions'>>('showcase', { run, me_id: anglers.me.id, crew_id: anglers.crew.id });
+    const made = await backdoor<Omit<World, 'me' | 'crew' | 'admin' | 'sessions' | 'anchor'>>('showcase', { run, me_id: anglers.me.id, crew_id: anglers.crew.id });
     const sessions = { angler: await session(browser, anglers.me), admin: await session(browser, anglers.admin) };
-    const world: World = { me: anglers.me, crew: anglers.crew, admin: anglers.admin, sessions, ...made };
+    const world: World = { me: anglers.me, crew: anglers.crew, admin: anglers.admin, sessions, anchor: Math.floor(Date.now() / 1000), ...made };
     fs.writeFileSync(`${WORLD_FILE}.partial`, JSON.stringify(world));
     fs.renameSync(`${WORLD_FILE}.partial`, WORLD_FILE);
     return world;

@@ -29,8 +29,15 @@ type Budget = {
 const OSM = 'tile.openstreetmap.org';
 const VIDEO = ['www.youtube-nocookie.com', 'i.ytimg.com'];
 
+// A fresh feed load shuffles with a random seed, so which cards (and so which
+// avatars, photos, maps and video thumbnails) land on the first page changed
+// from run to run, and the request count with it: 7 to 15 for the same code.
+// The feed is a pure function of (seed, anchor, pool), and pagination already
+// passes both in the URL, so the measured page pins them.
+const FEED_SEED = 20261212;
+
 const BUDGETS: Budget[] = [
-  { name: 'feed', role: 'angler', path: () => '/feed', requests: 14, weightKb: 300, serverMs: 1200, queries: 68, hosts: [OSM, ...VIDEO] },
+  { name: 'feed', role: 'angler', path: (world) => `/feed?seed=${FEED_SEED}&at=${world.anchor}`, requests: 12, weightKb: 300, serverMs: 1200, queries: 66, hosts: [OSM, ...VIDEO] },
   { name: 'discover', role: 'angler', path: () => '/discover', requests: 9, weightKb: 250, serverMs: 900, queries: 31, hosts: [OSM] },
   { name: 'spots index', role: 'angler', path: () => '/spots', requests: 9, weightKb: 120, serverMs: 500, queries: 15, hosts: [OSM, 'maps.googleapis.com'] },
   { name: 'public spot', role: 'visitor', path: (world) => `/fishing-spots/${world.public_spot.slug}`, requests: 8, weightKb: 110, serverMs: 400, queries: 8, hosts: [OSM] },
