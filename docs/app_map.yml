@@ -740,6 +740,7 @@ features:
       - spec/tasks/smoke_test_spec.rb
       - spec/factories_spec.rb
       - spec/agent_loop/**
+      - spec/ci/**
       - spec/lib/rubocop/**
       - spec/coverage/**
       - spec/test_reliability/**

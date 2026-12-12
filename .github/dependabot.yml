@@ -15,6 +15,16 @@
 # hand from the alert. Security updates that do fit come as one grouped PR
 # per ecosystem (the `*-security` groups).
 #
+# Every ecosystem has a 7-day `cooldown`: a version update is only proposed
+# once the release is a week old, so a compromised release that is pulled
+# within days never reaches a PR. Security updates are not delayed by it.
+#
+# The workflows pin every action to a commit SHA with the version in a
+# trailing comment (`uses: owner/action@<sha> # v1.2.3`). The github-actions
+# entry below moves the SHA and the comment together. It does not see the
+# tools the workflows download by version and checksum (gitleaks, pack,
+# actionlint, zizmor) or the service container images: docs/ci.md lists them.
+#
 # Swift packages (ios/) are deliberately not listed: hotwire-native-ios is
 # capped on purpose (docs/ios_app.md).
 #
@@ -30,6 +40,8 @@ updates:
       time: "09:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     versioning-strategy: "lockfile-only"
     groups:
       bundler-minor-patch:
@@ -62,6 +74,8 @@ updates:
       time: "09:30"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     versioning-strategy: "lockfile-only"
     groups:
       npm-minor-patch:
@@ -94,6 +108,8 @@ updates:
       time: "10:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:

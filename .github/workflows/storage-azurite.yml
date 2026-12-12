@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.6
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -76,20 +76,24 @@ jobs:
       LEGACY_AZURE_CONTAINER: legacy-adapter-compat
       LEGACY_AZURE_MANIFEST_DIR: ${{ github.workspace }}/tmp/legacy_adapter
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
           # The runner image also lists third-party package sources this job
           # never installs from. One of them answering 403 failed the whole
           # `apt-get update` (twice so far), so only Ubuntu's own are kept.
           sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu.sources' -delete
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
+          # Bounded retry for what is left: an Ubuntu mirror having a bad moment
+          # is not a fact about the commit.
+          bin/ci-retry sudo apt-get update
+          bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
           convert -list format | grep -i heic
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: yarn
@@ -155,7 +159,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.6
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -180,17 +184,21 @@ jobs:
       AZURE_STORAGE_ACCESS_KEY: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
       AZURE_STORAGE_BLOB_HOST: http://127.0.0.1:10000/devstoreaccount1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
           # The runner image also lists third-party package sources this job
           # never installs from. One of them answering 403 failed the whole
           # `apt-get update` (twice so far), so only Ubuntu's own are kept.
           sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu.sources' -delete
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
+          # Bounded retry for what is left: an Ubuntu mirror having a bad moment
+          # is not a fact about the commit.
+          bin/ci-retry sudo apt-get update
+          bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
           convert -list format | grep -i heic
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
       - name: Load schema
