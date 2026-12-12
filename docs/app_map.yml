@@ -677,6 +677,47 @@ features:
     skills: [frontend]
     notes: Turbo hover prefetch is off app-wide on purpose (expensive GETs).
 
+  - id: observability
+    name: Production health signals
+    summary: >-
+      How an agent knows production is healthy without a dashboard: the
+      readiness endpoint, the ten-minute operations check and its Sentry
+      alerts, queue health on the admin dashboard, the unscreened-photo sweep,
+      the daily Skipper cap report, JSON logs, release tags on Sentry events,
+      and the scheduled production monitor workflow. Runbook: docs/operations.md.
+    routes: [/up/ready]
+    code:
+      - app/controllers/readiness_controller.rb
+      - app/controllers/concerns/request_log_context.rb
+      - app/models/photo_screening.rb
+      - app/models/skipper_daily_report.rb
+      - app/services/operations_check.rb
+      - app/services/photo_moderation_sweep.rb
+      - app/services/queue_health.rb
+      - lib/readiness.rb
+      - lib/sentry_context.rb
+      - lib/structured_log.rb
+    specs:
+      - spec/lib/readiness_spec.rb
+      - spec/lib/structured_log_spec.rb
+      - spec/models/photo_screening_spec.rb
+      - spec/models/skipper_daily_report_spec.rb
+      - spec/redis/readiness_spec.rb
+      - spec/requests/readiness_spec.rb
+      - spec/requests/skipper_answer_failures_spec.rb
+      - spec/requests/structured_log_spec.rb
+      - spec/sentry/error_context_spec.rb
+      - spec/services/operations_check_spec.rb
+      - spec/services/photo_moderation_sweep_spec.rb
+      - spec/services/queue_health_spec.rb
+    skills: [admin, skipper-ai]
+    notes: >-
+      Nothing here may send or log coordinates, emails, tokens or message
+      contents: counts, class names and status words only. Thresholds live in
+      QueueHealth; do not change a Skipper cap from here. The photo sweep makes
+      paid Azure Content Safety calls, bounded by
+      PHOTO_MODERATION_SWEEP_DAILY_LIMIT.
+
   - id: platform
     name: Platform, infrastructure and ops
     summary: >-

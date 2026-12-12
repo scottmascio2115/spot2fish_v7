@@ -18,6 +18,7 @@ Your prompt gives any of:
 ## Gather (read-only)
 
 - **Sentry:** if `SENTRY_AUTH_TOKEN` and `SENTRY_ORG`/`SENTRY_PROJECT` are set, use GET-only calls (`curl -sf -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" https://sentry.io/api/0/projects/$SENTRY_ORG/$SENTRY_PROJECT/issues/?statsPeriod=14d&query=is:unresolved`, and `/issues/<id>/events/latest/` for a stack trace). Never POST/PUT/DELETE. Without a token, work only from what is pasted and say so.
+- **Health signals (always, they need no token):** `docs/operations.md` lists every alarm, its meaning and its first runbook step. Read `gh run list --workflow monitor.yml -L 100 --json conclusion,createdAt,databaseId` (the 15-minute production monitor: its run history is the uptime record; a gap is "not measured") and, for each failed run, `gh run view <id> --log | grep -E 'PASS|FAIL'` for the failing check names (`ready` names the unhealthy dependency). Also `gh run list --workflow smoke.yml -L 5` for the last post-deploy gates. In Sentry, the app's own alerts have fixed titles: `Background queue is unhealthy`, `Recurring tasks missed their schedule and were run late`, `Photos could not be screened by moderation`, `Skipper usage has reached 80% of the global daily cap`, `Dropped N failed background job(s) ...`, and the cron monitor `operations-check` (a missed check-in means the queue or the whole process was down). Events carry `release` (the commit), and the tags `request_id`, `job_class` and `queue`: group by release to tell a regression from a long-standing error, and by `job_class` for job failures. Never curl the production site yourself beyond what those workflows already did.
 - **Reports (optional):** in development only, `bin/rails runner` a read-only query that counts `Report` rows by `reportable_type` and `status` and by day. Counts and types only: no report text, no reporter or author ids in your output.
 - **Code:** follow each stack trace's top in-app frame (`app/`, `lib/`) to the file and line; `git log -L` or `git log -S` to find the commit that introduced it.
 
@@ -27,7 +28,7 @@ Group events that share an exception class + top in-app frame. For each group, d
 - **Impact:** events and distinct users in the window, first/last seen, web vs iOS (`Turbo Native` UA / `:app` variant), and whether it hits a 500 page.
 - **Likely cause:** file:line and one or two sentences on why. Say "unsure" with what you would need instead of guessing.
 - **Invariant at risk:** name it if one applies: spot privacy (`spot-privacy` skill), feed seed/anchor (`feed` skill), AI caps (`skipper-ai` skill), N+1 (prosopite), EULA/auth filters.
-- **Severity:** `P1` data leak, privacy leak, or core flow broken (sign in, save spot, log catch, feed) · `P2` a feature broken for some users · `P3` noise, bots, or a one-off.
+- **Severity:** `P1` data leak, privacy leak, core flow broken (sign in, save spot, log catch, feed), a red production monitor, a missed `operations-check` check-in, or photos moderation gave up on · `P2` a feature broken for some users · `P3` noise, bots, or a one-off.
 - **Suggested fix direction** in one or two lines, plus the spec that should prove it.
 
 Drop pure noise (bots hitting `/wp-admin`, known `ActionController::RoutingError` scans) into one "Ignored" line.
@@ -38,7 +39,7 @@ Strip user data from everything you write: no emails, names, IPs, request params
 
 ## Output
 
-1. `work/triage/<YYYY-MM-DD>.md`: a table of groups (severity, title, events/users, likely cause file:line, Sentry link), then a section per P1/P2 group with the details above.
+1. `work/triage/<YYYY-MM-DD>.md`: first a "Production health" section (monitor runs in the window: how many, how many failed and on which checks, any gaps; the app's own Sentry alerts that fired), then a table of groups (severity, title, events/users, likely cause file:line, Sentry link), then a section per P1/P2 group with the details above.
 2. For each P1/P2 group, append an idea to `work/ideas.md` (create it with a `# Ideas backlog` heading if missing), using the next free `I-NNN` id:
 
 ```markdown

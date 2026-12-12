@@ -40,7 +40,13 @@ class ApplicationJob < ActiveJob::Base
     retry_on(*errors, wait: :polynomially_longer, attempts: attempts) { |job, error| job.report_dropped(error) }
   end
 
-  # Arguments are left out on purpose: they can hold an email address.
+  # Job arguments stay out of the log: "Enqueued ... with arguments" would
+  # write an email address, a push notification's text or a comment into it.
+  self.log_arguments = false
+
+  # Arguments are left out on purpose: they can hold an email address. The
+  # event is tagged with the job class and queue by SentryContext, from the
+  # context sentry-rails keeps while a job runs.
   def report_dropped(error)
     Rails.logger.error("[jobs] Dropped #{self.class.name} (#{job_id}): #{error.class}: #{error.message}")
     Sentry.capture_exception(error, extra: { dropped_job: self.class.name, job_id: job_id, executions: executions })

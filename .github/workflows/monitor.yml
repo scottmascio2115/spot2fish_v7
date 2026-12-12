@@ -1,0 +1,68 @@
+name: Production monitor
+
+# The uptime record, kept where an agent can read it:
+#
+#   gh run list --workflow monitor.yml --limit 20
+#   gh run view <id> --log          # which check failed, in one line each
+#
+# Every 15 minutes this runs bin/production-monitor against the live site:
+# four anonymous GET requests and one TLS handshake. It checks that every
+# dependency is working (GET /up/ready: database, Redis, the job queue,
+# storage), that the release can name its commit, that the TLS certificate has
+# more than 14 days left, and that the security headers are still sent. A run
+# is red only when a second attempt, a minute later, fails too, so one dropped
+# connection is not an outage. docs/operations.md says what each failing check
+# means and what to do about it.
+#
+# The only secret is the site's base URL, the one the smoke workflow already
+# uses; nothing else is needed and nothing sensitive is printed (the script
+# replaces the host with "<host>"). Without that secret (a fork, or a repository
+# that has not set it) the run says so and passes: there is nothing to monitor.
+#
+# The script itself is tested on every pull request, against a release booted
+# in the runner and against deliberately broken ones: post-deploy-check.yml.
+#
+# GitHub pauses scheduled workflows in a repository with no activity for 60
+# days, and may start a scheduled run late when it is busy; a gap in the run
+# list is a gap in the record, not proof the site was up.
+on:
+  schedule:
+    # Off the quarter hours, where GitHub's scheduler is busiest.
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time; a run that is still going is left to finish.
+concurrency:
+  group: production-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Production monitor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: bin
+          sparse-checkout-cone-mode: false
+
+      - name: Check production
+        run: |
+          if [ -z "$SMOKE_BASE_URL" ]; then
+            echo "::notice::The SMOKE_BASE_URL secret is not set: nothing to monitor, skipping."
+            exit 0
+          fi
+          if bin/production-monitor "$SMOKE_BASE_URL"; then
+            exit 0
+          fi
+          echo
+          echo "First attempt failed. Trying once more in 60 seconds, to tell an outage from a dropped connection."
+          sleep 60
+          bin/production-monitor "$SMOKE_BASE_URL"

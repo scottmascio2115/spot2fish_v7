@@ -27,7 +27,11 @@ class GeocodeSpotJob < ApplicationJob
     refresh ? refresh_location(spot) : spot.reverse_geocode
     spot.save if spot.changed?
   rescue StandardError => e
-    Rails.logger.warn("GeocodeSpotJob failed for spot #{spot_id}: #{e.message}")
+    # Deliberately not reported to Sentry: a geocoder error can quote the
+    # lookup (the spot's exact coordinates), which must not leave the app. The
+    # spot keeps its blank location and `rake spots:backfill_locations` is the
+    # catch-up; only the error's class goes in the log.
+    Rails.logger.warn("GeocodeSpotJob failed for spot #{spot_id}: #{e.class}")
   end
 
   private

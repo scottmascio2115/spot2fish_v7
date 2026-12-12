@@ -27,7 +27,11 @@ class TurnstileVerifier
                     timeout: REQUEST_TIMEOUT)
     response.success? && JSON.parse(response.body)['success'] == true
   rescue StandardError => e
+    # Fails closed for this request. If Cloudflare is unreachable every sign-up
+    # and guest prompt is refused, so it is reported, not only logged. The
+    # error is a network or parse error: it does not carry the token.
     Rails.logger.error "Turnstile verification error: #{e.message}"
+    Sentry.capture_exception(e, level: :warning, tags: { source: 'turnstile' })
     false
   end
 
