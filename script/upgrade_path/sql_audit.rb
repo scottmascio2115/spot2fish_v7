@@ -26,7 +26,9 @@
 #     adding a primary key or unique constraint directly, TRUNCATE;
 #   * writing to a live table other than the ones whose clean-up is documented
 #     and verified row by row by verify_data.rb, or a clean-up DELETE with no
-#     LIMIT (one unbounded statement holding its row locks until it ends).
+#     LIMIT (one unbounded statement holding its row locks until it ends);
+#   * on a table a migration is documented to rewrite values in (REWRITTEN),
+#     anything but an UPDATE of exactly those columns, or one with no LIMIT.
 #
 #   * a statement that needs a brief exclusive lock and runs with no
 #     lock_timeout. It is instant once it has the lock, but while it waits
@@ -40,6 +42,10 @@ module UpgradePath
 
     # Tables whose rows the constraint migrations are documented to delete or merge.
     CLEANED_UP = %w[user_spots spot_trips trip_users email_prospects].freeze
+    # Tables whose rows a migration is documented to rewrite in place, with the
+    # only columns it may set (NormalizeLegacySpotStateCodes). verify_data.rb
+    # checks the values row by row.
+    REWRITTEN = { 'spots' => %w[state updated_at] }.freeze
     BOOKKEEPING = %w[schema_migrations ar_internal_metadata].freeze
     STATEMENT = /\A\s+(?:[A-Z][\w:]*(?: [A-Z][\w:]*)* )?\((\d+(?:\.\d+)?)ms\)\s+(.*)\z/
     VERBS = %w[SELECT INSERT UPDATE DELETE WITH CREATE ALTER DROP TRUNCATE BEGIN COMMIT ROLLBACK SET RESET LOCK].freeze
@@ -164,11 +170,22 @@ module UpgradePath
 
     def judge_write(sql, table, unsafe)
       return if BOOKKEEPING.include?(table)
+      return judge_rewrite(sql, table, unsafe) if REWRITTEN.key?(table)
       unless CLEANED_UP.include?(table)
         return unsafe["writes to live table #{table}, whose rows no migration is documented to change"]
       end
 
       unsafe["unbatched clean-up of #{table} (no LIMIT)"] unless sql.match?(/\bLIMIT \d+/i)
+    end
+
+    def judge_rewrite(sql, table, unsafe)
+      assignments = sql[/\AUPDATE #{table} SET (.+?) (?:FROM|WHERE)\b/i, 1]
+      return unsafe["writes to live table #{table} other than the documented UPDATE"] unless assignments
+
+      columns = assignments.split(',').map { |assignment| assignment[/\A\s*(\w+)\s*=/, 1].to_s }
+      extra = columns - REWRITTEN.fetch(table)
+      unsafe["rewrites #{table} column(s) no migration is documented to change (#{extra.join(', ')})"] if extra.any?
+      unsafe["unbatched rewrite of #{table} (no LIMIT)"] unless sql.match?(/\bLIMIT \d+/i)
     end
 
     def judge_alter(migration, statement, table, seen, unsafe)

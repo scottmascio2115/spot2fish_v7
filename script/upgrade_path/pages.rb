@@ -27,8 +27,11 @@ module UpgradePathPages
     '/fish' => 'Largemouth Bass',
     '/fishing-spots' => 'Example Pier',
     '/fishing-spots/example-pier-st-petersburg-florida' => 'Example Pier',
-    # a public spot still carrying a legacy two-letter state code
+    # a public spot that carried a legacy two-letter state code ("CA"): its
+    # page keeps its URL, and it is now listed under its state's hub
     '/fishing-spots/public-dock-san-diego-ca' => 'Public Dock',
+    '/fishing-spots/state/california' => 'Public Dock',
+    '/fishing-spots/state/florida' => 'Example Pier',
     '/fishing-spots/map' => nil,
     '/sitemap.xml' => 'example-pier-st-petersburg-florida'
   }.freeze
@@ -40,8 +43,8 @@ module UpgradePathPages
     '/discover' => nil,
     '/spots' => 'Secret Cove',
     '/spots/1' => 'Example Pier',
-    '/spots/2' => 'Secret Cove',           # legacy state code "FL"
-    '/spots/3' => 'Shared Jetty',          # shared with this user, legacy code "tx"
+    '/spots/2' => 'Secret Cove',           # was legacy state code "FL"
+    '/spots/3' => 'Shared Jetty',          # shared with this user, was legacy code "tx"
     '/spots/7' => 'Imported Spot',         # never geocoded
     '/spots/8' => 'Shared Honey Hole',     # 5,200 duplicate owner rows were removed
     '/trips' => 'Crew weekend',
