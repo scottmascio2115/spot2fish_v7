@@ -633,13 +633,20 @@ features:
       - spec/services/push_notifier_spec.rb
       - spec/requests/api/**
       - spec/requests/hotwire_native_spec.rb
+      - spec/requests/native_stale_csrf_spec.rb
+      - spec/routing/native_csrf_sweep_spec.rb
       - spec/requests/push_delivery_chain_spec.rb
       - spec/requests/push_token_sign_out_spec.rb
       - spec/requests/well_known_spec.rb
       - spec/system/native_app_variant_spec.rb
       - spec/javascript/controllers/bridge_*.test.js
     skills: [ios]
-    notes: Swift lives in ios/Spot2fish/ and is not compiled by bin/verify; run bin/ios-test --unit. Full docs in docs/ios_app.md.
+    notes: >-
+      Swift lives in ios/Spot2fish/ and is not compiled by bin/verify; run
+      bin/ios-test --unit. Full docs in docs/ios_app.md. The shell loads its
+      tabs in parallel, so a native form's CSRF token can come from a session
+      that lost the cookie race: ApplicationController#verified_request?
+      accepts native requests whose Origin or Sec-Fetch-Site says same-origin.
 
   - id: onboarding
     name: Onboarding tour
