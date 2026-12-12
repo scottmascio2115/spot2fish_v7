@@ -5,15 +5,18 @@ runs `/feature-loop` is the **orchestrator** and follows this file exactly.
 Design rationale: the "Spot2fish multi-agent feature workflow: architecture" doc.
 
 ```
-ideas (scott | brainstormer | maintainer | triager | feedback-analyst | daily Sentry intake)
+ideas (scott | brainstormer | maintainer | triager | feedback-analyst | Sentry intake | failed release)
   -> [GATE 0: product-judge picks]  -> refine into cards
   -> [GATE 1: product-judge approves cards]
   -> develop (parallel) -> code review -> QA
   -> [GATE 2: pre-merge checks]
        risk-scorer  --more_tests-->  test-author  --> risk-scorer (until auto_merge)
        migration-guard (schema cards) · visual-reviewer (UI cards) · privacy-auditor (spot/public cards)
-  -> releaser merges ONE card -> deploy (per Settings) -> post-deploy gate
-     (fails -> roll back and stop)
+  -> releaser merges ONE card  (the merge is the deploy: Heroku auto-deploys main once CI is green)
+  -> release-watcher: Heroku released the sha? -> post-deploy gate (curl checks + Playwright)
+       -> Sentry watch, 30 min
+     fails -> roll back -> fix idea (Source: release) -> refine -> ... -> release again
+              (at most `Release fix attempts` rounds, then Scott)
   -> loop
 merge-conflict-resolver runs whenever a card's PR stops being mergeable.
 Review/QA/check failures go BACK to a fresh developer, never forward.
@@ -60,8 +63,12 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Max cards per batch | 5 |
 | Judge minimum score to pick an idea | 3.5 of 5 |
 | Max releases per day | 3 |
-| Deploy method | TBD. Heroku GitHub auto-deploy of `main` is unconfirmed: if it is on, every merge deploys and the releaser runs the post-deploy gate after it; if it is off, the releaser merges, Scott deploys, and the gate runs once he has |
-| Post-deploy gate | `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>` (`.github/workflows/smoke.yml`): `bin/post-deploy-check`, then the Playwright smoke. A successful run is the only definition of a healthy release; anything else means roll back (`heroku rollback`, run by whoever holds deploy authority) and stop releasing |
+| Deploy method | Heroku GitHub auto-deploy of `main`, with "wait for CI to pass" (on since 2026-12-12): every merge deploys once CI on `main` is green. The release-watcher proves it did (step 8b) |
+| Release wait | 35 minutes from merge for Heroku to release the sha (CI on `main`, then build and release phase) |
+| Post-deploy gate | `gh workflow run smoke.yml --ref main -f expected_revision=<merge sha> -f wait_minutes=<n>` (`.github/workflows/smoke.yml`): `bin/post-deploy-check`, then every Playwright spec that is safe against production. A successful run is the only pass |
+| Sentry watch | 30 minutes after the release went live (`bin/release-watch watch`): an issue first seen in the release with 5+ events or 2+ users, 3+ new issues, or a resolved issue coming back is a failed release |
+| Release fix attempts | 2: a failed release gets a fix card through the whole loop, and that fix's own failed release gets one more; a third failure goes to Scott |
+| Heroku access for agents | `HEROKU_API_KEY` in the cloud environment's secrets and `api.heroku.com` allowed by its network policy (`bin/release-watch check`). Without it the release-watcher cannot confirm the release or roll back, and a failed release becomes `ROLLBACK NEEDED` for Scott |
 | Production app | integration-spot2fish |
 | Max Sentry issues taken in per day | 5 (`bin/sentry-sync intake --limit`); the rest wait for the next day, most frequent first |
 | Sentry soak before resolving | 12 hours after the post-deploy gate passed (`bin/sentry-sync resolve --soak-hours`) |
@@ -98,17 +105,21 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
    was not updated, the step did not happen: re-run it once, then mark `blocked`.
 5. **Merge only through the releaser**, and only when every pre-merge check
    passed for the current head sha (full) or Scott said yes (supervised).
-   Never deploy, change Heroku config or roll back yourself.
+   Never deploy, change Heroku config or roll back yourself: the only agent
+   that touches production is the release-watcher, and only through
+   `bin/release-watch rollback` and `flag-off`.
 6. **Never** force-push, rewrite `main`, skip/delete tests to get green, touch
    production data, or change a hard-stop file to unblock a card. Only
    `bin/sentry-sync` writes to Sentry (claim notes and resolving); no agent
    resolves, ignores, assigns or comments on a Sentry issue.
 7. Subagents cannot spawn subagents. Every agent is spawned by you, the
    orchestrator, with the Agent tool and the `subagent_type` named below.
-8. One release at a time: the next card merges only after the previous one's
-   post-deploy gate passed (or, with no auto-deploy, after the releaser
-   reported it merged). A failed gate means roll back and stop: no further
-   release until the rollback is confirmed and the gate is green again.
+8. One release at a time: the next card merges only after the
+   release-watcher said `released` for the previous one. A failed release
+   means roll back and **release freeze**: nothing merges to `main` except
+   the fix card for it (`main` holds code production is not running, and any
+   other merge would auto-deploy it), until the fix is `released` or Scott
+   lifts the freeze. Development of other cards carries on.
 9. Parallel agents each get their own test database automatically: in a git
    worktree `config/database.yml` names it `spot2fish_test_<worktree folder>`
    (`TEST_DATABASE_NAME` still overrides). Each also uses its own port (`PORT=30<nn>`).
@@ -124,9 +135,11 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 | `in_qa` | Review approved | `qa` |
 | `in_checks` | QA passed | pre-merge checks (step 6) |
 | `ready_to_release` | Every check passed | `releaser` (supervised: gate 2, ask Scott) |
-| `released` | Merged (and, with auto-deploy, post-deploy gate passed) | none |
+| `deploying` | Merged; Heroku release, gate and Sentry watch in progress | `release-watcher` |
+| `released` | Heroku released it, the gate passed and the Sentry watch stayed healthy | none |
+| `rolled_back` | Its release failed and was undone; a fix idea (`Source: release`) is in the loop | none (the fix card carries it) |
 | `blocked` | Retry cap hit or agent stuck | `product-judge` mode blocked |
-| `needs_scott` | Hard stop, failed post-deploy gate after release, or the judge needs a human | tell Scott once; keep other cards moving |
+| `needs_scott` | Hard stop, a failed release the watcher could not roll back, the release-fix cap hit, or the judge needs a human | tell Scott once; keep other cards moving |
 | `rejected` | Judge or Scott said no | none |
 
 ## The loop, step by step
@@ -217,6 +230,20 @@ and **Project: Read**, or a personal token with the scopes `event:read`,
 `event:write`, `project:read` and `org:read`. Organization tokens cannot
 change issues. Reads need `event:read`; claim notes and resolving need
 `event:write`.
+
+**f. Failed releases** (agent: `release-watcher`, step 8b). After it rolls a
+release back it writes a `Kind: health`, `Source: release`, `Status: picked`
+idea with `- Fixes: <card>`, `- Release attempt: <n>` and the evidence (gate
+run, failing checks, Sentry issues). Scott asked for these fixes, so there is
+no gate 0: go to step 2 straight away, ahead of every other idea. The refiner
+writes one card with `fixes_release: <card id>` and `release_attempt: <n>`
+(Sentry ids in `sentry_issues:`); its acceptance criteria name the failing
+check or Sentry issue, each with a test that fails without the fix. The
+original change is still on `main`, so the fix card's diff is only the fix
+(or a revert of the change, if the refiner cannot pin the cause), and it goes through gate 1 and everything after it like any card, ending in its
+own release and watch. Its release passing marks the original card
+`released` too. When `<n>` is above `Release fix attempts`, the watcher
+leaves the idea `Status: new` and the card goes to `needs_scott` instead.
 
 ### GATE 0: pick the idea (agent: `product-judge`, mode `ideas`)
 Prompt: "Mode ideas." It scores every `new` idea against `work/strategy.md` and
@@ -320,28 +347,34 @@ At the cap -> `blocked`.
 
 ### 8. Release (agent: `releaser`)
 Full autonomy: any `ready_to_release` card, oldest first, one at a time, at
-most `Max releases per day`. Supervised: only cards Scott named at gate 2.
-Prompt: "Release card `<path>`." It re-verifies every check for the head sha,
-squash-merges with the sha pinned and writes `work/releases/<date>.md`. The
-release step is then always the same: **deploy, run the post-deploy gate, and
-on failure roll back and stop.**
-- Deploy: per the Settings table (the merge itself, if `main` auto-deploys).
-- Gate: the releaser triggers the "Post-deploy gate" from Settings with the
-  merge commit as `expected_revision`. The workflow waits for that commit to
-  start answering, runs `bin/post-deploy-check` (health, deployed revision,
-  HTTPS redirect, security headers, public pages and assets, cache headers,
-  robots, sitemap) and then the Playwright smoke (sign-in, signed-in pages,
-  sign-out, sign-up). Its conclusion is
-  the verdict; nobody looks at the site to decide.
-- merged and gate passed (or no auto-deploy) -> `released`.
-- gate failed (or could not run) -> roll back and stop: `needs_scott`; tell
-  Scott immediately with `ROLLBACK NEEDED`, the run link, the commit to roll
-  back to and the card's flag (the kill switch in Settings is the fastest first
-  move for a flagged feature; `heroku rollback` restores the previous release),
-  and add a `Kind: health` bug idea to `work/ideas.md`. The rollback itself is
-  never run by an agent (rule 5). Release nothing further until the rollback is
-  confirmed and a gate run against the previous release's commit is green;
-  keep developing.
+most `Max releases per day`; during a release freeze, only the fix card.
+Supervised: only cards Scott named at gate 2. Prompt: "Release card
+`<path>`." It re-verifies every check for the head sha, records the live
+Heroku release (the rollback target), squash-merges with the sha pinned and
+writes `work/releases/<date>.md`. Merged -> `deploying`, then step 8b at once.
+
+### 8b. Post-deploy (agent: `release-watcher`)
+Prompt: "Watch the release of card `<path>`, merge `<sha>`." The merge is the
+deploy (Heroku auto-deploys `main` when CI is green). The watcher, through
+`bin/release-watch` and the smoke workflow:
+1. **Released?** `bin/release-watch released <sha>` waits up to `Release wait`
+   for Heroku to run that commit. A failed release phase or CI red on `main`
+   means production never ran it: no rollback, straight to the fix idea.
+2. **Gate.** `smoke.yml` with `expected_revision=<sha>` (titled
+   `Post-deploy gate <sha>`, which `bin/sentry-sync resolve` needs):
+   `bin/post-deploy-check`, then every Playwright spec that is safe against
+   production (sign-in, signed-in pages, sign-out, a sign-up it deletes; the
+   write guard aborts anything else). The journey and gate specs, which post,
+   upload, block and delete, run in CI on every PR and never in production.
+3. **Sentry watch** for `Sentry watch` minutes, plus the production monitor.
+- All green -> `released` (and the card it fixes, for a fix card).
+- Anything red -> the watcher rolls back (`flag-off` for a feature whose flag
+  was on, else `rollback` to the previous release) and re-gates the previous
+  commit; the card is `rolled_back`; it writes the fix idea (step 1f) and the
+  release freeze starts (rule 8). The orchestrator then refines that idea
+  straight away. If the watcher could not roll back (no Heroku access, or the
+  rollback failed), it replies `ROLLBACK NEEDED` first: `needs_scott`, tell
+  Scott at once.
 
 ### Blocked cards (agent: `product-judge`, mode `blocked`)
 Prompt: "Mode blocked: `<path>`." `re-refine` -> refiner, then gate 1;
@@ -372,6 +405,7 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | Privacy auditor | `privacy-auditor` | no | branch |
 | Merge-conflict resolver | `merge-conflict-resolver` | yes | card path, branch |
 | Releaser | `releaser` | no | card path |
+| Release watcher | `release-watcher` | no | card path, merge sha |
 
 ## Gate scripts
 
@@ -379,6 +413,7 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | --- | --- | --- |
 | `bin/risk-score [--base origin/main] [--json]` | structural tier from size and sensitive areas; changed-line coverage from `coverage/.resultset.json`; required tests per tier; hard stops | 0 auto_merge, 1 more_tests, 2 hard_stop, 3 unknown |
 | `bin/sentry-sync intake\|record\|resolve` | which Sentry issues need triage; claims them for ideas; resolves them once the fix is merged, gated, soaked and quiet (step 1e) | 0 ok, 1 usage or missing env, 2 Sentry or GitHub API error |
+| `bin/release-watch check\|current\|released\|watch\|rollback\|flag-off` | did Heroku release the merge; did Sentry stay quiet for it; undo it (step 8b) | 0 ok/released/healthy, 1 failed/regressed, 2 timeout or Sentry unreadable, 3 credential missing |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |
 | `bin/changed-lines-coverage [--only ruby\|js] [--base origin/main]` | CI check: every executable line, branch arm and method a PR adds or edits in `app/`, `lib/`, `app/javascript/` is run by the suite (100%) | 0 pass, 1 uncovered, 2 no data |
@@ -411,4 +446,4 @@ more than 120/300/600 lines changed, 5 for more than 20 files).
 
 Full autonomy: one message when a card hits `needs_scott` (what and why, in
 one line), and a short table at the end of each session: id, title, status,
-PR link, and any failed post-deploy gate run. Supervised: at each gate as well.
+PR link, and any failed release with its rollback and fix card. Supervised: at each gate as well.
