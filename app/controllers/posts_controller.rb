@@ -5,6 +5,7 @@
 class PostsController < ApplicationController
   before_action :set_viewable_post, only: %i[show]
   before_action :set_post, only: %i[destroy]
+  before_action :require_author, only: %i[destroy]
   before_action :block_suspended_poster, only: %i[create]
 
   def show; end
@@ -20,7 +21,7 @@ class PostsController < ApplicationController
   end
 
   def destroy
-    @post.destroy if @post.user == current_user
+    @post.destroy
     respond_to do |format|
       format.turbo_stream
       format.html { redirect_to feed_path, notice: 'Post deleted.' }
@@ -45,6 +46,24 @@ class PostsController < ApplicationController
 
   def set_post
     @post = Post.find(params[:id])
+  end
+
+  # Only the author deletes a post. Anyone else is told so: answering "Post
+  # deleted." (or a Turbo Stream that removes the card) would claim something
+  # that did not happen. The delete button submits from the feed, where a
+  # Turbo Stream request gets the flash in place (as TripsController does).
+  def require_author
+    return if @post.user_id == current_user.id
+
+    message = 'You can only delete your own posts.'
+    respond_to do |format|
+      format.turbo_stream do
+        flash.now[:alert] = message
+        render turbo_stream: turbo_stream.prepend('flash', partial: 'layouts/flash_messages'),
+               status: :forbidden
+      end
+      format.html { redirect_to feed_path, alert: message }
+    end
   end
 
   # Viewing a post permalink: a reported post is hidden from everyone but its
