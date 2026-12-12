@@ -609,6 +609,7 @@ features:
       - app/services/agent_catalog.rb
       - app/services/scheduled_runs.rb
       - app/views/agentic_flows/**
+      - app/assets/stylesheets/agentic_flow.scss
       - app/assets/stylesheets/components/_agentic-flow.scss
       - config/agentic_flow.yml
     specs:

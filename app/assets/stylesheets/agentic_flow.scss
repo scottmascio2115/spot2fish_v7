@@ -1,0 +1,5 @@
+// Stylesheet for the public /agentic-flow page only (linked from
+// app/views/agentic_flows/show.html.erb), so every other page's
+// application.css doesn't carry it. Shares the design tokens, which
+// application.css defines on :root and the page loads first.
+@use 'components/agentic-flow';

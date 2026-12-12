@@ -1,6 +1,7 @@
 <% content_for :title, 'The Agentic Flow — How Spot2Fish Ships with Autonomous AI Agents' %>
 <% content_for :meta_description, "How Spot2Fish is built and run by #{@stats[:agents]} Claude Code agents: idea to cards to parallel test-first builds, independent review, numeric risk gates, auto-deploy, post-deploy checks and Sentry-driven self-repair, with a human only for what can't be undone." %>
 <% content_for :canonical, agentic_flow_url %>
+<% content_for :stylesheets, stylesheet_link_tag('agentic_flow', 'data-turbo-track': 'reload') %>
 
 <article class="af">
   <header class="af-hero">
