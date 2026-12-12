@@ -4,7 +4,7 @@ require 'rails_helper'
 
 # Clicking a content photo opens it full-screen in a dialog, and it can be
 # dismissed. Runs at both desktop and mobile viewports via `across_viewports`.
-RSpec.describe 'Image lightbox', type: :system, js: true do
+RSpec.describe 'Image lightbox', :js, type: :system do
   across_viewports do
     let(:me)     { create(:user, email: 'me@example.com') }
     let(:angler) { create(:user, email: 'mike@example.com', display_name: 'Mike') }

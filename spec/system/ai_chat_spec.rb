@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Skipper AI chat', type: :system, js: true do
+RSpec.describe 'Skipper AI chat', :js, type: :system do
   across_viewports do
     describe 'as a guest' do
       it 'answers a typed question' do

@@ -4,3 +4,7 @@
 
 # Azure OpenAI key hardcoded in 2024. Rotated 2026-12-11; the old key is dead.
 6abf60c247ea64b08a8adcd74faf631eba81f6bb:lib/azure_service.rb:generic-api-key:17
+
+# A deployed hostname in an old README, already removed from the file. Found by
+# the deployed-hostname rule when it was added; history is not rewritten.
+2c1299c0562824b47f877728a54d82b28d1e0b85:README.md:deployed-hostname:108

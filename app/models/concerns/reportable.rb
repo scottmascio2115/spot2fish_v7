@@ -21,6 +21,11 @@ module Reportable
     reports.pending.exists?
   end
 
+  # Called by Report whenever this record's review state may have changed (a
+  # report filed, resolved or withdrawn). Nothing to do by default; Catch
+  # re-awards its species' trophies.
+  def review_changed; end
+
   # The member who authored this content — the one notified when it's reported.
   # Most reportables belong to a single `user`; a Spot has many owners, so fall
   # back to its first owner.

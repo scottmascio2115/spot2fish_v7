@@ -2,6 +2,7 @@
 
 class ApplicationController < ActionController::Base
   include Turbo::Native::Navigation
+  include RequestLogContext
 
   before_action :set_app_variant
   before_action :authenticate_user!, unless: :devise_controller?
@@ -92,7 +93,7 @@ class ApplicationController < ActionController::Base
   end
 
   def ensure_eula!
-    return true unless current_user.present?
+    return true if current_user.blank?
     return true if current_user.agreed_to_terms?
 
     sign_out(current_user)
@@ -152,7 +153,7 @@ class ApplicationController < ActionController::Base
         flash.now[:alert] = message
         render turbo_stream: turbo_stream.prepend('flash', partial: 'layouts/flash_messages')
       end
-      format.html { redirect_back fallback_location: feed_path, alert: message }
+      format.html { redirect_back_or_to(feed_path, alert: message) }
     end
   end
 

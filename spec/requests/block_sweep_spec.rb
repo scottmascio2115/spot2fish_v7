@@ -11,6 +11,11 @@ require 'rails_helper'
 RSpec.describe 'Blocked anglers on every listing page', type: :request do
   let(:blocker) { create(:user, display_name: 'Blocker Bea') }
   let(:blocked) { create(:user, display_name: 'Blocked Bob') }
+  let(:pages) do
+    [feed_path, feed_path(type: 'posts'), feed_path(type: 'catches'), feed_path(type: 'public_spots'),
+     discover_path, spots_path(tab: 'public'), trophies_path, profiles_path, profiles_path(q: 'Bea'),
+     profiles_path(q: 'Bob'), catches_path, menu_path]
+  end
 
   def content_for(user, tag)
     # A species each, so each of them holds a trophy.
@@ -20,12 +25,6 @@ RSpec.describe 'Blocked anglers on every listing page', type: :request do
     create(:catch, :public, :with_photo, user: user, fish: species, spot: spot, notes: "#{tag}-CATCH")
     create(:comment, commentable: create(:post, user: create(:user), body: 'Neutral post'), user: user,
                      body: "#{tag}-COMMENT")
-  end
-
-  let(:pages) do
-    [feed_path, feed_path(type: 'posts'), feed_path(type: 'catches'), feed_path(type: 'public_spots'),
-     discover_path, spots_path(tab: 'public'), trophies_path, profiles_path, profiles_path(q: 'Bea'),
-     profiles_path(q: 'Bob'), catches_path, menu_path]
   end
 
   before do

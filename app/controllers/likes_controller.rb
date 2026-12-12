@@ -80,7 +80,7 @@ class LikesController < ApplicationController
         streams << turbo_stream.remove(stale_card_dom_id) if stale_card_dom_id
         render turbo_stream: streams, status: :not_found
       end
-      format.html { redirect_back fallback_location: feed_path, alert: message }
+      format.html { redirect_back_or_to(feed_path, alert: message) }
     end
   end
 
@@ -96,7 +96,7 @@ class LikesController < ApplicationController
   def respond
     respond_to do |format|
       format.turbo_stream
-      format.html { redirect_back fallback_location: feed_path }
+      format.html { redirect_back_or_to(feed_path) }
     end
   end
 

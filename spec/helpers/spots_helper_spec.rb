@@ -19,7 +19,7 @@ RSpec.describe SpotsHelper, type: :helper do
     it 'returns an empty string if the name is an empty string' do
       name = ''
       capitalized_name = helper.capitalize_name(name)
-      expect(capitalized_name).to eq(nil)
+      expect(capitalized_name).to be_nil
     end
   end
 

@@ -18,7 +18,11 @@ module Admin
 
     # "Allow" — the content is fine; dismiss its pending reports so it reappears.
     def allow
-      reportable.reports.pending.update_all(status: Report.statuses[:dismissed])
+      record = reportable
+      record.reports.pending.update_all(status: Report.statuses[:dismissed])
+      # update_all skips Report's callbacks: a cleared catch competes for its
+      # species' trophies again.
+      Report.review_changed(record)
       redirect_to admin_reports_path, notice: 'Content approved and restored to feeds.'
     end
 

@@ -3,22 +3,23 @@
 require 'rails_helper'
 
 RSpec.describe Comment, type: :model do
-  # The callback is guarded by `unless Rails.env.test?`, so each example pre-creates
-  # its post/users under the normal test guard, then flips the env only for the
-  # comment it's asserting on (user creation would otherwise fire real async jobs).
+  # Engagement mail is switched off in the test environment
+  # (config.x.engagement_mail), so each example creates its post and users with
+  # it off, then turns it on only for the comment it asserts on (user creation
+  # would otherwise enqueue welcome-email jobs).
   describe 'post-author notification' do
     it "emails a post's author when someone else comments" do
       post      = create(:post)
       commenter = create(:user)
 
-      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
       expect { create(:comment, commentable: post, user: commenter) }.to have_enqueued_job(CommentNotificationJob)
     end
 
     it 'does not email you when you comment on your own post' do
       post = create(:post)
 
-      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
       expect { create(:comment, commentable: post, user: post.user) }.not_to have_enqueued_job(CommentNotificationJob)
     end
 
@@ -26,7 +27,7 @@ RSpec.describe Comment, type: :model do
       spot      = create(:spot)
       commenter = create(:user)
 
-      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
       expect { create(:comment, commentable: spot, user: commenter) }.not_to have_enqueued_job(CommentNotificationJob)
     end
 
@@ -34,7 +35,7 @@ RSpec.describe Comment, type: :model do
       post      = create(:post, user: create(:user, email_enrolled: false))
       commenter = create(:user)
 
-      allow(Rails.env).to receive(:test?).and_return(false)
+      allow(ApplicationRecord).to receive(:engagement_mail_enabled?).and_return(true)
       expect { create(:comment, commentable: post, user: commenter) }.not_to have_enqueued_job(CommentNotificationJob)
     end
   end

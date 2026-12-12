@@ -239,6 +239,15 @@ Then:
 A push to the branch after the checks (for example a conflict resolution)
 invalidates them: run review and checks again.
 
+**CI: one signal.** On GitHub the only check to read is `CI gate`
+(`docs/ci.md`). It is green only when every workflow that applies to the
+change ran and succeeded; it is red when one failed, was cancelled, skipped
+all its jobs or never started. The risk scorer and the releaser both require
+it to be `success` for the head sha. Never count the individual checks
+instead (a path-filtered workflow that did not run shows no red check), and
+never re-run a failed test hoping for green. `CI gate` adds to the checks in
+the table above and to the hard stops; it replaces none of them.
+
 ### 7. Merge conflicts (agent: `merge-conflict-resolver`)
 Before checks and before release, look at each card's PR
 (`gh api repos/{owner}/{repo}/pulls/<n>`). If `mergeable` is `false` or the

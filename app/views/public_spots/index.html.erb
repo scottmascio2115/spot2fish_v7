@@ -14,7 +14,7 @@
   </p>
 
   <%= form_with url: public_spots_path, method: :get, class: 'm3-public-search' do %>
-    <input type="search" name="q" value="<%= @query %>" placeholder="Search fishing spots by name" aria-label="Search fishing spots by name">
+    <input type="search" name="q" value="<%= @query %>" autocomplete="on" placeholder="Search fishing spots by name" aria-label="Search fishing spots by name">
     <button type="submit" class="m3-btn m3-btn--filled">Search</button>
   <% end %>
 

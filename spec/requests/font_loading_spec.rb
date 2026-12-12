@@ -26,9 +26,7 @@ RSpec.describe 'Font loading strategy', type: :request do
     it_behaves_like 'blocking Material Symbols with display=block'
 
     it 'loads Roboto async with display=swap' do
-      expect(response.body).to match(
-        %r{<link rel="preload" as="style" href="https://fonts\.googleapis\.com/css2\?family=Roboto:wght@400;500;700&amp;display=swap"}
-      )
+      expect(response.body).to include('<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap"')
     end
   end
 
@@ -41,9 +39,7 @@ RSpec.describe 'Font loading strategy', type: :request do
     it_behaves_like 'blocking Material Symbols with display=block'
 
     it 'loads Roboto render-blocking (no preload swap in the webview)' do
-      expect(response.body).to match(
-        %r{<link rel="stylesheet" href="https://fonts\.googleapis\.com/css2\?family=Roboto:wght@400;500;700&amp;display=swap">}
-      )
+      expect(response.body).to include('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap">')
       expect(response.body).not_to include('rel="preload" as="style"')
     end
   end

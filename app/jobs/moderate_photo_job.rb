@@ -24,6 +24,11 @@
 # reportable) key, the author is only notified when that report is new, and a
 # purged avatar is no longer attached on the next run. (Every retried error is
 # raised by the download or the Azure call, before any of that has happened.)
+#
+# Every run that reaches a stored file leaves a PhotoScreening row behind: the
+# verdict, or `failed` once the attempts are used up. A photo without a verdict
+# is what PhotoModerationSweep looks for, so a job that failed or never ran is
+# found and run again.
 class ModeratePhotoJob < ApplicationJob
   queue_as :default
   self.recover_after_process_death = true
@@ -41,8 +46,10 @@ class ModeratePhotoJob < ApplicationJob
 
   # Waits roughly 3s, 18s, 83s, then 4 minutes between the five attempts.
   retry_on(*TRANSIENT_ERRORS, wait: :polynomially_longer, attempts: ATTEMPTS) do |job, error|
-    # Fail open: never block an upload on a moderation outage.
+    # Fail open: never block an upload on a moderation outage. The photo is
+    # marked as not screened, so PhotoModerationSweep tries it again later.
     record_type, record_id, attachment_name = job.arguments
+    PhotoScreening.record_failure(job.screening_blob_id)
     Sentry.capture_exception(error, extra: { unscreened_photo: "#{record_type}##{record_id} #{attachment_name}" })
   end
 
@@ -56,8 +63,21 @@ class ModeratePhotoJob < ApplicationJob
     attachment = record.public_send(attachment_name)
     return unless attachment.attached?
 
+    @screening_blob_id = attachment.blob.id
     result = ContentModerationService.new.analyze_image(attachment.download)
     handle_unsafe(record, attachment_name, result) unless result.safe?
+    PhotoScreening.record_verdict(@screening_blob_id, safe: result.safe?)
+  end
+
+  # The stored file this run was screening, once it is known.
+  attr_reader :screening_blob_id
+
+  # Any other error drops the job (ApplicationJob); the photo still has no
+  # verdict, and that must count as an attempt or the sweep would retry a
+  # photo that can never be screened for ever.
+  def report_dropped(error)
+    super
+    PhotoScreening.record_failure(screening_blob_id)
   end
 
   private

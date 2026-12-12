@@ -22,5 +22,8 @@ Rails.application.config.filter_parameters += %i[
 # routes that use it and a typed town name on the fourth.
 Rails.application.config.filter_parameters += [
   /\A(lat|lng|long|latitude|longitude)\z/,
-  /\Aprompt\z/
+  /\Aprompt\z/,
+  # Active Storage's signed file ids travel in the path and work as bearer
+  # tokens for the file; StructuredLog replaces them in the logged path.
+  /\Asigned_(blob_)?id\z/
 ]
