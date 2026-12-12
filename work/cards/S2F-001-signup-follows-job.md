@@ -148,12 +148,14 @@ into a background job.
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/241
 - bin/verify: not runnable in sandbox (Ruby 3.3.14/Postgres unavailable); relying on CI gate (2026-12-12). Passed locally: `ruby -c`, rubocop on the changed files, `bin/app-map --check`.
-- Files: `app/jobs/connect_new_angler_job.rb` (new), `app/controllers/users/registrations_controller.rb`, `app/models/concerns/follow_graph.rb` (comment only), `spec/jobs/connect_new_angler_job_spec.rb` (new), `spec/requests/registrations_spec.rb`, `spec/requests/smoke_signup_spec.rb`, `spec/requests/feed_spec.rb`, `spec/jobs/retry_policy_spec.rb`, `docs/app_map.yml`.
+- Files: `app/jobs/connect_new_angler_job.rb` (new), `app/controllers/users/registrations_controller.rb`, `app/models/concerns/follow_graph.rb` (comment only), `spec/jobs/connect_new_angler_job_spec.rb` (new), `spec/requests/registrations_spec.rb`, `spec/requests/smoke_signup_spec.rb`, `spec/requests/feed_spec.rb`, `spec/jobs/retry_policy_spec.rb`, `spec/queue/solid_queue_end_to_end_spec.rb`, `docs/app_map.yml`.
 - For the reviewer:
   - Criterion 1 grows the official accounts in batches of 2 and then 4 (2, then 6 in total), with a fresh email for each post.
   - The idempotency example (criterion 7) checks that the second run enqueues no job at all. In the first run, official accounts whose first follower is the angler also get a `FirstFollowerEmailJob`, so the example asserts the founder's follow-back email by its follow id.
   - I added one extra job example: "reports once and gives up when the conflict outlasts its retries" (3 attempts).
-  - None of the specs has been executed yet. CI is the first real run.
+  - The specs have not been run locally. CI is the first real run.
+- Review round 1:
+  1. Added "ConnectNewAnglerJob makes the new angler follow the house accounts and the founder follow back" to the `each job class is stored, claimed and executed` group in `spec/queue/solid_queue_end_to_end_spec.rb`. With a founder and an official guide present, it runs `expect_stored_then_run(ConnectNewAnglerJob, angler.id)`, then asserts that the angler follows exactly the founder and the guide and that the founder is the angler's only follower. I also added `ConnectNewAnglerJob` to the covered list. Whether `CI gate` and the changed-lines coverage step pass will only be known from the CI run on the new head.
 
 ## Review
 History: round 1 (this one).

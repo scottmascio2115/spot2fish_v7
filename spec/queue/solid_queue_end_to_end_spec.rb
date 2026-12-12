@@ -189,11 +189,22 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       expect(QueueSmokeJob::MAX_PAUSE).to eq(60)
     end
 
+    it 'ConnectNewAnglerJob makes the new angler follow the house accounts and the founder follow back' do
+      founder = create(:user, :founder)
+      guide = create(:user, :official)
+      angler = create(:user)
+
+      expect_stored_then_run(ConnectNewAnglerJob, angler.id)
+
+      expect(angler.following).to contain_exactly(founder, guide)
+      expect(angler.followers).to contain_exactly(founder)
+    end
+
     it 'covers every job class in app/jobs' do
       covered = %w[
         UserWelcomeJob CommentNotificationJob FirstFollowerEmailJob ReportNotificationJob
         AvatarModerationNotificationJob SendPushNotificationJob GeocodeSpotJob UnfurlLinkJob ModeratePhotoJob
-        TripSummaryKickoffJob AddUserToTrip QueueSmokeJob
+        TripSummaryKickoffJob AddUserToTrip QueueSmokeJob ConnectNewAnglerJob
       ]
       defined = Rails.root.glob('app/jobs/*.rb').map { |file| file.basename('.rb').to_s.camelize } - ['ApplicationJob']
 
