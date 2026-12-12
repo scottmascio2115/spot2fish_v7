@@ -50,6 +50,13 @@ RSpec.describe AgentLoop::RiskScore do
       expect(score('.claude/agents/qa.md' => { added: ['x'] })[:hard_stops].first[:category]).to eq(:gate_integrity)
     end
 
+    it 'stops on changes to the lint gates' do
+      %w[bin/lint .erb_lint.yml .erb_linters/house_buttons.rb lib/rubocop/cop/spot2fish/rails_env_test.rb
+         eslint.config.mjs e2e/tsconfig.json .rubocop.yml].each do |path|
+        expect(score(path => { added: ['x'] })[:hard_stops].first).to include(category: :gate_integrity), path
+      end
+    end
+
     it 'stops on changes to the CI gate, the workflows and the scripts they run' do
       %w[.github/workflows/ci-gate.yml script/ci/gate.rb script/ci/workflow_policy.rb bin/ci-retry].each do |path|
         expect(score(path => { added: ['x'] })[:hard_stops].first[:category]).to eq(:gate_integrity)

@@ -18,13 +18,14 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ```bash
 bin/dev            # run app (web + js/css watchers, Procfile.dev)
-bin/verify         # full gate: app map + rspec + rubocop + brakeman + vitest (~11 min) — green == done
+bin/verify         # full gate: app map + rspec + rubocop + lint + brakeman + vitest (~11 min) — green == done
 bin/verify --fast  # inner loop only: app map, rubocop on changed files, mapped specs minus browser specs
 bin/spec-for       # run just the specs covering your change (test map in docs/app_map.yml); --list, --no-system
 bin/app-map        # --check (drift gate) · for <paths> (owning features + skills) · specs <paths>
 bin/rspec          # Ruby tests; --only-failures re-runs what failed last time
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
-bin/rubocop        # lint
+bin/rubocop        # Ruby lint, including the house cops (lib/rubocop/cop/spot2fish)
+bin/lint           # ERB lint, ESLint, tsc over e2e/, migration guard (also in .github/workflows/lint.yml)
 ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)
 bin/ci-upgrade-path  # deployed schema + dirty data -> Procfile release -> verify schema, rows, SQL safety, pages (CI: upgrade-path.yml; scratch DB named *upgrade*; bump DEPLOYED_SHA in it after each prod deploy)
 ruby script/ci/workflow_policy.rb  # house rules for .github/workflows (with actionlint + zizmor: workflow-lint.yml)
@@ -72,6 +73,8 @@ Highlights only; `docs/app_map.yml` is the complete feature-by-feature map.
 - Onboarding tour — `abraham` gem (Shepherd.js), once per user. Steps: `config/tours/feed/index.en.yml`; completion in `abraham_histories` (`AbrahamHistory`, `creator_id`). Gem's Sprockets/Turbolinks runtime is replaced by a Turbo-aware esbuild bundle (`app/javascript/abraham.js`, loaded non-deferred so `Shepherd`/`Abraham`/`Cookies` exist before body-end scripts). `app/views/application/_abraham.html.erb` skips steps whose target isn't visible (mobile). Skin: `components/_tour.scss`. Gated by `config.x.onboarding_tour_enabled` (off in system specs except `:onboarding`).
 
 ## Conventions
+
+The full list of rules, each with its reason and the check that fails when it is broken, is [docs/engineering_principles.md](docs/engineering_principles.md). A new rule goes there together with its check.
 
 - `# frozen_string_literal: true` atop every Ruby file.
 - Use the existing Material `m3-btn m3-btn--{filled,outlined,tonal,text}` classes in views.

@@ -1,0 +1,72 @@
+name: Lint
+
+# The machine checks behind docs/engineering_principles.md that are not in
+# ci.yml: ERB lint for the views, the migration guard, ESLint and the
+# TypeScript compiler. RuboCop (with the house cops) stays in ci.yml.
+# `bin/lint` runs the same commands locally and is part of bin/verify.
+#
+# No paths-ignore: both jobs take about a minute, and a pull request that only
+# touches docs still gets a result for this workflow.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+# Every job only reads the repository, and none uses a repository secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ruby:
+    name: ERB lint + migration guard
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The migration guard diffs against the base commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+      - name: ERB lint (app/views)
+        run: bundle exec erb_lint --lint-all
+      - name: Migration guard (new migrations only)
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            *) base="$PUSH_BEFORE" ;;
+          esac
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base="HEAD~1"; fi
+          bin/migration-guard --base "$base"
+
+  js:
+    name: ESLint + tsc
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+      - name: ESLint (app/javascript, spec/javascript, e2e)
+        run: yarn -s lint
+      - name: TypeScript (tsc --noEmit over e2e)
+        run: yarn -s typecheck
