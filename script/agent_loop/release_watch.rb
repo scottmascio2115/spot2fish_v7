@@ -300,6 +300,9 @@ module AgentLoop
     def heroku(method, path, headers: {}, body: nil)
       status, text = @http.call(method, "#{HEROKU_API}#{path}", body: body && JSON.generate(body), headers: {
         'Accept' => 'application/vnd.heroku+json; version=3',
+        # Net::HTTP stops decompressing responses once a Range header is set
+        # (the releases list needs one), and Heroku gzips that list.
+        'Accept-Encoding' => 'identity',
         'Authorization' => "Bearer #{env['HEROKU_API_KEY']}",
         'Content-Type' => 'application/json'
       }.merge(headers))

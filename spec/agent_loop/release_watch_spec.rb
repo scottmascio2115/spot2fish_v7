@@ -73,6 +73,7 @@ RSpec.describe AgentLoop::ReleaseWatch do
       expect(result).to include('verdict' => 'released', 'version' => 42, 'commit' => sha)
       expect(result['previous']).to eq('version' => 41, 'commit' => old_sha)
       expect(clock[0]).to eq(start + 60)
+      expect(fake_http.calls.first[3]).to include('Accept-Encoding' => 'identity')
     end
 
     it 'stops at once when the release of that commit failed (release phase)' do
