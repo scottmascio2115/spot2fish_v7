@@ -11,14 +11,29 @@ require 'rails_helper'
 RSpec.describe 'Icon layout without the icon font', :js, type: :system do
   let(:me) { create(:user) }
 
-  def icon_boxes
-    page.evaluate_script(<<~JS)
+  # The glyph's room is the content box: padding a component puts around an
+  # icon (the bottom nav's active pill) must not come out of the square, or
+  # the glyph is clipped once the font arrives.
+  let(:icon_boxes_js) do
+    <<~JS
       Array.from(document.querySelectorAll('.material-symbols-outlined'))
         .filter((icon) => icon.getClientRects().length > 0)
-        .map((icon) => ({ name: icon.textContent.trim(), width: icon.getBoundingClientRect().width,
-                          height: icon.getBoundingClientRect().height,
-                          size: parseFloat(getComputedStyle(icon).fontSize) }))
+        .map((icon) => {
+          const style = getComputedStyle(icon);
+          const rect = icon.getBoundingClientRect();
+          const px = (prop) => parseFloat(style[prop]) || 0;
+          return { name: icon.textContent.trim(),
+                   width: rect.width - px('paddingLeft') - px('paddingRight')
+                     - px('borderLeftWidth') - px('borderRightWidth'),
+                   height: rect.height - px('paddingTop') - px('paddingBottom')
+                     - px('borderTopWidth') - px('borderBottomWidth'),
+                   size: parseFloat(style.fontSize) };
+        })
     JS
+  end
+
+  def icon_boxes
+    page.evaluate_script(icon_boxes_js)
   end
 
   def expect_square_icons
