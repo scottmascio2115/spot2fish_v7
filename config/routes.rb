@@ -25,7 +25,8 @@ Rails.application.routes.draw do
   # POST /users/unlock would mail an unlock link (and say whether an address is
   # locked) no matter which unlock strategy is configured.
   devise_for :users, skip: [:unlocks],
-                     controllers: { registrations: 'users/registrations', sessions: 'users/sessions' }
+                     controllers: { registrations: 'users/registrations', sessions: 'users/sessions',
+                                    passwords: 'users/passwords', confirmations: 'users/confirmations' }
 
   post 'dev/login', to: 'dev_sessions#create', as: :dev_login if Rails.env.development?
 

@@ -76,10 +76,10 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'users/registrations#new' => -> { [new_user_registration_path] },
     'users/registrations#edit' => -> { [edit_user_registration_path] },
     'users/registrations#cancel' => -> { [cancel_user_registration_path] },
-    'devise/passwords#new' => -> { [new_user_password_path] },
-    'devise/passwords#edit' => -> { [edit_user_password_path(reset_password_token: 'x')] },
-    'devise/confirmations#new' => -> { [new_user_confirmation_path] },
-    'devise/confirmations#show' => -> { [user_confirmation_path(confirmation_token: 'x')] },
+    'users/passwords#new' => -> { [new_user_password_path] },
+    'users/passwords#edit' => -> { [edit_user_password_path(reset_password_token: 'x')] },
+    'users/confirmations#new' => -> { [new_user_confirmation_path] },
+    'users/confirmations#show' => -> { [user_confirmation_path(confirmation_token: 'x')] },
     # Admin pages are swept as a non-admin (refused) here; admins moderate
     # content and are allowed to see it.
     'admin/dashboard#index' => -> { [admin_root_path] },

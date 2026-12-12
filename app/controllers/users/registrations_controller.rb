@@ -8,14 +8,11 @@ module Users
     # silently rejected before we do any real work.
     invisible_captcha only: [:create], honeypot: :subtitle
 
-    # Same native-app CSRF carve-out as Users::SessionsController: the shell's
-    # parallel tab loads race session cookies while signed out, so the signup
-    # form's token is unreliable. Turnstile + honeypot still gate the action.
-    def verify_authenticity_token
-      return if turbo_native_app? && action_name == 'create'
+    # Same native-app CSRF carve-out as Users::SessionsController (see
+    # NativeFormCsrf). Turnstile + honeypot still gate the action.
+    include NativeFormCsrf
 
-      super
-    end
+    skip_csrf_for_native :create
 
     def create
       if too_young?
