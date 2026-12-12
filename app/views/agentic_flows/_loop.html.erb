@@ -2,9 +2,10 @@
   <p class="af-kicker">Diagram 1</p>
   <h2 id="loop-title">The loop, end to end</h2>
   <p class="af-lede">
-    One command, <%= af_code('/feature-loop') %>, starts an orchestrator session that routes work between
-    agents and never writes code itself. Up to two developers build in parallel, each in its own git worktree
-    with its own branch, port and test database. Cards release one at a time.
+    One command, <%= af_code('/feature-loop') %>, starts an orchestrator that runs the whole team. It hands each
+    step to a specialist agent: developer agents write the production code and tests for every feature and
+    fix, two at a time in parallel, each in its own git worktree with its own branch, port and test database.
+    The orchestrator only coordinates, so no agent ever reviews or approves its own work. Cards ship one at a time.
   </p>
 
   <ul class="af-legend" aria-label="Legend">
