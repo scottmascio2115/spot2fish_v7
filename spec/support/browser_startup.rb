@@ -72,10 +72,29 @@ module BrowserStartup
         discard(driver)
         give_up(driver, e) if attempt >= ATTEMPTS
 
-        warn "[browser startup] attempt #{attempt} of #{ATTEMPTS} failed (#{summary(e)}); starting a new browser"
+        report_retry(attempt, e)
         attempt += 1
+        # retry-ok: this starts the browser process again, before any example
+        # has used it; no example is ever retried. The cause (a hosted runner's
+        # Chrome coming up unresponsive) is outside the repository, and every
+        # retry is reported by report_retry below.
         retry
       end
+    end
+
+    # A retried startup leaves the run green, so say so where a reader looks:
+    # the log, a warning annotation on the run, and the job summary.
+    def report_retry(attempt, error)
+      message = "[browser startup] attempt #{attempt} of #{ATTEMPTS} failed (#{summary(error)}); starting a new browser"
+      warn message
+      return unless ENV['GITHUB_ACTIONS']
+
+      puts "::warning title=Browser startup was retried::#{message}"
+      path = ENV.fetch('GITHUB_STEP_SUMMARY', nil)
+      return if path.nil? || path.empty?
+
+      File.write(path, "### Browser startup was retried\n\n- #{message}\n\nNo example was retried " \
+                       "(docs/test_reliability.md).\n\n", mode: 'a')
     end
 
     def start(driver, window_size)

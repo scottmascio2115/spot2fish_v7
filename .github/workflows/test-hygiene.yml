@@ -1,0 +1,32 @@
+name: Test hygiene
+
+# Fails when a test is focused, or switched off, slept through, retried or
+# taken off random order without a written reason (bin/test-hygiene). A green
+# check only means something while no test has been quietly turned off. It
+# runs on every pull request, docs-only ones included: the check is seconds
+# long and reads the whole tree. Rules: docs/test_reliability.md.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-hygiene-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hygiene:
+    name: No focused, skipped, sleeping or retried tests without a reason
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+      - name: Check the tests
+        # Plain Ruby: no gems, no database.
+        run: bin/test-hygiene

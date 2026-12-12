@@ -1,0 +1,131 @@
+# Test reliability
+
+Pull requests here are merged on a green CI run with no human check. That only works if a red check always means a real problem and a green one always means the tests ran. This page holds the rules that keep it that way, how to reproduce and bisect a CI failure, and the table of known flaky tests.
+
+## Rules
+
+1. **No fixed sleeps.** Wait for the condition: a Capybara matcher, a Playwright `expect`, `waitForNonExistence`, a bounded poll. A sleep is allowed only where the wait is itself the point (proving that nothing happens, a timing trap under test, the interval of a bounded poll), and then it carries a comment: `sleep-ok: <reason>`.
+2. **No unexplained retries.** A retry turns a flaky test into a green run. Fix the cause. A retry may stay only when the cause is outside the repository; it then carries `retry-ok: <reason>`, and the run must report every time it retried (see [Retries](#retries)).
+3. **No test switched off without a reason.** `skip`, `pending`, `xit`, `xdescribe`, `test.skip`, `test.fixme`, `XCTSkip` and their relatives need a comment on the same line or directly above: `test-off: <reason> | tracking: <where the test runs instead, or the card or PR that turns it back on>`. Both halves are required.
+4. **No focused tests, ever.** `fit`, `fdescribe`, `:focus`, `test.only` narrow the run to one test while the check stays green. No comment makes them acceptable.
+5. **Random order, always.** RSpec runs in random order with the seed printed (`spec/support/suite_order.rb`). `--order defined` is refused in CI. A fixed order needs `order-ok: <reason>`.
+6. **Never fix a flaky test by deleting it, skipping it, retrying it or adding a sleep.** Find the cause. If the test exposed a real race in the app, fix the app and say so in the pull request.
+7. **The suite passes at any time, in any time zone.** No test may depend on the wall clock being far from midnight, a month end or a leap day, or on the machine being in UTC. Freeze or move the clock inside the example (`travel_to`), and derive expected values from the same clock the code under test reads.
+8. **Counting throttled requests? Pin the window.** Rack::Attack counts in windows aligned to the clock, so a burst that straddles :00, :20 or :40 never reaches its limit. Request specs that count attempts include the shared context `'at the start of a throttle window'` (`spec/support/throttle_window.rb`).
+
+Rules 1 to 5 are enforced by `bin/test-hygiene` (workflow `Test hygiene`, and the spec `spec/test_reliability/hygiene_spec.rb`, which also scans the repository). It reads `spec/`, `e2e/`, the Vitest files, the Swift test targets, `bin/` and the workflows.
+
+## Reproducing a CI failure
+
+A failing RSpec run prints the command that repeats it, under the failures and in the job summary:
+
+```
+Reproduce this run (same files, same order, seed 4711):
+  bundle exec rspec --exclude-pattern spec/system/\*\*/\*_spec.rb --profile 15 --seed 4711
+```
+
+The seed fixes the order of the examples and Ruby's own randomness (`rand`, `shuffle`, `sample`), so the run repeats down to the random values it drew. If the run had a moved clock or a time zone, the line starts with them (`TZ=... SPEC_CLOCK=...`).
+
+Locally, name the files instead of running everything: the failing spec file plus the files that ran before it in the CI log, with the same `--seed`.
+
+- **Passes alone, fails in the run:** order dependence. Bisect it (next section).
+- **Fails alone with that seed:** the random values matter. Read what the example draws.
+- **Passes with the same seed and files:** timing. For a system spec, look at the screenshot artifact and for an assertion that does not wait; for a request spec, look for the wall clock (rule 7) and run it with `SPEC_CLOCK`.
+
+`SPEC_CLOCK` runs Ruby as if the suite had started at another moment, with the clock still ticking (`spec/support/suite_clock.rb`): an ISO 8601 time, or `utc-midnight`, `month-end`, `year-end`, `leap-day`, each one minute before that boundary. Non-system specs only: a browser keeps real time.
+
+```bash
+SPEC_CLOCK=utc-midnight bundle exec rspec spec/models/catch_spec.rb
+SPEC_CLOCK=2028-02-29T23:59:30Z TZ=Pacific/Kiritimati bundle exec rspec spec/requests/feed_spec.rb
+```
+
+Playwright: `npx playwright test e2e/journeys.spec.ts -g "part of the title" --repeat-each 5 --retries=0` against a locally booted app (see `e2e/` and the `e2e` job in `ci.yml` for the boot).
+
+To repeat anything and compare the runs:
+
+```bash
+bin/flake-detect rspec --runs 5 -- spec/system/profile_edit_spec.rb
+bin/flake-detect rspec --runs 4 --clocks utc-midnight,month-end,year-end,leap-day -- spec/requests/catches_spec.rb
+```
+
+## Bisecting order dependence
+
+```bash
+bundle exec rspec <the files of the failing run> --seed 4711 --bisect
+```
+
+RSpec reruns smaller and smaller subsets and prints the minimal command: usually one example that leaks state and the one that trips over it. Then look in the first for what outlives it:
+
+- a constant, class variable or memoised value changed and not restored (`stub_const` restores itself; plain assignment does not);
+- `Rails.configuration`, `Rails.application.config.x`, `ENV`, `Current`, `I18n.locale`, `Time.zone` changed outside an `around` with `ensure`;
+- `travel_to` without a block and without `travel_back` (use the block form);
+- a cache or the Rack::Attack store swapped and not put back, or counters left in it;
+- rows written outside the wrapping transaction (`:without_transaction`, `before(:all)`, a thread or a job with its own connection);
+- files left in `tmp/`, a port still bound, a browser session not reset.
+
+Fix the leak in the example that causes it, not by ordering the victim after it.
+
+## Standing detection
+
+| What | Where | Catches |
+| --- | --- | --- |
+| Random order, printed seed, reproduce command | every RSpec run (`spec/support/suite_order.rb`) | order dependence, as soon as an order exposes it |
+| `Test hygiene` | every pull request and push to main | focused tests; skips, sleeps, retries and fixed order without a reason |
+| `Flake detection` | nightly, on demand (`workflow_dispatch`), and on pull requests that change the detector | see below |
+
+`Flake detection` (`.github/workflows/flake-detection.yml`, `bin/flake-detect`) runs:
+
+- the RSpec non-system leg five times with five seeds: once on the real clock, then started one minute before midnight UTC, a month end, a year end and the end of 29 February, in five different time zones;
+- the RSpec system leg twice with two seeds, in two time zones;
+- every Playwright test twice in one invocation with retries off.
+
+A test that fails in some runs and passes in others is listed in the job summary as flaky, with the seed, clock and time zone of every run it failed in and the command that repeats that run. A test that fails in every run is listed as broken. Either fails the workflow.
+
+What it does not catch: a flake rarer than about one run in ten (it will take several nights to show); the iOS suites (macOS minutes; `ios-ui.yml` keeps its own retry report); problems that only exist against a deployed app (the scheduled production smoke run); a system spec that depends on the wall clock (the moved clock is for non-system specs); and failures of the infrastructure itself, which show as a broken run, not as a flaky test.
+
+When it goes red: add a row to the table below, find the cause with the commands above, fix it, and note the fix in the row. Do not rerun it until it is green and move on.
+
+## Retries
+
+Every retry in the test tooling, and why it is still there. None of them retries an RSpec example.
+
+| Retry | Where | Why it stays | How a retry is reported |
+| --- | --- | --- | --- |
+| Browser startup, up to 3 attempts | `spec/support/browser_startup.rb` | A hosted runner's Chrome occasionally comes up unresponsive. This restarts the browser process before any example has used it. | Warning annotation and a job-summary section, plus a line in the log |
+| Playwright `retries: 1`, only against a deployed app | `playwright.config.ts` | The scheduled smoke run crosses the public internet; one dropped connection is not a finding. Against the app booted in CI retries are 0. | `e2e/support/retry-reporter.ts`: warning annotation, job-summary section, log line |
+| `xcodebuild -retry-tests-on-failure -test-iterations 2` | `bin/ios-test` (full suite only) | Hosted macOS runners vary several-fold in speed; the waits are sized for the slowest seen, and a slower one is outside the repository. | `bin/ios-test` prints every test that needed its second attempt, as a warning annotation and in the job summary |
+
+Removed: Playwright's retry in the CI `e2e` job (it was `retries: 1` everywhere). A test that passes only the second time against a server on the same machine is a bug to fix.
+
+Not test retries, and left alone: service-container health checks (`--health-retries`), Sentry and job retry policies under test, and the bounded waits for a server or a simulator to come up.
+
+## Known flaky tests
+
+Measured from the Actions history (1,468 runs, 2026-06-21 to 2026-12-11; CI was not running between mid-July and December). "Flaky" here means it failed on a commit and passed on a re-run or on an identical tree, or failed on more than one unrelated branch.
+
+| Test or job | Failures | Branches | Message | First / last seen | Cause | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `spec/requests/trophy_card_query_growth_spec.rb` (profile timeline, Catches tab) | 4 | 4 (3 passed on re-run) | `queries grew with the data: 27 at N, 28 at 2N` | 2026-12-11 | The count of statements that reached the database depended on whether a repeated preload hit Rails' query cache, which depends on the row order of an unordered `SELECT`. | Fixed: the query-growth helper counts statements asked for, cache hits included (`spec/support/query_counter.rb`) |
+| `spec/system/ai_chat_spec.rb`, first system examples of a run | 2 (1 run, passed on re-run) | 1 | `Net::ReadTimeout with #<TCPSocket:(closed)>` | 2026-12-11 | A fresh Chrome on the runner came up unresponsive; the first WebDriver commands sat in a 120 s timeout. | Fixed: `spec/support/browser_startup.rb` starts the browser up front under a short timeout and replaces it; reported when it does |
+| `spec/system/profile_edit_spec.rb` "clears every fishing style" | 1 | 1 | `expected ["Fly", "Kayak"].empty? to be truthy` | 2026-12-11 | The spec read the database before the form submission had finished. | Fixed: waits for the redirect before reloading the record |
+| iOS UI: `AuthAndTabsUITests`, `GeolocationUITests`, `QuickSpotMarkUITests`, `SpotCreationUITests`, `PhotoPickerUITests`, `PublicMapUITests` | 9 jobs | 6 | `sign-in page never showed the dev quick-login button`, `feed never rendered after quick login` | 2026-12-11 | Third-party font hosts stalling inside the simulator blocked the script bundle; launches slower than the 30 s waits. | Fixed in #214: third-party origins refused in UI-test runs, launch-sized waits |
+| iOS: Swift unit tests | 1 | 1 (main) | `Unable to find a device matching the provided destination specifier` | 2026-12-11 | The simulator was looked up by name before the runtime was listed. | Fixed in #214: the harness resolves and boots the device by UDID |
+| Request specs that count throttled attempts (`login_throttle`, `signup_throttle`, `account_lockout`, `redis/rack_attack`) | 0 in history | n/a | `expected the response to have status code 429` | found by moving the clock | The burst straddled a Rack::Attack window boundary (:00, :20, :40): rare for one run, certain over enough of them. Reproduced by starting the clock a few seconds before a boundary with `SPEC_CLOCK`. | Fixed: shared context `'at the start of a throttle window'` |
+| `e2e/journeys.spec.ts` "account security" (sixth sign-in refused) | 0 in history | n/a | sixth attempt not refused | found by reading | Same window boundary, against a real server whose clock cannot be moved. | Fixed: the step starts only when the current window has room for it (`insideOneThrottleWindow`) |
+| Onboarding tour walk (`spec/system/onboarding_tour_spec.rb`, first journey in `e2e/journeys.spec.ts`) | 0 in history | n/a | a step read or clicked twice | found by reading | A fixed sleep between steps stood in for "the next step is showing". | Fixed: waits for a step whose title has not been walked yet |
+
+### Not flaky tests: infrastructure and external causes
+
+These made checks red on commits that had nothing to do with them. None is fixed by changing a test.
+
+| Job | Failures | Message | First / last seen | Cause | Status |
+| --- | --- | --- | --- | --- | --- |
+| Every job of a run, no step started | 234 jobs in 46 runs | `The job was not started because recent account payments have failed or your spending limit needs to be increased` | 2026-07-11 / 2026-12-11 | Actions billing | Outside the repository; a re-run after it is resolved passes |
+| `Brakeman + bundle-audit`: dependency scan | 47 runs on 13 branches | advisory published for a gem already in `Gemfile.lock` | 2026-06-21 / 2026-12-11 | The advisory database changes under every open pull request | Real finding, wrong place: it blocks unrelated pull requests until the gem is updated on main |
+| `ruby/setup-ruby` | 24 jobs in 8 runs | `Unavailable version 3.3.2 for ruby on ubuntu-26.04` | 2026-12-11 | `ubuntu-latest` moved to an image with no build of the pinned Ruby | Fixed on main (Ruby 3.3.14) |
+| Production smoke tests | 602 of 603 scheduled runs | `Smoke suite requires SMOKE_BASE_URL, SMOKE_TEST_EMAIL, ...` | 2026-06-24 / 2026-12-10 | The workflow's secrets were never set | A standing failure, not a flake |
+| `Storage (Azurite)`: install ImageMagick | 1 | apt: `packages.microsoft.com ... 403 Forbidden` | 2026-12-11 | A third-party apt source on the runner image | Outside the repository |
+| `Queue in Puma`: set up job | 1 | `Failed to download action ... codeload.github.com ... timed out` | 2026-12-11 | GitHub | Outside the repository |
+| iOS: Swift unit tests, no step | 1 | `The job was not acquired by Runner of type hosted` | 2026-12-11 | No macOS runner assigned | Outside the repository |
+
+Also in the history and not flaky: failures that were the change's own (RuboCop, Brakeman, the app map and route sweeps after a merge from main, `Queue in Puma` and `Storage` on two branches that broke them, one `Rollback safety` finding, one shellcheck finding).

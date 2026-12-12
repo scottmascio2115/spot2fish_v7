@@ -31,10 +31,10 @@ test.describe('Turbo runtime', () => {
 
     for (const href of ['/ai/fishing_guide', '/spots', '/discover', '/profiles']) {
       await page.locator(`a[href="${href}"]:visible`).first().hover();
-      await page.waitForTimeout(400);
+      await page.waitForTimeout(400); // sleep-ok: proving that nothing is sent needs a wait; Turbo's prefetch delay is 100ms
     }
     await page.locator("[aria-label='Filter feed by type'] a").nth(1).hover();
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(400); // sleep-ok: as above
 
     page.off('request', record);
     expect(documentRequests).toEqual([]);

@@ -40,18 +40,10 @@ module SuiteOrder
     # The arguments this run was started with, minus the ones the reproduce
     # line sets itself.
     def run_arguments(argv = ARGV_AT_LOAD)
-      kept = []
-      skip_next = false
-      argv.each do |arg|
-        if skip_next
-          skip_next = false
-        elsif %w[--seed --order].include?(arg)
-          skip_next = true
-        elsif !arg.start_with?('--seed=', '--order=') && arg != '--bisect'
-          kept << arg
-        end
-      end
-      kept
+      argv.each_with_index.reject do |arg, index|
+        own = %w[--seed --order].include?(arg) || arg.start_with?('--seed=', '--order=') || arg == '--bisect'
+        own || (index.positive? && %w[--seed --order].include?(argv[index - 1]))
+      end.map(&:first)
     end
 
     def reproduce_command(seed, argv: ARGV_AT_LOAD, env: ENV, clock: nil)
@@ -74,20 +66,21 @@ module SuiteOrder
       return if summary.failed_examples.empty? && summary.errors_outside_of_examples_count.zero?
 
       command = SuiteOrder.reproduce_command(@config.seed, clock: suite_clock_start)
-      lines = [
-        '',
-        "Reproduce this run (same files, same order, seed #{@config.seed}):",
-        "  #{command}",
-        'Find the smallest set of examples that still fails (order dependence):',
-        "  #{command} --bisect",
-        'How to read a CI failure: docs/test_reliability.md',
-        ''
-      ]
-      @output.puts lines
+      @output.puts hint(command)
       write_step_summary(command, summary)
     end
 
     private
+
+    def hint(command)
+      ['',
+       "Reproduce this run (same files, same order, seed #{@config.seed}):",
+       "  #{command}",
+       'Find the smallest set of examples that still fails (order dependence):',
+       "  #{command} --bisect",
+       'How to read a CI failure: docs/test_reliability.md',
+       '']
+    end
 
     def suite_clock_start
       defined?(SuiteClock) && SuiteClock.active? ? SuiteClock.started_at.utc.iso8601 : nil

@@ -1,0 +1,213 @@
+name: Flake detection
+
+# Runs the suite several times every night and compares the runs. A test that
+# fails in some runs and passes in others is flaky: the job summary names it,
+# with the seed (and clock, and time zone) of every run it failed in and the
+# command that repeats that run, and the workflow fails. A test that fails in
+# every run fails the workflow too.
+#
+#   * RSpec, non-system leg: five runs, each with its own random seed. Four of
+#     them start the clock just before a boundary (midnight UTC, the end of
+#     the month, the end of the year, 29 February) and run in a time zone far
+#     from UTC, so a test that only passes at certain times fails here on a
+#     schedule and not for whoever happens to push at 23:59.
+#   * RSpec, system leg: two runs, two seeds, two time zones.
+#   * Playwright: every test twice in one invocation, retries off.
+#
+# Also runs on a pull request that changes the detector itself, so a change to
+# it is tested by running it. Needs no secrets. Rules and what to do with a
+# finding: docs/test_reliability.md.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".github/workflows/flake-detection.yml"
+      - "bin/flake-detect"
+      - "script/test_reliability/**"
+      - "spec/support/suite_clock.rb"
+      - "spec/support/suite_order.rb"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flake-detection-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rspec:
+    name: RSpec ${{ matrix.leg }} (repeated)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg: non-system
+            detect_args: >-
+              --runs 5
+              --clocks real,utc-midnight,month-end,year-end,leap-day
+              --zones UTC,Pacific/Kiritimati,America/Los_Angeles,Asia/Kolkata,Pacific/Pago_Pago
+            rspec_args: --exclude-pattern "spec/system/**/*_spec.rb"
+          - leg: system
+            detect_args: --runs 2 --zones UTC,Pacific/Kiritimati
+            rspec_args: spec/system
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CI: "true"
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_test
+      COVERAGE_COMMAND_NAME: Flake detection (${{ matrix.leg }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Build assets
+        run: |
+          yarn build
+          yarn build:css
+      - name: Prepare test database
+        run: bin/rails db:test:prepare
+      - name: Run the leg repeatedly and compare the runs
+        run: bin/flake-detect rspec --name "${{ matrix.leg }}" ${{ matrix.detect_args }} -- ${{ matrix.rspec_args }}
+      - name: Upload results and failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flake-detection-${{ matrix.leg }}
+          path: |
+            tmp/flake-detect/
+            tmp/screenshots/
+            tmp/capybara/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  playwright:
+    name: Playwright (every test twice)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # The same boot as the `e2e` job in ci.yml (see the notes there): the app in
+    # the test environment on localhost, real Redis and Solid Queue, and local
+    # stand-ins for everything outbound. The "keys" are placeholders for those
+    # stand-ins, not credentials.
+    env:
+      CI: "true"
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_clone_e2e
+      REDIS_URL: redis://localhost:6379/1
+      SMOKE_BASE_URL: http://127.0.0.1:3000
+      SMOKE_TEST_EMAIL: smoke@example.test
+      E2E_REAL_BACKENDS: "1"
+      E2E_JOURNEYS: "1"
+      SOLID_QUEUE_IN_PUMA: "1"
+      RAILS_MAX_THREADS: "5"
+      PORT: "3000"
+      azure_url: http://127.0.0.1:4010/azure/chat
+      azure_api_key: local-stub
+      content_safety_url: http://127.0.0.1:4010
+      content_safety_api_key: local-stub
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Build assets
+        run: |
+          yarn build
+          yarn build:css
+      - name: Generate throwaway smoke credentials
+        # Random per run, masked in logs, and only ever valid for the database
+        # and server that live and die with this job.
+        run: |
+          token="$(openssl rand -hex 32)"
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$token"
+          echo "::add-mask::$password"
+          echo "SMOKE_TEST_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "SMOKE_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Prepare database
+        run: bin/rails db:create db:schema:load
+      - name: Seed smoke account and e2e data
+        run: |
+          bin/rails smoke_test:setup
+          bin/rails runner e2e/ci_seed.rb
+      - name: Start Rails server
+        run: |
+          mkdir -p log tmp/pids
+          nohup bundle exec puma -C config/puma.rb > log/e2e-server.log 2>&1 &
+          # Polls until the server answers; the two seconds are the poll interval.
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$SMOKE_BASE_URL/users/sign_in"; then
+              echo "Server is up."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server did not come up in time." >&2
+          cat log/e2e-server.log >&2
+          exit 1
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Run every Playwright test twice and compare
+        run: bin/flake-detect playwright --repeat-each 2
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flake-detection-playwright
+          path: |
+            tmp/flake-detect/
+            test-results/
+            log/e2e-server.log
+            log/test.log
+          retention-days: 7
+          if-no-files-found: ignore

@@ -20,9 +20,9 @@ require 'time'
 # leg; nothing in the app reads the database's clock.
 #
 # Named moments are always in the future (cookies and tokens issued "now" stay
-# valid) and start three minutes before the boundary, so a run walks across it.
+# valid) and start one minute before the boundary, so a run walks across it.
 module SuiteClock
-  LEAD = 180 # seconds before the boundary
+  LEAD = 60 # seconds before the boundary
 
   class << self
     attr_reader :offset, :started_at
@@ -38,7 +38,7 @@ module SuiteClock
     # An ISO 8601 time, or one of the named moments.
     def resolve(spec, now)
       case spec
-      when 'utc-midnight' then Time.utc(now.year, now.month, now.day) + 86_400 - LEAD
+      when 'utc-midnight' then next_day_start(now) - LEAD
       when 'month-end' then next_month_start(now) - LEAD
       when 'year-end' then Time.utc(now.year + 1, 1, 1) - LEAD
       when 'leap-day' then Time.utc(next_leap_year(now), 3, 1) - LEAD
@@ -47,6 +47,8 @@ module SuiteClock
     end
 
     private
+
+    def next_day_start(now) = Time.utc(now.year, now.month, now.day) + 86_400
 
     def next_month_start(now)
       now.month == 12 ? Time.utc(now.year + 1, 1, 1) : Time.utc(now.year, now.month + 1, 1)
@@ -69,12 +71,8 @@ module SuiteClock
         alias_method :__suite_clock_real_now, :now
         define_method(:now) { |*args, **opts| __suite_clock_real_now(*args, **opts) + SuiteClock.offset }
       end
-      Date.singleton_class.class_eval do
-        define_method(:today) { |*| Time.now.to_date }
-      end
-      DateTime.singleton_class.class_eval do
-        define_method(:now) { |*| Time.now.to_datetime }
-      end
+      Date.singleton_class.send(:define_method, :today) { |*| Time.now.to_date }
+      DateTime.singleton_class.send(:define_method, :now) { |*| Time.now.to_datetime }
       @installed = true
     end
   end

@@ -65,7 +65,11 @@ export default defineConfig({
   // address), so the CI runner's four cores can each walk one.
   workers: process.env.CI && journeys ? 4 : undefined,
   globalTeardown: './e2e/global-teardown.ts',
-  reporter: [['list'], ...(bootedLocally ? [['html', { open: 'never' }] as const] : []), ['./e2e/support/retry-reporter.ts']],
+  // The retry reporter says so whenever a test passed only on a retry (it
+  // writes test names only, so it is safe on a deployed run too).
+  reporter: bootedLocally
+    ? [['list'], ['html', { open: 'never' }], ['./e2e/support/retry-reporter.ts']]
+    : [['list'], ['./e2e/support/retry-reporter.ts']],
   use: {
     baseURL,
     storageState: 'e2e/.auth/user.json',

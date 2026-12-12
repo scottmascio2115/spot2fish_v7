@@ -1,0 +1,14 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs the same tests several times and fails when a test's result differs
+# between runs (a flaky test), naming the seed of each failing run. Used by the
+# nightly workflow (.github/workflows/flake-detection.yml); works locally on
+# named spec files too. Rules: docs/test_reliability.md.
+#
+#   bin/flake-detect rspec --runs 5 -- spec/requests/login_throttle_spec.rb
+#   bin/flake-detect rspec --runs 3 --clocks utc-midnight,month-end,leap-day -- spec/models
+#   bin/flake-detect playwright --repeat-each 2
+require_relative '../script/test_reliability/flake_detect'
+Dir.chdir(File.expand_path('..', __dir__))
+exit TestReliability::FlakeDetect.cli(ARGV)

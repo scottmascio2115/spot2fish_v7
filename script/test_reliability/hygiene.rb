@@ -59,7 +59,8 @@ module TestReliability
     JS_RULES = [
       Rule.new(:focus, /\b(?:test|it|describe|suite)(?:\.\w+)*\.only\b|\bf(?:it|describe)\s*\(/, nil, FOCUS_HINT),
       Rule.new(:'test-off',
-               /\b(?:test|it|describe|suite)(?:\.\w+)*\.(?:skip|fixme|todo|fails|skipIf|runIf)\b|\bx(?:it|describe|test)\s*\(/,
+               /\b(?:test|it|describe|suite)(?:\.\w+)*\.(?:skip|fixme|todo|fails|skipIf|runIf)\b|
+                \bx(?:it|describe|test)\s*\(/x,
                'test-off', OFF_HINT),
       Rule.new(:sleep, /\bwaitForTimeout\s*\(/, 'sleep-ok', SLEEP_HINT),
       Rule.new(:retry, /\bretries\s*:(?!\s*0\b)|\bretry\s*:(?!\s*0\b)|--retries[= ](?!0\b)|\.retries\s*\(/,
@@ -75,8 +76,9 @@ module TestReliability
     # Shell, YAML and config: retries only (a workflow has no tests to switch off).
     CONFIG_RULES = [
       Rule.new(:retry,
-               /-retry-tests-on-failure|-test-iterations|\bnick-(?:fields|invision)\/retry\b|\bretry-action\b|
-                \brspec[-_]retry\b|--only-failures|--retries[= ](?!0\b)|\bretries\s*:(?!\s*0\b)\s*\d|\bretry\s*:(?!\s*0\b)\s*\d/x,
+               %r{-retry-tests-on-failure|-test-iterations|\bnick-(?:fields|invision)/retry\b|\bretry-action\b|
+                \brspec[-_]retry\b|--only-failures|--retries[= ](?!0\b)|
+                \bretries\s*:(?!\s*0\b)\s*\d|\bretry\s*:(?!\s*0\b)\s*\d}x,
                'retry-ok', RETRY_HINT),
       Rule.new(:order, /--order[= ]defined/, 'order-ok', ORDER_HINT)
     ].freeze
@@ -93,7 +95,7 @@ module TestReliability
     # Lines that mention a rule's words without doing the thing.
     EXEMPT = {
       # SimpleCov's own `skip` (a coverage filter), not an RSpec skip.
-      'spec/spec_helper.rb' => [/^\s*skip 'spec\/rails_helper\.rb'/],
+      'spec/spec_helper.rb' => [%r{^\s*skip 'spec/rails_helper\.rb'}],
       # These files describe the patterns they look for.
       'spec/test_reliability/hygiene_spec.rb' => [/./],
       'bin/test-hygiene' => [/./],
