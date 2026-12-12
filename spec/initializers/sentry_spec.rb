@@ -66,8 +66,12 @@ RSpec.describe 'Sentry initializer' do
       expect(config.enabled_patches).not_to include(:logger, :std_lib_logger)
     end
 
-    it 'does not forward Rails.error.report to Sentry (unchanged: off by default)' do
-      expect(config.rails.register_error_subscriber).to be(false)
+    # Off by default in sentry-rails. Without it an error handed to
+    # Rails.error (by the app, Solid Queue or Rails itself) reaches nobody.
+    it 'forwards Rails.error reports to Sentry' do
+      expect(config.rails.register_error_subscriber).to be(true)
+      subscribers = Rails.error.instance_variable_get(:@subscribers)
+      expect(subscribers.grep(Sentry::Rails::ErrorSubscriber).size).to eq(1)
     end
 
     it 'reports rescued exceptions and skips no job adapter' do
@@ -167,6 +171,45 @@ RSpec.describe 'Sentry initializer' do
 
       expect(result.spans.drop(2)).to eq([{ op: 'db.sql.active_record', data: {} },
                                           { op: 'template.render_template.action_view' }])
+    end
+
+    describe 'the context of an error reported through Rails.error' do
+      def scrubbed(context)
+        event = Sentry::ErrorEvent.new(configuration: config)
+        event.contexts['rails.error'] = context
+        config.before_send.call(event, {}).contexts['rails.error']
+      end
+
+      it 'sends integers, booleans, symbols, nil and times as they are' do
+        at = Time.utc(2026, 12, 11, 8, 30)
+
+        expect(scrubbed(attempt: 3, final: true, retry: false, kind: :recurring, owner: nil, at: at, on: at.to_date))
+          .to eq(attempt: 3, final: true, retry: false, kind: :recurring, owner: nil,
+                 at: '2026-12-11T08:30:00Z', on: '2026-12-11')
+      end
+
+      it 'sends an object as its class name only' do
+        user = User.new(email: 'angler@example.com')
+
+        expect(scrubbed(controller: FeedController.new, user: user, model: Spot, lat: BigDecimal('27.951234')))
+          .to eq(controller: 'FeedController', user: 'User', model: 'Spot', lat: 'BigDecimal')
+      end
+
+      it 'filters every string, float, hash and array, whatever the key is called' do
+        context = { note: 'angler@example.com', lat: 27.951234, params: { token: 'abc' }, ids: [1, 2] }
+
+        expect(scrubbed(context).values).to all(eq('[Filtered]'))
+        expect(scrubbed(context).keys).to eq(context.keys)
+      end
+
+      it 'leaves the other contexts, and an event without that context, alone' do
+        event = Sentry::ErrorEvent.new(configuration: config)
+        event.contexts['os'] = { name: 'Linux' }
+
+        expect(config.before_send.call(event, {}).contexts).to eq('os' => { name: 'Linux' })
+        event.contexts['rails.error'] = 'not a hash'
+        expect(config.before_send.call(event, {}).contexts['rails.error']).to eq('not a hash')
+      end
     end
 
     # From 7.1 the SDK swallows an exception raised by a hook and drops the
