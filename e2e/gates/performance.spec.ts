@@ -37,7 +37,7 @@ const VIDEO = ['www.youtube-nocookie.com', 'i.ytimg.com'];
 const FEED_SEED = 20261212;
 
 const BUDGETS: Budget[] = [
-  { name: 'feed', role: 'angler', path: (world) => `/feed?seed=${FEED_SEED}&at=${world.anchor}`, requests: 12, weightKb: 300, serverMs: 1200, queries: 66, hosts: [OSM, ...VIDEO] },
+  { name: 'feed', role: 'angler', path: (world) => `/feed?seed=${FEED_SEED}&at=${world.anchor}`, requests: 9, weightKb: 260, serverMs: 1200, queries: 66, hosts: [OSM, ...VIDEO] },
   { name: 'discover', role: 'angler', path: () => '/discover', requests: 9, weightKb: 250, serverMs: 900, queries: 31, hosts: [OSM] },
   { name: 'spots index', role: 'angler', path: () => '/spots', requests: 9, weightKb: 120, serverMs: 500, queries: 15, hosts: [OSM, 'maps.googleapis.com'] },
   { name: 'public spot', role: 'visitor', path: (world) => `/fishing-spots/${world.public_spot.slug}`, requests: 8, weightKb: 110, serverMs: 400, queries: 8, hosts: [OSM] },
@@ -46,6 +46,13 @@ const BUDGETS: Budget[] = [
 ];
 
 const BUNDLE = /\/assets\/(application|abraham|admin|frame_missing)-[0-9a-f]+\.(js|css)(\.map)?$/;
+
+// Photos that anglers uploaded. They are lazy-loaded, two requests each (a
+// signed redirect, then the file), and how many sit near the top of a feed
+// depends on which cards the shuffle put there: 0 to 4 in the same world. A
+// budget that had to allow for the most would hide two or three new requests
+// in the page itself, so the page is counted without them.
+const UPLOAD = /^\/rails\/active_storage\//;
 
 type Measurement = { requests: number; weightKb: number; serverMs: number; queries: number; hosts: string[] };
 
@@ -56,6 +63,7 @@ async function measure(page: Page, origin: string, path: string): Promise<Measur
     const url = new URL(request.url());
     if (!/^https?:$/.test(url.protocol)) return;
     if (url.origin !== origin) { hosts.add(url.host); return; }
+    if (UPLOAD.test(url.pathname)) return;
     local.push(request.response().then(async (response) => {
       if (!response || BUNDLE.test(url.pathname)) return 0;
       const sizes = await request.sizes().catch(() => null);
