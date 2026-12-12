@@ -127,6 +127,15 @@ RSpec.describe 'Hotwire Native support', type: :request do
       expect(modal_patterns).to include('/spots/new$')
     end
 
+    # The shell falls back to its bundled copy when it starts offline; the two
+    # must say the same thing (docs/engineering_principles.md).
+    it 'matches the copy bundled in the iOS app' do
+      get '/configurations/ios_v1'
+
+      bundled = Rails.root.join('ios/Spot2fish/Spot2fish/Resources/path-configuration.json').read
+      expect(response.parsed_body).to eq(JSON.parse(bundled))
+    end
+
     it 'disables pull-to-refresh on the public spots map so map drag wins' do
       get '/configurations/ios_v1'
 

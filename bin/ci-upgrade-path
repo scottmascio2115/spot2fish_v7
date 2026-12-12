@@ -21,7 +21,10 @@
 #      own SQL that is unsafe on a live table (script/upgrade_path/sql_audit.rb);
 #   6. runs the release command again (nothing may run), then replays every
 #      migration that runs outside a transaction against the already-migrated
-#      database, as a retry after a half-finished release would;
+#      database, as a retry after a half-finished release would; then plants
+#      an INVALID copy of every plain lookup index (what an interrupted
+#      concurrent build leaves behind) and replays them once more: each must
+#      be dropped and rebuilt;
 #   7. runs the post-deploy rake tasks (dry runs must change nothing; the
 #      throttle-log prune must delete exactly the expired rows);
 #   8. boots the app on the migrated database and requests pages signed out,
@@ -179,28 +182,63 @@ say "6b. Migrations that run outside a transaction can be run again"
 # from the top against a database it has already partly (here: fully)
 # changed. Transactional migrations cannot get into that state: they roll
 # back whole.
-replayed=0
-while read -r version; do
-  file="$(find db/migrate -name "${version}_*.rb")"
-  if grep -q '^ *disable_ddl_transaction!' "$file"; then
-    sql "delete from schema_migrations where version = '$version'"
-    replayed=$((replayed + 1))
+# Forgets every pending migration that runs outside a transaction and migrates
+# again; the log goes to $WORK/<name>.log. Sets $replayed.
+replay_non_transactional() {
+  local name="$1" version file reran
+  replayed=0
+  while read -r version; do
+    file="$(find db/migrate -name "${version}_*.rb")"
+    if grep -q '^ *disable_ddl_transaction!' "$file"; then
+      sql "delete from schema_migrations where version = '$version'"
+      replayed=$((replayed + 1))
+    fi
+  done < "$WORK/pending_versions.txt"
+  logged "$name" bundle exec rails db:migrate
+  reran="$(grep -c -E '^== [0-9]+ .*: migrated' "$WORK/$name.log" || true)"
+  [ "$reran" = "$replayed" ] || fail "replayed $reran migration(s), expected $replayed"
+  no_pending_migrations "after_$name"
+  dump_schema "after_$name" "after replaying $replayed non-transactional migrations ($name)"
+  snapshot "after_$name"
+  compare unchanged after "after_$name"
+  expect_sql "invalid indexes" "select count(*) from pg_index where not indisvalid or not indisready" "0"
+  expect_sql "constraints left unvalidated" "select count(*) from pg_constraint where not convalidated" "0"
+}
+replay_non_transactional replay
+
+say "6c. An index build that was interrupted is dropped and rebuilt"
+# `CREATE INDEX CONCURRENTLY` that is interrupted (a cancelled release, a
+# deadlock, a lock timeout) leaves an index of that name that exists and is
+# INVALID. `IF NOT EXISTS` would accept it and Postgres would never read it.
+# Each plain lookup index is replaced here by exactly that: a concurrent build
+# under the same name, made to fail on the first row.
+lookup_indexes="index_trip_emails_on_email:trip_emails
+index_spots_on_state_and_city:spots
+index_users_on_created_at:users
+index_spots_on_created_at:spots
+index_trips_on_creator_id:trips
+index_email_prospects_on_email:email_prospects"
+planted=0
+for entry in $lookup_indexes; do
+  index="${entry%%:*}"
+  table="${entry##*:}"
+  psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -c "DROP INDEX CONCURRENTLY IF EXISTS $index" > /dev/null
+  if psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 \
+    -c "CREATE INDEX CONCURRENTLY $index ON $table ((1 / (id - id)))" > /dev/null 2>&1; then
+    fail "could not plant an INVALID $index: the failing build succeeded (is $table empty?)"
   fi
-done < "$WORK/pending_versions.txt"
-logged replay bundle exec rails db:migrate
-reran="$(grep -c -E '^== [0-9]+ .*: migrated' "$WORK/replay.log" || true)"
-[ "$reran" = "$replayed" ] || fail "replayed $reran migration(s), expected $replayed"
-no_pending_migrations after_replay
-dump_schema after_replay "after replaying $replayed non-transactional migrations"
-snapshot after_replay
-compare unchanged after after_replay
-expect_sql "invalid indexes" "select count(*) from pg_index where not indisvalid or not indisready" "0"
-expect_sql "constraints left unvalidated" "select count(*) from pg_constraint where not convalidated" "0"
+  planted=$((planted + 1))
+done
+expect_sql "INVALID lookup indexes planted" "select count(*) from pg_index where not indisvalid" "$planted"
+replay_non_transactional replay_invalid
+dropped="$(grep -c "dropping INVALID index" "$WORK/replay_invalid.log" || true)"
+[ "$dropped" = "$planted" ] || fail "the replay dropped $dropped INVALID index(es), expected $planted"
+echo "ok: $planted INVALID lookup indexes were dropped and rebuilt (the schema dump above is identical to db/schema.rb)"
 
 say "7. Post-deploy rake tasks on the migrated data"
 logged trophies bundle exec rails trophies:reevaluate_private
 cat "$WORK/trophies.log"
-grep -q "^1 trophy(ies) held by a private catch, across 1 species\.$" "$WORK/trophies.log" || fail "trophies:reevaluate_private did not find the one private trophy"
+grep -q "^1 trophy(ies) held by a catch that cannot hold one, across 1 species\.$" "$WORK/trophies.log" || fail "trophies:reevaluate_private did not find the one trophy held by a private catch"
 grep -q "trophy 3 (weight) catch 2 fish 2" "$WORK/trophies.log" || fail "trophies:reevaluate_private listed the wrong trophy"
 grep -q "^Dry run: nothing changed" "$WORK/trophies.log" || fail "trophies:reevaluate_private was not a dry run"
 

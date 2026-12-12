@@ -345,7 +345,7 @@ describe("application.js spot form map (initMap)", () => {
   })
 
   it("free text with no matching place leaves the pin, the fields, and the hint untouched", () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {})
     const { maps, markers, autocompletes } = stubGoogle()
     document.body.innerHTML = SPOT_FORM
     window.initMap()

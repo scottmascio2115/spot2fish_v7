@@ -66,6 +66,39 @@ Setup:
 - Content Safety is billed per image analyzed; like the OpenAI resource, set a
   Cost Management budget + alerts (item 2) on its resource group.
 
+### The unscreened-photo sweep and what it costs
+
+A photo is only known to be screened when it has a `photo_screenings` row. A
+photo with none (its job failed or was lost, or it was uploaded before
+screening or before the upload-ordering fix) is put through `ModeratePhotoJob`
+again by `PhotoModerationSweep`, an hourly recurring task. Every photo it
+re-queues is one paid `image:analyze` call, so it is bounded:
+
+- **`PHOTO_MODERATION_SWEEP_DAILY_LIMIT`** (config var, default `48`): the most
+  photos the sweep re-queues in a day. It is spread over the 24 hourly runs,
+  rounded up: 2 per run by default. `0` switches the sweep off. Values are
+  clamped to 0..10,000; anything unreadable means the default.
+- Newest photos first, and only photos older than 30 minutes (a fresh upload
+  is left to its own job).
+- A photo whose job fails is retried by at most 3 sweeps, then left alone and
+  reported (`Photos could not be screened by moderation`). A job makes at most
+  5 calls, so one photo can never cost more than 15 calls, and one day never
+  more than 240 calls (48 jobs that all fail 5 times).
+- Preset avatars and the house personas' avatars are never sent.
+- With no Content Safety keys it does nothing.
+
+Cost at the default: 48 images a day is about 1,440 a month. At the standard
+tier's list price of about US$0.75 per 1,000 images (check Azure's current
+pricing page; the free tier covers 5,000 images a month) that is roughly
+**US$1.10 a month**, on top of new uploads. A backlog of N old photos clears in
+N / 48 days: 1,000 photos take three weeks and cost about US$0.75 in total. To
+clear a backlog faster, raise the variable for a while (`480` is ten times the
+speed and still about US$0.36 a day), then set it back.
+
+Photos that were screened before `photo_screenings` existed have no row either
+and are screened once more by the sweep: a one-time cost of one call each,
+inside the same daily limit.
+
 ## App-side knobs (for reference)
 
 - `AiController::USER_PROMPT_LIMIT` — per-user prompts / 24h.

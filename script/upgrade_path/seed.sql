@@ -11,7 +11,9 @@
 --     allowed (NULLs in optional columns, legacy two-letter state codes,
 --     unconfirmed and pre-terms users, a soft-deleted spot, polymorphic rows
 --     whose target is gone). ALL of it must come out of the migrations
---     byte-for-byte unchanged.
+--     byte-for-byte unchanged, with one documented exception: a spot's legacy
+--     two-letter state code becomes the full state name (and its updated_at
+--     moves forward).
 --   * deliberately dirty join rows and prospects, which the constraint
 --     migrations must delete or merge: exactly these and nothing else.
 --     script/upgrade_path/verify_data.rb holds the expected outcome.
@@ -167,6 +169,18 @@ INSERT INTO spots (id, name, created_at, updated_at, lat, long, city, state, cou
    'Miami', 'Florida', 'United States', NULL, 2,
    NULL, 'reported-reef-miami-florida', true, false, NULL, false, NULL,
    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+-- Spots carrying a state in every spelling old imports left behind, in more
+-- rows than two batches of NormalizeLegacySpotStateCodes (1,000 a statement):
+-- four legacy two-letter US codes that must become full names, and four
+-- look-alikes that must not change (a Canadian province code, a two-letter
+-- value that is no state, a full name, a blank). Private and owned by nobody,
+-- so no page lists them.
+INSERT INTO spots (id, name, created_at, updated_at, lat, long, city, state, country, visibility)
+SELECT 200000 + n, 'Legacy import ' || n, now() - interval '900 days', now() - interval '900 days',
+       30 + (n % 100) / 100.0, -90 - (n % 100) / 100.0, 'Somewhere',
+       (ARRAY['NY', 'wa', ' or ', 'Nc', 'QC', 'ZZ', 'Georgia', ''])[1 + n % 8], 'United States', 0
+FROM generate_series(1, 4800) AS n;
 
 -- user_spots has had foreign keys from the start, so it can hold duplicates
 -- but no orphans. DIRTY: ids 5, 6 (copies of 4) and 13 (a later copy of 1).
