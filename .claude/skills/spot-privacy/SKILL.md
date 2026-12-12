@@ -14,6 +14,8 @@ A spot's exact coordinates are the user's secret. Every surface that shows a spo
 3. **Never trust a `spot_id` from params.** Pattern in `CatchesController#catch_params`: an id the current user doesn't own is nulled out before assignment (`current_user.spots.exists?(id: …)`). Any new association accepting a spot id needs the same ownership check.
 4. **Human-readable location is region-level only.** `Spot#location_label` (city/state) and the reverse-geocoded `city`/`state`/`country` columns (`GeocodeSpotJob`, Nominatim) are deliberately coarse — safe to show anywhere. Don't add street-level geocoding fields to shared views.
 
+5. **A photo must not carry the place it was taken.** Phones write GPS into every picture, and photos are served as stored. `accepts_image` (`UploadedImage`, used by `Post#photo`, `Catch#photo`, `User#avatar`) runs each upload through `PhotoLocationScrubber` before Active Storage reads it. Any new attachment that members upload and others can see needs `accepts_image` too. Files stored before this: `rake photos:scrub_locations`.
+
 ## Visibility model
 
 `enum :visibility` — `private_spot: 0`, `shared: 1`, `public_spot: 2` (names dodge Ruby keywords). Sharing is `SpotShare` rows (`shared_users`). Reporting auto-hides via `Reportable` (`not_under_review`).

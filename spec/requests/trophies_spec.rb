@@ -183,8 +183,8 @@ RSpec.describe 'Trophies', type: :request do
       it 'sends other anglers away from its page without showing it' do
         get trophy_path(trophy)
 
-        expect(response).to redirect_to(trophies_path)
-        expect(flash[:alert]).to eq('That trophy is no longer available.')
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
       end
 
       it 'does not show it to an admin either, exactly like the private catch itself' do
@@ -192,7 +192,8 @@ RSpec.describe 'Trophies', type: :request do
 
         get trophy_path(trophy)
 
-        expect(response).to redirect_to(trophies_path)
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
       end
 
       it 'still opens for the angler whose catch it is' do
