@@ -10,7 +10,7 @@ module SpotsHelper
   }.freeze
 
   def capitalize_name(name)
-    name.titleize if name.present?
+    name.presence&.titleize
   end
 
   # Small chip describing who can see a spot.

@@ -5,9 +5,9 @@ class Trip < ApplicationRecord
   # `rake trips:backfill_creators` runs) and for trips whose creator's account
   # was deleted.
   belongs_to :creator, class_name: 'User', optional: true
-  has_many :trip_users
+  has_many :trip_users, dependent: :delete_all # the foreign key cascades too
   has_many :users, through: :trip_users
-  has_many :spot_trips
+  has_many :spot_trips, dependent: :delete_all # the foreign key cascades too
   has_many :spots, through: :spot_trips
   # trip_emails carries a foreign key to trips, so a trip with invited emails
   # can only be deleted once those rows are gone.

@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe 'Catches', type: :system, js: true do
+RSpec.describe 'Catches', :js, type: :system do
   across_viewports do
     let(:user) { create(:user) }
     let!(:spot) { create(:spot, users: [user], name: 'Honey Hole') }
@@ -84,7 +84,7 @@ RSpec.describe 'Catches', type: :system, js: true do
         visit edit_catch_path(catch)
         click_link 'Delete catch'
 
-        expect(page).to have_no_selector("#catch_#{catch.id}")
+        expect(page).to have_no_css("#catch_#{catch.id}")
         expect(Catch.exists?(catch.id)).to be(false)
       end
     end

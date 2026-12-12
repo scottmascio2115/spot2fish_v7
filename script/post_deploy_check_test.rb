@@ -136,7 +136,7 @@ module PostDeployCheckTest
       next unless request_scheme == scheme
       next unless matcher === path # rubocop:disable Style/CaseEquality
 
-      change.call(response) || response
+      yield(response) || response
     end
   end
 
@@ -150,7 +150,7 @@ module PostDeployCheckTest
     ->(response) { Response.new(response.status, response.headers.merge(name => value), response.body) }
   end
 
-  def self.body(&block) = ->(response) { Response.new(response.status, response.headers, block.call(response.body)) }
+  def self.body(&) = ->(response) { Response.new(response.status, response.headers, yield(response.body)) }
 
   ANY = //
   ASSET = %r{\A/assets/}

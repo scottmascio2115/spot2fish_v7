@@ -14,7 +14,7 @@ module Admin
       @top_users = User.joins(:spots)
                        .select('users.*, COUNT(spots.id) AS spots_count')
                        .group('users.id')
-                       .order('spots_count DESC')
+                       .order('spots_count DESC') # rubocop:disable Rails/OrderArguments -- a select alias, not a column
                        .limit(100)
       @top_users.each { |user| user.spots_count = user.read_attribute(:spots_count) }
     end

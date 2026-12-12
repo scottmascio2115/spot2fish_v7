@@ -157,7 +157,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
 
       transaction = sent(sentry_transactions.sole)
       expect(transaction['transaction']).to eq('Users::SessionsController#new')
-      expect(transaction['spans'].map { |span| span['op'] }).to include(
+      expect(transaction['spans'].pluck('op')).to include(
         'view.process_action.action_controller', 'template.render_template.action_view'
       )
       expect(sentry_error_events).to be_empty
@@ -173,7 +173,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
                                             .select { |s| s['op'] == 'view.process_action.action_controller' }
       expect(controller_spans).not_to be_empty
       expect(controller_spans.map { |s| s['data']['params'] }).to all(eq({}))
-      expect(controller_spans.map { |s| s['data']['path'] }).to all(satisfy { |path| !path.include?('?') })
+      expect(controller_spans.map { |s| s['data']['path'] }).to all(satisfy { |path| path.exclude?('?') })
     end
 
     # config/initializers/sentry.rb strips query strings from span[:data][:path].

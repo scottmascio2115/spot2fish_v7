@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class TripUser < ActiveRecord::Base
+class TripUser < ApplicationRecord
   belongs_to :user
   belongs_to :trip
 end

@@ -5,7 +5,7 @@ Rails.application.configure do
   tours_root = Pathname.new(Rails.root.join('config/tours'))
 
   if Rails.root.join('config/tours').exist?
-    Dir.glob(Rails.root.join('config/tours/**/*.yml')).each do |yml|
+    Rails.root.glob('config/tours/**/*.yml').each do |yml|
       relative_filename = Pathname.new(yml).relative_path_from(tours_root)
       # `controller_path` is either "controller_name" or "module_name/controller_name"
       controller_path, filename = relative_filename.split

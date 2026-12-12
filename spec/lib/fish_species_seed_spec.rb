@@ -11,13 +11,13 @@ RSpec.describe 'fish species seed data' do
   end
 
   it 'lists species with unique names' do
-    names = species.map { |s| s['name'] }
+    names = species.pluck('name')
     expect(names).to all(be_present)
     expect(names.uniq).to eq(names)
   end
 
   it 'only uses recognized water types' do
-    expect(species.map { |s| s['water_type'] }.uniq).to all(be_in(Fish.water_types.keys))
+    expect(species.pluck('water_type').uniq).to all(be_in(Fish.water_types.keys))
   end
 
   it 'creates a valid Fish for every entry' do

@@ -22,6 +22,8 @@ class CatchesController < ApplicationController
     @catch = current_user.catches.build(caught_at: Time.current)
   end
 
+  def edit; end
+
   def create
     @catch = current_user.catches.build(catch_params)
 
@@ -32,8 +34,6 @@ class CatchesController < ApplicationController
       render :new, status: :unprocessable_content
     end
   end
-
-  def edit; end
 
   def update
     if @catch.update(catch_params)
