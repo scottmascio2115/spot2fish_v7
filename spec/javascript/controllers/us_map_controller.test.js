@@ -194,3 +194,130 @@ describe("us_map_controller", () => {
     expect(mapInstance.remove).not.toHaveBeenCalled()
   })
 })
+
+describe("us_map_controller degraded payloads and popup content", () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  beforeEach(() => {
+    vi.stubGlobal("requestAnimationFrame", (cb) => cb())
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(SPOTS) }))
+    )
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    markers.length = 0
+    L.Browser.mobile = false
+    teardown()
+  })
+
+  it("renders the base map but requests nothing when no data URL is configured", async () => {
+    await mount("us-map", UsMapController, '<div data-controller="us-map"></div>')
+    await settle()
+
+    expect(L.map).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(L.markerClusterGroup).not.toHaveBeenCalled()
+  })
+
+  it("asks for JSON and adds no markers when the server answers with an error", async () => {
+    const json = vi.fn(() => Promise.resolve([{ name: "Error page", lat: 1, lng: 2 }]))
+    fetch.mockImplementation(() => Promise.resolve({ ok: false, status: 500, json }))
+
+    await mount("us-map", UsMapController, html())
+    await settle()
+
+    expect(fetch).toHaveBeenCalledWith("/fishing-spots/map_data", { headers: { Accept: "application/json" } })
+    expect(json).not.toHaveBeenCalled()
+    expect(L.markerClusterGroup).not.toHaveBeenCalled()
+    expect(L.circleMarker).not.toHaveBeenCalled()
+  })
+
+  it("drops the payload when the visitor navigated away before it arrived", async () => {
+    let respond
+    fetch.mockImplementation(() => new Promise((resolve) => { respond = resolve }))
+    const { controller } = await mount("us-map", UsMapController, html())
+
+    controller.disconnect()
+    respond({ ok: true, json: () => Promise.resolve(SPOTS) })
+    await settle()
+
+    expect(mapInstance.remove).toHaveBeenCalledTimes(1)
+    expect(L.markerClusterGroup).not.toHaveBeenCalled()
+    expect(clusterGroup.addTo).not.toHaveBeenCalled()
+  })
+
+  it("skips spots whose coordinates are strings or NaN rather than plotting them", async () => {
+    fetch.mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve([
+            { name: "Stringy", slug: "stringy", lat: "34.01", lng: "-118.5" },
+            { name: "Half", slug: "half", lat: 34.01, lng: NaN },
+            { name: "Good", slug: "good", lat: 29.9, lng: -90.1 },
+          ]),
+      })
+    )
+
+    await mountMap()
+
+    expect(L.circleMarker).toHaveBeenCalledTimes(1)
+    expect(L.circleMarker).toHaveBeenCalledWith([29.9, -90.1], expect.any(Object))
+  })
+
+  it("popup omits the location line when the spot has no city or state", async () => {
+    const { controller } = await mountMap()
+
+    const popup = controller.popupHtml({ name: "Mystery Creek", slug: "mystery-creek", lat: 1, lng: 2 })
+
+    expect(Array.from(popup.children).map((el) => el.tagName)).toEqual(["STRONG", "A"])
+    expect(popup.textContent).toBe("Mystery CreekView spot")
+  })
+
+  it("popup shows a lone state or city without a dangling comma", async () => {
+    const { controller } = await mountMap()
+
+    const stateOnly = controller.popupHtml({ name: "A", slug: "a", city: null, state: "Florida" })
+    const cityOnly = controller.popupHtml({ name: "B", slug: "b", city: "Destin", state: "" })
+
+    expect(stateOnly.querySelector("div").textContent).toBe("Florida")
+    expect(cityOnly.querySelector("div").textContent).toBe("Destin")
+  })
+
+  it("popup renders user-entered names as text, never as markup", async () => {
+    const { controller } = await mountMap()
+
+    const popup = controller.popupHtml({ name: '<img src=x onerror="alert(1)">', slug: "x", city: "<b>Hi</b>" })
+
+    expect(popup.querySelector("img")).toBeNull()
+    expect(popup.querySelector("b")).toBeNull()
+    expect(popup.querySelector("strong").textContent).toBe('<img src=x onerror="alert(1)">')
+  })
+
+  it("teaser mode on a phone disables dragging so the map cannot trap page scroll", async () => {
+    L.Browser.mobile = true
+    const original = window.IntersectionObserver
+    delete window.IntersectionObserver
+    try {
+      await mountMap('data-us-map-teaser-value="true"')
+      const options = L.map.mock.calls[0][1]
+      expect(options.dragging).toBe(false)
+      expect(options.scrollWheelZoom).toBe(false)
+    } finally {
+      if (original) window.IntersectionObserver = original
+    }
+  })
+
+  it("the full map leaves Leaflet's default drag and scroll-zoom behaviour alone", async () => {
+    L.Browser.mobile = true
+    await mountMap()
+
+    const options = L.map.mock.calls[0][1]
+    expect("dragging" in options).toBe(false)
+    expect("scrollWheelZoom" in options).toBe(false)
+  })
+})

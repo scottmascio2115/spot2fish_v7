@@ -82,3 +82,69 @@ describe("bridge/map_picker_controller", () => {
     expect(longField.value).toBe("-82.2")
   })
 })
+
+describe("bridge/map_picker_controller with blank or partial coordinates", () => {
+  let element, button, latField, longField, sendSpy
+
+  beforeEach(async () => {
+    sendSpy = vi.spyOn(BridgeMapPickerController.prototype, "send")
+    ;({ element } = await mount("bridge--map-picker", BridgeMapPickerController, HTML))
+    button = element.querySelector("button")
+    latField = element.querySelector("[data-bridge--map-picker-target='lat']")
+    longField = element.querySelector("[data-bridge--map-picker-target='long']")
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    teardown()
+  })
+
+  it("sends null coordinates for a new spot so the native map picks its own start", () => {
+    sendSpy.mockImplementation(() => {})
+    latField.value = ""
+    longField.value = ""
+
+    button.click()
+
+    expect(sendSpy).toHaveBeenCalledWith("pick", { latitude: null, longitude: null }, expect.any(Function))
+  })
+
+  it("sends null, never NaN, for a field holding junk text", () => {
+    sendSpy.mockImplementation(() => {})
+    latField.value = "not a number"
+
+    button.click()
+
+    expect(sendSpy.mock.calls[0][1]).toEqual({ latitude: null, longitude: -82.2 })
+  })
+
+  it("sends a coordinate of 0 (equator, prime meridian) as 0, not as missing", () => {
+    sendSpy.mockImplementation(() => {})
+    latField.value = "0"
+    longField.value = "0.0"
+
+    button.click()
+
+    expect(sendSpy.mock.calls[0][1]).toEqual({ latitude: 0, longitude: 0 })
+  })
+
+  it("cancels the button's default action so the form is not submitted", () => {
+    sendSpy.mockImplementation(() => {})
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true })
+
+    button.dispatchEvent(click)
+
+    expect(click.defaultPrevented).toBe(true)
+  })
+
+  it("leaves both fields alone when the reply has only one coordinate", () => {
+    sendSpy.mockImplementation((event, data, callback) =>
+      callback({ data: { latitude: 28.1 } })
+    )
+
+    button.click()
+
+    expect(latField.value).toBe("26.7")
+    expect(longField.value).toBe("-82.2")
+  })
+})

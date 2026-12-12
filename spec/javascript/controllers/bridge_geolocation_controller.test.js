@@ -258,3 +258,121 @@ describe("bridge/geolocation_controller #mark", () => {
     expect(sendSpy).toHaveBeenCalledWith("openSettings", {}, expect.any(Function))
   })
 })
+
+describe("bridge/geolocation_controller with partial markup or partial replies", () => {
+  let assignSpy, submitSpy, sendSpy
+
+  beforeEach(() => {
+    assignSpy = vi.fn()
+    vi.stubGlobal("location", { origin: "http://localhost", assign: assignSpy })
+    submitSpy = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {})
+    HTMLDialogElement.prototype.showModal = vi.fn(function () {
+      this.setAttribute("open", "")
+    })
+    HTMLDialogElement.prototype.close = vi.fn(function () {
+      this.removeAttribute("open")
+      this.dispatchEvent(new Event("close"))
+    })
+    sendSpy = vi.spyOn(BridgeGeolocationController.prototype, "send")
+  })
+
+  afterEach(() => {
+    document
+      .querySelectorAll(".m3-location-dialog, form[action$='/spots/quick']")
+      .forEach((n) => n.remove())
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    teardown()
+  })
+
+  const reply = (data) => sendSpy.mockImplementation((event, _data, callback) => {
+    if (event === "request") callback({ data })
+  })
+
+  it("fill re-enables the button and neither navigates nor posts when the form has no coordinate fields", async () => {
+    reply({ latitude: 30.2, longitude: -81.4 })
+    const { element } = await mount(
+      "bridge--geolocation",
+      BridgeGeolocationController,
+      `<div data-controller="bridge--geolocation">
+         <input data-bridge--geolocation-target="lat" readonly>
+         <button data-bridge--geolocation-target="button"
+                 data-action="click->bridge--geolocation#fill">Use my location</button>
+       </div>`
+    )
+    const lat = element.querySelector("input")
+
+    element.querySelector("button").click()
+
+    // Half a coordinate pair is worse than none: latitude is left untouched.
+    expect(lat.value).toBe("")
+    expect(element.querySelector("button").disabled).toBe(false)
+    expect(assignSpy).not.toHaveBeenCalled()
+    expect(submitSpy).not.toHaveBeenCalled()
+  })
+
+  it("fill ignores a reply carrying only one coordinate", async () => {
+    reply({ latitude: 30.2, longitude: null })
+    const { element } = await mount("bridge--geolocation", BridgeGeolocationController, FILL_HTML)
+    const lat = element.querySelector("[data-bridge--geolocation-target='lat']")
+    const long = element.querySelector("[data-bridge--geolocation-target='long']")
+
+    element.querySelector("button").click()
+
+    expect(lat.value).toBe("")
+    expect(long.value).toBe("")
+  })
+
+  it("locate redirects from a trigger that is not a button target", async () => {
+    reply({ latitude: 27.7, longitude: -82.6 })
+    const { element } = await mount(
+      "bridge--geolocation",
+      BridgeGeolocationController,
+      `<div data-controller="bridge--geolocation" data-bridge--geolocation-url-value="/discover?type=public_spots">
+         <a href="/discover" data-action="click->bridge--geolocation#locate">Near me</a>
+       </div>`
+    )
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true })
+
+    element.querySelector("a").dispatchEvent(click)
+
+    expect(click.defaultPrevented).toBe(true)
+    const url = new URL(assignSpy.mock.calls[0][0])
+    expect(url.searchParams.get("type")).toBe("public_spots")
+    expect(url.searchParams.get("lat")).toBe("27.7")
+    expect(url.searchParams.get("lng")).toBe("-82.6")
+  })
+
+  it("locate accepts a fix on the equator or prime meridian (0 is a coordinate, not 'missing')", async () => {
+    reply({ latitude: 0, longitude: 0 })
+    const { element } = await mount("bridge--geolocation", BridgeGeolocationController, HTML)
+
+    element.querySelector("button").click()
+
+    const url = new URL(assignSpy.mock.calls[0][0])
+    expect(url.searchParams.get("lat")).toBe("0")
+    expect(url.searchParams.get("lng")).toBe("0")
+  })
+
+  it("mark never posts a spot when the shell says ok but sends no coordinates", async () => {
+    reply({ status: "ok", latitude: null, longitude: undefined })
+    const { element } = await mount("bridge--geolocation", BridgeGeolocationController, MARK_HTML)
+
+    element.querySelector("button").click()
+
+    expect(submitSpy).not.toHaveBeenCalled()
+    expect(document.querySelector("form[action$='/spots/quick']")).toBeNull()
+    expect(document.querySelector(".m3-location-dialog").textContent).toContain("Location Services may be off")
+    expect(element.querySelector("button").disabled).toBe(false)
+  })
+
+  it("mark never posts coordinates that arrive with a non-ok status", async () => {
+    reply({ status: "denied", latitude: 28.1, longitude: -80.6 })
+    const { element } = await mount("bridge--geolocation", BridgeGeolocationController, MARK_HTML)
+
+    element.querySelector("button").click()
+
+    expect(submitSpy).not.toHaveBeenCalled()
+    expect(document.querySelector(".m3-location-dialog").textContent).toContain("can't access your location")
+  })
+})

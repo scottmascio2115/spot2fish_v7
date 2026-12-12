@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest"
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
 import ComboboxController from "../../../app/javascript/controllers/combobox_controller.js"
 import { mount, teardown, flush } from "../test_helper.js"
 
@@ -93,5 +93,167 @@ describe("combobox_controller", () => {
     await setup("2", "Smallmouth Bass")
     await flush()
     expect(input.value).toBe("Smallmouth Bass")
+  })
+})
+
+describe("combobox_controller keyboard and selection edge cases", () => {
+  let element, controller, input, hidden, list
+
+  beforeEach(async () => {
+    ;({ element, controller } = await mount("combobox", ComboboxController, html()))
+    input = element.querySelector("[data-combobox-target='input']")
+    hidden = element.querySelector("[data-combobox-target='value']")
+    list = element.querySelector("[data-combobox-target='list']")
+  })
+  afterEach(() => teardown())
+
+  const options = () => Array.from(list.querySelectorAll("[role='option']"))
+  const active = () => options().filter((o) => o.classList.contains("is-active")).map((o) => o.dataset.label)
+  const type = (value) => {
+    input.value = value
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+  const press = (key) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+    input.dispatchEvent(event)
+    return event
+  }
+
+  it("ArrowDown opens a closed list and highlights the first option for assistive tech", () => {
+    expect(list.hidden).toBe(true)
+
+    const event = press("ArrowDown")
+
+    expect(event.defaultPrevented).toBe(true) // caret must not jump in the text field
+    expect(list.hidden).toBe(false)
+    expect(active()).toEqual(["Largemouth Bass"])
+    expect(input.getAttribute("aria-activedescendant")).toBe("opt-1")
+  })
+
+  it("ArrowUp from the first option wraps to the last, and Enter selects it", () => {
+    press("ArrowDown")
+    const up = press("ArrowUp")
+
+    expect(up.defaultPrevented).toBe(true)
+    expect(active()).toEqual(["Walleye"])
+    expect(input.getAttribute("aria-activedescendant")).toBe("opt-3")
+
+    press("Enter")
+    expect(hidden.value).toBe("3")
+    expect(input.value).toBe("Walleye")
+  })
+
+  it("ArrowUp with nothing highlighted yet goes to the last option", () => {
+    press("ArrowUp")
+
+    expect(active()).toEqual(["Walleye"])
+    expect(input.getAttribute("aria-activedescendant")).toBe("opt-3")
+  })
+
+  it("ArrowDown from the last option wraps back to the first", () => {
+    press("ArrowDown")
+    press("ArrowDown")
+    press("ArrowDown")
+    press("ArrowDown")
+
+    expect(active()).toEqual(["Largemouth Bass"])
+  })
+
+  it("arrow keys only walk the options that survive the filter", () => {
+    type("bass")
+    press("ArrowDown")
+    press("ArrowDown")
+    press("ArrowDown") // wraps within the two matches, never reaching Walleye
+
+    expect(active()).toEqual(["Largemouth Bass"])
+  })
+
+  it("Enter with nothing highlighted leaves the value alone and lets the form submit", () => {
+    type("bass")
+
+    const enter = press("Enter")
+
+    expect(enter.defaultPrevented).toBe(false)
+    expect(hidden.value).toBe("")
+    expect(input.value).toBe("bass")
+  })
+
+  it("arrow keys highlight nothing when the filter matches no option", () => {
+    type("zzz")
+    press("ArrowDown")
+    press("ArrowUp")
+
+    expect(active()).toEqual([])
+    expect(input.hasAttribute("aria-activedescendant")).toBe(false)
+    expect(press("Enter").defaultPrevented).toBe(false)
+    expect(hidden.value).toBe("")
+  })
+
+  it("retyping clears the highlight so Enter cannot pick a stale option", () => {
+    press("ArrowDown")
+    expect(input.getAttribute("aria-activedescendant")).toBe("opt-1")
+
+    type("wall")
+
+    expect(options().filter((o) => !o.hidden && o.classList.contains("is-active"))).toEqual([])
+    expect(input.hasAttribute("aria-activedescendant")).toBe(false)
+    expect(press("Enter").defaultPrevented).toBe(false)
+    expect(hidden.value).toBe("")
+  })
+
+  it("an option without an id yields an empty aria-activedescendant instead of 'undefined'", () => {
+    options()[0].removeAttribute("id")
+
+    press("ArrowDown")
+
+    expect(input.getAttribute("aria-activedescendant")).toBe("")
+  })
+
+  it("selecting marks exactly one option selected and announces the change on the hidden field", () => {
+    const changed = vi.fn()
+    element.addEventListener("change", changed)
+
+    options()[0].click()
+    options()[2].click()
+
+    expect(options().map((o) => o.getAttribute("aria-selected"))).toEqual(["false", "false", "true"])
+    expect(options().map((o) => o.classList.contains("is-selected"))).toEqual([false, false, true])
+    expect(changed).toHaveBeenCalledTimes(2)
+    expect(changed.mock.calls[1][0].target).toBe(hidden)
+  })
+
+  it("committing no option is a no-op: nothing selected, no change event", () => {
+    const changed = vi.fn()
+    element.addEventListener("change", changed)
+    type("bass")
+
+    controller.commit(undefined)
+
+    expect(hidden.value).toBe("")
+    expect(list.hidden).toBe(false)
+    expect(changed).not.toHaveBeenCalled()
+  })
+
+  it("stops listening for outside clicks once removed from the page", async () => {
+    type("bass")
+    element.remove()
+    await flush()
+
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    // A leaked document listener would still close the detached list.
+    expect(list.hidden).toBe(false)
+  })
+})
+
+describe("combobox_controller with a stale preset value", () => {
+  afterEach(() => teardown())
+
+  it("leaves the text field blank when the saved id matches no option", async () => {
+    const { element } = await mount("combobox", ComboboxController, html("99", ""))
+
+    expect(element.querySelector("[data-combobox-target='input']").value).toBe("")
+    // The stored id is kept as-is; only an explicit pick replaces it.
+    expect(element.querySelector("[data-combobox-target='value']").value).toBe("99")
   })
 })
