@@ -144,3 +144,13 @@ into a background job.
 - 2026-12-12 orchestrator: approved (Scott chose the fix on the decision card, standing in for gate 1)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/241
+- bin/verify: not runnable in sandbox (Ruby 3.3.14/Postgres unavailable); relying on CI gate (2026-12-12). Passed locally: `ruby -c`, rubocop on the changed files, `bin/app-map --check`.
+- Files: `app/jobs/connect_new_angler_job.rb` (new), `app/controllers/users/registrations_controller.rb`, `app/models/concerns/follow_graph.rb` (comment only), `spec/jobs/connect_new_angler_job_spec.rb` (new), `spec/requests/registrations_spec.rb`, `spec/requests/smoke_signup_spec.rb`, `spec/requests/feed_spec.rb`, `spec/jobs/retry_policy_spec.rb`, `docs/app_map.yml`.
+- For the reviewer:
+  - Criterion 1 grows the official accounts in batches of 2 and then 4 (2, then 6 in total), with a fresh email for each post.
+  - The idempotency example (criterion 7) checks that the second run enqueues no job at all. In the first run, official accounts whose first follower is the angler also get a `FirstFollowerEmailJob`, so the example asserts the founder's follow-back email by its follow id.
+  - I added one extra job example: "reports once and gives up when the conflict outlasts its retries" (3 attempts).
+  - None of the specs has been executed yet. CI is the first real run.
