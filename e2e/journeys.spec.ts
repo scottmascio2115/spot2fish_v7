@@ -111,7 +111,8 @@ test.describe('angler journeys', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Newbie ${run}`);
     const avatar = page.locator('.m3-profile-header img').first();
     await expect(avatar).toHaveAttribute('src', /rails\/active_storage/);
-    expect(await avatar.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    // The image arrives after the page: poll until it has decoded, do not read it once.
+    await expect.poll(() => avatar.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 
     // With an avatar set, the preset gallery is no longer offered.
     await page.goto('/me/edit');
@@ -374,7 +375,7 @@ test.describe('angler journeys', () => {
     await angler.goto('/catches');
     const mine = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: notes });
     await expect(mine.locator('img').first()).toBeVisible();
-    expect(await mine.locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect.poll(() => mine.locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 
     // Private: nothing of it for a follower, in the feed, the Trophy Case, the profile or by URL.
     for (const path of ['/feed', '/feed?type=catches', '/trophies', '/discover', `/profiles/${anglers.angler.id}?type=catches`]) {
