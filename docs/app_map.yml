@@ -413,7 +413,8 @@ features:
     name: Reports, photo moderation and the admin queue
     summary: >-
       Any feed item can be reported and is hidden until an admin reviews it.
-      Uploaded photos are screened by Azure Content Safety.
+      Uploaded photos must be images, have their GPS position stripped, and are
+      screened by Azure Content Safety.
     routes: [POST /reports, /admin/reports]
     code:
       - app/controllers/reports_controller.rb
@@ -421,6 +422,11 @@ features:
       - app/models/report.rb
       - app/models/concerns/reportable.rb
       - app/models/concerns/photo_moderatable.rb
+      - app/models/concerns/uploaded_image.rb
+      - app/services/photo_location_scrubber.rb
+      - app/services/png_chunk_checksums.rb
+      - app/services/stored_photo_location_scrub.rb
+      - lib/tasks/photos.rake
       - app/jobs/report_notification_job.rb
       - app/jobs/moderate_photo_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
@@ -439,6 +445,9 @@ features:
     specs:
       - spec/models/report_spec.rb
       - spec/models/concerns/photo_moderatable_spec.rb
+      - spec/requests/photo_uploads_spec.rb
+      - spec/services/photo_location_scrubber_spec.rb
+      - spec/services/stored_photo_location_scrub_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
       - spec/jobs/moderate_photo_job_edges_spec.rb
