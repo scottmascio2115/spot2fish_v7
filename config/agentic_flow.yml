@@ -11,6 +11,19 @@
 # This page is public: no secrets, env values, hostnames, account ids or
 # addresses here.
 agent_runs:
+  - name: Autonomous new feature
+    cadence: 3x weekly
+    schedule: Mondays, Wednesdays and Fridays, 1:53 AM ET
+    command: /feature-loop brainstorm
+    agents: [brainstormer, product-judge, refiner, developer, reviewer, qa, risk-scorer, migration-guard,
+             visual-reviewer, privacy-auditor, releaser, release-watcher]
+    summary: >-
+      Nobody starts it. It first resumes any cards already in flight, then the
+      brainstormer proposes ideas tied to the product strategy and the product
+      judge picks at most one. That feature is built behind a flag, reviewed,
+      QA'd, risk-scored, merged, auto-deployed, gated in production and watched
+      in Sentry for 30 minutes, with rollback-then-fix if the release fails.
+      If nothing clears the judge's bar, nothing ships.
   - name: Sentry auto-fix
     cadence: Weekly
     schedule: Wednesdays, 9:40 PM ET

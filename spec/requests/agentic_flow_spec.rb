@@ -34,6 +34,12 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).not_to match(/rolling out/i)
     end
 
+    it 'features the scheduled autonomous feature run with its schedule and strategy goals' do
+      expect(response.body).to include('id="autopilot"', 'Nobody presses go')
+      expect(response.body).to include('Mondays, Wednesdays and Fridays, 1:53 AM ET', '/feature-loop brainstorm')
+      expect(response.body).to include('5,000', '10,000', 'Reliability', 'Cutting-edge features', 'Growth and SEO')
+    end
+
     it 'leaves out environment values and internal hosts' do
       sensitive = [ENV.fetch('SENTRY_ORG', nil), ENV.fetch('SENTRY_PROJECT', nil), 'herokuapp.com',
                    'sentry.io/organizations']

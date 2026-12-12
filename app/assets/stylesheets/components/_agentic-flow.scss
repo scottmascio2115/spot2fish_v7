@@ -1209,3 +1209,62 @@ $af-wide: 1180px;
 
   &__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 }
+
+// Autopilot: the scheduled run, featured right under the hero.
+.af-new {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--af-done-bg);
+  color: var(--af-done-fg);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.af-hero .af-hero__news {
+  margin: 0 0 1rem;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.35rem 0.9rem 0.35rem 0.4rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 0.9rem;
+    text-decoration: none;
+
+    &:hover, &:focus-visible { background: rgba(255, 255, 255, 0.2); }
+  }
+}
+
+.af-autopilot__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 1rem;
+
+  @include bp.down(md) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.af-autopilot__goal { border: 2px solid var(--md-sys-color-primary); }
+
+.af-metrics--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 1rem;
+}
+
+.af-pillars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--md-sys-color-on-surface-variant);
+
+  li { padding: 0.45rem 0; border-top: 1px solid var(--md-sys-color-outline-variant); }
+  b { display: block; color: var(--md-sys-color-on-surface); }
+}
+
+.af-autopilot__steps { gap: 0.6rem; }

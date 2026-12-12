@@ -8,11 +8,14 @@ class AgenticFlowsController < BasePublicController
   # Gate scripts the loop relies on, shown when present in bin/.
   GATE_SCRIPTS = %w[verify risk-score migration-guard app-map changed-lines-coverage
                     tests-accompany-code mutation-test post-deploy-check sentry-sync release-watch].freeze
+  # The scheduled run the page features at the top: the loop starting itself.
+  AUTOPILOT_COMMAND = '/feature-loop brainstorm'
 
   def show
     cache_public 1.hour
     @agents = AgentCatalog.all
     @agent_runs = ScheduledRuns.agent_runs
+    @autopilot = @agent_runs.find { |run| run.command == AUTOPILOT_COMMAND }
     @workflows = ScheduledRuns.workflows
     @stats = stats
   end
