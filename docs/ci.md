@@ -187,4 +187,20 @@ Not applied by any agent; these are repository settings for the owner.
 
 ## Proof
 
-PROOF_PLACEHOLDER
+The logic is unit-tested in `spec/ci/gate_spec.rb` (failed, cancelled, timed
+out, all-skipped and missing runs; path-filtered workflows; the gate's own
+run; API errors; the deadline), `spec/ci/workflows_spec.rb` (GitHub's trigger
+and path-filter matching) and `spec/ci/requeue_unacquired_spec.rb`.
+
+It was also shown on the pull request that introduced it, with a temporary
+workflow whose job hung on its first attempt, failed on its second and would
+have passed on its third (commit `ee7c459`, since removed):
+
+| Step | What was done | Gate result |
+| --- | --- | --- |
+| 1 | The temporary run was cancelled by hand while every other workflow was still running or green | Gate run 48904267693, attempt 1: `CI gate: FAILED`, row `FAIL, Gate proof (temporary), CANCELLED (attempt 1)`, about three minutes in, without waiting for the rest |
+| 2 | The temporary run was re-run (it failed), then the gate was re-run | Same gate run, attempt 2: `CI gate: FAILED`, row `FAIL, Gate proof (temporary), FAILURE (attempt 2)` |
+| 3 | The commit before it, without the temporary workflow | Gate run 48901081692: `CI gate: PASSED` after waiting 22 minutes for the slowest workflow (iOS UI) |
+
+The gate expected the temporary workflow from the commit that added it, with
+no change to the gate: a new workflow is required as soon as it exists.
