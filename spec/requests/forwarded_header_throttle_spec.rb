@@ -83,4 +83,28 @@ RSpec.describe 'Per-IP throttles and client-supplied forwarding headers', type: 
     expect(request.scheme).to eq('http')
     expect(request.host).to eq('www.example.com')
   end
+
+  # The address the throttles count, asked directly: the stack refuses a request
+  # whose Client-Ip and X-Forwarded-For disagree before it gets this far, so the
+  # fallback is exercised here on its own.
+  describe 'Rack::Attack.client_ip' do
+    def request_with(headers)
+      Rack::Attack::Request.new(Rack::MockRequest.env_for('/', headers))
+    end
+
+    it 'falls back to the connecting peer when the forwarding headers contradict each other' do
+      contradictory = Class.new do
+        def to_s = raise(ActionDispatch::RemoteIp::IpSpoofAttackError, 'contradictory headers')
+      end.new
+
+      req = request_with('REMOTE_ADDR' => '203.0.113.9', 'action_dispatch.remote_ip' => contradictory)
+
+      expect(Rack::Attack.client_ip(req)).to eq('203.0.113.9')
+    end
+
+    it 'uses the peer address when Rails has not resolved one, and nothing when there is none' do
+      expect(Rack::Attack.client_ip(request_with('REMOTE_ADDR' => '203.0.113.9'))).to eq('203.0.113.9')
+      expect(Rack::Attack.client_ip(request_with('REMOTE_ADDR' => ''))).to be_nil
+    end
+  end
 end

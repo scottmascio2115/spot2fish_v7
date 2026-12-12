@@ -83,7 +83,7 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   # keeps one address from holding web threads with it. The monitor asks once
   # every 15 minutes and the post-deploy gate once per deploy.
   throttle('readiness/ip', limit: 30, period: 1.minute) do |req|
-    req.ip if req.get? && route_path(req) == '/up/ready'
+    client_ip(req) if req.get? && route_path(req) == '/up/ready'
   end
 
   # Per-IP burst limit on AI POSTs.
