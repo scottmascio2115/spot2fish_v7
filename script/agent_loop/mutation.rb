@@ -244,6 +244,10 @@ module AgentLoop
 
     # The Markdown summary and the pass/fail decision.
     class Report
+      KILLED = %i[killed timeout].freeze
+      # Equivalent mutants are left out of the score: nothing could kill them.
+      COUNTED = %i[killed timeout survived].freeze
+
       def initialize(outcomes, unfinished: 0, notes: [])
         @outcomes = outcomes
         @unfinished = unfinished
@@ -255,8 +259,8 @@ module AgentLoop
       def failed? = survivors.any? || stale.any? || @unfinished.positive?
 
       def score(outcomes)
-        killed = outcomes.count { |outcome| %i[killed timeout].include?(outcome.status) }
-        counted = outcomes.count { |outcome| %i[killed timeout survived].include?(outcome.status) }
+        killed = outcomes.count { |outcome| KILLED.include?(outcome.status) }
+        counted = outcomes.count { |outcome| COUNTED.include?(outcome.status) }
         counted.zero? ? 100.0 : killed * 100.0 / counted
       end
 
@@ -314,7 +318,7 @@ module AgentLoop
          end, '']
       end
 
-      def code(text) = "`#{text.gsub('`', "'")}`"
+      def code(text) = "`#{text.tr('`', "'")}`"
 
       def how_to_fix
         ['### How to fix', '',

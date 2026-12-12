@@ -443,7 +443,7 @@ module AgentLoop
         "| `#{skip.path}:#{skip.line}` | #{code(skip.text)} | #{skip.changed_lines} | #{status} |"
       end
 
-      def code(text) = "`#{text.gsub('|', '\\|').gsub('`', "'")[0, 120]}`"
+      def code(text) = "`#{text.gsub('|', '\\|').tr('`', "'")[0, 120]}`"
 
       def how_to_fix
         ['### How to fix', '',
@@ -462,7 +462,7 @@ module AgentLoop
          'A local run only knows about the specs you ran; CI checks against both RSpec legs merged.', '']
       end
 
-      def local_base = @base.match?(/\AHEAD\^/) ? 'origin/main' : @base
+      def local_base = @base.start_with?('HEAD^') ? 'origin/main' : @base
     end
 
     DEFAULT_RESULTSET = 'coverage/.resultset.json'
