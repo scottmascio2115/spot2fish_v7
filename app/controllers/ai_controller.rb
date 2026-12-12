@@ -15,7 +15,14 @@ class AiController < ApplicationController
   MAX_HISTORY_MESSAGES = 6
 
   skip_before_action :authenticate_user!, only: %i[chat_index chat_completions]
-  after_action :log_ai_usage, only: %i[chat_completions]
+  # The answer is only ever rendered as a Turbo Stream. Refuse anything else
+  # before a prompt is sent: a request for another format used to reach Azure
+  # and then fail to render, which skipped the usage log below, so it was
+  # never counted against the guest, per-user or global cap.
+  before_action :require_turbo_stream, only: %i[chat_completions]
+  # `ensure`, not an after_action: a prompt that reached Azure is counted even
+  # when something after the call raises.
+  around_action :record_ai_usage, only: %i[chat_completions]
 
   def chat_index
     return @guest_prompts_left = guest_prompts_left unless user_signed_in?
@@ -34,6 +41,16 @@ class AiController < ApplicationController
 
   private
 
+  def require_turbo_stream
+    head :not_acceptable unless request.format.turbo_stream?
+  end
+
+  def record_ai_usage
+    yield
+  ensure
+    log_ai_usage
+  end
+
   def user_chat_completions
     check_ai_usage
     @chat = current_user.chats.find(params[:chat_id])
@@ -45,7 +62,7 @@ class AiController < ApplicationController
     # Refused before any Azure call — see log_ai_usage.
     @usage_refused = true
     @chat = current_user.chats.find(params[:chat_id])
-    @question = @chat.messages.create!(role: 'user', content: untrimmed_prompt)
+    @question = @chat.messages.create!(role: 'user', content: trim_to_150_words(untrimmed_prompt))
     @response = @chat.messages.create!(role: 'assistant', content: 'You have exceeded your AI usage limit for today.')
   end
 
@@ -84,14 +101,18 @@ class AiController < ApplicationController
   end
 
   def guest_answer(prompt)
+    @prompt_sent = true
     AzureService.new.generate_text(prompt)
   rescue StandardError => e
     Rails.logger.error "Error in guest chat_completions: #{e.message}"
     'Skipper is busy helping another angler right now — please try again in a moment.'
   end
 
+  # Counted per IP across every spelling of the endpoint's URL. Matching on
+  # the request path gave `/ai/fishing_guide.turbo_stream` and a trailing
+  # slash a fresh allowance each; only this action writes ThrottleLog rows.
   def guest_prompts_left
-    used = ThrottleLog.where(ip: request.remote_ip, path: request.path, request_method: 'POST')
+    used = ThrottleLog.where(ip: request.remote_ip, request_method: 'POST')
                       .where('timestamp >= ?', 1.day.ago).count
     [GUEST_PROMPT_LIMIT - used, 0].max
   end
@@ -121,12 +142,15 @@ class AiController < ApplicationController
     # or a signed-in request refused by the per-user or global limit. Counting
     # a refusal would extend the user's own rolling lockout and eat into the
     # global cap for everyone, for a prompt Skipper never saw.
+    # @prompt_sent is set immediately before each Azure call, so a request that
+    # failed earlier for any other reason (unknown chat id) is not billed.
     return if @signup_wall || @at_capacity || @turnstile_failed || @usage_refused
+    return unless @prompt_sent
 
     ThrottleLog.create(
       ip: request.remote_ip,
       user_id: current_user&.id,
-      path: request.path,
+      path: ai_fishing_guide_path,
       request_method: request.method,
       timestamp: Time.current
     )
@@ -150,6 +174,7 @@ class AiController < ApplicationController
   # Sends the recent conversation (including the just-created user message) so
   # Skipper has context for follow-ups. AzureService prepends the system prompt.
   def generate_answer
+    @prompt_sent = true
     AzureService.new.generate_text(conversation_history)
   end
 
