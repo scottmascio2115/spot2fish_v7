@@ -143,4 +143,22 @@ RSpec.describe Block, type: :model do
       expect(blocker.blocked_users).to contain_exactly(other)
     end
   end
+
+  # The ids feed where.not(id: ...) on user queries. A list of Block records
+  # would be read as block ids there, and only hide the right anglers when a
+  # block's id happens to equal its blocker's: so assert the ids themselves.
+  describe 'User#blocked_either_way_ids' do
+    it 'lists the user ids on both sides of every block, as integers' do
+      create_list(:user, 3) # keep user ids and block ids apart
+      they_blocked_me = create(:user)
+      i_blocked = create(:user)
+      they_blocked_me.block(blocker)
+      blocker.block(i_blocked)
+
+      ids = User.find(blocker.id).blocked_either_way_ids
+
+      expect(ids).to all(be_an(Integer))
+      expect(ids).to contain_exactly(they_blocked_me.id, i_blocked.id)
+    end
+  end
 end

@@ -49,6 +49,28 @@ class ApplicationController < ActionController::Base
 
   protected
 
+  # The iOS shell's stale-token case (spec/requests/native_stale_csrf_spec.rb).
+  # After a cold start WKWebView has no session cookie, the shell loads its
+  # five tabs at once, and each request signs the angler back in from the
+  # remember-me cookie with a session (and CSRF token) of its own. Only the
+  # last Set-Cookie survives, so forms on the other tabs carry a token the
+  # session never issued and every Like, Comment or Save there would fail.
+  # A native request is accepted without a matching token when the webview
+  # itself says it comes from one of our pages: Origin is our own origin, or
+  # Sec-Fetch-Site is same-origin. Neither header can be set by a page on
+  # another site, and the webview's cookies are its own (not Safari's), so
+  # this keeps what CSRF protects. Web requests are unchanged.
+  def verified_request?
+    super || (turbo_native_app? && native_same_origin_request?)
+  end
+
+  def native_same_origin_request?
+    origin = request.origin
+    return origin == request.base_url if origin.present? && origin != 'null'
+
+    request.headers['Sec-Fetch-Site'] == 'same-origin'
+  end
+
   # Hotwire Native clients identify themselves with "Turbo Native" in the
   # user agent (turbo_native_app? comes from Turbo::Native::Navigation).
   # The :app variant swaps in app-specific layouts/views (application.html+app.erb)
