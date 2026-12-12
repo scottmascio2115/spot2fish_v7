@@ -26,6 +26,15 @@ module PostsHelper
     pieces << ERB::Util.html_escape(text[last_index..])
   end
 
+  # The link card's preview image, or nil. The URL came from somebody else's
+  # web page (og:image), so it is only ever used when it is an absolute
+  # http(s) URL: image_tag would hand anything else to the asset pipeline,
+  # which raises for a name it does not know.
+  def link_image_src(post)
+    url = post.link_image_url.to_s.strip
+    url if url.match?(%r{\Ahttps?://[^\s/]}i)
+  end
+
   # Display host for a link card (e.g. "youtube.com"), or the raw URL on parse failure.
   def link_host(url)
     URI.parse(url).host || url
