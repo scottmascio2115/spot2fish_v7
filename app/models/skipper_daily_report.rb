@@ -68,21 +68,25 @@ class SkipperDailyReport < ApplicationRecord
     # Fills in the totals for a finished day (yesterday by default), prunes old
     # rows and returns the report.
     def finalize!(day = Time.current.utc.to_date - 1, now: Time.current)
-      logs = ThrottleLog.where(timestamp: day.beginning_of_day.utc..day.end_of_day.utc)
       report = for_day(day)
-      report.update!(
-        prompts: logs.count, signed_in_prompts: logs.where.not(user_id: nil).count,
-        guest_prompts: logs.where(user_id: nil).count,
-        members_at_cap: at_cap(logs.where.not(user_id: nil), :user_id, AiController::USER_PROMPT_LIMIT),
-        guests_at_cap: at_cap(logs.where(user_id: nil), :ip, AiController::GUEST_PROMPT_LIMIT),
-        finalized_at: now
-      )
+      report.update!(day_totals(day).merge(finalized_at: now))
       where(day: ...(day - KEEP_FOR)).delete_all
       Rails.logger.info("[skipper-report] #{report.summary}")
       report
     end
 
     private
+
+    def day_totals(day)
+      logs = ThrottleLog.where(timestamp: day.beginning_of_day.utc..day.end_of_day.utc)
+      members = logs.where.not(user_id: nil)
+      guests = logs.where(user_id: nil)
+      {
+        prompts: logs.count, signed_in_prompts: members.count, guest_prompts: guests.count,
+        members_at_cap: at_cap(members, :user_id, AiController::USER_PROMPT_LIMIT),
+        guests_at_cap: at_cap(guests, :ip, AiController::GUEST_PROMPT_LIMIT)
+      }
+    end
 
     # How many distinct members (or guest addresses) used their whole
     # allowance that day. A count, never the ids or addresses themselves.

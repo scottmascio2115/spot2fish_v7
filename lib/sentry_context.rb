@@ -67,12 +67,14 @@ module SentryContext
     crumbs = event.breadcrumbs if event.respond_to?(:breadcrumbs)
     return unless crumbs.respond_to?(:each)
 
-    crumbs.each do |crumb|
-      data = crumb.data if crumb.respond_to?(:data)
-      next unless data.is_a?(Hash)
+    crumbs.each { |crumb| scrub_breadcrumb(crumb) }
+  end
 
-      %i[sql].each { |key| [key, key.to_s].each { |k| data[k] = scrub_sql(data[k]) if data[k].is_a?(String) } }
-    end
+  def scrub_breadcrumb(crumb)
+    data = crumb.data if crumb.respond_to?(:data)
+    return unless data.is_a?(Hash)
+
+    SQL_KEYS.each { |key| data[key] = scrub_sql(data[key]) if data[key].is_a?(String) }
   end
 
   def scrub_spans(event)
@@ -84,6 +86,7 @@ module SentryContext
     end
   end
 
+  SQL_KEYS = [:sql, 'sql'].freeze
   QUOTED_LITERAL = /'(?:[^']|'')*'/
   DECIMAL_LITERAL = /-?\b\d+\.\d+\b/
 

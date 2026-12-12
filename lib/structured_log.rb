@@ -103,8 +103,9 @@ module StructuredLog
       request_id = ActiveSupport::IsolatedExecutionState[REQUEST_ID_KEY]
       fields[:request_id] = request_id if request_id
       job = ActiveSupport::ExecutionContext.to_h[:job]
-      fields.merge!(job: job.class.name, job_id: job.job_id) if job.respond_to?(:job_id)
-      fields
+      return fields unless job.respond_to?(:job_id)
+
+      fields.merge(job: job.class.name, job_id: job.job_id)
     end
 
     def started_entry(request)
@@ -113,14 +114,17 @@ module StructuredLog
 
     def request_entry(event)
       payload = event.payload
-      request = payload[:request]
       {
-        event: 'request', method: payload[:method], path: request_path(payload, request),
+        event: 'request', method: payload[:method], path: request_path(payload),
         route: "#{payload[:params]&.dig('controller') || payload[:controller]}##{payload[:action]}",
-        format: payload[:format].to_s, status: status_of(payload), duration_ms: event.duration.round(1),
-        db_ms: payload[:db_runtime]&.round(1), view_ms: payload[:view_runtime]&.round(1),
+        format: payload[:format].to_s, status: status_of(payload), **timings(event),
         user: payload[:user_ref], error: payload[:exception]&.first
       }.compact
+    end
+
+    def timings(event)
+      { duration_ms: event.duration.round(1), db_ms: event.payload[:db_runtime]&.round(1),
+        view_ms: event.payload[:view_runtime]&.round(1) }
     end
 
     # The path without its query string, with secret path parameters and
@@ -157,7 +161,8 @@ module StructuredLog
 
     private
 
-    def request_path(payload, request)
+    def request_path(payload)
+      request = payload[:request]
       raw = request ? request.path : payload[:path]
       scrub_path(raw, request ? request.path_parameters : {})
     end

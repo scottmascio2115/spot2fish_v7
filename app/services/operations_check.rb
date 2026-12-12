@@ -30,8 +30,8 @@ class OperationsCheck
   end
 
   def call
-    healthy = QueueHealth.active? ? check_queue : true
-    healthy = check_photo_moderation && healthy
+    healthy = QueueHealth.active? ? queue_healthy? : true
+    healthy = photos_screened? && healthy
     SkipperDailyReport.observe!(now: @now)
     check_in(healthy)
     healthy
@@ -42,11 +42,18 @@ class OperationsCheck
 
   private
 
-  def check_queue
+  def queue_healthy?
     rerun_missed_recurring_tasks
     snapshot = QueueHealth.snapshot(now: @now)
     return true if snapshot.healthy?
 
+    report_queue(snapshot)
+    Rails.logger.error("[operations] queue unhealthy: #{snapshot.problems.join('; ')}")
+    false
+  end
+
+  # Failed jobs alone are a warning: the queue itself still works.
+  def report_queue(snapshot)
     only_failed_jobs = snapshot.supervisor_ok? && snapshot.backlog_ok? && snapshot.missed_recurring.empty?
     Sentry.capture_message(
       'Background queue is unhealthy',
@@ -55,8 +62,6 @@ class OperationsCheck
       extra: { problems: snapshot.problems, failed_jobs_by_class: failed_jobs_by_class,
                waiting_jobs: snapshot.waiting_count }
     )
-    Rails.logger.error("[operations] queue unhealthy: #{snapshot.problems.join('; ')}")
-    false
   end
 
   # Solid Queue does not make up for a run that was due while the process was
@@ -79,19 +84,23 @@ class OperationsCheck
     SolidQueue::FailedExecution.joins(:job).group('solid_queue_jobs.class_name').count
   end
 
-  def check_photo_moderation
+  def photos_screened?
     abandoned = PhotoModerationSweep.abandoned.count
     return true if abandoned.zero?
 
+    report_photos(abandoned)
+    Rails.logger.warn("[operations] #{abandoned} photo(s) could not be screened after " \
+                      "#{PhotoModerationSweep::MAX_ATTEMPTS} attempts")
+    false
+  end
+
+  def report_photos(abandoned)
     Sentry.capture_message(
       'Photos could not be screened by moderation',
       level: :warning, fingerprint: %w[operations-check photo-moderation],
       tags: { alert: 'photo_moderation' },
       extra: { photos_given_up_on: abandoned, photos_waiting_for_the_sweep: PhotoModerationSweep.pending.count }
     )
-    Rails.logger.warn("[operations] #{abandoned} photo(s) could not be screened after " \
-                      "#{PhotoModerationSweep::MAX_ATTEMPTS} attempts")
-    false
   end
 
   def check_in(healthy)

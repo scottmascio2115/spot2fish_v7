@@ -13,7 +13,7 @@
 # Inherits from ActionController::Base like the /up health check: no session,
 # no sign-in, no terms gate. Never cached downstream, so a proxy cannot answer
 # for a release that has gone unhealthy.
-class ReadinessController < ActionController::Base
+class ReadinessController < ActionController::Base # rubocop:disable Rails/ApplicationController -- no session or sign-in, like /up
   def show
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Robots-Tag'] = 'noindex'

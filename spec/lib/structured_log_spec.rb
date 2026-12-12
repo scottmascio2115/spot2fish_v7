@@ -45,7 +45,7 @@ RSpec.describe StructuredLog do
       logger.info(nil)
       logger.info(StandardError.new('an error object'))
 
-      expect(lines.map { |line| line['message'] }).to eq(['caf? ?', 'nil', '#<StandardError: an error object>'])
+      expect(lines.pluck('message')).to eq(['caf? ?', 'nil', '#<StandardError: an error object>'])
     end
 
     it 'cuts an enormous message short' do
@@ -110,7 +110,7 @@ RSpec.describe StructuredLog do
       described_class::RequestLogger.new(inner).call(env)
       logger.info('after')
 
-      expect(lines.map { |line| line['request_id'] }).to eq(['req-1234', 'req-1234', nil])
+      expect(lines.pluck('request_id')).to eq(['req-1234', 'req-1234', nil])
     end
 
     it 'forgets the request id when the app raises' do

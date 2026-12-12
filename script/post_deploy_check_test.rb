@@ -136,6 +136,10 @@ module PostDeployCheckTest
       request = Net::HTTP::Get.new(path)
       request['Host'] = host if host
       request['X-Forwarded-Proto'] = scheme
+      # The rig asks /up/ready far more often than its per-address rate limit
+      # allows one caller; as behind a real router, each ask comes from the
+      # address the router reports (here a different documentation address).
+      request['X-Forwarded-For'] = "198.51.100.#{((@asks = @asks.to_i + 1) % 250) + 1}" if path.start_with?('/up/ready')
       request['Accept-Encoding'] = 'identity'
       upstream = Net::HTTP.new('127.0.0.1', @upstream_port).request(request)
       headers = upstream.each_header.to_h.except('transfer-encoding', 'connection', 'content-length')
@@ -353,6 +357,8 @@ module PostDeployCheckTest
         router.fault = nil
         output.include?('not ready: cache_redis, queue_supervisor')
       end
+    end
+    step('Production monitor: certificate, closed port, usage') do
       expiring = Router.new(upstream_port: server.port, dir: dir, valid_for: 13 * 86_400, name: 'expiring')
       result = run_monitor(expiring)
       check('a certificate with 13 days left') { result[:status] == 1 && result[:failed] == %w[tls-certificate] }
@@ -403,7 +409,7 @@ module PostDeployCheckTest
       check('it names the release and the environment') do
         line['revision'] == built_revision[0, 12] && line['env'] == 'production'
       end
-      check('it has no parameters') { (line.keys & %w[params parameters query]).empty? }
+      check('it has no parameters') { !line.keys.intersect?(%w[params parameters query]) }
       log = server.log
       check('no parameter value is anywhere in the log') { SECRET_VALUES.none? { |value| log.include?(value) } }
       check('Rails\' prose request lines are gone') do

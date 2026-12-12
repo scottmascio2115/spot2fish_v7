@@ -82,8 +82,7 @@ RSpec.describe 'Sentry error context', :sentry_capture do
     end
 
     it 'carries the same id as the response header, so the event can be matched to the request log line' do
-      allow(TurnstileVerifier).to receive(:configured?).and_return(true)
-      allow(TurnstileVerifier).to receive(:secret_key).and_return('turnstile-secret-value')
+      allow(TurnstileVerifier).to receive_messages(configured?: true, secret_key: 'turnstile-secret-value')
       allow(TurnstileVerifier).to receive(:post).and_raise(Net::OpenTimeout, 'execution expired')
 
       post ai_fishing_guide_path, params: { prompt: 'any tips?', 'cf-turnstile-response' => 'token' },
@@ -105,7 +104,9 @@ RSpec.describe 'Sentry error context', :sentry_capture do
 
     before do
       SolidQueue::Job.destroy_all
+      # rubocop:disable Rails/ApplicationJob -- the point: a job without ApplicationJob's rescue, like Rails' own
       stub_const('PlainFailingJob', Class.new(ActiveJob::Base) do
+        # rubocop:enable Rails/ApplicationJob
         queue_as :mailers
 
         def perform(_email, _note)
@@ -213,8 +214,7 @@ RSpec.describe 'Sentry error context', :sentry_capture do
 
   describe 'Turnstile verification failing (capture_exception with level and tags)' do
     it 'is reported as a warning tagged turnstile, without the token' do
-      allow(TurnstileVerifier).to receive(:configured?).and_return(true)
-      allow(TurnstileVerifier).to receive(:secret_key).and_return('turnstile-secret-value')
+      allow(TurnstileVerifier).to receive_messages(configured?: true, secret_key: 'turnstile-secret-value')
       allow(TurnstileVerifier).to receive(:post).and_raise(Net::OpenTimeout, 'execution expired')
 
       expect(TurnstileVerifier.verify('visitor-token-5512', remoteip: '203.0.113.9')).to be(false)

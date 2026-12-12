@@ -19,12 +19,14 @@ module QueueState
     case state
     when :ready then SolidQueue::ReadyExecution.create!(job: job, queue_name: 'default', priority: 0, created_at: at)
     when :failed then SolidQueue::FailedExecution.create!(job: job, exception: RuntimeError.new('boom'), created_at: at)
-    when :running
-      process = SolidQueue::Process.create!(kind: 'Worker', name: "w-#{SecureRandom.hex(4)}", pid: 1, hostname: 'spec',
-                                            last_heartbeat_at: Time.current)
-      SolidQueue::ClaimedExecution.create!(job: job, process: process, created_at: at)
+    when :running then SolidQueue::ClaimedExecution.create!(job: job, process: worker_process, created_at: at)
     end
     job
+  end
+
+  def worker_process
+    SolidQueue::Process.create!(kind: 'Worker', name: "w-#{SecureRandom.hex(4)}", pid: 1, hostname: 'spec',
+                                last_heartbeat_at: Time.current)
   end
 
   def recurring_task(key, schedule:, created_at: 1.week.ago, command: 'ThrottleLog.prune!')

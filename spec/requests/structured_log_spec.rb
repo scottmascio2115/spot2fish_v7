@@ -56,9 +56,10 @@ RSpec.describe 'Structured request log', type: :request do
   end
 
   def expect_clean_log
-    expect(io.string.lines).to all(start_with('{'))
-    secrets.each { |secret| expect(io.string).not_to include(secret) }
-    expect(io.string).not_to match(/Started |Processing by|Parameters:|Completed \d{3}|Rendered /)
+    log = io.string
+    expect(log.lines).to all(start_with('{'))
+    expect(secrets.select { |secret| log.include?(secret) }).to be_empty
+    expect(log).not_to match(/Started |Processing by|Parameters:|Completed \d{3}|Rendered /)
   end
 
   it 'writes one line per request with its id, route, status and duration' do

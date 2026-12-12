@@ -31,7 +31,7 @@
 #   RECURRING_ALARM_GRACE Readiness waits longer, so a missed run that is about
 #                         to be re-run does not page anyone; past this, the
 #                         catch-up did not happen either.
-class QueueHealth
+class QueueHealth # rubocop:disable Metrics/ClassLength -- one place for every queue threshold and how it is measured
   HEARTBEAT_MAX_AGE = 3.minutes
   WAITING_MAX_AGE = 5.minutes
   RUNNING_MAX_AGE = 15.minutes
@@ -118,16 +118,20 @@ class QueueHealth
   def snapshot
     heartbeats = freshest_heartbeats
     Snapshot.new(
-      missing_processes: REQUIRED_PROCESSES - heartbeats.keys,
-      heartbeat_age: age(heartbeats.values.min),
-      waiting_count: SolidQueue::ReadyExecution.count + overdue_scheduled.count,
-      oldest_waiting_age: age([SolidQueue::ReadyExecution.minimum(:created_at),
-                               overdue_scheduled.minimum(:scheduled_at)].compact.min),
-      oldest_running_age: age(SolidQueue::ClaimedExecution.minimum(:created_at)),
+      missing_processes: REQUIRED_PROCESSES - heartbeats.keys, heartbeat_age: age(heartbeats.values.min),
       failed_count: SolidQueue::FailedExecution.count,
       missed_recurring: missed_recurring_tasks(RECURRING_GRACE).map(&:key),
-      overdue_recurring: missed_recurring_tasks(RECURRING_ALARM_GRACE).map(&:key)
+      overdue_recurring: missed_recurring_tasks(RECURRING_ALARM_GRACE).map(&:key), **backlog
     )
+  end
+
+  def backlog
+    oldest_waiting = [SolidQueue::ReadyExecution.minimum(:created_at), overdue_scheduled.minimum(:scheduled_at)]
+    {
+      waiting_count: SolidQueue::ReadyExecution.count + overdue_scheduled.count,
+      oldest_waiting_age: age(oldest_waiting.compact.min),
+      oldest_running_age: age(SolidQueue::ClaimedExecution.minimum(:created_at))
+    }
   end
 
   def missed_recurring_tasks(grace)

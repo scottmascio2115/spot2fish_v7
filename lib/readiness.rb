@@ -29,7 +29,7 @@ require 'timeout'
 # The cache is deliberately not Rails.cache: that is Redis, one of the things
 # being checked, and it fails open. The storage check makes a network call, so
 # it is kept longer (STORAGE_CACHE_FOR); it only looks, it never writes.
-module Readiness
+module Readiness # rubocop:disable Metrics/ModuleLength -- one short method per dependency
   CACHE_FOR = 10
   STORAGE_CACHE_FOR = 60
   CHECK_TIMEOUT = 3
@@ -92,7 +92,7 @@ module Readiness
       return result if result == SKIPPED
 
       result ? OK : FAIL
-    rescue StandardError, Timeout::Error => e
+    rescue StandardError => e
       Rails.logger.warn("[readiness] #{name} failed: #{e.class}")
       FAIL
     end
@@ -103,7 +103,7 @@ module Readiness
 
     def queue_snapshot
       Timeout.timeout(CHECK_TIMEOUT) { QueueHealth.snapshot } if QueueHealth.active?
-    rescue StandardError, Timeout::Error => e
+    rescue StandardError => e
       Rails.logger.warn("[readiness] queue snapshot failed: #{e.class}")
       :unreadable
     end
@@ -120,7 +120,7 @@ module Readiness
       ActiveRecord::Base.connection_pool.with_connection { |connection| connection.select_value('SELECT 1') == 1 }
     end
 
-    def migrations
+    def migrations # rubocop:disable Naming/PredicateMethod -- named after the dependency, like every check here
       !ActiveRecord::Base.connection_pool.migration_context.needs_migration?
     end
 
@@ -133,7 +133,7 @@ module Readiness
 
     def cable_redis
       pubsub = ActionCable.server.pubsub
-      return SKIPPED unless pubsub.class.name == 'ActionCable::SubscriptionAdapter::Redis'
+      return SKIPPED unless pubsub.respond_to?(:redis_connection_for_broadcasts, true)
 
       # The connection broadcasts are published on (private in the adapter; it
       # has no public health check).
