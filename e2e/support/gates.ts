@@ -1,20 +1,58 @@
-import { expect, type Browser, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 import { backdoor, newVisitor, runId, seedAnglers, signIn, type Angler } from './journey';
 
 // Shared by the gates in e2e/gates/: a fixed world of content
 // (e2e/support/backdoor/showcase.rb) and the list of pages the journeys visit.
 
+type Session = Awaited<ReturnType<BrowserContext['storageState']>>;
+
 export type World = {
   me: Angler; crew: Angler; admin: Angler;
+  // Signed-in sessions, made once: every gate that needs the angler or the
+  // admin starts from these cookies instead of signing in again (the sign-in
+  // form is throttled per account, and dozens of sign-ins would trip it).
+  sessions: { angler: Session; admin: Session };
   fish_slug: string | null; public_spot: { id: number; slug: string };
   my_spot_id: number; my_catch_id: number; trip_id: number; post_id: number; trophy_id: number | null;
 };
 
-export async function seedWorld(testInfo: TestInfo): Promise<World> {
-  const run = runId(testInfo);
-  const { anglers } = await seedAnglers(run, [{ key: 'me', follows: ['crew'] }, { key: 'crew' }, { key: 'admin', admin: true }]);
-  const made = await backdoor<Omit<World, 'me' | 'crew' | 'admin'>>('showcase', { run, me_id: anglers.me.id, crew_id: anglers.crew.id });
-  return { me: anglers.me, crew: anglers.crew, admin: anglers.admin, ...made };
+// One world serves every gate in a run: the gates only read it, and each extra
+// copy would put more public posts and spots in front of the journeys that
+// share this database. The first test to ask builds it; the others (in other
+// worker processes) wait for the file it leaves. e2e/global-setup.ts removes
+// the file, so every run starts with a world of its own.
+export const WORLD_FILE = path.resolve(__dirname, '..', '..', 'tmp', 'e2e-gates-world.json');
+
+export async function seedWorld(browser: Browser, testInfo: TestInfo): Promise<World> {
+  fs.mkdirSync(path.dirname(WORLD_FILE), { recursive: true });
+  let builder = false;
+  try {
+    fs.closeSync(fs.openSync(`${WORLD_FILE}.lock`, 'wx'));
+    builder = true;
+  } catch { /* another worker is building it */ }
+
+  if (builder) {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'me', follows: ['crew'] }, { key: 'crew' }, { key: 'admin', admin: true }]);
+    const made = await backdoor<Omit<World, 'me' | 'crew' | 'admin' | 'sessions'>>('showcase', { run, me_id: anglers.me.id, crew_id: anglers.crew.id });
+    const sessions = { angler: await session(browser, anglers.me), admin: await session(browser, anglers.admin) };
+    const world: World = { me: anglers.me, crew: anglers.crew, admin: anglers.admin, sessions, ...made };
+    fs.writeFileSync(`${WORLD_FILE}.partial`, JSON.stringify(world));
+    fs.renameSync(`${WORLD_FILE}.partial`, WORLD_FILE);
+    return world;
+  }
+  await expect.poll(() => fs.existsSync(WORLD_FILE), { message: 'the gates world is built', timeout: 60_000 }).toBe(true);
+  return JSON.parse(fs.readFileSync(WORLD_FILE, 'utf8')) as World;
+}
+
+async function session(browser: Browser, angler: Angler): Promise<Session> {
+  const context = await newVisitor(browser);
+  await signIn(await context.newPage(), angler.email);
+  const state = await context.storageState();
+  await context.close();
+  return state;
 }
 
 export type Role = 'visitor' | 'angler' | 'admin';
@@ -82,10 +120,9 @@ export const ROLES: Role[] = ['visitor', 'angler', 'admin'];
 // what the visitor chose with the app bar's toggle (stored, applied pre-paint).
 export async function openAs(browser: Browser, role: Role, world: World, theme?: 'light' | 'dark'): Promise<Page> {
   const context = await newVisitor(browser);
+  if (role !== 'visitor') await context.addCookies(world.sessions[role].cookies);
   if (theme) await context.addInitScript((value) => localStorage.setItem('theme', value), theme);
-  const page = await context.newPage();
-  if (role !== 'visitor') await signIn(page, role === 'admin' ? world.admin.email : world.me.email);
-  return page;
+  return context.newPage();
 }
 
 // Opens a page and waits until it has settled the way a person sees it: the

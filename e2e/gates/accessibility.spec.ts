@@ -39,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
   for (const role of ROLES) {
     test(`${role} pages have no serious accessibility violations (${theme} theme)`, async ({ browser }, testInfo) => {
       test.setTimeout(300_000);
-      const world: World = await seedWorld(testInfo);
+      const world: World = await seedWorld(browser, testInfo);
       const page = await openAs(browser, role, world, theme);
       const report: Record<string, Finding[]> = {};
 

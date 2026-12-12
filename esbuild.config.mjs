@@ -12,30 +12,36 @@
 import * as esbuild from "esbuild"
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 
 const sourceDir = "app/javascript"
 const production = [process.env.NODE_ENV, process.env.RAILS_ENV].includes("production")
-const watch = process.argv.includes("--watch")
 
-// Every top-level file is its own bundle (application, abraham, frame_missing),
-// the same set the old `esbuild app/javascript/*.*` glob picked up.
-const entryPoints = readdirSync(sourceDir, { withFileTypes: true })
+// Every top-level file is its own bundle (application, abraham, admin,
+// frame_missing), the same set the old `esbuild app/javascript/*.*` glob
+// picked up.
+export const entryPoints = () => readdirSync(sourceDir, { withFileTypes: true })
   .filter((entry) => entry.isFile() && entry.name.includes("."))
   .map((entry) => join(sourceDir, entry.name))
 
-const options = {
-  entryPoints,
+// script/bundle_budget.mjs builds with `buildOptions(true)` to weigh exactly
+// what a deploy ships.
+export const buildOptions = (minified = production) => ({
+  entryPoints: entryPoints(),
   bundle: true,
   outdir: "app/assets/builds",
   publicPath: "assets",
-  minify: production,
-  sourcemap: !production,
+  minify: minified,
+  sourcemap: !minified,
   logLevel: "info",
-}
+})
 
-if (watch) {
-  const context = await esbuild.context(options)
-  await context.watch()
-} else {
-  await esbuild.build(options)
+// Run as a script (`node esbuild.config.mjs`), not when imported.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes("--watch")) {
+    const context = await esbuild.context(buildOptions())
+    await context.watch()
+  } else {
+    await esbuild.build(buildOptions())
+  }
 }

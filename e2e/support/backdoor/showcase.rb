@@ -18,18 +18,29 @@ module E2eBackdoor
       crew = User.find(payload.fetch('crew_id'))
       fish = Fish.create!(name: "Gatefish #{run}", water_type: 'freshwater')
 
-      public_spot = spot(crew, "Gate Pier #{run}", :public_spot)
-      my_spot = spot(me, "Gate Cove #{run}", :private_spot)
-      trophy_catch = angler_catch(crew, fish, public_spot, weight: 6.4, length: 22.5)
-      angler_catch(crew, fish, nil, weight: 2.1, length: 14.0)
-      my_catch = angler_catch(me, fish, my_spot, weight: 3.3, length: 17.0)
-      posts = posts(crew, me, run)
-      trip = trip(me, my_spot, run)
-      Report.create!(user: me, reportable: posts[:reported], reason: 'Spam')
+      mine = own_content(me, fish, run)
+      theirs = crew_content(crew, me, fish, run)
+      Report.create!(user: me, reportable: theirs[:reported], reason: 'Spam')
+      describe(fish, mine, theirs)
+    end
 
-      { fish_slug: fish.try(:slug), public_spot: { id: public_spot.id, slug: public_spot.slug },
-        my_spot_id: my_spot.id, my_catch_id: my_catch.id, trip_id: trip.id, post_id: posts[:commented].id,
-        trophy_id: trophy_catch.trophies.first&.id }
+    def describe(fish, mine, theirs)
+      { fish_slug: fish.try(:slug), public_spot: theirs[:spot].slice(:id, :slug),
+        my_spot_id: mine[:spot].id, my_catch_id: mine[:catch].id, trip_id: mine[:trip].id,
+        post_id: theirs[:commented].id, trophy_id: theirs[:catch].trophies.first&.id }
+    end
+
+    def own_content(owner, fish, run)
+      spot = spot(owner, "Gate Cove #{run}", :private_spot)
+      owner.posts.create!(body: "My own note #{run}")
+      { spot: spot, catch: angler_catch(owner, fish, spot, weight: 3.3, length: 17.0), trip: trip(owner, spot, run) }
+    end
+
+    def crew_content(crew, viewer, fish, run)
+      spot = spot(crew, "Gate Pier #{run}", :public_spot)
+      trophy_catch = angler_catch(crew, fish, spot, weight: 6.4, length: 22.5)
+      angler_catch(crew, fish, nil, weight: 2.1, length: 14.0)
+      { spot: spot, catch: trophy_catch }.merge(posts(crew, viewer, run))
     end
 
     def spot(owner, name, visibility)
@@ -54,7 +65,6 @@ module E2eBackdoor
       attach(with_photo)
       with_photo.save!
       crew.posts.create!(body: "Worth a watch #{run}", link_url: 'https://www.youtube.com/watch?v=VKieO1LZz6w')
-      viewer.posts.create!(body: "My own note #{run}")
       # Reported content is hidden from feeds until an admin reviews it.
       { commented: commented, reported: crew.posts.create!(body: "Buy cheap lures here #{run}") }
     end

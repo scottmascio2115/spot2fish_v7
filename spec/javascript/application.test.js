@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest"
 
 // The app entry point, loaded for real: Turbo, the Stimulus manifest, the
-// Material registrations and Chartkick all import cleanly under jsdom. Only
+// Material registrations all import cleanly under jsdom. Only
 // the Google Maps API (a remote script in production) is faked, per test.
 //
 // Importing it installs document/window listeners once for this file, so every
@@ -24,7 +24,7 @@ beforeAll(async () => {
   ;(globalThis.litIssuedWarnings ??= new Set()).add("dev-mode")
   await import("../../app/javascript/application.js")
   ;({ application } = await import("../../app/javascript/controllers/application.js"))
-  // The whole bundle (Turbo, Material, Chart.js) is transformed here; allow for
+  // The whole bundle (Turbo, Material) is transformed here; allow for
   // a loaded CI machine running every test file in parallel with coverage on.
 }, 60_000)
 
@@ -67,9 +67,8 @@ describe("application.js registrations", () => {
     expect(window.Stimulus).toBe(application)
   })
 
-  it("exposes Chartkick with the Chart.js adapter the admin charts need", () => {
-    expect(window.Chartkick).toBeDefined()
-    expect(window.Chartkick.adapters.map((adapter) => adapter.name)).toContain("chartjs")
+  it("leaves the chart libraries to the admin bundle", () => {
+    expect(window.Chartkick).toBeUndefined()
   })
 
   it("exposes initMap for the Google Maps async loader callback", () => {

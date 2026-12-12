@@ -105,6 +105,11 @@ Rails.application.configure do
     }
     config.action_mailer.default_url_options = { host: '127.0.0.1', port: ENV.fetch('PORT', 3000).to_i }
 
+    # Query count per request, as a response header, for the performance gate
+    # (e2e/gates/performance.spec.ts).
+    require_relative '../../e2e/support/request_stats'
+    config.middleware.use E2eRequestStats
+
     config.after_initialize do
       # The Nominatim lookup only speaks HTTPS; the local stub is plain HTTP.
       Geocoder::Lookup.get(:nominatim).class.prepend(Module.new { def supported_protocols = %i[http https] })

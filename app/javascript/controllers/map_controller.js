@@ -21,6 +21,22 @@ export default class extends Controller {
     if (!this.hasCoordinate("lat") || !this.hasCoordinate("lng")) return
     if (!Number.isFinite(this.latValue) || !Number.isFinite(this.lngValue)) return
 
+    // A feed page holds a map per spot card, most of them far below the fold;
+    // drawing each on connect fetched a dozen tiles apiece for maps nobody had
+    // scrolled to. Draw a map when its card comes near the viewport instead.
+    if (typeof IntersectionObserver === "undefined") return this.draw()
+
+    this.observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      this.stopObserving()
+      this.draw()
+    }, { rootMargin: "200px" })
+    this.observer.observe(this.element)
+  }
+
+  draw() {
+    if (this.map) return
+
     this.map = L.map(this.element, {
       center: [this.latValue, this.lngValue],
       zoom: this.zoomValue,
@@ -56,7 +72,13 @@ export default class extends Controller {
     return raw !== null && raw.trim() !== ""
   }
 
+  stopObserving() {
+    this.observer?.disconnect()
+    this.observer = null
+  }
+
   disconnect() {
+    this.stopObserving()
     if (this.map) {
       this.map.remove()
       this.map = null

@@ -1,0 +1,88 @@
+// Bundle size budgets: `yarn budget` (and e2e/gates/bundle_budget.spec.ts, so
+// the Playwright job fails when one is exceeded).
+//
+// Weighs what a deploy ships: the JavaScript bundles built exactly as
+// `NODE_ENV=production yarn build` builds them (esbuild.config.mjs, minified)
+// and the stylesheet as `yarn build:css` builds it, each gzipped at level 9,
+// which is what the asset pipeline writes next to every file and what a
+// browser downloads. Nothing is written to disk.
+//
+// A budget is the size on the day it was set plus a few percent of headroom.
+// Going over is a decision, not an accident: find what grew (the table printed
+// on failure lists each bundle's heaviest packages), remove it or move it to a
+// bundle fewer people load, and only then raise the number here, in the same
+// change, with the reason in the commit.
+import * as esbuild from "esbuild"
+import * as sass from "sass"
+import { gzipSync } from "node:zlib"
+import { basename } from "node:path"
+import { pathToFileURL } from "node:url"
+import { buildOptions } from "../esbuild.config.mjs"
+
+// Gzipped bytes. Sizes when set (2026-12): application.js 160.4 kB,
+// admin.js 96.5 kB, abraham.js 18.5 kB, application.css 19.8 kB.
+export const BUDGETS = {
+  "application.js": 165_000, // every page: Turbo, Stimulus, Material, Leaflet, flatpickr
+  "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
+  "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
+  "frame_missing.js": 300,
+  "application.css": 21_000,
+}
+
+const gzipped = (bytes) => gzipSync(bytes, { level: 9 }).length
+const kb = (bytes) => `${(bytes / 1000).toFixed(1)} kB`
+
+// The packages that weigh most in one bundle, from esbuild's metafile.
+function heaviest(output) {
+  const byPackage = {}
+  for (const [input, { bytesInOutput }] of Object.entries(output?.inputs ?? {})) {
+    const name = input.match(/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] ?? "(app code)"
+    byPackage[name] = (byPackage[name] ?? 0) + bytesInOutput
+  }
+  return Object.entries(byPackage).sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([name, bytes]) => `${name} ${kb(bytes)}`).join(", ")
+}
+
+export async function measure() {
+  const result = await esbuild.build({ ...buildOptions(true), write: false, metafile: true, logLevel: "silent" })
+  const sizes = result.outputFiles.map((file) => {
+    const name = basename(file.path)
+    const output = Object.entries(result.metafile.outputs).find(([path]) => basename(path) === name)?.[1]
+    return { name, raw: file.contents.length, gzip: gzipped(file.contents), detail: heaviest(output) }
+  })
+  const css = sass.compile("app/assets/stylesheets/application.scss", { style: "compressed", loadPaths: ["node_modules"] }).css
+  sizes.push({ name: "application.css", raw: Buffer.byteLength(css), gzip: gzipped(Buffer.from(css)), detail: "" })
+  return sizes
+}
+
+export async function check() {
+  const sizes = await measure()
+  const lines = []
+  const failures = []
+  for (const { name, raw, gzip, detail } of sizes) {
+    const budget = BUDGETS[name]
+    if (budget === undefined) {
+      failures.push(`${name} has no budget: add one to BUDGETS in script/bundle_budget.mjs (it is ${kb(gzip)} gzipped).`)
+      continue
+    }
+    const over = gzip > budget
+    lines.push(`${over ? "OVER" : "ok  "}  ${name.padEnd(18)} ${kb(gzip).padStart(9)} gzipped of ${kb(budget).padStart(9)}  (${kb(raw)} minified)`)
+    if (over) {
+      failures.push(`${name} is ${kb(gzip)} gzipped, ${kb(gzip - budget)} over its ${kb(budget)} budget.`
+        + (detail ? ` Heaviest: ${detail}.` : ""))
+    }
+  }
+  for (const name of Object.keys(BUDGETS)) {
+    if (!sizes.some((size) => size.name === name)) failures.push(`${name} has a budget but was not built: remove it from BUDGETS.`)
+  }
+  return { lines, failures }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { lines, failures } = await check()
+  console.log(lines.join("\n"))
+  if (failures.length) {
+    console.error(`\nBundle budget exceeded:\n  ${failures.join("\n  ")}\n\nSee the header of script/bundle_budget.mjs for what to do.`)
+    process.exit(1)
+  }
+}

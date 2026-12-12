@@ -12,15 +12,6 @@ import { application } from "./controllers/application"
 import NestedForm from "stimulus-rails-nested-form"
 application.register("nested-form", NestedForm)
 
-// Admin dashboard charts. Chartkick reads the JSON payloads emitted by the
-// chartkick gem's view helpers and (re)renders them on turbo:load, so admin
-// charts survive Turbo navigations without extra wiring.
-import Chartkick from "chartkick"
-import { Chart } from "chart.js/auto"
-import "chartjs-adapter-date-fns"
-Chartkick.use(Chart)
-window.Chartkick = Chartkick
-
 const showSpinner = () => document.getElementById('spinner')?.classList.add('show');
 const hideSpinner = () => document.getElementById('spinner')?.classList.remove('show');
 
