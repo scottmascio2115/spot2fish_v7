@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_003000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -191,6 +191,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_003000) do
     t.index ["chat_id"], name: "index_messages_on_chat_id"
   end
 
+  create_table "photo_screenings", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "status", null: false
+    t.integer "attempts", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blob_id"], name: "index_photo_screenings_on_blob_id", unique: true
+    t.index ["status"], name: "index_photo_screenings_on_status"
+  end
+
   create_table "posts", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.text "body"
@@ -230,6 +240,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_003000) do
     t.index ["reportable_type", "reportable_id"], name: "index_reports_pending_on_reportable", where: "(status = 0)"
     t.index ["user_id", "reportable_type", "reportable_id"], name: "index_reports_on_user_and_reportable", unique: true
     t.index ["user_id"], name: "index_reports_on_user_id"
+  end
+
+  create_table "skipper_daily_reports", force: :cascade do |t|
+    t.date "day", null: false
+    t.integer "prompts", default: 0, null: false
+    t.integer "signed_in_prompts", default: 0, null: false
+    t.integer "guest_prompts", default: 0, null: false
+    t.integer "members_at_cap", default: 0, null: false
+    t.integer "guests_at_cap", default: 0, null: false
+    t.integer "answer_errors", default: 0, null: false
+    t.integer "peak_global_prompts", default: 0, null: false
+    t.datetime "cap_alerted_at"
+    t.datetime "finalized_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day"], name: "index_skipper_daily_reports_on_day", unique: true
   end
 
   create_table "solid_queue_batch_executions", force: :cascade do |t|
@@ -561,6 +587,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_003000) do
   add_foreign_key "follows", "users", column: "follower_id"
   add_foreign_key "likes", "users"
   add_foreign_key "messages", "chats"
+  add_foreign_key "photo_screenings", "active_storage_blobs", column: "blob_id", on_delete: :cascade
   add_foreign_key "posts", "users"
   add_foreign_key "recasts", "posts"
   add_foreign_key "recasts", "users"

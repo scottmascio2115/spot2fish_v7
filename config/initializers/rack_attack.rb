@@ -59,6 +59,14 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
     req.ip if route_path(req).start_with?('/smoke_test/')
   end
 
+  # The readiness endpoint (ReadinessController) is public. Its answer is cached
+  # in the process for a few seconds, so a flood cannot reach the database; this
+  # keeps one address from holding web threads with it. The monitor asks once
+  # every 15 minutes and the post-deploy gate once per deploy.
+  throttle('readiness/ip', limit: 30, period: 1.minute) do |req|
+    req.ip if req.get? && route_path(req) == '/up/ready'
+  end
+
   # Per-IP burst limit on AI POSTs.
   throttle('ai/ip', limit: 15, period: 1.hour) do |req|
     req.ip if ai_request?(req)

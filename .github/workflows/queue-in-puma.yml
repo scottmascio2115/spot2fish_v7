@@ -123,6 +123,7 @@ jobs:
           fi
           tail -n 15 negative-control.log
           # It must have failed for the right reason: jobs stored, never run.
+          grep -q "ok: /up/ready answered 503 with queue_supervisor" negative-control.log
           grep -q "ok: jobs stored in the queue table (5)" negative-control.log
           grep -q "FAILED: unfinished jobs: expected 0, still 5" negative-control.log
           echo "Failed as it should: jobs were stored and nothing ran them."

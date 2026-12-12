@@ -57,8 +57,10 @@ module RouteAccess
     'devise/confirmations#create' => 'resends the confirmation email (throttled)',
     'devise/confirmations#show' => 'confirms an account: the emailed token is the credential',
 
-    # Operations. Neither carries user data.
+    # Operations. None carries user data.
     'revisions#show' => 'which commit is answering: read by the post-deploy gate, no user data',
+    'readiness#show' => 'ok/fail word per dependency for the post-deploy gate and the monitor: no data, ' \
+                        'answer cached in-process and throttled per IP',
     # Not open in practice: both answer a bare 404 without the smoke token and
     # can only touch reserved `.invalid` smoke sign-up accounts
     # (spec/requests/smoke_signup_spec.rb). Listed because they have no session.

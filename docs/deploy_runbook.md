@@ -200,8 +200,10 @@ Run all of them. A failure in 1 to 5 is a stop condition (section 5).
    lower by exactly the `removed N row(s)` counts in the release log.
 
 5. The post-deploy gate passes. It runs `bin/post-deploy-check` (which repeats
-   check 1 and adds the deployed revision, security headers, assets, cache
-   headers, robots and sitemap) and then the Playwright smoke suite: sign-in,
+   check 1 and adds readiness (`/up/ready`: database and migrations, Redis, the
+   queue's processes and backlog, recurring tasks, storage; a 503 names the
+   failing dependency, see `docs/operations.md`), the deployed revision,
+   security headers, assets, cache headers, robots and sitemap) and then the Playwright smoke suite: sign-in,
    the signed-in pages, sign-out and sign-up. Give it the commit that was
    deployed; it waits for that commit to start answering:
 
@@ -210,8 +212,16 @@ Run all of them. A failure in 1 to 5 is a stop condition (section 5).
    sleep 20 && gh run watch "$(gh run list --workflow smoke.yml -L 1 --json databaseId --jq '.[0].databaseId')" --exit-status
    ```
 
-6. No new error class in Sentry in the first 15 minutes, and no
-   `Completed 500` in `heroku logs -a <app> -n 1500`.
+6. No new error class in Sentry in the first 15 minutes (events carry the
+   release, so filter on the deployed commit), and no request line with
+   `"status":500` in `heroku logs -a <app> -n 1500` (logs are JSON, one
+   request per line; with `LOG_FORMAT=plain` the line is `Completed 500`).
+
+7. From then on the release is watched without anyone looking: the production
+   monitor workflow every 15 minutes (`gh run list --workflow monitor.yml -L 8`)
+   and the operations check every 10 minutes (Sentry alerts and the
+   `operations-check` cron monitor). `docs/operations.md` says what each alarm
+   means and the first step for it.
 
 ### One-time tasks for this deploy
 
@@ -251,7 +261,7 @@ Stop, do not continue to the next step, and go to section 6 when:
 - the post-deploy gate (check 5) fails. A failed check is a failure: run it again
   only when the run itself never started or was cancelled by the platform;
 - a new error class appears in Sentry at more than a handful of events, or
-  `Completed 500` lines appear for ordinary pages;
+  `"status":500` request lines appear for ordinary pages;
 - row counts for `users`, `spots` or `trips` dropped;
 - jobs are not being worked (check 2) ten minutes after boot.
 
