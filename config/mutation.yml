@@ -197,6 +197,8 @@ subjects:
         reason: "When the holder is unchanged the assignment that follows changes nothing, and saving a record with no changes writes nothing."
       - mutant: "#winning_catch: drop call: `category.to_sym`: drop `.to_sym`"
         reason: "The measure is only used as a hash key in where.not and order, where ActiveRecord treats a string and a symbol column name alike."
+      - mutant: "#contenders: drop call: `category.to_sym`: drop `.to_sym`"
+        reason: "The measure is only used as a hash key in where.not and order, where ActiveRecord treats a string and a symbol column name alike."
 
   - name: Smoke-suite gate
     file: lib/smoke_gate.rb

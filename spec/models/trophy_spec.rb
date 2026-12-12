@@ -97,11 +97,18 @@ RSpec.describe Trophy, type: :model do
       expect(trophy).to be_under_review
       report.dismissed!
       expect(trophy).not_to be_under_review
+    end
+
+    it 'is hidden, but kept, while its winning catch has a pending report' do
+      winner = create(:catch, :public, :with_photo, length: 30)
+      held = described_class.find_by!(catch: winner, category: :length)
 
       # An id no catch has, so the report cannot be matched by its own id.
-      create(:report, id: trophy.catch_id + 10_000, reportable: trophy.catch)
-      expect(trophy).to be_under_review
-      expect(described_class.not_under_review).not_to include(trophy)
+      create(:report, id: winner.id + 10_000, reportable: winner)
+
+      expect(described_class.exists?(held.id)).to be(true)
+      expect(held).to be_under_review
+      expect(described_class.not_under_review).not_to include(held)
     end
 
     it 'is not hidden by a pending report on some other record with the same id' do

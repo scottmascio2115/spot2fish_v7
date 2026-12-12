@@ -349,6 +349,15 @@ RSpec.describe TrophyAwarder do
       expect(holder).to eq(catch)
     end
 
+    it 'never lets a bigger catch of another species take this species\' record' do
+      mine = catch_for(length: 12)
+      create(:catch, :public, :with_photo, fish: create(:fish), length: 99)
+
+      described_class.reevaluate_for(fish.id)
+
+      expect(holder).to eq(mine)
+    end
+
     it 'does nothing, and asks nothing, without a species' do
       expect(count_queries { described_class.reevaluate_for(nil) }).to eq(0)
     end
