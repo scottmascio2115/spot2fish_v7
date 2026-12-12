@@ -66,4 +66,66 @@ RSpec.describe Block, type: :model do
       expect(blocker.block(nil)).to be_nil
     end
   end
+
+  describe '.between? with a missing side' do
+    include QueryCounter
+
+    it 'is false, without asking the database, when either angler is nil' do
+      described_class.create!(blocker: blocker, blocked: blocked)
+
+      expect(count_queries { expect(described_class.between?(nil, blocked)).to be(false) }).to eq(0)
+      expect(count_queries { expect(described_class.between?(blocker, nil)).to be(false) }).to eq(0)
+      expect(count_queries { expect(described_class.between?(nil, nil)).to be(false) }).to eq(0)
+    end
+  end
+
+  it 'does not call an empty block a self-block' do
+    block = described_class.new
+    block.valid?
+
+    expect(block.errors[:blocked_id]).not_to include("can't be yourself")
+  end
+
+  # A shared spot hands over exact coordinates: a block has to take them back.
+  describe 'severing spot shares on create' do
+    # Gives the ownership row an id different from the spot's, so a share
+    # looked up by the wrong column cannot match by coincidence.
+    def spot_owned_by(user)
+      spot = create(:spot, :shared)
+      ownership = UserSpot.create!(user: user, spot: spot)
+      if ownership.id == spot.id
+        ownership.destroy!
+        UserSpot.create!(user: user, spot: spot)
+      end
+      spot
+    end
+
+    it "removes the blocked angler's access to the blocker's spots and the reverse, and nothing else" do
+      bystander = create(:user)
+      mine = spot_owned_by(blocker)
+      theirs = spot_owned_by(blocked)
+      unrelated = spot_owned_by(bystander)
+      given = create(:spot_share, spot: mine, user: blocked)
+      received = create(:spot_share, spot: theirs, user: blocker)
+      kept = [create(:spot_share, spot: mine, user: bystander), create(:spot_share, spot: unrelated, user: blocked),
+              create(:spot_share, spot: unrelated, user: blocker)]
+
+      described_class.create!(blocker: blocker, blocked: blocked)
+
+      expect(SpotShare.where(id: [given.id, received.id])).to be_empty
+      expect(SpotShare.where(id: kept.map(&:id)).count).to eq(3)
+    end
+  end
+
+  describe 'User#unblock' do
+    it 'lifts only the block on that angler' do
+      other = create(:user)
+      blocker.block(blocked)
+      blocker.block(other)
+
+      blocker.unblock(blocked)
+
+      expect(blocker.blocked_users).to contain_exactly(other)
+    end
+  end
 end

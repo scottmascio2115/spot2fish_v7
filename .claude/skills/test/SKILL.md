@@ -50,3 +50,39 @@ The suite is the only reviewer of a change, so CI measures how much of the app i
 - New code in a critical area (a controller action, anything that renders spot coordinates, a moderation or blocking rule, a Skipper limit, an email or push sender) needs its file added to `CRITICAL_FILES` at the coverage it has.
 - If a line truly cannot run under test, wrap it in `# simplecov:disable` / `# simplecov:enable` with a comment that says why. That is visible in review; a lowered floor is not.
 
+## Gates on the change itself
+
+The floor looks at the whole app, so one new untested method does not move it. Three more checks look only at what a pull request changes. No human reviews the diff: these checks are the review. Satisfy them by writing the test, never by going round them.
+
+### 1. Changed lines are tested (`bin/changed-lines-coverage`)
+
+- **Rule.** Every executable line a pull request adds or edits in `app/**/*.rb`, `lib/**/*.rb`, `lib/**/*.rake` and `app/javascript/**/*.js` must be run by the suite: 100%, not a percentage. So must every arm of a conditional it adds or edits (`if`/`unless`/`case`/ternary/`&.`), and every Ruby method it adds or edits must be called at least once (a one-line `def` runs its line when the file loads, so the line count alone would pass it).
+- **Where it runs.** Ruby: the step "Changed-lines coverage gate" of the aggregate `RSpec` check, on both legs' results together. JS: the `Changed JS lines are tested` check (`.github/workflows/pr-gates.yml`). Both print every uncovered file, line and arm in the job summary.
+- **Not gated.** Migrations and everything under `db/`, `app/assets/builds/`, `app/javascript/controllers/index.js` (generated), views, and files outside those folders. A file that only moved is ignored; in a file that moved and changed, only the edited lines count.
+- **Reproduce.** Commit first (the check reads the diff between commits), then:
+
+  ```bash
+  bin/rspec $(bin/spec-for --list | grep _spec.rb)    # or name the spec files; writes coverage/.resultset.json
+  bin/changed-lines-coverage --only ruby --base origin/main
+  yarn test:coverage                                  # writes coverage/js/coverage-final.json
+  bin/changed-lines-coverage --only js --base origin/main
+  ```
+
+  A local run only knows the specs you ran, so a line covered only by a system spec shows as uncovered until you run that spec too.
+- **How to fix a failure.** Write the spec that runs the line and takes the arm, and assert on what it does. Do not add a coverage skip. A skip (`# :nocov: <reason>` ... `# :nocov:`, `# simplecov:disable <reason>`, `/* v8 ignore next -- <reason> */`) is only for code that cannot run under test; it must give its reason on the same line (the check fails one without), every skip a pull request adds is listed in the job summary, and adding one counts as a behaviour change for the next check.
+
+### 2. Tests accompany code (`bin/tests-accompany-code`)
+
+- **Rule.** A pull request that changes Ruby, rake, ERB or JS source under `app/` or `lib/` must add to or edit at least one test file: `spec/**/*_spec.rb`, `spec/javascript/**/*.test.js`, `e2e/**/*.spec.ts` or an iOS `*Tests/*.swift`. Factories and `spec/support` do not count. Deleting or trimming a test counts only when the change itself only removes code.
+- **Needs no test.** A file that only moved; comment and blank-line changes (a comment that switches coverage or lint checking off is not one of these); a view where only the text between tags changed and that has no inline script or style; anything outside `app/` and `lib/` (locale files, docs, styles, config).
+- **Where it runs.** The `Tests accompany code` check (`.github/workflows/pr-gates.yml`). Reproduce: `bin/tests-accompany-code --base origin/main`.
+- **How to fix a failure.** Write the spec that would fail if the new behaviour were wrong. Touching an unrelated spec file to get the check green is cheating, and the changed-lines check will usually catch it anyway.
+
+### 3. Mutation testing of the critical files (`bin/mutation-test`)
+
+- **Why.** Coverage shows a line ran. It does not show a test would fail if the line were wrong. For the files listed in `config/mutation.yml` (spot location privacy, ownership and visibility rules, blocking, the Skipper caps, the sign-in lock, trip deletion, trophies, the smoke-suite gate) the runner makes one small fault at a time: flips a comparison, negates a condition, removes a guard clause, changes a number by one, flips a boolean, swaps `&&`/`||`, drops the last call of a chain. It then runs the spec files named for that file. If they still pass, the mutant survived: nothing would have noticed that bug.
+- **Where it runs.** The `Mutants of the critical files are killed` check (`.github/workflows/mutation.yml`): on pull requests that touch a subject, its specs or the runner; nightly; and on demand. Survivors are listed in the job summary and fail the check. It is our own runner (`script/agent_loop/mutation*.rb`), not the `mutant` gem, whose free licence covers only projects released under an open-source licence, which this repository is not.
+- **Reproduce.** `bin/mutation-test --subject app/models/trip.rb` (one file, a minute or so), `--mutant "<id>"` for one mutant, `--list` to print the mutants without running. It runs in copies of the app under `tmp/mutation/` with databases named `spot2fish_mutation_<n>` and removes both afterwards. Run one at a time.
+- **How to fix a survivor.** Write the example that fails when the code is changed that way, in one of the spec files listed for the subject (a boundary value for a flipped `>=`, the other side of a condition, the case a guard exists for). Only when the changed code cannot behave differently, add the mutant to that subject's `equivalent` list with the reason; an entry without a reason, or one whose mutant a spec now kills, fails the run. Never list a mutant as equivalent to get green, and never remove a method from `only` or a file from the subjects.
+- **Adding to it.** New code that decides who may see a location, who owns or may delete something, who is blocked, or how much Skipper may spend belongs in `config/mutation.yml` (and its path in the workflow's `paths:`), in the pull request that adds it.
+

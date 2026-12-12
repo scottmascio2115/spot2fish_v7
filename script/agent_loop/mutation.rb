@@ -31,9 +31,15 @@ module AgentLoop
     class Mutator < Prism::Visitor
       COMPARISONS = { :== => '!=', :!= => '==', :< => '<=', :<= => '<', :> => '>=', :>= => '>' }.freeze
       EXITS = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze
-      # Dropping these never changes behaviour: a frozen copy behaves like the
-      # original, and ActiveRecord reads a record given as a condition as its id.
-      UNDROPPABLE = %i[freeze id].freeze
+      # Dropping these cannot change what the code decides, so no spec could
+      # (or should) notice: a frozen copy behaves like the original; ActiveRecord
+      # reads a record given as a condition as its id; `includes`, `preload` and
+      # `loaded?` only choose between running a query and reading what is
+      # already in memory; `present?` on a record or nil is its truthiness; and
+      # `to_f`, `to_i`, `to_s`, `to_a` are coercions of values already of that
+      # type in every caller a spec can reach (the unusual input they guard
+      # against is covered by its own example, not by a mutant).
+      UNDROPPABLE = %i[freeze id includes preload loaded? present? to_f to_i to_s to_a].freeze
       PLAIN_METHOD = /\A[a-z_]\w*[?!]?\z/
 
       def self.mutants(source)

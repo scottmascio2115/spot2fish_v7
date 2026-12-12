@@ -10,8 +10,9 @@ name: Mutation testing
 #
 # Runs on pull requests that touch those files, their specs or the runner;
 # nightly, so a spec weakened elsewhere is still caught; and on demand.
-# Bounded in time: the runner stops starting mutants after 13 minutes and
-# fails as unfinished rather than run on.
+# Bounded in time: the mutants are split over four parallel jobs, and each
+# stops starting mutants after 13 minutes and fails as unfinished rather than
+# run on.
 #
 # Needs no secrets and reaches nothing outside the runner: the databases are
 # created in the throwaway Postgres service below.
@@ -65,10 +66,15 @@ concurrency:
 
 jobs:
   mutation:
-    name: Mutants of the critical files are killed
+    name: Mutants of the critical files are killed (${{ matrix.part }}/4)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      # Let every part finish so one run lists every surviving mutant.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:16.6
@@ -105,9 +111,11 @@ jobs:
           yarn build
           yarn build:css
       - name: Run the mutants
+        env:
+          PART: ${{ matrix.part }}
         run: |
           set -o pipefail
-          bin/mutation-test --jobs "$(nproc)" --budget 780 | tee mutation-report.md
+          bin/mutation-test --shard "$PART/4" --jobs "$(nproc)" --budget 780 | tee mutation-report.md
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
@@ -118,7 +126,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.part }}
           path: mutation-report.md
           retention-days: 14
           if-no-files-found: ignore

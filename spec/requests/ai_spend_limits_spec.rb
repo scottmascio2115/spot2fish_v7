@@ -240,4 +240,119 @@ RSpec.describe 'Skipper spend limits, end to end', type: :request do
       expect(other_chat.messages).to be_empty
     end
   end
+
+  # The examples above read the limits from the controller's constants, so they
+  # stay green if a constant is changed. These pin the numbers themselves and
+  # the exact boundary of each cap: a limit that drifts by one is a spend bug.
+  describe 'the limits themselves' do
+    def usage_rows(count, at: 1.hour.ago, **attributes)
+      rows = Array.new(count) do |i|
+        { ip: "10.1.#{i / 250}.#{i % 250}", path: '/ai/fishing_guide', request_method: 'POST',
+          timestamp: at, created_at: at, updated_at: at }.merge(attributes)
+      end
+      ThrottleLog.insert_all(rows)
+    end
+
+    it 'are 3 a day for a guest, 10 for a member, 1,000 app-wide, with 6 messages of context' do
+      expect([AiController::GUEST_PROMPT_LIMIT, AiController::USER_PROMPT_LIMIT,
+              AiController::GLOBAL_DAILY_PROMPT_LIMIT, AiController::MAX_HISTORY_MESSAGES]).to eq([3, 10, 1_000, 6])
+    end
+
+    it 'serves a guest the third prompt of the day and refuses the fourth' do
+      stub_azure
+      create_list(:throttle_log, 2, ip: '127.0.0.1', timestamp: 1.hour.ago)
+
+      ask
+      expect(azure_requests.size).to eq(1)
+
+      ask
+      expect(azure_requests.size).to eq(1)
+      expect(response.body).to include('Free questions used up for today')
+      expect(response.body).not_to include('free question left', 'free questions left')
+    end
+
+    it 'serves a member the tenth prompt of the day and refuses the eleventh' do
+      stub_azure
+      user = create(:user)
+      chat = user.chats.create!
+      sign_in user
+      create_list(:throttle_log, 9, user_id: user.id, timestamp: 1.hour.ago)
+
+      ask('tenth', chat_id: chat.id)
+      expect(azure_requests.size).to eq(1)
+
+      ask('eleventh', chat_id: chat.id)
+      expect(azure_requests.size).to eq(1)
+    end
+
+    it 'serves the thousandth prompt of the day app-wide and refuses the next one' do
+      stub_azure
+      usage_rows(999)
+
+      ask
+      expect(azure_requests.size).to eq(1)
+      expect(ThrottleLog.count).to eq(1_000)
+
+      ask
+      expect(azure_requests.size).to eq(1)
+      expect(response.body).to include('swamped')
+    end
+
+    it 'counts only the last 24 hours towards the app-wide cap' do
+      stub_azure
+      usage_rows(1_000, at: 25.hours.ago)
+
+      ask
+
+      expect(azure_requests.size).to eq(1)
+    end
+
+    it 'sends the system prompt plus exactly six messages of a long conversation, oldest first by time' do
+      stub_azure
+      user = create(:user)
+      chat = user.chats.create!
+      sign_in user
+      # Written first, but dated newest: context is chosen by time, not by id.
+      chat.messages.create!(role: 'assistant', content: 'latest answer', created_at: 1.minute.ago)
+      8.times { |i| chat.messages.create!(role: 'user', content: "older #{i}", created_at: (20 - i).minutes.ago) }
+
+      ask('and at night?', chat_id: chat.id)
+
+      expect(sent_messages.pluck('content')).to eq(
+        [AzureService::GROUNDING_PROMPT, 'older 4', 'older 5', 'older 6', 'older 7', 'latest answer', 'and at night?']
+      )
+    end
+  end
+
+  describe 'what a request sends and records' do
+    it 'asks for beginner tips when a guest sends an empty prompt' do
+      stub_azure
+
+      ask('')
+
+      expect(sent_messages.last).to eq('role' => 'user', 'content' => 'Give me fishing tips for beginners.')
+    end
+
+    it "verifies Turnstile with the token and the guest's IP address" do
+      stub_azure
+      allow(TurnstileVerifier).to receive(:verify).and_return(true)
+
+      ask
+
+      expect(TurnstileVerifier).to have_received(:verify).with('token', remoteip: '127.0.0.1')
+    end
+
+    it 'writes an Azure failure to the error log for a guest and for a member' do
+      stub_azure(status: 500)
+      allow(Rails.logger).to receive(:error)
+
+      ask
+      expect(Rails.logger).to have_received(:error).with(/Error in guest chat_completions: Azure request failed/)
+
+      user = create(:user)
+      sign_in user
+      ask('tips please', chat_id: user.chats.create!.id)
+      expect(Rails.logger).to have_received(:error).with(/Error in chat_completions: Azure request failed \(500\)/)
+    end
+  end
 end

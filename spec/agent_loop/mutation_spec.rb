@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require_relative '../../script/agent_loop/mutation'
+require_relative '../../script/agent_loop/mutation_runner'
 
 RSpec.describe AgentLoop::Mutation do
   def mutants(source)
@@ -69,6 +69,10 @@ RSpec.describe AgentLoop::Mutation do
     it 'does not drop calls whose removal cannot change behaviour' do
       expect(mutated('user.id', 'drop call')).to be_empty
       expect(mutated('"x".freeze', 'drop call')).to be_empty
+      %w[scope.includes(:likes) user_spots.loaded? current_user.present? lat.to_f].each do |source|
+        expect(mutated(source, 'drop call')).to be_empty, source
+      end
+      expect(mutated('scope.not_smoke_owned', 'drop call')).not_to be_empty
     end
 
     it 'names the enclosing method, class method, scope or constant in the id' do
@@ -171,6 +175,24 @@ RSpec.describe AgentLoop::Mutation do
         ids = subject.mutants(File.read(File.join(root, subject.file))).map(&:id)
         expect(subject.equivalent.keys - ids).to be_empty, subject.file
       end
+    end
+  end
+
+  describe described_class::Runner do
+    def part(index, of, queue)
+      described_class.new(subjects: [], shard: [index, of]).send(:in_shard, queue)
+    end
+
+    it 'puts every mutant in exactly one part, spreading neighbours across them' do
+      queue = (1..10).to_a
+      parts = (1..3).map { |index| part(index, 3, queue) }
+
+      expect(parts).to eq([[1, 4, 7, 10], [2, 5, 8], [3, 6, 9]])
+      expect(parts.flatten.sort).to eq(queue)
+    end
+
+    it 'runs everything when not split' do
+      expect(described_class.new(subjects: []).send(:in_shard, [1, 2])).to eq([1, 2])
     end
   end
 

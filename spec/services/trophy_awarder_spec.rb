@@ -205,4 +205,21 @@ RSpec.describe TrophyAwarder do
       expect(Trophy.find_by(fish: fish, category: :length).catch).to eq(runner_up)
     end
   end
+
+  describe '.reevaluate_for' do
+    include QueryCounter
+
+    it 'takes a catch and re-awards the species of that catch, not the catch id' do
+      catch = create(:catch, :public, :with_photo, id: fish.id + 30_000, fish: fish, length: 12)
+      Trophy.delete_all
+
+      described_class.reevaluate_for(catch)
+
+      expect(holder).to eq(catch)
+    end
+
+    it 'does nothing, and asks nothing, without a species' do
+      expect(count_queries { described_class.reevaluate_for(nil) }).to eq(0)
+    end
+  end
 end

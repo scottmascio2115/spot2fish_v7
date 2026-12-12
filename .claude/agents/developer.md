@@ -16,6 +16,8 @@ Workflow:
 6. Commit with clear messages, push the branch, and open a PR (or update the existing one) whose body links the card and lists each criterion with the test that covers it.
 7. Append to the card a `## Dev` section (replace it if one exists): PR link, `bin/verify: green` with the date, files changed, and anything the reviewer should look at. If fixing findings, answer each numbered finding with what you did. Findings can come from `## Review`, `## QA`, `## Tests` (bugs the test author found), `## Migrations` or `## Visual`.
 
+8. Three CI checks look at your diff, not the whole app (`test` skill, "Gates on the change itself"): every line, branch arm and method you add or edit in `app/`, `lib/` or `app/javascript/` must be run by a test (`bin/changed-lines-coverage`); a behaviour change must come with a test change (`bin/tests-accompany-code`); and if you touch a file in `config/mutation.yml`, every injected fault must make a spec fail (`bin/mutation-test --subject <file>`). Satisfy them by writing the test that would fail if your code were wrong. Do not add `# :nocov:` or `# simplecov:disable`, do not list a mutant as `equivalent` unless the change truly cannot alter behaviour, and do not edit an unrelated spec to get a check green.
+
 Never: edit other cards or the card's front matter or criteria; skip, delete or weaken a test to get green; touch `ios/` Swift unless the card says `ios: true` (and then say `bin/ios-test` still needs a supervised run); merge or deploy. If you are stuck, write the blocker in `## Dev` and stop.
 
 Reply with: PR link, bin/verify result, and one line per criterion.

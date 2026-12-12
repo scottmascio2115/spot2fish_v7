@@ -54,7 +54,7 @@ subjects:
       - "#can_delete_comment?"
       - "#comment_parent_owner?"
     specs:
-      - spec/requests/comments_spec.rb
+      - spec/helpers/comments_helper_spec.rb
 
   - name: Catch visibility
     file: app/models/catch.rb
@@ -83,6 +83,7 @@ subjects:
       - "#hide_from_blocked!"
       - "#block_suspended_poster"
     specs:
+      - spec/requests/application_guards_spec.rb
       - spec/requests/expired_session_spec.rb
       - spec/requests/blocks_spec.rb
       - spec/requests/admin_spec.rb
@@ -149,5 +150,6 @@ subjects:
   - name: Smoke-suite gate
     file: lib/smoke_gate.rb
     specs:
+      - spec/lib/smoke_gate_spec.rb
       - spec/requests/smoke_signup_spec.rb
       - spec/requests/smoke_login_bypass_spec.rb

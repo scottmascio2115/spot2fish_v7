@@ -65,5 +65,9 @@ RSpec.describe SpotsHelper, type: :helper do
     it 'converts meters to miles' do
       expect(helper.spot_distance_label(double(distance: 3218.68))).to eq('2.0 mi away')
     end
+
+    it 'rounds to one decimal place' do
+      expect(helper.spot_distance_label(double(distance: 2500))).to eq('1.6 mi away')
+    end
   end
 end

@@ -23,12 +23,15 @@ module AgentLoop
 
       Job = Struct.new(:subject, :mutant, :source, keyword_init: true)
 
-      def initialize(subjects:, root: Dir.pwd, jobs: 4, budget: 780, mutant: nil, log: $stderr) # rubocop:disable Metrics/ParameterLists
+      # shard: [index, of], both 1-based, to run every `of`-th mutant only (CI
+      # splits the run over parallel jobs so each stays inside its time limit).
+      def initialize(subjects:, root: Dir.pwd, jobs: 4, budget: 780, mutant: nil, shard: nil, log: $stderr) # rubocop:disable Metrics/ParameterLists
         @subjects = subjects
         @root = root
         @jobs = jobs
         @budget = budget
         @only_mutant = mutant
+        @shard = shard
         @log = log
         @started = now
         @outcomes = []
@@ -37,6 +40,7 @@ module AgentLoop
 
       def call
         queue, stale = plan
+        @queue_subjects = queue.map(&:subject).uniq
         total = queue.size
         workers = Array.new(total.clamp(1, [@jobs, 1].max)) { |index| Worker.new(self, index) }
         workers.each(&:start)
@@ -70,13 +74,22 @@ module AgentLoop
           mutants = mutants.select { |mutant| mutant.id == @only_mutant } if @only_mutant
           mutants.map { |mutant| Job.new(subject:, mutant:, source: mutant.apply(source)) }
         end
-        [queue, @only_mutant ? [] : stale]
+        [in_shard(queue), @only_mutant ? [] : stale]
+      end
+
+      # Every mutant lands in exactly one shard; neighbours (the mutants of one
+      # method, which cost about the same) are spread across them.
+      def in_shard(queue)
+        return queue unless @shard
+
+        index, of = @shard
+        queue.each_slice(of).filter_map { |slice| slice[index - 1] }
       end
 
       # The specs must pass against the untouched file, or every mutant would
       # look killed. Also times them, to set each mutant's timeout.
       def baseline(workers)
-        pending = @subjects.dup
+        pending = @queue_subjects.dup
         times = {}
         workers.map do |worker|
           Thread.new do
@@ -135,10 +148,10 @@ module AgentLoop
       end
 
       def notes(count, workers)
-        [
-          format('%<count>d mutants, %<workers>d workers, %<seconds>d seconds.', count:, workers:,
-                                                                                 seconds: now - @started), ''
-        ]
+        part = @shard ? format(' (part %<index>d of %<of>d)', index: @shard[0], of: @shard[1]) : ''
+        seconds = now - @started
+        text = '%<count>d mutants%<part>s, %<workers>d workers, %<seconds>d seconds.'
+        [format(text, count:, part:, workers:, seconds:), '']
       end
     end
 
@@ -256,7 +269,7 @@ module AgentLoop
     module_function
 
     def cli(argv, out: $stdout, err: $stderr)
-      options = { config: 'config/mutation.yml', jobs: 4, budget: 780, subjects: [], mutant: nil, json: nil,
+      options = { config: 'config/mutation.yml', jobs: 4, budget: 780, subjects: [], mutant: nil, shard: nil,
                   list: false }
       parser(options).parse!(argv)
       subjects = Config.load(options[:config])
@@ -264,8 +277,7 @@ module AgentLoop
       raise ArgumentError, 'no such subject in the config' if subjects.empty?
       return list(subjects, out) if options[:list]
 
-      report = Runner.new(subjects:, jobs: options[:jobs], budget: options[:budget], mutant: options[:mutant],
-                          log: err).call
+      report = Runner.new(subjects:, log: err, **options.slice(:jobs, :budget, :mutant, :shard)).call
       out.puts report.to_markdown
       report.failed? ? 1 : 0
     rescue ArgumentError, Errno::ENOENT, RuntimeError => e # OptionParser errors are RuntimeErrors
@@ -284,12 +296,17 @@ module AgentLoop
 
     def parser(options)
       OptionParser.new do |opts|
-        opts.banner = 'usage: bin/mutation-test [--subject FILE ...] [--mutant ID] [--jobs N] ' \
-                      '[--budget SECONDS] [--list]'
+        opts.banner = 'usage: bin/mutation-test [--subject FILE ...] [--mutant ID] [--shard K/N] ' \
+                      '[--jobs N] [--budget SECONDS] [--list]'
         opts.on('--subject FILE', 'only this file from config/mutation.yml (repeatable)') do |v|
           options[:subjects] << v
         end
         opts.on('--mutant ID', 'only the mutant with this id') { |v| options[:mutant] = v }
+        opts.on('--shard K/N', %r{\A([1-9]\d*)/([1-9]\d*)\z}, 'run the K-th of N equal parts') do |_, index, of|
+          raise OptionParser::InvalidArgument, 'K must be between 1 and N' if index.to_i > of.to_i
+
+          options[:shard] = [index.to_i, of.to_i]
+        end
         opts.on('--jobs N', Integer, 'parallel workers (default 4)') { |v| options[:jobs] = v }
         opts.on('--budget SECONDS', Integer, 'stop starting mutants after this long (default 780)') do |v|
           options[:budget] = v
