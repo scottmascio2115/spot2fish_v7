@@ -320,12 +320,24 @@ module AgentLoop
 
       def code(text) = "`#{text.tr('`', "'")}`"
 
+      # What the author of a failing pull request needs, ready to paste: the
+      # command for each file with a survivor, the spec files a killing
+      # example belongs in, and the ids spelled as `--mutant` and the
+      # equivalent list expect them (the list above swaps their backticks).
       def how_to_fix
         ['### How to fix', '',
          'For each surviving mutant, write the spec that fails when the code is changed that way, in one of the ' \
          'spec files listed for the subject in `config/mutation.yml`. Only when the change cannot alter behaviour ' \
          '(it is equivalent) add it to that subject\'s `equivalent` list with the reason.', '',
-         'Reproduce one subject locally: `bin/mutation-test --subject <file>`. One mutant: add `--mutant "<id>"`.', '']
+         *survivors.group_by(&:subject).flat_map { |subject, outcomes| fix_block(subject, outcomes) },
+         'One mutant only: add `--mutant "<id>"` (the id as above, or as printed in the block). ' \
+         'Print the mutants without running them: add `--list`.', '']
+      end
+
+      def fix_block(subject, outcomes)
+        ["`#{subject.file}`: add the examples to #{subject.specs.map { |spec| "`#{spec}`" }.join(', ')}, then", '',
+         '```', "bin/mutation-test --subject #{subject.file}",
+         *outcomes.map { |outcome| "#   line #{outcome.line}  #{outcome.mutant_id}" }, '```', '']
       end
     end
   end

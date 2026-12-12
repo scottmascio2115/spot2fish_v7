@@ -131,7 +131,30 @@ subjects:
       - spec/requests/ai_spend_limits_spec.rb
       - spec/controllers/ai_controller_spec.rb
       - spec/requests/ai_spec.rb
+      - spec/requests/ai_cap_evasion_spec.rb
     equivalent:
+      - mutant: "#user_chat_completions: flip boolean: true -> false"
+        reason: "@usage_refused is read only by the first guard of log_ai_usage, which is redundant: see the reason on its `remove guard` entry."
+      - mutant: "#log_ai_usage: remove guard: `return if @signup_wall || @at_capacity || @turnstile_failed || @usage_refused`"
+        reason: "The four refusal flags are only set on paths that return before any Azure call, so @prompt_sent is still nil there and the guard on the next line (`return unless @prompt_sent`, killed by spec/requests/ai_cap_evasion_spec.rb) already stops the row being written. The first guard is redundant with it."
+      - mutant: "#log_ai_usage: swap and/or: `@signup_wall || @at_capacity || @turnstile_failed || @usage_refused`: || -> &&"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep left operand: `@signup_wall || @at_capacity || @turnstile_failed || @usage_refused`: keep only the left side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep right operand: `@signup_wall || @at_capacity || @turnstile_failed || @usage_refused`: keep only the right side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: swap and/or: `@signup_wall || @at_capacity || @turnstile_failed`: || -> &&"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep left operand: `@signup_wall || @at_capacity || @turnstile_failed`: keep only the left side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep right operand: `@signup_wall || @at_capacity || @turnstile_failed`: keep only the right side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: swap and/or: `@signup_wall || @at_capacity`: || -> &&"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep left operand: `@signup_wall || @at_capacity`: keep only the left side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
+      - mutant: "#log_ai_usage: keep right operand: `@signup_wall || @at_capacity`: keep only the right side"
+        reason: "As for `remove guard` on this line: the next guard returns in every case this one does."
       - mutant: "#block_guest_request: change number: 0 -> -1"
         reason: "The value is only shown through `positive?` (guest banner, suggestions): 0 and -1 both render the used-up banner."
       - mutant: "#serve_guest_answer: flip boolean: true -> false"

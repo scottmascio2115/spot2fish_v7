@@ -71,10 +71,21 @@ module AgentLoop
           (subject.equivalent.keys - mutants.map(&:id)).each do |id|
             stale << Outcome.new(subject:, mutant_id: id, line: 0, status: :stale, reason: 'no such mutant any more')
           end
-          mutants = mutants.select { |mutant| mutant.id == @only_mutant } if @only_mutant
+          mutants = mutants.select { |mutant| named?(mutant) } if @only_mutant
           mutants.map { |mutant| Job.new(subject:, mutant:, source: mutant.apply(source)) }
         end
+        if @only_mutant && queue.empty?
+          raise ArgumentError,
+                "no mutant with the id #{@only_mutant.inspect} (see --list)"
+        end
+
         [in_shard(queue), @only_mutant ? [] : stale]
+      end
+
+      # `--mutant` takes the id as `--list` prints it, or as the report's
+      # survivor list shows it (backticks written as single quotes).
+      def named?(mutant)
+        [mutant.id, mutant.id.tr('`', "'")].include?(@only_mutant)
       end
 
       # Every mutant lands in exactly one shard; neighbours (the mutants of one

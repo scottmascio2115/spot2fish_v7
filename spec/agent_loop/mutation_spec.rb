@@ -197,7 +197,7 @@ RSpec.describe AgentLoop::Mutation do
   end
 
   describe described_class::Report do
-    let(:subject_file) { AgentLoop::Mutation::Subject.new(name: 'Trips', file: 'app/models/trip.rb', specs: [], only: [], equivalent: {}) }
+    let(:subject_file) { AgentLoop::Mutation::Subject.new(name: 'Trips', file: 'app/models/trip.rb', specs: ['spec/models/trip_spec.rb'], only: [], equivalent: {}) }
 
     def outcome(status, id = status.to_s, reason: nil)
       AgentLoop::Mutation::Outcome.new(subject: subject_file, mutant_id: id, line: 4, status:, reason:)
@@ -216,6 +216,13 @@ RSpec.describe AgentLoop::Mutation do
       expect(report).to be_failed
       expect(report.to_markdown).to include('FAILED: 1 surviving', "`app/models/trip.rb:4` `#a: negate condition: 'x'`",
                                             '50.0%', 'bin/mutation-test --subject')
+    end
+
+    it 'gives the author of a failing change the command, the spec file and the exact id' do
+      markdown = described_class.new([outcome(:survived, '#a: negate condition: `x`')]).to_markdown
+
+      command = "bin/mutation-test --subject app/models/trip.rb\n#   line 4  #a: negate condition: `x`"
+      expect(markdown).to include('add the examples to `spec/models/trip_spec.rb`', command)
     end
 
     it 'fails on a stale equivalent entry' do
