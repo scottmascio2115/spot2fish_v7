@@ -33,11 +33,14 @@ RSpec.describe 'Onboarding tour', :js, :onboarding, type: :system do
     titles
   end
 
-  # Clicks the step's primary (rightmost) button and returns its label.
+  # Presses the step's primary (rightmost) button and returns its label. The
+  # button is pressed from the keyboard: a step is shown first and positioned
+  # after (it can still flip to the other side of its target), and a pointer
+  # click aimed at where the button was lands on the overlay and does nothing.
   def advance(element)
     button = element.all('.shepherd-footer .shepherd-button').last
     label = button.text
-    button.click
+    button.send_keys(:enter)
     label
   end
 

@@ -19,9 +19,10 @@ RSpec.describe NormalizeLegacySpotStateCodes do
   end
 
   def migrate
+    # `verbose` is one setting for every migration in the process; switching it
+    # off here would silence the migrations other specs read the output of.
     migration = described_class.new
-    migration.verbose = false
-    migration.up
+    migration.suppress_messages { migration.up }
   end
 
   let!(:public_dock) { plant_state(create(:spot, :public, name: 'Legacydock', city: 'San Diego'), 'CA') }
@@ -62,7 +63,10 @@ RSpec.describe NormalizeLegacySpotStateCodes do
     after = public_dock.reload.attributes
     expect(after.except('state', 'updated_at')).to eq(before.except('state', 'updated_at'))
     expect(after['slug']).to be_present
-    expect(after['updated_at']).to be > 1.minute.ago
+    # The migration stamps rows with the database's clock, so that is the clock
+    # to compare against.
+    database_now = Spot.connection.select_value('SELECT NOW()')
+    expect(after['updated_at']).to be_within(1.minute).of(database_now)
   end
 
   it 'works through more rows than one batch, a batch per statement' do
