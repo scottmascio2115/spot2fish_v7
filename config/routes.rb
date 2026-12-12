@@ -11,6 +11,11 @@ Rails.application.routes.draw do
   # `Disallow: /up`.
   get 'up/revision' => 'revisions#show', as: :app_revision
 
+  # Whether every dependency is working (lib/readiness.rb): database, Redis,
+  # the job queue, storage. Status words only, no data. Read by the post-deploy
+  # gate and the production monitor. Covered by `Disallow: /up` too.
+  get 'up/ready' => 'readiness#show', as: :app_readiness
+
   # Token-authenticated steps for the production smoke suite's sign-up check
   # (SmokeSignupsController): 404 for anyone without the smoke token.
   post 'smoke_test/signups/confirm', to: 'smoke_signups#confirm'

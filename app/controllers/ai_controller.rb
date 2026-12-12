@@ -87,6 +87,7 @@ class AiController < ApplicationController
     AzureService.new.generate_text(prompt)
   rescue StandardError => e
     Rails.logger.error "Error in guest chat_completions: #{e.message}"
+    note_answer_failure(e)
     'Skipper is busy helping another angler right now — please try again in a moment.'
   end
 
@@ -139,8 +140,17 @@ class AiController < ApplicationController
       create_assistant_message(answer)
     end
   rescue StandardError => e
+    note_answer_failure(e)
     log_error(e.message)
     create_error_messages(prompt)
+  end
+
+  # An answer that failed is shown as a friendly fallback, so nobody sees the
+  # failure unless it is counted (the admin AI usage page) and reported. The
+  # error carries Azure's status or a network error, never the prompt.
+  def note_answer_failure(error)
+    SkipperDailyReport.record_answer_error
+    Sentry.capture_exception(error, level: :warning, tags: { source: 'skipper' })
   end
 
   def create_user_message(prompt)

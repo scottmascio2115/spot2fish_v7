@@ -54,3 +54,56 @@
     </div>
   </div>
 </section>
+
+<section class="admin-section" id="skipper-daily-report">
+  <h2 class="admin-section__title">Daily report — usage against each cap</h2>
+  <% caps = @metrics.skipper_caps %>
+  <% reports = @metrics.skipper_daily_reports %>
+  <p class="admin-chart__hint">
+    Caps: <%= number_with_delimiter(caps[:global]) %> prompts app-wide, <%= caps[:member] %> per member and
+    <%= caps[:guest] %> per guest address, each per rolling 24 hours. An alert goes to Sentry when the app-wide
+    figure reaches <%= number_with_delimiter(caps[:alert_at]) %> (80%).
+  </p>
+  <% if reports.any? %>
+    <div class="admin-chart-grid">
+      <div class="admin-chart">
+        <h3 class="admin-chart__title">Busiest 24 hours vs. the global cap</h3>
+        <%= line_chart @metrics.skipper_cap_series, colors: ['#1b6ef3', '#f9a825', '#c62828'] %>
+      </div>
+      <div class="admin-chart">
+        <h3 class="admin-chart__title">Failed answers per day</h3>
+        <p class="admin-chart__hint">Azure refused, timed out or returned nothing usable; the angler saw the fallback line.</p>
+        <%= column_chart @metrics.skipper_answer_errors_per_day, colors: ['#c62828'], library: { plugins: { legend: { display: false } } } %>
+      </div>
+    </div>
+    <div class="admin-chart">
+      <div class="m3-table-wrap">
+        <table class="m3-table">
+          <thead>
+            <tr>
+              <th>Day (UTC)</th><th>Prompts</th><th>Signed-in</th><th>Guest</th>
+              <th>Members at their cap</th><th>Guests at their cap</th>
+              <th>Peak 24h vs. global cap</th><th>Failed answers</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% reports.reverse_each do |report| %>
+              <tr>
+                <td><%= report.day %><%= ' (so far)' unless report.finalized_at %></td>
+                <td><%= report.finalized_at ? number_with_delimiter(report.prompts) : '–' %></td>
+                <td><%= report.finalized_at ? number_with_delimiter(report.signed_in_prompts) : '–' %></td>
+                <td><%= report.finalized_at ? number_with_delimiter(report.guest_prompts) : '–' %></td>
+                <td><%= report.finalized_at ? report.members_at_cap : '–' %></td>
+                <td><%= report.finalized_at ? report.guests_at_cap : '–' %></td>
+                <td><%= number_with_delimiter(report.peak_global_prompts) %> (<%= report.global_cap_pct %>%)<%= ' · alerted' if report.cap_alerted_at %></td>
+                <td><%= report.answer_errors %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% else %>
+    <p class="admin-chart__hint">No daily report yet: the first one is written within ten minutes of the queue starting.</p>
+  <% end %>
+</section>

@@ -18,12 +18,24 @@
 #
 # So a gate that cannot tell a broken release from a healthy one fails here.
 #
+# The same rig tests what the gate leans on and what watches production after
+# it:
+#
+#   * GET /up/ready against releases with a dependency really broken (the job
+#     queue not running, Redis unreachable): it must answer 503 and name them;
+#   * bin/production-monitor, the every-15-minutes check, healthy and broken
+#     (a dependency down, no revision, a certificate about to expire, a missing
+#     header);
+#   * the production log: JSON lines, and nothing a request carried in its
+#     parameters.
+#
 # Expects what the runtime smoke expects (see script/runtime_smoke.rb): a
 # migrated database seeded with script/post_deploy_check/seed.rb, assets
 # precompiled with SOURCE_VERSION set to a commit sha (that writes REVISION),
 # and the production placeholder environment. Standard library only; nothing
 # outside the machine is contacted.
 
+require 'json'
 require 'net/http'
 require 'open3'
 require 'openssl'
@@ -35,10 +47,18 @@ module PostDeployCheckTest
   extend RuntimeSmoke
 
   GATE = File.join(RuntimeSmoke::ROOT, 'bin', 'post-deploy-check')
+  MONITOR = File.join(RuntimeSmoke::ROOT, 'bin', 'production-monitor')
+  MONITOR_CHECKS = %w[csp-report-only hsts ready revision security-headers tls-certificate].freeze
+  READY_CHECKS = %w[database migrations cache_redis cable_redis queue_supervisor queue_backlog failed_jobs
+                    recurring_tasks storage].freeze
+  # Values sent as request parameters that must never reach the log.
+  SECRET_QUERY = 'lat=44.987654&long=-93.123456&email=angler-in-the-log%40example.com' \
+                 '&reset_password_token=tok-en-that-must-not-be-logged&prompt=where+are+the+walleye'
+  SECRET_VALUES = %w[44.987654 93.123456 angler-in-the-log tok-en-that-must-not-be-logged walleye].freeze
   PAGES = %w[home sign-in spots-index spot].freeze
   # Every check the gate reports. A healthy run must print each one as PASS, so
   # a check that silently stops running is caught too.
-  CHECKS = (%w[health revision http-redirect https-no-loop hsts security-headers csp-report-only
+  CHECKS = (%w[health ready revision http-redirect https-no-loop hsts security-headers csp-report-only
                spot-cache robots sitemap] +
             PAGES.flat_map { |page| ["page:#{page}", "prefetch:#{page}", "assets:#{page}"] }).sort.freeze
 
@@ -49,10 +69,12 @@ module PostDeployCheckTest
     attr_reader :https_port, :http_port, :ca_path
     attr_accessor :fault
 
-    def initialize(upstream_port:, dir:)
+    # `valid_for`: how long the certificate it serves is still good, in seconds.
+    def initialize(upstream_port:, dir:, valid_for: 30 * 86_400, name: 'router')
       @upstream_port = upstream_port
+      @valid_for = valid_for
       key, cert = self_signed
-      @ca_path = File.join(dir, 'router-ca.pem')
+      @ca_path = File.join(dir, "#{name}-ca.pem")
       File.write(@ca_path, cert.to_pem)
       context = OpenSSL::SSL::SSLContext.new
       context.key = key
@@ -75,7 +97,7 @@ module PostDeployCheckTest
       cert.subject = cert.issuer = OpenSSL::X509::Name.parse('/CN=127.0.0.1')
       cert.public_key = key.public_key
       cert.not_before = Time.now - 60
-      cert.not_after = Time.now + 3600
+      cert.not_after = Time.now + @valid_for
       extensions = OpenSSL::X509::ExtensionFactory.new(cert, cert)
       cert.add_extension(extensions.create_extension('basicConstraints', 'CA:TRUE', true))
       cert.add_extension(extensions.create_extension('subjectAltName', 'IP:127.0.0.1'))
@@ -152,6 +174,11 @@ module PostDeployCheckTest
 
   def self.body(&block) = ->(response) { Response.new(response.status, response.headers, block.call(response.body)) }
 
+  NOT_READY = lambda do |_response|
+    Response.new(503, { 'content-type' => 'application/json' },
+                 '{"status":"degraded","failing":["cache_redis","queue_supervisor"]}')
+  end
+
   ANY = //
   ASSET = %r{\A/assets/}
   SPOT = %r{\A/fishing-spots/(?!map)[^/?]+\z}
@@ -163,6 +190,10 @@ module PostDeployCheckTest
   SCENARIOS = {
     'every request is a 500' => [on(ANY, &status(500)), CHECKS - %w[http-redirect]],
     'the app is down (/up is 503)' => [on('/up', &status(503)), %w[health]],
+    'a dependency is down (/up/ready is 503)' => [on('/up/ready', &NOT_READY), %w[ready]],
+    'the release has no readiness endpoint' => [on('/up/ready', &status(404)), %w[ready]],
+    'the readiness endpoint answers 200 without saying ok' =>
+      [on('/up/ready', &body { '{"status":"degraded"}' }), %w[ready]],
     'plain HTTP is served instead of redirected' =>
       [on(ANY, scheme: 'http') { Response.new(200, { 'content-type' => 'text/html' }, '<html>') }, %w[http-redirect]],
     'plain HTTP redirects with a 302' =>
@@ -217,17 +248,25 @@ module PostDeployCheckTest
 
   def run
     revision = built_revision
+    broken_dependencies
     Dir.mktmpdir('post-deploy-check') do |dir|
       server = RuntimeSmoke::Server.new(name: 'post-deploy-check',
                                         env: { 'HEROKU_BUILD_COMMIT' => nil, 'HEROKU_SLUG_COMMIT' => nil })
       server.start
       router = Router.new(upstream_port: server.port, dir: dir)
       begin
+        # The gate waits for this itself after a real deploy (POST_DEPLOY_READY_WAIT);
+        # the test runs it with no wait, so let the queue register first.
+        RuntimeSmoke.wait_until(90, interval: 2) { server.get('/up/ready').code == '200' } ||
+          fail!("The healthy release never became ready: #{server.get('/up/ready').body}")
         healthy(router, revision)
         puts "\n#{gate(router, [revision])[:output]}"
         broken(router, revision)
         waiting(router, revision)
         usage
+        readiness(server)
+        monitor(router, server, dir)
+        production_log(server)
       ensure
         server.kill
       end
@@ -236,6 +275,150 @@ module PostDeployCheckTest
   rescue RuntimeSmoke::Failure => e
     warn "\nFAILED: #{e.message}"
     exit 1
+  end
+
+  # /up/ready against releases where a dependency really is broken, not a
+  # stand-in answering for it. Runs before the healthy release is booted: the
+  # first variant needs a database no queue process has registered in yet.
+  def broken_dependencies
+    step('Readiness names what is really broken') do
+      not_ready_with({ 'SOLID_QUEUE_IN_PUMA' => '0' }, 'queue-off', 'the job queue is not running',
+                     %w[queue_supervisor])
+      not_ready_with({ 'REDIS_URL' => "redis://127.0.0.1:#{RuntimeSmoke.free_port}/1" }, 'redis-down',
+                     'Redis is unreachable', %w[cable_redis cache_redis])
+    end
+  end
+
+  def not_ready_with(env, name, description, expected)
+    server = RuntimeSmoke::Server.new(name: "post-deploy-check-#{name}",
+                                      env: { 'HEROKU_BUILD_COMMIT' => nil, 'HEROKU_SLUG_COMMIT' => nil }.merge(env))
+    server.start
+    # The queue registers a moment after Puma starts answering, and the answer
+    # is cached for a few seconds: ask until it settles.
+    failing = nil
+    response = RuntimeSmoke.wait_until(60, interval: 2) do
+      candidate = server.get('/up/ready')
+      failing = candidate.body[/"failing":\[([^\]]*)\]/, 1].to_s.delete('"').split(',').sort
+      candidate if candidate.code == '503' && failing == expected
+    end
+    check("#{description}: /up is still 200 (the process is alive)") { server.get('/up').code == '200' }
+    check("#{description}: /up/ready is 503 naming #{expected.join(' and ')}, and nothing else") do
+      response || fail!("last answer named #{failing.inspect}")
+    end
+    check("#{description}: the body is the status and the names only") do
+      response.body.match?(/\A\{"status":"degraded","failing":\[("[a-z_]+",?)+\]\}\z/)
+    end
+  ensure
+    server&.kill
+  end
+
+  # The healthy release: every dependency is checked for real and reports ok
+  # (storage is "skipped": the seeded database holds no stored file).
+  def readiness(server)
+    step('Readiness of the healthy release') do
+      response = server.get('/up/ready')
+      check('/up/ready is 200') { response.code == '200' || fail!("got #{response.code}: #{response.body}") }
+      checks = READY_CHECKS.to_h { |name| [name, response.body[/"#{name}":"([a-z]+)"/, 1]] }
+      check('the database, migrations, both Redis connections and the queue report ok') do
+        (READY_CHECKS - %w[storage]).all? { |name| checks[name] == 'ok' } || fail!(checks.inspect)
+      end
+      check('it is never cached and sets no cookie') do
+        response['cache-control'] == 'no-store' && response['set-cookie'].nil?
+      end
+    end
+  end
+
+  def monitor(router, server, dir)
+    step('Production monitor: healthy') do
+      result = run_monitor(router)
+      check('exits 0') { result[:status].zero? || fail!("monitor failed:\n#{result[:output]}") }
+      check('reports every check, each as PASS') { result[:passed] == MONITOR_CHECKS && result[:failed].empty? }
+      check('never prints the host') { !result[:output].include?('127.0.0.1') }
+      puts "\n#{result[:output]}"
+    end
+    step('Production monitor: unhealthy') do
+      monitor_scenarios.each do |name, (fault, expected)|
+        router.fault = fault
+        result = run_monitor(router)
+        router.fault = nil
+        check(name) do
+          (result[:status] == 1 && result[:failed] == expected.sort) ||
+            fail!("#{name}: expected exit 1 failing #{expected.sort.inspect}, " \
+                  "got exit #{result[:status]} failing #{result[:failed].inspect}\n#{result[:output]}")
+        end
+      end
+      check('a failing dependency is named in the output') do
+        router.fault = on('/up/ready', &NOT_READY)
+        output = run_monitor(router)[:output]
+        router.fault = nil
+        output.include?('not ready: cache_redis, queue_supervisor')
+      end
+      expiring = Router.new(upstream_port: server.port, dir: dir, valid_for: 13 * 86_400, name: 'expiring')
+      result = run_monitor(expiring)
+      check('a certificate with 13 days left') { result[:status] == 1 && result[:failed] == %w[tls-certificate] }
+      result = run_monitor(expiring, env: { 'MONITOR_TLS_MIN_DAYS' => '7' })
+      check('the same certificate passes a 7-day threshold') { result[:status].zero? }
+      closed = run_monitor(router, base: "https://127.0.0.1:#{RuntimeSmoke.free_port}")
+      check('nothing listening at the base URL') { closed[:status] == 1 && closed[:failed] == MONITOR_CHECKS }
+      check('usage errors exit 2') do
+        Open3.capture2e(MONITOR)[1].exitstatus == 2 && Open3.capture2e(MONITOR, 'http://127.0.0.1:1')[1].exitstatus == 2
+      end
+    end
+  end
+
+  def monitor_scenarios
+    page = '/users/sign_in'
+    {
+      'every request is a 500' => [on(ANY, &status(500)), MONITOR_CHECKS - %w[tls-certificate]],
+      'a dependency is down (/up/ready is 503)' => [on('/up/ready', &NOT_READY), %w[ready]],
+      'the readiness endpoint is gone' => [on('/up/ready', &status(404)), %w[ready]],
+      'the release cannot say which commit it is' =>
+        [on('/up/revision', &body { '{"revision":"unknown"}' }), %w[revision]],
+      'no HSTS header' => [on(page, &without('strict-transport-security')), %w[hsts]],
+      'a security header is missing' => [on(page, &without('referrer-policy')), %w[security-headers]],
+      'the CSP report-only header is missing' =>
+        [on(page, &without('content-security-policy-report-only')), %w[csp-report-only]]
+    }
+  end
+
+  def run_monitor(router, base: "https://127.0.0.1:#{router.https_port}", env: {})
+    env = { 'MONITOR_CACERT' => router.ca_path, 'MONITOR_RETRIES' => '0', 'MONITOR_TLS_MIN_DAYS' => nil }.merge(env)
+    output, status = Open3.capture2e(env, MONITOR, base)
+    { status: status.exitstatus, output: output, passed: names(output, 'PASS'), failed: names(output, 'FAIL') }
+  end
+
+  # The log the production release wrote while it was being tested: requests
+  # are single JSON lines, and nothing sent as a parameter is in it.
+  def production_log(server)
+    step('Production log') do
+      response = server.get("/users/sign_in?#{SECRET_QUERY}")
+      check('the page that was sent the parameters answered') { response.code == '200' }
+      request_id = response['x-request-id']
+      line = RuntimeSmoke.wait_until(10) { request_line(server.log, request_id) }
+      check('the request is one JSON line with its id') { line }
+      check('it has the method, path, route, status and duration') do
+        line.values_at('method', 'path', 'route', 'status') == ['GET', '/users/sign_in', 'users/sessions#new', 200] &&
+          line['duration_ms'].is_a?(Numeric)
+      end
+      check('it names the release and the environment') do
+        line['revision'] == built_revision[0, 12] && line['env'] == 'production'
+      end
+      check('it has no parameters') { (line.keys & %w[params parameters query]).empty? }
+      log = server.log
+      check('no parameter value is anywhere in the log') { SECRET_VALUES.none? { |value| log.include?(value) } }
+      check('Rails\' prose request lines are gone') do
+        !log.match?(/Started GET|Processing by|Parameters:|Completed \d{3}/)
+      end
+    end
+  end
+
+  def request_line(log, request_id)
+    log.each_line do |text|
+      next unless text.start_with?('{') && text.include?(request_id.to_s) && text.include?('"event":"request"')
+
+      return JSON.parse(text)
+    end
+    nil
   end
 
   # The commit `rake revision:write` recorded during assets:precompile.
@@ -323,7 +506,8 @@ module PostDeployCheckTest
 
   def gate(router, args, base: "https://127.0.0.1:#{router.https_port}", env: {})
     env = { 'POST_DEPLOY_HTTP_URL' => "http://127.0.0.1:#{router.http_port}", 'POST_DEPLOY_CACERT' => router.ca_path,
-            'POST_DEPLOY_RETRIES' => '0', 'EXPECTED_REVISION' => nil, 'POST_DEPLOY_WAIT' => nil }.merge(env)
+            'POST_DEPLOY_RETRIES' => '0', 'EXPECTED_REVISION' => nil, 'POST_DEPLOY_WAIT' => nil,
+            'POST_DEPLOY_READY_WAIT' => '0' }.merge(env)
     output, status = run_gate([base, *args], env)
     { status: status, output: output, passed: names(output, 'PASS'), failed: names(output, 'FAIL') }
   end

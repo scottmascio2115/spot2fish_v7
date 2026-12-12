@@ -19,3 +19,23 @@ production:
   prune_throttle_logs:
     command: "ThrottleLog.prune!"
     schedule: every day at 4:17am
+
+  # The ten-minute operations check (app/services/operations_check.rb): queue
+  # health, missed recurring runs (which it re-runs), photos moderation gave up
+  # on and Skipper's global cap, all reported to Sentry, plus a cron check-in.
+  operations_check:
+    command: "OperationsCheck.call"
+    schedule: "*/10 * * * *"
+
+  # Photos with no moderation verdict go through ModeratePhotoJob again, a few
+  # per run (app/services/photo_moderation_sweep.rb). Each one is a paid Azure
+  # Content Safety call: PHOTO_MODERATION_SWEEP_DAILY_LIMIT caps the day.
+  sweep_unscreened_photos:
+    command: "PhotoModerationSweep.call"
+    schedule: every hour at minute 27
+
+  # Yesterday's Skipper usage against each cap, for the admin AI usage page
+  # (app/models/skipper_daily_report.rb).
+  skipper_daily_report:
+    command: "SkipperDailyReport.finalize!"
+    schedule: every day at 0:20am
