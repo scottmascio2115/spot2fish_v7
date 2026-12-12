@@ -13,8 +13,9 @@ name: Production smoke tests
 #      receive mail, which it deletes again. e2e/guard.ts aborts any write a
 #      test did not declare.
 #
-# Step 2 only runs when step 1 passed; the job result is the verdict. A release
-# agent triggers it right after a deploy with the commit it expects to be live:
+# Step 2 only runs when step 1 passed; the job result is the verdict. The
+# release-watcher agent triggers it right after each merge (main auto-deploys)
+# with the commit it expects to be live:
 #
 #   gh workflow run smoke.yml --ref main -f expected_revision=<merge sha>
 #
@@ -72,7 +73,10 @@ jobs:
   smoke:
     name: Post-deploy gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # main auto-deploys once CI on main is green, so a gate dispatched right
+    # after a merge may wait up to 35 minutes (wait_minutes) for the release
+    # before the checks themselves start.
+    timeout-minutes: 60
     # The secrets are given only to the steps that use them, so the dependency
     # install and browser download (third-party code) never see them.
     steps:

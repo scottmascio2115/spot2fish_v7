@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Feature-loop post-deploy stage (see docs/agent_workflow.md, step 9). Plain
+# Ruby, no Rails boot. Used by the release-watcher agent only.
+require_relative '../script/agent_loop/release_watch'
+exit AgentLoop::ReleaseWatch.cli(ARGV.dup)

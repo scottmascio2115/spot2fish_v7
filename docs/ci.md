@@ -99,7 +99,7 @@ job's `timeout-minutes`.
 | Workflow lint (`workflow-lint.yml`) | actionlint + zizmor + workflow policy | PR and push to main touching `.github/`, `bin/ci-*`, `script/ci/` | under 1 min / 10 | The workflows are valid, their shell passes shellcheck, the security audit is clean, the house rules below hold | A workflow change is invalid or weakens CI. Fix it, or silence the one finding inline with the reason. |
 | CI gate (`ci-gate.yml`) | CI gate | every PR and push to main; by hand for a PR number | as long as the slowest workflow / 120 | Everything above that applies succeeded | See the table in its job summary. |
 | Requeue unacquired macOS jobs (`requeue-unacquired.yml`) | (none on the pull request) | when an iOS or iOS UI run completes as a failure on its first attempt | seconds / 5 | Nothing. It re-runs, once, a run whose jobs no runner ever picked up | It could not re-run; re-run the iOS workflow by hand. |
-| Production smoke tests (`smoke.yml`) | Post-deploy gate | by hand after a deploy (`docs/deploy_runbook.md`), and daily | 3 to 20 min / 40 | The release that is live is healthy | Roll back (`docs/deploy_runbook.md`). Not part of `CI gate`: it tests production, not a commit. |
+| Production smoke tests (`smoke.yml`) | Post-deploy gate | by the `release-watcher` after every merge to `main` (which auto-deploys), by hand after a manual deploy (`docs/deploy_runbook.md`), and daily | 3 to 45 min / 60 | The release that is live is healthy | Roll back (`docs/deploy_runbook.md`). Not part of `CI gate`: it tests production, not a commit. |
 
 "As CI" means the same triggers and the same `paths-ignore` list. A change
 that touches only documentation therefore runs Secret scan, Rollback safety

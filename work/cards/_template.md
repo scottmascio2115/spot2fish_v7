@@ -1,7 +1,7 @@
 ---
 id: S2F-000
 title: One-line outcome a user would notice
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
+status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-000             # the work/ideas.md entry this came from
 branch: card/S2F-000-short-slug
 depends_on: []          # card ids that must be merged first
@@ -10,6 +10,8 @@ ios: false              # true if it touches ios/ (needs a supervised bin/ios-te
 flag: none              # feature flag for user-visible changes (FeatureFlag.enabled?(:name)); none for invisible health work
 hard_stop: []           # categories only Scott decides: secrets, billing, user_data_deletion, app_store, gate_integrity, product
 overlaps: []            # card ids touching the same hot files (orchestrator serializes them)
+fixes_release: null     # for a fix card: the card whose release was rolled back (idea Source: release)
+release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: []              # .claude/skills to load, e.g. [feed, spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }

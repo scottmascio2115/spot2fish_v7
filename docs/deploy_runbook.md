@@ -8,8 +8,12 @@ written here on purpose (the repository is public); the app name is in the
 Settings table of `docs/agent_workflow.md`.
 
 Who may run it: deploying and rolling back change production, so they need the
-owner's say-so for that deploy. The feature loop's `releaser` agent does not
-deploy or roll back on its own; it follows this document when it is told to.
+owner's say-so for that deploy. `main` auto-deploys (Heroku GitHub integration,
+waiting for CI), and the owner has given the feature loop's `release-watcher`
+standing say-so for exactly two levers after a failed release of a card it is
+watching: `bin/release-watch rollback` to the release before it, and
+`bin/release-watch flag-off` for that card's flag (`docs/agent_workflow.md`,
+step 8b). Nothing else here is run by an agent on its own.
 
 ## What makes a rollback safe
 
@@ -103,7 +107,8 @@ git push <remote> origin/main:main
 
 If the app deploys `main` automatically from GitHub (the Settings table says
 whether it does), merging was the push: watch the build instead with
-`heroku releases -a <app> -n 3` until a new `Deploy` line appears.
+`heroku releases -a <app> -n 3` until a new `Deploy` line appears (agents:
+`bin/release-watch released <sha>`).
 
 One deploy at a time. Do not push again while a release phase is running.
 
@@ -395,5 +400,5 @@ So none is lost when this file is edited.
 | `SENTRY_TRACES_SAMPLE_RATE` (optional, default 0.1) | PR #112 |
 | Smoke account password must be 8+ characters for `smoke_test:ensure_account` | PR #187 |
 | Feature kill switches | `lib/feature_flag.rb`, PR #205 |
-| Smoke suite after a deploy | `.github/workflows/smoke.yml`, `.claude/agents/releaser.md` |
+| Smoke suite and Sentry watch after a deploy | `.github/workflows/smoke.yml`, `.claude/agents/release-watcher.md`, `bin/release-watch` |
 | Nightly `starter_feed:refresh_video_posts` on the platform scheduler (already set up, unchanged) | `docs/starter_feed.md` |
