@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+# The one definition of an "active" angler: someone who logged a catch or
+# saved a spot. Admin win-back metrics (AdminMetrics) read it, and so will the
+# win-back email and the welcome-back card, so they all agree on who is active.
+#
+# An activity event is a row in `catches` (when it was logged: `created_at`,
+# never the back-datable `caught_at`) or in `user_spots` (when the angler saved
+# the spot, created or saved from the feed; a later soft delete of the spot
+# does not undo the save). Only real anglers count: smoke-test accounts and
+# official/house accounts (the founder included) are left out.
+#
+# Both methods return SQL relations, never loaded rows, so callers can
+# aggregate over them in the database:
+#
+#   AnglerActivity.events                  # user_id, created_at (one row per event)
+#   AnglerActivity.last_active_at_by_user  # user_id, last_active_at (one row per angler)
+#
+# The events subquery is aliased as `user_spots` and read through UserSpot, so
+# the usual query methods work on its two columns
+# (`events.where(user_id: ids)`, `events.group_by_week(:created_at)`).
+class AnglerActivity
+  def self.anglers
+    User.real.where(official: false)
+  end
+
+  def self.events
+    union = [Catch, UserSpot].map do |model|
+      model.unscoped.where(user_id: anglers.select(:id)).select(:user_id, :created_at).to_sql
+    end.join(' UNION ALL ')
+    UserSpot.unscoped.from(Arel.sql("(#{union}) AS #{UserSpot.quoted_table_name}"))
+  end
+
+  def self.last_active_at_by_user
+    table = UserSpot.arel_table
+    events.group(:user_id).select(table[:user_id], table[:created_at].maximum.as('last_active_at'))
+  end
+end

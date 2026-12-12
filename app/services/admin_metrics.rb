@@ -10,6 +10,28 @@
 # only have as much history as the prune window keeps.
 class AdminMetrics # rubocop:disable Metrics/ClassLength
   DEFAULT_DAYS = 30
+  WINBACK_WEEKS = 12
+  LAPSED_BUCKETS = ['Active (<30 days)', 'Quiet 30–59 days', 'Quiet 60–89 days', 'Quiet 90+ days'].freeze
+
+  # Per week (idx, starts_at, ends_at, quiet_since): anglers with an event in
+  # the week whose latest earlier event is before quiet_since (week start
+  # minus 30 days). A first-ever event has no earlier one, so it is no return.
+  RETURNED_SQL = <<~SQL.squish
+    WITH events AS (%<events>s),
+    weeks (idx, starts_at, ends_at, quiet_since) AS (VALUES %<weeks>s)
+    SELECT weeks.idx, COUNT(DISTINCT events.user_id)
+    FROM weeks
+    JOIN events ON events.created_at >= weeks.starts_at AND events.created_at < weeks.ends_at
+    WHERE EXISTS (
+      SELECT 1 FROM events earlier
+      WHERE earlier.user_id = events.user_id AND earlier.created_at < weeks.quiet_since
+    ) AND NOT EXISTS (
+      SELECT 1 FROM events recent
+      WHERE recent.user_id = events.user_id
+        AND recent.created_at >= weeks.quiet_since AND recent.created_at < weeks.starts_at
+    )
+    GROUP BY weeks.idx
+  SQL
 
   def initialize(days: DEFAULT_DAYS)
     @days = days
@@ -162,6 +184,36 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     ]
   end
 
+  # ------------------------------------------------------------ Win-back ----
+  # Counts only, of the anglers AnglerActivity calls active (logged a catch or
+  # saved a spot). Each method is a fixed number of aggregate queries. Weeks
+  # start on the app's week start (Monday) in Time.zone, like week_range.
+
+  # { week start Date => distinct active anglers }, current week included.
+  def weekly_active_anglers(weeks: WINBACK_WEEKS)
+    AnglerActivity.events.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week)
+                  .distinct.count(:user_id)
+  end
+
+  # Anglers by whole days since their last event; never-active anglers are in
+  # no bucket. Every key is always present.
+  def lapsed_anglers
+    counts = UserSpot.unscoped.from(AnglerActivity.last_active_at_by_user, :last_active)
+                     .group(Arel.sql(lapsed_bucket_sql)).count
+    LAPSED_BUCKETS.each_with_index.to_h { |label, index| [label, counts.fetch(index, 0)] }
+  end
+
+  # { week start Date => anglers who came back that week after 30+ quiet days }.
+  def returned_anglers(weeks: WINBACK_WEEKS)
+    starts = winback_week_starts(weeks)
+    counts = UserSpot.connection.select_rows(returned_sql(starts)).to_h { |idx, count| [idx.to_i, count.to_i] }
+    starts.each_with_index.to_h { |start, index| [start.to_date, counts.fetch(index, 0)] }
+  end
+
+  def winback_series
+    [{ name: 'Active', data: weekly_active_anglers }, { name: 'Came back', data: returned_anglers }]
+  end
+
   # ------------------------------------------------ Activation & retention ----
 
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation
@@ -242,6 +294,30 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # deletes) would otherwise show up as daily sign-ups and sign-ins.
   def anglers
     User.real
+  end
+
+  # 0 = active (<30 days), 1 = 30-59, 2 = 60-89, 3 = 90+ days since last event.
+  def lapsed_bucket_sql
+    now = Time.zone.now
+    ActiveRecord::Base.sanitize_sql_array(
+      ['CASE WHEN last_active_at > ? THEN 0 WHEN last_active_at > ? THEN 1 WHEN last_active_at > ? THEN 2 ELSE 3 END',
+       now - 30.days, now - 60.days, now - 90.days]
+    )
+  end
+
+  # The start of each of the last `weeks` weeks, oldest first, current included.
+  def winback_week_starts(weeks)
+    current = Time.zone.now.beginning_of_week
+    (weeks - 1).downto(0).map { |back| current - back.weeks }
+  end
+
+  def returned_sql(starts)
+    rows = starts.each_with_index.map do |start, index|
+      ActiveRecord::Base.sanitize_sql_array(
+        ['(?, ?::timestamp, ?::timestamp, ?::timestamp)', index, start, start + 1.week, start - 30.days]
+      )
+    end
+    format(RETURNED_SQL, events: AnglerActivity.events.to_sql, weeks: rows.join(', '))
   end
 
   def percentage_of(part, whole)

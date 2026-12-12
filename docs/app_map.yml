@@ -494,6 +494,7 @@ features:
       - app/controllers/admin/email_prospects_controller.rb
       - app/models/email_prospect.rb
       - app/services/admin_metrics.rb
+      - app/services/angler_activity.rb
       - app/views/admin/**
       - app/views/layouts/admin.html.erb
     specs:
@@ -502,8 +503,14 @@ features:
       - spec/requests/admin_preview_emails_spec.rb
       - spec/models/email_prospect_spec.rb
       - spec/services/admin_metrics_spec.rb
+      - spec/services/angler_activity_spec.rb
     skills: [admin]
-    notes: Gate with Admin::BaseController. All aggregations live in AdminMetrics.
+    notes: >-
+      Gate with Admin::BaseController. All aggregations live in AdminMetrics.
+      Win-back metrics (weekly_active_anglers, lapsed_anglers, returned_anglers,
+      winback_series) count anglers active by AnglerActivity's definition
+      (logged a catch or saved a spot; real, non-official anglers only); counts
+      only, a fixed number of aggregate queries. Nothing renders them yet.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
