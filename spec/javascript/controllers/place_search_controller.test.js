@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
 import PlaceSearchController from "../../../app/javascript/controllers/place_search_controller.js"
-import { mount, teardown } from "../test_helper.js"
+import { mount, teardown, flush } from "../test_helper.js"
 
 const HTML = `
   <form data-controller="place-search" data-place-search-url-value="/feed?type=public_spots">

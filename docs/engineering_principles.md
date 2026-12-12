@@ -27,6 +27,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | Principle | Why | Check |
 | --- | --- | --- |
 | Code that leaves the server reads a spot's coordinates through `Spot#display_lat(viewer)` / `display_long(viewer)`, never raw `lat` / `long`. | Exact coordinates are the owner's secret. The display methods round them for everyone else. | `Spot2fish/RawSpotCoordinates` in controllers, helpers, mailers and channels (RuboCop) and in views (`erb_lint`: `Rubocop` and `BlockTagCode`). |
+| No page shows exact coordinates or private spot text to someone with no right to them. | The cop above reads code; this reads what every GET route actually renders. | `spec/routing/location_privacy_sweep_spec.rb`, which also fails when a new GET route is missing from the sweep. |
 | The rounding precision does not change by accident. | A larger precision silently makes every public pin more exact. | `spec/config/pinned_values_spec.rb` pins `Spot::APPROX_LOCATION_PRECISION` as a literal. `spec/models/spot_spec.rb` covers the behaviour. |
 | A controller that answers signed-out visitors reaches spots only through `Spot.publicly_listed`. | Any other entry point can put a private, reported or smoke-test spot on a crawlable page. | `Spot2fish/PublicSpotScope` (controllers that inherit `BasePublicController` or skip `authenticate_user!`). |
 | A `spot_id` or `user_id` from the request is never used to look up a record on the bare model. | The id names a record the caller may not own. | `Spot2fish/UnscopedParamsFinder`. |
@@ -37,6 +38,9 @@ Each of those is a numbered item on the reviewer agent's checklist
 | Principle | Why | Check |
 | --- | --- | --- |
 | Every controller inherits `ApplicationController`, which requires sign-in and accepted terms. A controller that does not says why on the line. | One place holds the gate; a new controller cannot forget it. | `Rails/ApplicationController`. |
+| Every route is closed to signed-out visitors unless it is listed as public, and admin routes are closed to members. | A new route is checked without anyone writing a spec for it. | `spec/routing/route_safety_net_spec.rb` with `spec/support/route_access.rb`. |
+| Every route that takes a record id has an ownership rule. | Another angler's record is treated like one that does not exist. | `spec/routing/ownership_sweep_spec.rb`. |
+| After a block, neither angler sees the other on any listing page. | App Store requirement for user-generated content. | `spec/requests/block_sweep_spec.rb`, `spec/requests/block_visibility_spec.rb`. |
 | Every controller under `Admin::` inherits `Admin::BaseController`. | It holds the only admin check. | `Spot2fish/AdminBaseController`. |
 | Models inherit `ApplicationRecord`, jobs `ApplicationJob`, mailers `ApplicationMailer`. | Shared behaviour (engagement-mail switch, retry policy, sender) lives there. | `Rails/ApplicationRecord`, `Rails/ApplicationJob`, `Rails/ApplicationMailer`. |
 
