@@ -98,7 +98,9 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   # block, either way, with one of its owners (a co-owner keeps their own spot).
   def set_viewable_spot
     @spot = Spot.find(params[:id])
-    return redirect_to spots_path, alert: 'That spot is private.' unless @spot.viewable_by?(current_user)
+    # Someone else's private spot answers exactly like an id that does not
+    # exist, so probing ids cannot tell which ones are a spot.
+    raise ActiveRecord::RecordNotFound unless @spot.viewable_by?(current_user)
 
     hide_from_blocked!(@spot.user_ids) unless @spot.owned_by?(current_user)
     redirect_to spots_path, alert: 'That spot is under review.' if hidden_for_review?(@spot)
