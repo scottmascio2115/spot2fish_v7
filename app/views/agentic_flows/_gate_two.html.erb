@@ -9,18 +9,15 @@
 
   <div class="af-split">
     <div class="af-panel">
-      <h3>Structural points</h3>
-      <p class="af-panel__note">Summed over the areas the diff touches, plus size.</p>
+      <h3>What raises the score</h3>
+      <p class="af-panel__note">Each sensitive area the diff touches adds weight, and so does size. The exact weights live in the script.</p>
       <ul class="af-points">
-        <li><span>Authentication</span><b>20</b></li>
-        <li><span>Spot location privacy</span><b>20</b></li>
-        <li><span>Raw coordinates outside the model</span><b>15</b></li>
-        <li><span>AI guide (Skipper)</span><b>15</b></li>
-        <li><span>Database schema</span><b>15</b></li>
-        <li><span>Config</span><b>15</b></li>
-        <li><span>Feed, moderation, iOS contract, dependencies</span><b>10</b></li>
-        <li><span>Routes, jobs, admin</span><b>5</b></li>
-        <li><span>Size: 120 / 300 / 600+ lines, 20+ files</span><b>6–20</b></li>
+        <li><span>Authentication and sign-in</span><b class="af-weight af-weight--high">Highest</b></li>
+        <li><span>Spot location privacy</span><b class="af-weight af-weight--high">Highest</b></li>
+        <li><span>The AI guide, schema and config</span><b class="af-weight af-weight--med">High</b></li>
+        <li><span>Feed, moderation, iOS contract, dependencies</span><b class="af-weight af-weight--low">Medium</b></li>
+        <li><span>Routes, jobs, admin</span><b class="af-weight af-weight--low">Low</b></li>
+        <li><span>Lines and files changed</span><b class="af-weight af-weight--low">Scales</b></li>
       </ul>
     </div>
 
@@ -29,12 +26,12 @@
       <div class="af-table-wrap">
         <table class="af-table">
           <thead>
-            <tr><th scope="col">Tier</th><th scope="col">Points</th><th scope="col">Changed-line coverage</th><th scope="col">Also required</th></tr>
+            <tr><th scope="col">Tier</th><th scope="col">Changed-line coverage</th><th scope="col">Also required</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row"><span class="af-tier af-tier--low">Low</span></th><td>0–15</td><td>80%</td><td>A spec for every new Ruby file</td></tr>
-            <tr><th scope="row"><span class="af-tier af-tier--med">Medium</span></th><td>16–40</td><td>90%</td><td>+ a request spec per changed controller, a UI test for UI changes</td></tr>
-            <tr><th scope="row"><span class="af-tier af-tier--high">High</span></th><td>41+</td><td>95%</td><td>+ request specs updated in this PR</td></tr>
+            <tr><th scope="row"><span class="af-tier af-tier--low">Low</span></th><td>80%</td><td>A spec for every new Ruby file</td></tr>
+            <tr><th scope="row"><span class="af-tier af-tier--med">Medium</span></th><td>90%</td><td>+ a request spec per changed controller, a UI test for UI changes</td></tr>
+            <tr><th scope="row"><span class="af-tier af-tier--high">High</span></th><td>95%</td><td>+ request specs updated in this PR</td></tr>
           </tbody>
         </table>
       </div>

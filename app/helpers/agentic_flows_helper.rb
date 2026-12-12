@@ -3,6 +3,7 @@
 # Helpers for the public /agentic-flow page.
 module AgenticFlowsHelper
   REPO_URL = 'https://github.com/scottmascio2115/spot2fish_v7'
+  LINKEDIN_URL = 'https://www.linkedin.com/in/scottmascio/'
 
   # A link target in the public repository, e.g. af_repo_url('blob/main/docs/ci.md').
   def af_repo_url(path = nil)

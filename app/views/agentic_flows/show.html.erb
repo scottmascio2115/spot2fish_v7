@@ -21,7 +21,9 @@
         <div class="af-stat"><dt>Test files</dt><dd><%= number_with_delimiter(@stats[:specs]) %></dd></div>
       </dl>
       <p class="af-hero__byline">
-        Designed, built and operated by Scott ·
+        Designed, built and operated by
+        <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, class: 'af-link-inverse', rel: 'author' %>,
+        Director of Software Engineering at CoverMyMeds ·
         <%= link_to 'Read the playbook on GitHub', af_repo_url('blob/main/docs/agent_workflow.md'), class: 'af-link-inverse' %>
       </p>
       <ul class="af-stack" aria-label="Built with">
@@ -82,6 +84,7 @@
     <div class="af-cta__actions">
       <%= link_to 'Browse the agents', af_repo_url('tree/main/.claude/agents'), class: 'm3-btn m3-btn--filled m3-btn--large' %>
       <%= link_to 'Read the orchestrator playbook', af_repo_url('blob/main/docs/agent_workflow.md'), class: 'm3-btn m3-btn--outlined m3-btn--large' %>
+      <%= link_to 'Connect with Scott on LinkedIn', AgenticFlowsHelper::LINKEDIN_URL, class: 'm3-btn m3-btn--outlined m3-btn--large', rel: 'author' %>
       <%= link_to 'Try Spot2Fish', root_path, class: 'm3-btn m3-btn--text m3-btn--large' %>
     </div>
   </section>

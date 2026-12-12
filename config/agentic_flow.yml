@@ -36,8 +36,8 @@ workflows:
   smoke.yml: >-
     End-to-end smoke test of production: curl checks of health, the deployed
     revision, HTTPS, security headers, public pages, robots and sitemap, then
-    Playwright journeys through sign-in, the signed-in app, sign-out and
-    sign-up. The same workflow is the post-deploy gate after every merge.
+    Playwright journeys through the main signed-out and signed-in flows.
+    The same workflow is the post-deploy gate after every merge.
   monitor.yml: >-
     Uptime record: every dependency (database, Redis, job queue, storage), the
     live commit, the TLS certificate and security headers. Red only when a

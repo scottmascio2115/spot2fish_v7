@@ -12,6 +12,10 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include("<link rel=\"canonical\" href=\"#{agentic_flow_url}\">")
     end
 
+    it 'credits the author with a link to their profile' do
+      expect(response.body).to include('Scott Mascio', 'Director of Software Engineering', AgenticFlowsHelper::LINKEDIN_URL)
+    end
+
     it 'lists every agent defined in .claude/agents' do
       names = Rails.root.glob('.claude/agents/*.md').map { |path| path.basename('.md').to_s }
 
