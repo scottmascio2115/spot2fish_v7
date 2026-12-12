@@ -157,14 +157,16 @@ Moving to 1.3 requires:
       makes xcodebuild give up after 60 s on a runner whose CoreSimulator is
       still cold.
     - The app under test talks to the Rails server and nothing else. The
-      layouts link a render- and script-blocking stylesheet from a third-party
-      font host, so a simulator that cannot finish an HTTPS handshake (seen in
-      CI: its trust daemon stopped answering) never runs the JS bundle, Turbo
-      never boots and every tab sits on the native spinner. With
-      `--uitest-reset` the app installs a WebKit content rule list
+      layouts used to link a render- and script-blocking stylesheet from a
+      third-party font host, so a simulator that could not finish an HTTPS
+      handshake (seen in CI: its trust daemon stopped answering) never ran the
+      JS bundle, Turbo never booted and every tab sat on the native spinner.
+      The fonts are now self-hosted (`app/assets/fonts`) and no layout waits
+      on another origin (`e2e/gates/third_party.spec.ts` proves it with every
+      third-party host unreachable). The isolation stays as a second line:
+      with `--uitest-reset` the app installs a WebKit content rule list
       (`UITestNetworkIsolation`, Debug only) that refuses every other origin
-      at once. Consequence: the suite runs without the web fonts (icons show
-      their ligature names) and without map tiles; it asserts on neither.
+      at once, so the suite runs without map tiles and asserts on none.
     - The server counts as ready only once the sign-in page renders both
       quick-login buttons, and the harness requests everything a launch needs
       (path configuration, tab roots, stylesheet, script) before the first test.

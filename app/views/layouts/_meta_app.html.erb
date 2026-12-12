@@ -1,5 +1,5 @@
 <%# Slim <head> for the Hotwire Native app variant: no SEO/OG/JSON-LD or
-    analytics (the app isn't a crawlable surface), fonts loaded directly.
+    analytics (the app isn't a crawlable surface).
     viewport-fit=cover lets content extend into the iPhone safe areas. %>
 <title><%= page_title %></title>
 <%= favicon_link_tag 'logo_black.png' %>
@@ -10,4 +10,4 @@
 <%= csp_meta_tag %>
 <%= render "layouts/theme_script" %>
 
-<%= render "layouts/fonts", async_roboto: false %>
+<%= render "layouts/fonts" %>
