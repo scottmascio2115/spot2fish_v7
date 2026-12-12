@@ -1,7 +1,7 @@
 ---
 id: S2F-001
 title: Sign-up returns about a second sooner; the house-account follows happen in a background job
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
 idea: I-005             # the work/ideas.md entry this came from
 branch: claude/project-thread-3a0ofq
 depends_on: []          # card ids that must be merged first
@@ -14,7 +14,7 @@ sentry_issues: [7657357571]       # Sentry issue ids this card fixes (from the i
 skills: [test, feed, check]              # .claude/skills to load, e.g. [feed, spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 241
 ---
 
 ## Why
