@@ -6,6 +6,25 @@
 class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the gem's class
   AI_PATH_PREFIX = '/ai'
 
+  # The client address every per-IP rule below counts against.
+  #
+  # Not `req.ip`: Rack reads the `Forwarded` header ahead of `X-Forwarded-For`,
+  # and the platform router only rewrites the latter. A client that sent
+  # `Forwarded: for=<anything>` would be counted under whatever address it
+  # made up, a fresh one per request, and no per-IP limit would ever trip.
+  # ActionDispatch::RemoteIp (earlier in the middleware stack) works from
+  # REMOTE_ADDR and X-Forwarded-For only and skips trusted proxies, which is
+  # the address the router vouches for. It is also what AiController's guest
+  # cap and Turnstile use, so every limit agrees on who the client is.
+  def self.client_ip(req)
+    remote_ip = req.get_header('action_dispatch.remote_ip')
+    (remote_ip ? remote_ip.to_s : req.get_header('REMOTE_ADDR').to_s).presence
+  rescue ActionDispatch::RemoteIp::IpSpoofAttackError
+    # Client-Ip and X-Forwarded-For disagree: count it against the peer that
+    # connected to us rather than against either claimed address.
+    req.get_header('REMOTE_ADDR').to_s.presence
+  end
+
   def self.ai_request?(req)
     req.post? && req.path.start_with?(AI_PATH_PREFIX)
   end
@@ -56,7 +75,7 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   # makes three calls; the cap also bounds how fast anyone can guess at the
   # token. Per IP only: a global cap would let a stranger starve the real run.
   throttle('smoke_hooks/ip', limit: 20, period: 1.hour) do |req|
-    req.ip if route_path(req).start_with?('/smoke_test/')
+    client_ip(req) if route_path(req).start_with?('/smoke_test/')
   end
 
   # The readiness endpoint (ReadinessController) is public. Its answer is cached
@@ -64,12 +83,12 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   # keeps one address from holding web threads with it. The monitor asks once
   # every 15 minutes and the post-deploy gate once per deploy.
   throttle('readiness/ip', limit: 30, period: 1.minute) do |req|
-    req.ip if req.get? && route_path(req) == '/up/ready'
+    client_ip(req) if req.get? && route_path(req) == '/up/ready'
   end
 
   # Per-IP burst limit on AI POSTs.
   throttle('ai/ip', limit: 15, period: 1.hour) do |req|
-    req.ip if ai_request?(req)
+    client_ip(req) if ai_request?(req)
   end
 
   # Global safety net: cap total AI POSTs/minute across all clients so a
@@ -80,7 +99,7 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
 
   # Per-IP burst limit on location searches (each cache miss is a Nominatim hit).
   throttle('geocode/ip', limit: 30, period: 5.minutes) do |req|
-    req.ip if geocode_search_request?(req)
+    client_ip(req) if geocode_search_request?(req)
   end
 
   # Global cap so many clients can't collectively hammer Nominatim.
@@ -91,13 +110,13 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   # Cap account creation per IP so a script can't mint accounts in bulk, even
   # if it gets past the signup Turnstile/honeypot.
   throttle('registrations/ip', limit: 5, period: 1.hour) do |req|
-    req.ip if registration_request?(req)
+    client_ip(req) if registration_request?(req)
   end
 
   # Per-IP cap on login attempts: blunts automated password guessing from one
   # source before it ever reaches Devise/Warden.
   throttle('logins/ip', limit: 10, period: 20.minutes) do |req|
-    req.ip if login_request?(req)
+    client_ip(req) if login_request?(req)
   end
 
   # Per-email cap: stops slow, distributed credential stuffing against a single
@@ -106,12 +125,35 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
     account_email(req) if login_request?(req)
   end
 
+  # Reporting hides the reported item on the spot and, after a few items, stops
+  # its author posting until an admin has looked (Reportable,
+  # User#posting_suspended?). ReportsController caps each account per day; this
+  # is the network-level backstop for one source driving many accounts.
+  def self.report_request?(req)
+    req.post? && route_path(req) == '/reports'
+  end
+
+  throttle('reports/ip', limit: 30, period: 1.hour) do |req|
+    client_ip(req) if report_request?(req)
+  end
+
+  # The unsubscribe form needs no account and writes a row for an address it
+  # has not seen before, so an unthrottled script could opt strangers out in
+  # bulk or fill the prospects table.
+  def self.unsubscribe_request?(req)
+    req.post? && route_path(req) == '/email'
+  end
+
+  throttle('unsubscribes/ip', limit: 10, period: 20.minutes) do |req|
+    client_ip(req) if unsubscribe_request?(req)
+  end
+
   # Password-reset and confirmation-resend each send an email on demand, so
   # they get the same caps as login: per IP to stop one source mailing many
   # accounts (or probing which addresses exist), per email to stop one inbox
   # being flooded from many sources.
   throttle('password_resets/ip', limit: 10, period: 20.minutes) do |req|
-    req.ip if password_reset_request?(req)
+    client_ip(req) if password_reset_request?(req)
   end
 
   throttle('password_resets/email', limit: 5, period: 20.minutes) do |req|
@@ -119,7 +161,7 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   end
 
   throttle('confirmations/ip', limit: 10, period: 20.minutes) do |req|
-    req.ip if confirmation_resend_request?(req)
+    client_ip(req) if confirmation_resend_request?(req)
   end
 
   throttle('confirmations/email', limit: 5, period: 20.minutes) do |req|
