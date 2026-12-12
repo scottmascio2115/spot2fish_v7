@@ -634,6 +634,7 @@ features:
       - spec/requests/api/**
       - spec/requests/hotwire_native_spec.rb
       - spec/requests/native_stale_csrf_spec.rb
+      - spec/routing/native_csrf_sweep_spec.rb
       - spec/requests/push_delivery_chain_spec.rb
       - spec/requests/push_token_sign_out_spec.rb
       - spec/requests/well_known_spec.rb

@@ -34,7 +34,10 @@ APNs push registration.
   `ApplicationController#verified_request?` accepts any native request whose
   `Origin` is our own origin or whose `Sec-Fetch-Site` is `same-origin`.
   Specs: `spec/requests/native_account_recovery_spec.rb`,
-  `spec/requests/native_stale_csrf_spec.rb`.
+  `spec/requests/native_stale_csrf_spec.rb`, and
+  `spec/routing/native_csrf_sweep_spec.rb`, which sends every state-changing
+  route as the app with a stale token (forgery protection on) and fails for
+  any new route that would refuse it.
 - Modal forms (spot/catch/trip/profile new+edit) finish with
   `refresh_or_respond_with_success` / `refresh_or_redirect_to` so the native
   modal dismisses AND the screen underneath reloads (shows the new record);
