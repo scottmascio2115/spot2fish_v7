@@ -1,7 +1,7 @@
 # Ideas backlog
 
 The brainstormer appends ideas here; Scott can add, edit, or strike any of them.
-Newest at the bottom. Status: `new` | `picked` | `carded` | `dropped`.
+Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits for Scott: a hard stop, or `bin/untrusted-scan` listed it) | `dropped`.
 
 <!--
 ## I-001: Title

@@ -63,6 +63,14 @@ RSpec.describe AgentLoop::RiskScore do
       end
     end
 
+    it 'stops on changes to what agents read as instructions, so injected text cannot rewrite them' do
+      %w[CLAUDE.md work/strategy.md work/cards/_template.md docs/untrusted_input.md bin/untrusted-scan
+         bin/sentry-sync bin/release-watch config/mutation.yml .mcp.json].each do |path|
+        expect(score(path => { added: ['x'] })[:hard_stops].first).to include(category: :gate_integrity), path
+      end
+      expect(score('work/ideas.md' => { added: ['x'] })[:hard_stops]).to be_empty
+    end
+
     it 'stops when a test is skipped or focused' do
       r = score('spec/models/spot_spec.rb' => { added: ["  xit 'works' do"] })
       expect(r[:hard_stops].first).to include(category: :gate_integrity)

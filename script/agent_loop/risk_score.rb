@@ -50,7 +50,14 @@ module AgentLoop
                 /\Avitest\.config/,
                 # The lint gates behind docs/engineering_principles.md.
                 %r{\Abin/lint\z}, /\A\.erb_lint\.yml\z/, %r{\A\.erb_linters/}, %r{\Alib/rubocop/},
-                /\Aeslint\.config/, %r{\Ae2e/tsconfig\.json\z}]
+                /\Aeslint\.config/, %r{\Ae2e/tsconfig\.json\z},
+                # What every agent reads as its instructions or rubric, and the
+                # loop's other gate scripts: a card steered by injected text
+                # must not be able to rewrite them (docs/untrusted_input.md).
+                /\A(CLAUDE|AGENTS)\.md\z/, %r{\Awork/strategy\.md\z}, %r{\Awork/cards/_template\.md\z},
+                %r{\Adocs/(untrusted_input|engineering_principles|ci|deploy_runbook)\.md\z}, /\A\.mcp\.json\z/,
+                %r{\Abin/(sentry-sync|release-watch|untrusted-scan|changed-lines-coverage|tests-accompany-code|
+                         mutation-test|post-deploy-check|app-map)\z}x, %r{\Aconfig/mutation\.yml\z}]
       }
     }.freeze
 
