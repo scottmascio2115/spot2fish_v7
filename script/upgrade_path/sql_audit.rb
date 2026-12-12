@@ -33,6 +33,8 @@
 #     behind a long-running query every other query on that table queues
 #     behind it. (Reported per migration as a "note"; any note fails.)
 
+require 'json'
+
 module UpgradePath
   class SqlAudit
     Statement = Struct.new(:sql, :in_transaction, :lock_timeout, keyword_init: true)
@@ -52,9 +54,20 @@ module UpgradePath
     Seen = Struct.new(:validated_checks, :added_in_transaction)
 
     def initialize(log, live_tables)
-      @lines = log.gsub(/\e\[[0-9;]*m/, '').lines(chomp: true)
+      @lines = log.lines(chomp: true).map { |line| self.class.plain(line).gsub(/\e\[[0-9;]*m/, '') }
       @live = live_tables
       @migrations = []
+    end
+
+    # Production logs each line as a JSON object (lib/structured_log.rb); the
+    # SQL is its "message". Anything else (the migration banners, a plain log
+    # with LOG_FORMAT=plain) is already the text.
+    def self.plain(line)
+      return line unless line.start_with?('{"time":')
+
+      JSON.parse(line).fetch('message', '').to_s
+    rescue JSON::ParserError
+      line
     end
 
     def self.live_tables(schema_source)
