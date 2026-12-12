@@ -61,7 +61,8 @@ class CatchesController < ApplicationController
   # angler.
   def set_viewable_catch
     @catch = Catch.find(params[:id])
-    return redirect_to catches_path, alert: 'That catch is private.' unless @catch.viewable_by?(current_user)
+    # Someone else's private catch answers exactly like an id that does not exist.
+    raise ActiveRecord::RecordNotFound unless @catch.viewable_by?(current_user)
 
     hide_from_blocked!(@catch.user_id)
     redirect_to catches_path, alert: 'That catch is under review.' if hidden_for_review?(@catch)

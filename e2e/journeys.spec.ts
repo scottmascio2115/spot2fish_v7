@@ -173,7 +173,8 @@ test.describe('angler journeys', () => {
     // Private: another angler cannot open it and finds no trace of it anywhere.
     await viewer.goto(spotPath);
     await expect(viewer).toHaveURL(/\/spots$/);
-    await expectFlash(viewer, 'That spot is private.');
+    // Same answer as an id that does not exist.
+    await expectFlash(viewer, 'Record not found');
     for (const path of ['/spots?tab=public', '/discover', '/feed', '/feed?type=public_spots',
       `/profiles/${anglers.owner.id}`, `/profiles/${anglers.owner.id}?type=spots`]) {
       await viewer.goto(path);
@@ -381,8 +382,9 @@ test.describe('angler journeys', () => {
       expect(await crew.content(), `${path} must not show a private catch`).not.toContain(species);
     }
     await crew.goto(catchPath);
-    await expect(crew).toHaveURL(/\/catches$/);
-    await expectFlash(crew, 'That catch is private.');
+    // Same answer as an id that does not exist.
+    await expect(crew).toHaveURL(/\/spots$/);
+    await expectFlash(crew, 'Record not found');
 
     // Share it.
     await angler.goto(catchPath);

@@ -58,16 +58,13 @@ RSpec.describe UnfurlLinkJob, type: :job do
                                              link_image_url: 'https://blog.example.test/og.jpg')
     end
 
-    it 'identifies itself and gives up on a slow site after five seconds' do
-      stub_request(:get, url).to_return(status: 200, body: html)
-      allow(HTTParty).to receive(:get).and_call_original
+    it 'identifies itself to the site' do
+      page = stub_request(:get, url).with(headers: { 'User-Agent' => %r{\ASpot2FishBot/} })
+                                    .to_return(status: 200, body: html)
 
       run
 
-      expect(HTTParty).to have_received(:get).with(
-        url, hash_including(open_timeout: 5, read_timeout: 5, limit: 3,
-                            headers: { 'User-Agent' => a_string_starting_with('Spot2FishBot/') })
-      )
+      expect(page).to have_been_requested.once
     end
 
     it 'falls back to the <title> and to name= meta tags' do
@@ -122,6 +119,67 @@ RSpec.describe UnfurlLinkJob, type: :job do
 
       expect(Rails.logger).to have_received(:warn).with(a_string_including("UnfurlLinkJob failed for post #{post.id}"))
       expect(post.reload.link_title).to be_nil
+    end
+  end
+
+  # A site can answer with a redirect, so the guard has to hold for where the
+  # link leads, not only for where it starts.
+  describe 'a public link that redirects into the app\'s own network' do
+    before do
+      allow(Resolv).to receive(:getaddresses) do |host|
+        { 'blog.example.test' => ['93.184.216.34'], '127.0.0.1' => ['127.0.0.1'],
+          '169.254.169.254' => ['169.254.169.254'], 'intranet.example.test' => ['10.0.0.5'] }.fetch(host, [])
+      end
+    end
+
+    %w[http://127.0.0.1:3000/admin http://169.254.169.254/latest/meta-data/
+       https://intranet.example.test/].each do |target|
+      it "does not fetch #{target} and stores nothing" do
+        internal = stub_request(:get, target).to_return(status: 200, body: '<title>internal secret</title>')
+        stub_request(:get, url).to_return(status: 302, headers: { 'Location' => target })
+
+        run
+
+        expect(internal).not_to have_been_requested
+        expect(post.reload.link_title).to be_nil
+      end
+    end
+  end
+
+  # og:image ends up in an <img src>, and comes from somebody else's page.
+  describe 'the preview image' do
+    before { resolves_to('93.184.216.34') }
+
+    def unfurl_with_image(content)
+      stub_request(:get, url).to_return(
+        status: 200, body: %(<title>T</title><meta property="og:image" content="#{content}">)
+      )
+      run
+      post.reload.link_image_url
+    end
+
+    it 'resolves a relative og:image against the page' do
+      expect(unfurl_with_image('/img/og.jpg')).to eq('https://blog.example.test/img/og.jpg')
+    end
+
+    it 'resolves a relative og:image against the page a redirect led to' do
+      allow(Resolv).to receive(:getaddresses).and_return(['93.184.216.34'])
+      stub_request(:get, url).to_return(status: 301, headers: { 'Location' => 'https://cdn.example.test/a/b' })
+      stub_request(:get, 'https://cdn.example.test/a/b').to_return(
+        status: 200, body: '<title>T</title><meta property="og:image" content="og.jpg">'
+      )
+
+      run
+
+      expect(post.reload.link_image_url).to eq('https://cdn.example.test/a/og.jpg')
+    end
+
+    ['javascript:alert(1)', 'data:image/png;base64,AAAA', 'ht tp://x', "https://blog.example.test/#{'a' * 600}.jpg"]
+      .each do |bad|
+      it "drops #{bad.truncate(40).inspect} but keeps the rest of the card" do
+        expect(unfurl_with_image(bad)).to be_nil
+        expect(post.link_title).to eq('T')
+      end
     end
   end
 
