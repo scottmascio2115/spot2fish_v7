@@ -27,3 +27,17 @@ description = "Azurite's built-in development account key: a public constant fro
 condition = "AND"
 paths = ['''^\.github/workflows/(storage-azurite|heroku-build)\.yml$''']
 regexes = ['''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''']
+
+# The repository is public: the address of a deployed app does not belong in
+# it (docs/engineering_principles.md). Heroku gives every app a generated
+# hostname, `<name>-<12 hex digits>.herokuapp.com`; examples such as
+# `my-app-123.herokuapp.com` do not match. Read the host from ENV instead.
+[[rules]]
+id = "deployed-hostname"
+description = "Hostname of a deployed app"
+regex = '''\b[a-z0-9][a-z0-9-]*-[0-9a-f]{12}\.herokuapp\.com\b'''
+keywords = ["herokuapp.com"]
+
+  [[rules.allowlists]]
+  description = "The mailer host default that predates this rule; remove this entry when the default is gone"
+  paths = ['''^config/environments/production\.rb$''']

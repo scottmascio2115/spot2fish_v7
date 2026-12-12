@@ -40,8 +40,9 @@ class SelfSignedTlsRelay
       cert.serial = 1
       cert.subject = cert.issuer = OpenSSL::X509::Name.parse('/CN=self-signed.invalid')
       cert.public_key = key.public_key
-      cert.not_before = Time.now - 60
-      cert.not_after = Time.now + 3600
+      # OpenSSL wants a plain Time.
+      cert.not_before = Time.now - 60 # rubocop:disable Rails/TimeZone
+      cert.not_after = Time.now + 3600 # rubocop:disable Rails/TimeZone
       cert.sign(key, OpenSSL::Digest.new('SHA256'))
     end
   end

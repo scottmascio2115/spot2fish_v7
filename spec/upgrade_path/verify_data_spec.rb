@@ -14,7 +14,10 @@ RSpec.describe UpgradePath::DataCheck do
   let(:before) do
     {
       'users' => table(%w[id email], [[1, 'a@example.test'], [2, 'b@example.test']]),
-      'spots' => table(%w[id name state], [[1, 'Pier', 'FL'], [2, 'Cove', nil]]),
+      'spots' => table(%w[id name state updated_at],
+                       [[1, 'Pier', 'FL', '2026-01-01T00:00:00'], [2, 'Cove', nil, '2026-01-01T00:00:00'],
+                        [3, 'Dock', 'Florida', '2026-01-01T00:00:00'], [4, 'Quay', ' tx ', '2026-01-01T00:00:00'],
+                        [5, 'Wharf', 'QC', '2026-01-01T00:00:00']]),
       'trips' => table(%w[id name], [[1, 'Solo'], [2, 'Crew']]),
       'catches' => table(%w[id user_id], [[1, 1]]),
       'comments' => table(%w[id body commentable_id], [[1, 'hello', 1], [2, 'orphan', 9999]]),
@@ -32,6 +35,10 @@ RSpec.describe UpgradePath::DataCheck do
   let(:after) do
     migrated = Marshal.load(Marshal.dump(before))
     migrated['user_spots']['rows'].reject! { |row| row['id'] == 2 }
+    { 1 => 'Florida', 4 => 'Texas' }.each do |id, name|
+      migrated['spots']['rows'].find { |row| row['id'] == id }.merge!('state' => name,
+                                                                      'updated_at' => '2026-12-12T03:04:05.678')
+    end
     migrated['spot_trips'] = table(%w[spot_id trip_id], [[1, 1], [2, 2]])
     migrated['trip_users'] = table(%w[trip_id user_id], [[1, 1], [2, 1], [2, 2]])
     migrated['email_prospects'] = table(%w[id email email_enrolled ios_announcement_sent_at],
@@ -69,9 +76,51 @@ RSpec.describe UpgradePath::DataCheck do
   end
 
   it 'fails when a value in a content row changes' do
-    after['spots']['rows'].first['state'] = 'Florida'
+    after['spots']['rows'][2]['name'] = 'Renamed'
 
     expect(failures).to contain_exactly(a_string_matching(/\Aspots: 1 expected row\(s\) missing or changed, 1 /))
+  end
+
+  describe 'the rewrite of legacy spot state codes' do
+    def spot(id) = after['spots']['rows'].find { |row| row['id'] == id }
+
+    def spot_failure = a_string_matching(/\Aspots: 1 expected row\(s\) missing or changed, 1 /)
+
+    it 'fails when a legacy code is left behind' do
+      spot(1).merge!('state' => 'FL', 'updated_at' => '2026-01-01T00:00:00')
+
+      expect(failures).to contain_exactly(spot_failure)
+    end
+
+    it 'fails when a code is rewritten to the wrong state' do
+      spot(4)['state'] = 'Tennessee'
+
+      expect(failures).to contain_exactly(spot_failure)
+    end
+
+    it 'fails when a rewritten spot keeps its old updated_at (stale caches would outlive it)' do
+      spot(1)['updated_at'] = '2026-01-01T00:00:00'
+
+      expect(failures).to contain_exactly(spot_failure)
+    end
+
+    it 'fails when a spot that had no legacy code gets a new updated_at' do
+      spot(3)['updated_at'] = '2026-12-12T03:04:05.678'
+
+      expect(failures).to contain_exactly(spot_failure)
+    end
+
+    it 'fails when a two-letter value that is not a US code is changed' do
+      spot(5)['state'] = 'Quebec'
+
+      expect(failures).to contain_exactly(spot_failure)
+    end
+
+    it 'fails when anything else on a rewritten spot changes' do
+      spot(1)['name'] = 'Renamed'
+
+      expect(failures).to contain_exactly(spot_failure)
+    end
   end
 
   it 'fails when a clean join row is deleted along with the dirty ones' do

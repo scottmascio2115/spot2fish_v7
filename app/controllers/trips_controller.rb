@@ -13,12 +13,12 @@ class TripsController < ApplicationController
     @comment_preload = CommentPreload.new(@trips.flat_map(&:spots).uniq, viewer: current_user)
   end
 
+  def show; end
+
   def new
     @trip = Trip.new
     @trip.spots.build
   end
-
-  def show; end
 
   def create
     @trip = build_trip
@@ -58,7 +58,7 @@ class TripsController < ApplicationController
   end
 
   def spot_ids
-    spot_attributes&.values&.map { |param| param[:id] }
+    spot_attributes&.values&.pluck(:id)
   end
 
   ## ADD EMAILS TO TRIP
@@ -71,13 +71,13 @@ class TripsController < ApplicationController
   end
 
   def parsed_participant_emails
-    return [] unless participant_emails.present?
+    return [] if participant_emails.blank?
 
     participant_emails.split(',').map(&:strip)
   end
 
   def valid_participant_emails?
-    return false unless parsed_participant_emails.present?
+    return false if parsed_participant_emails.blank?
 
     parsed_participant_emails.all? { |email| valid_email?(email) }
   end

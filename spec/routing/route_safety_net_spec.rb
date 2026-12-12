@@ -95,7 +95,7 @@ RSpec.describe 'Route safety net', :route_sweep, type: :request do
       it entry.label do
         controller = "#{entry.key.split('#').first.camelize}Controller".constantize
 
-        expect(controller.new.available_action?(entry.key.split('#').last)).to be_truthy
+        expect(controller.new).to be_available_action(entry.key.split('#').last)
       end
     end
   end

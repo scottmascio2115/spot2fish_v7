@@ -45,7 +45,7 @@ module AzureHealthcheck
   def content_safety
     return :skipped unless ContentModerationService.configured?
 
-    bytes = File.binread(Rails.root.join('public/icon.png'))
+    bytes = Rails.public_path.join('icon.png').binread
     result = ContentModerationService.new.analyze_image(bytes)
     "analyzed sample image (safe=#{result.safe?})"
   end
@@ -77,7 +77,7 @@ module AzureHealthcheck
   # storage.yml is keyed by service name (not environment), so config_for returns
   # nil — parse it directly through ERB+YAML and hand the whole hash to configure.
   def microsoft_service
-    raw = ERB.new(File.read(Rails.root.join('config/storage.yml'))).result
+    raw = ERB.new(Rails.root.join('config/storage.yml').read).result
     configs = YAML.safe_load(raw, aliases: true)
     ActiveStorage::Service.configure(:microsoft, configs)
   end

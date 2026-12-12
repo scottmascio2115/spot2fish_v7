@@ -113,7 +113,7 @@ RSpec.describe 'Azure storage configuration' do
   end
 
   it 'has no code left that talks to the old adapter' do
-    sources = Dir[Rails.root.join('{app,lib,config}/**/*.{rb,rake,yml}')].reject { |path| path.include?('/vendor/') }
+    sources = Rails.root.glob('{app,lib,config}/**/*.{rb,rake,yml}').reject { |path| path.to_s.include?('/vendor/') }
     offenders = sources.select { |path| File.read(path).match?(/Azure::Storage|AzureStorage\b|azure-storage/) }
 
     expect(offenders).to be_empty

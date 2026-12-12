@@ -3,7 +3,7 @@
 # Network-level throttling for the AI endpoints. This stops rapid bursts before
 # they ever reach AiController/Azure, complementing the per-user daily limits in
 # AiController and the Azure-side budget/quota (see docs/azure_cost_controls.md).
-class Rack::Attack
+class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the gem's class
   AI_PATH_PREFIX = '/ai'
 
   def self.ai_request?(req)
@@ -57,6 +57,14 @@ class Rack::Attack
   # token. Per IP only: a global cap would let a stranger starve the real run.
   throttle('smoke_hooks/ip', limit: 20, period: 1.hour) do |req|
     req.ip if route_path(req).start_with?('/smoke_test/')
+  end
+
+  # The readiness endpoint (ReadinessController) is public. Its answer is cached
+  # in the process for a few seconds, so a flood cannot reach the database; this
+  # keeps one address from holding web threads with it. The monitor asks once
+  # every 15 minutes and the post-deploy gate once per deploy.
+  throttle('readiness/ip', limit: 30, period: 1.minute) do |req|
+    req.ip if req.get? && route_path(req) == '/up/ready'
   end
 
   # Per-IP burst limit on AI POSTs.

@@ -12,7 +12,7 @@
   <%= f.md_text_field :birthdate, label: 'Date of birth', type: 'date', required: true, autocomplete: 'bday' %>
 
   <%= f.md_checkbox :agreed_to_terms do %>
-    <%= "I Agree to #{link_to("Terms and Conditions ", terms_and_conditions_path)} and #{link_to 'Privacy Policy', privacy_policy_path}".html_safe %>
+    I Agree to <%= link_to 'Terms and Conditions', terms_and_conditions_path %> and <%= link_to 'Privacy Policy', privacy_policy_path %>
   <% end %>
 
   <%# Honeypot: hidden trap field bots fill in but humans never see. %>

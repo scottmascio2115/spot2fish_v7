@@ -10,7 +10,9 @@
 #   3. checks exactly one supervisor (with a worker, dispatcher and scheduler)
 #      registered itself, however many Puma workers there are;
 #   4. enqueues jobs from a separate `rails runner` process, as the app or a
-#      console would, and waits for the supervisor inside Puma to finish them;
+#      console would, and waits for the supervisor inside Puma to finish them,
+#      then checks GET /up/ready reports the queue ok and that the scheduler
+#      loaded every task in config/recurring.yml;
 #   5. sends SIGTERM and checks Puma exits promptly with every queue process
 #      deregistered;
 #   6. interrupts a running job with SIGTERM and checks it is handed back to
@@ -120,7 +122,29 @@ stop_puma() {
 
 runner() { bundle exec rails runner "$1"; }
 
-unfinished="select count(*) from solid_queue_jobs where finished_at is null"
+# expect_ready <status> <text the body must contain>: GET /up/ready, the way
+# the platform router forwards it. The answer is cached in the process for a
+# few seconds and the queue registers a moment after boot, so ask for a while.
+expect_ready() {
+  local expected="$1" needle="$2" status="" body="" waited=0
+  while [ "$waited" -lt 45 ]; do
+    body="$(curl -s -H 'X-Forwarded-Proto: https' -w '\n%{http_code}' "http://127.0.0.1:${PORT}/up/ready" || true)"
+    status="${body##*$'\n'}"
+    body="${body%$'\n'*}"
+    if [ "$status" = "$expected" ] && printf '%s' "$body" | grep -qF -- "$needle"; then
+      echo "ok: /up/ready answered $status with $needle"
+      return 0
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  fail "/up/ready: expected $expected containing $needle, got $status: $body"
+}
+
+# Only the jobs this script enqueues: the scheduler inside Puma also enqueues
+# the recurring tasks of config/recurring.yml when one falls due mid-run.
+ours="class_name <> 'SolidQueue::RecurringJob'"
+unfinished="select count(*) from solid_queue_jobs where finished_at is null and $ours"
 
 say "Preparing a database that has no queue tables yet"
 bin/rails db:drop db:create db:schema:load > /dev/null
@@ -142,6 +166,9 @@ start_puma
 if [ "${EXPECT_NO_SUPERVISOR:-}" = "1" ]; then
   sleep 5
   expect_sql "queue processes (negative control)" "select count(*) from solid_queue_processes" "0"
+  # The readiness endpoint must notice too: this is what the post-deploy gate
+  # and the production monitor read.
+  expect_ready "503" "queue_supervisor"
 else
   say "Exactly one supervisor, with its worker, dispatcher and scheduler"
   wait_for "registered queue processes" \
@@ -166,14 +193,22 @@ runner '
   abort "wrong adapter" unless ActiveJob::Base.queue_adapter_name == "solid_queue"
   puts "enqueued #{jobs.size} jobs"
 '
-expect_sql "jobs stored in the queue table" "select count(*) from solid_queue_jobs" "5"
+expect_sql "jobs stored in the queue table" "select count(*) from solid_queue_jobs where $ours" "5"
 
 say "The supervisor inside Puma runs them"
 wait_for "unfinished jobs" "$unfinished" "0" 60
 expect_sql "finished jobs" \
-  "select string_agg(class_name, ',' order by class_name) from solid_queue_jobs where finished_at is not null" \
+  "select string_agg(class_name, ',' order by class_name) from solid_queue_jobs where finished_at is not null and $ours" \
   "GeocodeSpotJob,QueueSmokeJob,TripSummaryKickoffJob,UnfurlLinkJob,UserWelcomeJob"
 expect_sql "failed jobs" "select count(*) from solid_queue_failed_executions" "0"
+
+say "The readiness endpoint sees the running queue"
+expect_ready "200" '"queue_supervisor":"ok"'
+expect_ready "200" '"recurring_tasks":"ok"'
+# Every recurring task in config/recurring.yml was loaded by the scheduler.
+expect_sql "recurring tasks registered" \
+  "select count(*) from solid_queue_recurring_tasks where static" \
+  "$(ruby -ryaml -e 'puts YAML.load_file("config/recurring.yml").fetch("production").size')"
 
 stop_puma 25
 case "$STOP_CODE" in
