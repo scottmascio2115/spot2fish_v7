@@ -7,7 +7,7 @@
 </div>
 
 <%= app_aware_frame_tag "new_spot" do %>
-  <%= render "form", spot: @spot %>
+  <%= render "form", spot: @spot, standalone: !turbo_frame_request? %>
   <%# The iOS shell replaces the Google map + Places search with a native
       MapKit picker (bridge--map-picker inside the form). %>
   <% unless turbo_native_app? %>

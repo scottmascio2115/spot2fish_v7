@@ -31,8 +31,7 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
 
     if @spot.save
       sync_catches(@spot)
-      flag_first_create(:spot) if current_user.spots.count == 1
-      refresh_or_respond_with_success spots_path, 'Spot was successfully created.'
+      respond_to_created_spot
     else
       render :new, status: :unprocessable_content
     end
@@ -112,6 +111,11 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
 
   def spot_params
     permitted = params.require(:spot).permit(:name, :text, :lat, :long, :visibility, shared_user_ids: [])
+    # A form that does not send the visibility (the quick-rename field on the
+    # show page sends the name alone) is not changing who the spot is shared
+    # with: leave the shares as they are, and never take an id list on its own.
+    return permitted.except(:shared_user_ids) unless permitted.key?(:visibility)
+
     # A spot is only shared with people the owner actually follows, and only
     # when its visibility is "shared". Never trust the raw id list from the form.
     permitted[:shared_user_ids] =
@@ -121,6 +125,21 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
         []
       end
     permitted
+  end
+
+  # The form on the spots index sits in the "new_spot" frame and is answered
+  # with a Turbo Stream that adds the card to the list. Opened as its own page
+  # (/spots/new) there is no list to add to, and that stream would only empty
+  # the form: the standalone form asks for a full visit to the index instead.
+  def respond_to_created_spot
+    first = current_user.spots.one?
+    if params[:standalone].present? && !turbo_native_app?
+      flash[:first_create] = 'spot' if first
+      redirect_to spots_path, notice: 'Spot was successfully created.', status: :see_other
+    else
+      flag_first_create(:spot) if first
+      refresh_or_respond_with_success spots_path, 'Spot was successfully created.'
+    end
   end
 
   def build_spot

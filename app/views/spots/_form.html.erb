@@ -4,7 +4,13 @@
     <%= turbo_native_app? ? 'Create Spot: Pick a Location on the Map' : 'Create Spot: Click Google Map to Set Lat/Long' %>
   </div>
   <div class="card-body">
-    <%= form_with model: spot, builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
+    <%# standalone: the form is its own page (/spots/new opened directly), not
+        the frame on the spots index. It then leaves the frame on submit, and
+        tells the controller so (SpotsController#respond_to_created_spot). %>
+    <% standalone = local_assigns.fetch(:standalone, false) %>
+    <%= form_with model: spot, builder: MaterialFormBuilder,
+                  html: { class: 'm3-form' }, data: (standalone ? { turbo_frame: '_top' } : {}) do |f| %>
+      <%= hidden_field_tag :standalone, '1', id: nil if standalone %>
       <%= render 'shared/form_errors', record: spot %>
       <%= f.md_text_field :name, label: 'Name your spot', autofocus: true, required: true %>
       <%= f.md_text_field :text, label: 'Description' %>

@@ -85,6 +85,28 @@ RSpec.describe 'Spot sharing & visibility', type: :request do
       expect(spot).to be_public_spot
     end
 
+    # The quick-rename field on the show page sends the name and nothing else.
+    it 'keeps the shares when the form does not send a visibility' do
+      owner.follow(friend)
+      spot = create(:spot, :shared, users: [owner])
+      create(:spot_share, spot: spot, user: friend)
+
+      patch spot_path(spot), params: { spot: { name: 'North Jetty' } }
+
+      expect(spot.reload.name).to eq('North Jetty')
+      expect(spot.shared_users).to contain_exactly(friend)
+      expect(spot).to be_shared
+    end
+
+    it 'never takes an id list without a visibility' do
+      owner.follow(friend)
+      spot = create(:spot, :shared, users: [owner])
+
+      patch spot_path(spot), params: { spot: { shared_user_ids: [friend.id] } }
+
+      expect(spot.reload.shared_users).to be_empty
+    end
+
     it 'persists a public visibility change' do
       spot = create(:spot, users: [owner])
 
