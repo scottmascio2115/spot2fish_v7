@@ -219,7 +219,8 @@ module RouteCoverage
   end
 
   # Runs immediately before the action method itself, after every before_action
-  # has let the request through. Prepended to ActionController::Base, so it
+  # has let the request through. Prepended to ActionController::Base and
+  # ActionController::API (SmokeSignupsController is an API controller), so it
   # sees this app's controllers and the framework's alike.
   module Probe
     private
@@ -232,6 +233,7 @@ module RouteCoverage
 end
 
 ActionController::Base.prepend(RouteCoverage::Probe)
+ActionController::API.prepend(RouteCoverage::Probe)
 
 # Every request that got as far as a controller, refused or not.
 ActiveSupport::Notifications.subscribe('process_action.action_controller') do |*, payload|
