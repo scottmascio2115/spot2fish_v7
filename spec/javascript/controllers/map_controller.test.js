@@ -46,6 +46,45 @@ describe("map_controller", () => {
     expect(mapInstance.invalidateSize).toHaveBeenCalled()
   })
 
+  describe("where the browser can tell what is on screen", () => {
+    let observers
+
+    beforeEach(() => {
+      observers = []
+      vi.stubGlobal("IntersectionObserver", class {
+        constructor(callback, options) {
+          Object.assign(this, { callback, options, observe: vi.fn(), disconnect: vi.fn() })
+          observers.push(this)
+        }
+      })
+    })
+
+    it("draws nothing (and fetches no tiles) until the card nears the viewport", async () => {
+      const { element } = await mount("map", MapController, html('data-map-lat-value="27.95" data-map-lng-value="-82.46"'))
+
+      expect(L.map).not.toHaveBeenCalled()
+      expect(L.tileLayer).not.toHaveBeenCalled()
+      expect(observers[0].observe).toHaveBeenCalledWith(element)
+
+      observers[0].callback([{ isIntersecting: false }])
+      expect(L.map).not.toHaveBeenCalled()
+
+      observers[0].callback([{ isIntersecting: true }])
+      expect(L.map).toHaveBeenCalledTimes(1)
+      expect(L.tileLayer).toHaveBeenCalledTimes(1)
+      expect(observers[0].disconnect).toHaveBeenCalled()
+    })
+
+    it("stops watching when the card leaves the page before it was drawn", async () => {
+      const { app, element } = await mount("map", MapController, html('data-map-lat-value="10" data-map-lng-value="20"'))
+
+      app.getControllerForElementAndIdentifier(element, "map").disconnect()
+
+      expect(observers[0].disconnect).toHaveBeenCalled()
+      expect(mapInstance.remove).not.toHaveBeenCalled()
+    })
+  })
+
   it("does nothing when coordinates are missing", async () => {
     await mount("map", MapController, html(""))
     expect(L.map).not.toHaveBeenCalled()

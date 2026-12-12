@@ -3,16 +3,17 @@
       so a page of cards doesn't fire a per-card "did I recast this?" lookup. %>
   <% recast = post.recasts.detect { |r| r.user_id == current_user.id } %>
   <% count = post.recasts.size %>
+  <% tally = pluralize(count, 'recast') %>
   <% if recast %>
     <%= button_to recast_path(recast), method: :delete,
                   class: "m3-btn m3-btn--text m3-recast-btn m3-recast-btn--active",
-                  aria: { label: 'Undo recast' } do %>
+                  aria: { label: "Undo recast, #{tally}" } do %>
       <%= m3_icon('repeat') %> <span class="m3-recast-btn__count"><%= count %></span>
     <% end %>
   <% else %>
     <%= button_to recasts_path(post_id: post.id), method: :post,
                   class: "m3-btn m3-btn--text m3-recast-btn",
-                  aria: { label: 'Recast' } do %>
+                  aria: { label: "Recast, #{tally}" } do %>
       <%= m3_icon('repeat') %> <span class="m3-recast-btn__count"><%= count %></span>
     <% end %>
   <% end %>

@@ -119,8 +119,8 @@ RSpec.describe 'Turbo Drive', :js, type: :system do
         expect(page).to have_css('#spinner:not(.show)', visible: :all)
 
         # A turbo-frame form on the restored page still round-trips.
-        within("#like_post_#{post.id}") { find('button[aria-label="Like"]').click }
-        within("#like_post_#{post.id}") { expect(page).to have_css('button[aria-label="Unlike"]', text: '1') }
+        within("#like_post_#{post.id}") { find('button[aria-label^="Like,"]').click }
+        within("#like_post_#{post.id}") { expect(page).to have_css('button[aria-label^="Unlike,"]', text: '1') }
         expect(post.likes.count).to eq(1)
 
         # A Stimulus controller on the restored page still responds.
@@ -159,12 +159,12 @@ RSpec.describe 'Turbo Drive', :js, type: :system do
       it 'recasts a post and undoes it, updating the count in place' do
         visit feed_path
 
-        within("#recast_post_#{post.id}") { find('button[aria-label="Recast"]').click }
-        within("#recast_post_#{post.id}") { expect(page).to have_css('button[aria-label="Undo recast"]', text: '1') }
+        within("#recast_post_#{post.id}") { find('button[aria-label^="Recast,"]').click }
+        within("#recast_post_#{post.id}") { expect(page).to have_css('button[aria-label^="Undo recast,"]', text: '1') }
         expect(post.recasts.count).to eq(1)
 
-        within("#recast_post_#{post.id}") { find('button[aria-label="Undo recast"]').click }
-        within("#recast_post_#{post.id}") { expect(page).to have_css('button[aria-label="Recast"]', text: '0') }
+        within("#recast_post_#{post.id}") { find('button[aria-label^="Undo recast,"]').click }
+        within("#recast_post_#{post.id}") { expect(page).to have_css('button[aria-label^="Recast,"]', text: '0') }
         expect(post.recasts.count).to eq(0)
         expect(page).to have_current_path(feed_path)
       end

@@ -671,6 +671,7 @@ features:
       - app/views/shared/_form_errors.html.erb
       - app/views/errors/**
       - app/javascript/application.js
+      - app/javascript/admin.js
       - app/javascript/frame_missing.js
       - app/javascript/material/**
       - app/javascript/controllers/application.js
@@ -683,6 +684,7 @@ features:
       - spec/helpers/time_helper_spec.rb
       - spec/requests/font_loading_spec.rb
       - spec/lib/material_symbols_spec.rb
+      - spec/lib/asset_hygiene_spec.rb
       - e2e/gates/**
       - spec/requests/turbo_prefetch_spec.rb
       - spec/system/navigation_spec.rb
@@ -695,6 +697,8 @@ features:
       - spec/javascript/controllers_manifest.test.js
       - spec/javascript/controllers/nav_drawer_controller.test.js
       - spec/javascript/application.test.js
+      - spec/javascript/admin.test.js
+      - spec/javascript/implicit_submit.test.js
       - spec/javascript/controllers/index.test.js
       - spec/helpers/heic_and_analytics_helper_spec.rb
       - spec/javascript/controllers/theme_controller.test.js

@@ -20,7 +20,7 @@ Don't put `.group(...).count` calls in controllers or views — add a method to 
 
 ## Charts
 
-`chartkick` + Chart.js, bundled in `application.js`. Use the Chartkick helpers (`line_chart`, `column_chart`, …) in views; no hand-rolled canvas.
+`chartkick` + Chart.js, in their own `admin.js` bundle that only `layouts/admin` loads (keep them out of `application.js`: every angler downloads that). Use the Chartkick helpers (`line_chart`, `column_chart`, …) in views; no hand-rolled canvas.
 
 ## Gotcha: ThrottleLog retention
 

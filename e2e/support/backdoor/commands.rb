@@ -3,13 +3,18 @@
 # The commands e2e/support/backdoor.rb serves, one per public method.
 module E2eBackdoor
   COMMANDS = %w[anglers spot spot_visibility post report ai_usage_to_cap failed_sign_ins sign_in_state link_preview
-                trip_member trip_invites queue catch_reviews].freeze
+                trip_member trip_invites queue catch_reviews showcase].freeze
 
   module_function
 
   # payload: { run:, password:, anglers: [{ key:, admin:, tour:, follows: [keys] }], fish: }
   def anglers(payload)
     Anglers.create(payload)
+  end
+
+  # payload: { run:, me_id:, crew_id: } -- the gates' fixed world (showcase.rb).
+  def showcase(payload)
+    Showcase.create(payload)
   end
 
   # payload: { user_id:, name:, lat:, long:, visibility:, city:, state:, text: }

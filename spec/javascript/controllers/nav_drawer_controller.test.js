@@ -35,6 +35,7 @@ describe("nav_drawer_controller", () => {
     expect(drawer.classList.contains("is-open")).toBe(true)
     expect(scrim.hidden).toBe(false)
     expect(drawer.getAttribute("aria-hidden")).toBe("false")
+    expect(drawer.inert).toBe(false)
     expect(toggle.getAttribute("aria-expanded")).toBe("true")
     expect(document.body.style.overflow).toBe("hidden")
   })
@@ -46,6 +47,8 @@ describe("nav_drawer_controller", () => {
     expect(drawer.classList.contains("is-open")).toBe(false)
     expect(scrim.hidden).toBe(true)
     expect(drawer.getAttribute("aria-hidden")).toBe("true")
+    // Closed and off screen, its links must not take keyboard focus.
+    expect(drawer.inert).toBe(true)
     expect(toggle.getAttribute("aria-expanded")).toBe("false")
     expect(document.body.style.overflow).toBe("")
   })

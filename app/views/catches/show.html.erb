@@ -1,6 +1,6 @@
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb">
-    <%= link_to 'Back to Catches', catches_path, class: "breadcrumb-item" %>
+    <li class="breadcrumb-item"><%= link_to 'Back to Catches', catches_path %></li>
     <li class="breadcrumb-item active" aria-current="page"><%= capitalize_name(@catch.fish.name) %></li>
   </ol>
 </nav>

@@ -47,6 +47,17 @@ describe("flatpickr_controller", () => {
     expect(options.dateFormat).toBe("Y-m-d H:i")
   })
 
+  it("puts the phone-width native input back into the natural tab order", async () => {
+    teardown()
+    // flatpickr hands its mobile input tabindex="1", ahead of every other field.
+    const mobileInput = Object.assign(document.createElement("input"), { tabIndex: 1 })
+    flatpickr.mockReturnValue({ mobileInput })
+    await mount("flatpickr", FlatpickrController, HTML)
+    flatpickr.mockReset()
+
+    expect(mobileInput.tabIndex).toBe(0)
+  })
+
   it("targets fields that exist in the trip form fixture", () => {
     for (const [selector] of flatpickr.mock.calls) {
       expect(document.querySelector(selector)).not.toBeNull()

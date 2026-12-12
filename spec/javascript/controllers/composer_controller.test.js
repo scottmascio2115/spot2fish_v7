@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
 import ComposerController from "../../../app/javascript/controllers/composer_controller.js"
 import { mount, teardown } from "../test_helper.js"
 
@@ -87,5 +87,51 @@ describe("composer_controller focus", () => {
 
     expect(trigger.hidden).toBe(true)
     expect(element.querySelector("[data-composer-target='form']").hidden).toBe(false)
+  })
+})
+
+// A Material field that had not rendered while the form was hidden cannot take
+// focus on the first try; the controller tries once more on the next frame.
+describe("composer_controller focus retry", () => {
+  let frames, element, body
+
+  beforeEach(async () => {
+    frames = []
+    vi.stubGlobal("requestAnimationFrame", (callback) => frames.push(callback))
+    ;({ element } = await mount("composer", ComposerController, html()))
+    body = element.querySelector("[data-composer-target='body']")
+    element.querySelector("[data-composer-target='trigger']").dispatchEvent(new Event("click"))
+    body.focus = vi.fn()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    teardown()
+  })
+
+  const nextFrame = () => frames.forEach((callback) => callback())
+
+  it("leaves a field that took focus alone", () => {
+    nextFrame()
+    expect(body.focus).not.toHaveBeenCalled()
+  })
+
+  it("focuses the field again when the first try did not take", () => {
+    document.activeElement.blur()
+    nextFrame()
+    expect(body.focus).toHaveBeenCalledTimes(1)
+  })
+
+  it("does nothing when the composer was closed before the frame", () => {
+    document.activeElement.blur()
+    element.querySelector("[data-action='composer#close']").dispatchEvent(new Event("click"))
+    nextFrame()
+    expect(body.focus).not.toHaveBeenCalled()
+  })
+
+  it("does nothing when the field left the page before the frame", () => {
+    body.remove()
+    nextFrame()
+    expect(body.focus).not.toHaveBeenCalled()
   })
 })

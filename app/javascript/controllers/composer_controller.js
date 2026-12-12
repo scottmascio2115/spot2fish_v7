@@ -17,6 +17,15 @@ export default class extends Controller {
     this.toggle(true)
     if (this.hasBodyTarget && typeof this.bodyTarget.focus === "function") {
       this.bodyTarget.focus()
+      // The trigger that had focus is now hidden. If the field could not take
+      // focus yet (its component had not rendered while the form was hidden),
+      // try once more after the next frame, or a keyboard user is dropped back
+      // at the top of the page.
+      requestAnimationFrame(() => {
+        if (this.hasBodyTarget && !this.formTarget.hidden && !this.bodyTarget.matches(":focus-within")) {
+          this.bodyTarget.focus()
+        }
+      })
     }
   }
 

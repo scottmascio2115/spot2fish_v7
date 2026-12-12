@@ -13,3 +13,19 @@
 .m3-spot-map .leaflet-control-attribution {
   font-size: 0.625rem;
 }
+
+// Leaflet's controls and cluster badges are light in both themes; pin their
+// text colours so the dark theme's light text does not leak onto them, and
+// give the attribution an opaque ground its link colour can be read against.
+.leaflet-container .leaflet-control-attribution {
+  background: #fff;
+  color: #333;
+
+  a {
+    color: #00587a;
+  }
+}
+
+.marker-cluster {
+  color: #212121;
+}

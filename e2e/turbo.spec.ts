@@ -21,7 +21,12 @@ test.describe('Turbo runtime', () => {
     await expect(optOut).toHaveAttribute('content', 'false');
 
     const documentRequests: string[] = [];
+    // Only the app's own origin counts: a feed with video posts holds lazy
+    // embeds, and one scrolling into view as the pointer moves fetches its
+    // frame from the video host, which is no prefetch.
+    const origin = new URL(page.url()).origin;
     const record = (request: Request) => {
+      if (new URL(request.url()).origin !== origin) return;
       const purpose = request.headers()['x-sec-purpose'];
       if (purpose === 'prefetch' || request.resourceType() === 'document' || request.resourceType() === 'fetch') {
         documentRequests.push(`${request.method()} ${new URL(request.url()).pathname} ${purpose ?? ''}`.trim());

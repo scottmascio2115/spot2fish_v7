@@ -96,10 +96,6 @@
   }
 }
 
-.m3-angler-card__joined {
-  opacity: 0.85;
-}
-
 // Author line on shared spot/catch cards: avatar (or silhouette) + linked name.
 .m3-spot-card__author {
   display: inline-flex;
@@ -115,11 +111,11 @@
   }
 }
 
-// Raw coordinates shown beneath a human-readable place name: dimmer + tighter.
+// Raw coordinates shown beneath a human-readable place name: smaller + tighter
+// (not dimmer: at this size the muted colour is already at the contrast floor).
 .m3-spot-card__coords {
   margin-top: -0.5rem;
   font-size: 0.6875rem;
-  opacity: 0.7;
 }
 
 .m3-spot-card__actions {
