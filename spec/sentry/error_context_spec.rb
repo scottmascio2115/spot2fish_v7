@@ -143,7 +143,7 @@ RSpec.describe 'Sentry error context', :sentry_capture do
       event = sent(sentry_error_events.sole)
       expect(event['tags']).to include('job_class' => 'PlainFailingJob', 'queue' => 'mailers')
       expect(everything_sent).not_to include('private.person@example.com')
-      expect(everything_sent).not_to include('7781')
+      expect(everything_sent).not_to include('secret note')
     end
 
     it 'takes job arguments off the event even when the SDK is told to collect them' do
@@ -153,7 +153,7 @@ RSpec.describe 'Sentry error context', :sentry_capture do
 
       expect(sentry_error_events.size).to eq(1)
       expect(everything_sent).not_to include('private.person@example.com')
-      expect(everything_sent).not_to include('7781')
+      expect(everything_sent).not_to include('secret note')
     ensure
       Sentry.configuration.data_collection.queues = false
     end

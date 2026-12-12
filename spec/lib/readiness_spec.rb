@@ -43,6 +43,7 @@ RSpec.describe Readiness do
 
     it 'fails when a query hangs past the time limit' do
       stub_const('Readiness::CHECK_TIMEOUT', 0.05)
+      # sleep-ok: stands in for a hung query; the 0.05 s limit under test cuts it short
       allow(ActiveRecord::Base.connection_pool).to receive(:with_connection) { sleep 1 }
 
       expect(checks[:database]).to eq('fail')

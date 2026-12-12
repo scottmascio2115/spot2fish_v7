@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import {
-  PASSWORD, UNSAFE_MARKER, backdoor, expectFlash, expectNoBrokenFrame, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  PASSWORD, UNSAFE_MARKER, backdoor, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -35,6 +35,7 @@ test.describe('angler journeys', () => {
 
     // The sign-up form has a submit-timing trap: a form sent back within four
     // seconds of being rendered is treated as a bot. People are slower than that.
+    // sleep-ok: the four seconds are the behaviour under test; there is nothing on the page to wait for
     await page.waitForTimeout(4_500);
 
     // Terms not ticked: no account, and the reason is on the page.
@@ -45,7 +46,7 @@ test.describe('angler journeys', () => {
     await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password]"]', PASSWORD);
     await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password_confirmation]"]', PASSWORD);
     await signUp.locator('md-checkbox[name="user[agreed_to_terms]"]').click();
-    await page.waitForTimeout(4_500);
+    await page.waitForTimeout(4_500); // sleep-ok: the same four-second trap, on the re-rendered form
     await signUp.locator('md-filled-button[type="submit"]').click();
     await expectFlash(page, /confirmation link has been sent/i);
 
@@ -70,14 +71,17 @@ test.describe('angler journeys', () => {
     await expect(tour.filter({ hasText: 'Welcome aboard!' })).toBeVisible();
     const tourSaved = page.waitForResponse((response) => response.url().includes('/abraham_histories')
       && response.request().method() === 'POST');
+    // Walk it by its primary button. After each click, wait until that step is
+    // no longer showing, so the next pass reads the following step and never
+    // the one still on its way out.
+    const showing = tour.locator('.shepherd-title:visible');
     for (let step = 0; step < 12; step += 1) {
-      const done = tour.getByRole('button', { name: 'Done' });
-      if (await done.isVisible()) {
-        await done.click();
-        break;
-      }
-      await tour.locator('.shepherd-button:not(.shepherd-button-secondary)').last().click();
-      await page.waitForTimeout(400);
+      const title = (await showing.first().innerText()).trim();
+      const primary = tour.locator('.shepherd-button:not(.shepherd-button-secondary):visible').last();
+      const label = (await primary.innerText()).trim();
+      await primary.click();
+      await expect(showing.filter({ hasText: title })).toHaveCount(0);
+      if (label === 'Done') break;
     }
     await expect(tour).toHaveCount(0);
     expect((await tourSaved).status(), 'tour completion saved').toBe(201);
@@ -85,7 +89,7 @@ test.describe('angler journeys', () => {
     // Completed means completed: it does not come back.
     await page.reload();
     await expect(page.locator("[aria-label='Filter feed by type']")).toBeVisible();
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(1000); // sleep-ok: proving the tour does not come back needs a wait
     await expect(page.locator('.shepherd-element')).toHaveCount(0);
 
     // Profile: a display name and one of the preset avatars.
@@ -290,7 +294,8 @@ test.describe('angler journeys', () => {
     const tripPath = new URL(creator.url()).pathname;
 
     // Invites are deliberately off: the address is kept, and nothing else happens.
-    await creator.waitForTimeout(3_000); // more than the queue's 1s polling interval
+    // sleep-ok: proving that no invite job runs needs a wait longer than the queue's 1s polling interval
+    await creator.waitForTimeout(3_000);
     const invites = await backdoor<{ invites_enabled: boolean; stored_emails: string[]; members: number;
       accounts_for_invitees: number; invite_jobs: number }>('trip_invites', { name: tripName, emails: [invitee] });
     expect(invites).toMatchObject({ invites_enabled: false, stored_emails: [invitee], members: 1,
@@ -694,6 +699,7 @@ test.describe('angler journeys', () => {
     // Repeated guesses at one address are throttled before the tenth: the
     // sixth attempt in twenty minutes is turned away outright.
     const guesser = await (await newVisitor(browser)).newPage();
+    await insideOneThrottleWindow(guesser, testInfo, 20 * 60, 45);
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       await submitSignIn(guesser, anglers.guessed.email, `guess-${attempt}`);
       await expectFlash(guesser, 'Invalid Email or password.');

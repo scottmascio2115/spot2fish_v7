@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Fails when the tests contain a focused test, or a switched-off test, fixed
+# sleep, retry or fixed order with no written reason. Plain Ruby, no Rails
+# boot. Rules: docs/test_reliability.md.
+#
+#   bin/test-hygiene
+require_relative '../script/test_reliability/hygiene'
+Dir.chdir(File.expand_path('..', __dir__))
+exit TestReliability::Hygiene.cli

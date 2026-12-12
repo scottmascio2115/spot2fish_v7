@@ -23,20 +23,24 @@ RSpec.describe 'Onboarding tour', :js, :onboarding, type: :system do
   def walk_tour
     titles = []
     20.times do
-      element = find('.shepherd-element', wait: 5)
-      titles << element.find('.shepherd-title').text
-      break if advance(element) == 'Done'
-
-      sleep 0.2
+      # The step now showing is the one whose title has not been walked yet:
+      # wait for that, so a step that is still on its way out is never read
+      # (or clicked) a second time.
+      title = find('.shepherd-element .shepherd-title', wait: 5) { |heading| titles.exclude?(heading.text) }
+      titles << title.text
+      break if advance(title.ancestor('.shepherd-element')) == 'Done'
     end
     titles
   end
 
-  # Clicks the step's primary (rightmost) button and returns its label.
+  # Presses the step's primary (rightmost) button and returns its label. The
+  # button is pressed from the keyboard: a step is shown first and positioned
+  # after (it can still flip to the other side of its target), and a pointer
+  # click aimed at where the button was lands on the overlay and does nothing.
   def advance(element)
     button = element.all('.shepherd-footer .shepherd-button').last
     label = button.text
-    button.click
+    button.send_keys(:enter)
     label
   end
 
@@ -45,7 +49,7 @@ RSpec.describe 'Onboarding tour', :js, :onboarding, type: :system do
     until yield
       raise 'Condition not met in time' if Time.current > deadline
 
-      sleep 0.1
+      sleep 0.1 # sleep-ok: poll interval of a bounded wait for a condition
     end
   end
 

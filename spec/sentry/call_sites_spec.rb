@@ -96,7 +96,9 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
 
   describe 'ApplicationJob#report_dropped (capture_exception with extra)' do
     it 'sends the error with the job class, id and execution count, and no arguments' do
-      job = GeocodeSpotJob.new(4242)
+      # Eighteen digits: the payload is full of random ids and timestamps, and a
+      # short number turns up in one of those by chance.
+      job = GeocodeSpotJob.new(424_242_424_242_424_242)
 
       job.report_dropped(error)
 
@@ -105,7 +107,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       expect(event['exception']['values'].last).to include('type' => 'RuntimeError',
                                                            'value' => a_string_including('call site probe'))
       expect(event['level']).to eq('error')
-      expect(everything_sent).not_to include('4242')
+      expect(everything_sent).not_to include('424242424242424242')
     end
   end
 
@@ -120,8 +122,8 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
 
       expect(sentry_error_events.size).to eq(1)
       expect(sent(sentry_error_events.sole)['exception']['values'].last).to include('type' => 'RuntimeError')
-      expect(everything_sent).not_to include('8841')
-      expect(everything_sent).not_to include('8842')
+      expect(everything_sent).not_to include('Private title')
+      expect(everything_sent).not_to include('Private body')
     end
   end
 
@@ -164,7 +166,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       event = sent(sentry_error_events.sole)
       expect(event['extra']).to eq('blob_id' => user.avatar.blob.id)
       expect(event['exception']['values'].last).to include('type' => 'RuntimeError')
-      expect(everything_sent).not_to include('7719')
+      expect(everything_sent).not_to include('private name')
     end
   end
 

@@ -53,17 +53,31 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   timeout: 30_000,
   expect: { timeout: 10_000 },
-  retries: 1,
+  // No retries against the app booted on the runner (the CI `e2e` job): there a
+  // failure is a failure, and a test that only passes the second time is a bug
+  // to fix (docs/test_reliability.md).
+  // retry-ok: the scheduled smoke run crosses the public internet to a deployed
+  // app, where one dropped connection is not a finding; it keeps one retry, and
+  // e2e/support/retry-reporter.ts reports every test that needed it.
+  retries: bootedLocally ? 0 : 1,
   forbidOnly: !!process.env.CI,
   // The journeys are independent of each other (own anglers, own client
   // address), so the CI runner's four cores can each walk one.
   workers: process.env.CI && journeys ? 4 : undefined,
   globalTeardown: './e2e/global-teardown.ts',
-  reporter: bootedLocally ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  // The retry reporter says so whenever a test passed only on a retry (it
+  // writes test names only, so it is safe on a deployed run too).
+  reporter: bootedLocally
+    ? [['list'], ['html', { open: 'never' }], ['./e2e/support/retry-reporter.ts']]
+    : [['list'], ['./e2e/support/retry-reporter.ts']],
   use: {
     baseURL,
     storageState: 'e2e/.auth/user.json',
-    trace: bootedLocally ? 'on-first-retry' : 'off',
+    // With no retries there is no "first retry" to trace: keep the trace of any
+    // test that fails, or a failure that does not repeat cannot be explained.
+    // (The credentials in it are generated per run for an app that no longer
+    // exists when the artifact is read.)
+    trace: bootedLocally ? 'retain-on-failure' : 'off',
     screenshot: bootedLocally ? 'only-on-failure' : 'off',
     video: 'off',
   },

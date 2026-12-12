@@ -81,7 +81,12 @@ jobs:
           persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
-          # Bounded retry: an apt mirror answering 403 is not a fact about the commit.
+          # The runner image also lists third-party package sources this job
+          # never installs from. One of them answering 403 failed the whole
+          # `apt-get update` (twice so far), so only Ubuntu's own are kept.
+          sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu.sources' -delete
+          # Bounded retry for what is left: an Ubuntu mirror having a bad moment
+          # is not a fact about the commit.
           bin/ci-retry sudo apt-get update
           bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
           convert -list format | grep -i heic
@@ -184,7 +189,12 @@ jobs:
           persist-credentials: false
       - name: Install ImageMagick with HEIC support
         run: |
-          # Bounded retry: an apt mirror answering 403 is not a fact about the commit.
+          # The runner image also lists third-party package sources this job
+          # never installs from. One of them answering 403 failed the whole
+          # `apt-get update` (twice so far), so only Ubuntu's own are kept.
+          sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu.sources' -delete
+          # Bounded retry for what is left: an Ubuntu mirror having a bad moment
+          # is not a fact about the commit.
           bin/ci-retry sudo apt-get update
           bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick libheif1 libheif-plugin-libde265
           convert -list format | grep -i heic

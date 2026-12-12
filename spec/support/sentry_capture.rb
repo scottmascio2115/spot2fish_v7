@@ -25,7 +25,7 @@ module SentryCapture
 
   # sentry-rails only subscribes its span recorders (SQL, views, cache, storage)
   # at boot when a DSN is set, which the test environment never has. Traced
-  # examples switch them on, as they are in production, and off again.
+  # examples switch them on, as they are in production.
   def self.with_tracing_subscribers(enabled)
     return yield unless enabled
 
@@ -33,7 +33,10 @@ module SentryCapture
       subscribe_tracing
       yield
     ensure
-      Sentry::Rails::Tracing.unsubscribe_tracing_events
+      # The recorders stay subscribed: outside a transaction they do nothing,
+      # and the SDK's own unsubscribe works by event name, which removes every
+      # other subscriber to `sql.active_record` and the rest (the breadcrumb
+      # logger, Rails' log subscribers) for whatever runs next.
       Sentry::Rails::Tracing.remove_active_support_notifications_patch
     end
   end
@@ -52,7 +55,24 @@ module SentryCapture
   # spec that source is the spec itself, literals included; that is our own
   # code, not request data, so it is left out of the search.
   def everything_sent
-    JSON.generate(without_source_context(sentry_events.map { |event| sent(event) }))
+    Payload.new(JSON.generate(without_source_context(sentry_events.map { |event| sent(event) })))
+  end
+
+  # The payload is full of random ids, process ids and timestamps, so a short
+  # run of digits is in there by chance every so often: "does not include
+  # '7781'" then fails on a commit that leaked nothing. Asking is refused
+  # outright; search for words, or for a number too long to occur by chance.
+  class Payload < String
+    SHORT_NUMBER = /\A\d{1,11}\z/
+
+    def include?(needle)
+      if needle.is_a?(String) && needle.match?(SHORT_NUMBER)
+        raise ArgumentError, "#{needle.inspect} can occur in a random id or timestamp by chance; " \
+                             'search for words or a longer number (docs/test_reliability.md)'
+      end
+
+      super
+    end
   end
 
   def without_source_context(value)

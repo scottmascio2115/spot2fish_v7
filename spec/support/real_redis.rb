@@ -71,7 +71,7 @@ module RealRedis
       return result if result
       return nil if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
-      sleep 0.05
+      sleep 0.05 # sleep-ok: poll interval of a bounded wait for a condition
     end
   end
 end
@@ -101,6 +101,8 @@ RSpec.configure do |config|
       message = "No Redis server answered at #{RealRedis::URL}"
       raise "#{message}, and REDIS_REQUIRED=1 forbids skipping." if RealRedis.required?
 
+      # test-off: the :real_redis examples need a Redis server, which the main RSpec legs do not start |
+      # tracking: runtime-smoke.yml runs them against one with REDIS_REQUIRED=1 (skip becomes failure)
       skip "#{message} (set REDIS_TEST_URL to run these examples)."
     end
     RealRedis.flush

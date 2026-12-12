@@ -106,7 +106,7 @@ RSpec.describe PublicPageFetcher do
     it 'gives up on a site that takes longer than the overall time limit' do
       stub_const("#{described_class}::TOTAL_TIMEOUT", 0.2)
       stub_request(:get, url).to_return do
-        sleep 1
+        sleep 1 # sleep-ok: stands in for a slow site; the 0.2 s limit under test cuts it short
         { status: 200, body: 'late' }
       end
 

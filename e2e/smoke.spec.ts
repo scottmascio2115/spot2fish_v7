@@ -162,6 +162,7 @@ test.describe('signing up', () => {
 
       // The form has a submit-timing trap: sent back within four seconds of
       // being rendered, it is treated as a bot.
+      // sleep-ok: the four seconds are the behaviour under test; there is nothing on the page to wait for
       await page.waitForTimeout(4_500);
 
       // Terms not ticked: refused, with the reason on the page.
@@ -174,7 +175,7 @@ test.describe('signing up', () => {
       await typeInto(page, field('password'), password);
       await typeInto(page, field('password_confirmation'), password);
       await signUp.locator('md-checkbox[name="user[agreed_to_terms]"]').click();
-      await page.waitForTimeout(4_500);
+      await page.waitForTimeout(4_500); // sleep-ok: the same four-second trap, on the re-rendered form
       await signUp.locator('md-filled-button[type="submit"]').click();
       await expectFlash(page, /confirmation link has been sent/i);
 
@@ -194,15 +195,16 @@ test.describe('signing up', () => {
       // Where the mail can be seen (the CI boot sends over SMTP to a local
       // sink), none was sent to the account: no confirmation, no welcome.
       if (bootedLocally && process.env.E2E_JOURNEYS === '1') {
+        // sleep-ok: proving that no mail is sent needs a wait longer than the queue's 1s polling interval
         await page.waitForTimeout(3_000);
         expect(await mailFor(email)).toEqual([]);
       }
     } finally {
-      // Always: remove the account (and anything else on the reserved pattern).
-      await sweepSignups(request);
+      // Always: remove the account.
+      await sweepSignups(request, email);
     }
 
-    // Removed means removed: nothing is left to sweep.
-    expect(await sweepSignups(request)).toBe(0);
+    // Removed means removed: the account is not there to remove again.
+    expect(await sweepSignups(request, email)).toBe(0);
   });
 });

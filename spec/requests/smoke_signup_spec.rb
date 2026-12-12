@@ -20,11 +20,13 @@ RSpec.describe 'Smoke sign-up accounts', type: :request do
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:[]).with('SMOKE_TEST_TOKEN').and_return(token)
     allow(ENV).to receive(:[]).with('SMOKE_TEST_EMAIL').and_return(smoke_email)
-    InvisibleCaptcha.timestamp_enabled = false
     ActionMailer::Base.deliveries.clear
   end
 
-  after { InvisibleCaptcha.timestamp_enabled = true }
+  # The timing trap is off for the whole suite (spec/support/invisible_captcha.rb):
+  # these examples post straight to the form like every other request spec.
+  # Nothing here may switch it back on: a global left changed outlives the
+  # example and refuses every sign-up in whichever specs happen to run next.
 
   def sign_up(email: signup_email, headers: auth, terms: '1')
     post user_registration_path, headers: headers, params: {
@@ -181,9 +183,15 @@ RSpec.describe 'Smoke sign-up accounts', type: :request do
   end
 
   describe 'DELETE /smoke_test/signups' do
-    it 'removes every sign-up smoke account and nothing else' do
-      smoke_signup
-      smoke_signup(email: 'smoke-signup-fedcba9876543210@spot2fish-smoke.invalid')
+    let(:other_email) { 'smoke-signup-fedcba9876543210@spot2fish-smoke.invalid' }
+
+    def left_behind(email)
+      smoke_signup(email: email).tap { |user| user.update_column(:created_at, 2.hours.ago) }
+    end
+
+    it 'without an address, removes the sign-up smoke accounts a crashed run left behind and nothing else' do
+      left_behind(signup_email)
+      left_behind(other_email)
       dedicated = create(:user, :smoke_test, email: smoke_email)
       angler = create(:user, email: 'angler@example.com')
       lookalike = create(:user, :smoke_test, email: 'smoke-signup-0123456789abcdef@example.com')
@@ -194,6 +202,40 @@ RSpec.describe 'Smoke sign-up accounts', type: :request do
       expect(response.parsed_body).to eq('removed' => 2)
       expect(User.where('email LIKE ?', '%@spot2fish-smoke.invalid')).to be_empty
       expect(User.where(id: [dedicated.id, angler.id, lookalike.id]).count).to eq(3)
+    end
+
+    it 'without an address, leaves the account of a run that is still in progress' do
+      in_progress = smoke_signup
+
+      delete '/smoke_test/signups', headers: auth
+
+      expect(response.parsed_body).to eq('removed' => 0)
+      expect(User.exists?(in_progress.id)).to be(true)
+    end
+
+    it 'with an address, removes that sign-up smoke account only, whatever its age' do
+      mine = smoke_signup
+      theirs = smoke_signup(email: other_email)
+
+      delete '/smoke_test/signups', params: { email: signup_email }, headers: auth
+      expect(response.parsed_body).to eq('removed' => 1)
+      expect(User.exists?(mine.id)).to be(false)
+      expect(User.exists?(theirs.id)).to be(true)
+
+      delete '/smoke_test/signups', params: { email: signup_email }, headers: auth
+      expect(response.parsed_body).to eq('removed' => 0)
+    end
+
+    it 'with an address outside the reserved pattern, removes nothing' do
+      dedicated = create(:user, :smoke_test, email: smoke_email)
+      angler = create(:user, email: 'angler@example.com')
+      in_progress = smoke_signup
+
+      [smoke_email, angler.email, ''].each do |email|
+        delete '/smoke_test/signups', params: { email: email }, headers: auth
+        expect(response.parsed_body).to eq('removed' => 0), email
+      end
+      expect(User.where(id: [dedicated.id, angler.id, in_progress.id]).count).to eq(3)
     end
 
     it 'answers 404 and deletes nothing without the token or with a wrong one' do

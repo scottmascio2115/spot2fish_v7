@@ -30,6 +30,16 @@ yarn test:coverage             # Vitest + coverage of app/javascript, checked ag
 - Each git worktree gets its own test DB (`spot2fish_test_<folder>`, from `config/database.yml`); run `RAILS_ENV=test bin/rails db:prepare` once in a new worktree.
 - `spec/agent_loop/` specs use `spec_helper` only (no Rails); run them alone with `bin/rspec -r rails_helper spec/agent_loop`.
 
+## Reliability: a red check must mean a real problem
+
+Read `docs/test_reliability.md` before adding a wait, a skip or a retry, and when a CI run fails for no clear reason. In short:
+
+- RSpec runs in random order and prints its seed. A failing run prints the exact command that repeats it (same files, same order, same random values); add `--bisect` to that command to find an order dependence.
+- No fixed sleeps, no retries, no `skip`/`pending`/`xit`/`test.skip`/`test.fixme` without a written reason (`sleep-ok:`, `retry-ok:`, `test-off: ... | tracking: ...`), and never `fit`/`fdescribe`/`:focus`/`test.only`. `bin/test-hygiene` checks this (workflow `Test hygiene`).
+- Never fix a flaky test by skipping, retrying or sleeping. Find the cause; the known ones and their fixes are in the table in that document.
+- The suite must pass at any time of day and in any time zone. `SPEC_CLOCK=utc-midnight|month-end|year-end|leap-day|<ISO time>` runs non-system specs as if started then; `bin/flake-detect rspec --runs 5 -- <spec files>` repeats specs with different seeds and reports any that change result.
+- The nightly `Flake detection` workflow does that for the whole suite and Playwright; when it is red, it names the test and the seed.
+
 ## New JS behavior
 
 Stimulus controllers get Vitest unit tests (`app/javascript/**`), not just system-spec coverage.

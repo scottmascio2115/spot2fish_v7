@@ -120,7 +120,7 @@ module MaterialFormHelpers
       return if yield
       raise "timed out trying to #{description}" if Time.zone.now > deadline
 
-      sleep 0.05
+      sleep 0.05 # sleep-ok: poll interval of a bounded wait for a condition
     end
   end
 

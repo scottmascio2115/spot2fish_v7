@@ -471,6 +471,9 @@ RSpec.describe 'join-table constraint migrations', :without_transaction do
             other.transaction do
               other.execute("LOCK TABLE #{scratch}.spot_trips IN ACCESS EXCLUSIVE MODE")
               locked << true
+              # sleep-ok: the lock has to be held for longer than LOCK_TIMEOUT
+              # so the migration meets it; a migration that arrives late finds
+              # the table free and passes all the same.
               sleep 0.6
             end
           end

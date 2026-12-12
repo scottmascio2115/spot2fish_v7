@@ -15,6 +15,12 @@ Capybara.register_driver :selenium_chrome_headless do |app|
   options.add_argument('--no-sandbox')
   options.add_argument('--disable-dev-shm-usage')
   options.add_argument('--window-size=1400,1400')
+  # The browser talks to the app under test and to nothing else. Every page
+  # links fonts from a third-party host (and some load map tiles and video
+  # embeds); a slow or late answer from one of them moved the layout under a
+  # click or held a page's load, on some runs and not others. No spec asserts
+  # on any of it, so every other host fails to resolve, at once.
+  options.add_argument('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost')
 
   Capybara::Selenium::Driver.new(app, browser: :chrome, options: options,
                                       http_client: BrowserStartup::HttpClient.new)

@@ -84,7 +84,8 @@ RSpec.describe 'Blobs stored by the old Azure adapter', :azurite do
       next if manifest_file && File.exist?(manifest_file)
       raise 'the old adapter did not seed Azurite, and AZURITE_REQUIRED is set' if AzuriteHelper.required?
 
-      # Raises above where CI requires it.
+      # test-off: needs blobs written by the old adapter, which lives in its own bundle |
+      # tracking: storage-azurite.yml seeds them and sets AZURITE_REQUIRED, which turns this skip into a failure
       skip 'run spec/storage/legacy_adapter/seed.rb first (see its header) to enable' # rubocop:disable RSpec/Pending
     end
 

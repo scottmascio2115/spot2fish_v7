@@ -30,9 +30,12 @@ export async function confirmSignup(request: APIRequestContext, email: string): 
   return response.status();
 }
 
-// Deletes every throwaway sign-up account; returns how many there were.
-export async function sweepSignups(request: APIRequestContext): Promise<number> {
-  const response = await request.delete('/smoke_test/signups', { headers: tokenHeader() });
+// Deletes one throwaway sign-up account (a run removes its own), or with no
+// address the ones a crashed run left behind: only accounts older than any
+// run still in progress, so two runs at once never delete each other's.
+// Returns how many were removed.
+export async function sweepSignups(request: APIRequestContext, email?: string): Promise<number> {
+  const response = await request.delete('/smoke_test/signups', { headers: tokenHeader(), params: email ? { email } : undefined });
   if (response.status() !== 200) throw new Error(`Sweeping sign-up smoke accounts answered ${response.status()}.`);
   return ((await response.json()) as { removed: number }).removed;
 }
