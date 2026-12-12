@@ -7,21 +7,49 @@ class ReportsController < ApplicationController
   # Author-owned content we email the creator about (Trophies are auto-awarded,
   # not authored, so they're excluded).
   NOTIFIABLE_TYPES = %w[Post Spot Catch Comment].freeze
+  # New reports one account may file in a rolling day. A report hides its
+  # target at once and, a few items later, stops the author posting until an
+  # admin has looked, so an account that could file without limit could empty
+  # the feed or silence anyone it chose. Far above what flagging the odd bad
+  # post takes; reporting something you have already reported never counts.
+  DAILY_REPORT_LIMIT = 20
+  MAX_REASON_LENGTH = 500
 
   def create
     @reportable = find_reportable(params[:reportable_type], params[:reportable_id])
+    return refuse_over_limit if over_daily_limit?(@reportable)
+
     notify_author(@reportable) if file_report(@reportable)
     respond
   end
 
   private
 
+  def over_daily_limit?(reportable)
+    return false if current_user.admin?
+    return false if current_user.reports.exists?(reportable: reportable)
+
+    current_user.reports.where(created_at: 1.day.ago..).count >= DAILY_REPORT_LIMIT
+  end
+
+  def refuse_over_limit
+    message = "You've reported a lot of content today. Please try again tomorrow."
+    respond_to do |format|
+      format.turbo_stream do
+        flash.now[:alert] = message
+        render turbo_stream: turbo_stream.prepend('flash', partial: 'layouts/flash_messages'),
+               status: :too_many_requests
+      end
+      format.html { redirect_back_or_to feed_path, alert: message }
+    end
+  end
+
   # Files this user's report. Returns true only when it's the report that first
   # put the content into review, so the author is notified exactly once.
   def file_report(reportable)
     already_under_review = reportable.under_review?
     report = current_user.reports.find_or_create_by(reportable: reportable) do |new_report|
-      new_report.reason = params[:reason].presence
+      new_report.reason = params[:reason].to_s.truncate(MAX_REASON_LENGTH).presence
     end
     report.previously_new_record? && !already_under_review
   end
