@@ -4,6 +4,8 @@ require 'spec_helper'
 require_relative '../../script/agent_loop/diff'
 
 RSpec.describe AgentLoop::Diff do
+  subject(:diff) { described_class.new(text) }
+
   let(:text) do
     <<~DIFF
       diff --git a/app/models/spot.rb b/app/models/spot.rb
@@ -31,8 +33,6 @@ RSpec.describe AgentLoop::Diff do
       -gone
     DIFF
   end
-
-  subject(:diff) { described_class.new(text) }
 
   it 'records added lines with their new line numbers, including ones that look like headers' do
     spot = diff['app/models/spot.rb']

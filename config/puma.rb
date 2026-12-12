@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # This configuration file will be evaluated by Puma. The top-level methods that
 # are invoked here are part of Puma's configuration DSL. For more information
 # about methods provided by the DSL, see https://puma.io/puma/Puma/DSL.html.
@@ -24,14 +26,14 @@
 # Any libraries that use a connection pool or another resource pool should
 # be configured to provide at least as many connections as the number of
 # threads. This includes Active Record's `pool` parameter in `database.yml`.
-threads_count = ENV.fetch("RAILS_MAX_THREADS", 3)
+threads_count = ENV.fetch('RAILS_MAX_THREADS', 3)
 threads threads_count, threads_count
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
 # The host is pinned to IPv4: Puma 8 would otherwise pick `::` on machines with
 # a routable IPv6 interface. 0.0.0.0 is what every earlier Puma bound here, and
 # what the platform router is known to reach.
-port ENV.fetch("PORT", 3000), "0.0.0.0"
+port ENV.fetch('PORT', 3000), '0.0.0.0'
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
@@ -44,7 +46,7 @@ plugin :tmp_restart
 # sets "1" by hand, but Heroku's Node.js buildpack exports WEB_CONCURRENCY on
 # every dyno, sized from the dyno's memory, and on a 512 MB dyno that is 1.
 # Two or more still means cluster mode.
-workers 0 if ENV["WEB_CONCURRENCY"].to_s.strip == "1"
+workers 0 if ENV['WEB_CONCURRENCY'].to_s.strip == '1'
 
 # Background jobs: run the Solid Queue supervisor inside this web process, so
 # there is no separate worker dyno to pay for or to remember to start.
@@ -68,15 +70,15 @@ workers 0 if ENV["WEB_CONCURRENCY"].to_s.strip == "1"
 # On SIGTERM Puma stops taking requests, then the plugin stops the supervisor:
 # running jobs get SolidQueue.shutdown_timeout (config/application.rb) to
 # finish, and any still running are handed back to the queue for the next boot.
-rails_env = ENV["RAILS_ENV"] || ENV["RACK_ENV"] || "development"
-solid_queue_in_puma = ENV.fetch("SOLID_QUEUE_IN_PUMA") { rails_env == "production" ? "1" : "0" }.strip.downcase
+rails_env = ENV['RAILS_ENV'] || ENV['RACK_ENV'] || 'development'
+solid_queue_in_puma = ENV.fetch('SOLID_QUEUE_IN_PUMA') { rails_env == 'production' ? '1' : '0' }.strip.downcase
 
-unless ["", "0", "false", "off", "no"].include?(solid_queue_in_puma)
+unless ['', '0', 'false', 'off', 'no'].include?(solid_queue_in_puma)
   plugin :solid_queue
-  solid_queue_mode ENV.fetch("SOLID_QUEUE_SUPERVISOR_MODE", "async") == "fork" ? :fork : :async
+  solid_queue_mode ENV.fetch('SOLID_QUEUE_SUPERVISOR_MODE', 'async') == 'fork' ? :fork : :async
   preload_app!
 end
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
-pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+pidfile ENV['PIDFILE'] if ENV['PIDFILE']

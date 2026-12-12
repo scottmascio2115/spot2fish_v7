@@ -104,12 +104,13 @@ module AgentLoop
       created = code.scan(/create_table\s+:?["']?(\w+)/).flatten
       list = []
       unless src.start_with?('# frozen_string_literal: true')
-        list << finding(:warn, file, :frozen_string_literal,
-                        'missing `# frozen_string_literal: true`')
+        list << finding(:fail, file, :frozen_string_literal,
+                        'missing `# frozen_string_literal: true` (RuboCop does not lint db/migrate)')
       end
       list.concat(deletion_findings(file, code))
       list.concat(reversibility_findings(file, code))
       list.concat(live_table_findings(file, code, created))
+      list.concat(constraint_findings(file, code, created))
       list.concat(backfill_findings(file, code))
       list.concat(ordering_findings(file))
       list
@@ -179,7 +180,7 @@ module AgentLoop
                         "change_column rewrites live table `#{table}`; add a new column instead")
       end
       on_live.call('add_column').each do |table, rest|
-        next unless rest.match?(/null:\s*false/) && !rest.match?(/default:/)
+        next unless rest.match?(/null:\s*false/) && !rest.include?('default:')
 
         list << finding(:fail, file, :not_null_without_default,
                         "NOT NULL column on live table `#{table}` without a default fails on existing rows")
@@ -190,6 +191,32 @@ module AgentLoop
         list << finding(:warn, file, :validating_fk,
                         "add_foreign_key on `#{table}` validates every row under lock; " \
                         'consider `validate: false` then validate_foreign_key')
+      end
+      list
+    end
+
+    # Constraints that Postgres checks against every existing row while it
+    # holds a lock that blocks writes. `down` is left out: relaxing a
+    # constraint on a rollback scans nothing.
+    def constraint_findings(file, code, created)
+      forward = code.sub(/def down\b.*?^\s{2}end\b/m, '')
+      on_live = lambda do |verb|
+        forward.scan(/\b#{verb}\s+:?["']?(\w+)["']?(.*)$/).select { |t, _| live?(t, created) }
+      end
+      list = []
+      on_live.call('change_column_null').each do |table, rest|
+        next unless rest.match?(/,\s*false\b/)
+
+        list << finding(:fail, file, :blocking_not_null,
+                        "change_column_null on live table `#{table}` scans it under lock; " \
+                        'use DbIntegrity::SafeConstraints#enforce_not_null')
+      end
+      on_live.call('add_check_constraint').each do |table, rest|
+        next if rest.include?('validate: false')
+
+        list << finding(:fail, file, :validating_check,
+                        "add_check_constraint on live table `#{table}` validates every row under lock; " \
+                        'pass `validate: false`, then validate_check_constraint')
       end
       list
     end

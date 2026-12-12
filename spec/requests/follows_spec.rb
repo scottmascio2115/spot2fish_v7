@@ -71,7 +71,7 @@ RSpec.describe 'Follows', type: :request do
       end
     end
 
-    it 'will not let a user follow themselves' do
+    it 'does not let a user follow themselves' do
       expect { post follow_profile_path(user) }.not_to change(Follow, :count)
     end
   end

@@ -40,7 +40,9 @@ module SeoHelper # rubocop:disable Metrics/ModuleLength
   def json_ld(data)
     return if data.blank?
 
-    content_tag(:script, raw(data.to_json), type: 'application/ld+json')
+    # to_json escapes <, > and & (ActiveSupport's escape_html_entities_in_json),
+    # so the payload cannot close the script tag.
+    content_tag(:script, raw(data.to_json), type: 'application/ld+json') # rubocop:disable Rails/OutputSafety
   end
 
   # Analytics config, credentials-first with an ENV fallback (works whether the

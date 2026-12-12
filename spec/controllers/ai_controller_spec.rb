@@ -9,8 +9,7 @@ RSpec.describe AiController, type: :controller do
 
   before do
     sign_in user
-    allow(controller).to receive(:authenticate_user!).and_return(true)
-    allow(controller).to receive(:ensure_eula!).and_return(true)
+    allow(controller).to receive_messages(authenticate_user!: true, ensure_eula!: true)
   end
 
   describe 'GET #chat_index' do

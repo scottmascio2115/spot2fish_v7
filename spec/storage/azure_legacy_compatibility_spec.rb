@@ -84,7 +84,8 @@ RSpec.describe 'Blobs stored by the old Azure adapter', :azurite do
       next if manifest_file && File.exist?(manifest_file)
       raise 'the old adapter did not seed Azurite, and AZURITE_REQUIRED is set' if AzuriteHelper.required?
 
-      skip 'run spec/storage/legacy_adapter/seed.rb first (see its header) to enable'
+      # Raises above where CI requires it.
+      skip 'run spec/storage/legacy_adapter/seed.rb first (see its header) to enable' # rubocop:disable RSpec/Pending
     end
 
     let(:manifest) { JSON.parse(File.read(manifest_file), symbolize_names: true) }
