@@ -609,7 +609,8 @@ features:
       enrolled members, the public unsubscribe form, the signed one-click
       unsubscribe page (/unsubscribe?token=&type=) and per-type email opt-outs
       (EmailPreferences on User); emails carry a signed one-click unsubscribe
-      link and List-Unsubscribe header (flag signed_unsubscribe).
+      link and List-Unsubscribe header (flag signed_unsubscribe); win-back
+      recap email to lapsed anglers (flag winback_email).
     routes: [/email_enroll, POST /email, /unsubscribe, POST /unsubscribe]
     code:
       - app/jobs/user_welcome_job.rb
@@ -621,6 +622,10 @@ features:
       - app/views/welcome_emailer/**
       - app/views/feature_announcement_mailer/**
       - app/views/ios_announcement_mailer/**
+      - app/mailers/winback_mailer.rb
+      - app/views/winback_mailer/**
+      - app/services/winback_audience.rb
+      - app/services/winback_recap.rb
       - app/views/home/email_enroll.html.erb
       - app/controllers/unsubscribes_controller.rb
       - app/views/unsubscribes/**
@@ -648,6 +653,9 @@ features:
       - spec/migrations/add_email_preferences_to_users_spec.rb
       - spec/mailers/unsubscribe_headers_spec.rb
       - spec/requests/unsubscribe_headers_qa_spec.rb
+      - spec/mailers/winback_mailer_spec.rb
+      - spec/services/winback_audience_spec.rb
+      - spec/services/winback_recap_spec.rb
       - spec/tasks/email_*_spec.rb
     notes: >-
       Broadcast rake tasks are idempotent; sending email to real users needs Scott.
@@ -674,6 +682,16 @@ features:
       was beaten" email, TrophyBeatenMailer in the trophies feature; its
       unsubscribe page names "notices when another angler beats your trophy
       record").
+      Win-back (S2F-012): WinbackAudience.call(now:) is the SQL relation of
+      confirmed marketing recipients not opted out of winback, active once
+      (catch or saved spot, by created_at) but not in the last 30 days, and not
+      sent it in 90 days (winback_email_sent_at). WinbackRecap is the member's
+      own logbook (saved spots, best catch with NULLS LAST, last started trip
+      they created, never one they were only invited to); WinbackMailer.recap
+      renders it with no coordinates, map or address and names the best
+      catch's spot only to its owner. The mailer neither checks
+      the winback_email flag nor sets winback_email_sent_at: the sender
+      (S2F-015) and the admin preview (S2F-013) do; only Scott turns it on.
 
   - id: public_seo
     name: Public SEO pages
