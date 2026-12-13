@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: [7896817350]  # 7896911376 and 7896911416 clear only with S2F-031 (orchestrator: one card per id)
 skills: [test, admin, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: more_tests/medium
+risk: auto_merge/medium
 pr: 266
 ---
 
@@ -214,19 +214,17 @@ Observations (non-blocking, for follow-up cards):
 Verdict: pass (conditional, like the review, on `CI gate` green after PR #267 is merged into this branch).
 
 ## Risk
-Round 1 (head d1510d0). No earlier rounds.
+History: round 1 (head d1510d0) hard_stop (gate_integrity skip; the orchestrator then removed the unit-level HEIC example). Round 2 more_tests (two missing_spec gaps: `content_moderation_service/error.rb`, `permanent_error.rb`). Round 3 below.
 
-Verdict: hard_stop
-- Tier medium, 35 structural points (+10 moderation_blocks and +5 jobs_mail on `app/jobs/moderate_photo_job.rb`, +20 size: 20 files, 1209 lines).
-- Changed-line coverage 100.0% (48/48); medium needs 90%. Overall line coverage 97.37%.
-- `CI gate` on d1510d0: completed, success.
-- Local `bin/rspec`: 4479 examples, 281 failures. Every failure is under `spec/system/`: ChromeDriver 147 does not match Chrome 158 and the sandbox proxy blocks the driver download. Not caused by this change; CI gate covers the system specs. No non-system spec failed.
+Verdict: auto_merge
+- Round 3, head 73a1f42 (tests in 4bbd0fa). Tier medium, 40 structural points (+10 moderation_blocks, +5 jobs_mail on `app/jobs/moderate_photo_job.rb`, +25 size: 22 files, 1342 lines).
+- Changed-line coverage 100.0% (48/48); medium needs 90%. Coverage from the full non-system run (4210 examples, 0 failures, 63 pending), generated 12:51 after 4bbd0fa.
+- `CI gate` on 73a1f42: completed, success.
+- `bin/risk-score --base origin/main`: `Risk: auto_merge`, exit 0. No new skip or gate_integrity hard stop.
+- Sanity check: no new public page, no coordinates rendered, no schema, no new Azure calls; no raise.
 
-Hard stops
-1. `gate_integrity`: `spec/services/content_moderation_service_spec.rb:82` adds `skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending`. It is the existing test-off pattern from `azure_storage_flow_spec.rb`: a `# test-off ... | tracking:` comment, and `AZURITE_REQUIRED` turns it into a failure in storage-azurite. The script treats any new skip as a hard stop and the verdict cannot be lowered. Scott decides whether this documented skip is acceptable.
-
-Gaps: 0 (no coverage or privacy gaps found beyond the hard stop).
-- 2026-12-13 orchestrator: removed the unit-level HEIC example (it needed a skip, a risk-score gate_integrity hard stop); criterion 2 is proven by spec/requests/azure_storage_flow_spec.rb "a HEIC photo" "is sent to moderation as a JPEG", which runs in storage-azurite.yml with AZURITE_REQUIRED (skip turns into failure).
+Hard stops: none.
+Gaps: 0.
 
 ## Tests
 History: round 1 (2026-12-13, test author): closed both round-2 risk gaps.
