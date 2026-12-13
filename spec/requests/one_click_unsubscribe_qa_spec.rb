@@ -73,17 +73,24 @@ RSpec.describe 'One-click unsubscribe (QA edge cases)', type: :request do
   # Turbo Drive submits the page's form with this Accept header and refuses to
   # render a 200 HTML answer ("Form responses must redirect to another
   # location"): the member would stay on the confirmation page, never seeing
-  # "You're unsubscribed". Either the form opts out of Turbo, or a Turbo
-  # submission gets a redirect or a turbo-stream it can render.
+  # "You're unsubscribed". A Turbo submission gets a turbo-stream that swaps
+  # the result into the page's #unsubscribe container.
   it 'the confirmation button shows the result in a browser running Turbo Drive' do
     get unsubscribe_path(token: token, type: 'winback')
-    form = response.parsed_body.at_css('form[method="post"]')
-    next if form['data-turbo'] == 'false'
+    page = response.parsed_body
+    form = page.at_css('#unsubscribe form[method="post"]')
+    expect(form).to be_present
+    expect(form['data-turbo']).not_to eq('false')
 
     post form['action'], headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
 
-    turbo_renders = response.redirect? || response.media_type == 'text/vnd.turbo-stream.html'
-    expect(turbo_renders).to be(true), "Turbo got #{response.status} #{response.media_type}; it shows nothing"
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq('text/vnd.turbo-stream.html'), "Turbo got #{response.media_type}; it shows nothing"
+    stream = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream[action="replace"][target="unsubscribe"]')
+    expect(stream).to be_present
+    expect(stream.at_css('template').inner_html).to include("You're unsubscribed", 'reminders about your saved spots and catches')
+    expect(member.reload.email_opt_outs).to eq(%w[winback])
+    expect(member.email_enrolled).to be(true)
   end
 
   it 'the confirmation button posts the type through, so it opts out of that type only' do
