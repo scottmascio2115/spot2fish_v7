@@ -496,7 +496,10 @@ features:
       Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
       growth), user lists, email prospects and email previews. The dashboard
       has an "Active & lapsed anglers" section (weekly active / came-back chart,
-      lapsed buckets) behind the lapsed_anglers_admin flag.
+      lapsed buckets) behind the lapsed_anglers_admin flag. The engagement page
+      has a "Welcome-back card" section (shown in the last 30 days, logged a
+      catch or saved a spot within 7 days, conversion %) behind the
+      welcome_back flag.
     routes: [/admin, /admin/ai_usage, /admin/engagement, /admin/funnel, /admin/growth, /admin/email_prospects]
     code:
       - app/controllers/admin/base_controller.rb
