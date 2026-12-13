@@ -109,3 +109,19 @@ No browser test: nothing a person sees changes.
   - The existing "is given up on after MAX_ATTEMPTS sweeps" example now travels to `[now, cutoff].max + 1.day` before sweeping. A photo that fails before the cutoff now gets one extra job by design, so that example checks the rule after the cutoff. Its assertions are unchanged.
   - The cutoff stays 2027-01-01, because S2F-030 merged 2026-12-13, before 2026-12-31. The reason is in the comment next to the constant.
   - The log line has the same shape. Only when re-screens happened does it add a count: `, N of them abandoned before the fix`.
+
+## Review
+- Round 1 (2026-12-13, reviewer, head 7a0d279): approve, 0 findings.
+
+Verdict: approve
+
+Findings: none blocking.
+
+Checked against the card: criteria 1-3 each have the named specs (criterion 3's 4xx example is renamed "... and exactly one more after MAX_ATTEMPTS"); I ran the spec files at 555a5b6 (tests only) and got 11 red, matching the `Red first:` list, then 59/59 green at head. No fail-open: a re-screen goes through the unchanged `ModeratePhotoJob`, and the spec "records a failure, never a verdict, when the re-screen fails" covers it. At most one extra job: `rescreenable` takes only `attempts = MAX_ATTEMPTS` with `updated_at < RESCREEN_ABANDONED_BEFORE`, and a failure raises attempts to 4, which no scope picks up. The daily limit is unchanged: re-screens only take the slots `pending` leaves free in `per_run_limit`, at most two queries, each with `.limit`, no per-row queries. No schema change, nothing deleted or reset. The numbers in docs/azure_cost_controls.md are right (4xx 1/job and 3/photo, transient 5/job and 15/photo, pre-cutoff 20 lifetime, 48 jobs and 240 calls a day), and the pricing paragraph is untouched. The two existing tests that changed are no weaker. The give-up test now travels to `[now, cutoff].max + 1.day` and keeps every assertion, so it still proves the MAX_ATTEMPTS give-up rule, and it stays valid after the cutoff passes. "never exceeds the daily limit over a day of runs" is unchanged. Untrusted input (Source triager): no new host, env var, route or credential, and the log line gives a count only. Billing hard stop: approved at gate 1 under Scott's standing instruction (work/decisions.md). CI gate on 7a0d279: success.
+
+Optional:
+- app/services/photo_moderation_sweep.rb:106 — as with `pending` today, a re-queued photo whose job has not run by the next hourly sweep is queued again, because its row is unchanged until the job reports. So "exactly one extra job" holds while the queue drains within an hour (the retries take about 6 minutes). The daily limit still bounds the total. A follow-up could skip blobs that already have a queued job.
+- work/cards/S2F-038-rescreen-abandoned-photos.md criterion 3 `Verify:` still gives the old example name ("is given up on after MAX_ATTEMPTS"). The spec is now "... and exactly one more after MAX_ATTEMPTS".
+- spec/support/content_safety_stub.rb:20 — the comment says `use_content_safety_stub` switches WebMock on. The `:content_safety_stub` around hook does that, not the method (the chain spec has its own hook).
+
+Review-only principles: 1 ok · 2 n/a · 3 ok (none added) · 4 n/a (Content Safety, not AzureService; bounded by the sweep's daily limit) · 5 n/a · 6 n/a · 7 n/a · 8 ok (no migration or backfill; the sweep is throttled by the daily limit) · 9 ok (11 red at 555a5b6; the four guards are documented as already holding; the real job and HTTP stub, not a stub of the sweep) · 10 n/a · 11 n/a · 12 ok
