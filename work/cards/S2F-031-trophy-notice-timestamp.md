@@ -1,7 +1,7 @@
 ---
 id: S2F-031
 title: Users can record when they were last told a trophy record was beaten (schema only, nothing reads it yet)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-031-trophy-notice-timestamp
 depends_on: []          # card ids that must be merged first
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [migration, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/medium
 pr: 270
 ---
 
@@ -110,3 +110,21 @@ Worktree /home/user/wt/S2F-031, head 35119c4764320adb5cd5219ead685967f2dd068c. C
 - Note for other agents: `bin/ci-upgrade-path` run locally precompiles into `public/assets` in the worktree. That makes `spec/lib/asset_hygiene_spec.rb` fail on the next local rspec run. Delete `public/assets` afterwards (I did).
 
 Verdict: pass
+
+## Migrations
+Verdict: pass (0 findings)
+- Script: `bin/migration-guard --base origin/main` exit 0, "pass (1 migration(s))".
+- Manual read of `db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb`: additive nullable datetime, no default, no index, no backfill; `with_lock_retries`, `disable_ddl_transaction!`, `if_not_exists`/`if_exists`. Main's code is unaffected by an extra nullable column and a code rollback is safe.
+- Round trip (scratch DB spot2fish_guard_s2f031, head 35119c4): schema load of main's schema ok; migrate ok and committed `db/schema.rb` matches; rollback STEP=1 ok and dump equals base (empty diff); re-migrate ok and schema.rb matches; scratch DB dropped.
+
+## Risk
+Round 1 (2026-12-13), head 35119c4764320adb5cd5219ead685967f2dd068c, worktree /home/user/wt/S2F-031.
+
+Verdict: auto_merge
+Tier: medium. 21 structural points (+15 schema: db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb, db/schema.rb; +6 size), 6 files, 140 lines. `bin/risk-score` exit 0.
+Coverage: changed-line coverage 100.0% (0/0 changed Ruby lines in scope), tier needs 90%. Full non-system `bin/rspec`: 0 failures, line 97.35%. `yarn test:coverage`: 100% lines.
+Cloud session: system specs not run locally (no Chrome). `CI gate` on 35119c4: success.
+Hard stops: none. Gaps: 0 (additive nullable column, no index, nothing reads it; migration spec, NEW_COLUMNS and Rollback safety cover the three criteria).
+
+## Privacy
+- 2026-12-13 privacy-auditor at 35119c4: pass, 0 findings. Re-audit S2F-032: the notice must not reveal the other angler's spot or location, no coordinates in push/email payloads, timestamp not exposed on profiles or JSON.

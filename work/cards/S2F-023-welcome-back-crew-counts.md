@@ -1,7 +1,7 @@
 ---
 id: S2F-023
 title: The app can count the public catches and spots a returning angler's real crew logged while they were away (no UI yet)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-023-welcome-back-crew-counts
 depends_on: [S2F-020]   # adds methods to WelcomeBack and uses its #since
@@ -14,8 +14,8 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [feed, spot-privacy, test, check]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 1, refine: 0 }
+risk: auto_merge/low    # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 268
 ---
 
@@ -142,3 +142,18 @@ Gates (cloud session; system specs and Playwright not run here, `CI gate` is the
 Notes (not blocking): crew_ids does not exclude `smoke_test` accounts, as the reviewer also noted. S2F-021 should decide whether to add `User.real`.
 
 Verdict: pass
+
+## Risk
+History: round 1, 2026-12-13, f274126: auto_merge/low.
+
+Verdict: auto_merge
+- Head scored: f274126 (QA test-only commit on f7c37b8). Tier low, 6 structural points (size only), 3 files, 216 lines. bin/risk-score exit 0.
+- Changed-line coverage 100.0% (11/11) vs 80% needed for the tier (`yarn test:coverage` run first). Whole-suite line coverage 97.35%.
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, Chrome cannot start): 4171 examples, 0 failures, 62 pending (Azurite-only). System specs rely on `CI gate`.
+- CI gate on f274126: completed/success; every check run on the commit succeeded (RSpec system, Playwright e2e, mutants, upgrade path, runtime smoke included).
+- Hard stops: none. No schema, no ios/, no flag, no workflow or gate files.
+- Sanity check: counts only, no coordinates or names returned, no caller until S2F-021, spot privacy filters (public_spots, not_under_review, deleted_at) present. No raise.
+- Gaps: 0. (Non-blocking, for S2F-021: crew_ids does not exclude smoke_test accounts.)
+
+## Privacy
+- 2026-12-13 privacy-auditor at f274126: no leak (integers only). 1 LOW, fix before merge: `crew_spot_count` (app/services/welcome_back.rb ~63) hand-rolls `Spot.public_spots.not_under_review.where(deleted_at: nil)`; spot-privacy rule 2 says start from `Spot.publicly_listed` (also applies `not_smoke_owned`). Use `Spot.publicly_listed` and add a smoke-owned spot example. Re-audit the view that renders these counts (S2F-021).
