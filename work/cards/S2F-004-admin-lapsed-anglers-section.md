@@ -156,7 +156,22 @@ Unhappy paths: signed out and non-admin are both redirected by `Admin::BaseContr
 Verdict: pass. The card's behaviour meets all 4 criteria. Merge is still blocked by the unrelated Heroku-smoke flake that makes `CI gate` red on e4691fd.
 
 ## Conflicts
-History: round 1 (2026-12-13), merging main af72274 (S2F-010) into e4691fd. No earlier rounds.
+History: round 1 (2026-12-13), merging main af72274 (S2F-010) into e4691fd, resolved. Round 2 (2026-12-13), merging main 9533772 (S2F-020) into e1d6690, resolved.
+
+### Round 2
+- Merged `origin/main` (9533772, S2F-020 WelcomeBack eligibility service plus `users.welcome_back_seen_at`, PR 264) into e1d6690. Merge commit 2ed95c1. No rebase, no force-push.
+- Conflicted file: `docs/app_map.yml` only, with one hunk in the `admin` feature's `notes`.
+  - This branch wanted to replace "Nothing renders them yet." with a note that the win-back metrics render only in `admin/dashboard/_winback`, behind `lapsed_anglers_admin`, plus the "Recent sign-ins" wording.
+  - Main wanted to keep "Nothing renders them yet." and add a sentence about `AnglerActivity.last_active_at(user)` (the single-user form used by WelcomeBack).
+  - Resolution: I kept this branch's text, since "Nothing renders them yet" is now false, and appended main's `last_active_at` sentence word for word. The other app_map entries from main (WelcomeBack under the feed feature) merged automatically. `bin/app-map --check` is OK.
+- `db/schema.rb` and the migration (`20261213100000_add_welcome_back_seen_at_to_users`) come only from main. This card has no migration. I took main's schema, and the test DB drop, create, load and migrate left it unchanged.
+- Semantic check: main adds `WelcomeBack` and `AnglerActivity.last_active_at`, and nothing calls them yet. This card renders the existing `AdminMetrics` win-back aggregates. The two do not overlap. The card's diff against main is identical in every +/- line; only the index lines, hunk offsets and trailing context differ.
+- Specs: `spec/requests/admin_spec.rb`, `spec/services/admin_metrics_spec.rb`, `spec/services/welcome_back_spec.rb` and the welcome_back migration spec ran 74 examples with 0 failures.
+- bin/verify: 4446 examples, 281 failures. Every failure is in `spec/system/**`, because the sandbox has ChromeDriver 147 and Chrome 158 and the driver download is blocked. That matches round 1. The non-system rspec ran 4165 examples with 0 failures. By hand, rubocop, lint, brakeman (0 warnings) and yarn test (292) all pass.
+- `CI gate` on 2ed95c1: completed / success. `RSpec (system)` passed in CI.
+- Verdict: resolved
+
+### Round 1
 
 - Merged `origin/main` (af72274, S2F-010 signed one-click unsubscribe, PR 258) into the branch. Merge commit 11f1a70. No rebase, no force-push.
 - Files changed on both sides: `docs/app_map.yml` and `e2e/journeys.spec.ts`. Both merged automatically, with no conflict hunks.

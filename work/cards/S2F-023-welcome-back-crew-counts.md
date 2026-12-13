@@ -92,3 +92,24 @@ personas (`FollowGraph#follow_official_accounts`), so counting their seeded cont
   - In the blocks spec, `Block.insert_all!` skips `sever_followships`, so the follow rows survive (this is the case criterion 4 describes).
   - I also mutated each guard by hand (11 mutants: not_under_review x2, official, blocks, distinct, both window edges, deleted_at, public_spots, shared_publicly, the empty-crew guard). Every one was killed. welcome_back.rb is not in config/mutation.yml.
 - CI gate on 4423900: **red**. The only failing workflow is Playwright e2e (156 passed, 1 failed): `e2e/journeys.spec.ts:123` "spots: private stays private, public is fuzzed for everyone else, delete" [journeys-desktop]. It timed out at line 198 waiting for `#spot_visibility` (md-outlined-select) to read `public_spot`; it still read `private_spot`. This PR changes no view, JS or controller, only a service with no caller and its spec, and Playwright is green on main at 9533772. So this looks like a timing flake in the select menu, not I-012. My attempt to re-run the job was refused (403, the integration lacks permission), so someone with Actions rights needs to re-run it.
+
+## Review
+History: round 1 (this one), 2026-12-13, reviewed 4423900.
+
+Verdict: changes
+
+The diff itself (app/services/welcome_back.rb, spec/services/welcome_back_spec.rb, docs/app_map.yml) meets all five criteria and has no code findings. The one blocking item is CI.
+
+1. CI gate on 4423900 is red (check 8). The only failing workflow is `Playwright e2e` (e2e/journeys.spec.ts:123, `#spot_visibility` md-outlined-select stays at `private_spot`). This diff touches no view, JS or controller, so the failure is very likely the select-timing flake that PR 262 (S2F-004) fixes with `chooseOption`. PR 262 is still open, though, and a red gate is never a pass. Done looks like this: once 262 lands, merge main into this branch and get a green `CI gate` on the new head sha. No code change is needed. If the gate is green on the new head with no other diff changes, this becomes approve without another code review.
+
+Checked and ok:
+- AC1-5: every criterion has its named spec, and each spec fails without the change (the methods do not exist on main). The window edges (`> since`, `<= now`), private, under review, stranger, own and after-now cases are all covered. Distinct spots, shared, soft-deleted and saved-before-since are covered. Official and founder accounts are covered, and an empty crew sends no SQL to catches or spots. Blocks in both directions are covered with follow rows still present (`insert_all!` bypasses `sever_followships`). Queries are counted as at most 6 and the same at 2 and 20 crew, with memoized repeat calls.
+- The code matches the card's design decisions exactly. Crew ids are memoized, it returns counts only, and it reads no coordinates or names.
+- app_map feed notes are updated. There are no new files.
+- Scope: only the three files named.
+
+Optional:
+- A crew member who is a smoke-test account (`smoke_test: true`, not official) would count. The card's crew definition does not exclude them, and `AnglerActivity.anglers` uses `User.real`. S2F-021 could consider `User.real` in `crew_ids` for consistency.
+- `public_catch(viewer, at: 41.days.ago)` does not really test "the viewer's own": the viewer can never be in `crew_ids`, and 41 days ago is outside the window anyway. A catch inside the window would make that line meaningful.
+
+Review-only principles: 1 ok (counts only, no coordinates/bbox/distance); 2 n/a (no signed-out surface, no caller); 3 ok (no disables added); 4 n/a (no AzureService); 5 n/a (no forms); 6 ok (window uses the injected `now`, not wall clock; not feed pagination); 7 n/a (not admin); 8 n/a (no backfill/migration); 9 ok (all five specs fail without the change, nothing under test is stubbed); 10 ok (blocks either way excluded; under-review content excluded via `not_under_review`); 11 n/a (no UI); 12 ok (no personal details in commit, PR text, comments or logs).
