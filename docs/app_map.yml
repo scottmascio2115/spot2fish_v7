@@ -235,6 +235,7 @@ features:
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
       - spec/services/welcome_back_spec.rb
+      - spec/controllers/concerns/welcome_back_card_spec.rb
       - spec/migrations/add_welcome_back_seen_at_to_users_spec.rb
       - spec/requests/feed_spec.rb
       - spec/requests/feed_welcome_back_spec.rb
