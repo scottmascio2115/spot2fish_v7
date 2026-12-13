@@ -1,7 +1,7 @@
 ---
 id: S2F-031
 title: Photos abandoned by moderation before the Azure 400 fix get one more screening, and the red operations-check clears
-status: refined         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006
 branch: card/S2F-031-rescreen-abandoned-photos
 depends_on: [S2F-030]   # needs the downscale + permanent-4xx handling, or the re-screen just fails again at 5 calls a job
@@ -82,5 +82,6 @@ No browser test: nothing a person sees changes.
 
 ## Log
 - 2026-12-13 refiner (round 2): split from S2F-030 per judge fix 1 (round 1 criteria 8-10, RESCREEN_ABANDONED_BEFORE/rescreenable, cost-doc edit); hard_stop billing
+- 2026-12-13 judge: needs_scott (billing): card is otherwise right; recommend Scott approve the one-time re-screen (at most 1 extra job per pre-cutoff abandoned photo, lifetime ceiling 20 calls, daily ceiling 240 unchanged); minor: the criterion 3 example on always-4xx photos describes S2F-030 behaviour and will pass before this card, refiner may drop or reword it
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

@@ -1,7 +1,7 @@
 ---
 id: S2F-030
 title: Uploaded photos get a moderation verdict again instead of failing with Azure 400 for ever
-status: refined         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006
 branch: card/S2F-030-photo-moderation-azure-400
 depends_on: []
@@ -58,7 +58,7 @@ Criteria for photos abandoned before this fix (re-screen, alarm clearing, call c
    Verify: unit: `spec/services/content_moderation_service_spec.rb` "sends a HEIC photo as a JPEG" (HEIC-capable ImageMagick; test-off skip pattern, see Design decisions) · integration: `spec/requests/azure_storage_flow_spec.rb` "a HEIC photo" "is sent to moderation as a JPEG" (storage-azurite job, where a missing HEIC delegate fails the run)
 3. (7896817350) A photo that Azure only accepts when downscaled now gets a verdict on the first job. WebMock's Content Safety stub answers 400 with an Azure error body (`{"error":{"code":"InvalidRequestBody","message":"..."}}`) to any image that is not a JPEG of at most 2048 px and 4 MB, and 200 with severities to one that is. A post with a large PNG photo is uploaded; the job runs once, makes exactly one Azure call, and the photo gets a `safe` `PhotoScreening`.
    Verify: integration: `spec/jobs/photo_moderation_chain_spec.rb` "screens a photo too large for Azure by sending it downscaled"
-4. (7896817350, 7896911376, 7896911416) A permanent failure is recorded once and never retried: for a 4xx answer from Azure other than 429, the job makes exactly one Azure call; for a file ImageMagick cannot read as an image, it makes no Azure call at all. In both cases it enqueues no retry, records exactly one failure (`PhotoScreening` status `failed`, `attempts` 1), reports exactly one Sentry event, and the photo is not marked `safe` or `flagged` (no fail open).
+4. (7896817350) A permanent failure is recorded once and never retried: for a 4xx answer from Azure other than 429, the job makes exactly one Azure call; for a file ImageMagick cannot read as an image, it makes no Azure call at all. In both cases it enqueues no retry, records exactly one failure (`PhotoScreening` status `failed`, `attempts` 1), reports exactly one Sentry event, and the photo is not marked `safe` or `flagged` (no fail open).
    Verify: unit: `spec/jobs/moderate_photo_job_spec.rb` "does not retry a 400 from Azure and records one failure" · unit: `spec/jobs/moderate_photo_job_spec.rb` "records an unreadable image as one failure without calling Azure" · unit: `spec/services/content_moderation_service_spec.rb` "raises PermanentError for 400, 401, 403, 404, 413 and 415"
 5. (7896817350) 429 and 5xx answers, timeouts and network errors keep today's behaviour: retried up to `ModeratePhotoJob::ATTEMPTS` times, then one failure recorded.
    Verify: unit: `spec/services/content_moderation_service_spec.rb` "raises the transient Error, not PermanentError, for 429 and 500" · unit: `spec/jobs/moderate_photo_job_spec.rb` "retries a 429 from Azure" (existing examples "retries a moderation outage..." and "swallows a moderation outage..." still pass unchanged)
@@ -109,5 +109,6 @@ Criteria for photos abandoned before this fix (re-screen, alarm clearing, call c
 - 2026-12-13 refiner: created from I-006 (orchestrator scope: downscale, permanent 4xx, diagnosable logging, one-time re-screen of pre-fix abandoned photos; OperationsCheck semantics left to Scott)
 - 2026-12-13 judge: revise (round 1): (1) split out criteria 8-10 + cost doc into a billing hard-stop card, (2) cut to at most 6 criteria, (3) drop the docs/azure_cost_controls.md edit here, (4) prove ImageMagick in the main RSpec leg first
 - 2026-12-13 refiner (round 2): applied judge fixes 1-4: re-screen, RESCREEN_ABANDONED_BEFORE/rescreenable and the cost-doc edit moved to S2F-031 (hard_stop billing, depends on S2F-030); unreadable-image criterion merged into the permanent-failure criterion (6 criteria); no docs/azure_cost_controls.md edit; ImageMagick-in-CI check first, needs_scott if `convert` is missing
+- 2026-12-13 judge: approve (round 2): all 4 round-1 fixes applied; 6 criteria with real spec paths; no new Azure calls (4xx now 1 call per job instead of 5); judge edit: criterion 4 issue tag trimmed to 7896817350 to match the narrowed sentry_issues
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
