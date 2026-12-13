@@ -1,7 +1,7 @@
 ---
 id: S2F-011
 title: Anglers can switch off spot-and-catch reminder emails from Edit profile
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-011-email-preferences-setting
 depends_on: [S2F-010]   # card ids that must be merged first
@@ -198,3 +198,6 @@ Privacy-auditor, head 58a6457, 2026-12-13: 0 findings. Pass. Params limited to `
 - 2026-12-13 catch-up 2: merged 768f61e -> 490990e (no conflicts; app_map only overlap; card diff identical apart from index lines). CI gate red only on "Jobs run inside Puma (single mode)" SIGTERM step (timing flake I-014; main passed).
 - 2026-12-13 catch-up 3: merged f989d76 -> 4605aa2 (no conflicts; app_map only overlap; card diff identical apart from 4 hunk headers). Re-verify: non-system rspec 4275/0 failures, rubocop clean, app-map OK. CI gate on 4605aa2: success (incl. the Puma single-mode check).
 - 2026-12-13 orchestrator: restored ## QA, ## Visual, ## Risk, ## Privacy, ## Conflicts that a round-2 review edit had overwritten (from commit d3d5c8e). QA/Visual/Privacy verdicts carry to 4605aa2: the card diff is unchanged since 58a6457 apart from app_map context.
+
+## Release
+- 2026-12-13 releaser: squash-merged PR 265 as 4a3583ac1ae31a9afffc497b29d15fe01a7d098f (head 4605aa2). Previous release (rollback target): v143, f989d76db8c6bc6b7fea3f6ee732179542e3c02a. Flag winback_email (off in production). No schema. Release-watcher next.

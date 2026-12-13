@@ -222,3 +222,12 @@ History: round 1 (this one), 2026-12-13, head 32d5448 -> e814617.
 - Bugs found: none.
 - Runs: new spec green under SPEC_CLOCK unset, utc-midnight, month-end, year-end, leap-day; rubocop clean; `bin/test-hygiene` clean; `bin/app-map --check` ok; non-system suite 4013 examples, 0 failures, 62 pending.
 - `bin/risk-score --base 92e0e96`: Risk: auto_merge (tier high, 42 structural points, 11 files, 541 lines), changed-line coverage 100.0% (14/14), no gaps.
+
+## Conflicts
+- History: 2026-12-13 caught up with main after S2F-023 (#268, squash f989d76) and S2F-011 (#265, 4a3583a) merged.
+- Merge 1 (origin/main f989d76 -> e06a22d), conflicted: `app/services/welcome_back.rb`, `spec/services/welcome_back_spec.rb`, `docs/app_map.yml`. Main wanted S2F-023's squash of the same WelcomeBack service, spec and map entry; this branch wanted S2F-023 plus this card's changes (e.g. `crew_ids` via `following.real`, feed card wiring). Main's welcome_back.rb and its spec were byte-identical to S2F-023's branch head 92e0e96, so the branch side was kept. `docs/app_map.yml` was 3-way merged against 92e0e96: main's S2F-030/S2F-014/S2F-038 entries and notes plus this card's map edits, no hand edits.
+- Merge 2 (origin/main 4a3583a, S2F-011 -> 38543a4): no conflicts.
+- `git diff origin/main HEAD` equals `git diff 92e0e96 e814617` (apart from index lines).
+- Verify (cloud session, by hand): `bin/app-map --check` OK; `bin/rubocop` 700 files, no offenses; `bin/lint` pass (ERB lint, ESLint, tsc, migration guard: no new migrations); non-system rspec 4297 examples, 0 failures, 63 pending. System specs not run locally. `CI gate` on 38543a4: success.
+- Catch-up: not clean (merge 1 had conflicts; `docs/app_map.yml` changed on main and is in the card's diff; the card's diff itself is unchanged). Old base 92e0e96 (S2F-023 head; git merge-base with main was b0ac961), old head e814617, new main 4a3583a, new head 38543a4.
+- Verdict: resolved
