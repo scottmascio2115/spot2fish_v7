@@ -88,6 +88,22 @@ RSpec.describe 'One-click unsubscribe', type: :request do
     expect(other.reload.email_opt_outs).to eq([])
   end
 
+  # S2F-033 QA: "confirming" on the page is its own form, not the RFC 8058 body.
+  it "a trophy_beaten link's own Unsubscribe button opts out of that type only" do
+    user.update_columns(email_opt_outs: %w[winback])
+    get unsubscribe_path(token: token, type: 'trophy_beaten')
+    action = response.parsed_body.at_css('#unsubscribe form')['action']
+    expect(Rack::Utils.parse_query(URI.parse(action).query)['type']).to eq('trophy_beaten')
+
+    post action
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("You're unsubscribed")
+    user.reload
+    expect(user.email_opt_outs).to eq(%w[winback trophy_beaten])
+    expect(user.email_enrolled).to be(true)
+  end
+
   describe 'POST /unsubscribe' do
     it 'one-click POST with a type opts out of that type only' do
       post unsubscribe_path(token: token, type: 'winback'), params: one_click

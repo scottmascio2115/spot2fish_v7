@@ -11,11 +11,6 @@
 #
 # Typed opt-out: trophy_beaten (EmailPreferences::TYPES), always carried.
 class TrophyBeatenMailer < ApplicationMailer
-  include ActionView::Helpers::NumberHelper
-
-  CATEGORY_TITLES = { 'length' => 'Longest', 'weight' => 'Heaviest' }.freeze
-  UNIT_WORDS = { 'length' => 'inch', 'weight' => 'pound' }.freeze
-
   def record_beaten(recipient, trophy, previous_catch)
     assign_copy(trophy, previous_catch)
     @trophy_case_url = trophy_case_url
@@ -26,19 +21,13 @@ class TrophyBeatenMailer < ApplicationMailer
 
   private
 
+  # Shared with the push (TrophyBeatenNotice::Copy), so both say the same.
   def assign_copy(trophy, previous_catch)
-    category = trophy.category
-    species = trophy.fish.name
-    @species = species.downcase
-    @trophy_title = "#{CATEGORY_TITLES.fetch(category)} #{species}"
-    @previous_measure = measure(previous_catch.public_send(category), category)
-    @new_measure = measure(trophy.value, category)
-  end
-
-  # "24-inch", "5.2-pound": one decimal at most, no trailing ".0".
-  def measure(value, category)
-    amount = number_with_precision(value, precision: 1, strip_insignificant_zeros: true)
-    "#{amount}-#{UNIT_WORDS.fetch(category)}"
+    copy = TrophyBeatenNotice::Copy.new(trophy, previous_catch)
+    @species = copy.species
+    @trophy_title = copy.trophy_title
+    @previous_measure = copy.previous_measure
+    @new_measure = copy.new_measure
   end
 
   def trophy_case_url

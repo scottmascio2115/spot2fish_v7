@@ -39,3 +39,11 @@ production:
   skipper_daily_report:
     command: "SkipperDailyReport.finalize!"
     schedule: every day at 0:20am
+
+  # The win-back recap to lapsed anglers (app/jobs/winback_email_job.rb), at
+  # most WinbackEmailJob::PER_RUN_CAP a run, once per angler per 90 days. Sends
+  # only where the winback_email flag is on: with the flag unset
+  # (production's default) a run checks the flag, logs zero counts and stops.
+  winback_email:
+    command: "WinbackEmailJob.perform_now"
+    schedule: every day at 3:05pm
