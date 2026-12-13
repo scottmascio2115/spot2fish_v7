@@ -12,13 +12,17 @@
 #   * User avatars (not Reportable) are purged, so `avatar_tag` falls back to the
 #     default silhouette.
 #
-# Fails open: if moderation isn't configured or Azure errors, the upload is left
-# untouched (mirrors TurnstileVerifier / docs/azure_cost_controls.md). An Azure
-# error or network failure is retried a few times first, so a brief outage no
-# longer means the photo is never screened. The same goes for a photo whose
-# file can't be read from storage. Only once the attempts are used up is the
-# upload left as it is, and never silently: an unscreened photo is always
-# reported to Sentry, saying which photo it was so it can be checked by hand.
+# If moderation isn't configured, or Azure cannot give a verdict, the upload is
+# left visible but never marked safe: it has no verdict, only a `failed`
+# PhotoScreening. An Azure error that may pass (429, 5xx, a malformed answer),
+# a network failure, or a photo whose file can't yet be read from storage is
+# retried a few times first, so a brief outage no longer means the photo is
+# never screened. An answer retrying cannot change (any other 4xx from Azure,
+# or a file ImageMagick cannot read, ContentModerationService::PermanentError)
+# is recorded at once, with one Azure call at most. Either way it is never
+# silent: an unscreened photo is always reported to Sentry, saying which photo
+# it was so it can be checked by hand, and a permanent failure also carries
+# Azure's status, error code and message (never the image).
 #
 # Safe to run twice: the auto-filed Report is find-or-create on a unique (user,
 # reportable) key, the author is only notified when that report is new, and a
@@ -33,7 +37,8 @@ class ModeratePhotoJob < ApplicationJob
   queue_as :default
   self.recover_after_process_death = true
 
-  # ContentModerationService::Error covers non-2xx and malformed responses;
+  # ContentModerationService::Error covers 429/5xx and malformed responses (its
+  # PermanentError subclass is handled below, without retries);
   # then the network failures HTTParty lets through (timeouts, DNS, resets).
   # ActiveStorage::FileNotFoundError: the attachment exists but its file isn't
   # in storage. PhotoModeratable only enqueues once the upload has finished, so
@@ -46,11 +51,25 @@ class ModeratePhotoJob < ApplicationJob
 
   # Waits roughly 3s, 18s, 83s, then 4 minutes between the five attempts.
   retry_on(*TRANSIENT_ERRORS, wait: :polynomially_longer, attempts: ATTEMPTS) do |job, error|
-    # Fail open: never block an upload on a moderation outage. The photo is
-    # marked as not screened, so PhotoModerationSweep tries it again later.
+    # Never block an upload on a moderation outage, and never mark it safe:
+    # the photo is recorded as not screened, so PhotoModerationSweep tries it
+    # again later.
     record_type, record_id, attachment_name = job.arguments
     PhotoScreening.record_failure(job.screening_blob_id)
     Sentry.capture_exception(error, extra: { unscreened_photo: "#{record_type}##{record_id} #{attachment_name}" })
+  end
+
+  # Declared after retry_on: Active Job tries the most recently declared
+  # handler first, so this subclass of ContentModerationService::Error is
+  # recorded once instead of retried.
+  discard_on ContentModerationService::PermanentError do |job, error|
+    record_type, record_id, attachment_name = job.arguments
+    PhotoScreening.record_failure(job.screening_blob_id)
+    Rails.logger.warn("[moderation] photo not screened: status=#{error.status} code=#{error.azure_code} " \
+                      "message=#{error.azure_message}")
+    Sentry.capture_exception(error, extra: { unscreened_photo: "#{record_type}##{record_id} #{attachment_name}",
+                                             azure_status: error.status, azure_code: error.azure_code,
+                                             azure_message: error.azure_message })
   end
 
   # The record was removed before moderation ran -- nothing to do.
