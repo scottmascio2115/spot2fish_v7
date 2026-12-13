@@ -46,6 +46,13 @@ jobs:
     timeout-minutes: 10
     env:
       SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+      # The addresses people type, on each public domain. SMOKE_BASE_URL is the
+      # platform hostname, so a domain that stops serving a path (DNS or
+      # registrar forwarding) is only caught by these.
+      MONITOR_PUBLIC_URLS: >-
+        https://www.spot2fish.com/agentic-flow
+        https://spot2fish.com/agentic-flow
+        https://spot2fish.com/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
