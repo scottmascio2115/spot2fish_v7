@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Run the Playwright suite the way the CI `e2e` job does, on this machine: a
+# fresh e2e database, the smoke account and e2e seed, Puma in the test
+# environment (Solid Queue inside it), the local stand-ins for Azure, Nominatim
+# and SMTP, then `npx playwright test` with whatever arguments you pass.
+#
+#   bin/e2e                                  everything CI runs (smoke, pages, journeys, gates)
+#   bin/e2e e2e/pages.spec.ts                one file (any Playwright arguments work)
+#   bin/e2e e2e/journeys.spec.ts -g recast   one journey, both viewports
+#   bin/e2e --no-build ...                   reuse the JS/CSS already in app/assets/builds
+#
+# It is the test-first loop for end-to-end behaviour: write the failing spec,
+# watch `bin/e2e <file> -g <name>` fail, implement, watch it pass.
+#
+# Only for a machine of your own: the database is dropped and recreated each
+# run (named spot2fish_e2e_<folder>, so worktrees do not share one), and the
+# smoke credentials are random per run. Ports 3000 (app), 4010 (stubs) and
+# 4011 (test-data door) must be free: one run at a time per machine. Never
+# point it at a deployed app: production gets only the read-safe specs, through
+# the post-deploy gate (.github/workflows/smoke.yml).
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+build=1
+if [ "${1:-}" = "--no-build" ]; then
+  build=0
+  shift
+fi
+
+folder="$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '_')"
+export CI="${CI:-true}"
+export RAILS_ENV=test
+export DATABASE_URL="${E2E_DATABASE_URL:-postgres:///spot2fish_e2e_${folder}}"
+export REDIS_URL="${REDIS_URL:-redis://localhost:6379/1}"
+export PORT="${PORT:-3000}"
+export SMOKE_BASE_URL="http://127.0.0.1:${PORT}"
+export SMOKE_TEST_EMAIL=smoke@example.test
+export SMOKE_TEST_TOKEN="$(openssl rand -hex 32)"
+export SMOKE_TEST_PASSWORD="$(openssl rand -hex 16)"
+export E2E_REAL_BACKENDS=1 E2E_JOURNEYS=1 SOLID_QUEUE_IN_PUMA=1 RAILS_MAX_THREADS=5
+# Stand-ins served by e2e/support/stubs.mjs, not credentials.
+export azure_url=http://127.0.0.1:4010/azure/chat azure_api_key=local-stub
+export content_safety_url=http://127.0.0.1:4010 content_safety_api_key=local-stub
+
+if curl -fsS -o /dev/null "$SMOKE_BASE_URL/up" 2> /dev/null; then
+  echo "bin/e2e: something already answers on $SMOKE_BASE_URL; stop it (or set PORT) first." >&2
+  exit 1
+fi
+
+if [ "$build" = 1 ]; then
+  yarn build > /dev/null
+  yarn build:css > /dev/null
+fi
+
+DISABLE_DATABASE_ENVIRONMENT_CHECK=1 bin/rails db:drop db:create db:schema:load > /dev/null
+bin/rails smoke_test:setup
+bin/rails runner e2e/ci_seed.rb
+# Rack::Attack counts in Redis, which outlives the database: without this, the
+# sign-ins of earlier runs throttle this one's (ten per address per 20 minutes).
+bin/rails runner 'Rack::Attack.reset!'
+
+mkdir -p log tmp/pids
+bundle exec puma -C config/puma.rb > log/e2e-server.log 2>&1 &
+server=$!
+trap 'kill "$server" 2> /dev/null || true; wait "$server" 2> /dev/null || true' EXIT
+
+for _ in $(seq 1 60); do
+  if curl -fsS -o /dev/null "$SMOKE_BASE_URL/users/sign_in" 2> /dev/null; then break; fi
+  if ! kill -0 "$server" 2> /dev/null; then
+    echo "bin/e2e: the server exited; see log/e2e-server.log" >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+npx playwright test "$@"
