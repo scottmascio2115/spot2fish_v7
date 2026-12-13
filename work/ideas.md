@@ -108,7 +108,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-009: "Your record was beaten" trophy notice
 - Kind: feature
 - Source: scott (win-back plan, 2026-12-12; scheduled for a Mon/Wed/Fri run)
-- Status: new
+- Status: carded
 - Problem: when another angler takes a Trophy Case record, the old holder never finds out, though it's the strongest reason to come back and fish.
 - Why anglers would use it: "Your 24-inch walleye record was just beaten" pulls them back to the water and the app.
 - Evidence: `TrophyAwarder` already recomputes the holder on every catch save; no notification exists.

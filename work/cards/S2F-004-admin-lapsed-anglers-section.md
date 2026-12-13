@@ -1,7 +1,7 @@
 ---
 id: S2F-004
 title: /admin shows weekly active anglers, lapsed anglers (30/60/90+ days) and how many came back
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006             # the work/ideas.md entry this came from
 branch: card/S2F-004-admin-lapsed-anglers-section
 depends_on: [S2F-002]   # needs AdminMetrics#weekly_active_anglers, #lapsed_anglers, #returned_anglers, #winback_series
@@ -117,43 +117,44 @@ Gaps: none.
   - bin/verify 2026-12-13: 4432 examples, 281 failures, all of them `spec/system/**` (Chrome cannot start here, same as before), 0 non-system failures. Run by hand: rubocop, lint, brakeman, yarn test and app-map --check all exit 0.
 
 ## Review
-History: round 1 approve at 89f23c7 (0 findings, 4 optional nits). Round 2 approve at 11f1a70 (0 findings; merge of main clean, QA's e4691fd spec strengthens criterion 1). Round 3 is below.
+History: round 1 approve at 89f23c7 (0 findings, 4 optional nits). Round 2 approve at 11f1a70 (0 findings; clean merge of main, QA's e4691fd spec strengthens criterion 1). Round 3 approve at e1d6690 (0 findings; Visual gutter fix). Round 4 is below.
 
 Verdict: approve
 
-Round 3 re-check at head e1d6690 (PR 262 head), the fix for the `## Visual` round 1 breakage. The only change since 11f1a70 is e1d6690 (2 files, +3/-1). `CI gate` on e1d66909: completed / success.
+Round 4 at head 2ed95c1 (PR 262), after the catch-up merge of main 9533772 (S2F-020) into e1d6690. The merge conflicted (`## Conflicts` Round 2), so this is not a clean catch-up and the hunk was reviewed in full.
+
+Diff identity: old `af72274..e1d6690` (merge-base af722745) vs new `9533772..2ed95c1` (merge-base 95337723). Every +/- line is identical (`diff` over `^[-+]` lines of both ranges: no output). The only other difference is context in the `docs/app_map.yml` admin `notes` hunk. In the new range the trailing context is main's `AnglerActivity.last_active_at(user)` sentence. In the old range it was the start of the `email_broadcasts` entry. It is not byte-identical apart from `index` lines, so per `docs/agent_workflow.md` step 7 this is not a clean catch-up. The card's own changes are unchanged since e1d6690.
 
 Findings: none blocking.
 
-- `app/views/admin/dashboard/_winback.html.erb:22-23`: the chart card now has `style="margin-top: 1.25rem;"`, the same inline gutter `growth.html.erb:31` and `funnel.html.erb:33` already use after a metric grid. No new SCSS or JS, which matches the Design decisions; the ERB comment states why. It fixes exactly the Visual finding and nothing else.
-- `spec/requests/admin_spec.rb:174-175`: the criterion 1 example now asserts `.admin-metric-grid + .admin-chart` carries the margin-top. Without the fix the `style` attribute is nil and the expectation errors, so the assertion fails without the change. It is added to an existing example; nothing is loosened or removed.
-- Scope: whole branch diff against main is still the 8 files reviewed in rounds 1 and 2. No new files, so `docs/app_map.yml` needs no update.
+- Conflict resolution, `docs/app_map.yml:519-531` (admin `notes`): correct. The branch's text replaces "Nothing renders them yet." That sentence became false once `_winback` renders the metrics. Main's three-line `last_active_at` sentence is kept word for word after it. Nothing of main's is lost: main's other app_map additions (WelcomeBack under the feed feature) are untouched by this diff.
+- Semantic overlap: main adds `AnglerActivity.last_active_at` (single-user, additive) and `WelcomeBack`, and leaves `AdminMetrics`, `lib/feature_flag.rb` and the relations behind the win-back aggregates as they were. The card's views and specs read only those aggregates, so main's changes cannot affect the card's behaviour.
+- Rest of the diff (8 files, +199/-9): re-read in full at 2ed95c1. It is the same as approved in rounds 1-3. Criteria 1-4 each have their named request spec in `spec/requests/admin_spec.rb`. The flag guard is in the view, so flag-off runs no win-back query (spied real instance). The section is counts only (no `a/table/tr/li`, no names or emails). Admin gating is unchanged (`Admin::BaseController`). No route, JS, SCSS or migration is added. Nothing was deleted, skipped or loosened.
+- CI: `CI gate` check run on 2ed95c1db960736b0a133b666febbc988a278d5e is completed / success (queried via the GitHub check-runs API). No `.github/`, `script/ci/` or `bin/ci-*` file is in the diff.
 
-Optional (carried over, still open): the unawaited `select.evaluate` before `select.click()` in `e2e/support/journey.ts:101`; the "one time in six" comment at `e2e/support/journey.ts:99` versus "20 of 20"; the PR body attribution line.
+Optional (carried over, still open): the `select.evaluate` promise created before `select.click()` in `e2e/support/journey.ts:102` is fine in practice, but a comment saying the listener must be attached first would help; the "about one time in six" comment at `e2e/support/journey.ts:99` disagrees with the "20 of 20" in `docs/test_reliability.md`; the PR body attribution footer.
 
-Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 n/a · 9 ok (the new margin assertion fails without the fix) · 10 n/a · 11 ok (Dev checked 412 px; request-level layout assertion, no new system spec needed for an unchanged admin surface) · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 ok (views call existing `AdminMetrics` methods only) · 8 n/a · 9 ok (each criterion spec fails without its change; the flag-off spec spies a real instance, nothing under test is stubbed) · 10 n/a (aggregate counts, no content surface) · 11 ok (admin surface; mobile width checked by Visual round 2, 412 px no horizontal scroll) · 12 ok
 
 ## QA
-History: round 1 (this one), no earlier rounds.
+History: round 1 pass at 89f23c7/e4691fd (QA added the came-back-tile example; CI gate red only from an unrelated Heroku-smoke flake). Round 2 (this one) at 2ed95c1.
 
-Tested at heads 89f23c7 and e4691fd. e4691fd is QA's test-only commit and adds one example to `spec/requests/admin_spec.rb`. The dev app ran on PORT 3014 with `FEATURE_LAPSED_ANGLERS_ADMIN=admins`, then with it unset, using the seeded QA fixtures (signed in as qa-admin and as qa-angler). Screenshots: `/tmp/qa004/winback-desktop.png`, `/tmp/qa004/winback-mobile.png`.
+Tested at 2ed95c1, the PR head: the visual gutter fix e1d6690 plus the S2F-020 main merge. Since round 1, the card changed only the chart's `margin-top` in `_winback.html.erb` and one assertion in `spec/requests/admin_spec.rb`. Everything else in the diff since e4691fd came from main. QA pushed no commits this round. The dev app ran on PORT 3014 with `FEATURE_LAPSED_ANGLERS_ADMIN=admins` and the seeded fixtures, signed in as qa-admin. Screenshots: `/tmp/qa004r2/winback-desktop.png` (1280), `/tmp/qa004r2/winback-mobile.png` (412).
 
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
-| 1 | Section with chart ("Active", "Came back"), the 4 bucket tiles matching `AdminMetrics`, and "Came back this week" | pass | "the win-back section on the dashboard shows active, lapsed and came-back counts" passes (bucket values [2,1,1,1], came back 1, placed after the KPI grid and before New Anglers). QA added "the came-back tile counts returning anglers, not everyone active this week": the old fixture had Active = Came back = 1 this week, so a tile reading the "Active" series survived. Mutating the code that way now fails the new example (expected "1", got "2"). Manual check: as qa-admin the tiles read 21/0/0/0 and came back 0, equal to `AdminMetrics` from `rails runner`; one canvas with legend "Active" and "Came back"; no horizontal overflow at 390 px. |
-| 2 | Counts only; non-admin redirected | pass | "the win-back section shows no per-angler details and stays admin-only" passes (names, emails, profile/user paths, a/table/tr/li all absent with an angler in every bucket). Browser: 0 links in `#winback`; qa-angler opening /admin lands on `/` with no section. |
-| 3 | Flag off: no section and no win-back methods called | pass | "the win-back section is hidden when lapsed_anglers_admin is off" passes (spied real instance, none of the 4 methods received). Mutating the guard to `true` fails it. Browser with the env var unset (the production default): no `#winback`, and the server log has no win-back (`last_active`/weekly) queries. |
-| 4 | Engagement "Active anglers" becomes "Recent sign-ins" (same numbers, unflagged) | pass | "the engagement page labels the sign-in snapshot as recent sign-ins" passes (tiles equal `active_users_snapshot`). Browser: section titles are ["Recent sign-ins"] both with the flag set to admins and with it unset. |
+| 1 | Section with chart ("Active", "Came back"), 4 bucket tiles equal to `AdminMetrics`, "Came back this week" | pass | "the win-back section on the dashboard shows active, lapsed and came-back counts" and QA's "the came-back tile counts returning anglers, not everyone active this week" pass. The new gutter assertion would fail if the style were removed. Browser: the title is "Active & lapsed anglers", the tiles read 21/0/0/0 with came back 0, and `rails runner` `AdminMetrics` returns the same values (series last values Active 21, Came back 0). The legend shows "Active" and "Came back". Tile grid to chart gap is 20 px on desktop and mobile. No horizontal scroll (scrollWidth 1265/397). The section sits after the KPI grid and before New Anglers. |
+| 2 | Counts only; non-admin redirected | pass | "the win-back section shows no per-angler details and stays admin-only" passes. Browser: 0 links in `#winback`, no names or emails. |
+| 3 | Flag off: no section, no win-back methods called | pass | "the win-back section is hidden when lapsed_anglers_admin is off" passes. This round did not change the guard; round 1 checked flag-unset in the browser. |
+| 4 | Engagement heading "Recent sign-ins", same numbers, unflagged | pass | "the engagement page labels the sign-in snapshot as recent sign-ins" passes. |
 
 Checks:
-- Tests accompany code, RSpec (both shards), Playwright e2e and the mutation shards are all green on e4691fd.
-- Not in `config/mutation.yml`: no file in the diff.
-- bin/verify: 4375 examples. The 281 failures are all `spec/system/**`, because Chrome cannot start in this sandbox; CI's `RSpec (system)` is green. Run by hand: app-map --check, rubocop, lint, brakeman and yarn test all exit 0.
-- `CI gate` on e4691fd is red, and the only failure is `Heroku buildpacks build, release and web`. The failing check is `FAILED: before the request no job has ever been stored` (`script/runtime_smoke/heroku_image_stage.rb:342`) at 03:42:02. `sweep_failed_jobs` in `config/recurring.yml` runs "every hour at minute 42", so the in-Puma scheduler stored a job just before the assertion. The same check passed on 89f23c7, and e4691fd only adds a spec. This is a clock-boundary flake in the smoke script, unrelated to this card. It needs a fix, such as asserting on non-recurring jobs or `class_name = 'UnfurlLinkJob'`, before the gate can be green. Do not re-run it hoping for green.
+- `spec/requests/admin_spec.rb` + `spec/services/admin_metrics_spec.rb`: 60 examples, 0 failures with `SPEC_CLOCK` default, `utc-midnight`, `month-end`, `year-end` and `leap-day`.
+- `CI gate` on 2ed95c1: completed / success. All checks are green, including Tests accompany code, the 4 mutation shards, RSpec (system), Playwright e2e and the Heroku buildpacks smoke (the round 1 flake did not recur).
+- No file in the card's diff is in `config/mutation.yml`.
+- bin/verify: not re-run this round. The card's own change since round 1 is a 1-line inline style plus 1 assertion. Conflicts round 2 ran the full bin/verify on this exact head: 0 non-system failures, plus rubocop, lint, brakeman and yarn test by hand. CI's RSpec (system) is green.
 
-Unhappy paths: signed out and non-admin are both redirected by `Admin::BaseController`. Flag unset hides the section. With no data the section still renders (the series always has 12 weekly keys). Mobile width is fine. No `:app` variant or iOS work applies (admin only, `ios: false`).
-
-Verdict: pass. The card's behaviour meets all 4 criteria. Merge is still blocked by the unrelated Heroku-smoke flake that makes `CI gate` red on e4691fd.
+Verdict: pass
 
 ## Conflicts
 History: round 1 (2026-12-13), merging main af72274 (S2F-010) into e4691fd, resolved. Round 2 (2026-12-13), merging main 9533772 (S2F-020) into e1d6690, resolved.
@@ -186,15 +187,15 @@ History: round 1 (2026-12-13), merging main af72274 (S2F-010) into e4691fd, reso
 Verdict: resolved
 
 ## Risk
-History: round 1 (this one), no earlier rounds.
+History: round 1 auto_merge/low at 11f1a70; round 2 auto_merge/low at e1d6690; round 3 is below.
 
 Verdict: auto_merge
-Scored head: 11f1a70. Tier: low, 11 structural points (+5 admin views, +6 size), 8 files, 205 lines.
+Scored head: 2ed95c1db960736b0a133b666febbc988a278d5e (merge of main 9533772 into e1d6690). Tier: low, 11 structural points (+5 admin views, +6 size), 8 files, 208 lines. Exit code 0.
 - Changed-line coverage: 100% (0/0 executable Ruby lines; the diff is ERB, specs, e2e and docs), tier needs 80%. Request specs cover all 4 criteria.
-- Specs: `bin/rspec` excluding `spec/system/**` (Chrome cannot start here): 4151 examples, 0 failures. System specs are covered by CI.
-- `CI gate` on 11f1a70: completed / success, no failed checks.
-- Hard stops: none (exit code 0). No migration, no iOS, no secrets, no spot coordinates; the section renders counts only and is behind `lapsed_anglers_admin`.
-- Sanity check: the `_winback` partial shows aggregate counts only, with no links or per-angler rows (spec asserts this). No raise.
+- Specs: `bin/rspec` excluding `spec/system/**` (Chrome cannot start here): 4165 examples, 0 failures, 62 pending. System specs rely on CI.
+- `CI gate` on 2ed95c1: completed / success.
+- Hard stops: none. No migration of its own, no iOS, no secrets, no spot coordinates; counts only, behind `lapsed_anglers_admin`.
+- Sanity check: the merge from main only touched `docs/app_map.yml` for this card; no overlap with the admin views. No raise.
 Gaps: none.
 
 ## Visual
@@ -212,3 +213,6 @@ Round 2 (2026-12-13). Baseline origin/main 9533772 (port 3037), branch e1d6690 (
 Material 3 and consistency: the section uses the existing `admin-section`, `admin-metric`, `admin-metric--accent` and `admin-chart` classes. On mobile the tiles wrap 2 per row with the accent tile alone. There is no horizontal scroll on mobile (scrollWidth 412 = viewport). Text on the accent tile has good contrast.
 
 Verdict: pass
+
+## Release
+- 2026-12-13: PR 262 squash-merged as b0ac961a82e67dca62ff109b8fc9ac65ea667738 (head 2ed95c1). Previous release: v135, commit 95337723049177539dbe7dc087ec60d4f0b25847 (rollback target). Flag lapsed_anglers_admin unset in production. Release-watcher next.
