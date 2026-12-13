@@ -81,9 +81,18 @@ re-queues is one paid `image:analyze` call, so it is bounded:
 - Newest photos first, and only photos older than 30 minutes (a fresh upload
   is left to its own job).
 - A photo whose job fails is retried by at most 3 sweeps, then left alone and
-  reported (`Photos could not be screened by moderation`). A job makes at most
-  5 calls, so one photo can never cost more than 15 calls, and one day never
-  more than 240 calls (48 jobs that all fail 5 times).
+  reported (`Photos could not be screened by moderation`). An Azure 4xx (other
+  than 429) costs 1 call per job, so at most 3 per photo; a transient failure
+  (429, 5xx, network) still costs up to 5 calls per job, so at most 15 per
+  photo.
+- One-time re-screen: a photo given up on before
+  `PhotoModerationSweep::RESCREEN_ABANDONED_BEFORE` (2027-01-01; most failed
+  with an Azure 400 before photos were downscaled) gets exactly one more job,
+  so at most 20 calls in its lifetime. If that job fails too, nothing
+  re-queues it again.
+- The daily limit and its arithmetic are unchanged: at most 48 jobs a day, so
+  never more than 240 calls (48 jobs that all fail 5 times). Re-screens come
+  out of that limit, after the photos that still have attempts left.
 - Preset avatars and the house personas' avatars are never sent.
 - With no Content Safety keys it does nothing.
 
