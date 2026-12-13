@@ -171,3 +171,8 @@ Verdict: pass
   - Re-verified in a cloud session: `bin/app-map --check` OK; `bin/rubocop` (697 files, no offenses); `bin/rspec` excluding spec/system (4280 examples, 0 failures, 63 pending; includes the card's Verify specs). System specs were not run by hand. `CI gate` on 16f4804: success.
   - Verdict: resolved
   - Catch-up: not clean (old base f989d76, old head c55b34e, new main 4a3583a, new head 16f4804). Reason: main changed `docs/app_map.yml` since the old base, and that file is in the card's diff.
+- 2026-12-13: merged origin/main 05de6ea (#284, showcase copy change) into the branch. No conflicts.
+  - Main changed only `app/views/agentic_flows/_autopilot.html.erb`, which is not in the card's diff. No files overlap.
+  - Card diff is identical apart from `index` lines (`git diff 4a3583a 16f4804` vs `git diff 05de6ea 2922127`). Nothing re-run by hand because the catch-up is clean. `CI gate` on 2922127: success.
+  - Verdict: resolved
+  - Catch-up: clean (old base 4a3583a, old head 16f4804, new main 05de6ea, new head 2922127).
