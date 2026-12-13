@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { randomInt } from 'node:crypto';
 import zlib from 'node:zlib';
 
@@ -90,6 +90,21 @@ export async function retype(page: Page, selector: string, text: string): Promis
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
   await field.pressSequentially(text);
+}
+
+// Picks an option of an <md-outlined-select>. The menu animates open, and when
+// it opens upwards its items slide into place during the animation: a click
+// on an option before the animation ends can land where the option no longer
+// is and select nothing (reproduced locally, about one time in six, with the
+// select near the bottom of the viewport). So open it, wait for its public
+// `opened` event (fired after the animations), then click.
+export async function chooseOption(select: Locator, option: Locator): Promise<void> {
+  const opened = select.evaluate((element) => new Promise<void>((resolve) => {
+    element.addEventListener('opened', () => resolve(), { once: true });
+  }));
+  await select.click();
+  await opened;
+  await option.click();
 }
 
 export async function submitSignIn(page: Page, email: string, password: string): Promise<void> {

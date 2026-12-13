@@ -112,6 +112,144 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    describe 'the win-back section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+      let(:winback_methods) { %i[weekly_active_anglers lapsed_anglers returned_anglers winback_series] }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def log_catch(user, at:)
+        create(:catch, :spotless, user: user, created_at: at)
+      end
+
+      def save_spot(user, at:)
+        UserSpot.create!(user: user, spot: create(:spot), created_at: at)
+      end
+
+      # One angler in every lapsed bucket, plus one who came back this week
+      # after 40 quiet days. Each has a recognisable name and email.
+      def anglers_in_every_bucket
+        anglers = { 2 => :catch, 10 => :spot, 45 => :catch, 75 => :spot, 120 => :catch }.map do |days, kind|
+          angler = create(:user, display_name: "Angler#{days}Name", email: "angler#{days}@example.com")
+          kind == :catch ? log_catch(angler, at: now - days.days) : save_spot(angler, at: now - days.days)
+          angler
+        end
+        log_catch(anglers.first, at: now - 42.days) # quiet before its catch 2 days ago: came back
+        anglers
+      end
+
+      def winback_section
+        response.parsed_body.at_css('#winback')
+      end
+
+      def tile_value(section, label)
+        tiles = section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+        tiles[label]
+      end
+
+      it 'the win-back section on the dashboard shows active, lapsed and came-back counts' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_LAPSED_ANGLERS_ADMIN' => 'admins'))
+        anglers_in_every_bucket
+        metrics = AdminMetrics.new
+        lapsed = metrics.lapsed_anglers
+        came_back = metrics.returned_anglers.values.last
+
+        get admin_root_path
+
+        section = winback_section
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Active & lapsed anglers')
+        expect(section.text).to include('Active = logged a catch or saved a spot. Excludes test and house accounts.')
+        expect(lapsed.values).to eq([2, 1, 1, 1])
+        expect(came_back).to eq(1)
+        lapsed.each { |label, count| expect(tile_value(section, label)).to eq(count.to_s), label }
+        expect(tile_value(section, 'Came back this week')).to eq('1')
+        chart = section.to_html
+        expect(chart).to include('Chartkick', '"name":"Active"', '"name":"Came back"')
+        # The chart card keeps the admin gutter below the metric grid (Visual round 1).
+        expect(section.at_css('.admin-metric-grid + .admin-chart')['style']).to include('margin-top: 1.25rem')
+        # The section sits right after the KPI grid, before the sign-up charts.
+        expect(response.body.index('id="winback"')).to be < response.body.index('New Anglers')
+        expect(response.body.index('Total Anglers')).to be < response.body.index('id="winback"')
+      end
+
+      it 'the came-back tile counts returning anglers, not everyone active this week' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_LAPSED_ANGLERS_ADMIN' => 'admins'))
+        anglers_in_every_bucket
+        steady = create(:user, display_name: 'SteadyAngler', email: 'steady@example.com')
+        log_catch(steady, at: now - 8.days) # never quiet for 30 days, so active but not "came back"
+        log_catch(steady, at: now - 1.day)
+        metrics = AdminMetrics.new
+        expect(metrics.weekly_active_anglers.values.last).to eq(2)
+        expect(metrics.returned_anglers.values.last).to eq(1)
+
+        get admin_root_path
+
+        expect(tile_value(winback_section, 'Came back this week')).to eq('1')
+      end
+
+      it 'the win-back section shows no per-angler details and stays admin-only' do
+        anglers = anglers_in_every_bucket
+
+        get admin_root_path
+
+        section = winback_section
+        expect(section).to be_present
+        anglers.each do |angler|
+          expect(section.to_html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}",
+                                                 "/users/#{angler.id}")
+        end
+        expect(section.css('a, table, tr, li')).to be_empty
+
+        sign_out admin
+        sign_in create(:user)
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Active &amp; lapsed anglers')
+      end
+
+      it 'the win-back section is hidden when lapsed_anglers_admin is off' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_LAPSED_ANGLERS_ADMIN' => 'off'))
+        anglers_in_every_bucket
+        metrics = AdminMetrics.new
+        allow(AdminMetrics).to receive(:new).and_return(metrics)
+        winback_methods.each { |name| allow(metrics).to receive(name).and_call_original }
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(winback_section).to be_nil
+        expect(response.body).not_to include('Active &amp; lapsed anglers', 'Came back this week')
+        expect(response.body).to include('Total Anglers', 'New Anglers')
+        winback_methods.each { |name| expect(metrics).not_to have_received(name) }
+      end
+    end
+
+    describe 'the engagement page' do
+      it 'the engagement page labels the sign-in snapshot as recent sign-ins' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_LAPSED_ANGLERS_ADMIN' => 'off'))
+        create(:user, last_sign_in_at: 2.hours.ago)
+        get admin_engagement_path
+        snapshot = AdminMetrics.new.active_users_snapshot # after the request: the admin's own visit is tracked
+
+        sections = response.parsed_body.css('.admin-section').index_by do |node|
+          node.at_css('.admin-section__title')&.text.to_s.strip
+        end
+        expect(sections.keys).to include('Recent sign-ins')
+        expect(sections.keys).not_to include('Active anglers')
+        values = sections['Recent sign-ins'].css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+        expect(values).to eq(snapshot.transform_values(&:to_s))
+      end
+    end
+
     describe 'the Skipper daily report on the AI usage page' do
       it 'shows usage against each cap, the alert and failed answers' do
         SkipperDailyReport.create!(day: 1.day.ago.to_date, prompts: 912, signed_in_prompts: 700, guest_prompts: 212,

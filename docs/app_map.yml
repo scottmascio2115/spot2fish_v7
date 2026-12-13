@@ -494,7 +494,9 @@ features:
     name: Admin dashboard and analytics
     summary: >-
       Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
-      growth), user lists, email prospects and email previews.
+      growth), user lists, email prospects and email previews. The dashboard
+      has an "Active & lapsed anglers" section (weekly active / came-back chart,
+      lapsed buckets) behind the lapsed_anglers_admin flag.
     routes: [/admin, /admin/ai_usage, /admin/engagement, /admin/funnel, /admin/growth, /admin/email_prospects]
     code:
       - app/controllers/admin/base_controller.rb
@@ -519,7 +521,11 @@ features:
       Win-back metrics (weekly_active_anglers, lapsed_anglers, returned_anglers,
       winback_series) count anglers active by AnglerActivity's definition
       (logged a catch or saved a spot; real, non-official anglers only); counts
-      only, a fixed number of aggregate queries. Nothing renders them yet.
+      only, a fixed number of aggregate queries. Rendered only by
+      admin/dashboard/_winback (counts only, never per-angler rows), inside the
+      lapsed_anglers_admin flag check so flag-off runs none of them. The
+      /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
+      "active" means the catch-or-spot definition only.
       AnglerActivity.last_active_at(user) is the single-user form (one query,
       not limited to the win-back population) used by WelcomeBack; it is
       specced in spec/services/welcome_back_spec.rb.

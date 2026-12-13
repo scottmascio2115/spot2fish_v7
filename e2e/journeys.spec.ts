@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import {
-  PASSWORD, UNSAFE_MARKER, backdoor, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  PASSWORD, UNSAFE_MARKER, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -190,8 +190,7 @@ test.describe('angler journeys', () => {
     await owner.goto(spotPath);
     await owner.getByRole('link', { name: /edit/i }).first().click();
     const visibility = owner.locator('#spot_visibility');
-    await visibility.click();
-    await visibility.locator('md-select-option[value="public_spot"]').click();
+    await chooseOption(visibility, visibility.locator('md-select-option[value="public_spot"]'));
     // Wait for the choice to land and the menu to finish closing: a click on
     // Save while the menu is still closing only dismisses it, and the form is
     // never submitted.
@@ -281,8 +280,7 @@ test.describe('angler journeys', () => {
     });
     const chooseSpot = async (row: number, name: string) => {
       const select = creator.locator('.nested-form-wrapper md-outlined-select').nth(row);
-      await select.click();
-      await select.locator('md-select-option').filter({ hasText: name }).click();
+      await chooseOption(select, select.locator('md-select-option').filter({ hasText: name }));
     };
     await chooseSpot(0, spots[0]);
     await creator.getByRole('button', { name: /add spot/i }).click();
