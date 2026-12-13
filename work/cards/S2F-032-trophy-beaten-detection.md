@@ -1,7 +1,7 @@
 ---
 id: S2F-032
 title: A real new trophy record queues one "your record was beaten" notice for the previous holder, at most one a day (delivers nothing yet)
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-032-trophy-beaten-detection
 depends_on: [S2F-031]   # the daily cap writes users.trophy_beaten_notified_at
@@ -14,9 +14,9 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check, spot-privacy]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 2 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 274
 ---
 
 ## Why
@@ -139,3 +139,40 @@ between trips". An admin sees it on `/admin` in S2F-036's "Trophy notices" secti
 - 2026-12-13 judge: approve (round 2). Both fixes done: criterion 1 asserts the 15-minute delayed enqueue (`TrophyBeatenNoticeJob::DELAY`, which outlasts `ModeratePhotoJob`'s ~6-minute retry span on origin/main), criterion 5 adds the moderation-report example without the claim, `## Why` names weekly active anglers, behaviour 2, and S2F-036. Still 6 criteria, no migration, flag unset = off in production.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/274 (branch `claude/s2f-032-trophy-beaten-detection`, head 8375678). It is stacked on #270 (S2F-031) and was cut from `origin/card/S2F-031-trophy-notice-timestamp` @ 35119c4. Merge `origin/main` in after #270 merges; never rebase. No migration in this card.
+- bin/verify: green by stage, 2026-12-13, run by hand in a cloud session where Chrome cannot start: `bin/app-map --check` ok; `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` 4210 examples, 0 failures, 62 pending; `bin/rubocop` 693 files, no offenses; `bin/lint` exit 0 (erb_lint, ESLint, tsc, migration guard); `bundle exec brakeman -q` 0 warnings; `yarn test` 292 passed. Also green: `bin/changed-lines-coverage --only ruby` (57/57 lines, 13/13 arms, every method called), `bin/tests-accompany-code`, `bin/test-hygiene`, `ruby script/ci/workflow_policy.rb`, and `bin/mutation-test` on `trophy_beaten_notice.rb`, `trophy_beaten_notice_job.rb`, `trophy_awarder.rb` and `catch.rb` (all 100%). System specs and Playwright are not run locally; `CI gate` proves them. The new specs plus `catch_spec` pass under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+- Files: `app/services/trophy_beaten_notice.rb` (new), `app/jobs/trophy_beaten_notice_job.rb` (new), `app/services/trophy_awarder.rb`, `app/models/catch.rb`, `spec/services/trophy_beaten_notice_spec.rb` (new), `spec/jobs/trophy_beaten_notice_job_spec.rb` (new), `spec/models/catch_spec.rb`, `spec/jobs/retry_policy_spec.rb`, `spec/queue/solid_queue_end_to_end_spec.rb`, `config/mutation.yml`, `.github/workflows/mutation.yml` (paths only), `docs/app_map.yml`.
+- For the reviewer:
+  1. `spec/models/catch_spec.rb` "re-evaluates only its own species..." pinned `reevaluate_for(catch.fish_id)`. The card's design changes the call to `reevaluate_for(self)`, so the example now pins `with(catch)` and also asserts the call happens exactly once. That assertion kills the remove-guard mutant on `saved_change_to_fish_id?`. `Catch#reevaluate_trophies` passes `self` on destroy as well. A destroyed catch can never be the new holder, so rule 1 cannot hold and nothing is notified.
+  2. The rule compares the new holder's measurement and reads the new holder's angler from `trophy.catch`. Rule 1 (`trophy.catch_id == trigger.id`) is what blocks "A lowers their own catch". Without that check, B's 20 > A's 10 would notify, and the mutation test confirms the spec kills it.
+  3. Additions beyond the card: the job also re-checks `Block.between?`, so a block filed during the 15-minute wait sends nothing. It also treats a previous catch with no measurement as "record no longer stands", which avoids a nil comparison error ending up in Sentry. Each has an example.
+  4. New jobs must be listed in `retry_policy_spec` and `solid_queue_end_to_end_spec` (both fail on a new job class). This job is a delivery job: it is dropped and reported on error, never retried or recovered after process death. The Solid Queue spec also checks that the real enqueue path stores the job scheduled `DELAY` out.
+  5. Test users get ids far from any catch id. The mutation runner's fresh databases made user ids equal catch ids, which let a "Catch passed where a User belongs" mutant survive by coincidence.
+  6. Concurrency spec: two threads (shared test connection) are held at a `Concurrent::CyclicBarrier` inside the flag check until both have passed every check. Only the conditional UPDATE separates them. I swapped in a read-then-write claim and the spec failed (2 deliveries), so it does catch a racy claim.
+  7. Privacy: job args are `(trophy_id, previous_catch_id)` only. No spot is loaded, nothing is logged, and no profile or JSON exposes the timestamp.
+- Review round 1, finding 1: reverted `config/mutation.yml` and `.github/workflows/mutation.yml` to their 35119c4 content (commit a56f039; split to S2F-037). `bin/risk-score --base 35119c4 --head a56f039`: auto_merge, no hard stop. Re-run 2026-12-13: `bin/rspec` non-system 4210 examples 0 failures, `bin/app-map --check` OK, `bin/lint` pass. Finding 2: `CI gate` on a56f039 pending (just pushed).
+
+## Review
+History: round 1 (this one).
+
+Verdict: changes
+Range reviewed: `git diff 35119c4 8375678` (stacked on #270 / S2F-031 @ 35119c4; merge-base 35119c4).
+
+1. `.github/workflows/mutation.yml:43-44,53` and `config/mutation.yml:86,217,228-241` are outside the card and are gate changes. The card has `hard_stop: []`, and its file list in "Notes for the developer" names neither file. `docs/agent_workflow.md:100` lists `.github/` under `gate_integrity`. `bin/risk-score --base 35119c4 --head 8375678` returns `hard_stop` with two `gate_integrity` hits: `.github/workflows/mutation.yml` and `config/mutation.yml` (`script/agent_loop/risk_score.rb:60` lists `config/mutation.yml` explicitly). So moving only the workflow edit out is not enough. The card would still stop on the `config/mutation.yml` hunk. The two hunks also belong together: a subject in `config/mutation.yml` whose path is missing from the workflow's `paths:` only runs nightly. The `test` skill (section 3, "Adding to it") does tell a developer to add new critical code to both files in the same PR. That rule conflicts with the hard-stop table, and only the orchestrator or Scott can settle it, not this card. Done looks like this: revert both files on this branch to their 35119c4 content, and `bin/risk-score --base 35119c4 --head <new head>` reports no hard stop. The orchestrator opens a separate card with `hard_stop: [gate_integrity]` that adds the `Trophy beaten notice rule` and `Trophy beaten notice job` subjects, adds `spec/services/trophy_beaten_notice_spec.rb` to the `catch.rb` and `trophy_awarder.rb` subjects, and adds the three workflow `paths:` entries. Without these hunks, the mutation workflow still runs on this PR because of `app/models/catch.rb`, `app/services/trophy_awarder.rb` and `spec/services/**`, and it tests those two existing subjects with their current specs.
+2. `CI gate` on 8375678 is `in_progress`, not green (REST check-runs, 2026-12-13; RSpec, system, Playwright, mutation, upgrade-path and rollback-safety are still running). Done looks like a green `CI gate` on the head sha that follows the fix for finding 1.
+
+Checked and fine (no action):
+- Criteria 1-5 each have the named example, and every one of them would fail without the change. The rollback example uses a real savepoint (the test transaction is non-joinable) and checks that the row rolled back. The concurrency example holds both threads past every check, and a read-then-write claim makes it fail. The claim is a single conditional `update_all` (`app/jobs/trophy_beaten_notice_job.rb:50-53`). Criterion 6: `trophy_awarder_spec`, `trophy_spec`, `trophies_reevaluate_private_spec` and `trophy_card_query_growth_spec` are unedited.
+- The `spec/models/catch_spec.rb:135-145` edit is justified. The card's "Trigger" design decision tells `Catch#reevaluate_trophies` to call `TrophyAwarder.reevaluate_for(self)`, so the old pin on `with(catch.fish_id)` had to change. The new pin is no looser than `.once.with(fish_id)`: `.once` overall plus `.with(catch)`. It is not deleted, skipped or weakened.
+- The `retry_policy_spec` and `solid_queue_end_to_end_spec` additions are required, because both specs fail on any new job class. They only add examples.
+- The flag is checked for the previous holder at detection (`trophy_beaten_notice.rb:68`) and again in the job (`trophy_beaten_notice_job.rb:31`). An example pins that it is the holder's flag and not the challenger's.
+- Blocks are checked in both directions, at detection and again in the job. Reportable: the job reads `Trophy.visible`, so a report on the trophy or a pending report on the holder catch drops the notice.
+- Privacy: job args are `(trophy_id, previous_catch_id)` only. No spot is loaded and nothing is logged. `trophy_beaten_notified_at` is read nowhere in `app/`, `lib/` or `config/` outside the job, so no view, JSON or profile exposes it.
+- `docs/app_map.yml` lists the new service, job and both specs, and its summary and notes are updated.
+
+Optional:
+- `TrophyAwarder#award` now loads `trophy.catch` on every holder change, even when `@trigger` is nil. Reading it only when there is a trigger would save one primary-key lookup on moderation and deletion paths. This is not blocking.
+
+Review-only principles: 1 ok; 2 n/a; 3 ok (no disables; the one new `equivalent` entry, `.to_sym` used as a `where.not` key, really is equivalent, but it leaves with finding 1); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok.
