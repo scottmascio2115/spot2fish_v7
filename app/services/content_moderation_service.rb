@@ -2,6 +2,7 @@
 
 require 'httparty'
 require 'base64'
+require 'tmpdir'
 
 # Screens uploaded images for offensive content via Azure AI Content Safety's
 # image:analyze API. This is a safety net only — it checks for sexual, violent,
@@ -25,6 +26,12 @@ class ContentModerationService
   REQUEST_TIMEOUT = 20
 
   API_VERSION = '2024-09-01'
+
+  # Every image is sent as a JPEG no larger than this on its longer side, so an
+  # original that is too big or in a format Azure does not read (HEIC/HEIF) is
+  # still screened. Small enough to stay far under Azure's per-image size limit.
+  MAX_DIMENSION = 2048
+  JPEG_QUALITY = 85
 
   # Azure Content Safety severities are 0/2/4/6. Default to flagging 4 ("medium")
   # and above so the everyday lake/boat/grip-and-grin shot sails through while
@@ -67,13 +74,37 @@ class ContentModerationService
   end
 
   # `image_bytes` is the raw (binary) image data, e.g. `attachment.download`.
+  # It is transcoded first (see #transcode); the original bytes are never sent.
   def analyze_image(image_bytes)
-    body = { image: { content: Base64.strict_encode64(image_bytes) } }.to_json
+    body = { image: { content: Base64.strict_encode64(transcode(image_bytes)) } }.to_json
     response = self.class.post(analyze_url, request_options(body))
     parse(response)
   end
 
   private
+
+  # First frame only (GIF, multi-image HEIC), shrunk to fit MAX_DIMENSION (never
+  # enlarged), as a JPEG with every bit of metadata stripped, so no EXIF/GPS
+  # leaves the app. One path for every image: no format sniffing. Works on temp
+  # files only; nothing is written to Active Storage.
+  def transcode(image_bytes)
+    Dir.mktmpdir('moderation') do |dir|
+      source = File.join(dir, 'original')
+      File.binwrite(source, image_bytes)
+      destination = File.join(dir, 'screened.jpg')
+      jpeg_pipeline(source).call(destination:)
+      File.binread(destination)
+    end
+  end
+
+  def jpeg_pipeline(source)
+    ImageProcessing::MiniMagick
+      .source(source)
+      .loader(page: 0)
+      .resize_to_limit(MAX_DIMENSION, MAX_DIMENSION)
+      .convert('jpg')
+      .saver(quality: JPEG_QUALITY, strip: true)
+  end
 
   def analyze_url
     base = self.class.endpoint.to_s.chomp('/')
