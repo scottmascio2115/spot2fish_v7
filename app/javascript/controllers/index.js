@@ -28,6 +28,9 @@ application.register("combobox", ComboboxController)
 import ComposerController from "./composer_controller"
 application.register("composer", ComposerController)
 
+import DismissibleController from "./dismissible_controller"
+application.register("dismissible", DismissibleController)
+
 import FilePreviewController from "./file_preview_controller"
 application.register("file-preview", FilePreviewController)
 

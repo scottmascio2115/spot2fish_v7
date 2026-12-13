@@ -159,6 +159,29 @@ RSpec.describe 'One-click unsubscribe', type: :request do
       expect(response.media_type).to eq('text/html')
     end
 
+    it 'links to the email settings' do
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+
+      link = response.parsed_body.at_css('#unsubscribe a[href="/me/edit"]')
+      expect(link.text.strip).to eq('Manage email settings')
+      expect(link['class'].to_s.split).not_to include('m3-btn--filled')
+
+      turbo = { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
+      post unsubscribe_path(token: token), headers: turbo
+      template = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream template')
+      expect(template.inner_html).to include('Manage email settings', 'href="/me/edit"')
+    end
+
+    it 'leaves out the settings link when winback_email is off for the member' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winback_email, user).and_return(false)
+
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+
+      expect(response.body).to include("You're unsubscribed")
+      expect(response.body).not_to include('Manage email settings')
+    end
+
     it 'works for a member whose record no longer passes validation' do
       user.update_column(:agreed_to_terms, false)
 

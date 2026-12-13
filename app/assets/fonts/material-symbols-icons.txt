@@ -61,4 +61,5 @@ travel_explore
 tune
 verified
 water
+waving_hand
 workspace_premium
