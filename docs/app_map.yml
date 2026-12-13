@@ -228,10 +228,14 @@ features:
       Delivery: TrophyBeatenMailer#record_beaten ("Your 24-inch walleye record
       was just beaten", deliver_later with GlobalIDs) unless the holder opted
       out of email type trophy_beaten or all email; a trophy_beaten opt-out is
-      checked before the cap claim (no cap used), all-email-off after it (the
-      push, S2F-034, may still go). The email names species, category and both
-      measurements only: never either spot or the new holder, links to
-      /trophies. trophy_beaten_notified_at is never rendered or serialized.
+      checked before the cap claim (no cap used), all-email-off after it.
+      Then the push (email + push, S2F-034): PushNotifier.notify "Your record
+      was beaten" / "A 26-inch walleye now holds your Longest Walleye
+      trophy." / url /trophies, stopped only by the trophy_beaten opt-out
+      (not by all email off); both channels share the one daily cap. Copy
+      for both comes from TrophyBeatenNotice::Copy. Email and push name
+      species, category and measurements only: never either spot or the new
+      holder; the email links to /trophies. trophy_beaten_notified_at is never rendered or serialized.
       The job logs one line: trophy id + status word.
 
   - id: feed
