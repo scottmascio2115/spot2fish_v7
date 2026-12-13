@@ -218,6 +218,7 @@ features:
       - app/services/feed_sources.rb
       - app/services/feed_ranker.rb
       - app/services/comment_preload.rb
+      - app/services/welcome_back.rb
       - app/views/feed/**
       - app/views/shared/_feed_toggle.html.erb
       - app/views/shared/_content_filter.html.erb
@@ -230,6 +231,8 @@ features:
       - spec/services/feed_composer_spec.rb
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
+      - spec/services/welcome_back_spec.rb
+      - spec/migrations/add_welcome_back_seen_at_to_users_spec.rb
       - spec/requests/feed_spec.rb
       - spec/requests/comment_preload_query_growth_spec.rb
       - spec/requests/list_preloads_query_growth_spec.rb
@@ -242,6 +245,12 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
+      WelcomeBack (no caller yet; the card is S2F-021) says whether an angler
+      is back after 30+ days without a catch or saved spot
+      (AnglerActivity.last_active_at, else sign-up time) and has not been
+      welcomed for this return (users.welcome_back_seen_at, set by
+      mark_seen!). Smoke-test accounts are never eligible; page views never
+      count as activity. No coordinates or catch details in its output.
 
   - id: discover
     name: Discover and Anglers directory
@@ -517,6 +526,9 @@ features:
       lapsed_anglers_admin flag check so flag-off runs none of them. The
       /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
       "active" means the catch-or-spot definition only.
+      AnglerActivity.last_active_at(user) is the single-user form (one query,
+      not limited to the win-back population) used by WelcomeBack; it is
+      specced in spec/services/welcome_back_spec.rb.
 
   - id: email_broadcasts
     name: Welcome and announcement emails

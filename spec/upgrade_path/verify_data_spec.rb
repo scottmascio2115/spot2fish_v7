@@ -48,6 +48,7 @@ RSpec.describe UpgradePath::DataCheck do
     add_column(migrated, 'users', 'locked_at', nil)
     add_column(migrated, 'users', 'email_opt_outs', [])
     add_column(migrated, 'users', 'winback_email_sent_at', nil)
+    add_column(migrated, 'users', 'welcome_back_seen_at', nil)
     add_column(migrated, 'trips', 'creator_id', nil)
     add_column(migrated, 'catches', 'trophy_revoked_at', nil)
     migrated['solid_queue_jobs'] = table(%w[id], [])
