@@ -908,4 +908,69 @@ test.describe('angler journeys', () => {
     const personal = await member.request.get('/fishing-spots');
     expect(personal.headers()['cache-control']).toBe('max-age=300, private, must-revalidate');
   });
+
+  test('recast: a recast reaches the recaster\'s crew, survives a reload, and undoing it takes it back', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    // The watcher follows the recaster only, so the post can reach the watcher's
+    // feed by the recast alone, never by following its author.
+    const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'recaster' }, { key: 'watcher', follows: ['recaster'] }]);
+    const body = `Recast me ${run}`;
+    const post = await backdoor<{ id: number }>('post', { user_id: anglers.author.id, body });
+    const recaster = await signedInPage(browser, anglers.recaster);
+    const watcher = await signedInPage(browser, anglers.watcher);
+    const watcherCard = watcher.locator('.m3-post-card').filter({ hasText: body });
+
+    await watcher.goto('/feed?type=posts');
+    await expect(watcherCard).toHaveCount(0);
+
+    await recaster.goto(`/posts/${post.id}`);
+    const card = recaster.locator('.m3-post-card').filter({ hasText: body });
+    await card.getByRole('button', { name: /^Recast, 0 recasts/ }).click();
+    await expect(card.getByRole('button', { name: /^Undo recast, 1 recast/ })).toBeVisible();
+    await expectNoBrokenFrame(recaster);
+    await recaster.reload();
+    await expect(card.getByRole('button', { name: /^Undo recast, 1 recast/ })).toBeVisible();
+
+    await watcher.reload();
+    await expect(watcherCard).toBeVisible();
+    await expect(watcherCard).toContainText(/recast this/i);
+
+    await card.getByRole('button', { name: /^Undo recast/ }).click();
+    await expect(card.getByRole('button', { name: /^Recast, 0 recasts/ })).toBeVisible();
+    await watcher.reload();
+    await expect(watcherCard).toHaveCount(0);
+  });
+
+  test('unsubscribe: the link in a notification mail opts the angler out, any letter case, signed out', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }]);
+    const stranger = `j-${run}-stranger@example.test`;
+    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: true });
+
+    // A follow sends the author a mail, and its footer carries the unsubscribe link.
+    const fan = await signedInPage(browser, anglers.fan);
+    await fan.goto(`/profiles/${anglers.author.id}`);
+    await fan.locator('.m3-profile-header').getByRole('button', { name: /^(person_add\s*)?follow$/i }).click();
+    await expect(fan.locator('.m3-profile-header').getByRole('button', { name: /following/i })).toBeVisible();
+    const mail = await waitForMail(anglers.author.email, /first follower/i);
+    const link = mail.body.match(/https?:\/\/[^\s"'<>]+\/email_enroll\b/);
+    expect(link, 'the mail footer links to the unsubscribe page').toBeTruthy();
+
+    // The reader follows it signed out (mail opens in a browser with no session).
+    const visitor = await (await newVisitor(browser)).newPage();
+    await visitor.goto(new URL(link![0]).pathname);
+    await expect(visitor.getByRole('heading', { name: /unsubscribe from emails/i })).toBeVisible();
+    await visitor.locator('#email').fill(`  ${anglers.author.email.toUpperCase()} `);
+    await visitor.getByRole('button', { name: /^unsubscribe$/i }).click();
+    await expect(visitor).toHaveURL(/\/$/);
+    await expectFlash(visitor, /successfully unsubscribed/i);
+    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: false });
+
+    // An address we do not know is kept as opted out, so no later import re-enrols it.
+    await visitor.goto('/email_enroll');
+    await visitor.locator('#email').fill(stranger);
+    await visitor.getByRole('button', { name: /^unsubscribe$/i }).click();
+    await expectFlash(visitor, /successfully unsubscribed/i);
+    expect(await backdoor('email_enrolled', { emails: [stranger] })).toEqual({ [stranger]: false });
+  });
 });

@@ -3,7 +3,7 @@
 # The commands e2e/support/backdoor.rb serves, one per public method.
 module E2eBackdoor
   COMMANDS = %w[anglers spot spot_visibility post report ai_usage_to_cap failed_sign_ins sign_in_state link_preview
-                trip_member trip_invites queue catch_reviews showcase].freeze
+                trip_member trip_invites queue catch_reviews showcase email_enrolled].freeze
 
   module_function
 
@@ -67,6 +67,16 @@ module E2eBackdoor
     user = User.find(payload.fetch('user_id'))
     user.update_columns(failed_attempts: User.maximum_attempts - payload.fetch('short_of_lock'))
     { failed_attempts: user.failed_attempts, maximum: User.maximum_attempts }
+  end
+
+  # payload: { emails: [] } -- whether each address still gets marketing mail,
+  # as a member or as a prospect (nil when the address is on neither list).
+  def email_enrolled(payload)
+    payload.fetch('emails').to_h do |email|
+      member = User.find_by('LOWER(email) = ?', email.downcase)
+      prospect = EmailProspect.find_by('LOWER(email) = ?', email.downcase)
+      [email, (member || prospect)&.email_enrolled]
+    end
   end
 
   def sign_in_state(payload)

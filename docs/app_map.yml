@@ -872,6 +872,7 @@ features:
       - e2e/features.spec.ts
       - e2e/guard.spec.ts
       - e2e/journeys.spec.ts
+      - e2e/pages.spec.ts
     skills: [migration, check]
     notes: >-
       Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
