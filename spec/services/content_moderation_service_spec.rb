@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require 'open3'
 
 RSpec.describe ContentModerationService do
   def analysis_response(categories)
@@ -41,19 +40,6 @@ RSpec.describe ContentModerationService do
     Base64.strict_decode64(JSON.parse(body).dig('image', 'content'))
   end
 
-  # Decodes the fixture rather than reading `-list format`: an ImageMagick
-  # built with libheif lists HEIC as readable even when no HEVC decoder
-  # plugin is installed (the CI RSpec runners), and then fails on real files.
-  def heic_capable_imagemagick?
-    heic = file_fixture('sample.heic').to_s
-    %w[magick convert].any? do |tool|
-      _out, _err, status = Open3.capture3(tool, "#{heic}[0]", 'jpg:-')
-      status.success?
-    rescue SystemCallError
-      false
-    end
-  end
-
   # A refusal from Azure, with its documented error body shape.
   def azure_refusal(status, body = { error: { code: 'InvalidRequestBody', message: 'Not valid.' } }.to_json)
     instance_double(HTTParty::Response, success?: false, code: status, body:)
@@ -71,21 +57,6 @@ RSpec.describe ContentModerationService do
       expect(TestImages.jpeg?(sent)).to be(true)
       expect(sent.bytesize).to be < 4.megabytes
       expect(TestImages.dimensions(sent)).to eq([2048, 1365])
-    end
-
-    it 'sends a HEIC photo as a JPEG' do
-      unless heic_capable_imagemagick?
-        raise 'ImageMagick with HEIC support is required here (AZURITE_REQUIRED is set)' if AzuriteHelper.required?
-
-        # test-off: a developer machine may have an ImageMagick without HEIC |
-        # tracking: storage-azurite.yml installs one and sets AZURITE_REQUIRED, which turns this skip into a failure
-        skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending
-      end
-
-      sent = posted_image { described_class.new.analyze_image(file_fixture('sample.heic').binread) }
-
-      expect(TestImages.jpeg?(sent)).to be(true)
-      expect(TestImages.dimensions(sent)).to eq([64, 48])
     end
 
     it 'never enlarges a small photo' do

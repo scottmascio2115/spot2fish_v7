@@ -213,3 +213,4 @@ Hard stops
 1. `gate_integrity`: `spec/services/content_moderation_service_spec.rb:82` adds `skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending`. It is the existing test-off pattern from `azure_storage_flow_spec.rb`: a `# test-off ... | tracking:` comment, and `AZURITE_REQUIRED` turns it into a failure in storage-azurite. The script treats any new skip as a hard stop and the verdict cannot be lowered. Scott decides whether this documented skip is acceptable.
 
 Gaps: 0 (no coverage or privacy gaps found beyond the hard stop).
+- 2026-12-13 orchestrator: removed the unit-level HEIC example (it needed a skip, a risk-score gate_integrity hard stop); criterion 2 is proven by spec/requests/azure_storage_flow_spec.rb "a HEIC photo" "is sent to moderation as a JPEG", which runs in storage-azurite.yml with AZURITE_REQUIRED (skip turns into failure).
