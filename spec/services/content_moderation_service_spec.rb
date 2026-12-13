@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'open3'
 
 RSpec.describe ContentModerationService do
   def analysis_response(categories)
@@ -40,9 +41,14 @@ RSpec.describe ContentModerationService do
     Base64.strict_decode64(JSON.parse(body).dig('image', 'content'))
   end
 
+  # Decodes the fixture rather than reading `-list format`: an ImageMagick
+  # built with libheif lists HEIC as readable even when no HEVC decoder
+  # plugin is installed (the CI RSpec runners), and then fails on real files.
   def heic_capable_imagemagick?
+    heic = file_fixture('sample.heic').to_s
     %w[magick convert].any? do |tool|
-      `#{tool} -list format 2>/dev/null`.match?(/^\s*HEIC\S*\s+\S*\s*r/)
+      _out, _err, status = Open3.capture3(tool, "#{heic}[0]", 'jpg:-')
+      status.success?
     rescue SystemCallError
       false
     end
