@@ -77,3 +77,4 @@ the bottom. Format:
 - 2026-12-13 release-watcher: S2F-011 released (v144, 4a3583a); gate run 49141305945 success; Sentry watch healthy 30 min.
 - 2026-12-13 19:20Z S2F-015 (PR 285): privacy clean; risk red only from CI gate red at b1fe5c9 (Heroku image smoke "no job stored", run 49150099304, at 19:00Z = I-012 recurring-task timing pattern). Coverage 100%. New head comes from its catch-up after PR 277 lands; re-score then.
 - 2026-12-13 releaser: merged S2F-022 (PR 272) as 63b5b603a1adc450db7a5ab04c5056d752f96fb0; rollback target v145 (05de6ea). Daily release cap lifted for Dec 13 ET by Scott. No schema, no flag set. Local risk-score more_tests from stale coverage only (0/22); card records 7/7, diff unchanged by clean catch-up.
+- 2026-12-13 release-watcher: S2F-022 released (v146), gate 49153892109 success, Sentry watch healthy; no rollback.
