@@ -33,19 +33,29 @@
 # likes and comments are still there when the review clears. Otherwise any
 # member could wipe them by reporting the catch.
 #
+# Beaten notice: when the awarder runs because a catch was saved (it is given
+# the Catch, not a fish id) and that catch takes a row from another catch,
+# TrophyBeatenNotice decides whether the previous holder was really outscored
+# and queues their notice. Runs from a fish id (deletion, moderation,
+# revocation, a species move, the rake task) never notify.
+#
 # Tiebreak (DESIGN DECISION 4): greatest value wins; ties go to the earliest
 # created_at (then lowest id) so the holder is fully deterministic.
 class TrophyAwarder
   # Re-award both categories for the species the given catch belongs to. Accepts
   # a Catch or a raw fish_id so callbacks can re-award a species whose winning
-  # catch was just destroyed.
+  # catch was just destroyed. Only a Catch can trigger a beaten notice.
   def self.reevaluate_for(catch_or_fish_id)
-    fish_id = catch_or_fish_id.is_a?(Catch) ? catch_or_fish_id.fish_id : catch_or_fish_id
-    new(fish_id).call
+    if catch_or_fish_id.is_a?(Catch)
+      new(catch_or_fish_id.fish_id, trigger: catch_or_fish_id).call
+    else
+      new(catch_or_fish_id).call
+    end
   end
 
-  def initialize(fish_id)
+  def initialize(fish_id, trigger: nil)
     @fish_id = fish_id
+    @trigger = trigger
   end
 
   def call
@@ -73,9 +83,18 @@ class TrophyAwarder
     if holder.nil?
       trophy.destroy if trophy.persisted?
     elsif trophy.catch_id != holder.id
+      previous_catch = trophy.catch
       trophy.catch = holder
       trophy.save!
+      notify_beaten(trophy, previous_catch)
     end
+  end
+
+  # A row created from nothing has no previous holder to tell.
+  def notify_beaten(trophy, previous_catch)
+    return if @trigger.nil? || previous_catch.nil?
+
+    TrophyBeatenNotice.consider(trophy: trophy, previous_catch: previous_catch, trigger: @trigger)
   end
 
   # The record-holding catch for a category, or nil if none is eligible.
