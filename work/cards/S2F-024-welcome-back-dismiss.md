@@ -1,7 +1,7 @@
 ---
 id: S2F-024
 title: Anglers can dismiss the welcome-back card on the feed with a close button
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-024-welcome-back-dismiss
 depends_on: [S2F-021]   # adds the close button to its partial
@@ -217,3 +217,4 @@ Findings: none.
 
 ## Release
 - 2026-12-13 releaser: merged PR 276 as 15f014443593c20a35c70fd41a43b2640842e1d0 (squash, pinned to e48ce2a), last PR of release batch A (273 + 276). Live before merge: Heroku v147, a5d4a7b (S2F-021); batch rollback target v146 (63b5b60). Hard stops: none (bin/risk-score at e48ce2a), CI gate success, mergeable clean. No schema, no flag change. Status: deploying.
+- 2026-12-13 release-watcher: Heroku v148 (15f0144) released 2026-12-13T21:01:37Z, previous v147 (a5d4a7b); gate run 49163358513 (Post-deploy gate 15f0144) success; Sentry watch healthy (16 checks, 30 min, ended 21:38:06Z); monitor.yml no red run after release. Covers batch A (S2F-021 + S2F-024). Status: released.

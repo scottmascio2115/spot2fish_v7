@@ -1,7 +1,7 @@
 ---
 id: S2F-021
 title: Anglers back after 30+ quiet days see a one-time welcome-back card on the feed with crew counts and log-a-catch / save-a-spot buttons (server-rendered, no dismiss yet)
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-021-welcome-back-feed-card
 depends_on: [S2F-020, S2F-023]
@@ -247,3 +247,4 @@ Round at 43ef229 (merge of origin/main 63b5b60; base 63b5b60; non-system rspec 4
 
 ## Release
 - 2026-12-13 releaser: merged PR 273 as a5d4a7b3feb54557196cf2598acaa573ac9a8b12 (squash, pinned to 43ef229). Release batch A (273 + 276), one release-watcher run after the last merge; rollback target Heroku v146 (63b5b60). Migration: none. Flag: welcome_back, not set by the releaser. Status: deploying.
+- 2026-12-13 release-watcher: Heroku v148 (15f0144) released 2026-12-13T21:01:37Z, previous v147 (a5d4a7b); gate run 49163358513 (Post-deploy gate 15f0144) success; Sentry watch healthy (16 checks, 30 min, ended 21:38:06Z); monitor.yml no red run after release. Covers batch A (S2F-021 + S2F-024). Status: released.
