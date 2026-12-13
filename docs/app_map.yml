@@ -556,6 +556,9 @@ features:
       (no CSRF token) and skips authenticate_user!/ensure_eula! on purpose.
       The unsubscribe views set content_for :skip_analytics so layouts/_analytics
       loads no GA/Plausible script (they send document.location, token included).
+      The page's button is submitted by Turbo (web and iOS app), which will not
+      render a 200 HTML form response: a turbo-stream Accept gets
+      create.turbo_stream.erb (replaces #unsubscribe); one-click POSTs get HTML.
 
   - id: public_seo
     name: Public SEO pages

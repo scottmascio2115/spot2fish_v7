@@ -3,7 +3,8 @@
 # The commands e2e/support/backdoor.rb serves, one per public method.
 module E2eBackdoor
   COMMANDS = %w[anglers spot spot_visibility post report ai_usage_to_cap failed_sign_ins sign_in_state link_preview
-                trip_member trip_invites queue catch_reviews showcase email_enrolled].freeze
+                trip_member trip_invites queue catch_reviews showcase email_enrolled
+                unsubscribe_link email_preferences].freeze
 
   module_function
 
@@ -77,6 +78,18 @@ module E2eBackdoor
       prospect = EmailProspect.find_by('LOWER(email) = ?', email.downcase)
       [email, (member || prospect)&.email_enrolled]
     end
+  end
+
+  # payload: { user_id:, type: } -- the signed /unsubscribe address an email
+  # will carry (S2F-014 adds it to the mails; until then nothing sends it).
+  def unsubscribe_link(payload)
+    token = User.find(payload.fetch('user_id')).generate_token_for(:unsubscribe)
+    { path: Rails.application.routes.url_helpers.unsubscribe_path(token: token, type: payload['type']) }
+  end
+
+  # payload: { user_id: } -- the global and per-type email switches.
+  def email_preferences(payload)
+    User.find(payload.fetch('user_id')).slice(:email_enrolled, :email_opt_outs)
   end
 
   def sign_in_state(payload)

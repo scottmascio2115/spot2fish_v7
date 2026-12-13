@@ -1,0 +1,4 @@
+<%# The page's button, submitted by Turbo Drive (web and the iOS app): Turbo
+    will not render a 200 HTML form response, so swap the result in place.
+    A mail provider's one-click POST gets create.html.erb. %>
+<%= turbo_stream.replace 'unsubscribe', partial: 'result', locals: { stops: @stops } %>

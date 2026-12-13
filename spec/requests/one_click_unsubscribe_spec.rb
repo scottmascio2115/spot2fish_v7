@@ -101,6 +101,25 @@ RSpec.describe 'One-click unsubscribe', type: :request do
       expect(other.reload.email_enrolled).to be(true)
     end
 
+    it "the page's button, submitted by Turbo, swaps the result into the page" do
+      turbo = { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
+      get unsubscribe_path(token: token, type: 'winback')
+      expect(response.parsed_body.css('#unsubscribe form').size).to eq(1)
+
+      post unsubscribe_path(token: token, type: 'winback'), headers: turbo
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      stream = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream[action="replace"][target="unsubscribe"]')
+      expect(stream.at_css('template').inner_html).to include("You're unsubscribed",
+                                                              'reminders about your saved spots and catches')
+      expect(response.body).not_to include(token)
+      expect(user.reload.email_opt_outs).to eq(%w[winback])
+
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+      expect(response.media_type).to eq('text/html')
+    end
+
     it 'works for a member whose record no longer passes validation' do
       user.update_column(:agreed_to_terms, false)
 
@@ -156,7 +175,7 @@ RSpec.describe 'One-click unsubscribe', type: :request do
 
         unsubscribe_pages.each do |page, body|
           analytics_hosts.each { |host| expect(body).not_to include(host), "#{page} loads #{host}" }
-          expect(body).not_to include(token) if page == :invalid
+          expect(body).not_to include('not-a-token') if page == :invalid
         end
       end
     end

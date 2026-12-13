@@ -1,7 +1,7 @@
 <%# The URL carries the unsubscribe token: no third-party analytics here. %>
 <% content_for :skip_analytics, true %>
 <% content_for :title, 'Unsubscribe' %>
-<div class="container mt-5">
+<div id="unsubscribe" class="container mt-5">
   <h2>Unsubscribe</h2>
   <p>You will stop getting <%= @stops %>.</p>
   <%= form_with url: unsubscribe_path(token: params[:token], type: params[:type].presence), method: :post, local: true do %>
