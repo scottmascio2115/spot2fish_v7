@@ -14,19 +14,24 @@
 # (or a concurrent job just claimed it) and this one is dropped, not deferred.
 #
 # Then it delivers: the email (S2F-033) unless the holder opted out of
-# trophy_beaten notices or all email. A trophy_beaten opt-out is checked before
-# the claim (it stops every channel, so it does not use the day's cap); all
-# email off is checked after it, since a push (S2F-034) may still go out.
+# trophy_beaten notices or all email, then the push (S2F-034), which only the
+# trophy_beaten opt-out stops. Both channels share the one daily cap. A
+# trophy_beaten opt-out is checked before the claim (it stops every channel,
+# so it does not use the day's cap); all email off is checked after it, since
+# the push still goes out.
 #
 # Arguments are ids only. It loads no spot and logs nothing about either
-# angler: one line with the trophy id and a status word. Delivery may send, so it is never retried or recovered after a
-# killed worker (ApplicationJob drops and reports any error).
+# angler: one line with the trophy id and a status word. Delivery may send, so
+# it is never retried or recovered after a killed worker (ApplicationJob drops
+# and reports any error).
 class TrophyBeatenNoticeJob < ApplicationJob
   queue_as :default
 
   DELAY = 15.minutes
   CAP = 24.hours
   EMAIL_TYPE = 'trophy_beaten'
+  PUSH_TITLE = 'Your record was beaten'
+  PUSH_URL = '/trophies' # relative: the iOS shell resolves it against its base URL
 
   def perform(trophy_id, previous_catch_id)
     trophy = Trophy.visible.find_by(id: trophy_id)
@@ -60,9 +65,9 @@ class TrophyBeatenNoticeJob < ApplicationJob
         .update_all(trophy_beaten_notified_at: Time.current) == 1
   end
 
-  # The push (S2F-034) goes here too.
   def deliver(recipient, trophy, previous_catch)
     deliver_email(recipient, trophy, previous_catch)
+    deliver_push(recipient, trophy, previous_catch)
   end
 
   # deliver_later queues GlobalIDs, never the address. The log line carries
@@ -74,6 +79,19 @@ class TrophyBeatenNoticeJob < ApplicationJob
     else
       log(trophy, 'opted_out')
     end
+  end
+
+  # S2F-034: fired unconditionally (PushNotifier no-ops without a device).
+  # All email off does not stop it; the trophy_beaten opt-out already did,
+  # before the cap claim. The text names the species and measurement only:
+  # no angler, no spot or place. SendPushNotificationJob's args are the user
+  # id, title, body and url.
+  def deliver_push(recipient, trophy, previous_catch)
+    copy = TrophyBeatenNotice::Copy.new(trophy, previous_catch)
+    PushNotifier.notify(recipient,
+                        title: PUSH_TITLE,
+                        body: "A #{copy.new_measure} #{copy.species} now holds your #{copy.trophy_title} trophy.",
+                        url: PUSH_URL)
   end
 
   def log(trophy, outcome)

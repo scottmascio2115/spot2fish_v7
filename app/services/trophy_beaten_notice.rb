@@ -80,4 +80,30 @@ class TrophyBeatenNotice
   def measure(catch)
     catch.public_send(@trophy.category)
   end
+
+  # The words every channel (TrophyBeatenMailer, the job's push) uses for a
+  # beaten record: species, category title and both measurements. It reads
+  # the trophy's fish and value and the previous catch's measurement only:
+  # never a spot, a location or either angler.
+  class Copy
+    CATEGORY_TITLES = { 'length' => 'Longest', 'weight' => 'Heaviest' }.freeze
+    UNIT_WORDS = { 'length' => 'inch', 'weight' => 'pound' }.freeze
+
+    attr_reader :species, :trophy_title, :previous_measure, :new_measure
+
+    def initialize(trophy, previous_catch)
+      category = trophy.category
+      name = trophy.fish.name
+      @species = name.downcase
+      @trophy_title = "#{CATEGORY_TITLES.fetch(category)} #{name}"
+      @previous_measure = self.class.measure(previous_catch.public_send(category), category)
+      @new_measure = self.class.measure(trophy.value, category)
+    end
+
+    # "24-inch", "5.2-pound": one decimal at most, no trailing ".0".
+    def self.measure(value, category)
+      amount = ActiveSupport::NumberHelper.number_to_rounded(value, precision: 1, strip_insignificant_zeros: true)
+      "#{amount}-#{UNIT_WORDS.fetch(category)}"
+    end
+  end
 end

@@ -156,6 +156,136 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
     end
   end
 
+  describe 'the push (S2F-034)' do
+    let(:fish) { create(:fish, name: 'Walleye') }
+    let(:holder_spot) do
+      create(:spot, name: 'Secret Cove Honey Hole', city: 'Brainerd', state: 'Minnesota', country: 'USA',
+                    location: 'North Arm Narrows', address: '12 Bait Shop Road', lat: 46.358123, long: -94.200456,
+                    users: [holder_angler])
+    end
+    let(:challenger_spot) do
+      create(:spot, name: 'Hidden Walleye Reef', city: 'Walker', state: 'Wisconsin', country: 'USA',
+                    location: 'South Point Bar', address: '99 Dockside Lane', lat: 47.101987, long: -94.587321,
+                    users: [challenger])
+    end
+    let!(:a_catch) do
+      create(:catch, :public, :with_photo, user: holder_angler, fish: fish, spot: holder_spot, length: 24, weight: nil)
+    end
+    let!(:b_catch) do
+      create(:catch, :public, :with_photo, user: challenger, fish: fish, spot: challenger_spot, length: 26, weight: nil)
+    end
+
+    let(:push) do
+      { title: 'Your record was beaten', body: 'A 26-inch walleye now holds your Longest Walleye trophy.',
+        url: '/trophies' }
+    end
+
+    before do
+      clear_enqueued_jobs # photo moderation and the notice itself, from the setup
+      allow(PushNotifier).to receive(:notify)
+    end
+
+    it 'pushes the previous holder with the record and a Trophy Case link' do
+      expect(trophy.catch).to eq(b_catch)
+
+      expect { described_class.perform_now(trophy.id, a_catch.id) }
+        .to have_enqueued_mail(TrophyBeatenMailer, :record_beaten).once
+
+      expect(PushNotifier).to have_received(:notify).with(holder_angler, **push).once
+      expect(PushNotifier).not_to have_received(:notify).with(challenger, any_args)
+      expect(Sentry).not_to have_received(:capture_exception)
+    end
+
+    it 'uses pounds and the Heaviest title for a weight record' do
+      a_catch.update!(weight: 5.2)
+      b_catch.update!(weight: 6.8)
+      weight_trophy = Trophy.find_by!(fish: fish, category: :weight)
+
+      described_class.perform_now(weight_trophy.id, a_catch.id)
+
+      expect(PushNotifier).to have_received(:notify)
+        .with(holder_angler, **push, body: 'A 6.8-pound walleye now holds your Heaviest Walleye trophy.').once
+    end
+
+    it 'the trophy_beaten opt-out stops the push' do
+      holder_angler.opt_out_of_email!(:trophy_beaten)
+
+      expect { described_class.perform_now(trophy.id, a_catch.id) }.not_to have_enqueued_mail
+
+      expect(PushNotifier).not_to have_received(:notify)
+      expect(notified_at).to be_nil
+    end
+
+    it 'the global email opt-out does not stop the push' do
+      holder_angler.update_columns(email_enrolled: false, email_opt_outs: %w[winback])
+
+      expect { described_class.perform_now(trophy.id, a_catch.id) }.not_to have_enqueued_mail
+
+      expect(PushNotifier).to have_received(:notify).with(holder_angler, **push).once
+      expect(notified_at).to eq(Time.current)
+    end
+
+    it 'sends no push with the flag off for the previous holder' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, holder_angler).and_return(false)
+
+      described_class.perform_now(trophy.id, a_catch.id)
+
+      expect(PushNotifier).not_to have_received(:notify)
+    end
+
+    it 'one cap covers email and push' do
+      expect { described_class.perform_now(trophy.id, a_catch.id) }
+        .to have_enqueued_mail(TrophyBeatenMailer, :record_beaten).once
+      expect(PushNotifier).to have_received(:notify).once
+
+      # Another species, another record of the same member, within the day.
+      pike = create(:fish, name: 'Northern Pike')
+      other_previous = catch_for(holder_angler, length: 30, species: pike)
+      catch_for(challenger, length: 34, species: pike)
+      other_trophy = Trophy.find_by!(fish: pike, category: :length)
+      clear_enqueued_jobs
+
+      travel(24.hours - 1.second)
+      expect { described_class.perform_now(other_trophy.id, other_previous.id) }.not_to have_enqueued_mail
+      expect(PushNotifier).to have_received(:notify).once
+
+      # A day on, the cap is free again and both channels go out.
+      travel(1.second)
+      expect { described_class.perform_now(other_trophy.id, other_previous.id) }
+        .to have_enqueued_mail(TrophyBeatenMailer, :record_beaten).once
+      expect(PushNotifier).to have_received(:notify).twice
+      expect(PushNotifier).to have_received(:notify)
+        .with(holder_angler, **push, body: 'A 34-inch northern pike now holds your Longest Northern Pike trophy.')
+    end
+
+    it 'push text carries no angler name and no location' do
+      holder_angler.update_columns(email: 'holder.private@example.com', display_name: 'Holder Hank')
+      challenger.update_columns(email: 'challenger.private@example.com', display_name: 'Challenger Cal')
+      allow(PushNotifier).to receive(:notify).and_call_original
+      create(:device_token, user: holder_angler)
+
+      described_class.perform_now(trophy.id, a_catch.id)
+
+      expect(PushNotifier).to have_received(:notify).once
+      push_job = enqueued_jobs.find { |job| job['job_class'] == 'SendPushNotificationJob' }
+      expect(push_job['arguments']).to eq([holder_angler.id, push[:title], push[:body], push[:url]])
+
+      payload = push_job['arguments'].drop(1).join(' ')
+      forbidden = [
+        challenger.name, challenger.display_name, challenger.email,
+        holder_angler.name, holder_angler.display_name, holder_angler.email,
+        *[holder_spot, challenger_spot].flat_map do |spot|
+          [spot.name, spot.city, spot.state, spot.location, spot.address, spot.location_label,
+           spot.lat.to_s, spot.long.to_s, spot.lat.round(2).to_s, spot.long.round(2).to_s,
+           spot.display_lat(nil).to_s, spot.display_long(nil).to_s]
+        end
+      ].compact_blank
+      forbidden.each { |secret| expect(payload).not_to include(secret) }
+      expect(payload).not_to match(/-?\d+\.\d{2,}/) # no coordinate-like number
+    end
+  end
+
   it 'delivers at most one notice per member per 24 hours' do
     expect(run_job).to eq(1)
     first_claim = notified_at
