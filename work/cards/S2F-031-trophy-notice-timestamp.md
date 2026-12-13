@@ -1,7 +1,7 @@
 ---
 id: S2F-031
 title: Users can record when they were last told a trophy record was beaten (schema only, nothing reads it yet)
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-031-trophy-notice-timestamp
 depends_on: []          # card ids that must be merged first
@@ -140,3 +140,18 @@ History: round 1 (2026-12-13) catch-up merge of origin/main 05de6ea, no conflict
 - Catch-up: not clean. Old base b0ac961a82e67dca62ff109b8fc9ac65ea667738, old head 35119c4764320adb5cd5219ead685967f2dd068c, new main 05de6eade1448dd7514cbf732ee071d98ab28401, new head 63ea132fc89887c0ba559ff404d8259a64ac64a1. Of the three conditions, two hold: the merge had no conflicts, and `git diff <old base> <old head>` equals `git diff <new main> <new head>` apart from index lines. The third fails because main changed `docs/app_map.yml` (other features' entries), which is also in the card's diff. The card's own app-map hunks (trophies code/specs/notes) are unchanged.
 
 Verdict: resolved
+
+## Conflicts (round 2, release batch B)
+History: round 1 catch-up of 05de6ea, no conflicts (resolved); round 2 below.
+
+- Batch B chain (2026-12-13): 270 <- origin/main 15f0144; 274 <- new 270; 275 <- new 274; 280 <- new 275; 281 <- new 280. Merge commits only, no rebase, no force-push. No head changes config/mutation.yml or .github/ relative to main.
+- Merge: `git merge origin/main` (15f0144: S2F-022 #272, S2F-021 #273, S2F-024 #276) into card/S2F-031-trophy-notice-timestamp. No conflicted files. Main added 20261213100000 (welcome_back_seen_at); this branch's 20261213110000 is still newest, schema version 2026_12_13_110000, schema diff vs main is the one added column.
+- Local checks: bin/app-map --check OK; bin/rubocop (changed Ruby files) 0 offenses. No conflicted files, so no extra specs run here; the whole chain's mapped specs ran on the 281 head (2324 examples, 0 failures, 63 pending). No bin/verify run (cloud session).
+- Catch-up: not clean. Old base 05de6eade1448dd7514cbf732ee071d98ab28401, old head 63ea132fc89887c0ba559ff404d8259a64ac64a1, new main 15f014443593c20a35c70fd41a43b2640842e1d0, new head ac0f76987cefbe45b0f0bf7ae0ca5bba6cb982ae. Merge had no conflicts and the card's diff is identical (minus index lines), but main changed docs/app_map.yml, which is also in the card's diff.
+
+Verdict: resolved
+- CI gate on ac0f769: success.
+
+## Release
+
+2026-12-13: batch B (trophy "record beaten" chain), merged with merge commits; merge sha 7e3a713; final main 78140427714df646fe4181d55cf434307ed8a8f4. Rollback target Heroku v148 (15f014443593c20a35c70fd41a43b2640842e1d0). Status: deploying.

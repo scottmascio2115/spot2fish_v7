@@ -1,7 +1,7 @@
 ---
 id: S2F-033
 title: The previous holder gets a "Your 24-inch walleye record was just beaten" email with a one-click opt-out
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-033-trophy-beaten-email
 depends_on: [S2F-032, S2F-014]  # S2F-032: the job and its deliver step; S2F-014: ApplicationMailer#unsubscribable(user, type:)
@@ -205,3 +205,39 @@ Sanity check: no raise. New email type ships with its typed one-click opt-out, a
 
 ## Privacy
 - 2026-12-13 privacy-auditor at bd39e2f (diff 4d7b53e..bd39e2f): PASS; all S2F-032 asks met (holder not named at all). 1 LOW, no action now: mail renders later via deliver_later without re-checking Trophy.visible, so a record reported in between still shows its measurement (no person or place). Candidate follow-up.
+
+## Conflicts
+History: round 1 (2026-12-13, release batch B).
+
+- Batch B chain (2026-12-13): 270 <- origin/main 15f0144; 274 <- new 270; 275 <- new 274; 280 <- new 275; 281 <- new 280. Merge commits only, no rebase, no force-push. No head changes config/mutation.yml or .github/ relative to main.
+- Merge: `git merge` new S2F-036 head 8eafcc7 (main 15f0144 + S2F-031/032/036) into claude/s2f-033-trophy-beaten-email. Conflicted: docs/app_map.yml (email/unsubscribe feature notes): main (S2F-011) added "The result links 'Manage email settings' to /me/edit"; this card added the "Types: winback, trophy_beaten" note. Kept both, main's first. email_preferences.rb, unsubscribes_controller.rb and their specs auto-merged: TYPES = %w[winback trophy_beaten]; main's /me/edit settings switch still covers winback only (trophy setting is S2F-035).
+- Local checks: bin/app-map --check OK; bin/rubocop --force-exclusion (changed Ruby files) 0 offenses; `bin/spec-for --no-system` for app_map.yml + unsubscribes_controller, email_preferences, trophy_beaten_mailer, trophy_beaten_notice_job: 270 examples, 0 failures. Chain run on the 281 head: 2324 examples, 0 failures. No bin/verify (cloud session).
+- Catch-up: not clean. Old base aff20441215a2679e06169c9fe2bfca13073288a, old head bd39e2f, new main 15f014443593c20a35c70fd41a43b2640842e1d0, new head 59eb8a3f737fcacb1e6514f2314fe4bf7d8a42c5. Merge had a conflict; main changed email_preferences.rb, its spec, one_click_unsubscribe_spec.rb and app_map.yml (all in the card's diff); the diff now also carries S2F-036's admin files.
+
+Verdict: resolved
+- CI gate on 59eb8a3: success.
+
+## Review
+History: earlier rounds approved the card code; this round (2026-12-13) re-reviews the batch-B catch-up merge only.
+
+Verdict: approve
+Range: old base aff2044 / old head bd39e2f -> new main 15f0144 / new head 59eb8a3 (merge bd39e2f + 8eafcc7). Not a clean catch-up, so no diff-identity shortcut. Reviewed the merge resolution.
+- `git merge-tree` of the two parents differs from 59eb8a3 only in docs/app_map.yml. email_preferences.rb, unsubscribes_controller.rb and their specs match git's automatic merge. The next merge (c1ec2f6, S2F-034) was clean and identical to its automatic merge.
+- docs/app_map.yml (email feature notes): main's "Manage email settings" sentence comes first, then the card's "Types: winback and trophy_beaten" note. Both are kept and nothing from main was dropped.
+- Gate files: `git diff --name-only origin/main c1ec2f6` touches none of config/mutation.yml, .github/, script/ci/ or bin/ci-*.
+- trophy_beaten is in TYPES but its switch is not shipped yet (S2F-035), and with FEATURE_TROPHY_BEATEN_NOTICE unset (off outside test, lib/feature_flag.rb) nothing reaches users:
+  - /me/edit renders only the winback switch.
+  - `email_preferences=` changes only keys that are submitted, so a winback-only form never changes trophy_beaten.
+  - TrophyBeatenNotice does not enqueue while the flag is off for the previous holder (app/services/trophy_beaten_notice.rb:69).
+  - The job checks the flag again before it claims the cap and before it sends any email or push (app/jobs/trophy_beaten_notice_job.rb:37).
+  - The admin "Trophy notices" section is behind the same flag.
+- Signed unsubscribe with type=trophy_beaten works: GET shows "notices when another angler beats your trophy record" and writes nothing. POST calls `opt_out_of_email!('trophy_beaten')`, opts out of that type only, and leaves winback and all-email alone.
+- Migration 20261213110000 is still additive and the newest.
+- CI gate: success on 59eb8a3 and c1ec2f6.
+Findings: none.
+Optional: after a trophy_beaten opt-out, the result page's "Manage email settings" link goes to /me/edit, which has no trophy_beaten switch until S2F-035 ships, so a member cannot opt back in from there. It does not matter while the flag is off. Ship S2F-035 before or with turning the flag on.
+Review-only principles: 1 ok, 2 n/a, 3 ok (no new disables), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 ok (Block re-checked in the job), 11 n/a, 12 ok.
+
+## Release
+
+2026-12-13: batch B (trophy "record beaten" chain), merged with merge commits; merge sha 4610e6a; final main 78140427714df646fe4181d55cf434307ed8a8f4. Rollback target Heroku v148 (15f014443593c20a35c70fd41a43b2640842e1d0). Status: deploying.

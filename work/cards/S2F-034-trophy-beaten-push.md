@@ -1,7 +1,7 @@
 ---
 id: S2F-034
 title: The previous holder's iPhone gets a "Your record was beaten" push that opens the Trophy Case
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-034-trophy-beaten-push
 depends_on: [S2F-032, S2F-033]  # S2F-032: the job and cap; S2F-033: the trophy_beaten type and the job's opt-out order
@@ -141,3 +141,18 @@ History: round 1 (this one).
 
 ## Privacy
 - 2026-12-13 privacy-auditor at 2a12880 (diff bf4e7e7..2a12880): PASS, 0 findings (species + measurement only; holder not named; ids-only notice job args).
+
+## Conflicts
+History: round 1 (2026-12-13, release batch B).
+
+- Batch B chain (2026-12-13): 270 <- origin/main 15f0144; 274 <- new 270; 275 <- new 274; 280 <- new 275; 281 <- new 280. Merge commits only, no rebase, no force-push. No head changes config/mutation.yml or .github/ relative to main.
+- Merge: `git merge` new S2F-033 head 59eb8a3 (main 15f0144 + S2F-031/032/036/033) into claude/s2f-034-trophy-beaten-push. No conflicted files. This branch was cut from S2F-033's bf4e7e7; the new input from S2F-033 is its QA commit bd39e2f (mailer spec "rounds a measurement to one decimal", two trophy_beaten unsubscribe request specs). Those still pass against this card's refactor (mailer copy moved to TrophyBeatenNotice::Copy).
+- Local checks on this head (everything in the chain): bin/app-map --check OK; bin/rubocop --force-exclusion over the 24 changed Ruby files 0 offenses; `bin/spec-for --no-system` over all 31 files changed vs origin/main: 2324 examples, 0 failures, 63 pending. Playwright/system specs not run locally (CI gate covers them). No bin/verify (cloud session).
+- Catch-up: not clean. Old base aff20441215a2679e06169c9fe2bfca13073288a, old head 2a12880, new main 15f014443593c20a35c70fd41a43b2640842e1d0, new head c1ec2f6c4df5c1fee2acca8c5ccb9b8c78412c8f. No conflicts, but main changed email_preferences.rb, its spec, one_click_unsubscribe_spec.rb and app_map.yml (in the card's diff), and the diff now also carries S2F-036's admin files and S2F-033's QA specs.
+
+Verdict: resolved
+- CI gate on c1ec2f6: success.
+
+## Release
+
+2026-12-13: batch B (trophy "record beaten" chain), merged with merge commits; merge sha 7814042; final main 78140427714df646fe4181d55cf434307ed8a8f4. Rollback target Heroku v148 (15f014443593c20a35c70fd41a43b2640842e1d0). Status: deploying.

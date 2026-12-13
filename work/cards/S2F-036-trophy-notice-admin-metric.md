@@ -1,7 +1,7 @@
 ---
 id: S2F-036
 title: /admin shows how many members got a trophy-record notice in the last 7 days and how many logged a catch or spot after it
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-036-trophy-notice-admin-metric
 depends_on: [S2F-032]   # S2F-032 writes users.trophy_beaten_notified_at (column from S2F-031) when a notice is delivered
@@ -160,3 +160,34 @@ Head 2ab9671 vs baseline origin/main 093292e. Scratch DB `spot2fish_visual_s2f_0
 
 Verdict: pass
 History: 2026-12-13 round 1 at 2ab9671: pass.
+
+## Conflicts
+History: round 1 (2026-12-13, release batch B).
+
+- Batch B chain (2026-12-13): 270 <- origin/main 15f0144; 274 <- new 270; 275 <- new 274; 280 <- new 275; 281 <- new 280. Merge commits only, no rebase, no force-push. No head changes config/mutation.yml or .github/ relative to main.
+- Merge: `git merge` new S2F-032 head 4a83b9c (main 15f0144 + S2F-031 + S2F-032) into claude/s2f-036-trophy-notice-admin-metric. Conflicted: app/services/admin_metrics.rb, docs/app_map.yml. spec/requests/admin_spec.rb and spec/services/admin_metrics_spec.rb auto-merged (both sides' examples kept).
+  - admin_metrics.rb: main (S2F-022) added `welcome_back_stats` (/admin/engagement Welcome-back card counts); this card added `trophy_notice_stats` at the same spot. Kept both public methods, main's first, then this card's; private helpers (`welcome_back_counts`, `events_after_trophy_notice`) both kept by git.
+  - docs/app_map.yml (admin feature summary): main added the engagement page's "Welcome-back card" sentence; this card added the dashboard's "Trophy notices" section. Kept both sentences.
+- Local checks: bin/app-map --check OK; bin/rubocop (changed Ruby files) 0 offenses; `bin/spec-for --no-system app/services/admin_metrics.rb docs/app_map.yml` (admin_spec, admin_metrics_spec, admin_pagination, admin_preview_emails, email_prospect, angler_activity) 96 examples, 0 failures. Chain run on the 281 head: 2324 examples, 0 failures. No bin/verify (cloud session).
+- Catch-up: not clean. Old base b0ac961a82e67dca62ff109b8fc9ac65ea667738, old head 2ab9671, new main 15f014443593c20a35c70fd41a43b2640842e1d0, new head 8eafcc759fba31da4c92dedb0cff2e629dcc58aa. Merge had conflicts; main changed admin_metrics.rb, admin_spec.rb, admin_metrics_spec.rb and app_map.yml, all in the card's diff; the diff also now carries S2F-032's QA change to spec/requests/trophies_spec.rb.
+
+Verdict: resolved
+- CI gate on 8eafcc7: failure. Failed workflow: "Runtime smoke (production boot behind Puma)", stage "Sentry: a failing request behind Puma reaches the DSN": `FAILED: only events, transactions, sessions and client reports were sent (check_in, event, transaction)`. Not a listed known flake; the same workflow passed on 59eb8a3 and c1ec2f6, which contain this head unchanged, so it looks like a timing flake (a cron check_in envelope landing in the capture window). Needs a re-run before PR 275 merges.
+
+## Review
+History: earlier rounds approved the card code; this round (2026-12-13) re-reviews the batch-B catch-up merge only.
+
+Verdict: approve
+Range: old base b0ac961 / old head 2ab9671 -> new main 15f0144 / new head 8eafcc7 (merge 2ab9671 + 4a83b9c). Not a clean catch-up, so no diff-identity shortcut. Reviewed the merge resolution.
+- `git merge-tree` of the two parents differs from 8eafcc7 only in the two conflicted files (app/services/admin_metrics.rb, docs/app_map.yml). Everything else, including admin_spec.rb and admin_metrics_spec.rb, matches git's automatic merge.
+- admin_metrics.rb: `git diff origin/main c1ec2f6` adds only lines. Main's `welcome_back_stats` and its private helper are untouched, and the card's `trophy_notice_stats` (around line 251) and `events_after_trophy_notice` (around line 379) match the card's pre-merge version line for line. Nothing from main was dropped.
+- docs/app_map.yml admin summary: main's "Welcome-back card" sentence and the card's "Trophy notices" sentence are both there. Only the line wrapping changed.
+- Gate files: `git diff --name-only origin/main c1ec2f6` touches none of config/mutation.yml, .github/, script/ci/ or bin/ci-*.
+- Migration 20261213110000 (S2F-031) is additive (nullable column, if_not_exists, with_lock_retries, reversible), and it is still the newest migration (main's newest is 20261213100000).
+- CI: `CI gate` on 8eafcc7 is a failure (Runtime smoke, Sentry-capture stage). 59eb8a3 and c1ec2f6 contain this head unchanged and are green. Not blocking for the batch. If PR 275 merges on its own, re-run its gate first.
+Findings: none.
+Review-only principles: 1 ok, 2 n/a, 3 ok (no new disables), 4 n/a, 5 n/a, 6 n/a, 7 ok (aggregation stays in AdminMetrics), 8 n/a, 9 ok (the resolution kept both sides' examples), 10 n/a, 11 ok (unchanged from the approved card), 12 ok.
+
+## Release
+
+2026-12-13: batch B (trophy "record beaten" chain), merged with merge commits; merge sha 4610e6a; final main 78140427714df646fe4181d55cf434307ed8a8f4. Rollback target Heroku v148 (15f014443593c20a35c70fd41a43b2640842e1d0). Status: deploying.

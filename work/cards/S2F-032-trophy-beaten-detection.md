@@ -1,7 +1,7 @@
 ---
 id: S2F-032
 title: A real new trophy record queues one "your record was beaten" notice for the previous holder, at most one a day (delivers nothing yet)
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-032-trophy-beaten-detection
 depends_on: [S2F-031]   # the daily cap writes users.trophy_beaten_notified_at
@@ -230,3 +230,18 @@ History: round 1, auto_merge/medium.
 
 ## Privacy
 - 2026-12-13 privacy-auditor at 0358f03 (diff 35119c4..0358f03): no leaks; all three S2F-031 asks pass (no spot loaded, ids-only job args, column not exposed). 1 LOW carried to S2F-033/S2F-034: `deliver` receives full records; those cards need specs that the email body / push payload hold no coordinates or spot name, name the new holder only by public display name (or not at all), and that trophy_beaten_notified_at never appears in profile/JSON output.
+
+## Conflicts
+History: round 1 (2026-12-13, release batch B).
+
+- Batch B chain (2026-12-13): 270 <- origin/main 15f0144; 274 <- new 270; 275 <- new 274; 280 <- new 275; 281 <- new 280. Merge commits only, no rebase, no force-push. No head changes config/mutation.yml or .github/ relative to main.
+- Merge: `git merge` new S2F-031 head ac0f769 (origin/main 15f0144 + S2F-031) into claude/s2f-032-trophy-beaten-detection. No conflicted files (this branch already carried S2F-031's commits; main's docs/app_map.yml hunks auto-merged).
+- Local checks: bin/app-map --check OK; bin/rubocop (changed Ruby files) 0 offenses. The chain's mapped specs ran on the 281 head (2324 examples, 0 failures). No bin/verify run (cloud session).
+- Catch-up: not clean. Old base b0ac961a82e67dca62ff109b8fc9ac65ea667738, old head 0358f03, new main 15f014443593c20a35c70fd41a43b2640842e1d0, new head 4a83b9cff48a83d5fa7681c931469534106ca507. No conflicts and the card's diff is identical (minus index lines), but main changed docs/app_map.yml, which is in the card's diff.
+
+Verdict: resolved
+- CI gate on 4a83b9c: success.
+
+## Release
+
+2026-12-13: batch B (trophy "record beaten" chain), merged with merge commits; merge sha 723ca63; final main 78140427714df646fe4181d55cf434307ed8a8f4. Rollback target Heroku v148 (15f014443593c20a35c70fd41a43b2640842e1d0). Status: deploying.
