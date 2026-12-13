@@ -1,0 +1,46 @@
+<%# Win-back recap (WinbackMailer#recap). Own logbook only: no coordinates,
+    map, address or other member's data (spot-privacy skill). Sections with no
+    data are left out. Styles are inline so mail clients keep them. %>
+<% best = @recap.best_catch %>
+<% trip = @recap.last_trip %>
+<% spot_name = @recap.best_catch_spot_name %>
+<div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #E0E0E0; font-family: Arial, sans-serif; color: #212121; line-height: 1.6;">
+  <div style="text-align: center; margin-bottom: 24px;">
+    <img src="<%= attachments['logo_black.png'].url %>" alt="Spot2Fish" width="96" height="96" style="margin-bottom: 16px;">
+    <h1 style="font-size: 24px; margin: 0 0 10px;">Your spots are waiting</h1>
+    <p style="font-size: 16px; margin: 0;">Hi <%= @user.name %>, it has been a while. Here is where you left your logbook.</p>
+  </div>
+
+  <div id="winback-spots" style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #EEEEEE;">
+    <h2 style="font-size: 18px; margin: 0 0 6px;">Your spots</h2>
+    <p style="font-size: 16px; margin: 0;"><%= pluralize(@recap.spots_count, 'saved spot') %></p>
+  </div>
+
+  <% if best %>
+    <div id="winback-best-catch" style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #EEEEEE;">
+      <h2 style="font-size: 18px; margin: 0 0 6px;">Best catch</h2>
+      <p style="font-size: 16px; margin: 0;"><strong><%= best.fish.name %></strong></p>
+      <% if @recap.measurements %>
+        <p style="font-size: 16px; margin: 0;"><%= @recap.measurements %></p>
+      <% end %>
+      <p style="font-size: 16px; margin: 0;"><%= best.caught_at.strftime('%b %-d, %Y') %></p>
+      <% if spot_name %>
+        <p id="winback-best-catch-spot" style="font-size: 16px; margin: 0;">at <%= spot_name %></p>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if trip %>
+    <div id="winback-last-trip" style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #EEEEEE;">
+      <h2 style="font-size: 18px; margin: 0 0 6px;">Last trip</h2>
+      <p style="font-size: 16px; margin: 0;"><strong><%= trip.name %></strong></p>
+      <p style="font-size: 16px; margin: 0;"><%= trip.start_date.strftime('%b %-d, %Y') %></p>
+    </div>
+  <% end %>
+
+  <div style="text-align: center; margin: 24px 0;">
+    <a href="<%= "#{@site_url}/catches/new" %>" class="m3-btn m3-btn--filled" style="display: inline-block; padding: 14px 36px; font-size: 18px; font-weight: bold; color: #FFFFFF; background-color: #00838F; text-decoration: none; border-radius: 20px;">Log a catch</a>
+  </div>
+
+  <%= render 'layouts/email_footer' %>
+</div>
