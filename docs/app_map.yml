@@ -557,6 +557,7 @@ features:
       - spec/requests/unsubscribe_throttle_spec.rb
       - spec/requests/one_click_unsubscribe_spec.rb
       - spec/requests/one_click_unsubscribe_qa_spec.rb
+      - spec/requests/email_preferences_settings_qa_spec.rb
       - spec/requests/unsubscribes_spec.rb
       - spec/models/email_preferences_spec.rb
       - spec/models/concerns/email_preferences_spec.rb
