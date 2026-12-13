@@ -270,4 +270,64 @@ RSpec.describe 'Feed welcome-back card', type: :request do
       get feed_path(seed: 9, at: now.to_i)
     end
   end
+
+  # QA (S2F-021): only both counts zero is "quiet"; one zero count still gets the counts sentence.
+  it 'shows the counts sentence, not the quiet copy, when only one of the counts is zero' do
+    travel_to now do
+      spots_only = returning_angler
+      public_crew_spot(crew_member(spots_only, 'Spotter Sue'), 'Only Spot', at: now - 4.days)
+      sign_in spots_only
+      get feed_path
+      expect(card.text.squish).to include('While you were away, your crew logged 0 catches and saved 1 spot.')
+      expect(card.text).not_to include('quiet')
+      sign_out spots_only
+
+      catches_only = returning_angler
+      public_crew_catch(crew_member(catches_only, 'Caster Cal'), 'Only Fish', at: now - 4.days)
+      sign_in catches_only
+      get feed_path
+      expect(card.text.squish).to include('While you were away, your crew logged 1 catch and saved 0 spots.')
+      expect(card.text).not_to include('quiet')
+    end
+  end
+
+  # QA (S2F-021): a non-HTML request to /feed never shows the card, so it must not record it as seen.
+  it 'does not record the card as seen for a non-HTML request to the feed' do
+    travel_to now do
+      returning = returning_angler
+      sign_in returning
+      get catches_path # an HTML page first, so the JSON requests carry a signed-in session
+      expect(response).to have_http_status(:ok)
+
+      get feed_path(format: :json)
+      expect(response).not_to have_http_status(:ok)
+      get feed_path, headers: { 'Accept' => 'application/json' }
+      expect(response).not_to have_http_status(:ok)
+      expect(returning.reload.welcome_back_seen_at).to be_nil
+
+      get feed_path
+      expect(card).to be_present
+    end
+  end
+
+  # QA (S2F-021): the iOS shell (:app variant) renders the same card from the same feed view.
+  it 'shows the card in the iOS shell too, once' do
+    travel_to now do
+      returning = returning_angler
+      sign_in returning
+
+      get feed_path, headers: { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+      expect(response).to have_http_status(:ok)
+      expect(card).to be_present
+      expect(card.text).to include('Welcome back!')
+      expect(returning.reload.welcome_back_seen_at).to eq(now)
+    end
+  end
+
+  # QA (S2F-021): signed out, the feed redirects to sign-in and nothing is shown.
+  it 'redirects a signed-out visitor without a card' do
+    get feed_path
+    expect(response).to redirect_to(new_user_session_path)
+    expect(response.body).not_to include('welcome-back-card')
+  end
 end
