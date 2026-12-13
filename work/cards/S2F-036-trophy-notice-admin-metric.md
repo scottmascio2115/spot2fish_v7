@@ -1,7 +1,7 @@
 ---
 id: S2F-036
 title: /admin shows how many members got a trophy-record notice in the last 7 days and how many logged a catch or spot after it
-status: deploying
+status: released
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-036-trophy-notice-admin-metric
 depends_on: [S2F-032]   # S2F-032 writes users.trophy_beaten_notified_at (column from S2F-031) when a notice is delivered
@@ -191,3 +191,5 @@ Review-only principles: 1 ok, 2 n/a, 3 ok (no new disables), 4 n/a, 5 n/a, 6 n/a
 ## Release
 
 2026-12-13: batch B (trophy "record beaten" chain), merged with merge commits; merge sha 4610e6a; final main 78140427714df646fe4181d55cf434307ed8a8f4. Rollback target Heroku v148 (15f014443593c20a35c70fd41a43b2640842e1d0). Status: deploying.
+
+Release verified (release-watcher): Heroku v149 (7814042) released 2026-12-13T22:11:07Z, previous v148 (15f0144); gate run 49170806122 (Post-deploy gate 7814042) success; Sentry watch healthy (ended 2026-12-13T22:43:56Z); monitor.yml no red run after release. Covers batch B. Status: released.

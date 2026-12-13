@@ -1,7 +1,7 @@
 ---
 id: S2F-034
 title: The previous holder's iPhone gets a "Your record was beaten" push that opens the Trophy Case
-status: deploying
+status: released
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-034-trophy-beaten-push
 depends_on: [S2F-032, S2F-033]  # S2F-032: the job and cap; S2F-033: the trophy_beaten type and the job's opt-out order
@@ -156,3 +156,5 @@ Verdict: resolved
 ## Release
 
 2026-12-13: batch B (trophy "record beaten" chain), merged with merge commits; merge sha 7814042; final main 78140427714df646fe4181d55cf434307ed8a8f4. Rollback target Heroku v148 (15f014443593c20a35c70fd41a43b2640842e1d0). Status: deploying.
+
+Release verified (release-watcher): Heroku v149 (7814042) released 2026-12-13T22:11:07Z, previous v148 (15f0144); gate run 49170806122 (Post-deploy gate 7814042) success; Sentry watch healthy (ended 2026-12-13T22:43:56Z); monitor.yml no red run after release. Covers batch B. Status: released.

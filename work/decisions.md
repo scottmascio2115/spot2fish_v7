@@ -82,3 +82,4 @@ the bottom. Format:
 - 2026-12-13 releaser: merged S2F-024 (PR 276) as 15f014443593c20a35c70fd41a43b2640842e1d0, last of release batch A (273 + 276); rollback target v146 (63b5b60). Re-verified QA/Visual/Privacy pass, Risk auto_merge, hard_stops empty at e48ce2a, CI gate success, mergeable/clean, main = v147 a5d4a7b. No schema, no flag set.
 - 2026-12-13 release-watcher: batch A (S2F-021, S2F-024) released as Heroku v148, gate 49163358513 success, Sentry watch healthy; no rollback.
 - 2026-12-13: Released trophy record-beaten batch B (PRs 270, 274, 275 via 280, 281) as one deploy per Scott "yes"; merge commits, main 7814042; rollback target v148.
+- 2026-12-13 release-watcher: batch B (S2F-031, 032, 036, 033, 034) released as Heroku v149 (7814042), gate 49170806122 success, Sentry watch healthy; no rollback.
