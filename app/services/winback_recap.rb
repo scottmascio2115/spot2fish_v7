@@ -45,10 +45,10 @@ class WinbackRecap
   end
 
   def best_catch_spot_name
-    spot = best_catch&.spot
-    return unless spot && spot.deleted_at.nil? && spot.owned_by?(user)
+    return @best_catch_spot_name if defined?(@best_catch_spot_name)
 
-    spot.name
+    spot = best_catch&.spot
+    @best_catch_spot_name = (spot.name if spot && spot.deleted_at.nil? && spot.owned_by?(user))
   end
 
   def last_trip

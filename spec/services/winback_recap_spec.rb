@@ -18,6 +18,27 @@ RSpec.describe WinbackRecap do
 
   around { |example| travel_to(now) { example.run } }
 
+  it 'reads the logbook in a handful of queries, however often the email asks' do
+    spot = create(:spot, users: [user])
+    create(:catch, user: user, spot: spot, length: 20.0)
+    create(:trip, users: [user], start_date: now - 3.days, end_date: now - 2.days)
+    logbook = recap
+    queries = []
+    callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
+
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+      2.times do
+        logbook.spots_count
+        logbook.best_catch.fish.name
+        logbook.measurements
+        logbook.best_catch_spot_name
+        logbook.last_trip
+      end
+    end
+
+    expect(queries.size).to be <= 6
+  end
+
   describe '#best_catch' do
     it 'best catch puts missing length and weight last' do
       measured = catch_with(length: 24.0, weight: nil, caught_at: now - 30.days)
