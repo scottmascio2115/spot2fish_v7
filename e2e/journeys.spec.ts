@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
-  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -30,7 +30,7 @@ test.describe('angler journeys', () => {
     await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[email]"]', email);
     await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password]"]', PASSWORD);
     await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password_confirmation]"]', PASSWORD);
-    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[birthdate]"]', '01151990');
+    await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[birthdate]"]', '01151990', { expected: '1990-01-15' });
 
     // The sign-up form has a submit-timing trap: a form sent back within four
     // seconds of being rendered is treated as a bot. People are slower than that.
@@ -41,6 +41,10 @@ test.describe('angler journeys', () => {
     await signUp.locator('md-filled-button[type="submit"]').click();
     await expect(page.getByText(/agreed to terms must be accepted/i).first()).toBeVisible();
     expect(await mailFor(email)).toEqual([]);
+    // The refusal is a new page: its text shows before its deferred scripts
+    // have run. Never 'load' (in production that also waits for Turnstile's
+    // third-party script); typeInto also waits for the fields to be defined.
+    await page.waitForLoadState('domcontentloaded');
 
     await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password]"]', PASSWORD);
     await typeInto(page, 'form[action="/users"] md-outlined-text-field[name="user[password_confirmation]"]', PASSWORD);
@@ -119,6 +123,82 @@ test.describe('angler journeys', () => {
     await context.close();
   });
 
+  // The sign-up form is a full-page POST: a refused submission comes back as a
+  // new page, whose error text is visible as soon as the HTML is parsed, while
+  // the script bundle that defines the Material fields may still be on its
+  // way. Here that bundle is held back for two seconds (only for the pages
+  // after the first POST /users went out), and nothing else waits for it: the
+  // shared typing helper must, or the keystrokes into the not-yet-defined
+  // fields are lost and the second submission never leaves the browser (the
+  // v136 post-deploy gate failure, docs/test_reliability.md).
+  test('sign-up: the second submission after a refused one is sent even when the re-rendered page\'s scripts are slow',
+    async ({ browser }, testInfo) => {
+      const run = runId(testInfo);
+      const email = `j-${run}-slowjs@example.test`;
+      const context = await newVisitor(browser);
+      let submitted = false;
+      await context.route(/\/assets\/application-[^/]*\.js(\?.*)?$/, async (route) => {
+        // sleep-ok: a slow network response is the condition under test; nothing in the page can be waited for
+        if (submitted) await new Promise((resolve) => { setTimeout(resolve, 2_000); });
+        await route.continue();
+      });
+      const page = await context.newPage();
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/users') submitted = true;
+      });
+
+      await page.goto('/');
+      const signUp = page.locator('form[action="/users"]');
+      const field = (name: string) => `form[action="/users"] md-outlined-text-field[name="user[${name}]"]`;
+      await typeInto(page, field('email'), email);
+      await typeInto(page, field('password'), PASSWORD);
+      await typeInto(page, field('password_confirmation'), PASSWORD);
+      await typeInto(page, field('birthdate'), '01151990', { expected: '1990-01-15' });
+      await page.waitForTimeout(4_500); // sleep-ok: the sign-up form's four-second bot trap
+
+      await signUp.locator('md-filled-button[type="submit"]').click();
+      await expect(page.getByText(/agreed to terms must be accepted/i).first()).toBeVisible();
+
+      // Straight on, as a fast runner does: no wait for the page's scripts.
+      await typeInto(page, field('password'), PASSWORD);
+      await typeInto(page, field('password_confirmation'), PASSWORD);
+      await signUp.locator('md-checkbox[name="user[agreed_to_terms]"]').click();
+      await page.waitForTimeout(4_500); // sleep-ok: the same four-second trap, on the re-rendered form
+      await signUp.locator('md-filled-button[type="submit"]').click();
+      await expectFlash(page, /confirmation link has been sent/i);
+      await context.close();
+    });
+
+  // A missing flash on the production gate leaves only its log line (no
+  // screenshot, no trace), so that line must say what the page showed, and
+  // nothing typed into it.
+  test('expectFlash names what the page showed when the flash is missing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const email = `j-${run}-noflash@example.test`;
+    const context = await newVisitor(browser);
+    const page = await context.newPage();
+
+    await page.goto('/');
+    const field = (name: string) => `form[action="/users"] md-outlined-text-field[name="user[${name}]"]`;
+    await typeInto(page, field('email'), email);
+    await typeInto(page, field('password'), PASSWORD);
+    await typeInto(page, field('password_confirmation'), PASSWORD);
+    await typeInto(page, field('birthdate'), '01151990', { expected: '1990-01-15' });
+    await page.waitForTimeout(4_500); // sleep-ok: the sign-up form's four-second bot trap
+    await page.locator('form[action="/users"] md-filled-button[type="submit"]').click();
+    await expect(page.getByText(/agreed to terms must be accepted/i).first()).toBeVisible();
+
+    let message = '';
+    await expect(expectFlash(page, /confirmation link has been sent/i, { timeout: 1_000 })
+      .catch((error: Error) => { message = error.message; throw error; })).rejects.toThrow(/the page showed/);
+    expect(message).toContain('path /users;');
+    expect(message).toMatch(/#flash: [^;]+;/);
+    expect(message).toMatch(/form errors: [^\n]*agreed to terms must be accepted/i);
+    expect(message).not.toContain(PASSWORD);
+    expect(message).not.toContain(email);
+    await context.close();
+  });
+
   test('spots: private stays private, public is fuzzed for everyone else, delete', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'viewer' }]);
@@ -189,8 +269,7 @@ test.describe('angler journeys', () => {
     await owner.goto(spotPath);
     await owner.getByRole('link', { name: /edit/i }).first().click();
     const visibility = owner.locator('#spot_visibility');
-    await visibility.click();
-    await visibility.locator('md-select-option[value="public_spot"]').click();
+    await chooseOption(visibility, visibility.locator('md-select-option[value="public_spot"]'));
     // Wait for the choice to land and the menu to finish closing: a click on
     // Save while the menu is still closing only dismisses it, and the form is
     // never submitted.
@@ -280,8 +359,7 @@ test.describe('angler journeys', () => {
     });
     const chooseSpot = async (row: number, name: string) => {
       const select = creator.locator('.nested-form-wrapper md-outlined-select').nth(row);
-      await select.click();
-      await select.locator('md-select-option').filter({ hasText: name }).click();
+      await chooseOption(select, select.locator('md-select-option').filter({ hasText: name }));
     };
     await chooseSpot(0, spots[0]);
     await creator.getByRole('button', { name: /add spot/i }).click();
