@@ -7,8 +7,8 @@ require 'rails_helper'
 RSpec.describe EmailPreferences do
   let(:user) { create(:user, email_enrolled: true) }
 
-  it 'lists winback as a known type' do
-    expect(EmailPreferences::TYPES).to eq(%w[winback])
+  it 'lists winback and trophy_beaten as the known types' do
+    expect(EmailPreferences::TYPES).to eq(%w[winback trophy_beaten])
     expect(EmailPreferences::TYPES).to be_frozen
   end
 

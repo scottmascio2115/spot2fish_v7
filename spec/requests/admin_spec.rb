@@ -231,6 +231,67 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    describe 'the trophy notices section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def trophy_section
+        response.parsed_body.at_css('#trophy-notices')
+      end
+
+      def tiles(section)
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      it 'the dashboard shows trophy notice counts only when trophy_beaten_notice is on' do
+        anglers = [1, 3, 6].map do |days|
+          create(:user, display_name: "Trophy#{days}Name", email: "trophy#{days}@example.com",
+                        trophy_beaten_notified_at: now - days.days)
+        end
+        create(:catch, :spotless, user: anglers.first, created_at: now - 1.hour)
+
+        get admin_root_path
+
+        section = trophy_section
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Trophy notices')
+        expect(section.text).to include('Excludes test and house accounts.')
+        expect(tiles(section)).to eq(
+          'Notified (last 7 days)' => '3', 'Came back after notice' => '1', 'Came back %' => '33.3%'
+        )
+        anglers.each do |angler|
+          expect(section.to_html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        end
+        expect(section.css('a, table, tr, li')).to be_empty
+
+        # Off for this admin: no section and none of its queries.
+        metrics = AdminMetrics.new
+        allow(AdminMetrics).to receive(:new).and_return(metrics)
+        allow(metrics).to receive(:trophy_notice_stats).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, admin).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(trophy_section).to be_nil
+        expect(response.body).not_to include('Trophy notices')
+        expect(response.body).to include('Total Anglers', 'New Anglers')
+        expect(metrics).not_to have_received(:trophy_notice_stats)
+
+        sign_out admin
+        sign_in create(:user)
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 

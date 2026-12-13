@@ -13,14 +13,20 @@
 # row updated means deliver, none means a notice went out in the last 24 hours
 # (or a concurrent job just claimed it) and this one is dropped, not deferred.
 #
+# Then it delivers: the email (S2F-033) unless the holder opted out of
+# trophy_beaten notices or all email. A trophy_beaten opt-out is checked before
+# the claim (it stops every channel, so it does not use the day's cap); all
+# email off is checked after it, since a push (S2F-034) may still go out.
+#
 # Arguments are ids only. It loads no spot and logs nothing about either
-# angler. Delivery may send, so it is never retried or recovered after a
+# angler: one line with the trophy id and a status word. Delivery may send, so it is never retried or recovered after a
 # killed worker (ApplicationJob drops and reports any error).
 class TrophyBeatenNoticeJob < ApplicationJob
   queue_as :default
 
   DELAY = 15.minutes
   CAP = 24.hours
+  EMAIL_TYPE = 'trophy_beaten'
 
   def perform(trophy_id, previous_catch_id)
     trophy = Trophy.visible.find_by(id: trophy_id)
@@ -29,7 +35,9 @@ class TrophyBeatenNoticeJob < ApplicationJob
 
     recipient = previous_catch.user
     return unless FeatureFlag.enabled?(TrophyBeatenNotice::FLAG, recipient)
-    # S2F-033's opt-out check goes here, before the claim.
+    # Opting out of this type stops every channel, so it leaves the cap
+    # unclaimed. All email off (email_enrolled false) only stops the email.
+    return if recipient.email_opt_outs.include?(EMAIL_TYPE)
     return unless cap_claimed?(recipient)
 
     deliver(recipient, trophy, previous_catch)
@@ -52,6 +60,23 @@ class TrophyBeatenNoticeJob < ApplicationJob
         .update_all(trophy_beaten_notified_at: Time.current) == 1
   end
 
-  # The email (S2F-033) and push (S2F-034) go here.
-  def deliver(_recipient, _trophy, _previous_catch); end
+  # The push (S2F-034) goes here too.
+  def deliver(recipient, trophy, previous_catch)
+    deliver_email(recipient, trophy, previous_catch)
+  end
+
+  # deliver_later queues GlobalIDs, never the address. The log line carries
+  # the trophy id and a status word only.
+  def deliver_email(recipient, trophy, previous_catch)
+    if recipient.email_type_enabled?(EMAIL_TYPE)
+      TrophyBeatenMailer.record_beaten(recipient, trophy, previous_catch).deliver_later
+      log(trophy, 'queued')
+    else
+      log(trophy, 'opted_out')
+    end
+  end
+
+  def log(trophy, outcome)
+    Rails.logger.info({ event: 'trophy_beaten_notice', trophy_id: trophy.id, channel: 'email', outcome: outcome })
+  end
 end
