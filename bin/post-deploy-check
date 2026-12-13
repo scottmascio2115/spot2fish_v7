@@ -25,8 +25,9 @@
 #                     Referrer-Policy, X-Permitted-Cross-Domain-Policies
 #   csp               Content-Security-Policy with a default-src (or the
 #                     report-only header while CSP_REPORT_ONLY is set)
-#   page:<name>       home, sign-in, public spots index and one public spot page
-#                     are 200 text/html documents
+#   page:<name>       home, sign-in, public spots index, one public spot page and
+#                     the public /agentic-flow engineering page are 200 text/html
+#                     documents
 #   prefetch:<name>   each carries <meta name="turbo-prefetch" content="false">
 #   assets:<name>     every fingerprinted CSS/JS file the page references is 200
 #                     with a long-lived Cache-Control (and there is at least one
@@ -301,6 +302,7 @@ inspect home /
 HOME_STATUS="$PAGE_STATUS"
 inspect sign-in /users/sign_in
 inspect spots-index /fishing-spots
+inspect agentic-flow /agentic-flow
 
 # One public spot page, taken from the index (any link that is not a hub page).
 SPOT_PATH="$(grep -Eo 'href="[^"]*/fishing-spots/[^"/?#]+"' "$WORK/spots-index.body" 2> /dev/null |
