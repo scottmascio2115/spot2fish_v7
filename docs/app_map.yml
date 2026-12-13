@@ -377,7 +377,8 @@ features:
     name: Profiles and avatars
     summary: >-
       Angler profile pages with a timeline, followers/following lists, and
-      profile editing with an uploaded or preset avatar.
+      profile editing with an uploaded or preset avatar and (behind the
+      winback_email flag) an Emails switch for spot-and-catch reminders.
     routes: [/profiles/:id, /me/edit, PATCH /me]
     code:
       - app/controllers/profiles_controller.rb
@@ -396,7 +397,13 @@ features:
       - spec/system/profile_spec.rb
       - spec/system/profile_edit_spec.rb
     skills: [frontend]
-    notes: Render avatars with avatar_tag. Uploads go through photo moderation.
+    notes: >-
+      Render avatars with avatar_tag. Uploads go through photo moderation.
+      The Emails fieldset posts user[email_preferences][<type>] = "0"/"1"
+      (hidden "0" first); profile_params permits only EmailPreferences::TYPES
+      keys and only while winback_email is on, and User#email_preferences=
+      sets email_opt_outs in memory so the normal update saves it (a save
+      without the fieldset leaves opt-outs alone).
 
   - id: skipper
     name: Skipper, the AI fishing guide
@@ -583,6 +590,7 @@ features:
       - spec/requests/unsubscribe_throttle_spec.rb
       - spec/requests/one_click_unsubscribe_spec.rb
       - spec/requests/one_click_unsubscribe_qa_spec.rb
+      - spec/requests/email_preferences_settings_qa_spec.rb
       - spec/requests/unsubscribes_spec.rb
       - spec/models/email_preferences_spec.rb
       - spec/models/concerns/email_preferences_spec.rb
@@ -609,6 +617,8 @@ features:
       footer keeps /email_enroll. A typed email (EmailPreferences::TYPES) always
       gets its typed link. TripSummaryMailer and IosAnnouncementMailer (several
       recipients / prospects) keep the /email_enroll footer.
+      The result links "Manage email settings" to /me/edit (winback_email flag,
+      checked for the token's member), where the per-type switch lives.
 
   - id: public_seo
     name: Public SEO pages
