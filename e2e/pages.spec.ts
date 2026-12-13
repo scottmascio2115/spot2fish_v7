@@ -125,6 +125,14 @@ test.describe('every public page, as a guest', () => {
     expect(JSON.parse(await getOk(request, '/up/revision'))).toHaveProperty('revision');
   });
 
+  // A real link carries a signed token only a mail has; a made-up one must get
+  // the explanation page, never an error (and GET never writes).
+  test('the unsubscribe page refuses a link that is not valid', async ({ page }) => {
+    const response = await page.goto('/unsubscribe?token=not-a-valid-link');
+    expect(response?.status()).toBe(404);
+    await expect(heading(/this unsubscribe link isn.t valid/i)(page)).toBeVisible();
+  });
+
   test('an address that does not exist is a 404, not an error', async ({ request }) => {
     expect((await request.get('/fishing-spots/no-such-spot-e2e')).status()).toBe(404);
     expect((await request.get('/fish/no-such-fish-e2e')).status()).toBe(404);

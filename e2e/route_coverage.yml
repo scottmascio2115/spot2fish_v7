@@ -175,6 +175,11 @@ home#email_enroll:
   public: true
   smoke: [e2e/pages.spec.ts]
   ci: [e2e/journeys.spec.ts]
+unsubscribes#show:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+  other: The smoke opens it with a made-up token (the 404 page); the journey follows a signed link and clicks through.
 public_spots#index:
   public: true
   smoke: [e2e/smoke.spec.ts, e2e/pages.spec.ts]
