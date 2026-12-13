@@ -4,7 +4,7 @@ require 'rails_helper'
 
 # The job re-checks that the record still stands, then claims the previous
 # holder's once-a-day cap with one conditional UPDATE before delivering.
-# Delivery itself is a no-op here (S2F-033/034 fill it); the specs spy on it.
+# Most specs spy on `deliver`; 'the email (S2F-033)' runs it for real.
 RSpec.describe TrophyBeatenNoticeJob, type: :job do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -51,15 +51,109 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
     expect(challenger.reload.trophy_beaten_notified_at).to be_nil
   end
 
-  it 'claims the cap but sends nothing until a delivery channel is added (S2F-033/034)' do
-    clear_enqueued_jobs # photo moderation and the notice itself, from the setup
+  describe 'the email (S2F-033)' do
+    before { clear_enqueued_jobs } # photo moderation and the notice itself, from the setup
 
-    expect { described_class.perform_now(trophy.id, a_catch.id) }
-      .not_to(change { ActionMailer::Base.deliveries.size })
+    it 'emails the previous holder, by record ids only, and claims the cap' do
+      expect { described_class.perform_now(trophy.id, a_catch.id) }
+        .to have_enqueued_mail(TrophyBeatenMailer, :record_beaten).with(holder_angler, trophy, a_catch).once
 
-    expect(enqueued_jobs).to be_empty
-    expect(notified_at).to eq(Time.current)
-    expect(Sentry).not_to have_received(:capture_exception)
+      expect(notified_at).to eq(Time.current)
+      expect(Sentry).not_to have_received(:capture_exception)
+    end
+
+    it 'sends no email to a member who opted out' do
+      holder_angler.opt_out_of_email!(:trophy_beaten)
+
+      expect { described_class.perform_now(trophy.id, a_catch.id) }.not_to have_enqueued_mail
+
+      holder_angler.update_columns(email_opt_outs: [], email_enrolled: false)
+      expect { described_class.perform_now(trophy.id, a_catch.id) }.not_to have_enqueued_mail
+      expect(Sentry).not_to have_received(:capture_exception)
+    end
+
+    it "an opted-out member's cap is not used" do
+      holder_angler.opt_out_of_email!(:trophy_beaten)
+      expect(run_job).to eq(0)
+      expect(notified_at).to be_nil
+
+      # Another type's opt-out does not stop this notice.
+      holder_angler.update_columns(email_opt_outs: %w[winback])
+      expect(run_job).to eq(1)
+      expect(notified_at).to eq(Time.current)
+    end
+
+    it 'a member with all email off still uses the cap (the push, S2F-034, may go out)' do
+      holder_angler.update_columns(email_enrolled: false)
+
+      expect(run_job).to eq(1)
+      expect(notified_at).to eq(Time.current)
+    end
+
+    it 'sends nothing with the flag off for the previous holder' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, holder_angler).and_return(false)
+
+      expect { described_class.perform_now(trophy.id, a_catch.id) }.not_to have_enqueued_mail
+      expect(notified_at).to be_nil
+    end
+
+    it 'job args and log line carry ids only' do
+      holder_angler.update_columns(email: 'holder.private@example.com', display_name: 'Holder Hank')
+      challenger.update_columns(email: 'challenger.private@example.com', display_name: 'Challenger Cal')
+      secrets = [holder_angler.email, challenger.email, 'Holder Hank', 'Challenger Cal']
+      io = StringIO.new
+      logger = StructuredLog.logger(io)
+      allow(Rails).to receive(:logger).and_return(logger)
+      job_logger = ActiveJob::Base.logger
+      ActiveJob::Base.logger = logger
+
+      begin
+        described_class.perform_later(trophy.id, a_catch.id)
+        perform_enqueued_jobs(only: described_class)
+      ensure
+        ActiveJob::Base.logger = job_logger
+      end
+
+      notice = performed_jobs.sole
+      mail_job = enqueued_jobs.sole
+      expect(notice['arguments']).to eq([trophy.id, a_catch.id])
+      expect(mail_job['job_class']).to eq('ActionMailer::MailDeliveryJob')
+      expect(mail_job['arguments'].to_json).to include("User/#{holder_angler.id}")
+
+      lines = io.string.lines.map { |line| JSON.parse(line) }
+      event = lines.find { |line| line['event'] == 'trophy_beaten_notice' }
+      expect(event).to include('trophy_id' => trophy.id, 'channel' => 'email', 'outcome' => 'queued')
+      expect(event.keys - %w[time level env revision job job_id event trophy_id channel outcome]).to be_empty
+
+      [notice.to_json, mail_job.to_json, io.string].each do |output|
+        secrets.each { |secret| expect(output).not_to include(secret) }
+      end
+    end
+
+    it 'logs a skipped email without the address' do
+      holder_angler.update_columns(email_enrolled: false)
+      io = StringIO.new
+      allow(Rails).to receive(:logger).and_return(StructuredLog.logger(io))
+
+      described_class.perform_now(trophy.id, a_catch.id)
+
+      event = io.string.lines.map { |line| JSON.parse(line) }.find { |line| line['event'] == 'trophy_beaten_notice' }
+      expect(event).to include('trophy_id' => trophy.id, 'channel' => 'email', 'outcome' => 'opted_out')
+      expect(io.string).not_to include(holder_angler.email)
+    end
+
+    it 'a Sentry event from a failed delivery carries no address' do
+      allow(TrophyBeatenMailer).to receive(:record_beaten).and_raise(ArgumentError, 'boom')
+
+      described_class.perform_now(trophy.id, a_catch.id)
+
+      expect(Sentry).to have_received(:capture_exception).once do |error, **options|
+        expect(error.message).to eq('boom')
+        expect(options.to_json).not_to include(holder_angler.email, challenger.email)
+        expect(options[:extra].keys).to contain_exactly(:dropped_job, :job_id, :executions)
+      end
+    end
   end
 
   it 'delivers at most one notice per member per 24 hours' do

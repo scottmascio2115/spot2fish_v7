@@ -65,6 +65,29 @@ RSpec.describe 'One-click unsubscribe', type: :request do
     end
   end
 
+  # S2F-033: the link in the "your record was beaten" email.
+  it 'a trophy_beaten link names the trophy notices and opts out of that type only' do
+    user.update_columns(email_opt_outs: %w[winback])
+    other # created before the requests
+
+    get unsubscribe_path(token: token, type: 'trophy_beaten')
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('notices when another angler beats your trophy record')
+    expect(response.body).not_to include('all Spot2Fish emails')
+    expect(user.reload.email_opt_outs).to eq(%w[winback])
+
+    post unsubscribe_path(token: token, type: 'trophy_beaten'), params: one_click
+
+    expect(response).to have_http_status(:ok)
+    user.reload
+    expect(user.email_opt_outs).to eq(%w[winback trophy_beaten])
+    expect(user.email_enrolled).to be(true)
+    expect(user.email_type_enabled?(:trophy_beaten)).to be(false)
+    expect(user.email_type_enabled?(:winback)).to be(false)
+    expect(other.reload.email_opt_outs).to eq([])
+  end
+
   describe 'POST /unsubscribe' do
     it 'one-click POST with a type opts out of that type only' do
       post unsubscribe_path(token: token, type: 'winback'), params: one_click

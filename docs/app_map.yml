@@ -196,6 +196,8 @@ features:
       - app/services/trophy_awarder.rb
       - app/services/trophy_beaten_notice.rb
       - app/jobs/trophy_beaten_notice_job.rb
+      - app/mailers/trophy_beaten_mailer.rb
+      - app/views/trophy_beaten_mailer/**
       - app/views/trophies/**
       - lib/tasks/trophies.rake
       - db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb
@@ -204,6 +206,8 @@ features:
       - spec/services/trophy_awarder_spec.rb
       - spec/services/trophy_beaten_notice_spec.rb
       - spec/jobs/trophy_beaten_notice_job_spec.rb
+      - spec/mailers/trophy_beaten_mailer_spec.rb
+      - spec/requests/trophy_beaten_notified_at_privacy_spec.rb
       - spec/requests/trophies_spec.rb
       - spec/requests/trophy_card_query_growth_spec.rb
       - spec/system/trophies_spec.rb
@@ -220,8 +224,15 @@ features:
       holds the rule (strictly greater, different anglers, no block, flag on
       for the previous holder) and enqueues TrophyBeatenNoticeJob 15 minutes
       after commit so photo moderation runs first; the job re-checks and
-      claims the daily cap with one conditional UPDATE. Job args are ids only;
-      delivery is filled by S2F-033/034.
+      claims the daily cap with one conditional UPDATE. Job args are ids only.
+      Delivery: TrophyBeatenMailer#record_beaten ("Your 24-inch walleye record
+      was just beaten", deliver_later with GlobalIDs) unless the holder opted
+      out of email type trophy_beaten or all email; a trophy_beaten opt-out is
+      checked before the cap claim (no cap used), all-email-off after it (the
+      push, S2F-034, may still go). The email names species, category and both
+      measurements only: never either spot or the new holder, links to
+      /trophies. trophy_beaten_notified_at is never rendered or serialized.
+      The job logs one line: trophy id + status word.
 
   - id: feed
     name: Fishing Crew home feed
@@ -623,6 +634,10 @@ features:
       footer keeps /email_enroll. A typed email (EmailPreferences::TYPES) always
       gets its typed link. TripSummaryMailer and IosAnnouncementMailer (several
       recipients / prospects) keep the /email_enroll footer.
+      Types: winback (S2F-012) and trophy_beaten (S2F-033, the "your record
+      was beaten" email, TrophyBeatenMailer in the trophies feature; its
+      unsubscribe page names "notices when another angler beats your trophy
+      record").
 
   - id: public_seo
     name: Public SEO pages
