@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: [7896817350]  # 7896911376 and 7896911416 clear only with S2F-031 (orchestrator: one card per id)
 skills: [test, admin, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null
+risk: hard_stop/medium
 pr: 266
 ---
 
@@ -199,3 +199,17 @@ Observations (non-blocking, for follow-up cards):
 - The reviewer's note stands: a missing ImageMagick binary would record every photo once as `unreadable_image`.
 
 Verdict: pass (conditional, like the review, on `CI gate` green after PR #267 is merged into this branch).
+
+## Risk
+Round 1 (head d1510d0). No earlier rounds.
+
+Verdict: hard_stop
+- Tier medium, 35 structural points (+10 moderation_blocks and +5 jobs_mail on `app/jobs/moderate_photo_job.rb`, +20 size: 20 files, 1209 lines).
+- Changed-line coverage 100.0% (48/48); medium needs 90%. Overall line coverage 97.37%.
+- `CI gate` on d1510d0: completed, success.
+- Local `bin/rspec`: 4479 examples, 281 failures. Every failure is under `spec/system/`: ChromeDriver 147 does not match Chrome 158 and the sandbox proxy blocks the driver download. Not caused by this change; CI gate covers the system specs. No non-system spec failed.
+
+Hard stops
+1. `gate_integrity`: `spec/services/content_moderation_service_spec.rb:82` adds `skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending`. It is the existing test-off pattern from `azure_storage_flow_spec.rb`: a `# test-off ... | tracking:` comment, and `AZURITE_REQUIRED` turns it into a failure in storage-azurite. The script treats any new skip as a hard stop and the verdict cannot be lowered. Scott decides whether this documented skip is acceptable.
+
+Gaps: 0 (no coverage or privacy gaps found beyond the hard stop).
