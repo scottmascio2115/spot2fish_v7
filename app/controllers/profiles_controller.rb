@@ -5,6 +5,10 @@
 class ProfilesController < ApplicationController
   include RankingSeed
 
+  # The flag that shows each Emails switch on /me/edit, in form order. The view
+  # and profile_params both read email_switches, so they cannot disagree.
+  EMAIL_SWITCH_FLAGS = { 'winback' => :winback_email, 'trophy_beaten' => :trophy_beaten_notice }.freeze
+
   # Anglers directory: rank every other angler as a "who's who" browse
   # (popularity- and profile-richness-led), so ghost accounts sink to the bottom.
   # With a `q`, switch to a fuzzy name search ordered best-match first instead.
@@ -128,12 +132,18 @@ class ProfilesController < ApplicationController
     end
   end
 
-  # Email switches only reach the model while winback_email is on for this
-  # member (the flag that renders them), and only for known types.
+  # Email types whose switch this member sees, in form order.
+  def email_switches
+    @email_switches ||= EMAIL_SWITCH_FLAGS.select { |_type, flag| FeatureFlag.enabled?(flag, current_user) }.keys
+  end
+  helper_method :email_switches
+
+  # An email switch only reaches the model while its flag is on for this member
+  # (the flag that renders it), and only for known types.
   def profile_params
     permitted = [:display_name, :bio, :avatar, :default_avatar, :experience_level,
                  :favorite_species, :home_water, { fishing_styles: [] }]
-    permitted << { email_preferences: EmailPreferences::TYPES } if FeatureFlag.enabled?(:winback_email, current_user)
+    permitted << { email_preferences: email_switches } if email_switches.any?
     params.require(:user).permit(*permitted)
   end
 end

@@ -171,12 +171,22 @@ RSpec.describe 'Profile editing', type: :request do
         allow(FeatureFlag).to receive(:enabled?).with(:winback_email, anything).and_return(false)
       end
 
-      it 'does not render the Emails section' do
+      it 'does not render the Emails section when trophy_beaten_notice is off too' do
+        allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, anything).and_return(false)
+
         get edit_my_profile_path
 
         expect(response).to have_http_status(:ok)
         expect(response.body).not_to include('user[email_preferences]')
         expect(response.body).not_to include('Reminders about my saved spots and catches')
+      end
+
+      it 'shows the Emails section with only the trophy switch while trophy_beaten_notice is on' do
+        get edit_my_profile_path
+
+        expect(response.parsed_body.at_css('fieldset legend', text: 'Emails')).to be_present
+        expect(response.body).not_to include('user[email_preferences][winback]')
+        expect(response.parsed_body.at_css('md-checkbox[name="user[email_preferences][trophy_beaten]"]')).to be_present
       end
 
       it 'ignores submitted email preferences' do
@@ -185,6 +195,125 @@ RSpec.describe 'Profile editing', type: :request do
         expect(response).to redirect_to(profile_path(user))
         expect(user.reload.email_opt_outs).to eq([])
         expect(user.display_name).to eq('Reel Deal')
+      end
+    end
+  end
+
+  describe 'trophy notice switch' do
+    let(:user) { create(:user, email_enrolled: true) }
+
+    def save_profile(preferences)
+      patch my_profile_path, params: { user: { display_name: 'Reel Deal', email_preferences: preferences } }
+    end
+
+    def trophy_flag(on)
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, anything).and_return(on)
+    end
+
+    it 'gives every email type a switch flag, so a new type cannot reach the form unflagged' do
+      expect(ProfilesController::EMAIL_SWITCH_FLAGS.keys).to eq(EmailPreferences::TYPES)
+    end
+
+    it 'shows the trophy switch after the reminder switch, reflecting the current preference' do
+      get edit_my_profile_path
+
+      fieldset = response.parsed_body.css('fieldset').find { |f| f.at_css('legend')&.text == 'Emails' }
+      names = fieldset.css('md-checkbox').pluck('name')
+      expect(names).to eq(%w[user[email_preferences][winback] user[email_preferences][trophy_beaten]])
+      box = fieldset.at_css('md-checkbox[name="user[email_preferences][trophy_beaten]"]')
+      expect(box['value']).to eq('1')
+      expect(box['checked']).to be_present
+      hidden = fieldset.at_css('input[type="hidden"][name="user[email_preferences][trophy_beaten]"]')
+      expect(hidden['value']).to eq('0')
+      expect(fieldset.text).to include('When another angler beats my trophy record')
+      expect(fieldset.text).to include('Email and app notification, at most one a day.')
+
+      user.opt_out_of_email!(:trophy_beaten)
+      get edit_my_profile_path
+
+      box = response.parsed_body.at_css('md-checkbox[name="user[email_preferences][trophy_beaten]"]')
+      expect(box['checked']).to be_nil
+      winback = response.parsed_body.at_css('md-checkbox[name="user[email_preferences][winback]"]')
+      expect(winback['checked']).to be_present
+    end
+
+    it 'PATCH /me toggles the trophy_beaten preference both ways' do
+      user.opt_out_of_email!(:winback)
+
+      save_profile('winback' => '0', 'trophy_beaten' => '0')
+
+      expect(response).to redirect_to(profile_path(user))
+      user.reload
+      expect(user.email_opt_outs).to contain_exactly('winback', 'trophy_beaten')
+      expect(user.email_enrolled).to be(true)
+      expect(user.display_name).to eq('Reel Deal')
+
+      save_profile('winback' => '0', 'trophy_beaten' => '1')
+
+      user.reload
+      expect(user.email_opt_outs).to eq(%w[winback])
+      expect(user.email_enrolled).to be(true)
+
+      user.opt_in_to_email!(:winback)
+      save_profile('trophy_beaten' => '0')
+      expect(user.reload.email_opt_outs).to eq(%w[trophy_beaten])
+
+      save_profile('trophy_beaten' => '1')
+      expect(user.reload.email_opt_outs).to eq([])
+      expect(user.email_enrolled).to be(true)
+    end
+
+    it 'PATCH /me leaves a trophy opt-out alone when the switch is not sent' do
+      user.opt_out_of_email!(:trophy_beaten)
+
+      save_profile('winback' => '0')
+
+      expect(user.reload.email_opt_outs).to contain_exactly('trophy_beaten', 'winback')
+    end
+
+    it 'shows the switch under FEATURE_TROPHY_BEATEN_NOTICE=admins only to admins, like the notice itself' do
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('FEATURE_TROPHY_BEATEN_NOTICE', anything).and_return('admins')
+
+      get edit_my_profile_path
+      expect(response.body).not_to include('user[email_preferences][trophy_beaten]')
+
+      sign_in create(:user, admin: true)
+      get edit_my_profile_path
+      expect(response.parsed_body.at_css('md-checkbox[name="user[email_preferences][trophy_beaten]"]')).to be_present
+    end
+
+    context 'with trophy_beaten_notice off for the member' do
+      before { trophy_flag(false) }
+
+      it 'does not render the trophy switch but keeps the reminder switch' do
+        get edit_my_profile_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('user[email_preferences][trophy_beaten]')
+        expect(response.body).not_to include('When another angler beats my trophy record')
+        expect(response.parsed_body.at_css('md-checkbox[name="user[email_preferences][winback]"]')).to be_present
+      end
+
+      it 'PATCH /me without the trophy switch leaves its opt-out alone' do
+        user.opt_out_of_email!(:trophy_beaten)
+
+        save_profile('winback' => '0')
+        expect(response).to redirect_to(profile_path(user))
+        expect(user.reload.email_opt_outs).to contain_exactly('trophy_beaten', 'winback')
+
+        save_profile('winback' => '1', 'trophy_beaten' => '1')
+        expect(response).to redirect_to(profile_path(user))
+        expect(user.reload.email_opt_outs).to eq(%w[trophy_beaten])
+        expect(user.display_name).to eq('Reel Deal')
+      end
+
+      it 'ignores a submitted trophy switch for a member without an opt-out' do
+        save_profile('trophy_beaten' => '0')
+
+        expect(response).to redirect_to(profile_path(user))
+        expect(user.reload.email_opt_outs).to eq([])
       end
     end
   end
