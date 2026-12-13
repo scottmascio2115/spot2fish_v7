@@ -186,18 +186,24 @@ features:
     name: Trophy Case
     summary: >-
       The longest and heaviest public catch of each species earns a trophy,
-      awarded automatically and re-awarded when a catch goes private.
+      awarded automatically and re-awarded when a catch goes private, and the
+      previous holder is told when another angler beats their record (flag
+      trophy_beaten_notice).
     routes: [/trophies, /trophies/:id]
     code:
       - app/controllers/trophies_controller.rb
       - app/models/trophy.rb
       - app/services/trophy_awarder.rb
+      - app/services/trophy_beaten_notice.rb
+      - app/jobs/trophy_beaten_notice_job.rb
       - app/views/trophies/**
       - lib/tasks/trophies.rake
       - db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb
     specs:
       - spec/models/trophy_spec.rb
       - spec/services/trophy_awarder_spec.rb
+      - spec/services/trophy_beaten_notice_spec.rb
+      - spec/jobs/trophy_beaten_notice_job_spec.rb
       - spec/requests/trophies_spec.rb
       - spec/requests/trophy_card_query_growth_spec.rb
       - spec/system/trophies_spec.rb
@@ -208,7 +214,14 @@ features:
       Only public catches are eligible. Original spec and deferred items in
       docs/history/trophy_case_feature.md. users.trophy_beaten_notified_at
       (nullable, NULL = never notified) is the durable once-a-day cap for the
-      "your record was beaten" notice; nothing reads it until S2F-032.
+      "your record was beaten" notice. Only a catch save by its owner can beat
+      a record (TrophyAwarder given the Catch); moderation, revocation,
+      deletion and re-runs pass a fish id and never notify. TrophyBeatenNotice
+      holds the rule (strictly greater, different anglers, no block, flag on
+      for the previous holder) and enqueues TrophyBeatenNoticeJob 15 minutes
+      after commit so photo moderation runs first; the job re-checks and
+      claims the daily cap with one conditional UPDATE. Job args are ids only;
+      delivery is filled by S2F-033/034.
 
   - id: feed
     name: Fishing Crew home feed

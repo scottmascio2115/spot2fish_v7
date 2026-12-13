@@ -132,13 +132,15 @@ RSpec.describe Catch, type: :model do
       expect(Trophy.find_by(fish: trout, category: :length).catch).to eq(winner)
     end
 
+    # It passes itself, not its fish id, so the awarder knows which catch was
+    # saved (only that catch can beat another angler's record, S2F-032).
     it 're-evaluates only its own species when the species did not change' do
       catch = create(:catch, :public, :with_photo, length: 30)
       allow(TrophyAwarder).to receive(:reevaluate_for).and_call_original
 
       catch.update!(notes: 'released')
 
-      expect(TrophyAwarder).to have_received(:reevaluate_for).once.with(catch.fish_id)
+      expect(TrophyAwarder).to have_received(:reevaluate_for).once.with(catch)
     end
   end
 end

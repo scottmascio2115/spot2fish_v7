@@ -18,7 +18,8 @@ RSpec.describe 'Job retry policy', type: :job do
   }
   other_delivery_jobs = {
     AddUserToTrip => [{ user_email: 'angler@example.com' }],
-    TripSummaryKickoffJob => [1]
+    TripSummaryKickoffJob => [1],
+    TrophyBeatenNoticeJob => [1, 1]
   }
   idempotent_jobs = [ModeratePhotoJob, GeocodeSpotJob, UnfurlLinkJob, QueueSmokeJob, ConnectNewAnglerJob]
 
