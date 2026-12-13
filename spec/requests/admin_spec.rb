@@ -44,6 +44,14 @@ RSpec.describe 'Admin', type: :request do
       expect(response).to redirect_to(root_path)
     end
 
+    it 'redirects a non-admin away from the engagement page' do
+      sign_in create(:user)
+      get admin_engagement_path
+
+      expect(response).to redirect_to(root_path)
+      expect(response.body).not_to include('Win-back email')
+    end
+
     it 'gates the analytics pages behind admin access' do
       sign_in create(:user)
       get admin_ai_usage_path
@@ -247,6 +255,84 @@ RSpec.describe 'Admin', type: :request do
           [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
         end
         expect(values).to eq(snapshot.transform_values(&:to_s))
+      end
+    end
+
+    describe 'the win-back email card on the engagement page' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def winback_card
+        response.parsed_body.at_css('#winback-email')
+      end
+
+      def card_values
+        winback_card.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def sent(days_ago, **attrs)
+        create(:user, winback_email_sent_at: now - days_ago.days, **attrs)
+      end
+
+      # Three members sent the recap in the window (one more before it), two
+      # came back; no recipient's name or email may show on the card.
+      def recipients
+        came_back = sent(10, display_name: 'ReturnedAngler', email: 'returned@example.com')
+        create(:catch, :spotless, user: came_back, created_at: now - 2.days)
+        UserSpot.create!(user: sent(3), spot: create(:spot), created_at: now - 1.day)
+        sent(1, display_name: 'QuietAngler', email: 'quiet@example.com')
+        sent(40)
+        [came_back]
+      end
+
+      it 'engagement page shows the win-back card' do
+        named = recipients
+
+        get admin_engagement_path
+
+        expect(response).to have_http_status(:ok)
+        expect(winback_card).to be_present
+        expect(winback_card.at_css('.admin-section__title').text.strip).to eq('Win-back email (last 30 days)')
+        expect(card_values).to eq('Sent' => '3', 'Came back' => '2', 'Came back %' => '66.7%')
+        html = winback_card.to_html
+        expect(html).not_to include('ReturnedAngler', 'QuietAngler', 'returned@example.com', 'quiet@example.com',
+                                    "/profiles/#{named.first.id}")
+        expect(winback_card.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'shows 0% on the win-back card when nothing was sent' do
+        get admin_engagement_path
+
+        expect(card_values).to eq('Sent' => '0', 'Came back' => '0', 'Came back %' => '0.0%')
+      end
+
+      it 'with winback_email off the engagement page has no win-back card and does not compute it' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_WINBACK_EMAIL' => 'off'))
+        recipients
+        metrics = AdminMetrics.new
+        allow(AdminMetrics).to receive(:new).and_return(metrics)
+        allow(metrics).to receive(:winback_stats).and_call_original
+
+        get admin_engagement_path
+
+        expect(response).to have_http_status(:ok)
+        expect(winback_card).to be_nil
+        expect(response.body).not_to include('Win-back email')
+        expect(response.body).to include('Recent sign-ins')
+        expect(metrics).not_to have_received(:winback_stats)
+      end
+
+      it 'with winback_email set to admins the admin sees the win-back card' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_WINBACK_EMAIL' => 'admins'))
+
+        get admin_engagement_path
+
+        expect(winback_card).to be_present
       end
     end
 

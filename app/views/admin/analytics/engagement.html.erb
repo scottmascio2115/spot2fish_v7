@@ -19,6 +19,30 @@
   </p>
 </section>
 
+<% if FeatureFlag.enabled?(:winback_email, current_user) %>
+  <section class="admin-section" id="winback-email">
+    <h2 class="admin-section__title">Win-back email (last 30 days)</h2>
+    <% winback = @metrics.winback_stats %>
+    <div class="admin-metric-grid">
+      <div class="admin-metric">
+        <span class="admin-metric__label">Sent</span>
+        <span class="admin-metric__value"><%= number_with_delimiter(winback[:sent]) %></span>
+      </div>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Came back</span>
+        <span class="admin-metric__value"><%= number_with_delimiter(winback[:came_back]) %></span>
+      </div>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Came back %</span>
+        <span class="admin-metric__value"><%= winback[:pct] %>%</span>
+      </div>
+    </div>
+    <p class="admin-chart__hint" style="margin-top: 0.75rem;">
+      Members sent the win-back email in the last 30 days, and how many of them logged a catch or saved a spot after it.
+    </p>
+  </section>
+<% end %>
+
 <section class="admin-section">
   <div class="admin-chart">
     <h2 class="admin-chart__title">Interactions per Day</h2>

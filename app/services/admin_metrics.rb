@@ -33,6 +33,16 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     GROUP BY weeks.idx
   SQL
 
+  # Win-back email (S2F-013): a recipient "came back" with a catch logged or a
+  # spot saved after their send (created_at, as in AnglerActivity).
+  WINBACK_EMAIL_WINDOW = 30.days
+  WINBACK_CAME_BACK_SQL = <<~SQL.squish
+    EXISTS (SELECT 1 FROM catches WHERE catches.user_id = users.id
+              AND catches.created_at > users.winback_email_sent_at)
+    OR EXISTS (SELECT 1 FROM user_spots WHERE user_spots.user_id = users.id
+              AND user_spots.created_at > users.winback_email_sent_at)
+  SQL
+
   def initialize(days: DEFAULT_DAYS)
     @days = days
     @since = days.days.ago
@@ -212,6 +222,15 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
 
   def winback_series
     [{ name: 'Active', data: weekly_active_anglers }, { name: 'Came back', data: returned_anglers }]
+  end
+
+  # { sent:, came_back:, pct: } for members sent the win-back email in the
+  # last WINBACK_EMAIL_WINDOW (fixed, not the page's days). Counts only, one
+  # query whatever the number of recipients.
+  def winback_stats
+    sent, came_back = anglers.where(winback_email_sent_at: WINBACK_EMAIL_WINDOW.ago..)
+                             .pick(Arel.sql('COUNT(*)'), Arel.sql("COUNT(*) FILTER (WHERE #{WINBACK_CAME_BACK_SQL})"))
+    { sent: sent, came_back: came_back, pct: percentage_of(came_back, sent) }
   end
 
   # ------------------------------------------------ Activation & retention ----

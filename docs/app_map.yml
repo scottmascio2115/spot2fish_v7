@@ -496,7 +496,10 @@ features:
       Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
       growth), user lists, email prospects and email previews. The dashboard
       has an "Active & lapsed anglers" section (weekly active / came-back chart,
-      lapsed buckets) behind the lapsed_anglers_admin flag.
+      lapsed buckets) behind the lapsed_anglers_admin flag. Behind the
+      winback_email flag: a "Send win-back email" preview button on the
+      dashboard and a "Win-back email (last 30 days)" card (sent, came back,
+      %) on /admin/engagement.
     routes: [/admin, /admin/ai_usage, /admin/engagement, /admin/funnel, /admin/growth, /admin/email_prospects]
     code:
       - app/controllers/admin/base_controller.rb
@@ -529,6 +532,12 @@ features:
       AnglerActivity.last_active_at(user) is the single-user form (one query,
       not limited to the win-back population) used by WelcomeBack; it is
       specced in spec/services/welcome_back_spec.rb.
+      Win-back email (S2F-013, flag winback_email): POST
+      /admin/invoke_welcome_email with winback enqueues WinbackMailer.recap
+      for the signed-in admin only (deliver_later) and never touches
+      winback_email_sent_at; AdminMetrics#winback_stats (one query, counts
+      only, fixed 30-day window) is called only from the engagement view's
+      flag check.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -611,7 +620,8 @@ features:
       WinbackMailer.recap renders it with no coordinates, map or address and
       names the best catch's spot only to its owner. The mailer neither checks
       the winback_email flag nor sets winback_email_sent_at: the sender
-      (S2F-015) and the admin preview (S2F-013) do; only Scott turns it on.
+      (S2F-015) does both; the admin preview (S2F-013) checks the flag and
+      never sets it. Only Scott turns the flag on.
 
   - id: public_seo
     name: Public SEO pages
