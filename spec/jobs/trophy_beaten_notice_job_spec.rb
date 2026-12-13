@@ -52,6 +52,8 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
   end
 
   it 'claims the cap but sends nothing until a delivery channel is added (S2F-033/034)' do
+    clear_enqueued_jobs # photo moderation and the notice itself, from the setup
+
     expect { described_class.perform_now(trophy.id, a_catch.id) }
       .not_to(change { ActionMailer::Base.deliveries.size })
 
