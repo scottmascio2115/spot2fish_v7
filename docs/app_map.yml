@@ -556,6 +556,7 @@ features:
       - spec/models/concerns/email_preferences_spec.rb
       - spec/migrations/add_email_preferences_to_users_spec.rb
       - spec/mailers/unsubscribe_headers_spec.rb
+      - spec/requests/unsubscribe_headers_qa_spec.rb
       - spec/tasks/email_*_spec.rb
     notes: >-
       Broadcast rake tasks are idempotent; sending email to real users needs Scott.
