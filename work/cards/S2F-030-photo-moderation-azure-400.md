@@ -1,7 +1,7 @@
 ---
 id: S2F-030
 title: Uploaded photos get a moderation verdict again instead of failing with Azure 400 for ever
-status: in_review       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006
 branch: card/S2F-030-photo-moderation-azure-400
 depends_on: []
@@ -237,3 +237,7 @@ History: round 1 (2026-12-13, test author): closed both round-2 risk gaps.
 - Bugs found: none.
 - Runs: new specs 13 examples, 0 failures; rubocop clean; `bin/app-map --check` OK; `bin/rspec --exclude-pattern 'spec/system/**/*_spec.rb'` 4210 examples, 0 failures, 63 pending (system specs not run here: local ChromeDriver/Chrome mismatch, CI covers them).
 - `bin/risk-score --base origin/main`: `Risk: auto_merge (tier medium, 40 structural points, 22 files, 1330 lines)`, changed-line coverage 100.0% (48/48), exit 0.
+
+## Release
+- 2026-12-13T13:13Z: squash-merged PR #266 as 0695d51230631075100ed66d1fb28ac3202098f5 (pinned to head b2fe0e5). Rollback target: v139, commit bc60ecd18f22e8b80aafd2c0008f1994bd664445. Hand-off to release-watcher.
+- 2026-12-13T13:52Z: released. Heroku v140 (0695d51) live 13:21:31Z; post-deploy gate run 49114817868 success; 30-min Sentry watch healthy. Status: released.
