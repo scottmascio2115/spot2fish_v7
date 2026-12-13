@@ -218,6 +218,53 @@ RSpec.describe WinbackEmailJob, type: :job do
     expect(Sentry).not_to have_received(:capture_exception)
   end
 
+  # QA (S2F-015): the example above watches Rails.logger.info and
+  # Sentry.capture_exception only. This one captures every log level into a
+  # buffer and every Sentry entry point, and gives members ids that are easy to
+  # spot, so a user id, address or name in any line or report fails it.
+  it 'writes no address, name or user id at any log level and reports nothing to Sentry' do
+    sent = lapsed_angler(:admin, id: 987_654_321, display_name: 'Walleye Wanda')
+    failing = lapsed_angler(:admin, id: 987_654_322)
+    skipped = lapsed_angler(id: 987_654_323)
+    with_flag('admins')
+    allow(WinbackMailer).to receive(:recap).and_call_original
+    allow(WinbackMailer).to receive(:recap).with(failing.id).and_raise(Net::ReadTimeout, failing.email)
+    %i[capture_exception capture_message capture_event].each { |name| allow(Sentry).to receive(name) }
+    buffer = StringIO.new
+    allow(Rails).to receive(:logger).and_return(ActiveSupport::Logger.new(buffer))
+
+    described_class.perform_now
+
+    expect(recipients).to eq([sent.email])
+    text = buffer.string
+    expect(text.lines.grep(/winback_email\.run/).size).to eq(1)
+    [sent, failing, skipped].each do |member|
+      expect(text).not_to include(member.email, member.id.to_s)
+    end
+    expect(text).not_to include('Walleye Wanda')
+    %i[capture_exception capture_message capture_event].each do |name|
+      expect(Sentry).not_to have_received(name)
+    end
+  end
+
+  # QA (S2F-015): the release puts back the old value only where the column
+  # still holds this run's claim, so it never undoes a later write by someone
+  # else (another run, an admin fix-up) made while the delivery was failing.
+  it 'a failed delivery does not undo a value written by someone else meanwhile' do
+    failing = lapsed_angler
+    written_meanwhile = now - 1.second
+    with_flag('on')
+    allow(WinbackMailer).to receive(:recap).with(failing.id) do
+      User.where(id: failing.id).update_all(winback_email_sent_at: written_meanwhile)
+      raise Net::ReadTimeout
+    end
+
+    described_class.perform_now
+
+    expect(deliveries).to be_empty
+    expect(failing.reload.winback_email_sent_at).to eq(written_meanwhile)
+  end
+
   it 'logs zero counts when the flag is off' do
     with_flag('off')
     allow(Rails.logger).to receive(:info)
