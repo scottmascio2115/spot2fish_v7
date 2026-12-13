@@ -174,6 +174,193 @@ RSpec.describe WelcomeBack do
     expect(User.find(id).welcome_back_seen_at).to be_nil
   end
 
+  describe 'crew counts' do
+    include QueryCounter
+
+    # The viewer went quiet 40 days ago, so `since` is now - 40 days.
+    def viewer
+      @viewer ||= angler.tap { |user| log_catch(user, at: 40.days.ago) }
+    end
+
+    def crew_member(**attrs)
+      angler(**attrs).tap { |member| viewer.follow(member) }
+    end
+
+    def public_catch(user, at:)
+      create(:catch, :spotless, :public, user: user, created_at: at, caught_at: at)
+    end
+
+    def save(user, spot, at:)
+      UserSpot.create!(user: user, spot: spot, created_at: at)
+    end
+
+    def report(record)
+      create(:report, reportable: record)
+    end
+
+    # A fresh User each time: `reload` keeps the memoized block ids.
+    def crew_service
+      described_class.new(User.find(viewer.id), now: Time.current)
+    end
+
+    it 'counts only public, unreported crew catches logged since the viewer was last active' do
+      travel_to now do
+        a = crew_member
+        b = crew_member
+        stranger = angler
+
+        public_catch(a, at: 10.days.ago)
+        public_catch(b, at: 1.day.ago)
+        public_catch(b, at: now) # the window includes now
+        log_catch(a, at: 5.days.ago) # private
+        report(public_catch(b, at: 3.days.ago)) # under review
+        public_catch(a, at: 40.days.ago) # exactly at since: before the window
+        public_catch(a, at: 50.days.ago)
+        public_catch(stranger, at: 2.days.ago) # not followed
+        public_catch(viewer, at: 41.days.ago) # the viewer's own
+        public_catch(a, at: now + 1.minute) # after now
+
+        service = crew_service
+        expect(service.since).to eq(40.days.ago)
+        expect(service.crew_catch_count).to eq(3)
+      end
+    end
+
+    it 'counts only public, listed crew spots saved since the viewer was last active' do
+      travel_to now do
+        a = crew_member
+        b = crew_member
+        stranger = angler
+
+        both = create(:spot, :public)
+        save(a, both, at: 5.days.ago)
+        save(b, both, at: 4.days.ago) # saved by two crew members: counts once
+        save(a, create(:spot, :public), at: now)
+        save(a, create(:spot), at: 3.days.ago) # private
+        save(b, create(:spot, :shared), at: 3.days.ago) # shared
+        save(b, create(:spot, :public, deleted_at: 1.day.ago), at: 3.days.ago) # soft-deleted
+        save(a, create(:spot, :public).tap { |spot| report(spot) }, at: 2.days.ago) # under review
+        save(a, create(:spot, :public), at: 40.days.ago) # exactly at since
+        save(b, create(:spot, :public, created_at: 1.day.ago), at: 60.days.ago) # saved before since
+        save(stranger, create(:spot, :public), at: 2.days.ago) # not followed
+        save(b, create(:spot, :public), at: now + 1.minute) # after now
+
+        expect(crew_service.crew_spot_count).to eq(2)
+      end
+    end
+
+    it 'leaves spots owned by smoke-test accounts out of the spot count' do
+      travel_to now do
+        a = crew_member
+        smoke = crew_member(smoke_test: true)
+
+        save(a, create(:spot, :public), at: 2.days.ago) # listed: counts
+        save(smoke, create(:spot, :public), at: 2.days.ago) # saved by a smoke-test crew member
+        smoke_owned = create(:spot, :public)
+        save(angler(smoke_test: true), smoke_owned, at: 3.days.ago)
+        save(a, smoke_owned, at: 1.day.ago) # a real crew member saved a smoke-owned spot
+
+        expect(crew_service.crew_spot_count).to eq(1)
+      end
+    end
+
+    it 'leaves official house accounts out of the crew' do
+      travel_to now do
+        house = crew_member(official: true)
+        founder = create(:user, :founder, created_at: 1.year.ago).tap { |user| viewer.follow(user) }
+        [house, founder].each do |account|
+          public_catch(account, at: 2.days.ago)
+          save(account, create(:spot, :public), at: 2.days.ago)
+        end
+
+        service = crew_service
+        expect([service.crew_catch_count, service.crew_spot_count]).to eq([0, 0])
+        # Only the crew lookups run: an empty crew never queries the content tables.
+        empty = crew_service
+        content_sql = sql_queries do
+          empty.crew_catch_count
+          empty.crew_spot_count
+        end
+        expect(content_sql.join).not_to match(/catches|spots/)
+
+        real = crew_member
+        public_catch(real, at: 2.days.ago)
+        save(real, create(:spot, :public), at: 2.days.ago)
+
+        service = crew_service
+        expect([service.crew_catch_count, service.crew_spot_count]).to eq([1, 1])
+      end
+    end
+
+    it 'counts crew items again once an admin dismisses their report' do
+      travel_to now do
+        member = crew_member
+        allowed_catch = public_catch(member, at: 2.days.ago)
+        allowed_spot = create(:spot, :public)
+        save(member, allowed_spot, at: 2.days.ago)
+        held_catch = public_catch(member, at: 2.days.ago)
+        held_spot = create(:spot, :public)
+        save(member, held_spot, at: 2.days.ago)
+
+        [allowed_catch, allowed_spot].each { |record| report(record).dismissed! }
+        [held_catch, held_spot].each { |record| report(record) }
+
+        service = crew_service
+        expect([service.crew_catch_count, service.crew_spot_count]).to eq([1, 1])
+      end
+    end
+
+    it 'leaves blocked anglers out of both counts' do
+      travel_to now do
+        blocked = crew_member
+        blocker = crew_member
+        friend = crew_member
+        [blocked, blocker, friend].each do |member|
+          public_catch(member, at: 2.days.ago)
+          save(member, create(:spot, :public), at: 2.days.ago)
+        end
+        # Inserted without callbacks, so the follow rows survive the blocks.
+        Block.insert_all!([{ blocker_id: viewer.id, blocked_id: blocked.id },
+                           { blocker_id: blocker.id, blocked_id: viewer.id }])
+        expect(viewer.reload.following).to include(blocked, blocker)
+
+        service = crew_service
+        expect([service.crew_catch_count, service.crew_spot_count]).to eq([1, 1])
+      end
+    end
+
+    it 'runs a constant number of queries regardless of crew size' do
+      travel_to now do
+        grow = lambda do |size|
+          size.times do
+            member = crew_member
+            public_catch(member, at: 2.days.ago)
+            save(member, create(:spot, :public), at: 2.days.ago)
+          end
+        end
+        counted = lambda do
+          service = crew_service
+          result = nil
+          queries = count_queries do
+            result = [service.eligible?, service.crew_catch_count, service.crew_spot_count,
+                      service.crew_catch_count, service.crew_spot_count]
+          end
+          [result, queries]
+        end
+
+        grow.call(2)
+        small, small_queries = counted.call
+        grow.call(18)
+        large, large_queries = counted.call
+
+        expect(small).to eq([true, 2, 2, 2, 2])
+        expect(large).to eq([true, 20, 20, 20, 20])
+        expect(small_queries).to be <= 6
+        expect(large_queries).to eq(small_queries)
+      end
+    end
+  end
+
   describe 'AnglerActivity.last_active_at' do
     it 'returns the latest catch or save for one user, or nil, in one query' do
       travel_to now do

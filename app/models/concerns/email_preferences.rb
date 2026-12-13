@@ -46,6 +46,22 @@ module EmailPreferences
     refresh_email_preference(:email_opt_outs)
   end
 
+  # The settings switches on /me/edit: { "winback" => "0" } turns that type off,
+  # "1" turns it back on. Unknown types and other values are dropped, so a
+  # forged key never reaches the column. Unlike the writers above, this only
+  # sets the attribute: the profile form's normal update saves it, so a failed
+  # validation re-renders the form with the switches as submitted.
+  def email_preferences=(preferences)
+    opt_outs = email_opt_outs.dup
+    preferences.to_h.slice(*TYPES).each do |type, value|
+      case value.to_s
+      when '0' then opt_outs |= [type]
+      when '1' then opt_outs -= [type]
+      end
+    end
+    self.email_opt_outs = opt_outs
+  end
+
   def opt_out_of_all_email!
     self.class.where(id: id).update_all(email_enrolled: false, updated_at: Time.current)
     refresh_email_preference(:email_enrolled)
