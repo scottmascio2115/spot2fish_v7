@@ -1,7 +1,7 @@
 ---
 id: S2F-011
 title: Anglers can switch off spot-and-catch reminder emails from Edit profile
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-011-email-preferences-setting
 depends_on: [S2F-010]   # card ids that must be merged first
@@ -201,3 +201,4 @@ Privacy-auditor, head 58a6457, 2026-12-13: 0 findings. Pass. Params limited to `
 
 ## Release
 - 2026-12-13 releaser: squash-merged PR 265 as 4a3583ac1ae31a9afffc497b29d15fe01a7d098f (head 4605aa2). Previous release (rollback target): v143, f989d76db8c6bc6b7fea3f6ee732179542e3c02a. Flag winback_email (off in production). No schema. Release-watcher next.
+- 2026-12-13 release-watcher: Status: released. Heroku v144 (4a3583ac, created 2026-12-13T17:34:21Z, previous v143 f989d76) succeeded. Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49141305945 (success). Sentry watch: healthy (16 checks over 30 min, no regression). monitor.yml: no red run after release. Flag winback_email stays off in production; no undo needed.

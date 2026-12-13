@@ -165,3 +165,9 @@ Verdict: pass
   - Re-verified in a cloud session: `bin/app-map --check` OK; `bin/rubocop` (696 files, no offenses); card Verify specs (`spec/services/admin_metrics_spec.rb`, `spec/requests/admin_spec.rb`: 65 examples, 0 failures); `bin/rspec` excluding spec/system (4195 passed, 0 failed, 63 pending). System specs were not run by hand. `CI gate` on c55b34e: success.
   - Verdict: resolved
   - Catch-up: not clean (old base 093292e, old head b625729, new main f989d76, new head c55b34e). Reason: main changed `docs/app_map.yml` since the old base, and that file is in the card's diff.
+- 2026-12-13: merged origin/main 4a3583a (S2F-011, #265) into the branch. No conflicts.
+  - Overlapping file: `docs/app_map.yml`. Main (S2F-011) extended the profiles summary/notes for the Emails switch and added `spec/requests/email_preferences_settings_qa_spec.rb` to email-unsubscribe specs. This branch adds the "Welcome-back card" sentence to the `admin` summary. Separate hunks; git merged them and both sides' text is kept.
+  - Card diff is unchanged apart from `index` lines and one hunk header offset in `docs/app_map.yml` (@@ -510 became @@ -517).
+  - Re-verified in a cloud session: `bin/app-map --check` OK; `bin/rubocop` (697 files, no offenses); `bin/rspec` excluding spec/system (4280 examples, 0 failures, 63 pending; includes the card's Verify specs). System specs were not run by hand. `CI gate` on 16f4804: success.
+  - Verdict: resolved
+  - Catch-up: not clean (old base f989d76, old head c55b34e, new main 4a3583a, new head 16f4804). Reason: main changed `docs/app_map.yml` since the old base, and that file is in the card's diff.

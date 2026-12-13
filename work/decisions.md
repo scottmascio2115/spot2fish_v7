@@ -74,3 +74,4 @@ the bottom. Format:
 - 2026-12-13 releaser: merged S2F-023 (PR 268) as f989d76; rollback target v142 (768f61e). No schema, no flag, no caller until S2F-021.
 - 2026-12-13 release-watcher: S2F-023 released as v143, gate 49136441754 success, Sentry watch healthy
 - 2026-12-13 releaser: merged S2F-011 (PR 265) as 4a3583ac1ae31a9afffc497b29d15fe01a7d098f; rollback target v143 (f989d76). Re-verified QA/Visual/Privacy pass, Risk auto_merge at 4605aa2, hard_stops empty (bin/risk-score), CI gate success, mergeable, up to date, main head = v143. Local risk-score showed more_tests only from stale coverage data (0/14); card records fresh 10/10.
+- 2026-12-13 release-watcher: S2F-011 released (v144, 4a3583a); gate run 49141305945 success; Sentry watch healthy 30 min.
