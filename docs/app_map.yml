@@ -542,6 +542,7 @@ features:
       - spec/requests/unsubscribe_spec.rb
       - spec/requests/unsubscribe_throttle_spec.rb
       - spec/requests/one_click_unsubscribe_spec.rb
+      - spec/requests/one_click_unsubscribe_qa_spec.rb
       - spec/models/email_preferences_spec.rb
       - spec/migrations/add_email_preferences_to_users_spec.rb
       - spec/tasks/email_*_spec.rb
