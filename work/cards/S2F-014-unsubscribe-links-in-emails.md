@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences
@@ -98,7 +98,7 @@ and makes it the helper the win-back email (S2F-012) and later typed emails call
   - TripSummaryMailer and IosAnnouncementMailer are unchanged: they never set @unsubscribe_url, so they keep the old footer.
 
 ## Review
-History: round 1 (2026-12-13, head 17cf489): approve. Round 2 (2026-12-13, head ef468c0, catch-up re-check after merge of main b0ac961): approve.
+History: round 1 (2026-12-13, head 17cf489): approve. Round 2 (2026-12-13, head ef468c0, catch-up re-check after merge of main b0ac961): approve. Round 3 (2026-12-13, head fe59423, catch-up re-check after merge of main 0695d51): approve.
 
 Verdict: approve
 
@@ -108,6 +108,10 @@ Diff identity (catch-up, not clean per step 7: auto-merged `docs/app_map.yml` an
 Auto-merged files: main's side is intact. For both files, `git diff af72274 b0ac961 -- <f>` equals `git diff 7751376 ef468c0 -- <f>` apart from hunk headers. `docs/app_map.yml` keeps main's welcome-back service, migration and admin win-back entries together with this card's `email_broadcasts` spec, summary and notes. `e2e/journeys.spec.ts` keeps main's `chooseOption` import and both of its uses (spot visibility, trip spots) together with this card's rewritten "unsubscribe" journey. The card's hunks do not use `chooseOption` or any other helper main changed in `e2e/support/journey.ts`.
 Sign-up path (main's S2F-004 was rolled back for a failing sign-up smoke check): this branch does not touch the sign-up request. No changes to registrations, Devise, routes, `User` or `UserWelcomeJob`. The only nearby change is `WelcomeEmailer#send_welcome_email` calling `unsubscribable(@user)`. That mail is sent by `UserWelcomeJob.perform_later` from `User#after_confirmation`, which is asynchronous and skipped for `smoke_test?` users. With `FEATURE_SIGNED_UNSUBSCRIBE` unset in production, the change only calls `FeatureFlag.enabled?`, which cannot raise. Nothing here is a plausible cause of the S2F-004 sign-up smoke failure. If S2F-004 is reverted on main, this branch needs another catch-up, because main's `chooseOption` lines would leave `e2e/journeys.spec.ts`.
 CI gate on ef468c0: completed/success (check run on head sha ef468c084b047cc6b513d69aceea37b8111a1eb6).
+
+Round 3 (catch-up, not clean: main #266/#267 auto-merged into `docs/app_map.yml` and `e2e/journeys.spec.ts`). Old base b0ac961, old head ef468c0, new main 0695d51, new head fe59423. Diff identity: `git diff b0ac961 ef468c0` vs `git diff 0695d51 fe59423` (ignoring `index`) differ only in four `@@` hunk-header offsets (3 in app_map.yml, 1 in journeys.spec.ts); changed lines and file list (19 files) are identical, so the card's own diff is unchanged.
+Merge result (`git diff ef468c0 fe59423` on the two files) is exactly main's S2F-030 change: app_map.yml gains the `content_moderation_service/*.rb` code glob, its spec glob and the moderation `notes`; journeys.spec.ts gains main's typeInto `expected:` option, the domcontentloaded wait, the two sign-up/expectFlash tests and the JPEG-size moderation check (dropping `createHash`/`UNSAFE_MARKER`). The card's `email_broadcasts` summary/spec/notes and its rewritten "unsubscribe" journey are intact in fe59423; the card's journey uses neither removed symbol (grep: none left in the file), and `typeInto`/`expectFlash` keep compatible signatures. app_map.yml parses as YAML.
+CI gate on fe59423: completed/success (REST check run on fe594233114b74e27397cb32c5e514b4fc2a624c).
 
 Round-1 checks still hold (criteria 1-4 with failing-without-change specs, no loosened assertions, no new route/env var/migration, check 7 n/a since I-007 Source: scott).
 
@@ -134,11 +138,10 @@ Verdict: pass
 
 ## Risk
 Verdict: auto_merge
-Scored head ef468c0 (round 2, after catch-up merge of main b0ac961). Tier low, 11 structural points (+5 jobs_mail, +6 size), 19 files, 290 lines.
-Changed-line coverage 100% (19/19); the tier needs 80%.
-Local `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (Chrome unavailable in this cloud session): 4179 examples, 0 failures, 62 pending (Azurite). System specs rely on CI gate: completed/success on ef468c0.
+Scored head fe59423 (round 3, catch-up merge of main 0695d51). Tier low, 11 structural points (+5 jobs_mail, +6 size), 19 files, 290 lines (same diff vs origin/main as round 2).
+Changed-line coverage 100% (19/19); the tier needs 80%. Ruby coverage reused from the round-2 rspec run (4179 examples, 0 failures; system specs excluded, no Chrome); not re-run this round. `yarn test:coverage` passes (lines 100%). CI gate: completed/success on fe59423.
 Hard stops: none. Gaps: none. Script exit 0.
-History: round 1 scored auto_merge/low (head 7751376).
+History: round 1 auto_merge/low (7751376); round 2 auto_merge/low (ef468c0).
 
 ## Privacy
 Privacy-auditor, head 7751376, 2026-12-13: 0 HIGH, 0 MEDIUM, 1 LOW. Pass (no HIGH).
@@ -147,16 +150,20 @@ Privacy-auditor, head 7751376, 2026-12-13: 0 HIGH, 0 MEDIUM, 1 LOW. Pass (no HIG
 - Product note: transactional mails (report under review, photo removed) now carry an opt-out-of-all link.
 
 ## Conflicts
-History: round 1 (2026-12-13, catch-up to main b0ac961 after S2F-020 #264 and S2F-004 #262): merged with no conflicts.
+History: round 1 (2026-12-13, catch-up to main b0ac961 after #264/#262): no conflicts, not clean (app_map.yml, journeys.spec.ts overlap), CI gate success on ef468c0. Round 2 (2026-12-13, catch-up to main 0695d51 after #267 CI imagemagick and #266 photo moderation fix): see below.
 
 Files: none conflicted. Main also changed two files this card changes, and git merged both automatically:
-- `docs/app_map.yml`: main (S2F-020/S2F-004) added welcome-back service, migration and admin win-back entries; this card added `spec/mailers/unsubscribe_headers_spec.rb` plus a new summary and notes for `email_broadcasts`. The two changes touch different hunks, and both are kept.
-- `e2e/journeys.spec.ts`: main (S2F-004) imported `chooseOption` and used it in two select interactions (spot visibility, trip spots); this card rewrote the "unsubscribe" journey. The changes touch different regions, and both are kept.
-- `db/schema.rb`: main's version (S2F-020 `welcome_back_seen_at`). This card has no migration, so I only reloaded the test DB from it.
+- `docs/app_map.yml`: main (S2F-030 #266) added the ContentModerationService error/permanent_error files and specs plus the test_images support; this card added `spec/mailers/unsubscribe_headers_spec.rb` and a new `email_broadcasts` summary and notes. The changes touch different hunks, and both are kept.
+- `e2e/journeys.spec.ts`: main (#266) added photo-moderation journey coverage and stub changes; this card rewrote the "unsubscribe" journey. The changes touch different regions, and both are kept.
+- No schema or migration changes on either side.
 
-Verification: in this cloud session Chrome cannot be downloaded, so I did not run `bin/verify` as one command. I ran each stage by hand at ef468c0: `bin/app-map --check` OK; `bin/rspec` without `spec/system`: 4179 examples, 0 failures, 62 pending; `bin/rubocop`: 0 offenses; `bin/lint`: ok (migration guard: no new migrations); brakeman: 0 warnings; `yarn test`: 292 passed. Targeted run (spec/mailers, both unsubscribe request specs, welcome_back, admin, migrations): 178 examples, 0 failures. CI covers system specs and Playwright: see `CI gate` below.
+Verification: in this cloud session Chrome is unavailable, so I did not run `bin/verify` as one command. I ran these stages by hand at fe59423: `bin/app-map --check` OK; `bin/rspec` excluding `spec/system`: 4224 examples, 0 failures, 63 pending; `bin/rubocop`: 695 files, 0 offenses. Targeted run (spec/mailers, both unsubscribe request specs, moderate_photo_job, photo_moderation_chain, content_moderation_service): 126 examples, 0 failures. I did not re-run `bin/lint`, brakeman or `yarn test`. CI covers those, plus system specs and Playwright: see `CI gate` below.
 
-Catch-up: not clean. Old base af72274, old head 7751376, new main b0ac961, new head ef468c0. The merge had no conflicts, and the card's diff is identical except for hunk line offsets (no content changes). It still fails the rule's second condition: main changed `docs/app_map.yml` and `e2e/journeys.spec.ts`, and the card's diff touches both.
+Catch-up: not clean. Old base b0ac961, old head ef468c0, new main 0695d51, new head fe59423. The merge had no conflicts, and the card's diff is identical except for hunk line offsets in app_map.yml and journeys.spec.ts (no content changes). It still fails the rule's second condition: main changed `docs/app_map.yml` and `e2e/journeys.spec.ts`, and the card's diff touches both.
 
 Verdict: resolved
-CI gate on ef468c0: success.
+CI gate on fe59423: success.
+
+## Release
+- 2026-12-13: merged as aff20441215a2679e06169c9fe2bfca13073288a (PR 263). Previous release v140, commit 0695d51230631075100ed66d1fb28ac3202098f5 (rollback target). Flag signed_unsubscribe stays unset (off).
+- Release watch (2026-12-13): Heroku v141 (aff2044, created 14:39:53Z, succeeded), previous v140 (0695d51). Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49122858672 success. Sentry watch 30 min, 16 checks: healthy. monitor.yml: no red run after release. Flag signed_unsubscribe still unset (off). Status: released

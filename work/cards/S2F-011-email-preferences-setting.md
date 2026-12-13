@@ -157,3 +157,11 @@ Gaps: none.
 
 ## Privacy
 Privacy-auditor, head 58a6457, 2026-12-13: 0 findings. Pass. Params limited to `EmailPreferences::TYPES` on `current_user` only, behind the flag; the unsubscribe result link is a fixed `/me/edit` with no token; no coordinates, ids from params, or third-party flows. Note: under `admins`, whether the link shows reveals to the token holder whether that member is an admin (the holder already controls that account's email; not counted as a leak).
+
+## Conflicts
+- docs/app_map.yml (email/unsubscribe feature `notes`): this branch added "the result links Manage email settings to /me/edit (winback_email flag), where the per-type switch lives"; main (S2F-020 unsubscribe headers) added the ApplicationMailer#unsubscribable / List-Unsubscribe paragraph. Both are additive notes: kept both, main's paragraph first, this branch's sentence after it. No other file conflicted; no migration on this branch (main's 20261213100000 applied via db:prepare, schema.rb untouched here).
+- Verify (cloud session, by hand): non-system rspec 4246 examples, 0 failures, 63 pending (Azurite/env); bin/rubocop no offenses; bin/lint pass (erb_lint, ESLint, tsc, migration guard); bin/app-map --check OK. System specs and vitest left to `CI gate` on the new head.
+- Verdict: resolved
+- Catch-up: not clean (merge conflict; docs/app_map.yml is in both the card's diff and main's changes; card diff differs only in that file's hunk offsets/context). Old base af72274, old head 58a6457, new main aff2044, new head ba2505e.
+- CI gate on ba2505e: success.
+- History: 2026-12-13 merged origin/main aff2044 (S2F-014, #263, #266, #267, S2F-005, S2F-004, S2F-020).
