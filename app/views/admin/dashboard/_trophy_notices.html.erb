@@ -1,0 +1,15 @@
+<%# Counts only: no angler names, emails or links (operations rule). Rendered
+    only when :trophy_beaten_notice is on, so flag-off runs none of these queries. %>
+<% stats = metrics.trophy_notice_stats %>
+<section class="admin-section" id="trophy-notices">
+  <h2 class="admin-section__title">Trophy notices</h2>
+  <p class="admin-chart__hint">Members told another angler beat their trophy record, and how many logged a catch or saved a spot after the notice. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% stats.each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value.is_a?(Float) ? "#{value}%" : number_with_delimiter(value) %></span>
+      </div>
+    <% end %>
+  </div>
+</section>
