@@ -5,6 +5,7 @@ class User < ApplicationRecord
   include PhotoModeratable
   include FollowGraph
   include Blocking
+  include EmailPreferences
 
   has_many :user_spots, dependent: :destroy
   has_many :spots, through: :user_spots
@@ -86,14 +87,6 @@ class User < ApplicationRecord
   # The founder's account — wears a unique "Founder" badge and is the first
   # account to follow every angler. There is only ever one in practice.
   scope :founder, -> { where(founder: true) }
-
-  # Who a marketing broadcast may reach: real, still-enrolled people with an
-  # address. House personas are `official` accounts with made-up mailboxes, so
-  # they are left out; the founder is official too but is a real person.
-  scope :marketing_recipients, lambda {
-    real.where(email_enrolled: true).where.not(email: [nil, ''])
-        .where.not(official: true, founder: false) # rubocop:disable Rails/WhereNotWithMultipleConditions -- NAND is the intent
-  }
 
   def self.founder_account
     founder.order(:id).first

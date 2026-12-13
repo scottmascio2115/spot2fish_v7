@@ -56,6 +56,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'home#terms_and_conditions' => -> { ['/terms-and-conditions'] },
     'home#privacy_policy' => -> { ['/privacy-policy'] },
     'home#email_enroll' => -> { [email_enroll_path] },
+    'unsubscribes#show' => -> { [unsubscribe_path(token: owner.generate_token_for(:unsubscribe), type: 'winback')] },
     'public_spots#index' => -> { [public_spots_path, public_spots_path(q: 'honey')] },
     'public_spots#map' => -> { [public_spots_map_path] },
     'public_spots#map_data' => -> { [public_spots_map_data_path] },

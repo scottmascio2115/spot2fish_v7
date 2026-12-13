@@ -1,0 +1,192 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# The signed unsubscribe page: /unsubscribe?token=<User#generate_token_for(:unsubscribe)>&type=<type>.
+# GET only shows what will stop (mail scanners prefetch links); the POST is the
+# one-click request a mail provider sends (RFC 8058): no session, no CSRF
+# token, body "List-Unsubscribe=One-Click". The signed token is the credential.
+RSpec.describe 'One-click unsubscribe', type: :request do
+  let(:user) { create(:user, email: 'unsub.subject@example.com', email_enrolled: true) }
+  let(:other) { create(:user, email_enrolled: true) }
+  let(:token) { user.generate_token_for(:unsubscribe) }
+  let(:one_click) { { 'List-Unsubscribe' => 'One-Click' } }
+
+  def preferences(member)
+    member.reload.slice(:email_enrolled, :email_opt_outs, :updated_at)
+  end
+
+  around do |example|
+    original = ActionController::Base.allow_forgery_protection
+    # Prove the POST works without a CSRF token, as production checks one.
+    ActionController::Base.allow_forgery_protection = true
+    example.run
+  ensure
+    ActionController::Base.allow_forgery_protection = original
+  end
+
+  describe 'GET /unsubscribe' do
+    it 'GET shows the confirmation and does not change preferences' do
+      before = [preferences(user), preferences(other)]
+
+      get unsubscribe_path(token: token, type: 'winback')
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('reminders about your saved spots and catches')
+      expect(response.body).not_to include('all Spot2Fish emails')
+      expect(response.body).not_to include(user.email)
+      buttons = response.parsed_body.css('form[method="post"] button')
+      expect(buttons.size).to eq(1)
+      expect(buttons.sole['class'].split).to include('m3-btn', 'm3-btn--filled')
+      form = response.parsed_body.at_css('form[method="post"]')
+      expect(form['action']).to eq(unsubscribe_path(token: token, type: 'winback'))
+      expect(response.headers['Referrer-Policy']).to eq('no-referrer')
+
+      get unsubscribe_path(token: token)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('all Spot2Fish emails')
+      expect(response.body).not_to include('reminders about your saved spots and catches')
+      expect([preferences(user), preferences(other)]).to eq(before)
+    end
+
+    it 'names all email for a type it does not know' do
+      get unsubscribe_path(token: token, type: 'newsletter')
+
+      expect(response.body).to include('all Spot2Fish emails')
+    end
+
+    it 'has a description for every email type' do
+      EmailPreferences::TYPES.each do |type|
+        get unsubscribe_path(token: token, type: type)
+
+        expect(response.body).not_to include('all Spot2Fish emails')
+      end
+    end
+  end
+
+  describe 'POST /unsubscribe' do
+    it 'one-click POST with a type opts out of that type only' do
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("You're unsubscribed")
+      expect(response.headers['Referrer-Policy']).to eq('no-referrer')
+      user.reload
+      expect(user.email_opt_outs).to eq(%w[winback])
+      expect(user.email_enrolled).to be(true)
+      expect(other.reload.email_opt_outs).to eq([])
+    end
+
+    it 'is idempotent' do
+      2.times { post unsubscribe_path(token: token, type: 'winback'), params: one_click }
+
+      expect(response).to have_http_status(:ok)
+      expect(user.reload.email_opt_outs).to eq(%w[winback])
+    end
+
+    it 'one-click POST without a known type opts out of all email' do
+      second = create(:user, email_enrolled: true)
+      other # created before the requests
+
+      post unsubscribe_path(token: token), params: one_click
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("You're unsubscribed")
+      expect(user.reload.email_enrolled).to be(false)
+      expect(user.email_opt_outs).to eq([])
+
+      post unsubscribe_path(token: second.generate_token_for(:unsubscribe), type: 'newsletter'), params: one_click
+      expect(response).to have_http_status(:ok)
+      expect(second.reload.email_enrolled).to be(false)
+      expect(other.reload.email_enrolled).to be(true)
+    end
+
+    it 'works for a member whose record no longer passes validation' do
+      user.update_column(:agreed_to_terms, false)
+
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+
+      expect(user.reload.email_opt_outs).to eq(%w[winback])
+    end
+  end
+
+  it 'rejects an invalid token without changing anyone' do
+    other_purpose = [user.signed_id(purpose: :unsubscribe), user.signed_id, user.send(:set_reset_password_token)]
+    invalid = [nil, '', "#{token}x", token[0..-3], token.sub(/.\z/) { |c| c == 'A' ? 'B' : 'A' }, *other_purpose]
+    before = [preferences(user), preferences(other)]
+
+    invalid.each do |bad|
+      [[:get, {}], [:post, one_click]].each do |verb, params|
+        send(verb, unsubscribe_path(token: bad, type: 'winback'), params: params)
+
+        expect(response).to have_http_status(:not_found), "#{verb} #{bad.inspect}"
+        expect(response.body).to include("This unsubscribe link isn't valid")
+        expect(response.body).not_to include('<form')
+      end
+    end
+    post '/unsubscribe?token[]=x', params: one_click
+    expect(response).to have_http_status(:not_found)
+
+    expect([preferences(user), preferences(other)]).to eq(before)
+  end
+
+  describe 'request log' do
+    let(:io) { StringIO.new }
+
+    around do |example|
+      sink = StructuredLog.logger(io)
+      sink.level = Logger::INFO
+      Rails.logger.broadcast_to(sink)
+      StructuredLog.install!
+      example.run
+    ensure
+      StructuredLog::RequestSubscriber.detach_from(:action_controller)
+      ActionController::LogSubscriber.attach_to(:action_controller)
+      ActionView::LogSubscriber.attach_to(:action_view)
+      Rails.logger.stop_broadcasting_to(sink)
+    end
+
+    before do
+      # The "Started GET ..." line comes from middleware built at boot; give the
+      # stock middleware the replacement's message (as spec/requests/structured_log_spec.rb).
+      allow_any_instance_of(Rails::Rack::Logger).to receive(:started_request_message) do |_logger, request|
+        StructuredLog.started_entry(request)
+      end
+    end
+
+    it 'request log line does not carry the token' do
+      get unsubscribe_path(token: token, type: 'winback')
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+
+      lines = io.string.lines.map { |line| JSON.parse(line) }.select { |entry| entry['event'] == 'request' }
+      expect(lines.map { |line| [line['method'], line['path'], line['status']] })
+        .to eq([['GET', '/unsubscribe', 200], ['POST', '/unsubscribe', 200]])
+      expect(io.string).not_to include(token)
+      expect(io.string).not_to include(user.email)
+    end
+  end
+
+  describe 'Sentry', :sentry_capture, sentry_traces: 1.0 do
+    let(:headers) { { 'HTTP_REFERER' => "https://www.example.com/unsubscribe?token=#{token}&type=winback" } }
+
+    it 'Sentry error events and transactions from /unsubscribe do not carry the token' do
+      get unsubscribe_path(token: token, type: 'winback'), headers: headers
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click, headers: headers
+      allow(User).to receive(:find_by_token_for).and_raise(RuntimeError, 'token lookup failed')
+      expect { get unsubscribe_path(token: token, type: 'winback'), headers: headers }
+        .to raise_error(RuntimeError, 'token lookup failed')
+      expect { post unsubscribe_path(token: token), params: one_click, headers: headers }
+        .to raise_error(RuntimeError, 'token lookup failed')
+
+      expect(sentry_error_events.size).to eq(2)
+      expect(sentry_transactions.size).to eq(4)
+      expect(sentry_transactions.map { |t| sent(t)['transaction'] })
+        .to eq(%w[UnsubscribesController#show UnsubscribesController#create] * 2)
+      sentry_events.each do |event|
+        expect(sent(event).to_json).not_to include(token)
+        expect(sent(event).to_json).not_to include(user.email)
+      end
+      expect(sent(sentry_error_events.first)['request']['url']).to eq('http://www.example.com/unsubscribe')
+    end
+  end
+end

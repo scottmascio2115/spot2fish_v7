@@ -40,7 +40,9 @@ module CsrfProbe
     # Controllers that skip CSRF on purpose, so a browser request is not
     # refused. Development-only routes are not drawn in the test app.
     NO_CSRF_BY_DESIGN = {
-      'dev_sessions#create' => 'development-only passwordless login; not routed in production'
+      'dev_sessions#create' => 'development-only passwordless login; not routed in production',
+      'unsubscribes#create' => 'RFC 8058 one-click unsubscribe: mail providers post it with no session or CSRF ' \
+                               'token; the signed token in the URL is the credential'
     }.freeze
 
     # Rails' own state-changing routes (direct uploads, Action Mailbox) are
