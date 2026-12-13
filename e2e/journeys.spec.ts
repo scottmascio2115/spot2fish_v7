@@ -971,4 +971,25 @@ test.describe('angler journeys', () => {
     await expectFlash(visitor, /successfully unsubscribed/i);
     expect(await backdoor('email_enrolled', { emails: [stranger] })).toEqual({ [stranger]: false });
   });
+
+  test('signed unsubscribe: the page\'s button opts out of one email type and shows the result, signed out', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'member' }]);
+    const { path } = await backdoor<{ path: string }>('unsubscribe_link', { user_id: anglers.member.id, type: 'winback' });
+
+    // Opening the link (as a mail scanner would) changes nothing.
+    const visitor = await (await newVisitor(browser)).newPage();
+    await visitor.goto(path);
+    await expect(visitor.getByRole('heading', { name: /^unsubscribe$/i })).toBeVisible();
+    await expect(visitor.getByText(/reminders about your saved spots and catches/i)).toBeVisible();
+    expect(await backdoor('email_preferences', { user_id: anglers.member.id }))
+      .toEqual({ email_enrolled: true, email_opt_outs: [] });
+
+    // Turbo Drive submits the button; the result must appear in the page.
+    await visitor.getByRole('button', { name: /^unsubscribe$/i }).click();
+    await expect(visitor.getByRole('heading', { name: /you're unsubscribed/i })).toBeVisible();
+    await expect(visitor.getByRole('button', { name: /^unsubscribe$/i })).toHaveCount(0);
+    expect(await backdoor('email_preferences', { user_id: anglers.member.id }))
+      .toEqual({ email_enrolled: true, email_opt_outs: ['winback'] });
+  });
 });

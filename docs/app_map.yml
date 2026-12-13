@@ -522,8 +522,10 @@ features:
     name: Welcome and announcement emails
     summary: >-
       Welcome email on sign-up, feature and iOS-app announcement broadcasts to
-      enrolled members, and the public unsubscribe form.
-    routes: [/email_enroll, POST /email]
+      enrolled members, the public unsubscribe form, the signed one-click
+      unsubscribe page (/unsubscribe?token=&type=) and per-type email opt-outs
+      (EmailPreferences on User).
+    routes: [/email_enroll, POST /email, /unsubscribe, POST /unsubscribe]
     code:
       - app/jobs/user_welcome_job.rb
       - app/mailers/welcome_emailer.rb
@@ -535,6 +537,10 @@ features:
       - app/views/feature_announcement_mailer/**
       - app/views/ios_announcement_mailer/**
       - app/views/home/email_enroll.html.erb
+      - app/controllers/unsubscribes_controller.rb
+      - app/views/unsubscribes/**
+      - app/models/concerns/email_preferences.rb
+      - db/migrate/20261212130000_add_email_preferences_to_users.rb
       - app/views/layouts/mailer.*
       - app/views/layouts/_email_footer.html.erb
       - lib/tasks/email.rake
@@ -548,8 +554,26 @@ features:
       - spec/services/ios_announcement_broadcast_spec.rb
       - spec/requests/unsubscribe_spec.rb
       - spec/requests/unsubscribe_throttle_spec.rb
+      - spec/requests/one_click_unsubscribe_spec.rb
+      - spec/requests/one_click_unsubscribe_qa_spec.rb
+      - spec/requests/unsubscribes_spec.rb
+      - spec/models/email_preferences_spec.rb
+      - spec/models/concerns/email_preferences_spec.rb
+      - spec/migrations/add_email_preferences_to_users_spec.rb
       - spec/tasks/email_*_spec.rb
-    notes: Broadcast rake tasks are idempotent; sending email to real users needs Scott.
+    notes: >-
+      Broadcast rake tasks are idempotent; sending email to real users needs Scott.
+      email_enrolled is the global switch, users.email_opt_outs the per-type one
+      (EmailPreferences::TYPES; a new type needs no migration). The unsubscribe
+      token (User generates_token_for :unsubscribe, no expiry) stays in the query
+      string, never the path, so Sentry and the request log drop it; GET never
+      writes (mail scanners prefetch), POST is the RFC 8058 one-click request
+      (no CSRF token) and skips authenticate_user!/ensure_eula! on purpose.
+      The unsubscribe views set content_for :skip_analytics so layouts/_analytics
+      loads no GA/Plausible script (they send document.location, token included).
+      The page's button is submitted by Turbo (web and iOS app), which will not
+      render a 200 HTML form response: a turbo-stream Accept gets
+      create.turbo_stream.erb (replaces #unsubscribe); one-click POSTs get HTML.
 
   - id: public_seo
     name: Public SEO pages

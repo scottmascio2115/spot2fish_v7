@@ -17,6 +17,8 @@ module RouteAccess
     'home#privacy_policy' => 'legal page, linked from sign-up',
     'home#email_enroll' => 'unsubscribe form, linked from every email footer',
     'home#email' => 'unsubscribe submit: must work without an account',
+    'unsubscribes#show' => 'signed unsubscribe page: the emailed token is the credential; GET never writes',
+    'unsubscribes#create' => 'one-click unsubscribe (RFC 8058): the emailed token is the credential',
     'marketing#fishing_spot_finder' => 'SEO landing page',
     'marketing#faq' => 'SEO page',
     'agentic_flows#show' => 'public engineering page',

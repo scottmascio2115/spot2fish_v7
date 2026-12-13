@@ -1,0 +1,4 @@
+<%# The URL carries the unsubscribe token: no third-party analytics here. %>
+<% content_for :skip_analytics, true %>
+<% content_for :title, 'Unsubscribed' %>
+<%= render 'result', stops: @stops %>
