@@ -1,7 +1,7 @@
 ---
 id: S2F-021
 title: Anglers back after 30+ quiet days see a one-time welcome-back card on the feed with crew counts and log-a-catch / save-a-spot buttons (server-rendered, no dismiss yet)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-021-welcome-back-feed-card
 depends_on: [S2F-020, S2F-023]
@@ -14,8 +14,8 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [feed, frontend, spot-privacy, test, check]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+attempts: { review: 0, qa: 0, tests: 1, conflicts: 0, refine: 2 }
+risk: auto_merge/high    # test-author closed missing_spec gap at e814617 (bin/risk-score --base 92e0e96)
 pr: 273
 ---
 
@@ -175,3 +175,50 @@ Also checked:
 - **Not done.** `FEATURE_WELCOME_BACK=admins` was not tried in the browser; `FeatureFlag` covers it in its own unit spec.
 
 Verdict: pass
+
+## Risk
+
+Verdict: more_tests
+Head: 32d5448 (stacked on PR 268 / S2F-023 head 92e0e96; scored with `--base 92e0e96` so only this card's diff counts)
+Tier: high, 42 structural points (+20 auth: app/controllers/concerns/welcome_back_card.rb; +10 feed: feed_controller.rb, feed/_welcome_back.html.erb, feed/index.html.erb; +12 size: 10 files, 430 lines)
+Specs: bin/rspec without system specs (no Chrome in this session): 4183 examples, 0 failures, 62 pending (Azurite, unreachable). `CI gate` on 32d5448: success (covers system specs). `yarn test:coverage`: lines 100%, branches 99.08%.
+Changed-line coverage: 100.0% (14/14), tier needs 95%.
+Hard stops: none.
+
+Gaps:
+1. app/controllers/concerns/welcome_back_card.rb (whole file, new): script rule `missing_spec` wants a unit spec at spec/controllers/concerns/welcome_back_card_spec.rb (host controller double: runs only for html, no page param, type all, flag on; no WelcomeBack query when flag off; marks seen only when eligible). Lines are already covered through spec/requests/feed_welcome_back_spec.rb, so this is a placement gap only.
+
+History: round 1: more_tests/high (first score).
+
+## Visual
+History: round 1 (this one), 2026-12-13, origin/main 093292e vs PR head 32d5448.
+
+Setup: own worktree and scratch dev DB (`spot2fish_visual_s2f-021`, seeded on main, `db:migrate` on the branch: nothing pending), port 3121, `playwright.visual.config.ts`. Pages: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`) plus `/catches/new` and `/spots/new` (the card's button targets), desktop (1280) and mobile (Pixel 7, 412), 24 shots. The dev-login angler (user 1) was then made eligible in the scratch DB (account and own catches/saves backdated 45-60 days): `WelcomeBack` eligible, crew 2 catches / 18 spots.
+
+| Run | Result |
+|---|---|
+| Branch, flag unset, angler not eligible, x2 | 24/24 identical to main |
+| Branch, flag unset, angler eligible, x2 | 24/24 identical to main; `welcome_back_seen_at` stayed null. So the rebuilt icon font renders every existing icon on these 12 pages unchanged |
+| Branch, `FEATURE_WELCOME_BACK=on`, eligible, `/feed` desktop + mobile, x2 (seen_at reset before each) | only difference is the new card, same in both runs |
+| Branch, flag on, full default suite once | 23/24 identical; desktop `/feed` shows the card (intended); mobile `/feed`, run next, does not, because desktop had already recorded it as seen (criterion 3) |
+
+Differences:
+- `/feed`, desktop and mobile, flag on: **intended** (criterion 1: "below the filter, above the composer ... 'Welcome back!' ... 'Log a catch' ... 'Save a spot'"). The card sits between the filter row and the composer. Everything below it shifts down by the card's height (desktop +75 px, card 1092x75; mobile +107 px, card 380x148). Nothing else changes. There is no horizontal scroll (mobile scrollWidth 412 = viewport). Desktop: icon, title and text on the left, buttons on the right, in one row. Mobile: the buttons wrap under the text and stay inside the card. The `waving_hand`, `phishing` and `add_location_alt` glyphs render as icons, not ligature text. The card uses the same `m3-next-step` container and buttons as the first-create nudge, and the dark text on the teal container is easy to read. Screenshots: /tmp/visual-S2F-021/feed-flag-off-{desktop,mobile}.png (expected), feed-flag-on-{desktop,mobile}.png (actual), feed-diff-{desktop,mobile}.png, card-{desktop,mobile}.png; main baseline /tmp/visual-S2F-021/main-baseline/.
+- Noise (harness, not app): (a) the dev login follows its redirect to `/feed`. That request carries `Accept: */*`, so it is not `format.html?`, and the card stays unrecorded until the captured `/feed?seed=..`. For the per-project captures I signed in with `maxRedirects: 0` and then visited `/spots` first. (b) User 1 has not seen the onboarding tour, so the masked Shepherd step and its overlay cover the middle of `/feed` on main and on the branch alike. I marked the tour as seen in the scratch DB to get the clean card shots above. (c) The "Signed in as" snackbar appeared when `/feed` was the first page after the login; it shows on main too.
+
+Observation (not a fix for this card): on the `secondary-container` background, the tonal "Save a spot" button has no visible container, so it reads like a text button. The existing first-create nudge (`shared/_next_step`, its Trophy Case button) looks the same way, and the card's design asks for `m3-btn--tonal`.
+
+Verdict: pass
+
+## Privacy
+- 2026-12-13 privacy-auditor at 32d5448 (diff 92e0e96..32d5448): clean; view renders counts only (closes S2F-023 follow-up). 1 LOW, no action: exact counts are safe only because they come from public, unreported, publicly_listed content; keep the spec assertions that pin that scoping.
+
+## Tests
+History: round 1 (this one), 2026-12-13, head 32d5448 -> e814617.
+
+- Gap 1 (`missing_spec`, app/controllers/concerns/welcome_back_card.rb): closed. New `spec/controllers/concerns/welcome_back_card_spec.rb` (11 examples, frozen clock via `travel_to`), added to the `feed` feature specs in `docs/app_map.yml`. A plain host class includes the concern and supplies request/params/feed_type/current_user. Covers: eligible fresh HTML "All" load -> returns the viewer's WelcomeBack and writes `welcome_back_seen_at = now`; next load -> nil (once per return); active angler -> nil, nothing written; flag off for the viewer -> nil, `WelcomeBack.new` never called, nothing written; flag off for someone else -> card still shown (flag is checked for `current_user`); JSON, paged, paged turbo-stream and `type=catches` -> nil, WelcomeBack not built, nothing written; blank `page` counts as fresh; method stays private.
+- Proven to fail without the change: on origin/main the concern does not exist (spec cannot load). Also mutation-checked against the branch code: each of 10 hand mutants (drop the html? / page / feed_type / flag / eligible? / mark_seen! guard, flag checked for nil, return nil, build WelcomeBack before the flag, make the method public) fails at least one example.
+- Note (not a bug): `Mime[:turbo_stream].html?` is true in Rails, so the concern's `html?` guard alone does not block turbo-stream; `page_unless_paging` turns page-less turbo-stream GETs into HTML and paged ones are blocked by the `page` guard. The spec pins the paged turbo-stream case.
+- Bugs found: none.
+- Runs: new spec green under SPEC_CLOCK unset, utc-midnight, month-end, year-end, leap-day; rubocop clean; `bin/test-hygiene` clean; `bin/app-map --check` ok; non-system suite 4013 examples, 0 failures, 62 pending.
+- `bin/risk-score --base 92e0e96`: Risk: auto_merge (tier high, 42 structural points, 11 files, 541 lines), changed-line coverage 100.0% (14/14), no gaps.

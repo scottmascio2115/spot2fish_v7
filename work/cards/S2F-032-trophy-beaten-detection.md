@@ -1,7 +1,7 @@
 ---
 id: S2F-032
 title: A real new trophy record queues one "your record was beaten" notice for the previous holder, at most one a day (delivers nothing yet)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-032-trophy-beaten-detection
 depends_on: [S2F-031]   # the daily cap writes users.trophy_beaten_notified_at
@@ -153,8 +153,25 @@ between trips". An admin sees it on `/admin` in S2F-036's "Trophy notices" secti
   6. Concurrency spec: two threads (shared test connection) are held at a `Concurrent::CyclicBarrier` inside the flag check until both have passed every check. Only the conditional UPDATE separates them. I swapped in a read-then-write claim and the spec failed (2 deliveries), so it does catch a racy claim.
   7. Privacy: job args are `(trophy_id, previous_catch_id)` only. No spot is loaded, nothing is logged, and no profile or JSON exposes the timestamp.
 - Review round 1, finding 1: reverted `config/mutation.yml` and `.github/workflows/mutation.yml` to their 35119c4 content (commit a56f039; split to S2F-037). `bin/risk-score --base 35119c4 --head a56f039`: auto_merge, no hard stop. Re-run 2026-12-13: `bin/rspec` non-system 4210 examples 0 failures, `bin/app-map --check` OK, `bin/lint` pass. Finding 2: `CI gate` on a56f039 pending (just pushed).
+- CI on a56f039 went red: the mutation job (run 49095285701) had one survivor, `app/services/trophy_awarder.rb:86 #award: drop call: trophy.catch: drop .catch`. Reverting `config/mutation.yml` removed `trophy_beaten_notice_spec.rb` from the trophy_awarder subject, and that spec was the one that killed it. Fixed in f3eb141 without touching `config/mutation.yml` or `.github`. I added a `describe 'handing a displaced holder to TrophyBeatenNotice'` block to `spec/services/trophy_awarder_spec.rb`, which is already the subject's spec. It has two examples, both under `freeze_time`, with `TrophyBeatenNotice.consider` spied: (a) on a displacement, `consider` is called once with `previous_catch:` the old holder catch (not the trophy) and `trigger:` the new catch; (b) for a row created from nothing it is not called. Reviewer, please note criterion 6: the existing examples in `trophy_awarder_spec.rb` are untouched and only the two new examples are added. Results on 2026-12-13: `bin/mutation-test --subject app/services/trophy_awarder.rb` scored 100% (40 mutants: 36 killed, 4 listed equivalents). `bin/rspec` non-system gave 4212 examples, 0 failures, 62 pending. `bin/rubocop` found no offenses in 693 files. The new examples pass under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day. `CI gate` on f3eb141 is pending (just pushed).
 
 ## Review
+History: round 1 @ 8375678: changes (gate files out of scope; CI gate in progress). Round 2 (this one).
+
+Verdict: approve
+Range reviewed: `git diff 8375678 f3eb141` (a56f039 revert, f3eb141 spec additions). Head f3eb141 is the PR #274 head (REST).
+
+Findings: none.
+
+- Round-1 finding 1 resolved: `git diff 35119c4 f3eb141 -- config/mutation.yml .github/` is empty, and `bin/risk-score --base 35119c4 --head f3eb141` returns `auto_merge` with no hard stop (medium tier, changed-line coverage 100%). The mutation-subject and workflow `paths:` hunks wait for S2F-037, which needs Scott.
+- Round-1 finding 2 resolved: `CI gate` on f3eb141 is `completed / success` (REST check-runs, 2026-12-13 10:21).
+- f3eb141 is tests only: it adds 24 lines to `spec/services/trophy_awarder_spec.rb:314-336`, in a new `describe` block. No existing example is edited, deleted, skipped or loosened. Criterion 6 asks that existing Trophy Case behaviour is unchanged. New examples that pin the new hand-off do not break that, and every pre-existing example still passes unedited. Acceptable.
+- Both new examples would fail without the code. The first pins `previous_catch:` to the old holder, so it kills any mutant that reads `trophy.catch` after reassignment or passes the trophy or the new catch (`app/services/trophy_awarder.rb:86-89`). The second kills removal of the `previous_catch.nil?` guard (`:95`). The stub is on the `TrophyBeatenNotice` collaborator and not on the awarder, which is the unit under test, so principle 9 holds.
+
+Review-only principles: 1 ok; 2 n/a; 3 ok (no disables; the round-1 `equivalent` entry left with the revert); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok.
+
+<details><summary>Round 1 detail (8375678)</summary>
+
 History: round 1 (this one).
 
 Verdict: changes
@@ -176,3 +193,5 @@ Optional:
 - `TrophyAwarder#award` now loads `trophy.catch` on every holder change, even when `@trigger` is nil. Reading it only when there is a trigger would save one primary-key lookup on moderation and deletion paths. This is not blocking.
 
 Review-only principles: 1 ok; 2 n/a; 3 ok (no disables; the one new `equivalent` entry, `.to_sym` used as a `where.not` key, really is equivalent, but it leaves with finding 1); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok.
+
+</details>
