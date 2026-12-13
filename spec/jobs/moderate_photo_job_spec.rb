@@ -326,6 +326,75 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       expect(reported.join).not_to include('x.png', record.user.email, record.photo.blob.key)
       expect(reported.join).not_to include(Base64.strict_encode64(record.photo.download)[0, 40])
     end
+
+    # QA (S2F-030): independent checks through the real service.
+    describe 'QA edge cases' do
+      [Net::ReadTimeout, Net::OpenTimeout, Errno::ECONNREFUSED, SocketError].each do |failure|
+        it "retries #{failure} reaching Azure, then records one failure with no verdict" do
+          allow(ContentModerationService).to receive(:post).and_raise(failure)
+          record
+
+          moderate(record)
+
+          expect(ContentModerationService).to have_received(:post).exactly(described_class::ATTEMPTS).times
+          expect_one_failure_and_no_verdict
+          expect(Sentry).to have_received(:capture_exception)
+            .with(an_instance_of(failure), extra: { unscreened_photo: "Post##{record.id} photo" })
+        end
+      end
+
+      it 'stops at a 400 that follows a 500, with one failure and one Sentry event' do
+        answers = [500, 400].map do |status|
+          instance_double(HTTParty::Response, success?: false, code: status, body: '')
+        end
+        allow(ContentModerationService).to receive(:post).and_return(*answers)
+        record
+
+        moderate(record)
+
+        expect(ContentModerationService).to have_received(:post).twice
+        expect_one_failure_and_no_verdict
+        expect(Sentry).to have_received(:capture_exception)
+          .with(an_instance_of(ContentModerationService::PermanentError), extra: hash_including(azure_status: 400))
+      end
+
+      it 'records an empty upload as one failure without calling Azure' do
+        allow(ContentModerationService).to receive(:post)
+        photo_post = create(:post)
+        photo_post.photo.attach(io: StringIO.new(''), filename: 'x.jpg', content_type: 'image/jpeg')
+
+        moderate(photo_post)
+
+        expect(ContentModerationService).not_to have_received(:post)
+        expect(PhotoScreening.find_by(blob_id: photo_post.photo.blob.id))
+          .to have_attributes(status: 'failed', attempts: 1)
+      end
+
+      it 'leaves an avatar Azure refuses attached, unpurged and unmailed' do
+        azure_answers(400)
+        user = create(:user)
+        user.avatar.attach(io: StringIO.new(TestImages.png), filename: 'a.png', content_type: 'image/png')
+        clear_enqueued_jobs
+
+        perform_enqueued_jobs(only: described_class) { described_class.perform_later('User', user.id, 'avatar') }
+
+        expect(ContentModerationService).to have_received(:post).once
+        expect(user.reload.avatar).to be_attached
+        expect(PhotoScreening.find_by(blob_id: user.avatar.blob.id)).to have_attributes(status: 'failed', attempts: 1)
+        expect(enqueued_jobs).to be_empty
+        expect(Sentry).not_to have_received(:capture_message)
+      end
+
+      it 'does not overwrite an earlier verdict when a later run is refused' do
+        azure_answers(400)
+        record
+        PhotoScreening.record_verdict(record.photo.blob.id, safe: true)
+
+        moderate(record)
+
+        expect(screening.status).to eq('safe')
+      end
+    end
   end
 
   # The attachment row exists but the file is not in the storage service (the

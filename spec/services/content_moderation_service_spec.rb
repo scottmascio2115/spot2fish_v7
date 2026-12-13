@@ -200,5 +200,70 @@ RSpec.describe ContentModerationService do
       expect { described_class.new.analyze_image(png) }
         .to raise_error(ContentModerationService::Error)
     end
+
+    # QA (S2F-030): independent checks of the transcode and the status split.
+    describe 'QA edge cases' do
+      it 'fits a tall photo to 2048 px on its height, not its width' do
+        sent = posted_image { described_class.new.analyze_image(TestImages.png(width: 1000, height: 3000)) }
+
+        expect(TestImages.jpeg?(sent)).to be(true)
+        expect(TestImages.dimensions(sent).max).to eq(2048)
+        expect(TestImages.dimensions(sent).last).to eq(2048)
+      end
+
+      it 're-encodes a photo that is already a JPEG instead of passing its bytes through' do
+        original = posted_image { described_class.new.analyze_image(TestImages.png(width: 3000, height: 2000)) }
+        expect(TestImages.dimensions(original)).to eq([2048, 1365])
+
+        sent = posted_image { described_class.new.analyze_image(original + 'trailing'.b) }
+
+        expect(TestImages.jpeg?(sent)).to be(true)
+        expect(sent).not_to end_with('trailing')
+      end
+
+      it 'raises PermanentError without calling Azure for an empty file, a PDF or a truncated header' do
+        allow(described_class).to receive(:post)
+
+        ['', "%PDF-1.4\n%%EOF\n", 'GIF89a', "\xFF\xD8\xFF".b].each do |bytes|
+          expect { described_class.new.analyze_image(bytes) }
+            .to raise_error(ContentModerationService::PermanentError) { |e|
+              expect([e.status, e.azure_code]).to eq([nil, 'unreadable_image'])
+            }
+        end
+        expect(described_class).not_to have_received(:post)
+      end
+
+      it 'treats only 429 as transient at the edges of the 4xx range' do
+        { 399 => false, 400 => true, 428 => true, 429 => false, 430 => true, 499 => true, 500 => false }
+          .each do |status, permanent|
+            allow(described_class).to receive(:post).and_return(azure_refusal(status))
+
+            expect { described_class.new.analyze_image(png) }.to raise_error(ContentModerationService::Error) { |e|
+              expect([status, e.is_a?(ContentModerationService::PermanentError)]).to eq([status, permanent])
+            }
+          end
+      end
+
+      it "removes escape sequences and line breaks from Azure's code as well as its message" do
+        body = { error: { code: "Invalid\r\n[moderation] forged", message: "\e[31mred\e[0m\r\nline two" } }.to_json
+        allow(described_class).to receive(:post).and_return(azure_refusal(400, body))
+
+        expect { described_class.new.analyze_image(png) }.to raise_error(ContentModerationService::PermanentError) { |e|
+          expect(e.azure_code).to eq('Invalid[moderation] forged')
+          expect(e.azure_message).to eq('[31mred[0mline two')
+          expect(e.message).not_to match(/[\r\n\e]/)
+        }
+      end
+
+      it 'truncates a multibyte message to 200 characters without breaking the encoding' do
+        body = { error: { code: 'X', message: 'é' * 300 } }.to_json
+        allow(described_class).to receive(:post).and_return(azure_refusal(400, body))
+
+        expect { described_class.new.analyze_image(png) }.to raise_error(ContentModerationService::PermanentError) { |e|
+          expect(e.azure_message).to eq('é' * 200)
+          expect(e.azure_message).to be_valid_encoding
+        }
+      end
+    end
   end
 end
