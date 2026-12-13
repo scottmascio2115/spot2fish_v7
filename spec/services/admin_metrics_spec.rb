@@ -281,6 +281,80 @@ RSpec.describe AdminMetrics do
       expect(metrics.returned_anglers.values).to all(eq(0))
     end
 
+    describe '#winback_stats' do
+      def sent(at, **attrs)
+        create(:user, winback_email_sent_at: at, **attrs)
+      end
+
+      it 'winback_stats counts sends and returns in the window' do
+        by_catch = sent(now - 10.days)
+        log_catch(by_catch, at: now - 5.days)
+        by_spot = sent(now - 30.days) # the window's first instant is in
+        save_spot(by_spot, at: now - 1.hour)
+        before_only = sent(now - 10.days)
+        log_catch(before_only, at: now - 20.days)
+        save_spot(before_only, at: now - 15.days)
+        same_instant = sent(now - 4.days) # activity exactly at the send is not "after"
+        log_catch(same_instant, at: now - 4.days)
+        sent(now - 1.day) # nothing since
+        too_old = sent(now - 30.days - 1.second)
+        log_catch(too_old, at: now - 2.days)
+        never = create(:user, winback_email_sent_at: nil)
+        log_catch(never, at: now - 2.days)
+        smoke = sent(now - 2.days, smoke_test: true)
+        log_catch(smoke, at: now - 1.day)
+
+        expect(metrics.winback_stats).to eq(sent: 5, came_back: 2, pct: 40.0)
+      end
+
+      it 'winback_stats counts a spot saved after the send, not one saved at the same instant' do
+        at_send = sent(now - 6.days)
+        save_spot(at_send, at: now - 6.days)
+        just_after = sent(now - 6.days)
+        save_spot(just_after, at: now - 6.days + 1.second)
+
+        expect(metrics.winback_stats).to eq(sent: 2, came_back: 1, pct: 50.0)
+      end
+
+      it 'winback_stats is zero, and 0% came back, when nothing was sent' do
+        log_catch(create(:user), at: now - 1.day)
+
+        expect(metrics.winback_stats).to eq(sent: 0, came_back: 0, pct: 0.0)
+      end
+
+      it 'winback_stats uses the fixed 30-day window, not the page window' do
+        log_catch(sent(now - 20.days), at: now - 1.day)
+
+        expect(described_class.new(days: 7).winback_stats).to eq(sent: 1, came_back: 1, pct: 100.0)
+      end
+
+      it 'winback_stats runs a constant number of queries' do
+        add_recipients = lambda do |count|
+          count.times do |i|
+            angler = sent(now - (i % 25).days - 1.hour)
+            log_catch(angler, at: now - (i % 25).days) if i.even?
+            save_spot(angler, at: now - 1.minute) if (i % 3).zero?
+          end
+        end
+        query_count = lambda do
+          queries = 0
+          counter = lambda do |*, payload|
+            queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+          end
+          ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.winback_stats }
+          queries
+        end
+
+        add_recipients.call(3)
+        with_three = query_count.call
+        add_recipients.call(27)
+
+        expect(query_count.call).to eq(with_three)
+        expect(with_three).to eq(1)
+        expect(metrics.winback_stats[:sent]).to eq(30)
+      end
+    end
+
     it 'win-back metrics run a constant number of queries' do
       query_count = lambda do
         queries = 0

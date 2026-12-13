@@ -63,6 +63,85 @@ RSpec.describe 'Admin email previews', type: :request do
     end
   end
 
+  describe 'the win-back preview (S2F-013)' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    before do
+      sign_in admin
+      deliveries.clear
+    end
+
+    it 'sends the win-back preview to the admin only and leaves winback_email_sent_at alone' do
+      # A lapsed member who is in the win-back audience must not get it; the
+      # admin, who is not in the audience, does.
+      bystander = create(:user, email: 'lapsed@example.com')
+      create(:catch, :spotless, user: bystander, created_at: now - 120.days)
+      expect(WinbackAudience.call).to include(bystander)
+      expect(WinbackAudience.call).not_to include(admin)
+
+      get admin_root_path
+      expect(response.parsed_body.at_css("form[action='#{admin_invoke_welcome_email_path}'] input[name='winback']"))
+        .to be_present
+      expect(response.body).to include('Send win-back email')
+
+      expect { post admin_invoke_welcome_email_path, params: { winback: 'true' } }
+        .to have_enqueued_mail(WinbackMailer, :recap).with(admin.id)
+      expect(deliveries).to be_empty # delivered later, not inside the request
+      perform_enqueued_jobs
+
+      expect(response).to redirect_to(admin_root_path)
+      expect(deliveries.size).to eq(1)
+      mail = deliveries.last
+      expect(mail.to).to eq(['admin@example.com'])
+      expect(mail.cc).to be_blank
+      expect(mail.bcc).to be_blank
+      expect(mail.subject).to eq('🎣 Your spots are waiting')
+      expect(admin.reload.winback_email_sent_at).to be_nil
+      expect(bystander.reload.winback_email_sent_at).to be_nil
+    end
+
+    it 'keeps an admin\'s earlier winback_email_sent_at unchanged' do
+      sent_at = now - 10.days
+      admin.update!(winback_email_sent_at: sent_at)
+
+      post admin_invoke_welcome_email_path, params: { winback: 'true' }
+      perform_enqueued_jobs
+
+      expect(deliveries.map(&:to)).to eq([['admin@example.com']])
+      expect(admin.reload.winback_email_sent_at).to eq(sent_at)
+    end
+
+    it 'with winback_email off there is no win-back button and the preview sends nothing' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINBACK_EMAIL' => 'off'))
+
+      get admin_root_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('Send win-back email')
+      expect(response.body).to include('Send welcome email')
+
+      expect { post admin_invoke_welcome_email_path, params: { winback: 'true' } }
+        .not_to have_enqueued_mail(WinbackMailer, :recap)
+      perform_enqueued_jobs
+
+      expect(response).to redirect_to(admin_root_path)
+      expect(deliveries).to be_empty
+    end
+
+    it 'with winback_email set to admins the admin gets the button and the preview' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINBACK_EMAIL' => 'admins'))
+
+      get admin_root_path
+      expect(response.body).to include('Send win-back email')
+
+      expect { post admin_invoke_welcome_email_path, params: { winback: 'true' } }
+        .to have_enqueued_mail(WinbackMailer, :recap).with(admin.id)
+    end
+  end
+
   describe 'without admin rights' do
     it 'sends nothing for a regular member' do
       sign_in create(:user)
@@ -72,6 +151,20 @@ RSpec.describe 'Admin email previews', type: :request do
 
       expect(response).to redirect_to(root_path)
       expect(deliveries).to be_empty
+    end
+
+    it 'a non-admin cannot trigger the win-back preview' do
+      member = create(:user)
+      sign_in member
+      deliveries.clear
+
+      expect { post admin_invoke_welcome_email_path, params: { winback: 'true' } }
+        .not_to have_enqueued_mail(WinbackMailer, :recap)
+      perform_enqueued_jobs
+
+      expect(response).to redirect_to(root_path)
+      expect(deliveries).to be_empty
+      expect(member.reload.winback_email_sent_at).to be_nil
     end
 
     it 'sends nothing for a guest' do
