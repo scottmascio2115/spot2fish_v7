@@ -20,6 +20,7 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
                           'app/controllers/ai_controller.rb: Sentry.capture_exception',
                           'app/jobs/application_job.rb: Sentry.capture_exception',
                           'app/jobs/moderate_photo_job.rb: Sentry.capture_exception',
+                          'app/jobs/moderate_photo_job.rb: Sentry.capture_exception',
                           'app/jobs/moderate_photo_job.rb: Sentry.capture_message',
                           'app/jobs/send_push_notification_job.rb: Sentry.capture_exception',
                           'app/models/concerns/account_change_notices.rb: Sentry.capture_exception',
@@ -185,8 +186,9 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
     end
   end
 
-  # These two sit behind a killed worker process and an exhausted moderation
-  # retry; the calls are made here with the arguments those sites pass.
+  # These sit behind a killed worker process, an exhausted moderation retry and
+  # a photo Azure refused for good; the calls are made here with the arguments
+  # those sites pass.
   describe 'the remaining argument forms' do
     it 'capture_message(text, level: :error, extra: {...}) as in InterruptedJobRecovery' do
       Sentry.capture_message('Dropped GeocodeSpotJob: its worker process died while it was running',
@@ -201,6 +203,20 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       Sentry.capture_exception(error, extra: { unscreened_photo: 'Post#12 photo' })
 
       expect(sent(sentry_error_events.sole)['extra']).to eq('unscreened_photo' => 'Post#12 photo')
+    end
+
+    it 'capture_exception(permanent error, extra: { unscreened_photo:, azure_* }) as in ModeratePhotoJob discard_on' do
+      refused = ContentModerationService::PermanentError.new(
+        'Content Safety request failed: status=400 code=InvalidRequestBody message=Image is too large.',
+        status: 400, azure_code: 'InvalidRequestBody', azure_message: 'Image is too large.'
+      )
+      Sentry.capture_exception(refused, extra: { unscreened_photo: 'Post#12 photo', azure_status: refused.status,
+                                                 azure_code: refused.azure_code, azure_message: refused.azure_message })
+
+      event = sent(sentry_error_events.sole)
+      expect(event['exception']['values'].last).to include('type' => 'ContentModerationService::PermanentError')
+      expect(event['extra']).to eq('unscreened_photo' => 'Post#12 photo', 'azure_status' => 400,
+                                   'azure_code' => 'InvalidRequestBody', 'azure_message' => 'Image is too large.')
     end
 
     it 'capture_message(text) as in ModeratePhotoJob' do

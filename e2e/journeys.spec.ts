@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { createHash } from 'node:crypto';
 import {
-  PASSWORD, UNSAFE_MARKER, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -444,17 +443,23 @@ test.describe('angler journeys', () => {
       await expect(card).toBeVisible();
       return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
     };
-    const moderated = async (photo: Buffer) => {
-      const sha256 = createHash('sha256').update(photo).digest('hex');
-      await expect.poll(async () => (await stubCalls('moderation')).some((call) => call.sha256 === sha256),
-        { message: 'the moderation job sent this exact photo for screening', timeout: 30_000 }).toBe(true);
+    // The job sends moderation a stripped JPEG, not the uploaded bytes, so a
+    // photo is recognised by its pixel size: a width unique to this run (well
+    // under the 2048 px the app downscales to) and its own height.
+    const width = 64 + (Number(run) % 1900);
+    const moderated = async (size: { width: number; height: number }, since: number, unsafe: boolean) => {
+      await expect.poll(async () => (await stubCalls('moderation')).some((call) => Number(call.at) >= since
+        && call.jpeg === true && call.width === size.width && call.height === size.height && call.unsafe === unsafe),
+      { message: `the moderation job sent this ${size.width}x${size.height} photo as a JPEG for screening`, timeout: 30_000 }).toBe(true);
     };
 
     // A private catch with a photo.
-    const photo = pngFixture(`catch ${run}`);
+    const size = { width, height: 32 };
+    const photo = pngFixture(`catch ${run}`, [30, 120, 200], size);
     const notes = `Private notes ${run}`;
+    const uploadedAt = Date.now();
     const catchPath = await logCatch({ photo, weight: '6.5', length: '21', notes, share: false });
-    await moderated(photo);
+    await moderated(size, uploadedAt, false);
 
     await angler.goto('/catches');
     const mine = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: notes });
@@ -496,9 +501,11 @@ test.describe('angler journeys', () => {
     // A photo the screening flags: the catch is pulled for review on its own,
     // through the queue, and its angler is told by mail.
     const flaggedNotes = `Flagged notes ${run}`;
-    const flaggedPhoto = pngFixture(`${UNSAFE_MARKER} ${run}`, [200, 40, 40]);
+    const flaggedSize = { width, height: UNSAFE_PHOTO_HEIGHT };
+    const flaggedPhoto = pngFixture(`flagged ${run}`, [200, 40, 40], flaggedSize);
+    const flaggedAt = Date.now();
     const flaggedPath = await logCatch({ photo: flaggedPhoto, weight: '9.9', length: '30', notes: flaggedNotes, share: true });
-    await moderated(flaggedPhoto);
+    await moderated(flaggedSize, flaggedAt, true);
     await waitForMail(anglers.angler.email, /is under review/i);
     await crew.goto(flaggedPath);
     await expect(crew).toHaveURL(/\/catches$/);
