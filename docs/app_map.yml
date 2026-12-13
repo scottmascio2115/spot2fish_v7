@@ -515,6 +515,7 @@ features:
       - spec/requests/admin_spec.rb
       - spec/requests/admin_pagination_spec.rb
       - spec/requests/admin_preview_emails_spec.rb
+      - spec/requests/admin/dashboard_spec.rb
       - spec/models/email_prospect_spec.rb
       - spec/services/admin_metrics_spec.rb
       - spec/services/angler_activity_spec.rb
