@@ -62,8 +62,8 @@ class TrophyBeatenNotice
 
   # Rules 4-6 (the new holder is the trigger by now): another angler, no block, flag on for the previous holder.
   def notice_allowed?
-    @trophy.catch.user_id != @previous.user_id &&
-      !Block.between?(@previous.user, @trophy.catch.user) &&
+    @trigger.user_id != @previous.user_id &&
+      !Block.between?(@previous.user, @trigger.user) &&
       FeatureFlag.enabled?(FLAG, @previous.user)
   end
 
