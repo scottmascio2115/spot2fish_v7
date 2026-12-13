@@ -6,6 +6,7 @@ class WelcomeEmailer < ApplicationMailer # rubocop:disable Rails/MailerName
 
   def send_welcome_email(user_id)
     @user = User.find(user_id)
+    unsubscribable(@user)
     mail(to: @user.email, subject: 'Welcome to Spot2Fish!')
   end
 end
