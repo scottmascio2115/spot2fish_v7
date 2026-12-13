@@ -231,6 +231,9 @@ subjects:
     file: app/services/trophy_beaten_notice.rb
     specs:
       - spec/services/trophy_beaten_notice_spec.rb
+    equivalent:
+      - mutant: "#still_competing?: drop call: `@trophy.category.to_sym`: drop `.to_sym`"
+        reason: "The category is only used as a hash key in where.not, where ActiveRecord treats a string and a symbol column name alike."
 
   - name: Trophy beaten notice job
     file: app/jobs/trophy_beaten_notice_job.rb

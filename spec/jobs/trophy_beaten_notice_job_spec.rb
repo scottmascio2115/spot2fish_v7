@@ -9,13 +9,19 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:fish) { create(:fish) }
-  let(:holder_angler) { create(:user) }
-  let(:challenger) { create(:user) }
+  # Ids well clear of any catch id, so code that passed a Catch where a User
+  # belongs (Block.between?, the flag) could not pass by coincidence.
+  let(:holder_angler) { create(:user, id: User.maximum(:id).to_i + 100_000) }
+  let(:challenger) { create(:user, id: User.maximum(:id).to_i + 200_000) }
   let!(:a_catch) { catch_for(holder_angler, length: 20) }
   let!(:b_catch) { catch_for(challenger, length: 25) }
   let(:trophy) { Trophy.find_by!(fish: fish, category: :length) }
 
   around { |example| freeze_time { example.run } }
+
+  # A job that hits an error is dropped and reported (ApplicationJob); the
+  # "nothing to do" paths below must return quietly instead.
+  before { allow(Sentry).to receive(:capture_exception) }
 
   def catch_for(user, length:, species: fish)
     create(:catch, :public, :with_photo, user: user, fish: species, length: length, weight: nil)
@@ -83,25 +89,24 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
   end
 
   describe 'does nothing when the record no longer stands' do
-    def expect_nothing_delivered
-      expect(run_job).to eq(0)
+    def expect_nothing_delivered(trophy_id = trophy.id, previous_catch_id = a_catch.id)
+      expect(run_job(trophy_id, previous_catch_id)).to eq(0)
       expect(notified_at).to be_nil
+      expect(Sentry).not_to have_received(:capture_exception)
     end
 
     it 'the trophy is gone' do
       trophy_id = trophy.id
       trophy.revoke!
 
-      expect(run_job(trophy_id, a_catch.id)).to eq(0)
-      expect(notified_at).to be_nil
+      expect_nothing_delivered(trophy_id)
     end
 
     it 'the previous holder\'s catch is gone' do
       trophy_id = trophy.id
       a_catch.destroy!
 
-      expect(run_job(trophy_id, a_catch.id)).to eq(0)
-      expect(notified_at).to be_nil
+      expect_nothing_delivered(trophy_id)
     end
 
     it 'the previous holder took the record back' do
@@ -166,6 +171,10 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
 
       expect_nothing_delivered
     end
+  end
+
+  it 'waits 15 minutes, past photo moderation and its retries' do
+    expect(described_class::DELAY).to eq(15.minutes)
   end
 
   it 'carries ids only and runs on the default queue' do

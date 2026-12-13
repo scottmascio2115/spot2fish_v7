@@ -57,13 +57,13 @@ class TrophyBeatenNotice
   # Rules 1-3: the saved catch took the row from a catch still competing, by
   # a strictly greater measurement.
   def outscored_by_trigger?
-    @trophy.catch_id == @trigger.id && still_competing? && measure(@trigger) > measure(@previous)
+    @trophy.catch_id == @trigger.id && still_competing? && measure(@trophy.catch) > measure(@previous)
   end
 
-  # Rules 4-6: another angler, no block, flag on for the previous holder.
+  # Rules 4-6 (the new holder is the trigger by now): another angler, no block, flag on for the previous holder.
   def notice_allowed?
-    @trigger.user_id != @previous.user_id &&
-      !Block.between?(@previous.user, @trigger.user) &&
+    @trophy.catch.user_id != @previous.user_id &&
+      !Block.between?(@previous.user, @trophy.catch.user) &&
       FeatureFlag.enabled?(FLAG, @previous.user)
   end
 

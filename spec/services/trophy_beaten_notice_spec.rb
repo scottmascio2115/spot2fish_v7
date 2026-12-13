@@ -11,8 +11,10 @@ RSpec.describe TrophyBeatenNotice do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:fish) { create(:fish) }
-  let(:holder_angler) { create(:user) }
-  let(:challenger) { create(:user) }
+  # Ids well clear of any catch id, so code that passed a Catch where a User
+  # belongs (Block.between?, the flag) could not pass by coincidence.
+  let(:holder_angler) { create(:user, id: User.maximum(:id).to_i + 100_000) }
+  let(:challenger) { create(:user, id: User.maximum(:id).to_i + 200_000) }
 
   around { |example| freeze_time { example.run } }
 
@@ -143,7 +145,15 @@ RSpec.describe TrophyBeatenNotice do
       create(:report, reportable: a_catch, user: create(:user))
       expect(trophy.catch).to eq(a_catch)
 
-      expect_no_notice { catch_for(challenger, length: 5) }
+      expect_no_notice { catch_for(challenger, length: 30) }
+      expect(trophy.catch.user).to eq(challenger)
+    end
+
+    it 'when the previous holder\'s photo was removed before the record fell' do
+      a_catch.photo.purge
+      expect(trophy.catch).to eq(a_catch)
+
+      expect_no_notice { catch_for(challenger, length: 30) }
       expect(trophy.catch.user).to eq(challenger)
     end
 
@@ -186,7 +196,7 @@ RSpec.describe TrophyBeatenNotice do
       Block.create!(blocker: holder_angler, blocked: challenger)
       expect { catch_for(challenger, length: 25) }.not_to have_enqueued_job(TrophyBeatenNoticeJob)
 
-      other = create(:user)
+      other = create(:user, id: User.maximum(:id).to_i + 300_000)
       Block.create!(blocker: other, blocked: challenger)
       expect { catch_for(other, length: 30) }.not_to have_enqueued_job(TrophyBeatenNoticeJob)
       expect(trophy.catch.user).to eq(other)
