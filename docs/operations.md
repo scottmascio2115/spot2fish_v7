@@ -67,7 +67,7 @@ red run is an alarm; the failing check names are in the log
 | `hsts` | No `Strict-Transport-Security` header, or its max-age is zero. | `config.force_ssl` was lost or a proxy strips headers. Treat as a bad deploy. |
 | `security-headers` | `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` or `X-Permitted-Cross-Domain-Policies` is missing. | Same. |
 | `csp` | No Content Security Policy header (enforced, or report-only while `CSP_REPORT_ONLY` is set). | Same. |
-| `public:<n>` | A public address in `MONITOR_PUBLIC_URLS` (monitor.yml: the pages people type, on `www` and the bare domain) does not end in a 200 HTML page after redirects. | If the same page passes on the platform hostname, it is the domain, not the release: the bare domain is not a platform domain, so it relies on the registrar forwarding it to `www` with the path kept. Fix DNS or forwarding; do not roll back. |
+| `public:<n>` | A public address in `MONITOR_PUBLIC_URLS` (monitor.yml: the pages people type; `www` only for now, the bare domain is commented out there until its forwarding keeps the path) does not end in a 200 HTML page after redirects. | If the same page passes on the platform hostname, it is the domain, not the release: the bare domain is not a platform domain, so it relies on the registrar forwarding it to `www` with the path kept. Fix DNS or forwarding; do not roll back. |
 
 Limits of this signal: GitHub may start a scheduled run late or skip one under
 load, and disables schedules in a repository with no activity for 60 days. A
