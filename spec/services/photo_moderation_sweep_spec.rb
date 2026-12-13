@@ -437,6 +437,101 @@ RSpec.describe PhotoModerationSweep, :photo_moderation, type: :job do
     end
   end
 
+  # Independent QA checks (S2F-038): edges the examples above do not pin.
+  describe 'the one-time re-screen, at its edges' do
+    let(:now) { cutoff - 1.week }
+
+    before { travel_to(now) }
+
+    def abandon(record, failed_at: cutoff - 2.weeks)
+      blob_id = record.public_send(record.is_a?(User) ? :avatar : :photo).blob.id
+      PhotoScreening.create!(blob_id: blob_id, status: 'failed', attempts: described_class::MAX_ATTEMPTS,
+                             created_at: failed_at, updated_at: failed_at)
+      record
+    end
+
+    def sweep_and_run
+      perform_enqueued_jobs(only: ModeratePhotoJob) { described_class.call }
+    end
+
+    it 're-queues a photo whose last failure was one second before the cutoff' do
+      post = abandon(with_photo(create(:post), age: 3.weeks), failed_at: cutoff - 1.second)
+
+      expect { described_class.call }.to have_enqueued_job(ModeratePhotoJob).with('Post', post.id, 'photo')
+    end
+
+    it 're-queues abandoned catch photos and avatars too, not only post photos' do
+      catch_record = abandon(with_photo(create(:catch), age: 3.weeks))
+      user = abandon(with_photo(create(:user), :avatar, age: 3.weeks))
+
+      expect(described_class.call).to eq(2)
+
+      expect(ModeratePhotoJob).to have_been_enqueued.with('Catch', catch_record.id, 'photo')
+      expect(ModeratePhotoJob).to have_been_enqueued.with('User', user.id, 'avatar')
+    end
+
+    it 'never re-screens the house assets: preset avatars and official personas' do
+      preset = create(:user)
+      DefaultAvatars.attach(preset, DefaultAvatars.keys.first)
+      preset.save!
+      preset.avatar.blob.update_columns(created_at: 3.weeks.ago)
+      abandon(preset)
+      abandon(with_photo(create(:user, :official), :avatar, age: 3.weeks))
+      clear_enqueued_jobs
+
+      expect { described_class.call }.not_to have_enqueued_job(ModeratePhotoJob)
+      expect(described_class.rescreenable.count).to eq(0)
+    end
+
+    it 'still re-screens a pre-cutoff photo when the sweep first runs after the cutoff' do
+      post = abandon(with_photo(create(:post), age: 3.weeks), failed_at: cutoff - 1.day)
+      travel_to(cutoff + 3.days)
+
+      expect { described_class.call }.to have_enqueued_job(ModeratePhotoJob).with('Post', post.id, 'photo')
+    end
+
+    it 'leaves the photo alone for good once the re-screen gives it a verdict' do
+      create(:user, :admin)
+      safe_post = abandon(with_photo(create(:post), age: 3.weeks))
+      flagged_post = abandon(with_photo(create(:post), age: 3.weeks))
+      service = instance_double(ContentModerationService)
+      allow(service).to receive(:analyze_image).and_return(safe, unsafe)
+      allow(ContentModerationService).to receive(:new).and_return(service)
+
+      sweep_and_run
+      travel_to(now + 2.days)
+
+      expect { 5.times { described_class.call } }.not_to have_enqueued_job(ModeratePhotoJob)
+      expect(service).to have_received(:analyze_image).twice
+      statuses = PhotoScreening.where(blob_id: [safe_post, flagged_post].map { |post| post.photo.blob.id })
+                               .pluck(:status)
+      expect(statuses).to contain_exactly('safe', 'flagged')
+      expect(described_class.abandoned.count).to eq(0)
+    end
+
+    it 'deletes nothing and resets no counter when it re-queues' do
+      posts = Array.new(2) { abandon(with_photo(create(:post), age: 3.weeks)) }
+      before_rows = PhotoScreening.order(:id).pluck(:id, :status, :attempts, :updated_at)
+
+      expect do
+        with_env('240') { described_class.call }
+      end.not_to(change { [ActiveStorage::Attachment.count, ActiveStorage::Blob.count, Report.count] })
+
+      expect(enqueued_jobs.count { |job| job['job_class'] == 'ModeratePhotoJob' }).to eq(posts.size)
+      expect(PhotoScreening.order(:id).pluck(:id, :status, :attempts, :updated_at)).to eq(before_rows)
+    end
+
+    it 'gives no re-screen slot when a one-a-run limit is taken by a pending photo' do
+      abandon(with_photo(create(:post), age: 3.weeks))
+      pending_post = with_photo(create(:post))
+
+      with_env('24') { expect(described_class.call).to eq(1) }
+
+      expect(ModeratePhotoJob).to have_been_enqueued.with('Post', pending_post.id, 'photo').once
+      expect(enqueued_jobs.count { |job| job['job_class'] == 'ModeratePhotoJob' }).to eq(1)
+    end
+  end
+
   describe 'a job that was lost' do
     it 'is found again: the upload enqueued nothing, the sweep does' do
       # As for a photo uploaded before the upload-ordering fix, or a job that
