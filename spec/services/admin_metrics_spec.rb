@@ -147,4 +147,168 @@ RSpec.describe AdminMetrics do
       expect(metrics.skipper_caps).to eq(global: 1_000, member: 10, guest: 3, alert_at: 800)
     end
   end
+
+  describe 'win-back metrics' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:this_week) { Date.new(2026, 12, 7) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:)
+      create(:catch, :spotless, user: user, created_at: at)
+    end
+
+    def save_spot(user, at:)
+      UserSpot.create!(user: user, spot: create(:spot), created_at: at)
+    end
+
+    describe '#weekly_active_anglers' do
+      it 'counts each angler once per week across catches and saved spots' do
+        both = create(:user)
+        log_catch(both, at: now - 1.day)
+        save_spot(both, at: now - 1.hour)
+        spots_only = create(:user)
+        save_spot(spots_only, at: now - 2.days)
+        save_spot(spots_only, at: now - 2.days + 1.hour)
+        old_week = create(:user)
+        log_catch(old_week, at: now - 3.weeks)
+        # Monday 00:00 belongs to the new week; Sunday 23:59 to the one before.
+        save_spot(old_week, at: this_week.in_time_zone)
+        log_catch(create(:user), at: this_week.in_time_zone - 1.minute)
+        log_catch(create(:user), at: now - 13.weeks)
+
+        series = metrics.weekly_active_anglers
+
+        expect(series.keys).to eq((0..11).map { |n| this_week - (11 - n).weeks })
+        expect(series[this_week]).to eq(3)
+        expect(series[this_week - 1.week]).to eq(1)
+        expect(series[this_week - 3.weeks]).to eq(1)
+        expect(series[this_week - 2.weeks]).to eq(0)
+        expect(series.values.sum).to eq(5)
+        expect(metrics.weekly_active_anglers(weeks: 4).keys.first).to eq(this_week - 3.weeks)
+      end
+    end
+
+    describe '#lapsed_anglers' do
+      it 'buckets anglers by days since their last catch or saved spot' do
+        { 10 => :catch, 45 => :spot, 75 => :catch, 120 => :spot }.each do |days, kind|
+          angler = create(:user)
+          log_catch(angler, at: now - 200.days) # an older event never decides the bucket
+          kind == :catch ? log_catch(angler, at: now - days.days) : save_spot(angler, at: now - days.days)
+        end
+        create(:user) # never logged anything
+
+        expect(metrics.lapsed_anglers).to eq(
+          'Active (<30 days)' => 1, 'Quiet 30–59 days' => 1, 'Quiet 60–89 days' => 1, 'Quiet 90+ days' => 1
+        )
+      end
+
+      it 'puts the 30, 60 and 90 day marks in the quieter bucket and returns every key when empty' do
+        expect(metrics.lapsed_anglers.values).to eq([0, 0, 0, 0])
+
+        [29, 30, 59, 60, 89, 90].each { |days| log_catch(create(:user), at: now - days.days) }
+
+        expect(metrics.lapsed_anglers.values).to eq([1, 2, 2, 1])
+      end
+    end
+
+    describe '#returned_anglers' do
+      it 'counts anglers active again after 30+ quiet days' do
+        returning = create(:user)
+        log_catch(returning, at: this_week.in_time_zone - 31.days)
+        save_spot(returning, at: now - 1.day)
+        log_catch(create(:user), at: now - 1.hour) # first-ever activity is not a return
+        regular = create(:user)
+        log_catch(regular, at: now - 10.days)
+        save_spot(regular, at: now - 1.hour)
+        # Quiet exactly 30 days before the week started is not "more than 30".
+        borderline = create(:user)
+        log_catch(borderline, at: this_week.in_time_zone - 30.days)
+        log_catch(borderline, at: now - 1.hour)
+        # The same rule per week: back three weeks ago after two quiet months.
+        earlier = create(:user)
+        log_catch(earlier, at: now - 90.days)
+        save_spot(earlier, at: now - 3.weeks)
+        save_spot(earlier, at: now - 3.weeks + 1.hour)
+
+        series = metrics.returned_anglers
+
+        expect(series.keys).to eq(metrics.weekly_active_anglers.keys)
+        expect(series[this_week]).to eq(1)
+        expect(series[this_week - 3.weeks]).to eq(1)
+        expect(series.values.sum).to eq(2)
+        expect(metrics.returned_anglers(weeks: 2)).to eq(this_week - 1.week => 0, this_week => 1)
+      end
+
+      it 'judges a return by the latest earlier event, and counts an event at Monday 00:00 in its week' do
+        # Active long ago, but also 10 days ago: not quiet for 30 days, so no return.
+        steady = create(:user)
+        log_catch(steady, at: now - 100.days)
+        log_catch(steady, at: now - 10.days)
+        save_spot(steady, at: now - 1.hour)
+        # Back at the very first instant of this week after 40 quiet days.
+        on_the_dot = create(:user)
+        log_catch(on_the_dot, at: this_week.in_time_zone - 40.days)
+        save_spot(on_the_dot, at: this_week.in_time_zone)
+
+        expect(metrics.returned_anglers(weeks: 2)).to eq(this_week - 1.week => 0, this_week => 1)
+      end
+    end
+
+    describe '#winback_series' do
+      it 'pairs the weekly active and came-back series for Chartkick' do
+        save_spot(create(:user), at: now - 1.hour)
+
+        expect(metrics.winback_series).to eq([
+                                               { name: 'Active', data: metrics.weekly_active_anglers },
+                                               { name: 'Came back', data: metrics.returned_anglers }
+                                             ])
+      end
+    end
+
+    it 'win-back metrics leave out smoke-test and official accounts' do
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 60.days)
+        log_catch(excluded, at: now - 1.hour)
+        save_spot(excluded, at: now - 1.hour)
+      end
+
+      expect(metrics.weekly_active_anglers.values).to all(eq(0))
+      expect(metrics.lapsed_anglers.values).to all(eq(0))
+      expect(metrics.returned_anglers.values).to all(eq(0))
+    end
+
+    it 'win-back metrics run a constant number of queries' do
+      query_count = lambda do
+        queries = 0
+        counter = lambda do |*, payload|
+          queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+        end
+        ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+          metrics.weekly_active_anglers
+          metrics.lapsed_anglers
+          metrics.returned_anglers
+          metrics.winback_series
+        end
+        queries
+      end
+      add_anglers = lambda do |count|
+        count.times do |i|
+          angler = create(:user)
+          log_catch(angler, at: now - (i * 5).days)
+          save_spot(angler, at: now - (i * 3).days)
+        end
+      end
+
+      add_anglers.call(3)
+      with_three = query_count.call
+      add_anglers.call(27)
+
+      expect(query_count.call).to eq(with_three)
+      expect(with_three).to eq(5)
+    end
+  end
 end
