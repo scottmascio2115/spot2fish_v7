@@ -14,6 +14,7 @@ class ReportMailer < ApplicationMailer
     return if @recipient.nil?
 
     @content_label = CONTENT_LABELS.fetch(reportable_type, 'content')
+    unsubscribable(@recipient)
     mail(to: @recipient.email, subject: "Your #{@content_label} on Spot2Fish is under review")
   end
 end

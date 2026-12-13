@@ -16,14 +16,15 @@
 // reachable from, or used by, a deployed environment.
 import http from 'node:http';
 import net from 'node:net';
-import { createHash } from 'node:crypto';
 
 const HTTP_PORT = Number(process.env.E2E_STUB_PORT || 4010);
 const SMTP_PORT = Number(process.env.E2E_SMTP_PORT || 4025);
 
-// A photo whose bytes contain this marker is reported as unsafe, so a journey
-// can drive the "flagged photo" path with a fixture it builds itself.
-export const UNSAFE_MARKER = 'E2E-UNSAFE-PHOTO';
+// A photo this many pixels tall is reported as unsafe, so a journey can drive
+// the "flagged photo" path with a fixture it builds itself. The app sends every
+// photo to moderation as a stripped JPEG (no larger than 2048 px, so a small
+// fixture keeps its size): pixel dimensions survive that, bytes and comments do not.
+export const UNSAFE_PHOTO_HEIGHT = 17;
 
 const calls = { azure: [], moderation: [], geocode: [] };
 const mail = [];
@@ -65,13 +66,34 @@ async function azureChat(req, res) {
   });
 }
 
+const isJpeg = (bytes) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+// Width and height from a JPEG's start-of-frame segment (SOF0..SOF15, not
+// DHT/JPG/DAC), or nulls when the bytes are not a JPEG or have no frame.
+function jpegSize(bytes) {
+  if (!isJpeg(bytes)) return { width: null, height: null };
+  let offset = 2;
+  while (offset + 3 < bytes.length) {
+    if (bytes[offset] !== 0xff) return { width: null, height: null };
+    const marker = bytes[offset + 1];
+    if (marker === 0xff) { offset += 1; continue; }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) { offset += 2; continue; }
+    const length = bytes.readUInt16BE(offset + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker) && offset + 8 < bytes.length) {
+      return { height: bytes.readUInt16BE(offset + 5), width: bytes.readUInt16BE(offset + 7) };
+    }
+    offset += 2 + length;
+  }
+  return { width: null, height: null };
+}
+
 async function analyzeImage(req, res) {
   const payload = parseJson(await readBody(req));
   const bytes = Buffer.from(payload?.image?.content ?? '', 'base64');
-  const unsafe = bytes.includes(UNSAFE_MARKER);
-  calls.moderation.push({
-    at: Date.now(), bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), unsafe,
-  });
+  const jpeg = isJpeg(bytes);
+  const { width, height } = jpegSize(bytes);
+  const unsafe = jpeg && height === UNSAFE_PHOTO_HEIGHT;
+  calls.moderation.push({ at: Date.now(), bytes: bytes.length, jpeg, width, height, unsafe });
   json(res, 200, {
     categoriesAnalysis: ['Hate', 'SelfHarm', 'Sexual', 'Violence'].map((category) => ({
       category, severity: unsafe && category === 'Violence' ? 6 : 0,

@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { randomInt } from 'node:crypto';
 import zlib from 'node:zlib';
 
@@ -9,7 +9,9 @@ const BACKDOOR = `http://127.0.0.1:${process.env.E2E_BACKDOOR_PORT || 4011}`;
 const STUBS = `http://127.0.0.1:${process.env.E2E_STUB_PORT || 4010}`;
 
 export const PASSWORD = 'journey-Passw0rd!';
-export const UNSAFE_MARKER = 'E2E-UNSAFE-PHOTO';
+// Mirrors e2e/support/stubs.mjs: the moderation stub flags a photo this many
+// pixels tall (the app sends it a transcoded JPEG, so only pixels survive).
+export const UNSAFE_PHOTO_HEIGHT = 17;
 
 export type Angler = { id: number; email: string; name: string };
 export type Seed = { anglers: Record<string, Angler>; fish?: { id: number; name: string; slug: string | null } };
@@ -77,10 +79,40 @@ export async function newVisitor(browser: Browser, options: VisitorOptions = {})
 
 // @material/web fields are form-associated custom elements: focus the host and
 // type, as a person does, so the value reaches the form.
-export async function typeInto(page: Page, selector: string, text: string): Promise<void> {
+//
+// A page that arrives from a full-page POST (a refused sign-up) shows its text
+// before its deferred script bundle has defined those elements; a click and
+// keystrokes sent to an undefined host are lost without a trace. So first wait
+// until the host's element is defined (only a name with a hyphen can be a
+// custom element; customElements.whenDefined throws on any other), and after
+// typing check that the text is in the field, so lost keystrokes fail here,
+// naming the field, and not ten seconds later at a missing flash. The check
+// never prints the value (it may be a password).
+//
+// `expected` is what the field must hold when that differs from the keys
+// typed: a date field typed as 01151990 holds 1990-01-15.
+export async function typeInto(page: Page, selector: string, text: string,
+  options: { expected?: string } = {}): Promise<void> {
   const field = page.locator(selector);
+  await field.evaluate(async (element) => {
+    const name = element.localName;
+    if (!name.includes('-')) return;
+    await customElements.whenDefined(name);
+    await (element as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
+  });
   await field.click();
   await field.pressSequentially(text);
+  const label = (await field.getAttribute('name')) ?? selector;
+  const { expected } = options;
+  await expect
+    .poll(() => field.evaluate((element, [typed, wanted]) => {
+      const value = String((element as HTMLInputElement).value ?? '');
+      return wanted === undefined ? value.endsWith(typed as string) : value === wanted;
+    }, [text, expected] as const), {
+      message: `typed text did not arrive in ${label}: its value ${expected === undefined
+        ? 'does not end with the typed text' : 'is not the expected value'} (keystrokes lost?)`,
+    })
+    .toBe(true);
 }
 
 // Replaces whatever a Material field holds (edit forms arrive pre-filled).
@@ -90,6 +122,21 @@ export async function retype(page: Page, selector: string, text: string): Promis
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
   await field.pressSequentially(text);
+}
+
+// Picks an option of an <md-outlined-select>. The menu animates open, and when
+// it opens upwards its items slide into place during the animation: a click
+// on an option before the animation ends can land where the option no longer
+// is and select nothing (reproduced locally, about one time in six, with the
+// select near the bottom of the viewport). So open it, wait for its public
+// `opened` event (fired after the animations), then click.
+export async function chooseOption(select: Locator, option: Locator): Promise<void> {
+  const opened = select.evaluate((element) => new Promise<void>((resolve) => {
+    element.addEventListener('opened', () => resolve(), { once: true });
+  }));
+  await select.click();
+  await opened;
+  await option.click();
 }
 
 export async function submitSignIn(page: Page, email: string, password: string): Promise<void> {
@@ -135,8 +182,32 @@ export async function navigate(page: Page, testInfo: TestInfo, href: string): Pr
   await expect(page).toHaveURL(new RegExp(`${href.replace(/[/?]/g, '\\$&')}$`));
 }
 
-export async function expectFlash(page: Page, text: string | RegExp): Promise<void> {
-  await expect(page.locator('#flash').filter({ hasText: text }).first()).toBeVisible();
+// When the flash is missing, the failure says what the page showed instead:
+// its path (no query string: it can hold a token), the visible #flash text and
+// the form's error messages. It never reads an input's value, so no password,
+// token or email address the test typed can reach the log (the post-deploy
+// gate's log is public).
+export async function expectFlash(page: Page, text: string | RegExp,
+  options: { timeout?: number } = {}): Promise<void> {
+  try {
+    await expect(page.locator('#flash').filter({ hasText: text }).first()).toBeVisible(options);
+  } catch (error) {
+    const reason = (error as Error).message.split('\n')[0];
+    throw new Error(`expected flash ${text} is not on the page (${reason})\n${await whatThePageShows(page)}`, { cause: error });
+  }
+}
+
+async function whatThePageShows(page: Page): Promise<string> {
+  try {
+    const path = new URL(page.url()).pathname;
+    const flash = page.locator('#flash');
+    const flashText = (await flash.count()) ? (await flash.first().innerText()).trim().replace(/\s+/g, ' ') : '';
+    const errors = (await page.locator('#error_explanation .error-message').allInnerTexts())
+      .map((message) => message.trim()).filter(Boolean);
+    return `the page showed: path ${path}; #flash: ${flashText || 'none'}; form errors: ${errors.length ? errors.join(' | ') : 'none'}`;
+  } catch {
+    return 'the page showed: (could not be read)';
+  }
 }
 
 // Turbo paints this inside a frame whose response had no matching frame: the
@@ -181,17 +252,18 @@ function pngChunk(type: string, data: Buffer): Buffer {
 }
 
 // A small solid-colour PNG, built here so no binary fixture is committed. The
-// note lands in a tEXt chunk: it makes every upload's bytes unique (so the
-// moderation stub's record can be matched to this exact file) and carries the
-// marker the stub reports as unsafe.
-export function pngFixture(note: string, rgb: [number, number, number] = [30, 120, 200]): Buffer {
-  const size = 32;
+// note lands in a tEXt chunk and makes every upload's bytes unique. The app
+// strips it when it transcodes the photo for moderation, so a journey matches
+// the moderation stub's record by `size` (pick one unique to the run) and makes
+// the stub flag a photo by giving it UNSAFE_PHOTO_HEIGHT.
+export function pngFixture(note: string, rgb: [number, number, number] = [30, 120, 200],
+  size: { width: number; height: number } = { width: 32, height: 32 }): Buffer {
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
+  header.writeUInt32BE(size.width, 0);
+  header.writeUInt32BE(size.height, 4);
   header.set([8, 2, 0, 0, 0], 8);
-  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: size }, () => Buffer.from(rgb)))]);
-  const pixels = Buffer.concat(Array.from({ length: size }, () => row));
+  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: size.width }, () => Buffer.from(rgb)))]);
+  const pixels = Buffer.concat(Array.from({ length: size.height }, () => row));
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk('IHDR', header),

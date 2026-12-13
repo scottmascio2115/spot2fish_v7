@@ -218,6 +218,7 @@ features:
       - app/services/feed_sources.rb
       - app/services/feed_ranker.rb
       - app/services/comment_preload.rb
+      - app/services/welcome_back.rb
       - app/views/feed/**
       - app/views/shared/_feed_toggle.html.erb
       - app/views/shared/_content_filter.html.erb
@@ -230,6 +231,8 @@ features:
       - spec/services/feed_composer_spec.rb
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
+      - spec/services/welcome_back_spec.rb
+      - spec/migrations/add_welcome_back_seen_at_to_users_spec.rb
       - spec/requests/feed_spec.rb
       - spec/requests/comment_preload_query_growth_spec.rb
       - spec/requests/list_preloads_query_growth_spec.rb
@@ -242,6 +245,12 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
+      WelcomeBack (no caller yet; the card is S2F-021) says whether an angler
+      is back after 30+ days without a catch or saved spot
+      (AnglerActivity.last_active_at, else sign-up time) and has not been
+      welcomed for this return (users.welcome_back_seen_at, set by
+      mark_seen!). Smoke-test accounts are never eligible; page views never
+      count as activity. No coordinates or catch details in its output.
 
   - id: discover
     name: Discover and Anglers directory
@@ -456,6 +465,7 @@ features:
       - app/jobs/moderate_photo_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
       - app/services/content_moderation_service.rb
+      - app/services/content_moderation_service/*.rb
       - app/services/report_queue_preload.rb
       - app/mailers/report_mailer.rb
       - app/mailers/photo_moderation_mailer.rb
@@ -479,6 +489,7 @@ features:
       - spec/jobs/photo_moderation_chain_spec.rb
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
+      - spec/services/content_moderation_service/*_spec.rb
       - spec/mailers/report_mailer_spec.rb
       - spec/mailers/photo_moderation_mailer_spec.rb
       - spec/requests/reports_spec.rb
@@ -487,12 +498,21 @@ features:
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
+    notes: >-
+      Moderation never fails open: no safe/flagged PhotoScreening without an
+      Azure verdict. ContentModerationService sends every photo as a JPEG of at
+      most 2048 px with metadata stripped (ImageMagick via image_processing).
+      ModeratePhotoJob retries 429/5xx and network errors (ATTEMPTS), but
+      records a PermanentError (any other 4xx, unreadable image) once, with no
+      retry; logs and Sentry carry Azure's status/code/message, never the image.
 
   - id: admin
     name: Admin dashboard and analytics
     summary: >-
       Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
-      growth), user lists, email prospects and email previews.
+      growth), user lists, email prospects and email previews. The dashboard
+      has an "Active & lapsed anglers" section (weekly active / came-back chart,
+      lapsed buckets) behind the lapsed_anglers_admin flag.
     routes: [/admin, /admin/ai_usage, /admin/engagement, /admin/funnel, /admin/growth, /admin/email_prospects]
     code:
       - app/controllers/admin/base_controller.rb
@@ -517,7 +537,14 @@ features:
       Win-back metrics (weekly_active_anglers, lapsed_anglers, returned_anglers,
       winback_series) count anglers active by AnglerActivity's definition
       (logged a catch or saved a spot; real, non-official anglers only); counts
-      only, a fixed number of aggregate queries. Nothing renders them yet.
+      only, a fixed number of aggregate queries. Rendered only by
+      admin/dashboard/_winback (counts only, never per-angler rows), inside the
+      lapsed_anglers_admin flag check so flag-off runs none of them. The
+      /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
+      "active" means the catch-or-spot definition only.
+      AnglerActivity.last_active_at(user) is the single-user form (one query,
+      not limited to the win-back population) used by WelcomeBack; it is
+      specced in spec/services/welcome_back_spec.rb.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -525,7 +552,8 @@ features:
       Welcome email on sign-up, feature and iOS-app announcement broadcasts to
       enrolled members, the public unsubscribe form, the signed one-click
       unsubscribe page (/unsubscribe?token=&type=) and per-type email opt-outs
-      (EmailPreferences on User).
+      (EmailPreferences on User); emails carry a signed one-click unsubscribe
+      link and List-Unsubscribe header (flag signed_unsubscribe).
     routes: [/email_enroll, POST /email, /unsubscribe, POST /unsubscribe]
     code:
       - app/jobs/user_welcome_job.rb
@@ -562,6 +590,8 @@ features:
       - spec/models/email_preferences_spec.rb
       - spec/models/concerns/email_preferences_spec.rb
       - spec/migrations/add_email_preferences_to_users_spec.rb
+      - spec/mailers/unsubscribe_headers_spec.rb
+      - spec/requests/unsubscribe_headers_qa_spec.rb
       - spec/tasks/email_*_spec.rb
     notes: >-
       Broadcast rake tasks are idempotent; sending email to real users needs Scott.
@@ -576,6 +606,12 @@ features:
       The page's button is submitted by Turbo (web and iOS app), which will not
       render a 200 HTML form response: a turbo-stream Accept gets
       create.turbo_stream.erb (replaces #unsubscribe); one-click POSTs get HTML.
+      ApplicationMailer#unsubscribable(user, type:) sets @unsubscribe_url (the
+      footer's link) and List-Unsubscribe/-Post headers; call it before `mail`.
+      No type: only when signed_unsubscribe is on for the recipient, else the
+      footer keeps /email_enroll. A typed email (EmailPreferences::TYPES) always
+      gets its typed link. TripSummaryMailer and IosAnnouncementMailer (several
+      recipients / prospects) keep the /email_enroll footer.
       The result links "Manage email settings" to /me/edit (winback_email flag,
       checked for the token's member), where the per-type switch lives.
 
