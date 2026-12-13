@@ -1,7 +1,7 @@
 ---
 id: S2F-022
 title: /admin/engagement shows how many welcome-back cards were shown and how many led to a catch or spot within 7 days
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying               # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-022-welcome-back-admin-metric
 depends_on: [S2F-020, S2F-002]
@@ -176,3 +176,6 @@ Verdict: pass
   - Card diff is identical apart from `index` lines (`git diff 4a3583a 16f4804` vs `git diff 05de6ea 2922127`). Nothing re-run by hand because the catch-up is clean. `CI gate` on 2922127: success.
   - Verdict: resolved
   - Catch-up: clean (old base 4a3583a, old head 16f4804, new main 05de6ea, new head 2922127).
+
+## Release
+- 2026-12-13 releaser: squash-merged PR 272 (head 2922127) as 63b5b603a1adc450db7a5ab04c5056d752f96fb0. Previous release: v145 (05de6eade1448dd7514cbf732ee071d98ab28401), rollback target. No schema, flag welcome_back left unset (off). Re-checked QA pass, Privacy and Visual pass, CI gate success on 2922127, hard_stops empty (bin/risk-score), mergeable clean, up to date with main. Local risk-score showed more_tests only from stale coverage data (0/22); the card's Risk records 7/7 at b625729 and the clean catch-up left the diff identical.
