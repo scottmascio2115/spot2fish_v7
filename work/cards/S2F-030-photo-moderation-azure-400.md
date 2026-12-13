@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: [7896817350]  # 7896911376 and 7896911416 clear only with S2F-031 (orchestrator: one card per id)
 skills: [test, admin, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: hard_stop/medium
+risk: more_tests/medium
 pr: 266
 ---
 
@@ -112,7 +112,20 @@ Criteria for photos abandoned before this fix (re-screen, alarm clearing, call c
 - 2026-12-13 judge: approve (round 2): all 4 round-1 fixes applied; 6 criteria with real spec paths; no new Azure calls (4xx now 1 call per job instead of 5); judge edit: criterion 4 issue tag trimmed to 7896817350 to match the narrowed sentry_issues
 - 2026-12-13 developer: review round 1 fixed (e2e stub matches by JPEG size; Sentry call-site list; error.rb branch arm); back to in_review, waits on PR #267 for CI
 
-<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk
+History: round 1 (head d1510d0) hard_stop/medium (gate_integrity skip, since removed by the orchestrator in 5b6fb4b; the HEIC criterion is proven by spec/requests/azure_storage_flow_spec.rb in storage-azurite.yml).
+
+Round 2 (head 5b6fb4b).
+
+Verdict: more_tests
+- Tier medium, 35 structural points (+10 moderation_blocks, +5 jobs_mail on `app/jobs/moderate_photo_job.rb`, +20 size: 20 files, 1195 lines). `bin/risk-score` exit 1.
+- Changed-line coverage 100.0% (48/48); medium needs 90%. No hard stops now.
+- `CI gate` on 5b6fb4b: completed, success.
+- Local `bin/rspec`: all non-system specs pass; 281 `spec/system/` failures are environmental (ChromeDriver 147 vs Chrome 158, driver download blocked by the proxy), not caused by this change. CI gate covers system specs.
+
+Gaps
+1. `app/services/content_moderation_service/error.rb` has no `spec/services/content_moderation_service/error_spec.rb` (script rule missing_spec). Behaviour is already covered through `spec/services/content_moderation_service_spec.rb` (from_response, status/code/message, truncation); close by moving or adding an `error_spec.rb` there for `Error.from_response` (429/5xx -> Error, other 4xx -> PermanentError, control-char stripping, 200-char cut, unparseable body).
+2. `app/services/content_moderation_service/permanent_error.rb` has no `spec/services/content_moderation_service/permanent_error_spec.rb`. Add a small spec: subclass of Error, so `rescue Error` catches it.
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/266 (stays draft). **Waits on PR #267** (Scott: ImageMagick in the RSpec legs and the Playwright e2e job). Until #267 is on main, `RSpec (non-system)` and `Playwright e2e` stay red on this branch (`convert` missing on ubuntu-24.04). After #267 merges: merge main into this branch, mark the PR ready, and read `CI gate`.
