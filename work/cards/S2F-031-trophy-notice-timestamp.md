@@ -128,3 +128,15 @@ Hard stops: none. Gaps: 0 (additive nullable column, no index, nothing reads it;
 
 ## Privacy
 - 2026-12-13 privacy-auditor at 35119c4: pass, 0 findings. Re-audit S2F-032: the notice must not reveal the other angler's spot or location, no coordinates in push/email payloads, timestamp not exposed on profiles or JSON.
+
+## Conflicts
+History: round 1 (2026-12-13) catch-up merge of origin/main 05de6ea, no conflicts.
+
+- Merge: `git merge origin/main` (05de6ea) into card/S2F-031-trophy-notice-timestamp in /home/user/wt/S2F-031, no conflicted files. Merge commit 63ea132fc89887c0ba559ff404d8259a64ac64a1, pushed (no rebase, no force-push).
+- Main since the old base (S2F-005, -011, -014, -023, -030, -038, CI ImageMagick, #284) added no migration and did not touch `db/schema.rb` or `script/upgrade_path/verify_data.rb`. The only shared file is `docs/app_map.yml`, and git merged it automatically (different hunks). Branch migration 20261213110000 is still the newest, so the schema version stays 2026_12_13_110000. `NEW_COLUMNS['users']` keeps `winback_email_sent_at`, `welcome_back_seen_at` and `trophy_beaten_notified_at`.
+- Schema check: I loaded main's `db/schema.rb` into this worktree's test DB, then ran `db:migrate`. The dumped `db/schema.rb` is byte-identical to the committed one.
+- Verify (cloud session, so no `bin/verify`; system specs and Playwright are covered by CI): `bin/app-map --check` OK; `bin/migration-guard --base origin/main` pass (1 migration); `bin/rubocop` 0 offenses; the card's specs (migration spec + verify_data spec) 25 examples, 0 failures; `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` 4278 examples, 0 failures, 63 pending. Not re-run by hand: bin/lint (apart from the migration guard), brakeman, yarn test.
+- CI gate on 63ea132: success (all 30 check runs successful, including "Old release on the new schema" and "Deployed schema migrates to this commit").
+- Catch-up: not clean. Old base b0ac961a82e67dca62ff109b8fc9ac65ea667738, old head 35119c4764320adb5cd5219ead685967f2dd068c, new main 05de6eade1448dd7514cbf732ee071d98ab28401, new head 63ea132fc89887c0ba559ff404d8259a64ac64a1. Of the three conditions, two hold: the merge had no conflicts, and `git diff <old base> <old head>` equals `git diff <new main> <new head>` apart from index lines. The third fails because main changed `docs/app_map.yml` (other features' entries), which is also in the card's diff. The card's own app-map hunks (trophies code/specs/notes) are unchanged.
+
+Verdict: resolved
