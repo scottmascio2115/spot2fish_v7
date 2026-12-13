@@ -21,7 +21,8 @@ RSpec.describe 'Job retry policy', type: :job do
     TripSummaryKickoffJob => [1],
     # Claims each member before delivery, so a re-run never double-sends, but
     # it emails: a failed run waits for tomorrow's scheduled run, not a retry.
-    WinbackEmailJob => []
+    WinbackEmailJob => [],
+    TrophyBeatenNoticeJob => [1, 1]
   }
   idempotent_jobs = [ModeratePhotoJob, GeocodeSpotJob, UnfurlLinkJob, QueueSmokeJob, ConnectNewAnglerJob]
 

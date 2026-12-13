@@ -44,6 +44,14 @@ RSpec.describe 'Admin', type: :request do
       expect(response).to redirect_to(root_path)
     end
 
+    it 'redirects a non-admin away from the engagement page' do
+      sign_in create(:user)
+      get admin_engagement_path
+
+      expect(response).to redirect_to(root_path)
+      expect(response.body).not_to include('Win-back email')
+    end
+
     it 'gates the analytics pages behind admin access' do
       sign_in create(:user)
       get admin_ai_usage_path
@@ -231,7 +239,70 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    describe 'the trophy notices section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def trophy_section
+        response.parsed_body.at_css('#trophy-notices')
+      end
+
+      def tiles(section)
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      it 'the dashboard shows trophy notice counts only when trophy_beaten_notice is on' do
+        anglers = [1, 3, 6].map do |days|
+          create(:user, display_name: "Trophy#{days}Name", email: "trophy#{days}@example.com",
+                        trophy_beaten_notified_at: now - days.days)
+        end
+        create(:catch, :spotless, user: anglers.first, created_at: now - 1.hour)
+
+        get admin_root_path
+
+        section = trophy_section
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Trophy notices')
+        expect(section.text).to include('Excludes test and house accounts.')
+        expect(tiles(section)).to eq(
+          'Notified (last 7 days)' => '3', 'Came back after notice' => '1', 'Came back %' => '33.3%'
+        )
+        anglers.each do |angler|
+          expect(section.to_html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        end
+        expect(section.css('a, table, tr, li')).to be_empty
+
+        # Off for this admin: no section and none of its queries.
+        metrics = AdminMetrics.new
+        allow(AdminMetrics).to receive(:new).and_return(metrics)
+        allow(metrics).to receive(:trophy_notice_stats).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, admin).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(trophy_section).to be_nil
+        expect(response.body).not_to include('Trophy notices')
+        expect(response.body).to include('Total Anglers', 'New Anglers')
+        expect(metrics).not_to have_received(:trophy_notice_stats)
+
+        sign_out admin
+        sign_in create(:user)
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+      end
+    end
+
     describe 'the engagement page' do
+      include ActiveSupport::Testing::TimeHelpers
+
       it 'the engagement page labels the sign-in snapshot as recent sign-ins' do
         stub_const('ENV', ENV.to_h.merge('FEATURE_LAPSED_ANGLERS_ADMIN' => 'off'))
         create(:user, last_sign_in_at: 2.hours.ago)
@@ -247,6 +318,137 @@ RSpec.describe 'Admin', type: :request do
           [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
         end
         expect(values).to eq(snapshot.transform_values(&:to_s))
+      end
+
+      it 'the engagement page shows welcome-back card counts only when welcome_back is on' do
+        travel_to(Time.zone.local(2026, 12, 9, 12)) do
+          seen_at = 5.days.ago
+          converted = create(:user, display_name: 'WelcomedAngler', email: 'welcomed@example.com',
+                                    welcome_back_seen_at: seen_at)
+          create(:catch, :spotless, user: converted, created_at: seen_at + 1.day)
+          quiet = create(:user, display_name: 'QuietAngler', email: 'quiet@example.com',
+                                welcome_back_seen_at: seen_at)
+
+          get admin_engagement_path
+
+          section = response.parsed_body.at_css('#welcome-back')
+          expect(section).to be_present
+          expect(section.at_css('.admin-section__title').text.strip).to eq('Welcome-back card')
+          expect(section.text.squish).to include('Anglers back after 30+ quiet days who saw the feed card, and how ' \
+                                                 'many logged a catch or saved a spot within a week.')
+          tiles = section.css('.admin-metric').to_h do |tile|
+            [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+          end
+          expect(tiles).to eq('Shown (last 30 days)' => '2', 'Logged within 7 days' => '1', 'Conversion %' => '50.0%')
+          # Counts only: no names, emails or links to anglers.
+          [converted, quiet].each do |angler|
+            expect(section.to_html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+          end
+          expect(section.css('a, table, tr, li')).to be_empty
+          # After the sign-in snapshot.
+          expect(response.body.index('Recent sign-ins')).to be < response.body.index('id="welcome-back"')
+
+          # Flag off: no section, and its queries never run.
+          stub_const('ENV', ENV.to_h.merge('FEATURE_WELCOME_BACK' => 'off'))
+          metrics = AdminMetrics.new
+          allow(AdminMetrics).to receive(:new).and_return(metrics)
+          allow(metrics).to receive(:welcome_back_stats).and_call_original
+
+          get admin_engagement_path
+
+          expect(response).to have_http_status(:ok)
+          expect(response.parsed_body.at_css('#welcome-back')).to be_nil
+          expect(response.body).not_to include('Welcome-back card', 'Logged within 7 days')
+          expect(response.body).to include('Recent sign-ins')
+          expect(metrics).not_to have_received(:welcome_back_stats)
+
+          # A non-admin is still redirected.
+          stub_const('ENV', ENV.to_h.merge('FEATURE_WELCOME_BACK' => 'on'))
+          sign_out admin
+          sign_in converted
+          get admin_engagement_path
+
+          expect(response).to redirect_to(root_path)
+          expect(response.body).not_to include('Welcome-back card')
+        end
+      end
+    end
+
+    describe 'the win-back email card on the engagement page' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def winback_card
+        response.parsed_body.at_css('#winback-email')
+      end
+
+      def card_values
+        winback_card.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def sent(days_ago, **attrs)
+        create(:user, winback_email_sent_at: now - days_ago.days, **attrs)
+      end
+
+      # Three members sent the recap in the window (one more before it), two
+      # came back; no recipient's name or email may show on the card.
+      def recipients
+        came_back = sent(10, display_name: 'ReturnedAngler', email: 'returned@example.com')
+        create(:catch, :spotless, user: came_back, created_at: now - 2.days)
+        UserSpot.create!(user: sent(3), spot: create(:spot), created_at: now - 1.day)
+        sent(1, display_name: 'QuietAngler', email: 'quiet@example.com')
+        sent(40)
+        [came_back]
+      end
+
+      it 'engagement page shows the win-back card' do
+        named = recipients
+
+        get admin_engagement_path
+
+        expect(response).to have_http_status(:ok)
+        expect(winback_card).to be_present
+        expect(winback_card.at_css('.admin-section__title').text.strip).to eq('Win-back email (last 30 days)')
+        expect(card_values).to eq('Sent' => '3', 'Came back' => '2', 'Came back %' => '66.7%')
+        html = winback_card.to_html
+        expect(html).not_to include('ReturnedAngler', 'QuietAngler', 'returned@example.com', 'quiet@example.com',
+                                    "/profiles/#{named.first.id}")
+        expect(winback_card.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'shows 0% on the win-back card when nothing was sent' do
+        get admin_engagement_path
+
+        expect(card_values).to eq('Sent' => '0', 'Came back' => '0', 'Came back %' => '0.0%')
+      end
+
+      it 'with winback_email off the engagement page has no win-back card and does not compute it' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_WINBACK_EMAIL' => 'off'))
+        recipients
+        metrics = AdminMetrics.new
+        allow(AdminMetrics).to receive(:new).and_return(metrics)
+        allow(metrics).to receive(:winback_stats).and_call_original
+
+        get admin_engagement_path
+
+        expect(response).to have_http_status(:ok)
+        expect(winback_card).to be_nil
+        expect(response.body).not_to include('Win-back email')
+        expect(response.body).to include('Recent sign-ins')
+        expect(metrics).not_to have_received(:winback_stats)
+      end
+
+      it 'with winback_email set to admins the admin sees the win-back card' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_WINBACK_EMAIL' => 'admins'))
+
+        get admin_engagement_path
+
+        expect(winback_card).to be_present
       end
     end
 

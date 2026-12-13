@@ -11,7 +11,7 @@
 module EmailPreferences
   extend ActiveSupport::Concern
 
-  TYPES = %w[winback].freeze
+  TYPES = %w[winback trophy_beaten].freeze
 
   included do
     # Signed one-click unsubscribe link (UnsubscribesController). No expiry: a

@@ -215,11 +215,26 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       end
     end
 
+    it 'TrophyBeatenNoticeJob claims the previous holder\'s daily cap' do
+      freeze_time do
+        fish = create(:fish)
+        holder = create(:user)
+        previous = create(:catch, :public, :with_photo, user: holder, fish: fish, length: 20, weight: nil)
+        create(:catch, :public, :with_photo, fish: fish, length: 25, weight: nil)
+        trophy = Trophy.find_by!(fish: fish, category: :length)
+
+        expect_stored_then_run(TrophyBeatenNoticeJob, trophy.id, previous.id)
+
+        expect(holder.reload.trophy_beaten_notified_at).to eq(Time.current)
+        expect(Sentry).not_to have_received(:capture_exception)
+      end
+    end
+
     it 'covers every job class in app/jobs' do
       covered = %w[
         UserWelcomeJob CommentNotificationJob FirstFollowerEmailJob ReportNotificationJob
         AvatarModerationNotificationJob SendPushNotificationJob GeocodeSpotJob UnfurlLinkJob ModeratePhotoJob
-        TripSummaryKickoffJob AddUserToTrip QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob
+        TripSummaryKickoffJob AddUserToTrip QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob TrophyBeatenNoticeJob
       ]
       defined = Rails.root.glob('app/jobs/*.rb').map { |file| file.basename('.rb').to_s.camelize } - ['ApplicationJob']
 
@@ -245,6 +260,21 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       spot = create(:spot, city: nil, state: nil, country: nil)
 
       expect(stored(GeocodeSpotJob).pluck(:arguments).map { |a| a['arguments'].first }).to include(spot.id)
+    end
+
+    it 'stores a beaten-record notice, 15 minutes out, when a catch takes another angler\'s record' do
+      freeze_time do
+        fish = create(:fish)
+        previous = create(:catch, :public, :with_photo, fish: fish, length: 20, weight: nil)
+        SolidQueue::Job.destroy_all
+
+        create(:catch, :public, :with_photo, fish: fish, length: 25, weight: nil)
+
+        job = stored(TrophyBeatenNoticeJob).sole
+        expect(job.arguments['arguments']).to eq([Trophy.find_by!(fish: fish, category: :length).id, previous.id])
+        expect(job).to be_scheduled
+        expect(job.scheduled_at).to eq(TrophyBeatenNoticeJob::DELAY.from_now)
+      end
     end
 
     it 'stores nothing when a trip is created (trip invites are off)' do

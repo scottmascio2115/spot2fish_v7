@@ -186,34 +186,72 @@ features:
     name: Trophy Case
     summary: >-
       The longest and heaviest public catch of each species earns a trophy,
-      awarded automatically and re-awarded when a catch goes private.
+      awarded automatically and re-awarded when a catch goes private, and the
+      previous holder is told when another angler beats their record (flag
+      trophy_beaten_notice).
     routes: [/trophies, /trophies/:id]
     code:
       - app/controllers/trophies_controller.rb
       - app/models/trophy.rb
       - app/services/trophy_awarder.rb
+      - app/services/trophy_beaten_notice.rb
+      - app/jobs/trophy_beaten_notice_job.rb
+      - app/mailers/trophy_beaten_mailer.rb
+      - app/views/trophy_beaten_mailer/**
       - app/views/trophies/**
       - lib/tasks/trophies.rake
+      - db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb
     specs:
       - spec/models/trophy_spec.rb
       - spec/services/trophy_awarder_spec.rb
+      - spec/services/trophy_beaten_notice_spec.rb
+      - spec/jobs/trophy_beaten_notice_job_spec.rb
+      - spec/mailers/trophy_beaten_mailer_spec.rb
+      - spec/requests/trophy_beaten_notified_at_privacy_spec.rb
       - spec/requests/trophies_spec.rb
       - spec/requests/trophy_card_query_growth_spec.rb
       - spec/system/trophies_spec.rb
       - spec/tasks/trophies_reevaluate_private_spec.rb
+      - spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb
     skills: [spot-privacy]
-    notes: Only public catches are eligible. Original spec and deferred items in docs/history/trophy_case_feature.md.
+    notes: >-
+      Only public catches are eligible. Original spec and deferred items in
+      docs/history/trophy_case_feature.md. users.trophy_beaten_notified_at
+      (nullable, NULL = never notified) is the durable once-a-day cap for the
+      "your record was beaten" notice. Only a catch save by its owner can beat
+      a record (TrophyAwarder given the Catch); moderation, revocation,
+      deletion and re-runs pass a fish id and never notify. TrophyBeatenNotice
+      holds the rule (strictly greater, different anglers, no block, flag on
+      for the previous holder) and enqueues TrophyBeatenNoticeJob 15 minutes
+      after commit so photo moderation runs first; the job re-checks and
+      claims the daily cap with one conditional UPDATE. Job args are ids only.
+      Delivery: TrophyBeatenMailer#record_beaten ("Your 24-inch walleye record
+      was just beaten", deliver_later with GlobalIDs) unless the holder opted
+      out of email type trophy_beaten or all email; a trophy_beaten opt-out is
+      checked before the cap claim (no cap used), all-email-off after it.
+      Then the push (email + push, S2F-034): PushNotifier.notify "Your record
+      was beaten" / "A 26-inch walleye now holds your Longest Walleye
+      trophy." / url /trophies, stopped only by the trophy_beaten opt-out
+      (not by all email off); both channels share the one daily cap. Copy
+      for both comes from TrophyBeatenNotice::Copy. Email and push name
+      species, category and measurements only: never either spot or the new
+      holder; the email links to /trophies. trophy_beaten_notified_at is never rendered or serialized.
+      The job logs one line: trophy id + status word.
 
   - id: feed
     name: Fishing Crew home feed
     summary: >-
       The signed-in home page: per page, 10 videos, 5 authored items from your
       crew and 5 spots, sampled with a per-load seed so pages never dupe.
-      Filtered views (?type=) are ranked by recency and engagement.
+      Filtered views (?type=) are ranked by recency and engagement. A
+      welcome-back card for anglers back after 30 quiet days tops the "All"
+      feed once per return (crew counts and log-a-catch / save-a-spot buttons);
+      its close button removes it in place, client-side only.
     routes: [/feed, / (signed in)]
     code:
       - app/controllers/feed_controller.rb
       - app/controllers/concerns/ranking_seed.rb
+      - app/controllers/concerns/welcome_back_card.rb
       - app/services/feed_composer.rb
       - app/services/feed_sources.rb
       - app/services/feed_ranker.rb
@@ -232,8 +270,10 @@ features:
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
       - spec/services/welcome_back_spec.rb
+      - spec/controllers/concerns/welcome_back_card_spec.rb
       - spec/migrations/add_welcome_back_seen_at_to_users_spec.rb
       - spec/requests/feed_spec.rb
+      - spec/requests/feed_welcome_back_spec.rb
       - spec/requests/comment_preload_query_growth_spec.rb
       - spec/requests/list_preloads_query_growth_spec.rb
       - spec/system/feed_*_spec.rb
@@ -245,7 +285,10 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
-      WelcomeBack (no caller yet; the card is S2F-021) says whether an angler
+      WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
+      card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
+      ?type= or paged requests, and it never touches seed/at/sources/items;
+      rendering it calls mark_seen!, so this GET writes a row) says whether an angler
       is back after 30+ days without a catch or saved spot
       (AnglerActivity.last_active_at, else sign-up time) and has not been
       welcomed for this return (users.welcome_back_seen_at, set by
@@ -253,9 +296,12 @@ features:
       count as activity. crew_catch_count / crew_spot_count (S2F-023) count
       public, not-under-review catches and Spot.publicly_listed spots (by
       user_spots.created_at) from followed real anglers after since, up to
-      now; official accounts and blocks either way are not crew. Counts only,
+      now; official and smoke-test accounts and blocks either way are not
+      crew. Counts only,
       constant queries (at most 6 with eligible?). No coordinates, names or
-      catch details in its output.
+      catch details in its output. The card's close button (S2F-024) uses the
+      shared dismissible Stimulus controller (ui_shell): it only removes the
+      element, no route or request, nothing stored.
 
   - id: discover
     name: Discover and Anglers directory
@@ -517,7 +563,14 @@ features:
       Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
       growth), user lists, email prospects and email previews. The dashboard
       has an "Active & lapsed anglers" section (weekly active / came-back chart,
-      lapsed buckets) behind the lapsed_anglers_admin flag.
+      lapsed buckets) behind the lapsed_anglers_admin flag, and a "Trophy
+      notices" section (members notified in the last 7 days, how many logged a
+      catch or saved a spot after it; counts only) behind trophy_beaten_notice.
+      The engagement page has a "Welcome-back card" section (shown in the last
+      30 days, logged a catch or saved a spot within 7 days, conversion %)
+      behind the welcome_back flag. Behind the winback_email flag: a "Send
+      win-back email" preview button on the dashboard and a "Win-back email
+      (last 30 days)" card (sent, came back, %) on /admin/engagement.
     routes: [/admin, /admin/ai_usage, /admin/engagement, /admin/funnel, /admin/growth, /admin/email_prospects]
     code:
       - app/controllers/admin/base_controller.rb
@@ -533,6 +586,7 @@ features:
       - spec/requests/admin_spec.rb
       - spec/requests/admin_pagination_spec.rb
       - spec/requests/admin_preview_emails_spec.rb
+      - spec/requests/admin/dashboard_spec.rb
       - spec/models/email_prospect_spec.rb
       - spec/services/admin_metrics_spec.rb
       - spec/services/angler_activity_spec.rb
@@ -550,6 +604,12 @@ features:
       AnglerActivity.last_active_at(user) is the single-user form (one query,
       not limited to the win-back population) used by WelcomeBack; it is
       specced in spec/services/welcome_back_spec.rb.
+      Win-back email (S2F-013, flag winback_email): POST
+      /admin/invoke_welcome_email with winback enqueues WinbackMailer.recap
+      for the signed-in admin only (deliver_later) and never touches
+      winback_email_sent_at; AdminMetrics#winback_stats (one query, counts
+      only, fixed 30-day window) is called only from the engagement view's
+      flag check.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -631,6 +691,10 @@ features:
       recipients / prospects) keep the /email_enroll footer.
       The result links "Manage email settings" to /me/edit (winback_email flag,
       checked for the token's member), where the per-type switch lives.
+      Types: winback (S2F-012) and trophy_beaten (S2F-033, the "your record
+      was beaten" email, TrophyBeatenMailer in the trophies feature; its
+      unsubscribe page names "notices when another angler beats your trophy
+      record").
       Win-back (S2F-012): WinbackAudience.call(now:) is the SQL relation of
       confirmed marketing recipients not opted out of winback, active once
       (catch or saved spot, by created_at) but not in the last 30 days, and not
@@ -640,7 +704,8 @@ features:
       renders it with no coordinates, map or address and names the best
       catch's spot only to its owner. The mailer neither checks
       the winback_email flag nor sets winback_email_sent_at: the sender
-      (S2F-015) and the admin preview (S2F-013) do; only Scott turns it on.
+      (S2F-015) does both; the admin preview (S2F-013) checks the flag and
+      never sets it. Only Scott turns the flag on.
       Daily win-back job, flag winback_email; real sends only when Scott sets
       the flag (admins, then on). WinbackEmailJob (config/recurring.yml task
       winback_email, every day at 3:05pm UTC) checks the flag first and, off for
@@ -813,7 +878,8 @@ features:
     name: Layout, navigation and shared UI
     summary: >-
       Application layout, nav bar and drawer, theme toggle, flash messages,
-      fonts, Material 3 helpers and the Turbo runtime glue.
+      fonts, Material 3 helpers, the Turbo runtime glue and shared Stimulus
+      controllers (dismissible: a close button removes its element).
     routes: []
     code:
       - app/helpers/application_helper.rb
@@ -838,6 +904,7 @@ features:
       - app/javascript/controllers/index.js
       - app/javascript/controllers/nav_drawer_controller.js
       - app/javascript/controllers/theme_controller.js
+      - app/javascript/controllers/dismissible_controller.js
     specs:
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
@@ -862,6 +929,7 @@ features:
       - spec/javascript/controllers/index.test.js
       - spec/helpers/heic_and_analytics_helper_spec.rb
       - spec/javascript/controllers/theme_controller.test.js
+      - spec/javascript/controllers/dismissible_controller.test.js
       - e2e/turbo.spec.ts
       - e2e-visual/**
     skills: [frontend]

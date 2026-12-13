@@ -70,8 +70,12 @@ class Catch < ApplicationRecord
 
   # Re-award the current species, plus the previous one if the catch was moved to
   # a different species (so the old species doesn't keep a stale trophy).
+  # The current species gets the catch itself, so a save that beats another
+  # angler's record can queue their notice (TrophyBeatenNotice); the old
+  # species gets the id and never notifies. A destroyed catch holds nothing,
+  # so it can never be the new holder that a notice needs.
   def reevaluate_trophies
-    TrophyAwarder.reevaluate_for(fish_id)
+    TrophyAwarder.reevaluate_for(self)
     return unless saved_change_to_fish_id?
 
     previous = fish_id_before_last_save
