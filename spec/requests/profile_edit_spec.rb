@@ -189,6 +189,17 @@ RSpec.describe 'Profile editing', type: :request do
         expect(response.parsed_body.at_css('md-checkbox[name="user[email_preferences][trophy_beaten]"]')).to be_present
       end
 
+      it 'ignores every submitted email preference when trophy_beaten_notice is off too' do
+        allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, anything).and_return(false)
+        user.opt_out_of_email!(:trophy_beaten)
+
+        save_profile('winback' => '0', 'trophy_beaten' => '1')
+
+        expect(response).to redirect_to(profile_path(user))
+        expect(user.reload.email_opt_outs).to eq(%w[trophy_beaten])
+        expect(user.display_name).to eq('Reel Deal')
+      end
+
       it 'ignores submitted email preferences' do
         save_profile('winback' => '0')
 
