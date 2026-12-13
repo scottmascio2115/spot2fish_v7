@@ -1,7 +1,7 @@
 ---
 id: S2F-035
 title: Anglers can switch trophy-record notices off and on again from Edit profile
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-035-trophy-notice-setting
 depends_on: [S2F-011, S2F-033]  # S2F-011: the Emails fieldset on /me/edit and User#email_preferences=; S2F-033: the trophy_beaten type
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [frontend, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 282
 ---
 
 ## Why
@@ -62,3 +62,34 @@ with a switch per type; this card adds the trophy switch there.
 - 2026-12-13 judge: approve. 3 criteria with system and request specs; reuses S2F-011's param shape and `email_preferences=`, no new route; `ensure_eula!` stays; behind trophy_beaten_notice. Waits for S2F-011 (ready_to_release) and S2F-033.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/282 (branch `claude/s2f-035-trophy-notice-setting`, head 85ddf07). Stacked on #280 (S2F-033, bf4e7e7) with #265 (S2F-011, ba2505e) merged in; catch up by merging `origin/main` once they land. Note: the front matter's `branch:` says `card/S2F-035-trophy-notice-setting`; the orchestrator named the branch `claude/s2f-035-trophy-notice-setting`.
+- bin/verify: cloud session, no Chrome, so I ran each stage by hand on 2026-12-13. All of these were green: `bin/app-map --check`; `bin/rspec` without `spec/system` (4321 examples, 0 failures, 63 pending); `bin/rubocop` (704 files, no offenses); `bin/lint` (ERB lint, ESLint, tsc, migration guard); `bundle exec brakeman` (no warnings); `yarn test` (292 passed). `bin/changed-lines-coverage --only ruby` showed 5/5 lines and 2/2 branch arms, and `bin/tests-accompany-code` was ok. I ran the changed request specs under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day, all green. The system specs in `spec/system/profile_edit_spec.rb` were NOT run (no Chrome here). `CI gate` is the proof for them and for Playwright.
+- Merge conflict: one, in `docs/app_map.yml` (unsubscribe notes). I kept both sides: S2F-033's "Types:" paragraph and S2F-011's "Manage email settings" line.
+- Files (this card's commits c692f4b and 85ddf07): `app/controllers/profiles_controller.rb`, `app/views/profiles/edit.html.erb`, `spec/requests/profile_edit_spec.rb`, `spec/system/profile_edit_spec.rb`, `spec/requests/email_preferences_settings_qa_spec.rb`, `docs/app_map.yml` (profiles summary/notes).
+- For the reviewer:
+  - `ProfilesController::EMAIL_SWITCH_FLAGS` (type -> flag) and the `email_switches` helper drive both the view and `profile_params`, so a switch is permitted only while it is rendered. This is a change to an existing private method and helper, not a new route, action or concern method. A request example asserts the map's keys equal `EmailPreferences::TYPES`, so a future type cannot reach the form without a flag.
+  - S2F-011's own examples that assert "no Emails section" with only winback off now also stub `trophy_beaten_notice` off. This follows from the design decision (the fieldset renders if either flag is on). In the QA spec's env-based rollout examples, `FEATURE_TROPHY_BEATEN_NOTICE` is left unset ('' = production default). Their assertions are unchanged, and a new example covers winback off with trophy on (only the trophy switch shows).
+  - The unsubscribe page's "Manage email settings" link is still gated by `winback_email` only (S2F-011). That is out of scope here, but with `winback_email` off and `trophy_beaten_notice` on, a trophy unsubscribe would not show the link.
+
+## Review
+Range reviewed: e680941..85ddf07 (S2F-035's own commits c692f4b, 85ddf07 on top of the S2F-033 + S2F-011 merge). History: round 1 (this one).
+
+Verdict: changes
+
+1. CI: `CI gate` on 85ddf079962a414a7422e1db483ffb5a9484cfcc is red. Its only failing input is "Heroku buildpacks build, release and web" (run 49129960031, job 151130489295): `FAILED: before the request no job has ever been stored` (`script/runtime_smoke/heroku_image_stage.rb:342`). The check ran at 15:50:00.27 UTC, which is exactly when the `operations_check` recurring task (`*/10 * * * *`, `config/recurring.yml`) is due. That points to a timing race in the smoke stage, not to this diff: the diff enqueues no jobs, both parents (bf4e7e7, ba2505e) and main 768f61e pass this check, and every other check on 85ddf07 is green, RSpec (system) and Playwright included. Still, a red gate is never a pass. Done looks like: re-run the failed job, or push a new head, and get a green `CI gate` on the head sha. No code change is needed for this card.
+
+No code findings. Checked:
+- AC1: `email_switches` drives the view. The trophy switch renders after winback, with the card's label and supporting text, and is checked when `trophy_beaten` is not opted out. Covered by the request spec and the system spec "shows the trophy notice switch reflecting the current preference".
+- AC2: "PATCH /me toggles the trophy_beaten preference both ways" asserts `email_enrolled` and `winback` are unchanged. Without the `profile_params` change it fails, because `trophy_beaten` was permitted only with the winback flag on. The new key shape is still a strict whitelist (`email_switches` is a subset of TYPES).
+- AC3: with the flag off, the switch is hidden and a submitted `trophy_beaten` is dropped by strong params, so an existing opt-out is left alone. With both flags off the fieldset is not rendered. Both cases are covered in request and system specs.
+- Gating matches the job: the view and the params both use `FeatureFlag.enabled?(flag, current_user)` per member, the same check as `TrophyBeatenNoticeJob`. The `admins` rollout example covers it.
+- S2F-011 spec edits only pin `trophy_beaten_notice` off (stub, or the production-default `''` env) in the examples whose premise is "no Emails section". Their assertions are unchanged, so this is not a loosening, and a new example covers winback off with trophy on.
+- `ensure_eula!`, `authenticate_user!` and CSRF are untouched. There is no new route or action. Material `md_checkbox` / m3 classes are used. The app_map profiles summary and notes are updated truthfully.
+
+Optional:
+- As Dev noted, the unsubscribe page's "Manage email settings" link is still gated on `winback_email` alone. Consider a follow-up card to gate it on `email_switches`-equivalent logic before `trophy_beaten_notice` goes on while `winback_email` is off.
+- The smoke stage race (`heroku_image_stage.rb:342` against the 10-minute recurring task) deserves its own health idea. It is out of scope here and touches `script/` CI code (gate_integrity).
+
+Review-only principles: 1 ok; 2 n/a; 3 ok (none added); 4 n/a; 5 n/a (failure paths unchanged, not a turbo-frame form change); 6 n/a; 7 n/a; 8 n/a; 9 ok (new examples fail without the change; stubs only flip FeatureFlag, not the thing under test); 10 n/a (settings on own account, no new content surface); 11 ok (new system examples inside `across_viewports`); 12 ok.

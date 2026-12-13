@@ -158,3 +158,19 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence: gate run above; Sentry watch did not complete (rolled back before it ran to term); no Sentry issue ids read. The card's diff touches admin views, e2e/support/journey.ts (new chooseOption helper) and e2e/journeys.spec.ts, so the cause is unproven: candidates are the sign-up flash or confirmation mail path in production (S2F-020 and S2F-010 shipped earlier, passing), or a production-only effect of the e2e helper change. The refiner must reproduce before choosing between a fix and a revert.
 - Rollback: `bin/release-watch rollback 135` created Heroku release v137 running the v135 code. The flag lapsed_anglers_admin was never on in production, so flag-off did not apply. The post-rollback gate could not be started from this session (HTTP 403 on workflow dispatch).
 - Value: high  ·  Effort: S
+
+## I-014: Queue-in-Puma check counts recurring jobs as test jobs
+- Kind: health
+- Source: release thread + merge-conflict-resolver (PR 265 head 490990e, 2026-12-13)
+- Status: new
+- Problem: "Jobs run inside Puma (single mode)" in `bin/ci-queue-in-puma` (~line 227, SIGTERM step) asserts the ready count is 1, but counts every ready job. When SIGTERM lands on a 10-minute boundary, OperationsCheck's recurring enqueue makes it 2 ("expected 1, got 2"). Turned CI gate red on PR 265; main passed the same job. Sibling of I-012.
+- Proposal: scope the count to the test job's class or id; spec that runs it with a recurring job enqueued.
+- Value: medium  ·  Effort: S
+- Risks: gate_integrity (CI script); Scott merges.
+
+## I-015: Follow-ups from the win-back and trophy-notice reviews
+- Kind: polish
+- Source: reviewers/privacy-auditor, 2026-12-13
+- Status: new
+- Items: (1) unsubscribe page "Manage email settings" link is gated only by winback_email, so a trophy_beaten unsubscribe shows no link when only trophy_beaten_notice is on (S2F-035 review); (2) TrophyBeatenMailer renders later via deliver_later without re-checking Trophy.visible (S2F-033 privacy LOW); (3) welcome-back card close leaves focus on BODY and the button sits inside role=status (S2F-024 review); (4) `bin/rails fonts:material_symbols` fails since Google Fonts returns /l/font?kit= URLs (S2F-021 dev).
+- Value: low-medium  ·  Effort: S each

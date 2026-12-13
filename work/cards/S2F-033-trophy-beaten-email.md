@@ -1,7 +1,7 @@
 ---
 id: S2F-033
 title: The previous holder gets a "Your 24-inch walleye record was just beaten" email with a one-click opt-out
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-033-trophy-beaten-email
 depends_on: [S2F-032, S2F-014]  # S2F-032: the job and its deliver step; S2F-014: ApplicationMailer#unsubscribable(user, type:)
@@ -15,8 +15,8 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check, spot-privacy]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+risk: auto_merge/medium
+pr: 280
 ---
 
 ## Why
@@ -111,3 +111,97 @@ between trips". An admin sees it on `/admin` in S2F-036's "Trophy notices" secti
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 - 2026-12-13 orchestrator: privacy LOW from S2F-032 audit applies here: spec that the payload has no coordinates or spot name, holder named only by public display name or not at all, and trophy_beaten_notified_at never in profile/JSON output.
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/280. Branch `claude/s2f-033-trophy-beaten-email`, head bf4e7e7. It is stacked on #274 (S2F-032, on #270) with `origin/main` (incl. S2F-014 aff2044) merged in cleanly, and will be caught up by merge after those land.
+- bin/verify: not run as a whole (cloud session, no Chrome). Each other stage was run by hand on 2026-12-13 and passed:
+  - `bin/app-map --check`
+  - `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 4290 examples, 0 failures, 63 pending (Azurite/Chrome)
+  - `bin/rubocop`
+  - `bin/lint`
+  - `bundle exec brakeman -q --no-pager`
+  - `yarn test`
+  - `bin/changed-lines-coverage --only ruby --base origin/main`: 92/92 lines, 17/17 branches
+  - `bin/tests-accompany-code`
+
+  The new specs passed under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. System specs and Playwright: `CI gate` is the proof.
+- Files:
+  - Code: `app/mailers/trophy_beaten_mailer.rb` (new), `app/views/trophy_beaten_mailer/record_beaten.{html,text}.erb` (new), `app/jobs/trophy_beaten_notice_job.rb`, `app/models/concerns/email_preferences.rb`, `app/controllers/unsubscribes_controller.rb`, `docs/app_map.yml`
+  - Specs: `spec/mailers/trophy_beaten_mailer_spec.rb` (new), `spec/requests/trophy_beaten_notified_at_privacy_spec.rb` (new), `spec/jobs/trophy_beaten_notice_job_spec.rb`, `spec/requests/one_click_unsubscribe_spec.rb`, `spec/models/email_preferences_spec.rb`
+- Criteria:
+  1. Covered by "names the species, category and both measurements and links to the Trophy Case" and "uses pounds for a weight record" in the mailer spec.
+  2. Covered by "carries no angler name and no location of either catch", plus "never loads either spot or the new holder" (no SQL on `spots` while rendering).
+  3. Covered by "carries the typed unsubscribe link and headers".
+  4. Covered by "a trophy_beaten link names the trophy notices and opts out of that type only" in one_click_unsubscribe_spec.
+  5. Covered by "sends no email to a member who opted out" and "an opted-out member's cap is not used" in the job spec. The order follows the design: the `trophy_beaten` opt-out returns before the cap claim, and `email_enrolled: false` still claims the cap.
+  6. Covered by "job args and log line carry ids only": it checks the notice job args and the MailDeliveryJob args (GlobalID) under a real StructuredLog logger. Also "a Sentry event from a failed delivery carries no address".
+- Privacy items from the S2F-032 audit:
+  - No coordinates or spot name: criterion 2 spec.
+  - The new holder is not named at all.
+  - `trophy_beaten_notified_at` never appears on a profile (own or someone else's), `/me/edit`, `/profiles`, `/trophies` or `/trophies/:id`, and the `.json` versions of those pages answer 406: `spec/requests/trophy_beaten_notified_at_privacy_spec.rb`.
+  - No page renders `User#as_json`, so I did not change User serialization.
+- For the reviewer:
+  - The job now writes one structured log line `{event: 'trophy_beaten_notice', trophy_id, channel: 'email', outcome: 'queued'|'opted_out'}`. It is new; the card's criterion 6 implies a log line.
+  - S2F-032's spec "claims the cap but sends nothing until a delivery channel is added" was replaced by "emails the previous holder, by record ids only, and claims the cap", because sending is now the intended behaviour.
+  - `spec/models/email_preferences_spec.rb` pinned `TYPES == %w[winback]`. It now pins `%w[winback trophy_beaten]`; the card adds the type on purpose.
+  - The flag `trophy_beaten_notice` was not touched (DEFERRED). `config/mutation.yml` and `.github` were not edited. No new cards.
+
+## Review
+- History: round 1 (this one).
+
+Verdict: approve
+
+Range reviewed: the card's own commit only, `git diff 4d7b53e bf4e7e7` (4d7b53e = merge of origin/main aff2044 into S2F-032's 0358f03). `CI gate` on bf4e7e7: success (all 30 check runs completed, success).
+
+Findings: none.
+
+Checked:
+- AC1-6 each have the named spec and each would fail without the change (mailer and type do not exist before it; the opt-out/cap specs kill removal of either the pre-claim `email_opt_outs` return or the `email_type_enabled?` branch).
+- Privacy: the mailer reads only `trophy.category`, `trophy.fish.name`, `trophy.value` and the previous catch's measurement; no spot, city, coordinates, `location_label` or new-holder user. Spec covers names, spot fields, raw/rounded/display coordinates and spot/profile/catch URLs; a SQL counter shows no `spots` load. Link is `/trophies`, not `/trophies/:id`. `trophy_beaten_notified_at` is not rendered or serialized (new guard spec; JSON formats answer 406).
+- Opt-out: `trophy_beaten` added to `EmailPreferences::TYPES` and `TYPE_DESCRIPTIONS`; `unsubscribable(recipient, type: :trophy_beaten)` before `mail` gives the typed signed link and both RFC 8058 headers (spec asserts the token resolves to the holder, and that the typed link survives `signed_unsubscribe` off).
+- Cap order matches the card's design decision: a `trophy_beaten` opt-out returns before `cap_claimed?`; `email_enrolled: false` claims the cap (push, S2F-034) and only skips the email. Both cases pinned.
+- Job args stay `[trophy_id, previous_catch_id]`; the mail job holds GlobalIDs; the log line keys are `event, trophy_id, channel, outcome` (plus StructuredLog's envelope); spec checks no email or display name in args, log or Sentry extras.
+- Edits to existing specs are justified: S2F-032's "claims the cap but sends nothing" pinned the absence of delivery that this card is meant to add, and is replaced by a stronger spec (enqueued mail with exact records + cap claimed + no Sentry); the `TYPES` pin moves to `%w[winback trophy_beaten]` as the card requires. Nothing deleted, skipped or loosened.
+- Flag `trophy_beaten_notice` untouched; no `.github/`, `script/ci/`, `bin/ci-*` or `config/mutation.yml` change; no migration; app map lists the mailer, views and both new specs and updates `trophies` and `email_broadcasts` notes.
+
+Optional:
+- `spec/mailers/trophy_beaten_mailer_spec.rb` "never loads either spot or the new holder" counts only `FROM "spots"` queries; the new-holder half is covered only by the content assertions. Either rename or also assert no `users` load for the new holder's id.
+- `spec/requests/trophy_beaten_notified_at_privacy_spec.rb` is a guard that passes without this diff (requested by the orchestrator's privacy note), fine as an invariant pin.
+- If a previous catch's measurement were later nulled, `measure` would render "-inch"; the S2F-032 re-check makes this unlikely.
+
+Review-only principles: 1 ok; 2 n/a; 3 n/a (no disables); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (one guard spec noted under Optional); 10 ok (notice goes only to the displaced holder; Block rule enforced upstream in S2F-032's TrophyBeatenNotice, no new view of content); 11 n/a (email, no app UI); 12 ok (fixture names only).
+
+## QA
+- History: round 1 (this one), on bf4e7e7 (+ QA test-only commit bd39e2f, pushed).
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Subject, body line, filled "See the Trophy Case" button to `<mailer_site_url>/trophies`; "pound" for weight | pass | `trophy_beaten_mailer_spec.rb` "names the species, category and both measurements and links to the Trophy Case", "uses pounds for a weight record"; QA added "rounds a measurement to one decimal". Hand mutants killed: `/trophies/:id` link, link without mailer_site_url host, `pound`->`lb`, `Heaviest`->other, no `strip_insignificant_zeros`, and `precision: 2` (survived until the QA spec). Read-only render on seeded QA public bass catch (unsaved Trophy, perform_deliveries off, 0 deliveries): "Your 19.3-inch largemouth bass record was just beaten" / "A 21-inch largemouth bass now holds the Longest Largemouth Bass trophy..."; weight: "Your 5-pound ... A 5.5-pound ... Heaviest Largemouth Bass". Shared mailer layout applied. Mobile 375px screenshot `/tmp/qa033/out/length_mobile.png`: fits, button and footer visible. |
+| 2 | No new-holder name, no spot/city/state/coords of either catch | pass | "carries no angler name and no location of either catch" + "never loads either spot or the new holder"; hand mutants that render `previous_catch.spot&.location_label` or `trophy.catch.user.display_name` fail them. Seeded render: none of QA Angler's name/email, QA Public Pier name, St. Petersburg/FL label, raw or display coords appear. |
+| 3 | Typed footer link `/unsubscribe?token=<A>&type=trophy_beaten`, `List-Unsubscribe`, `List-Unsubscribe-Post: List-Unsubscribe=One-Click` | pass | "carries the typed unsubscribe link and headers" (+ "with signed_unsubscribe off"); mutants removing `type:` or the whole `unsubscribable` call fail both. Seeded render shows both headers with `type=trophy_beaten`. |
+| 4 | Signed-out page names "notices when another angler beats your trophy record"; confirming adds only `trophy_beaten`, keeps `email_enrolled` and `winback` | pass | `one_click_unsubscribe_spec.rb` "a trophy_beaten link names the trophy notices and opts out of that type only" (RFC one-click POST); QA added "a trophy_beaten link's own Unsubscribe button opts out of that type only" (follows the page's form action, kills a form that drops `type`). Removing the TYPE_DESCRIPTIONS entry fails 2 specs. Manual: dev server on :3047, signed-out GET with QA Friend's token shows the sentence and a form posting `type=trophy_beaten` (`/tmp/qa033/out/unsubscribe_mobile.png`, 375px); bogus token -> 404. POST not exercised against the shared dev DB (spec covers it). |
+| 5 | Opted out of `trophy_beaten` or `email_enrolled: false` -> no email; type opt-out leaves `trophy_beaten_notified_at` unchanged | pass | `trophy_beaten_notice_job_spec.rb` "sends no email to a member who opted out", "an opted-out member's cap is not used", "a member with all email off still uses the cap". Mutants: dropping the pre-claim opt-out return fails "cap is not used"; `email_type_enabled?` -> `true` fails "sends no email" and the skipped-log spec. Flag: "sends nothing with the flag off for the previous holder" (no mail, cap untouched); flag on is the test default. |
+| 6 | No email address in job args, JSON log line or Sentry event | pass | "job args and log line carry ids only" (notice args `[trophy_id, catch_id]`, MailDeliveryJob GlobalIDs, real StructuredLog line with fixed key set), "logs a skipped email without the address", "a Sentry event from a failed delivery carries no address". Mutants: email added to log line fails 2; `TrophyBeatenMailer.with(to: email)` fails 3. |
+
+Other checks:
+- SPEC_CLOCK utc-midnight, month-end, year-end, leap-day and 2027-03-14T02:30-04:00 (DST): 54/54 pass on the card's five spec files; QA specs also pass under leap-day/year-end. Every dated spec freezes or travels the clock.
+- PR gates on bf4e7e7: CI gate, RSpec (incl. changed-lines step), Tests accompany code, Mutants 1-4/4 all success. Diff touches no `config/mutation.yml` subject, so no `bin/mutation-test` run needed.
+- `bin/verify` (bd39e2f): app-map OK; rspec 4573 examples, 281 failures, all `spec/system/**` (ChromeDriver 147 vs Chrome 158 in this cloud session: SessionNotCreatedError), 0 non-system failures; verify stops there, so run by hand and green: `bin/rubocop`, `bin/lint`, `bundle exec brakeman -q --no-pager`, `yarn test`, `bin/test-hygiene`. System specs not run locally: CI gate on the new head is the proof.
+- Notes (not blocking): card frontmatter `branch:` says `card/S2F-033-trophy-beaten-email` but the PR branch is `claude/s2f-033-trophy-beaten-email`. Dev seed DB has no trophies, so the render used an unsaved Trophy on the seeded catch.
+- Test-only commit pushed (bd39e2f): orchestrator should re-score risk on the new head.
+
+Verdict: pass
+
+## Risk
+- History: round 1 (this one), on bd39e2f.
+
+Verdict: auto_merge
+Tier: medium, 17 structural points (+5 jobs_mail, +12 size), 12 files, 475 lines. Scored with `--base 4d7b53e` (the merge of origin/main into S2F-032), not origin/main, so only this card's own diff counts.
+Coverage: changed-line coverage 100.0% (36/36), tier needs 90%. Full non-system `bin/rspec` (system excluded: no Chrome in this session): 4292 examples, 0 failures, 63 pending. `yarn test:coverage`: 100% (647/647 lines).
+CI: `CI gate` on bd39e2f completed, success; all 30 check runs success, including RSpec (system), Playwright e2e and Mutants 1-4/4.
+Gaps: none (0).
+Hard stops: none.
+Sanity check: no raise. New email type ships with its typed one-click opt-out, and the mailer never reads spots, coordinates or the new holder. Flag `trophy_beaten_notice` untouched (off).
+
+## Privacy
+- 2026-12-13 privacy-auditor at bd39e2f (diff 4d7b53e..bd39e2f): PASS; all S2F-032 asks met (holder not named at all). 1 LOW, no action now: mail renders later via deliver_later without re-checking Trophy.visible, so a record reported in between still shows its measurement (no person or place). Candidate follow-up.

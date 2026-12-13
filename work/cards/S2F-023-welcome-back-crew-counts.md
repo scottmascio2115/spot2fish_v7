@@ -1,7 +1,7 @@
 ---
 id: S2F-023
 title: The app can count the public catches and spots a returning angler's real crew logged while they were away (no UI yet)
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-023-welcome-back-crew-counts
 depends_on: [S2F-020]   # adds methods to WelcomeBack and uses its #since
@@ -130,14 +130,14 @@ Optional: `crew_catch_count` still counts catches by `smoke_test` crew members, 
 Review-only principles: 1 ok; 2 ok (now starts from Spot.publicly_listed); 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok.
 
 ## Conflicts
-History: 2026-12-13 catch-up with main b0ac961 (PR 262 chooseOption fix and lapsed-anglers admin section): no conflicts.
+History: 2026-12-13 catch-up with main b0ac961 (PR 262): no conflicts, not clean (app_map.yml), CI gate green on f7c37b8. 2026-12-13 catch-up with main aff2044 (S2F-030 photo moderation Azure 400, mailer unsubscribe headers, e2e journeys): no conflicts, not clean (app_map.yml), CI gate green on 09cee66. 2026-12-13 catch-up with main 768f61e (#279, S2F-038 rescreen abandoned photos): no conflicts.
 
-- Files: none conflicted. `docs/app_map.yml` changed on both sides, but in different hunks that git auto-merged. Main updated the admin-dashboard summary and win-back notes (`_winback` partial, "Recent sign-ins"). This branch updated the welcome-back notes (crew_catch_count / crew_spot_count). The merged file keeps both, and `bin/app-map --check` is OK.
-- Old base 9533772, old head 4423900, new main b0ac961, new head f7c37b8 (merge commit; message is git's default "Merge remote-tracking branch 'origin/main' into ...", pushed without the session trailer, not amended because the branch is pushed).
-- Card diff identity: `git diff 9533772 4423900` equals `git diff b0ac961 f7c37b8` apart from `index` lines (verified with diff).
-- Verification (cloud session; Chrome 158 vs chromedriver 147, so system specs cannot start locally): the bin/verify run had 4451 examples. 281 failed, all `spec/system` browser startup failures. Every non-system example passed, including spec/services/welcome_back_spec.rb and spec/requests/admin_spec.rb (57 examples, 0 failures). bin/rubocop, bin/lint (incl. migration guard), brakeman (0 warnings), yarn test and bin/app-map --check were run by hand: all green. System specs left to CI.
-- CI gate on f7c37b8: success (incl. RSpec (system) and Playwright e2e).
-- Catch-up: not clean. old base 9533772, old head 4423900, new main b0ac961, new head f7c37b8. Reason: `docs/app_map.yml` was changed by main since the old base and is also in the card's diff. The other two conditions hold (no conflicts; card diff identical).
+- Files: none conflicted. `docs/app_map.yml` changed on both sides in different hunks, and git merged them automatically. Main (#279) added the photo-moderation sweep entries (`spec/support/content_safety_stub.rb`, the sweep spec). This branch updated the welcome-back notes (crew_catch_count / crew_spot_count). The merged file keeps both, and `bin/app-map --check` is OK.
+- Old base aff2044, old head 09cee66, new main 768f61e, new head 02a1075 (merge commit with the session trailer).
+- Card diff identity: `git diff aff2044 09cee66` equals `git diff 768f61e 02a1075` apart from `index` lines (checked with diff).
+- Verification (cloud session, run by hand; not bin/verify): non-system RSpec 4253 examples, 0 failures (63 pending), which includes spec/services/welcome_back_spec.rb. `bin/rubocop`: 696 files, no offenses. `bin/app-map --check`: OK. Not run locally: system specs, bin/lint, brakeman, yarn test. CI covers those.
+- CI gate on 02a1075: success.
+- Catch-up: not clean. old base aff2044, old head 09cee66, new main 768f61e, new head 02a1075. Reason: main changed `docs/app_map.yml` after the old base, and that file is also in the card's diff. The other two conditions hold (no conflicts; card diff identical).
 - Verdict: resolved
 
 ## QA
@@ -172,10 +172,11 @@ Clocks: spec/services/welcome_back_spec.rb 19 examples, 0 failures under default
 Verdict: pass
 
 ## Risk
-History: round 1, 2026-12-13, f274126: auto_merge/low. Round 2, 92e0e96 (privacy fix: Spot.publicly_listed): auto_merge/low.
+History: round 1, 2026-12-13, f274126: auto_merge/low. Round 2, 92e0e96 (privacy fix: Spot.publicly_listed): auto_merge/low. Round 3, 09cee66 (catch-up merge with main aff2044): auto_merge/low.
 
 Verdict: auto_merge
-- Head scored: 92e0e96 (privacy fix in welcome_back.rb + spec + app_map note). Tier low, 6 structural points (size only), 3 files, 232 lines. bin/risk-score exit 0.
+- Round 3 head 09cee66: catch-up merge, no conflicts. Diff identity verified: `git diff b0ac961 92e0e96` equals `git diff aff2044 09cee66` ignoring index/@@ lines (263 lines, identical). Re-scored against origin/main 768f61e: auto_merge, tier low, 6 points, 3 files, 232 lines, coverage 100.0% (11/11), exit 0. CI gate on 09cee66: success. Specs not re-run (diff identical to the round 2 run). No raise.
+- Head scored in round 2: 92e0e96 (privacy fix in welcome_back.rb + spec + app_map note). Tier low, 6 structural points (size only), 3 files, 232 lines. bin/risk-score exit 0.
 - Changed-line coverage 100.0% (11/11) vs 80% needed for the tier (`yarn test:coverage` run first). Specs from round 1 not re-run in full by this re-score.
 - Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, Chrome cannot start): 4171 examples, 0 failures, 62 pending (Azurite-only). System specs rely on `CI gate`.
 - CI gate on 92e0e96: green (per orchestrator).
@@ -185,3 +186,6 @@ Verdict: auto_merge
 
 ## Privacy
 - 2026-12-13 privacy-auditor at f274126: no leak (integers only). 1 LOW, fix before merge: `crew_spot_count` (app/services/welcome_back.rb ~63) hand-rolls `Spot.public_spots.not_under_review.where(deleted_at: nil)`; spot-privacy rule 2 says start from `Spot.publicly_listed` (also applies `not_smoke_owned`). Use `Spot.publicly_listed` and add a smoke-owned spot example. Re-audit the view that renders these counts (S2F-021).
+
+## Release
+- 2026-12-13 releaser: merged PR 268 (squash, pinned to 02a1075) as f989d76db8c6bc6b7fea3f6ee732179542e3c02a. Rollback target v142 (768f61e347165e9d8a07f039cf67f28542fc9a6b). Re-verified: QA pass, Risk auto_merge, hard_stops empty (bin/risk-score on 02a1075), CI gate success, mergeable and up to date with main, slot free (v142 current = origin/main). Deploy and watch belong to the release-watcher.

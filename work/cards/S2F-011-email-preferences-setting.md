@@ -86,7 +86,7 @@ in after a one-click opt-out), so the win-back email (S2F-012) has its settings 
 - For the reviewer: (a) `profile_params` permits `email_preferences` only while `winback_email` is on for the member, so with the flag off a submitted preference is ignored (tested), not just hidden. (b) The setter assigns `email_opt_outs` in memory (read-modify-write through `update`), unlike S2F-010's atomic writers; that's the card's design (failed validation re-renders submitted state). It never touches `email_enrolled`. (c) The unsubscribe link sits in `_result` (shown after the POST, both HTML and turbo-stream), not on the GET prompt; the flag is checked against the token's member since the page is usually signed out. Styled `m3-btn m3-btn--text`.
 
 ## Review
-History: round 1 (2026-12-13), this review.
+History: round 1 (2026-12-13) approve, head c4eb8e5, 0 findings; round 2 (2026-12-13) catch-up conflict review, this entry.
 
 Verdict: approve
 
@@ -102,66 +102,25 @@ Optional:
 
 Review-only principles: 1 ok (no coordinates; the unsubscribe link carries no token) · 2 n/a (no new signed-out data source; the result partial reads only the token's member) · 3 n/a (no disabled checks added) · 4 n/a · 5 ok (the /me/edit failure path is unchanged: 422 re-render, tested with the switch kept in its submitted state) · 6 n/a · 7 n/a · 8 n/a (no migration or backfill) · 9 ok (no stub replaces the thing under test; FeatureFlag stubs only pick the flag-off path) · 10 n/a (no new content surface) · 11 ok (new system specs are inside `across_viewports`) · 12 ok (commit message, comments and docs have no personal details)
 
-## QA
-History: round 1 (2026-12-13), this QA.
+### Round 2: catch-up conflict review (2026-12-13)
 
-Tested PR 265 at c4eb8e5, then pushed QA specs: new head 58a6457 (`spec/requests/email_preferences_settings_qa_spec.rb` + its `docs/app_map.yml` entry, tests only). `CI gate` is green on both c4eb8e5 and 58a6457, including RSpec (system), Tests accompany code, the mutation shards and Playwright. Changed-lines coverage (Ruby, vs af72274): 10/10 lines, 5/5 branch arms. No changed file is in `config/mutation.yml`.
+Verdict: approve
 
-| # | Criterion | Result | Evidence |
-|---|-----------|--------|----------|
-| 1 | Emails switch shown, checked unless `winback` opted out | pass | `spec/system/profile_edit_spec.rb` "shows the reminder email switch reflecting the current preference" (green in CI system job); request spec "shows the reminder switch on the edit form…" asserts the unchecked state + hidden "0". Manual: qa-admin under `FEATURE_WINBACK_EMAIL=admins`, switch checked on load (`/tmp/s2f011qa/shots/2-admin-switch-on.png`) |
-| 2 | Uncheck + save adds `winback`, `email_enrolled` unchanged; re-check removes | pass | `spec/requests/profile_edit_spec.rb` "PATCH /me toggles the winback email preference both ways". Manual: uncheck -> save -> DB `[["winback"], true]`, reopen unchecked (`3-admin-switch-off.png`); check -> save -> `[[], true]` |
-| 3 | Forged keys ignored, opt-outs only from TYPES | pass | "ignores unknown email preference keys" (+ model spec drops unknown types/values). QA: "ignores a scalar or array in place of the preferences hash", "does not let the form write the columns directly" (`email_opt_outs`/`email_enrolled`/`admin` in params ignored) |
-| 4 | Save without the Emails section leaves opt-outs | pass | "PATCH /me without email preferences leaves opt-outs alone". QA: "keeps an existing opt-out whether or not the old form sends the switch" (flag off, stale tab submits `winback=1`: ignored) |
-| 5 | Flag off: Emails section not rendered | pass | `spec/system/profile_edit_spec.rb` "hides the Emails section when winback_email is off" (CI) + request "does not render the Emails section". QA: real env `admins` hides it from a member and shows it to an admin; unset hides it from an admin. Manual: qa-angler under `admins` sees no section (`1-angler-hidden.png`) |
-| 6 | Unsubscribe confirmation links "Manage email settings" to `/me/edit`; signed out asks to sign in | pass | `spec/requests/one_click_unsubscribe_spec.rb` "links to the email settings" (HTML + turbo-stream; flag-off case). QA: "follows the unsubscribe page settings link to sign in, then lands on the Emails switch" (no token in href). Manual: signed-out POST shows the link (`5-unsubscribed-link.png`), click -> `/users/sign_in` |
+Reviewed the conflict resolution `git diff 58a6457 ba2505e -- docs/app_map.yml` and the card's diff against main before and after the merge (old base af72274, old head 58a6457, new main aff2044, new head ba2505e).
 
-Unhappy paths: signed out GET/PATCH `/me` -> sign in, nothing written (QA spec); another member's record: n/a (singular `/me` resource); mobile 390px: fieldset fits, no horizontal overflow (`4-admin-mobile.png`); `:app` variant: same `edit.html.erb`, no variant template, not separately exercised. Mental mutations: flipping `exclude?`, swapping `'0'`/`'1'`, dropping `slice(*TYPES)` or the flag check in `profile_params`, and removing the hidden "0" are each caught by a named example.
+- Conflict (`docs/app_map.yml`, `email_broadcasts` notes): both sides' intent survived. Main's `ApplicationMailer#unsubscribable` / List-Unsubscribe paragraph is byte-identical to aff2044, and this branch's "Manage email settings to /me/edit (winback_email flag, checked for the token's member)" sentence follows it. No conflict markers left; the file parses as YAML; `bin/app-map --check` OK.
+- Diff vs main: `git diff af72274 58a6457` and `git diff aff2044 ba2505e`, ignoring `index`/`@@` lines, differ only in three context lines of the app_map hunk (the context before the added sentence is now main's new paragraph). The added and removed lines (`^[-+]`) are identical, so the card's change is the same 10 files, 376 insertions, 4 deletions. Not byte-identical, so this is a full check of the changed hunk rather than `Diff identity: same`; nothing in it needs re-review beyond that.
+- The rest of the merge (`git diff 58a6457 ba2505e` outside the card's files) is main's content only.
+- CI: `CI gate` check run on ba2505e (REST `commits/ba2505e.../check-runs`) is completed/success.
+- `bin/risk-score --base origin/main --head ba2505e`: auto_merge (tier low, 12 structural points, size only; changed-line coverage 100.0%, 10/10).
 
-Notes (not failures): after signing in from the unsubscribe page's link, Devise lands on `/feed`, not back on `/me/edit` (criterion says "as today"; possible follow-up). Local `bin/verify` stops at rspec: 285 failures, all `spec/system/*`, because this sandbox's ChromeDriver doesn't match Chrome (Azurite examples pending). Remaining gates run by hand: rubocop 0 offenses, `bin/lint` ok, brakeman 0 warnings, vitest 292 passed, app map OK. CI ran the system specs green.
+Findings: none.
 
-Verdict: pass
-
-## Visual
-History: round 1 (2026-12-13), this review.
-
-Baseline origin/main af72274 (port 3035), branch head 58a6457 (port 3036), same scratch DB `spot2fish_visual_s2f011` (seeded from main), `FEATURE_WINBACK_EMAIL=on` on both servers. Viewports: desktop (Desktop Chrome 1280) and mobile (Pixel 7). Pages: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`), plus the unsubscribe prompt and result page (`GET`/`POST /unsubscribe?token=…&type=winback` as QA Friend, captured by a one-off script because the result page only renders after a POST). Comparison run twice: the same 2 diffs both times, 18/18 other screenshots identical.
-
-| Page | Viewport | Class | Notes |
-|------|----------|-------|-------|
-| `/me/edit` | desktop | intended | Criterion 1: an "Emails" fieldset after "Preferred fishing styles", one checked Material checkbox "Reminders about my saved spots and catches", the supporting line under it, and Save/Cancel pushed down. Nothing overlaps and nothing else moves. |
-| `/me/edit` | mobile | intended | Same as desktop. The label wraps to two lines and stays next to the checkbox. The card and its actions stay inside the viewport. |
-| unsubscribe result | desktop + mobile | intended | Criterion 6: the "Manage email settings" `m3-btn--text` link sits under the confirmation copy and lines up with it. No horizontal scroll (desktop scrollWidth 1265 < 1280; mobile 412 = 412). Its pale pill background is the hover/press state, because the pointer is still where the submit button was clicked. |
-
-Screenshots (removed at cleanup): `/home/user/wt/visual-s2f011/results-run{1,2}/visual-angler-angler-me-edit-{desktop,mobile}/me-edit-{expected,actual,diff}.png` and `/home/user/wt/visual-s2f011/unsub-{main,branch}/{desktop,mobile}-unsubscribe-{show,result}.png`.
-
-Material 3 conventions: the switch uses `f.md_checkbox` (a checkbox, not an `md-switch`, which matches the card's "f.md_checkbox-style markup"), and the fieldset legend matches "Preferred fishing styles". One small inconsistency, not a failure: the supporting line ("At most one every 90 days…") uses `md-typescale-body-small`, a class the app's CSS does not define. It therefore renders at body size (~16px) from the fieldset's left edge, larger than and out of line with the 12px indented `supporting_text` under the text fields above. `spots/_form.html.erb` already uses the same pattern. If you want it to match, route it through the field's supporting-text style.
-
-Noise: none. OSM tiles and YouTube embeds were blocked by the sandbox proxy but are masked (`.leaflet-container`, `iframe`) and identical in both runs.
-
-Verdict: pass
-
-## Risk
-History: round 1 (2026-12-13), this scoring.
-
-Verdict: auto_merge
-Head scored: 58a64570e55d4a30c73a1c09d703422e2dc558c4 (PR 265).
-
-- Tier: low. Structural points: 12 (size only; 10 files, 380 lines). No hard stops.
-- Changed-line coverage: 100.0% (10/10 lines), tier needs 80%.
-- Specs: `bin/rspec` without system specs (Chrome cannot start here): 4168 examples, 0 failures, 62 pending. System specs are covered by CI.
-- CI: `CI gate` on 58a6457 completed/success.
-- Sanity check: params change is gated by an allowlist (`EmailPreferences::TYPES`) and the `winback_email` flag, both tested; no coordinates, no new public page, no migration. Nothing raised.
-
-Gaps: none.
-
-## Privacy
-Privacy-auditor, head 58a6457, 2026-12-13: 0 findings. Pass. Params limited to `EmailPreferences::TYPES` on `current_user` only, behind the flag; the unsubscribe result link is a fixed `/me/edit` with no token; no coordinates, ids from params, or third-party flows. Note: under `admins`, whether the link shows reveals to the token holder whether that member is an admin (the holder already controls that account's email; not counted as a leak).
-
-## Conflicts
-- docs/app_map.yml (email/unsubscribe feature `notes`): this branch added "the result links Manage email settings to /me/edit (winback_email flag), where the per-type switch lives"; main (S2F-020 unsubscribe headers) added the ApplicationMailer#unsubscribable / List-Unsubscribe paragraph. Both are additive notes: kept both, main's paragraph first, this branch's sentence after it. No other file conflicted; no migration on this branch (main's 20261213100000 applied via db:prepare, schema.rb untouched here).
-- Verify (cloud session, by hand): non-system rspec 4246 examples, 0 failures, 63 pending (Azurite/env); bin/rubocop no offenses; bin/lint pass (erb_lint, ESLint, tsc, migration guard); bin/app-map --check OK. System specs and vitest left to `CI gate` on the new head.
+Optional:
+- `## Conflicts
+- Merge of origin/main 768f61e (#279 S2F-038 photo re-screen) into the branch: no conflicts. Git auto-merged docs/app_map.yml: main extended the ops/photo-sweep `notes` (MAX_ATTEMPTS / RESCREEN_ABANDONED_BEFORE). This branch's hunks are in the profiles summary/notes and the email/unsubscribe specs + notes, so the hunks don't overlap and both are kept as-is.
+- Verify (cloud session, by hand): non-system rspec 4268 examples, 0 failures, 63 pending (a first run in the same shell as db:prepare showed 514 env failures; these passed in isolation, and a clean re-run with no code change was fully green); bin/rubocop 697 files, no offenses; bin/app-map --check OK. System specs, vitest and lint left to `CI gate`.
 - Verdict: resolved
-- Catch-up: not clean (merge conflict; docs/app_map.yml is in both the card's diff and main's changes; card diff differs only in that file's hunk offsets/context). Old base af72274, old head 58a6457, new main aff2044, new head ba2505e.
-- CI gate on ba2505e: success.
-- History: 2026-12-13 merged origin/main aff2044 (S2F-014, #263, #266, #267, S2F-005, S2F-004, S2F-020).
+- Catch-up: not clean (no conflicts, and the card diff is identical apart from index lines, but docs/app_map.yml is both in main's changes since aff2044 and in the card's diff). Old base aff2044, old head ba2505e, new main 768f61e, new head 490990e.
+- CI gate on 490990e: failure, caused only by "Jobs run inside Puma (single mode)" (bin/ci-queue-in-puma: "it is ready to be picked up again: expected 1, got 2" in the SIGTERM step). All other checks are green, including cluster mode and RSpec (system). Neither side touched that script or config/recurring.yml, and main 768f61e passed it, so it looks like a timing flake (a recurring task enqueued just before SIGTERM). The resolver token cannot re-run jobs ("Resource not accessible by integration"), so it needs a re-run of run 49132178611.
+- History: 2026-12-13 merged origin/main aff2044 (S2F-014, #263, #266, #267, S2F-005, S2F-004, S2F-020): app_map.yml conflict, resolved, CI gate green on ba2505e. 2026-12-13 merged origin/main 768f61e (#279 S2F-038): clean merge, not-clean catch-up (app_map.yml overlap), CI gate red on 490990e from the Puma single-mode flake.

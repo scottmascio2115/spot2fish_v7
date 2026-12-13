@@ -70,3 +70,5 @@ the bottom. Format:
 - 2026-12-13 orchestrator: S2F-012 ready_to_release at df21f96; S2F-013 ready_to_release at e425731 (merged parent fix, added admin/dashboard request spec, risk auto_merge/medium, CI green).
 - 2026-12-13 releaser: merged S2F-014 (PR 263) as aff20441215a2679e06169c9fe2bfca13073288a; rollback target v140 (0695d51). Re-verified QA pass, risk auto_merge at fe59423, hard_stops empty (bin/risk-score), CI gate success, mergeable and up to date, main head = v140.
 - 2026-12-13 release-watcher: S2F-014 released (v141, aff2044), gate run 49122858672 success, Sentry watch healthy; flag signed_unsubscribe still off.
+- 2026-12-13 orchestrator: PR 265 head 490990e CI gate red only on 'Jobs run inside Puma (single mode)' SIGTERM step (expected 1, got 2; main passed same job) = timing flake; session can't re-run jobs (403) and won't push an empty commit. 265 waits for its next real catch-up; 268 takes the slot. S2F-035 CI red only on the I-012 Heroku buildpacks flake, same handling.
+- 2026-12-13 releaser: merged S2F-023 (PR 268) as f989d76; rollback target v142 (768f61e). No schema, no flag, no caller until S2F-021.
