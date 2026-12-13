@@ -1026,30 +1026,40 @@ test.describe('angler journeys', () => {
     await expect(watcherCard).toHaveCount(0);
   });
 
-  test('unsubscribe: the link in a notification mail opts the angler out, any letter case, signed out', async ({ browser }, testInfo) => {
+  test('unsubscribe: the signed link in a notification mail opts the angler out, signed out; the typed form still works, any letter case', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
-    const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }]);
+    const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }, { key: 'reader' }]);
     const stranger = `j-${run}-stranger@example.test`;
     expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: true });
 
-    // A follow sends the author a mail, and its footer carries the unsubscribe link.
+    // A follow sends the author a mail, and its footer carries the signed
+    // one-click link (S2F-014, signed_unsubscribe is on in test).
     const fan = await signedInPage(browser, anglers.fan);
     await fan.goto(`/profiles/${anglers.author.id}`);
     await fan.locator('.m3-profile-header').getByRole('button', { name: /^(person_add\s*)?follow$/i }).click();
     await expect(fan.locator('.m3-profile-header').getByRole('button', { name: /following/i })).toBeVisible();
     const mail = await waitForMail(anglers.author.email, /first follower/i);
-    const link = mail.body.match(/https?:\/\/[^\s"'<>]+\/email_enroll\b/);
-    expect(link, 'the mail footer links to the unsubscribe page').toBeTruthy();
+    const link = mail.body.match(/https?:\/\/[^\s"'<>]+\/unsubscribe\?token=[^\s"'<>]+/);
+    expect(link, 'the mail footer links to the signed unsubscribe page').toBeTruthy();
 
     // The reader follows it signed out (mail opens in a browser with no session).
     const visitor = await (await newVisitor(browser)).newPage();
-    await visitor.goto(new URL(link![0]).pathname);
+    const url = new URL(link![0].replace(/&amp;/g, '&'));
+    await visitor.goto(url.pathname + url.search);
+    await expect(visitor.getByText(/all spot2fish emails/i)).toBeVisible();
+    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: true });
+    await visitor.getByRole('button', { name: /^unsubscribe$/i }).click();
+    await expect(visitor.getByRole('heading', { name: /you're unsubscribed/i })).toBeVisible();
+    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: false });
+
+    // The typed-address form at /email_enroll still opts a member out, any letter case.
+    await visitor.goto('/email_enroll');
     await expect(visitor.getByRole('heading', { name: /unsubscribe from emails/i })).toBeVisible();
-    await visitor.locator('#email').fill(`  ${anglers.author.email.toUpperCase()} `);
+    await visitor.locator('#email').fill(`  ${anglers.reader.email.toUpperCase()} `);
     await visitor.getByRole('button', { name: /^unsubscribe$/i }).click();
     await expect(visitor).toHaveURL(/\/$/);
     await expectFlash(visitor, /successfully unsubscribed/i);
-    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: false });
+    expect(await backdoor('email_enrolled', { emails: [anglers.reader.email] })).toEqual({ [anglers.reader.email]: false });
 
     // An address we do not know is kept as opted out, so no later import re-enrols it.
     await visitor.goto('/email_enroll');
