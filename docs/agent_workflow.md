@@ -129,10 +129,25 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
    means roll back and **release freeze**: nothing merges to `main` except
    the fix card for it (`main` holds code production is not running, and any
    other merge would auto-deploy it), until the fix is `released` or Scott
-   lifts the freeze. Development of other cards carries on.
+   lifts the freeze. Development of other cards carries on. Other threads
+   in the project may merge to `main` too, and every such merge deploys:
+   treat it like a release of your own (no merge of yours until its
+   `CI gate` on `main` and its release watch are done), and when your own
+   release watch ends, tell the sibling threads that the release slot is free.
 9. Parallel agents each get their own test database automatically: in a git
    worktree `config/database.yml` names it `spot2fish_test_<worktree folder>`
    (`TEST_DATABASE_NAME` still overrides). Each also uses its own port (`PORT=30<nn>`).
+   Never check out another branch in your own checkout: agents that need a
+   checkout work in their own worktree ("Running in a cloud session").
+10. **Cards live in your checkout only.** Card files (`work/cards/*.md`) are
+    written in the orchestrator's checkout (give agents the card's absolute
+    path) and committed to the orchestrator's own
+    thread branch, never to a card's PR branch. So parallel PRs never conflict
+    on cards, and a card PR's diff is only the change.
+11. **Stay responsive.** A release watch takes 30 minutes or more and blocks
+    your turn: spawn the `release-watcher` in the same message as the next
+    agents (developers, reviewers, catch-up merges) so the work carries on,
+    and post Scott a short status line before any long wait.
 
 ## Card statuses (only the orchestrator changes `status`)
 
@@ -290,11 +305,13 @@ verdict) and set statuses from his answer.
 For each `approved` card whose `depends_on` cards are all `released` (or merged),
 up to the parallel cap, and with at most ONE `touches_schema: true` card in
 flight: set `status: in_dev`, then spawn `developer` with
-`isolation: "worktree"`, running independent cards in the same message so they
-run concurrently. Prompt: "Implement card `<path>` on branch `<branch>`."
+`isolation: "worktree"` (where that is refused, as in cloud sessions, the
+developer makes its own worktree: "Running in a cloud session"), running
+independent cards in the same message so they run concurrently. Prompt: "Implement card `<path>` on branch `<branch>`."
 Branch name: `card/<id>-<slug>` from the latest `origin/main`.
 When it returns, check the card's `## Dev` section has a PR link and
-"bin/verify: green". Then set `pr`, `status: in_review`.
+"bin/verify: green" (in a cloud session, the stage list from "Running in a
+cloud session"). Then set `pr`, `status: in_review`.
 
 Retry spawn (after any findings): always a FRESH `developer`, same branch.
 Prompt: "Card `<path>` has open findings in `## <section>`. Fix them on branch
@@ -344,7 +361,14 @@ Then:
 - Everything passes for the same head sha -> `ready_to_release`.
 
 A push to the branch after the checks (for example a conflict resolution)
-invalidates them: run review and checks again.
+invalidates them: run review and checks again. Two exceptions, and only
+these:
+- **Test-only commits** (QA or the test-author adding specs after the
+  checks): when every new commit touches only files under `spec/` and `e2e/`
+  and the spec lists in `docs/app_map.yml`, the Migrations, Visual and
+  Privacy verdicts carry over. Risk is always re-scored on the new head, and
+  `CI gate` must be green on it.
+- **Clean catch-up merges** (step 7): only what that step lists is re-run.
 
 **CI: one signal.** On GitHub the only check to read is `CI gate`
 (`docs/ci.md`). It is green only when every workflow that applies to the
@@ -352,7 +376,12 @@ change ran and succeeded; it is red when one failed, was cancelled, skipped
 all its jobs or never started. The risk scorer and the releaser both require
 it to be `success` for the head sha. Never count the individual checks
 instead (a path-filtered workflow that did not run shows no red check), and
-never re-run a failed test hoping for green. `CI gate` adds to the checks in
+never re-run a failed test hoping for green. If the only red check is a
+known flake that already has an open health idea (for example `I-012`, the
+Heroku build smoke failing when a recurring job fires at minute 42), the
+developer names the check and the idea in `## Dev`, and the next push to the
+branch (usually a catch-up merge) produces a fresh run; nobody re-runs the
+red one. The card still needs `CI gate` green on its head. `CI gate` adds to the checks in
 the table above and to the hard stops; it replaces none of them.
 
 ### 7. Merge conflicts (agent: `merge-conflict-resolver`)
@@ -365,13 +394,35 @@ branch is behind `main`, spawn the resolver: "Bring card `<path>`, branch
 - `needs-decision` -> `blocked` (the judge decides).
 At the cap -> `blocked`.
 
+**Clean catch-up.** Most of the time `main` only moved (a release, or another
+thread's merge) and the approved PR is just behind. The resolver reports
+`Catch-up: clean` when all of these hold: the merge had no conflicts; no file
+`main` changed since the old base is a file the card's diff touches; and the
+card's own diff is identical, that is `git diff <old base> <old head>` equals
+`git diff <new main> <new head>` apart from `index` lines. A clean catch-up
+does not count toward `attempts.conflicts`, and the card stays
+`ready_to_release` (or where it was) once all of these hold for the new head:
+- `CI gate` green;
+- the `reviewer` confirms the diff is identical ("Check diff identity for card
+  `<path>`: old `<base>..<head>`, new `<main>..<head>`") and writes the
+  result in `## Review`;
+- the `risk-scorer` re-scores and says `auto_merge`.
+QA, Migrations, Visual and Privacy results carry over. Anything else (a
+conflict, a file the card touches, a diff that differs) is not a catch-up:
+it counts toward the cap and goes through review, QA and checks again.
+
+To avoid catching every PR up after every release, after each release catch
+up only the NEXT card to release; the others catch up when their turn comes.
+
 ### 8. Release (agent: `releaser`)
 Full autonomy: any `ready_to_release` card, oldest first, one at a time, at
 most `Max releases per day`; during a release freeze, only the fix card.
 Supervised: only cards Scott named at gate 2. Prompt: "Release card
 `<path>`." It re-verifies every check for the head sha, records the live
 Heroku release (the rollback target), squash-merges with the sha pinned and
-writes `work/releases/<date>.md`. Merged -> `deploying`, then step 8b at once.
+writes `work/releases/<date>.md`. Merged -> `deploying`, then step 8b at once,
+in the same message as the next card's catch-up (step 7) and any other
+agents that can run meanwhile (rule 11).
 
 ### 8b. Post-deploy (agent: `release-watcher`)
 Prompt: "Watch the release of card `<path>`, merge `<sha>`." The merge is the
@@ -410,7 +461,47 @@ Prompt: "Mode blocked: `<path>`." `re-refine` -> refiner, then gate 1;
 Go back to step 1. In full autonomy keep going until there is nothing above
 the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 
+## Running in a cloud session
+
+What tonight's cloud runs needed, so the next one doesn't rediscover it.
+
+**Worktrees.** The Agent tool's `isolation: "worktree"` is refused in cloud
+sessions. Instead, every agent that needs a checkout makes its own from the
+main checkout: `git worktree add /home/user/wt/<card-id>[-<role>] <branch or
+sha>`, and works only there. Nobody checks out a branch in the
+orchestrator's checkout. The developer's worktree (`/home/user/wt/<card-id>`)
+is reused by the QA, risk-scorer, test-author and resolver for the same card;
+the migration-guard and visual-reviewer make their own (`-mg`, `-visual`) and
+remove them when done (`git worktree remove`). Agents with no worktree
+(reviewer, privacy-auditor, releaser) read diffs with `git fetch` and
+`git diff <sha> <sha>` on explicit shas: `git fetch origin a b` leaves
+`FETCH_HEAD` at the first ref only, so never diff against `FETCH_HEAD`.
+
+**System specs and Playwright don't run here.** Chrome cannot start for
+`spec/system` (ChromeDriver and Chrome versions differ, and the proxy blocks
+the driver download). So instead of `bin/verify`, run every other stage by
+hand: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, `bin/rubocop`,
+`bin/lint`, `bundle exec brakeman`, `yarn test`, `bin/app-map --check`,
+`bin/tests-accompany-code` and `bin/changed-lines-coverage`. Write exactly
+that in `## Dev` (and `## QA`), not "bin/verify: green", and treat `CI gate`
+on the head sha as the proof for system specs and Playwright. Nothing else
+changes: `CI gate` must still be green before release.
+
+**Environment.**
+- `export PATH=/opt/node24/bin:/opt/rbenv/shims:$PATH LANG=C.UTF-8`
+  (`erb_lint` fails without the UTF-8 locale).
+- A fresh worktree needs `yarn install && yarn build && yarn build:css` before
+  specs that render pages.
+- Local Postgres accepts `root` over the socket; no password needed.
+- Playwright: point `PLAYWRIGHT_BROWSERS_PATH` at the installed browsers, and
+  if the build number Playwright expects is missing, symlink the installed
+  build to that name.
+
 ## Spawning cheat sheet
+
+Worktree "yes" means its own `/home/user/wt/<card-id>` (shared per card) or
+`-mg`/`-visual` for the migration-guard and visual-reviewer; give every agent
+the card's absolute path in your checkout.
 
 | Role | subagent_type | Worktree | Gets in the prompt |
 | --- | --- | --- | --- |
@@ -422,13 +513,13 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | Refiner | `refiner` | no | idea id (+ judge's fixes) |
 | Developer | `developer` | yes | card path, branch |
 | Reviewer | `reviewer` | no | card path, branch |
-| QA | `qa` | no | card path, branch |
-| Risk scorer | `risk-scorer` | yes | card path, branch |
-| Test author | `test-author` | yes | card path, branch |
-| Migration guard | `migration-guard` | yes | card path, branch |
-| Visual reviewer | `visual-reviewer` | yes | card path, branch, a free port |
+| QA | `qa` | developer's | card path, branch, worktree path |
+| Risk scorer | `risk-scorer` | developer's | card path, branch, worktree path |
+| Test author | `test-author` | developer's | card path, branch, worktree path |
+| Migration guard | `migration-guard` | own (`-mg`) | card path, branch |
+| Visual reviewer | `visual-reviewer` | own (`-visual`) | card path, branch, a free port |
 | Privacy auditor | `privacy-auditor` | no | branch |
-| Merge-conflict resolver | `merge-conflict-resolver` | yes | card path, branch |
+| Merge-conflict resolver | `merge-conflict-resolver` | developer's | card path, branch, worktree path |
 | Releaser | `releaser` | no | card path |
 | Release watcher | `release-watcher` | no | card path, merge sha |
 

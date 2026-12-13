@@ -22,11 +22,11 @@ Pick the pages: the default list in `e2e-visual/visual.spec.ts` plus every page 
 
 ## Baseline on main
 
-`git worktree add ../visual-main origin/main`, then in it: `bin/rails db:prepare db:seed`, `yarn build && yarn build:css`, start `bin/rails server -p $PORT` in the background, wait for `/up`, then `npx playwright test -c playwright.visual.config.ts --update-snapshots`. Stop the server.
+Use one worktree of your own, never the orchestrator's checkout or the developer's: `git worktree add /home/user/wt/<card-id>-visual origin/main`, then in it (a fresh worktree also needs `yarn install`; Playwright browser setup for cloud sessions is in `docs/agent_workflow.md`, "Running in a cloud session"): `bin/rails db:prepare db:seed`, `yarn build && yarn build:css`, start `bin/rails server -p $PORT` in the background, wait for `/up`, then `npx playwright test -c playwright.visual.config.ts --update-snapshots`. Stop the server.
 
 ## Compare on the branch
 
-In the branch checkout: `bin/rails db:migrate` (same database), build assets, start the server on the same port, run `npx playwright test -c playwright.visual.config.ts` (no update flag). Stop the server. Failures leave `*-expected.png`, `*-actual.png` and `*-diff.png` under `$VISUAL_SNAPSHOT_DIR/results/`.
+In the same worktree: `git fetch origin && git checkout --detach origin/<branch>`, `bin/rails db:migrate` (same database), build assets, start the server on the same port, run `npx playwright test -c playwright.visual.config.ts` (no update flag). Stop the server. Failures leave `*-expected.png`, `*-actual.png` and `*-diff.png` under `$VISUAL_SNAPSHOT_DIR/results/`.
 
 Run the comparison twice. A diff that appears in only one run is flaky data, not a regression: note it as noise.
 
@@ -41,4 +41,4 @@ Also look at every captured branch screenshot for the card's own pages even wher
 
 ## Output
 
-Write `## Visual` in the card (replace previous, keep one-line history): pages and viewports covered, each difference with its class and screenshot paths, `Verdict: pass | fail`. Any breakage is `fail`. Clean up: drop the scratch database, `git worktree remove ../visual-main`. Reply with the verdict and one line per breakage.
+Write `## Visual` in the card (replace previous, keep one-line history): pages and viewports covered, each difference with its class and screenshot paths, `Verdict: pass | fail`. Any breakage is `fail`. Clean up: drop the scratch database, `git worktree remove /home/user/wt/<card-id>-visual`. Reply with the verdict and one line per breakage.

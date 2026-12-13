@@ -11,6 +11,8 @@ Read `CLAUDE.md`, the card, and the skills it lists.
 
 ## Merge, don't rebase
 
+Work in the developer's worktree for this card (`/home/user/wt/<card-id>`, given in your prompt; make it with `git worktree add` if it is gone), never in the orchestrator's checkout. Before merging, note the old base and head: `git merge-base origin/main HEAD` and `git rev-parse HEAD` (after the pull below).
+
 ```bash
 git fetch origin && git checkout <branch> && git pull --ff-only
 RAILS_ENV=test bin/rails db:prepare   # this worktree's own test DB (config/database.yml)
@@ -30,8 +32,8 @@ Then resolve by kind:
 
 ## Verify
 
-Run the specs for every conflicted file and the card's `Verify:` specs, then `bin/verify` once (foreground, long timeout). It must pass. Commit the merge (`Merge origin/main into <branch>`) and push.
+Run the specs for every conflicted file and the card's `Verify:` specs, then `bin/verify` once (foreground, long timeout). It must pass. In a cloud session run every stage but system specs by hand instead and say exactly which (`docs/agent_workflow.md`, "Running in a cloud session"); `CI gate` on the new head covers the rest. Commit the merge (`Merge origin/main into <branch>`) and push.
 
 ## Output
 
-Write `## Conflicts` in the card (replace previous, keep a one-line history): files, what each side wanted, how you combined them, bin/verify result, `Verdict: resolved | needs-decision`. Reply with the verdict and conflicted files. The orchestrator always sends a resolved branch back through review, because a merge can change behaviour.
+Write `## Conflicts` in the card (replace previous, keep a one-line history): files, what each side wanted, how you combined them, bin/verify result, `Verdict: resolved | needs-decision`. Also write `Catch-up: clean` or `Catch-up: not clean` with the old base, old head, new main and new head shas. Clean means all three hold: the merge had no conflicts; no file `main` changed since the old base (`git diff --name-only <old base> <new main>`) is in the card's diff (`git diff --name-only <old base> <old head>`); and `git diff <old base> <old head>` equals `git diff <new main> <new head>` apart from `index` lines. The orchestrator uses this to decide what re-runs (`docs/agent_workflow.md`, step 7); you do not decide it. Reply with the verdict and conflicted files. The orchestrator always sends a resolved branch back through review, because a merge can change behaviour.
