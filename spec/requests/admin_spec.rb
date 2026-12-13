@@ -176,6 +176,21 @@ RSpec.describe 'Admin', type: :request do
         expect(response.body.index('Total Anglers')).to be < response.body.index('id="winback"')
       end
 
+      it 'the came-back tile counts returning anglers, not everyone active this week' do
+        stub_const('ENV', ENV.to_h.merge('FEATURE_LAPSED_ANGLERS_ADMIN' => 'admins'))
+        anglers_in_every_bucket
+        steady = create(:user, display_name: 'SteadyAngler', email: 'steady@example.com')
+        log_catch(steady, at: now - 8.days) # never quiet for 30 days, so active but not "came back"
+        log_catch(steady, at: now - 1.day)
+        metrics = AdminMetrics.new
+        expect(metrics.weekly_active_anglers.values.last).to eq(2)
+        expect(metrics.returned_anglers.values.last).to eq(1)
+
+        get admin_root_path
+
+        expect(tile_value(winback_section, 'Came back this week')).to eq('1')
+      end
+
       it 'the win-back section shows no per-angler details and stays admin-only' do
         anglers = anglers_in_every_bucket
 
