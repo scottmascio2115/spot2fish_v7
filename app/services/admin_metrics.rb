@@ -214,6 +214,23 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     [{ name: 'Active', data: weekly_active_anglers }, { name: 'Came back', data: returned_anglers }]
   end
 
+  # Trophy notices (S2F-032): members told another angler beat their trophy
+  # record in the last 7 days, and how many of them logged a catch or saved a
+  # spot after it. users.trophy_beaten_notified_at is written only when a
+  # notice is delivered, so it is one row per recipient. It holds only the
+  # latest notice, so a member notified twice in 7 days counts once, measured
+  # from the later notice. Two aggregate queries, however many were notified.
+  def trophy_notice_stats
+    notified = AnglerActivity.anglers.where(trophy_beaten_notified_at: 7.days.ago..)
+    total = notified.count
+    came_back = notified.where(events_after_trophy_notice.arel.exists).count
+    {
+      'Notified (last 7 days)' => total,
+      'Came back after notice' => came_back,
+      'Came back %' => percentage_of(came_back, total)
+    }
+  end
+
   # ------------------------------------------------ Activation & retention ----
 
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation
@@ -318,6 +335,13 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
       )
     end
     format(RETURNED_SQL, events: AnglerActivity.events.to_sql, weeks: rows.join(', '))
+  end
+
+  # A catch or saved spot of the outer `users` row made after its notice
+  # (correlated, for an EXISTS in trophy_notice_stats).
+  def events_after_trophy_notice
+    AnglerActivity.events.where('user_spots.user_id = users.id')
+                  .where('user_spots.created_at > users.trophy_beaten_notified_at')
   end
 
   def percentage_of(part, whole)
