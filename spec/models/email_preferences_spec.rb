@@ -81,4 +81,42 @@ RSpec.describe EmailPreferences do
     expect(user.email_opt_outs).to eq([])
     expect(other.reload.email_enrolled).to be(true)
   end
+
+  describe '#email_preferences=' do
+    it 'sets the opt-outs in memory and leaves saving to the caller' do
+      user.email_preferences = { 'winback' => '0' }
+
+      expect(user.email_opt_outs).to eq(%w[winback])
+      expect(user.reload.email_opt_outs).to eq([])
+
+      user.update!(email_preferences: { 'winback' => '0' })
+      expect(user.reload.email_opt_outs).to eq(%w[winback])
+
+      user.update!(email_preferences: { 'winback' => '1' })
+      expect(user.reload.email_opt_outs).to eq([])
+      expect(user.email_enrolled).to be(true)
+    end
+
+    it 'does not add a type twice and keeps types it was not given' do
+      user.update_column(:email_opt_outs, %w[winback])
+
+      user.email_preferences = { 'winback' => '0' }
+      expect(user.email_opt_outs).to eq(%w[winback])
+
+      user.email_preferences = {}
+      expect(user.email_opt_outs).to eq(%w[winback])
+    end
+
+    it 'drops unknown types and values other than "0" and "1"' do
+      user.email_preferences = { 'newsletter' => '0', 'admin' => '1', 'winback' => 'yes' }
+
+      expect(user.email_opt_outs).to eq([])
+    end
+
+    it 'accepts nil' do
+      user.email_preferences = nil
+
+      expect(user.email_opt_outs).to eq([])
+    end
+  end
 end
