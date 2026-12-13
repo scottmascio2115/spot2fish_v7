@@ -8,6 +8,7 @@ class EngagementMailer < ApplicationMailer
     @follow    = Follow.find(follow_id)
     @recipient = @follow.followed
     @follower  = @follow.follower
+    unsubscribable(@recipient)
     mail(to: @recipient.email, subject: "🎉 You've got your first follower on Spot2Fish!")
   end
 
@@ -16,6 +17,7 @@ class EngagementMailer < ApplicationMailer
     @post      = @comment.commentable # Post (posts-only scope)
     @recipient = @post.user
     @commenter = @comment.user
+    unsubscribable(@recipient)
     mail(to: @recipient.email, subject: "💬 #{@commenter.name} commented on your post")
   end
 end

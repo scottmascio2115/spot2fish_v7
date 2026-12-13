@@ -477,6 +477,7 @@ features:
       - app/jobs/moderate_photo_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
       - app/services/content_moderation_service.rb
+      - app/services/content_moderation_service/*.rb
       - app/services/report_queue_preload.rb
       - app/mailers/report_mailer.rb
       - app/mailers/photo_moderation_mailer.rb
@@ -500,6 +501,7 @@ features:
       - spec/jobs/photo_moderation_chain_spec.rb
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
+      - spec/services/content_moderation_service/*_spec.rb
       - spec/mailers/report_mailer_spec.rb
       - spec/mailers/photo_moderation_mailer_spec.rb
       - spec/requests/reports_spec.rb
@@ -508,6 +510,13 @@ features:
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
+    notes: >-
+      Moderation never fails open: no safe/flagged PhotoScreening without an
+      Azure verdict. ContentModerationService sends every photo as a JPEG of at
+      most 2048 px with metadata stripped (ImageMagick via image_processing).
+      ModeratePhotoJob retries 429/5xx and network errors (ATTEMPTS), but
+      records a PermanentError (any other 4xx, unreadable image) once, with no
+      retry; logs and Sentry carry Azure's status/code/message, never the image.
 
   - id: admin
     name: Admin dashboard and analytics
@@ -555,7 +564,8 @@ features:
       Welcome email on sign-up, feature and iOS-app announcement broadcasts to
       enrolled members, the public unsubscribe form, the signed one-click
       unsubscribe page (/unsubscribe?token=&type=) and per-type email opt-outs
-      (EmailPreferences on User).
+      (EmailPreferences on User); emails carry a signed one-click unsubscribe
+      link and List-Unsubscribe header (flag signed_unsubscribe).
     routes: [/email_enroll, POST /email, /unsubscribe, POST /unsubscribe]
     code:
       - app/jobs/user_welcome_job.rb
@@ -591,6 +601,8 @@ features:
       - spec/models/email_preferences_spec.rb
       - spec/models/concerns/email_preferences_spec.rb
       - spec/migrations/add_email_preferences_to_users_spec.rb
+      - spec/mailers/unsubscribe_headers_spec.rb
+      - spec/requests/unsubscribe_headers_qa_spec.rb
       - spec/tasks/email_*_spec.rb
     notes: >-
       Broadcast rake tasks are idempotent; sending email to real users needs Scott.
@@ -605,6 +617,12 @@ features:
       The page's button is submitted by Turbo (web and iOS app), which will not
       render a 200 HTML form response: a turbo-stream Accept gets
       create.turbo_stream.erb (replaces #unsubscribe); one-click POSTs get HTML.
+      ApplicationMailer#unsubscribable(user, type:) sets @unsubscribe_url (the
+      footer's link) and List-Unsubscribe/-Post headers; call it before `mail`.
+      No type: only when signed_unsubscribe is on for the recipient, else the
+      footer keeps /email_enroll. A typed email (EmailPreferences::TYPES) always
+      gets its typed link. TripSummaryMailer and IosAnnouncementMailer (several
+      recipients / prospects) keep the /email_enroll footer.
 
   - id: public_seo
     name: Public SEO pages

@@ -39,10 +39,19 @@ RSpec.describe ReportMailer, type: :mailer do
       expect(described_class.content_under_review('Comment', comment.id).to).to eq([comment_author.email])
     end
 
-    it 'includes the shared unsubscribe footer' do
+    it 'includes the shared unsubscribe footer to the /email_enroll form when signed_unsubscribe is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:signed_unsubscribe, anything).and_return(false)
       target = create(:post)
       mail = described_class.content_under_review('Post', target.id)
       expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
+    end
+
+    it 'includes the shared unsubscribe footer to the signed /unsubscribe page when signed_unsubscribe is on' do
+      target = create(:post)
+      mail = described_class.content_under_review('Post', target.id)
+      expect(mail.body.encoded).to include('https://www.spot2fish.com/unsubscribe?token=')
+      expect(mail['List-Unsubscribe-Post'].value).to eq('List-Unsubscribe=One-Click')
     end
   end
 end

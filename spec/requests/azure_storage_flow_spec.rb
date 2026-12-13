@@ -194,6 +194,24 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(stored_keys).not_to include(blob.key, variant_key)
     end
 
+    it 'is sent to moderation as a JPEG', :photo_moderation do
+      bodies = []
+      allow(ContentModerationService).to receive(:post) do |_url, options|
+        bodies << options[:body]
+        instance_double(HTTParty::Response, success?: true, code: 200, body: { categoriesAnalysis: [] }.to_json)
+      end
+      allow(Sentry).to receive(:capture_exception)
+
+      photo_post = perform_enqueued_jobs(only: ModeratePhotoJob) { create_post_with_photo('sample.heic', 'image/heic') }
+
+      expect(photo_post.photo.blob.content_type).to eq('image/heic')
+      expect(bodies.size).to eq(1)
+      sent = Base64.strict_decode64(JSON.parse(bodies.first).dig('image', 'content'))
+      expect(sent.b).to start_with("\xFF\xD8\xFF".b)
+      expect(PhotoScreening.find_by(blob_id: photo_post.photo.blob.id).status).to eq('safe')
+      expect(Sentry).not_to have_received(:capture_exception)
+    end
+
     it 'still renders for a HEIC file that was already in the container before the adapter changed' do
       key = SecureRandom.base36(28)
       AzuriteHelper::RawRest.put_blob(container: service.container, key:, body: heic, content_type: 'image/heic',

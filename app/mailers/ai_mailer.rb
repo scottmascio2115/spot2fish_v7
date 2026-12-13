@@ -5,6 +5,7 @@ class AiMailer < ApplicationMailer
 
   def ai_email(user_id)
     @user = User.find(user_id)
+    unsubscribable(@user)
     mail(to: @user.email,
          subject: 'Spot2fish - 🎣 Introducing Skipper Your AI Fishing Guide by Spot2fish 🌊')
   end
