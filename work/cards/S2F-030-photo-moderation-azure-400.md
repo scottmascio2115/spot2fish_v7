@@ -227,3 +227,15 @@ Hard stops
 
 Gaps: 0 (no coverage or privacy gaps found beyond the hard stop).
 - 2026-12-13 orchestrator: removed the unit-level HEIC example (it needed a skip, a risk-score gate_integrity hard stop); criterion 2 is proven by spec/requests/azure_storage_flow_spec.rb "a HEIC photo" "is sent to moderation as a JPEG", which runs in storage-azurite.yml with AZURITE_REQUIRED (skip turns into failure).
+
+## Tests
+History: round 1 (2026-12-13, test author): closed both round-2 risk gaps.
+
+- Gaps closed: 2 of 2 (`missing_spec` for `error.rb` and `permanent_error.rb`). Remaining: 0.
+- Added `spec/services/content_moderation_service/error_spec.rb` (10 examples): `Error.from_response` returns the transient `Error` for 429 and 5xx (500/502/503/504/599) and `PermanentError` for every other 4xx (400/401/403/404/408/413/415/428/430/499), also from a string status; status, `azure_code` and `azure_message` in the readers and message; control characters (ESC, CR, LF, TAB, NUL) stripped from code and message; code and message cut to 200 characters (multibyte stays valid UTF-8; the cut applies after stripping); 'unknown' fallback for HTML, empty, nil, array, string, `{}`, flat `error`, empty `error` and blank-after-strip bodies; split kept when the body is unparseable; `Error.new` without a response leaves the Azure details nil.
+- Added `spec/services/content_moderation_service/permanent_error_spec.rb` (3 examples): superclass is `Error`; `rescue ContentModerationService::Error` catches it with its details; `rescue PermanentError` does not catch a transient `Error`.
+- `docs/app_map.yml`: `spec/services/content_moderation_service/*_spec.rb` added to the photo-moderation feature's specs.
+- Proven to fail without the change: both files, run with `app/services/content_moderation_service.rb` from origin/main and the new `content_moderation_service/` directory removed -> `NameError: uninitialized constant ContentModerationService::Error::AZURE_MESSAGE_LIMIT` / `ContentModerationService::PermanentError`.
+- Bugs found: none.
+- Runs: new specs 13 examples, 0 failures; rubocop clean; `bin/app-map --check` OK; `bin/rspec --exclude-pattern 'spec/system/**/*_spec.rb'` 4210 examples, 0 failures, 63 pending (system specs not run here: local ChromeDriver/Chrome mismatch, CI covers them).
+- `bin/risk-score --base origin/main`: `Risk: auto_merge (tier medium, 40 structural points, 22 files, 1330 lines)`, changed-line coverage 100.0% (48/48), exit 0.
