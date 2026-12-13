@@ -140,7 +140,8 @@ RSpec.describe Catch, type: :model do
 
       catch.update!(notes: 'released')
 
-      expect(TrophyAwarder).to have_received(:reevaluate_for).once.with(catch)
+      expect(TrophyAwarder).to have_received(:reevaluate_for).once
+      expect(TrophyAwarder).to have_received(:reevaluate_for).with(catch)
     end
   end
 end
