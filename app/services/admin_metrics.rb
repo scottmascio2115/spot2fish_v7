@@ -33,6 +33,17 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     GROUP BY weeks.idx
   SQL
 
+  # Shown anglers (users rows) with a catch or saved spot in the 7 days after
+  # they saw the welcome-back card; the moment of seeing it does not count.
+  WELCOME_BACK_CONVERTED_SQL = <<~SQL.squish
+    COUNT(DISTINCT users.id) FILTER (WHERE EXISTS (
+      SELECT 1 FROM (%<events>s) events
+      WHERE events.user_id = users.id
+        AND events.created_at > users.welcome_back_seen_at
+        AND events.created_at <= users.welcome_back_seen_at + interval '7 days'
+    ))
+  SQL
+
   def initialize(days: DEFAULT_DAYS)
     @days = days
     @since = days.days.ago
@@ -214,6 +225,23 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     [{ name: 'Active', data: weekly_active_anglers }, { name: 'Came back', data: returned_anglers }]
   end
 
+  # ------------------------------------------------ Welcome-back card ----
+  # Of the win-back anglers (AnglerActivity.anglers) shown the feed's
+  # welcome-back card in the last 30 days, how many logged a catch or saved a
+  # spot within 7 days after seeing it. Counts only, in one query.
+  #
+  # Known approximation: welcome_back_seen_at holds only the latest showing per
+  # angler, so an angler welcomed twice in 30 days counts once, measured from
+  # the later showing. Acceptable at this scale.
+  def welcome_back_stats
+    shown, converted = welcome_back_counts
+    {
+      'Shown (last 30 days)' => shown,
+      'Logged within 7 days' => converted,
+      'Conversion %' => percentage_of(converted, shown)
+    }
+  end
+
   # Trophy notices (S2F-032): members told another angler beat their trophy
   # record in the last 7 days, and how many of them logged a catch or saved a
   # spot after it. users.trophy_beaten_notified_at is written only when a
@@ -311,6 +339,15 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # deletes) would otherwise show up as daily sign-ups and sign-ins.
   def anglers
     User.real
+  end
+
+  # [shown, converted]: an EXISTS over AnglerActivity.events per shown angler,
+  # aggregated in the database (one query whatever the number of anglers).
+  def welcome_back_counts
+    converted = format(WELCOME_BACK_CONVERTED_SQL, events: AnglerActivity.events.to_sql)
+    AnglerActivity.anglers.where(welcome_back_seen_at: 30.days.ago..)
+                  .pick(Arel.sql('COUNT(DISTINCT users.id)'), Arel.sql(converted))
+                  .map(&:to_i)
   end
 
   # 0 = active (<30 days), 1 = 30-59, 2 = 60-89, 3 = 90+ days since last event.

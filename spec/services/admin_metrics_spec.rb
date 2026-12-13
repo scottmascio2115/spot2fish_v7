@@ -310,6 +310,94 @@ RSpec.describe AdminMetrics do
       expect(query_count.call).to eq(with_three)
       expect(with_three).to eq(5)
     end
+
+    describe '#welcome_back_stats' do
+      def shown(days_ago, *traits)
+        create(:user, *traits, welcome_back_seen_at: now - days_ago.days)
+      end
+
+      it '#welcome_back_stats counts anglers shown the card in the last 30 days' do
+        shown(3)
+        shown(10)
+        shown(40)
+        create(:user) # never shown
+        # Exactly 30 days ago is still inside the window; a minute more is not.
+        create(:user, welcome_back_seen_at: now - 30.days - 1.minute)
+
+        expect(metrics.welcome_back_stats['Shown (last 30 days)']).to eq(2)
+
+        shown(30)
+        expect(metrics.welcome_back_stats['Shown (last 30 days)']).to eq(3)
+      end
+
+      it '#welcome_back_stats counts a catch or saved spot within 7 days of seeing the card' do
+        expect(metrics.welcome_back_stats).to eq(
+          'Shown (last 30 days)' => 0, 'Logged within 7 days' => 0, 'Conversion %' => 0.0
+        )
+
+        caught = shown(20)
+        log_catch(caught, at: caught.welcome_back_seen_at + 2.days)
+        saved = shown(25)
+        save_spot(saved, at: saved.welcome_back_seen_at + 6.days)
+        on_the_mark = shown(15) # the last instant of the 7 days still counts
+        log_catch(on_the_mark, at: on_the_mark.welcome_back_seen_at + 7.days)
+        too_late = shown(12)
+        log_catch(too_late, at: too_late.welcome_back_seen_at + 9.days)
+        just_late = shown(11)
+        save_spot(just_late, at: just_late.welcome_back_seen_at + 7.days + 1.second)
+        before = shown(5)
+        log_catch(before, at: before.welcome_back_seen_at - 1.day)
+        save_spot(before, at: before.welcome_back_seen_at - 40.days)
+        at_the_moment = shown(4) # not after seeing it
+        save_spot(at_the_moment, at: at_the_moment.welcome_back_seen_at)
+        # Shown too long ago to be in the window, though they logged in time.
+        old = shown(40)
+        log_catch(old, at: old.welcome_back_seen_at + 1.day)
+
+        expect(metrics.welcome_back_stats).to eq(
+          'Shown (last 30 days)' => 7, 'Logged within 7 days' => 3, 'Conversion %' => 42.9
+        )
+        expect(metrics.welcome_back_stats.keys).to eq(['Shown (last 30 days)', 'Logged within 7 days', 'Conversion %'])
+      end
+
+      it '#welcome_back_stats leaves out smoke-test and official accounts' do
+        [shown(3, :smoke_test), shown(3, :official), shown(3, :founder)].each do |excluded|
+          log_catch(excluded, at: excluded.welcome_back_seen_at + 1.day)
+          save_spot(excluded, at: excluded.welcome_back_seen_at + 1.day)
+        end
+        counted = shown(3)
+        log_catch(counted, at: counted.welcome_back_seen_at + 1.day)
+
+        expect(metrics.welcome_back_stats).to eq(
+          'Shown (last 30 days)' => 1, 'Logged within 7 days' => 1, 'Conversion %' => 100.0
+        )
+      end
+
+      it '#welcome_back_stats runs a constant number of queries' do
+        query_count = lambda do
+          queries = 0
+          counter = lambda do |*, payload|
+            queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+          end
+          ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.welcome_back_stats }
+          queries
+        end
+        add_shown = lambda do |count|
+          count.times do |i|
+            angler = shown(1 + i)
+            log_catch(angler, at: angler.welcome_back_seen_at + 1.day)
+            save_spot(angler, at: angler.welcome_back_seen_at + 2.days)
+          end
+        end
+
+        add_shown.call(2)
+        with_two = query_count.call
+        add_shown.call(20)
+
+        expect(query_count.call).to eq(with_two)
+        expect(with_two).to be <= 2
+      end
+    end
   end
 
   describe '#trophy_notice_stats' do

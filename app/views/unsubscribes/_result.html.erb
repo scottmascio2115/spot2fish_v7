@@ -1,4 +1,8 @@
 <div id="unsubscribe" class="container mt-5">
   <h2>You're unsubscribed</h2>
   <p>You will no longer get <%= stops %>.</p>
+  <% if FeatureFlag.enabled?(:winback_email, @member) %>
+    <%# Signed out, /me/edit asks for a sign-in first; no token goes along. %>
+    <%= link_to 'Manage email settings', edit_my_profile_path, class: 'm3-btn m3-btn--text' %>
+  <% end %>
 </div>
