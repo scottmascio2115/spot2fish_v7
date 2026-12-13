@@ -211,7 +211,8 @@ features:
       crew and 5 spots, sampled with a per-load seed so pages never dupe.
       Filtered views (?type=) are ranked by recency and engagement. A
       welcome-back card for anglers back after 30 quiet days tops the "All"
-      feed once per return (crew counts and log-a-catch / save-a-spot buttons).
+      feed once per return (crew counts and log-a-catch / save-a-spot buttons);
+      its close button removes it in place, client-side only.
     routes: [/feed, / (signed in)]
     code:
       - app/controllers/feed_controller.rb
@@ -264,7 +265,9 @@ features:
       now; official and smoke-test accounts and blocks either way are not
       crew. Counts only,
       constant queries (at most 6 with eligible?). No coordinates, names or
-      catch details in its output.
+      catch details in its output. The card's close button (S2F-024) uses the
+      shared dismissible Stimulus controller (ui_shell): it only removes the
+      element, no route or request, nothing stored.
 
   - id: discover
     name: Discover and Anglers directory
@@ -762,7 +765,8 @@ features:
     name: Layout, navigation and shared UI
     summary: >-
       Application layout, nav bar and drawer, theme toggle, flash messages,
-      fonts, Material 3 helpers and the Turbo runtime glue.
+      fonts, Material 3 helpers, the Turbo runtime glue and shared Stimulus
+      controllers (dismissible: a close button removes its element).
     routes: []
     code:
       - app/helpers/application_helper.rb
@@ -787,6 +791,7 @@ features:
       - app/javascript/controllers/index.js
       - app/javascript/controllers/nav_drawer_controller.js
       - app/javascript/controllers/theme_controller.js
+      - app/javascript/controllers/dismissible_controller.js
     specs:
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
@@ -811,6 +816,7 @@ features:
       - spec/javascript/controllers/index.test.js
       - spec/helpers/heic_and_analytics_helper_spec.rb
       - spec/javascript/controllers/theme_controller.test.js
+      - spec/javascript/controllers/dismissible_controller.test.js
       - e2e/turbo.spec.ts
       - e2e-visual/**
     skills: [frontend]

@@ -80,7 +80,17 @@ RSpec.describe 'Feed welcome-back card', type: :request do
       expect(save['class']).to eq('m3-btn m3-btn--tonal')
       expect(save['data-turbo-frame']).to eq('_top')
       expect(card.css('a').size).to eq(2)
-      expect(card.css('button')).to be_empty
+
+      # One client-side close button (S2F-024): no form, no request.
+      expect(card['data-controller']).to eq('dismissible')
+      close = card.css('button')
+      expect(close.size).to eq(1)
+      expect(close.first['type']).to eq('button')
+      expect(close.first['aria-label']).to eq('Dismiss welcome back')
+      expect(close.first['data-action']).to eq('dismissible#close')
+      expect(close.first['class']).to eq('m3-btn m3-btn--text m3-next-step__close')
+      expect(close.first.text.squish).to eq('close')
+      expect(card.css('form')).to be_empty
 
       # Counts and the two buttons only: no coordinates, places, catches or anglers.
       html = card.to_html

@@ -99,4 +99,17 @@
     gap: 0.25rem;
     flex-wrap: wrap;
   }
+
+  // A card with a close button pinned top-right (welcome-back card, S2F-024);
+  // the padding keeps the text clear of the button.
+  &--dismissible {
+    position: relative;
+    padding-right: 3.5rem;
+  }
+
+  &__close {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+  }
 }
