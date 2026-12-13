@@ -29,7 +29,7 @@ RSpec.describe 'Feed welcome-back card', :js, type: :system do
       page.execute_script('window.welcomeBackSamePage = true')
       within('#welcome-back-card') do
         expect(page).to have_text('Welcome back!')
-        click_button 'Dismiss welcome back'
+        find("button[aria-label='Dismiss welcome back']").click
       end
 
       expect(page).to have_no_css('#welcome-back-card')
