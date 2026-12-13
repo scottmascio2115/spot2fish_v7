@@ -19,6 +19,47 @@
   </p>
 </section>
 
+<% if FeatureFlag.enabled?(:winback_email, current_user) %>
+  <section class="admin-section" id="winback-email">
+    <h2 class="admin-section__title">Win-back email (last 30 days)</h2>
+    <% winback = @metrics.winback_stats %>
+    <div class="admin-metric-grid">
+      <div class="admin-metric">
+        <span class="admin-metric__label">Sent</span>
+        <span class="admin-metric__value"><%= number_with_delimiter(winback[:sent]) %></span>
+      </div>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Came back</span>
+        <span class="admin-metric__value"><%= number_with_delimiter(winback[:came_back]) %></span>
+      </div>
+      <div class="admin-metric">
+        <span class="admin-metric__label">Came back %</span>
+        <span class="admin-metric__value"><%= winback[:pct] %>%</span>
+      </div>
+    </div>
+    <p class="admin-chart__hint" style="margin-top: 0.75rem;">
+      Members sent the win-back email in the last 30 days, and how many of them logged a catch or saved a spot after it.
+    </p>
+  </section>
+<% end %>
+
+<% if FeatureFlag.enabled?(:welcome_back, current_user) %>
+  <section class="admin-section" id="welcome-back">
+    <h2 class="admin-section__title">Welcome-back card</h2>
+    <div class="admin-metric-grid">
+      <% @metrics.welcome_back_stats.each do |label, value| %>
+        <div class="admin-metric">
+          <span class="admin-metric__label"><%= label %></span>
+          <span class="admin-metric__value"><%= value.is_a?(Float) ? "#{value}%" : number_with_delimiter(value) %></span>
+        </div>
+      <% end %>
+    </div>
+    <p class="admin-chart__hint" style="margin-top: 0.75rem;">
+      Anglers back after 30+ quiet days who saw the feed card, and how many logged a catch or saved a spot within a week.
+    </p>
+  </section>
+<% end %>
+
 <section class="admin-section">
   <div class="admin-chart">
     <h2 class="admin-chart__title">Interactions per Day</h2>

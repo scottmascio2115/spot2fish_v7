@@ -128,8 +128,12 @@ class ProfilesController < ApplicationController
     end
   end
 
+  # Email switches only reach the model while winback_email is on for this
+  # member (the flag that renders them), and only for known types.
   def profile_params
-    params.require(:user).permit(:display_name, :bio, :avatar, :default_avatar, :experience_level,
-                                 :favorite_species, :home_water, fishing_styles: [])
+    permitted = [:display_name, :bio, :avatar, :default_avatar, :experience_level,
+                 :favorite_species, :home_water, { fishing_styles: [] }]
+    permitted << { email_preferences: EmailPreferences::TYPES } if FeatureFlag.enabled?(:winback_email, current_user)
+    params.require(:user).permit(*permitted)
   end
 end
