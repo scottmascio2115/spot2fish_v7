@@ -165,7 +165,7 @@ Noise: none. OSM tiles and YouTube embeds were blocked by the sandbox proxy but 
 Verdict: pass
 
 ## Risk
-History: round 1 (2026-12-13), this scoring.
+History: round 1 (2026-12-13) auto_merge/low; round 2 (2026-12-13) auto_merge/low, this scoring.
 
 Verdict: auto_merge
 Head scored: 58a64570e55d4a30c73a1c09d703422e2dc558c4 (PR 265).
@@ -177,6 +177,13 @@ Head scored: 58a64570e55d4a30c73a1c09d703422e2dc558c4 (PR 265).
 - Sanity check: params change is gated by an allowlist (`EmailPreferences::TYPES`) and the `winback_email` flag, both tested; no coordinates, no new public page, no migration. Nothing raised.
 
 Gaps: none.
+
+### Round 2 (2026-12-13), head 4605aa2 (caught up with main f989d76)
+Verdict: auto_merge (tier low, 12 structural points: size only; 10 files, 380 lines). No hard stops.
+- Changed-line coverage: 100.0% (10/10), tier needs 80%. Earlier 0/14 report came from a worktree with no fresh coverage data; regenerated here.
+- Specs: `bin/rspec` without system specs (Chrome cannot start here): 4275 examples, 0 failures, 63 pending (Azurite not reachable). `yarn test:coverage`: lines 100% (647/647).
+- CI: `CI gate` on 4605aa2 completed/success (queried).
+- Gaps: none.
 
 ## Privacy
 Privacy-auditor, head 58a6457, 2026-12-13: 0 findings. Pass. Params limited to `EmailPreferences::TYPES` on `current_user` only, behind the flag; the unsubscribe result link is a fixed `/me/edit` with no token; no coordinates, ids from params, or third-party flows. Note: under `admins`, whether the link shows reveals to the token holder whether that member is an admin (the holder already controls that account's email; not counted as a leak).
