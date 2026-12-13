@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/low
 pr: 263
 ---
 
@@ -126,3 +126,18 @@ Unhappy paths: signed-out one-click POST works (spec + live); token of another m
 Gates: CI gate on 17cf489 success (Tests accompany code, RSpec incl. changed lines, Playwright, Vitest all green); `config/mutation.yml` lists no changed file. Local `bin/verify`: app map OK; non-system RSpec green, 281 failures all in `spec/system/*` (Chrome cannot start here, CI system leg green); then by hand: rubocop 0 offenses, bin/lint ok, brakeman 0 warnings, Vitest 292 passed, test hygiene clean.
 
 Verdict: pass
+
+## Risk
+Verdict: auto_merge
+Scored head 7751376. Tier low, 11 structural points (+5 jobs_mail, +6 size), 19 files, 290 lines.
+Changed-line coverage 100% (19/19); the tier needs 80%.
+Local `bin/rspec` without system specs: 4160 examples, 0 failures (62 pending, all Azurite/Chrome). CI gate: success, with every workflow green including RSpec (system) and Playwright e2e.
+Hard stops: none (no secrets, billing, deletion, schema or ios change; the flag stays off by default).
+Gaps: none. Manual check: the typed path always sets the headers and an unknown type raises. The legacy footer is unchanged when the flag is off.
+History: round 1 scored auto_merge/low.
+
+## Privacy
+Privacy-auditor, head 7751376, 2026-12-13: 0 HIGH, 0 MEDIUM, 1 LOW. Pass (no HIGH).
+- LOW: `app/models/concerns/email_preferences.rb:19` (unchanged here) `generates_token_for :unsubscribe` never expires, and this PR puts the token in 7 more emails; anyone with an old email can opt that member out. Opt-out only, no data exposed; deliberate per S2F-010. Note, don't block.
+- Clean: no spot or coordinate data; every mailer tokenizes its own recipient (no ids from params); headers carry only the signed URL from `mailer_site_url`; nothing sent to Sentry, AI or analytics; flag-off footer keeps the old link.
+- Product note: transactional mails (report under review, photo removed) now carry an opt-out-of-all link.

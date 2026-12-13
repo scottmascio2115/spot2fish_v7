@@ -1,7 +1,7 @@
 ---
 id: S2F-011
 title: Anglers can switch off spot-and-catch reminder emails from Edit profile
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-011-email-preferences-setting
 depends_on: [S2F-010]   # card ids that must be merged first
@@ -101,3 +101,23 @@ Optional:
 - `app/views/unsubscribes/_result.html.erb:4`: the link also appears after an "all email" unsubscribe, where `/me/edit` has no global switch yet (out of scope here). The follow-up idea for an `email_enrolled` switch should cover it.
 
 Review-only principles: 1 ok (no coordinates; the unsubscribe link carries no token) · 2 n/a (no new signed-out data source; the result partial reads only the token's member) · 3 n/a (no disabled checks added) · 4 n/a · 5 ok (the /me/edit failure path is unchanged: 422 re-render, tested with the switch kept in its submitted state) · 6 n/a · 7 n/a · 8 n/a (no migration or backfill) · 9 ok (no stub replaces the thing under test; FeatureFlag stubs only pick the flag-off path) · 10 n/a (no new content surface) · 11 ok (new system specs are inside `across_viewports`) · 12 ok (commit message, comments and docs have no personal details)
+
+## QA
+History: round 1 (2026-12-13), this QA.
+
+Tested PR 265 at c4eb8e5, then pushed QA specs: new head 58a6457 (`spec/requests/email_preferences_settings_qa_spec.rb` + its `docs/app_map.yml` entry, tests only). `CI gate` is green on both c4eb8e5 and 58a6457, including RSpec (system), Tests accompany code, the mutation shards and Playwright. Changed-lines coverage (Ruby, vs af72274): 10/10 lines, 5/5 branch arms. No changed file is in `config/mutation.yml`.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Emails switch shown, checked unless `winback` opted out | pass | `spec/system/profile_edit_spec.rb` "shows the reminder email switch reflecting the current preference" (green in CI system job); request spec "shows the reminder switch on the edit form…" asserts the unchecked state + hidden "0". Manual: qa-admin under `FEATURE_WINBACK_EMAIL=admins`, switch checked on load (`/tmp/s2f011qa/shots/2-admin-switch-on.png`) |
+| 2 | Uncheck + save adds `winback`, `email_enrolled` unchanged; re-check removes | pass | `spec/requests/profile_edit_spec.rb` "PATCH /me toggles the winback email preference both ways". Manual: uncheck -> save -> DB `[["winback"], true]`, reopen unchecked (`3-admin-switch-off.png`); check -> save -> `[[], true]` |
+| 3 | Forged keys ignored, opt-outs only from TYPES | pass | "ignores unknown email preference keys" (+ model spec drops unknown types/values). QA: "ignores a scalar or array in place of the preferences hash", "does not let the form write the columns directly" (`email_opt_outs`/`email_enrolled`/`admin` in params ignored) |
+| 4 | Save without the Emails section leaves opt-outs | pass | "PATCH /me without email preferences leaves opt-outs alone". QA: "keeps an existing opt-out whether or not the old form sends the switch" (flag off, stale tab submits `winback=1`: ignored) |
+| 5 | Flag off: Emails section not rendered | pass | `spec/system/profile_edit_spec.rb` "hides the Emails section when winback_email is off" (CI) + request "does not render the Emails section". QA: real env `admins` hides it from a member and shows it to an admin; unset hides it from an admin. Manual: qa-angler under `admins` sees no section (`1-angler-hidden.png`) |
+| 6 | Unsubscribe confirmation links "Manage email settings" to `/me/edit`; signed out asks to sign in | pass | `spec/requests/one_click_unsubscribe_spec.rb` "links to the email settings" (HTML + turbo-stream; flag-off case). QA: "follows the unsubscribe page settings link to sign in, then lands on the Emails switch" (no token in href). Manual: signed-out POST shows the link (`5-unsubscribed-link.png`), click -> `/users/sign_in` |
+
+Unhappy paths: signed out GET/PATCH `/me` -> sign in, nothing written (QA spec); another member's record: n/a (singular `/me` resource); mobile 390px: fieldset fits, no horizontal overflow (`4-admin-mobile.png`); `:app` variant: same `edit.html.erb`, no variant template, not separately exercised. Mental mutations: flipping `exclude?`, swapping `'0'`/`'1'`, dropping `slice(*TYPES)` or the flag check in `profile_params`, and removing the hidden "0" are each caught by a named example.
+
+Notes (not failures): after signing in from the unsubscribe page's link, Devise lands on `/feed`, not back on `/me/edit` (criterion says "as today"; possible follow-up). Local `bin/verify` stops at rspec: 285 failures, all `spec/system/*`, because this sandbox's ChromeDriver doesn't match Chrome (Azurite examples pending). Remaining gates run by hand: rubocop 0 offenses, `bin/lint` ok, brakeman 0 warnings, vitest 292 passed, app map OK. CI ran the system specs green.
+
+Verdict: pass

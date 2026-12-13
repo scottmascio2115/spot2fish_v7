@@ -1,7 +1,7 @@
 ---
 id: S2F-020
 title: The app can tell when an angler is back after 30+ quiet days and has not been welcomed for it yet (no UI yet)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-020-welcome-back-eligibility
 depends_on: [S2F-002]   # reuses AnglerActivity (the one definition of "active")
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [migration, feed, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/medium
 pr: 264
 ---
 
@@ -140,3 +140,31 @@ History: round 1 (2026-12-13, head d434e2b -> d8b3ff7): pass after a spec-only f
 Other checks: no UI, flag or iOS work, so no app run was needed. 12/12 examples pass under every `SPEC_CLOCK` (none, utc-midnight, month-end, year-end, leap-day, 2026-12-14, 2027-03-01) and in TZ=America/Los_Angeles; `bin/flake-detect --runs 5` is stable. 16 hand mutants of `welcome_back.rb` and `angler_activity.rb#last_active_at` are all killed after the fix; neither file is in `config/mutation.yml`. `bin/verify`: 4441 examples, all 281 failures are in `spec/system` (Chrome cannot start in this sandbox); rubocop, lint and migration guard, brakeman (0 warnings), vitest (292), app-map, tests-accompany-code and changed-lines coverage (21/21 lines, 6/6 branches) were run by hand and are green. CI gate on d434e2b: success with every check green; CI needs to re-run on d8b3ff7 (spec-only change).
 
 Verdict: pass
+
+## Migrations
+Verdict: pass (0 findings) — head d8b3ff7
+
+Script: `bin/migration-guard --base origin/main` exit 0, "pass (1 migration(s))", no findings.
+
+Manual read of `db/migrate/20261213100000_add_welcome_back_seen_at_to_users.rb`: additive nullable column, no default, no backfill, no index; expand/contract safe (old code ignores the column, rollback of code is fine); `with_lock_retries` + `disable_ddl_transaction!` + `if_not_exists`/`if_exists` make it idempotent and lock-safe. No unsafe patterns.
+
+Round trip on scratch DB `spot2fish_guard_s2f_020` (dropped afterwards):
+1. schema:load from origin/main schema: ok
+2. db:migrate: ok
+3. `git diff --exit-code db/schema.rb`: clean (committed schema matches)
+4. db:rollback STEP=1: ok
+5. schema dump diff vs base (ignoring version line): empty
+6. re-migrate + schema diff: clean
+
+History: (none previous)
+
+## Risk
+History: round 1 (2026-12-13, head d8b3ff7): auto_merge/medium.
+
+Verdict: auto_merge
+Tier: medium (27 structural points: +15 schema, +12 size; 9 files, 387 lines)
+Changed-line coverage: 100.0% (21/21), tier needs 90%
+Specs: bin/rspec excluding spec/system: 4160 examples, 0 failures (62 pending, Azurite/Chrome-dependent). System specs left to CI.
+CI: `CI gate` on d8b3ff7 completed/success.
+Hard stops: none.
+Gaps: none (0). Sanity check: no coordinates or user content in the service; migration is additive, nullable, reversible; Old release / Deployed schema / rollback roundtrip checks green.
