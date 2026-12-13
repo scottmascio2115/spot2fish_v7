@@ -104,3 +104,25 @@ History: round 1 (2026-12-13), merge of origin/main 3d58a08 into 85ddf07 -> 0c71
 - Catch-up: not clean (the merge had conflicts). Old base bf4e7e7, old head 85ddf07, new main 3d58a08, new head 0c71563.
 - CI gate on 0c71563: success (23:12 UTC).
 - Verdict: resolved
+
+## Review
+Range reviewed: 3d58a08..0c71563 (new main..new head after the catch-up merge of 3d58a08 into 85ddf07). History: round 1 changes (red CI gate on 85ddf07, smoke-stage timing flake, no code findings); round 2 (this one).
+
+Diff identity: different, expected. Old range bf4e7e7..85ddf07 contained S2F-011 (ba2505e) changes that main 3d58a08 now carries as the squash of #265, so I did a full re-review of the card's own diff (6 files) against main.
+
+Verdict: approve
+
+No findings. Checked:
+- Conflict claim verified after `git fetch`: `git diff ba2505e 3d58a08` is empty for the five add/add files, and `git diff 3d58a08 0c71563 -- <those files>` equals `git diff ba2505e 85ddf07 -- <those files>` (index lines ignored). The branch side is exactly main plus S2F-035.
+- Nothing from main dropped: the winback switch markup, copy, hidden "0" and checked state are unchanged, now nested under `email_switches.include?('winback')` (app/views/profiles/edit.html.erb:54-63). No S2F-011 example was removed. The two whose premise is "no Emails section" now also pin `trophy_beaten_notice` off, and their assertions are unchanged (spec/requests/profile_edit_spec.rb:174, spec/system/profile_edit_spec.rb:97, spec/requests/email_preferences_settings_qa_spec.rb:15). In docs/app_map.yml only the profiles summary and notes change (lines 426-428, 449-457). The S2F-012/013/015 winback entries and the unsubscribe "Manage email settings" note are still as on main.
+- AC1: the switch is rendered after winback, with the card's label and supporting text, and is checked when `trophy_beaten` is not opted out (edit.html.erb:64-72). The request spec covers the order, the hidden "0" and the checked state. The system spec "shows the trophy notice switch reflecting the current preference" is inside `across_viewports`.
+- AC2: "PATCH /me toggles the trophy_beaten preference both ways" asserts that `winback` and `email_enrolled` are unchanged. It would fail on main, where `profile_params` permits types only under `winback_email`. A save changes only the submitted keys (`email_preferences=` slices the submitted hash).
+- AC3: with the flag off the switch is not rendered, and strong params drop a submitted `trophy_beaten` (`permitted << { email_preferences: email_switches }`, profiles_controller.rb:146), so an existing opt-out stays. With both flags off the fieldset is not rendered. Both cases have request and system examples.
+- The flag check is per member (`FeatureFlag.enabled?(flag, current_user)`), the same check as `TrophyBeatenNotice::FLAG`. The `admins` rollout example covers it. The params whitelist is still a subset of `EmailPreferences::TYPES`, and an example pins `EMAIL_SWITCH_FLAGS.keys == TYPES`.
+- `authenticate_user!`, `ensure_eula!` and CSRF are untouched. There is no new route, action or concern method. No `.github/`, `script/ci/` or `bin/ci-*` file changes. No coverage skips, lint disables or mutation.yml edits.
+- CI: the `CI gate` check run on 0c71563f0778b528ce641fe1b0d16409978b13f4 completed with success (2026-12-13T23:12:34Z). The PR #282 head is the same sha.
+
+Optional:
+- Still open from round 1: the unsubscribe page's "Manage email settings" link is gated on `winback_email` alone. Consider a follow-up before `trophy_beaten_notice` goes on while `winback_email` is off.
+
+Review-only principles: 1 ok; 2 n/a; 3 ok (none added); 4 n/a; 5 n/a (form failure paths unchanged); 6 n/a; 7 n/a; 8 n/a; 9 ok (new examples fail on main; stubs only flip FeatureFlag/ENV, not the thing under test); 10 n/a (own-account settings, no content surface); 11 ok (system examples inside `across_viewports`); 12 ok.
