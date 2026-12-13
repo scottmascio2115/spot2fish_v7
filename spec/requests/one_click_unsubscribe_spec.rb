@@ -130,6 +130,38 @@ RSpec.describe 'One-click unsubscribe', type: :request do
     expect([preferences(user), preferences(other)]).to eq(before)
   end
 
+  # Analytics scripts read document.location themselves, so Referrer-Policy
+  # cannot keep the token out of a page_view: the pages must not load them.
+  describe 'third-party analytics', :aggregate_failures do
+    let(:analytics_hosts) { %w[googletagmanager plausible.io] }
+
+    before { allow(Rails.env).to receive(:production?).and_return(true) }
+
+    def unsubscribe_pages
+      get unsubscribe_path(token: token, type: 'winback')
+      show = response.body
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+      created = response.body
+      get unsubscribe_path(token: 'not-a-token')
+      { show: show, create: created, invalid: response.body }
+    end
+
+    { 'Google Analytics' => { GA_MEASUREMENT_ID: 'G-TESTID', PLAUSIBLE_DOMAIN: nil },
+      'Plausible' => { GA_MEASUREMENT_ID: nil, PLAUSIBLE_DOMAIN: 'spot2fish.test' } }.each do |name, ids|
+      it "no unsubscribe page loads #{name}, while other home-layout pages still do" do
+        allow(Rails.application.credentials).to receive_messages(ids)
+
+        get root_path
+        expect(analytics_hosts.any? { |host| response.body.include?(host) }).to be(true)
+
+        unsubscribe_pages.each do |page, body|
+          analytics_hosts.each { |host| expect(body).not_to include(host), "#{page} loads #{host}" }
+          expect(body).not_to include(token) if page == :invalid
+        end
+      end
+    end
+  end
+
   describe 'request log' do
     let(:io) { StringIO.new }
 

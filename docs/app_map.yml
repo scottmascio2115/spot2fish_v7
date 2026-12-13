@@ -553,6 +553,8 @@ features:
       string, never the path, so Sentry and the request log drop it; GET never
       writes (mail scanners prefetch), POST is the RFC 8058 one-click request
       (no CSRF token) and skips authenticate_user!/ensure_eula! on purpose.
+      The unsubscribe views set content_for :skip_analytics so layouts/_analytics
+      loads no GA/Plausible script (they send document.location, token included).
 
   - id: public_seo
     name: Public SEO pages
