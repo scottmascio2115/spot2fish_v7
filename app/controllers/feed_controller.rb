@@ -10,6 +10,8 @@
 # never duplicate or drop items. Filtered views (?type=) narrow to a single
 # kind and rank with FeedRanker instead. Queries live in FeedSources.
 class FeedController < ApplicationController
+  include WelcomeBackCard
+
   # Content-type filters offered by the segmented control. "all" is the default
   # blend; the others narrow the feed to a single kind ("catches" also covers
   # trophies, which are milestones on a catch; "videos" is platform-wide, not
@@ -39,6 +41,7 @@ class FeedController < ApplicationController
              else filtered_items
              end
     @comment_preload = CommentPreload.new(@items, viewer: current_user)
+    @welcome_back = welcome_back_card
   end
 
   private
@@ -114,9 +117,7 @@ class FeedController < ApplicationController
     @feed_anchor ||= params[:at].presence&.to_i || Time.current.to_i
   end
 
-  def anchor_param
-    feed_anchor if feed_type == 'all'
-  end
+  def anchor_param = (feed_anchor if feed_type == 'all')
 
   # Anchor has whole-second precision, so the window's exclusive upper bound is
   # the start of the *next* second — content created within the anchor second

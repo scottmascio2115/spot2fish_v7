@@ -19,6 +19,23 @@
   </p>
 </section>
 
+<% if FeatureFlag.enabled?(:welcome_back, current_user) %>
+  <section class="admin-section" id="welcome-back">
+    <h2 class="admin-section__title">Welcome-back card</h2>
+    <div class="admin-metric-grid">
+      <% @metrics.welcome_back_stats.each do |label, value| %>
+        <div class="admin-metric">
+          <span class="admin-metric__label"><%= label %></span>
+          <span class="admin-metric__value"><%= value.is_a?(Float) ? "#{value}%" : number_with_delimiter(value) %></span>
+        </div>
+      <% end %>
+    </div>
+    <p class="admin-chart__hint" style="margin-top: 0.75rem;">
+      Anglers back after 30+ quiet days who saw the feed card, and how many logged a catch or saved a spot within a week.
+    </p>
+  </section>
+<% end %>
+
 <section class="admin-section">
   <div class="admin-chart">
     <h2 class="admin-chart__title">Interactions per Day</h2>

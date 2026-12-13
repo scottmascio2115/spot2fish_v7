@@ -88,6 +88,22 @@ RSpec.describe 'One-click unsubscribe', type: :request do
     expect(other.reload.email_opt_outs).to eq([])
   end
 
+  # S2F-033 QA: "confirming" on the page is its own form, not the RFC 8058 body.
+  it "a trophy_beaten link's own Unsubscribe button opts out of that type only" do
+    user.update_columns(email_opt_outs: %w[winback])
+    get unsubscribe_path(token: token, type: 'trophy_beaten')
+    action = response.parsed_body.at_css('#unsubscribe form')['action']
+    expect(Rack::Utils.parse_query(URI.parse(action).query)['type']).to eq('trophy_beaten')
+
+    post action
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("You're unsubscribed")
+    user.reload
+    expect(user.email_opt_outs).to eq(%w[winback trophy_beaten])
+    expect(user.email_enrolled).to be(true)
+  end
+
   describe 'POST /unsubscribe' do
     it 'one-click POST with a type opts out of that type only' do
       post unsubscribe_path(token: token, type: 'winback'), params: one_click
@@ -141,6 +157,29 @@ RSpec.describe 'One-click unsubscribe', type: :request do
 
       post unsubscribe_path(token: token, type: 'winback'), params: one_click
       expect(response.media_type).to eq('text/html')
+    end
+
+    it 'links to the email settings' do
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+
+      link = response.parsed_body.at_css('#unsubscribe a[href="/me/edit"]')
+      expect(link.text.strip).to eq('Manage email settings')
+      expect(link['class'].to_s.split).not_to include('m3-btn--filled')
+
+      turbo = { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
+      post unsubscribe_path(token: token), headers: turbo
+      template = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream template')
+      expect(template.inner_html).to include('Manage email settings', 'href="/me/edit"')
+    end
+
+    it 'leaves out the settings link when winback_email is off for the member' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winback_email, user).and_return(false)
+
+      post unsubscribe_path(token: token, type: 'winback'), params: one_click
+
+      expect(response.body).to include("You're unsubscribed")
+      expect(response.body).not_to include('Manage email settings')
     end
 
     it 'works for a member whose record no longer passes validation' do
