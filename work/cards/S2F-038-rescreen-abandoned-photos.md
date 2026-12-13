@@ -1,7 +1,7 @@
 ---
 id: S2F-038
 title: Photos abandoned by moderation before the Azure 400 fix get one more screening, and the red operations-check clears
-status: in_review       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006
 branch: card/S2F-038-rescreen-abandoned-photos
 depends_on: [S2F-030]   # needs the downscale + permanent-4xx handling, or the re-screen just fails again at 5 calls a job
@@ -155,3 +155,7 @@ Verdict: hard_stop (billing, approved by Scott; see below)
 - Remaining hard stops besides billing: none. The script reports only the billing one.
 - Gaps: 0. (Non-blocking, from review: a re-queued photo whose job has not run by the next hourly sweep is queued again; the daily limit still bounds it.)
 - Merge is allowed on the recorded billing approval; the script verdict stays hard_stop because it cannot read the approval.
+
+## Release
+- 2026-12-13T15:12Z: squash-merged PR #279 as 768f61e347165e9d8a07f039cf67f28542fc9a6b (pinned to head 1b53dfc). Billing hard stop approved under Scott's standing instruction (12:50Z). Rollback target: v141, aff20441215a2679e06169c9fe2bfca13073288a.
+- 2026-12-13T15:51Z: released. Heroku v142 (768f61e) live 15:21:02Z; post-deploy gate run 49127169799 success; 30-min Sentry watch healthy. Status: released.

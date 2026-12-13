@@ -22,3 +22,5 @@ the bottom. Format:
 - 2026-12-13 releaser S2F-030: merged PR #266 as 0695d51 (rollback target v139 bc60ecd) because QA pass, Risk auto_merge, no hard_stops on b2fe0e5, CI gate success, mergeable; evidence: work/cards/S2F-030-photo-moderation-azure-400.md
 - 2026-12-13 orchestrator release-watch S2F-030: released and healthy; Heroku v140 (0695d51) live 13:21:31Z, post-deploy gate run 49114817868 success, 30-min Sentry watch healthy at 13:52:20Z; evidence: bin/release-watch
 - 2026-12-13 orchestrator card S2F-038: renumbered from S2F-031 because the win-back loop already uses S2F-031 (PR 270); evidence: release-sequencing thread note 14:11Z
+- 2026-12-13 releaser S2F-038: merged PR #279 as 768f61e (rollback target v141 aff2044) because QA pass, review approve, only hard stop billing approved by Scott's standing instruction, CI gate success on 1b53dfc; evidence: work/cards/S2F-038-rescreen-abandoned-photos.md
+- 2026-12-13 orchestrator release-watch S2F-038: released and healthy; Heroku v142 (768f61e) live 15:21:02Z, post-deploy gate run 49127169799 success, 30-min Sentry watch healthy at 15:51:43Z; evidence: bin/release-watch
