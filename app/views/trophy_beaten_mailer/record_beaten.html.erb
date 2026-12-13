@@ -1,0 +1,8 @@
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #E0E0E0; color: #212121; line-height: 1.6;">
+  <h1 style="font-size: 24px; text-align: center; margin: 0 0 20px;">Your <%= @previous_measure %> <%= @species %> record was just beaten</h1>
+  <p style="font-size: 16px; margin: 0 0 20px;">A <%= @new_measure %> <%= @species %> now holds the <%= @trophy_title %> trophy. Time to get back on the water.</p>
+  <div style="text-align: center; margin-top: 20px;">
+    <a href="<%= @trophy_case_url %>" style="display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 500; color: #FFFFFF; background-color: #00838F; text-decoration: none; border-radius: 20px;">See the Trophy Case</a>
+  </div>
+  <%= render 'layouts/email_footer' %>
+</div>

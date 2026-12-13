@@ -27,4 +27,18 @@ RSpec.describe 'config/recurring.yml' do
 
     expect(ThrottleLog.where(id: [old.id, recent.id]).ids).to eq([recent.id])
   end
+
+  # QA (S2F-015): the generic example above accepts any valid schedule, so it
+  # would not notice the win-back run moving off 3:05pm UTC (10:05am Eastern).
+  it 'sends the win-back recap every day at 3:05pm, and nothing while the flag is unset' do
+    task = tasks.fetch('winback_email')
+    allow(FeatureFlag).to receive(:default_value).and_return('')
+    stub_const('ENV', ENV.to_h.except('FEATURE_WINBACK_EMAIL'))
+    ActionMailer::Base.deliveries.clear
+
+    expect(task).to eq('command' => 'WinbackEmailJob.perform_now', 'schedule' => 'every day at 3:05pm')
+    eval(task.fetch('command')) # rubocop:disable Security/Eval -- the same string Solid Queue evaluates
+
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
 end

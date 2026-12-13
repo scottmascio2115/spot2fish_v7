@@ -342,6 +342,14 @@ $af-wide: 1180px;
   }
 }
 
+// The test-driven principle spans the grid: it is the one the page leads with.
+.af-principle--wide {
+  grid-column: 1 / -1;
+  border: 2px solid var(--md-sys-color-primary);
+
+  p + p { margin-top: 0.75rem; }
+}
+
 // ---- Nodes (shared by every diagram) ---------------------------------------
 
 .af-node {

@@ -3,7 +3,8 @@
 # The commands e2e/support/backdoor.rb serves, one per public method.
 module E2eBackdoor
   COMMANDS = %w[anglers spot spot_visibility post report ai_usage_to_cap failed_sign_ins sign_in_state link_preview
-                trip_member trip_invites queue catch_reviews showcase].freeze
+                trip_member trip_invites queue catch_reviews showcase email_enrolled
+                unsubscribe_link email_preferences].freeze
 
   module_function
 
@@ -67,6 +68,28 @@ module E2eBackdoor
     user = User.find(payload.fetch('user_id'))
     user.update_columns(failed_attempts: User.maximum_attempts - payload.fetch('short_of_lock'))
     { failed_attempts: user.failed_attempts, maximum: User.maximum_attempts }
+  end
+
+  # payload: { emails: [] } -- whether each address still gets marketing mail,
+  # as a member or as a prospect (nil when the address is on neither list).
+  def email_enrolled(payload)
+    payload.fetch('emails').to_h do |email|
+      member = User.find_by('LOWER(email) = ?', email.downcase)
+      prospect = EmailProspect.find_by('LOWER(email) = ?', email.downcase)
+      [email, (member || prospect)&.email_enrolled]
+    end
+  end
+
+  # payload: { user_id:, type: } -- the signed /unsubscribe address an email
+  # will carry (ApplicationMailer#unsubscribable builds the same link).
+  def unsubscribe_link(payload)
+    token = User.find(payload.fetch('user_id')).generate_token_for(:unsubscribe)
+    { path: Rails.application.routes.url_helpers.unsubscribe_path(token: token, type: payload['type']) }
+  end
+
+  # payload: { user_id: } -- the global and per-type email switches.
+  def email_preferences(payload)
+    User.find(payload.fetch('user_id')).slice(:email_enrolled, :email_opt_outs)
   end
 
   def sign_in_state(payload)

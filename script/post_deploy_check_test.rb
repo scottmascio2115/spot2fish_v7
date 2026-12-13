@@ -55,7 +55,7 @@ module PostDeployCheckTest
   SECRET_QUERY = 'lat=44.987654&long=-93.123456&email=angler-in-the-log%40example.com' \
                  '&reset_password_token=tok-en-that-must-not-be-logged&prompt=where+are+the+walleye'
   SECRET_VALUES = %w[44.987654 93.123456 angler-in-the-log tok-en-that-must-not-be-logged walleye].freeze
-  PAGES = %w[home sign-in spots-index spot].freeze
+  PAGES = %w[home sign-in spots-index spot agentic-flow].freeze
   # Every check the gate reports. A healthy run must print each one as PASS, so
   # a check that silently stops running is caught too.
   CHECKS = (%w[health ready revision http-redirect https-no-loop hsts security-headers csp
@@ -220,6 +220,7 @@ module PostDeployCheckTest
       [on('/fishing-spots', &body { |html| html.gsub(%r{/fishing-spots/[a-z0-9-]+"}, '/x"') }),
        PAGE_CHECKS['spot'] + %w[spot-cache]],
     'the public spot page is a 404' => [on(SPOT, &status(404)), PAGE_CHECKS['spot'] + %w[spot-cache]],
+    'the agentic flow page is a 404' => [on('/agentic-flow', &status(404)), PAGE_CHECKS['agentic-flow']],
     'fingerprinted assets are missing (404)' => [on(ASSET, &status(404)), PAGES.map { |page| "assets:#{page}" }],
     'only the JavaScript bundle is missing' =>
       [on(/\A#{ASSET}.*\.js\z/, &status(404)), PAGES.map { |page| "assets:#{page}" }],
@@ -358,7 +359,7 @@ module PostDeployCheckTest
         output.include?('not ready: cache_redis, queue_supervisor')
       end
     end
-    step('Production monitor: certificate, closed port, usage') do
+    step('Production monitor: certificate, closed port, public URLs, usage') do
       expiring = Router.new(upstream_port: server.port, dir: dir, valid_for: 13 * 86_400, name: 'expiring')
       result = run_monitor(expiring)
       check('a certificate with 13 days left') { result[:status] == 1 && result[:failed] == %w[tls-certificate] }
@@ -366,6 +367,14 @@ module PostDeployCheckTest
       check('the same certificate passes a 7-day threshold') { result[:status].zero? }
       closed = run_monitor(router, base: "https://127.0.0.1:#{RuntimeSmoke.free_port}")
       check('nothing listening at the base URL') { closed[:status] == 1 && closed[:failed] == MONITOR_CHECKS }
+      public_urls = %w[/agentic-flow /fishing-spots].map { |path| "https://127.0.0.1:#{router.https_port}#{path}" }
+      env = { 'MONITOR_PUBLIC_URLS' => public_urls.join(' ') }
+      result = run_monitor(router, env:)
+      check('public URLs that load pass') { result[:status].zero? && result[:passed].include?('public:2') }
+      router.fault = on('/agentic-flow', &status(404))
+      result = run_monitor(router, env:)
+      router.fault = nil
+      check('a public URL that 404s fails, by number') { result[:status] == 1 && result[:failed] == %w[public:1] }
       check('usage errors exit 2') do
         Open3.capture2e(MONITOR)[1].exitstatus == 2 && Open3.capture2e(MONITOR, 'http://127.0.0.1:1')[1].exitstatus == 2
       end
