@@ -1,7 +1,7 @@
 ---
 id: S2F-021
 title: Anglers back after 30+ quiet days see a one-time welcome-back card on the feed with crew counts and log-a-catch / save-a-spot buttons (server-rendered, no dismiss yet)
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-021-welcome-back-feed-card
 depends_on: [S2F-020, S2F-023]
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [feed, frontend, spot-privacy, test, check]
 attempts: { review: 0, qa: 0, tests: 1, conflicts: 0, refine: 2 }
-risk: auto_merge/high    # test-author closed missing_spec gap at e814617 (bin/risk-score --base 92e0e96)
+risk: auto_merge/high
 pr: 273
 ---
 
@@ -234,3 +234,16 @@ History: round 1 (this one), 2026-12-13, head 32d5448 -> e814617.
 - Merge 3 (origin/main 63b5b60: PR 284 05de6ea + S2F-022 #272 -> 43ef229): no conflicts. Overlap: `docs/app_map.yml` (main added the engagement page's "Welcome-back card" metric note to the admin feature; this branch's map edits are in other features), git auto-merged it, both kept. Main's `AdminMetrics#welcome_back_stats` reads `users.welcome_back_seen_at`, which this branch's `WelcomeBack#mark_seen!` writes: compatible. Verify (cloud session, by hand): `bin/spec-for --no-system` over every file changed by either side: 233 examples, 0 failures (+ vitest 10 passed); `bin/rubocop` on changed .rb: 9 files, no offenses; `bin/app-map --check` OK. Full bin/verify and system specs not run locally; `CI gate` on 43ef229: success.
 - Catch-up (merge 3): not clean (`docs/app_map.yml` changed on main and is in the card's diff; no conflicts; card diff `4a3583a..38543a4` equals `63b5b60..43ef229` apart from index lines). Old base 4a3583a, old head 38543a4, new main 63b5b60, new head 43ef229.
 - Verdict (merge 3): resolved
+
+## Risk
+History: earlier round auto_merge/high at e814617 (base 92e0e96).
+Round at 43ef229 (merge of origin/main 63b5b60; base 63b5b60; non-system rspec 4302 examples 0 failures, system specs excluded in this container, CI proves them; yarn test:coverage lines 100%).
+- Verdict: auto_merge
+- Tier: high; 42 structural points (+20 auth welcome_back_card.rb, +10 feed, +12 size), 11 files, 541 lines
+- Changed-line coverage 100.0% (14/14), tier needs 95%
+- CI gate on 43ef229: success
+- Hard stops: none
+- Gaps: 0
+
+## Release
+- 2026-12-13 releaser: merged PR 273 as a5d4a7b3feb54557196cf2598acaa573ac9a8b12 (squash, pinned to 43ef229). Release batch A (273 + 276), one release-watcher run after the last merge; rollback target Heroku v146 (63b5b60). Migration: none. Flag: welcome_back, not set by the releaser. Status: deploying.

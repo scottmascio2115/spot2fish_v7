@@ -1,7 +1,7 @@
 ---
 id: S2F-024
 title: Anglers can dismiss the welcome-back card on the feed with a close button
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-024-welcome-back-dismiss
 depends_on: [S2F-021]   # adds the close button to its partial
@@ -188,3 +188,32 @@ Verdict: pass
 
 ## Privacy
 - 2026-12-13 privacy-auditor at 0a71714 (diff e814617..0a71714): clean, no findings.
+
+## Conflicts
+History: round 1 (2026-12-13), merged origin/main a5d4a7b (squash of #273 / S2F-021) into the branch: resolved.
+
+Files:
+- `app/views/feed/_welcome_back.html.erb` (add/add): main wanted S2F-021's card; the branch wanted that card plus the dismiss controller and close button. Main's file is byte-identical to e814617 (the S2F-021 head this branch was built on), so I took the branch's version.
+- `spec/requests/feed_welcome_back_spec.rb` (add/add): same situation. Main's copy equals e814617's, so I took the branch's version, which keeps every S2F-021 example and replaces the "no button" assertion with the close-button assertions (as already reviewed).
+- `docs/app_map.yml` (content): main added the profiles/moderation/admin/email/ops notes and globs; the branch added the dismissible controller, its Vitest spec and the feed system spec. I took main's file and applied the branch's own diff (e814617..0a71714) on top. It applied cleanly, so both sides' entries are kept.
+
+Diff identity: 0a71714 does not descend from 43ef229 (#273's final head); it was built on e814617. `git diff e814617 0a71714` and `git diff origin/main e48ce2a` are identical apart from `index` lines and three hunk-header line offsets in docs/app_map.yml (8 files, +135/-5).
+
+Checks (cloud session, so not the whole of bin/verify): `bin/app-map --check` ok; `bin/rubocop` on the changed Ruby specs: no offenses; `bin/spec-for --no-system` on the changed files: 204 RSpec examples, 0 failures, and 79 Vitest tests passed (including dismissible_controller.test.js). System specs were not run locally. `CI gate` on e48ce2a: success (all 30 check runs succeeded, including RSpec (system) and Playwright e2e).
+
+Catch-up: not clean. The merge had conflicts, and main changed 11 files since the old base that are also in this branch's diff from that base (these come from the S2F-021 squash). Old base b0ac961, old head 0a71714, new main a5d4a7b, new head e48ce2a. The card's own diff (against e814617) is unchanged.
+
+Verdict: resolved
+
+## Review
+History: earlier round approved 0a71714 (diff e814617..0a71714).
+
+Re-review after conflicted catch-up merge (2026-12-13). Verdict: approve
+Diff identity: same (old base e814617, old head 0a71714, new main a5d4a7b, new head e48ce2a). Apart from `index` lines, `git diff e814617 0a71714` and `git diff a5d4a7b e48ce2a` differ only in three hunk-header line offsets in docs/app_map.yml. Hunk bodies are identical: 8 files, +135/-5.
+- No main content lost. a5d4a7b's `_welcome_back.html.erb` and `spec/requests/feed_welcome_back_spec.rb` are byte-identical to e814617. e48ce2a's copies equal 0a71714's. The `docs/app_map.yml` delta from main is only the branch's own hunks, so all of main's entries remain.
+- The feature stays behind FEATURE_WELCOME_BACK: `FeatureFlag.enabled?(:welcome_back, current_user)` in app/controllers/concerns/welcome_back_card.rb:20 gates the card, so the dismiss button renders only when the flag is on.
+- `CI gate` on e48ce2a: success.
+Findings: none.
+
+## Release
+- 2026-12-13 releaser: merged PR 276 as 15f014443593c20a35c70fd41a43b2640842e1d0 (squash, pinned to e48ce2a), last PR of release batch A (273 + 276). Live before merge: Heroku v147, a5d4a7b (S2F-021); batch rollback target v146 (63b5b60). Hard stops: none (bin/risk-score at e48ce2a), CI gate success, mergeable clean. No schema, no flag change. Status: deploying.
