@@ -19,7 +19,8 @@
       <span class="admin-metric__sub">active again after 30+ quiet days</span>
     </div>
   </div>
-  <div class="admin-chart">
+  <%# Same gutter as growth/funnel's chart after a metric grid, so the two cards don't touch. %>
+  <div class="admin-chart" style="margin-top: 1.25rem;">
     <h3 class="admin-chart__title">Weekly active anglers</h3>
     <p class="admin-chart__hint">Anglers active each week, and how many of them came back after 30+ quiet days. Last 12 weeks.</p>
     <%= line_chart series, colors: ['#1b6ef3', '#00897b'] %>

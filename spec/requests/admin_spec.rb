@@ -171,6 +171,8 @@ RSpec.describe 'Admin', type: :request do
         expect(tile_value(section, 'Came back this week')).to eq('1')
         chart = section.to_html
         expect(chart).to include('Chartkick', '"name":"Active"', '"name":"Came back"')
+        # The chart card keeps the admin gutter below the metric grid (Visual round 1).
+        expect(section.at_css('.admin-metric-grid + .admin-chart')['style']).to include('margin-top: 1.25rem')
         # The section sits right after the KPI grid, before the sign-up charts.
         expect(response.body.index('id="winback"')).to be < response.body.index('New Anglers')
         expect(response.body.index('Total Anglers')).to be < response.body.index('id="winback"')
