@@ -307,6 +307,15 @@ RSpec.describe AdminMetrics do
         expect(metrics.winback_stats).to eq(sent: 5, came_back: 2, pct: 40.0)
       end
 
+      it 'winback_stats counts a spot saved after the send, not one saved at the same instant' do
+        at_send = sent(now - 6.days)
+        save_spot(at_send, at: now - 6.days)
+        just_after = sent(now - 6.days)
+        save_spot(just_after, at: now - 6.days + 1.second)
+
+        expect(metrics.winback_stats).to eq(sent: 2, came_back: 1, pct: 50.0)
+      end
+
       it 'winback_stats is zero, and 0% came back, when nothing was sent' do
         log_catch(create(:user), at: now - 1.day)
 
