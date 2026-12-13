@@ -202,6 +202,19 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       expect(angler.followers).to contain_exactly(founder)
     end
 
+    it 'WinbackEmailJob sends the win-back recap to a lapsed angler, once' do
+      travel_to(Time.utc(2026, 12, 13, 15, 5)) do
+        angler = create(:user, created_at: 1.year.ago)
+        create(:catch, :spotless, user: angler, created_at: 60.days.ago, caught_at: 60.days.ago)
+
+        expect_stored_then_run(WinbackEmailJob)
+        expect_stored_then_run(WinbackEmailJob)
+
+        expect(deliveries.map(&:to)).to eq([[angler.email]])
+        expect(angler.reload.winback_email_sent_at).to eq(Time.current)
+      end
+    end
+
     it 'TrophyBeatenNoticeJob claims the previous holder\'s daily cap' do
       freeze_time do
         fish = create(:fish)
@@ -221,7 +234,7 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       covered = %w[
         UserWelcomeJob CommentNotificationJob FirstFollowerEmailJob ReportNotificationJob
         AvatarModerationNotificationJob SendPushNotificationJob GeocodeSpotJob UnfurlLinkJob ModeratePhotoJob
-        TripSummaryKickoffJob AddUserToTrip QueueSmokeJob ConnectNewAnglerJob TrophyBeatenNoticeJob
+        TripSummaryKickoffJob AddUserToTrip QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob TrophyBeatenNoticeJob
       ]
       defined = Rails.root.glob('app/jobs/*.rb').map { |file| file.basename('.rb').to_s.camelize } - ['ApplicationJob']
 
