@@ -51,6 +51,15 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
     expect(challenger.reload.trophy_beaten_notified_at).to be_nil
   end
 
+  it 'claims the cap but sends nothing until a delivery channel is added (S2F-033/034)' do
+    expect { described_class.perform_now(trophy.id, a_catch.id) }
+      .not_to(change { ActionMailer::Base.deliveries.size })
+
+    expect(enqueued_jobs).to be_empty
+    expect(notified_at).to eq(Time.current)
+    expect(Sentry).not_to have_received(:capture_exception)
+  end
+
   it 'delivers at most one notice per member per 24 hours' do
     expect(run_job).to eq(1)
     first_claim = notified_at
