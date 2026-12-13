@@ -1,7 +1,7 @@
 ---
 id: S2F-034
 title: The previous holder's iPhone gets a "Your record was beaten" push that opens the Trophy Case
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-034-trophy-beaten-push
 depends_on: [S2F-032, S2F-033]  # S2F-032: the job and cap; S2F-033: the trophy_beaten type and the job's opt-out order
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/low      # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 281
 ---
 
@@ -128,3 +128,16 @@ Head 2a12880 (`claude/s2f-034-trophy-beaten-push`), worktree /home/user/wt/S2F-0
 - Gate (run as a cloud session): `bin/verify` ran app-map --check (pass), then rspec: 4578 examples. All 281 failures are system specs, and every one is `BrowserStartup::Failed` (ChromeDriver/Chrome version mismatch in this environment). There are 0 non-system failures. The remaining stages were run by hand: `bin/rubocop` (703 files, no offenses), `bin/lint` (exit 0), `bundle exec brakeman -q --no-pager` (exit 0), `yarn test` (292 passed). System specs were not run locally; `RSpec (system)` is green on the head in CI.
 
 Verdict: pass
+
+## Risk
+Verdict: auto_merge
+Tier: low (11 structural points: +5 jobs_mail, +6 size; 5 files, 221 lines). Scored with `--base bf4e7e7` (stacked on PR 280, S2F-033), head 2a12880. `bin/risk-score` exit 0.
+- Changed-line coverage: 100% (25/25 Ruby lines); tier needs 80%. JS: `yarn test:coverage` 100% lines (no JS changed).
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 4297 examples, 0 failures, 63 pending (Azurite not reachable). System specs rely on `CI gate`.
+- CI: `CI gate` completed/success on 2a12880; every other check run success (RSpec, RSpec system, Playwright, mutants 1-4/4, Brakeman, RuboCop, gitleaks).
+- Hard stops: none. No secrets, schema, ios/ or billing change.
+- Gaps: 0. Sanity check: push text carries species and measure only (no angler, spot or coordinates); opt-out checked before the cap claim; shared cap.
+History: round 1 (this one).
+
+## Privacy
+- 2026-12-13 privacy-auditor at 2a12880 (diff bf4e7e7..2a12880): PASS, 0 findings (species + measurement only; holder not named; ids-only notice job args).

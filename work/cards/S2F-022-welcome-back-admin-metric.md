@@ -156,3 +156,12 @@ Round 1 (2026-12-13), main 093292e vs branch b625729, own worktree, scratch DB `
 - Screenshots: /home/user/wt/vis-s2f022/on-run2/*-admin-engagement-{desktop,mobile}/admin-admin-engagement-{expected,actual,diff}.png; /home/user/wt/vis-s2f022/off-run2/visual-angler-angler-profiles-mobile/profiles-{expected,actual,diff}.png.
 
 Verdict: pass
+
+## Conflicts
+
+- 2026-12-13: merged origin/main f989d76 into the branch. No conflicts.
+  - Overlapping file: `docs/app_map.yml`. On main, S2F-023 added the crew-count notes for welcome-back, plus content-moderation globs/notes and email-unsubscribe notes. This branch adds a sentence about the engagement page's "Welcome-back card" to the `admin` summary. Git merged the separate hunks automatically and both sides' text is kept.
+  - Card diff is unchanged apart from `index` lines and one hunk header offset in `docs/app_map.yml` (@@ -496 became @@ -510).
+  - Re-verified in a cloud session: `bin/app-map --check` OK; `bin/rubocop` (696 files, no offenses); card Verify specs (`spec/services/admin_metrics_spec.rb`, `spec/requests/admin_spec.rb`: 65 examples, 0 failures); `bin/rspec` excluding spec/system (4195 passed, 0 failed, 63 pending). System specs were not run by hand. `CI gate` on c55b34e: success.
+  - Verdict: resolved
+  - Catch-up: not clean (old base 093292e, old head b625729, new main f989d76, new head c55b34e). Reason: main changed `docs/app_map.yml` since the old base, and that file is in the card's diff.

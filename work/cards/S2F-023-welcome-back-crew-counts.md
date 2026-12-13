@@ -1,7 +1,7 @@
 ---
 id: S2F-023
 title: The app can count the public catches and spots a returning angler's real crew logged while they were away (no UI yet)
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-023-welcome-back-crew-counts
 depends_on: [S2F-020]   # adds methods to WelcomeBack and uses its #since
@@ -189,3 +189,11 @@ Verdict: auto_merge
 
 ## Release
 - 2026-12-13 releaser: merged PR 268 (squash, pinned to 02a1075) as f989d76db8c6bc6b7fea3f6ee732179542e3c02a. Rollback target v142 (768f61e347165e9d8a07f039cf67f28542fc9a6b). Re-verified: QA pass, Risk auto_merge, hard_stops empty (bin/risk-score on 02a1075), CI gate success, mergeable and up to date with main, slot free (v142 current = origin/main). Deploy and watch belong to the release-watcher.
+
+## Release
+- Status: released
+- Merge sha: f989d76db8c6bc6b7fea3f6ee732179542e3c02a (PR 268)
+- Heroku release: v143 (live 2026-12-13T16:48:38Z), previous v142 (768f61e)
+- Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49136441754 (success)
+- Sentry watch: healthy, 30 min, 16 checks. monitor.yml: latest runs green after release.
+- Flag: none. Nothing undone.
