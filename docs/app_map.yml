@@ -559,7 +559,8 @@ features:
       unsubscribe page (/unsubscribe?token=&type=) and per-type email opt-outs
       (EmailPreferences on User); emails carry a signed one-click unsubscribe
       link and List-Unsubscribe header (flag signed_unsubscribe); win-back
-      recap email to lapsed anglers (flag winback_email).
+      recap email to lapsed anglers, sent by a daily capped job (flag
+      winback_email).
     routes: [/email_enroll, POST /email, /unsubscribe, POST /unsubscribe]
     code:
       - app/jobs/user_welcome_job.rb
@@ -575,6 +576,7 @@ features:
       - app/views/winback_mailer/**
       - app/services/winback_audience.rb
       - app/services/winback_recap.rb
+      - app/jobs/winback_email_job.rb
       - app/views/home/email_enroll.html.erb
       - app/controllers/unsubscribes_controller.rb
       - app/views/unsubscribes/**
@@ -605,6 +607,8 @@ features:
       - spec/mailers/winback_mailer_spec.rb
       - spec/services/winback_audience_spec.rb
       - spec/services/winback_recap_spec.rb
+      - spec/jobs/winback_email_job_spec.rb
+      - spec/config/winback_flag_default_spec.rb
       - spec/tasks/email_*_spec.rb
     notes: >-
       Broadcast rake tasks are idempotent; sending email to real users needs Scott.
@@ -637,6 +641,16 @@ features:
       catch's spot only to its owner. The mailer neither checks
       the winback_email flag nor sets winback_email_sent_at: the sender
       (S2F-015) and the admin preview (S2F-013) do; only Scott turns it on.
+      Daily win-back job, flag winback_email; real sends only when Scott sets
+      the flag (admins, then on). WinbackEmailJob (config/recurring.yml task
+      winback_email, every day at 3:05pm UTC) checks the flag first and, off for
+      everyone, runs no query; otherwise it walks the audience by id, checks
+      the flag per member, claims each with one UPDATE that re-checks the
+      audience conditions (no double send under concurrency or a late re-run),
+      sends at most PER_RUN_CAP (50) a run, restores the claim on a failed
+      delivery and logs one winback_email.run line with counts only. No
+      checked-in file may set FEATURE_WINBACK_EMAIL
+      (spec/config/winback_flag_default_spec.rb).
 
   - id: public_seo
     name: Public SEO pages
