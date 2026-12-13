@@ -80,6 +80,16 @@ RSpec.describe AddTrophyBeatenNotifiedAtToUsers, :without_transaction do
     expect(columns).to eq(before)
   end
 
+  # The card says "no index": the column is only read and written by primary key.
+  it 'adds no index' do
+    indexes = -> { connection.select_values("SELECT indexname FROM pg_indexes WHERE schemaname = '#{scratch}'").sort }
+    before = indexes.call
+
+    migrate
+
+    expect(indexes.call).to eq(before)
+  end
+
   it 'runs outside a DDL transaction and is a no-op on a second run' do
     migrate
 
