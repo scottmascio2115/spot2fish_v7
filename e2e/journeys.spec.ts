@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { createHash } from 'node:crypto';
 import {
-  PASSWORD, UNSAFE_MARKER, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -444,17 +443,23 @@ test.describe('angler journeys', () => {
       await expect(card).toBeVisible();
       return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
     };
-    const moderated = async (photo: Buffer) => {
-      const sha256 = createHash('sha256').update(photo).digest('hex');
-      await expect.poll(async () => (await stubCalls('moderation')).some((call) => call.sha256 === sha256),
-        { message: 'the moderation job sent this exact photo for screening', timeout: 30_000 }).toBe(true);
+    // The job sends moderation a stripped JPEG, not the uploaded bytes, so a
+    // photo is recognised by its pixel size: a width unique to this run (well
+    // under the 2048 px the app downscales to) and its own height.
+    const width = 64 + (Number(run) % 1900);
+    const moderated = async (size: { width: number; height: number }, since: number, unsafe: boolean) => {
+      await expect.poll(async () => (await stubCalls('moderation')).some((call) => Number(call.at) >= since
+        && call.jpeg === true && call.width === size.width && call.height === size.height && call.unsafe === unsafe),
+      { message: `the moderation job sent this ${size.width}x${size.height} photo as a JPEG for screening`, timeout: 30_000 }).toBe(true);
     };
 
     // A private catch with a photo.
-    const photo = pngFixture(`catch ${run}`);
+    const size = { width, height: 32 };
+    const photo = pngFixture(`catch ${run}`, [30, 120, 200], size);
     const notes = `Private notes ${run}`;
+    const uploadedAt = Date.now();
     const catchPath = await logCatch({ photo, weight: '6.5', length: '21', notes, share: false });
-    await moderated(photo);
+    await moderated(size, uploadedAt, false);
 
     await angler.goto('/catches');
     const mine = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: notes });
@@ -496,9 +501,11 @@ test.describe('angler journeys', () => {
     // A photo the screening flags: the catch is pulled for review on its own,
     // through the queue, and its angler is told by mail.
     const flaggedNotes = `Flagged notes ${run}`;
-    const flaggedPhoto = pngFixture(`${UNSAFE_MARKER} ${run}`, [200, 40, 40]);
+    const flaggedSize = { width, height: UNSAFE_PHOTO_HEIGHT };
+    const flaggedPhoto = pngFixture(`flagged ${run}`, [200, 40, 40], flaggedSize);
+    const flaggedAt = Date.now();
     const flaggedPath = await logCatch({ photo: flaggedPhoto, weight: '9.9', length: '30', notes: flaggedNotes, share: true });
-    await moderated(flaggedPhoto);
+    await moderated(flaggedSize, flaggedAt, true);
     await waitForMail(anglers.angler.email, /is under review/i);
     await crew.goto(flaggedPath);
     await expect(crew).toHaveURL(/\/catches$/);
@@ -1019,30 +1026,40 @@ test.describe('angler journeys', () => {
     await expect(watcherCard).toHaveCount(0);
   });
 
-  test('unsubscribe: the link in a notification mail opts the angler out, any letter case, signed out', async ({ browser }, testInfo) => {
+  test('unsubscribe: the signed link in a notification mail opts the angler out, signed out; the typed form still works, any letter case', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
-    const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }]);
+    const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }, { key: 'reader' }]);
     const stranger = `j-${run}-stranger@example.test`;
     expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: true });
 
-    // A follow sends the author a mail, and its footer carries the unsubscribe link.
+    // A follow sends the author a mail, and its footer carries the signed
+    // one-click link (S2F-014, signed_unsubscribe is on in test).
     const fan = await signedInPage(browser, anglers.fan);
     await fan.goto(`/profiles/${anglers.author.id}`);
     await fan.locator('.m3-profile-header').getByRole('button', { name: /^(person_add\s*)?follow$/i }).click();
     await expect(fan.locator('.m3-profile-header').getByRole('button', { name: /following/i })).toBeVisible();
     const mail = await waitForMail(anglers.author.email, /first follower/i);
-    const link = mail.body.match(/https?:\/\/[^\s"'<>]+\/email_enroll\b/);
-    expect(link, 'the mail footer links to the unsubscribe page').toBeTruthy();
+    const link = mail.body.match(/https?:\/\/[^\s"'<>]+\/unsubscribe\?token=[^\s"'<>]+/);
+    expect(link, 'the mail footer links to the signed unsubscribe page').toBeTruthy();
 
     // The reader follows it signed out (mail opens in a browser with no session).
     const visitor = await (await newVisitor(browser)).newPage();
-    await visitor.goto(new URL(link![0]).pathname);
+    const url = new URL(link![0].replace(/&amp;/g, '&'));
+    await visitor.goto(url.pathname + url.search);
+    await expect(visitor.getByText(/all spot2fish emails/i)).toBeVisible();
+    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: true });
+    await visitor.getByRole('button', { name: /^unsubscribe$/i }).click();
+    await expect(visitor.getByRole('heading', { name: /you're unsubscribed/i })).toBeVisible();
+    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: false });
+
+    // The typed-address form at /email_enroll still opts a member out, any letter case.
+    await visitor.goto('/email_enroll');
     await expect(visitor.getByRole('heading', { name: /unsubscribe from emails/i })).toBeVisible();
-    await visitor.locator('#email').fill(`  ${anglers.author.email.toUpperCase()} `);
+    await visitor.locator('#email').fill(`  ${anglers.reader.email.toUpperCase()} `);
     await visitor.getByRole('button', { name: /^unsubscribe$/i }).click();
     await expect(visitor).toHaveURL(/\/$/);
     await expectFlash(visitor, /successfully unsubscribed/i);
-    expect(await backdoor('email_enrolled', { emails: [anglers.author.email] })).toEqual({ [anglers.author.email]: false });
+    expect(await backdoor('email_enrolled', { emails: [anglers.reader.email] })).toEqual({ [anglers.reader.email]: false });
 
     // An address we do not know is kept as opted out, so no later import re-enrols it.
     await visitor.goto('/email_enroll');

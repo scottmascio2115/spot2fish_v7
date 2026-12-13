@@ -81,7 +81,7 @@ module E2eBackdoor
   end
 
   # payload: { user_id:, type: } -- the signed /unsubscribe address an email
-  # will carry (S2F-014 adds it to the mails; until then nothing sends it).
+  # will carry (ApplicationMailer#unsubscribable builds the same link).
   def unsubscribe_link(payload)
     token = User.find(payload.fetch('user_id')).generate_token_for(:unsubscribe)
     { path: Rails.application.routes.url_helpers.unsubscribe_path(token: token, type: payload['type']) }

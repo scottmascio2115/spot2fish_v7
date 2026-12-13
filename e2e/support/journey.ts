@@ -9,7 +9,9 @@ const BACKDOOR = `http://127.0.0.1:${process.env.E2E_BACKDOOR_PORT || 4011}`;
 const STUBS = `http://127.0.0.1:${process.env.E2E_STUB_PORT || 4010}`;
 
 export const PASSWORD = 'journey-Passw0rd!';
-export const UNSAFE_MARKER = 'E2E-UNSAFE-PHOTO';
+// Mirrors e2e/support/stubs.mjs: the moderation stub flags a photo this many
+// pixels tall (the app sends it a transcoded JPEG, so only pixels survive).
+export const UNSAFE_PHOTO_HEIGHT = 17;
 
 export type Angler = { id: number; email: string; name: string };
 export type Seed = { anglers: Record<string, Angler>; fish?: { id: number; name: string; slug: string | null } };
@@ -250,17 +252,18 @@ function pngChunk(type: string, data: Buffer): Buffer {
 }
 
 // A small solid-colour PNG, built here so no binary fixture is committed. The
-// note lands in a tEXt chunk: it makes every upload's bytes unique (so the
-// moderation stub's record can be matched to this exact file) and carries the
-// marker the stub reports as unsafe.
-export function pngFixture(note: string, rgb: [number, number, number] = [30, 120, 200]): Buffer {
-  const size = 32;
+// note lands in a tEXt chunk and makes every upload's bytes unique. The app
+// strips it when it transcodes the photo for moderation, so a journey matches
+// the moderation stub's record by `size` (pick one unique to the run) and makes
+// the stub flag a photo by giving it UNSAFE_PHOTO_HEIGHT.
+export function pngFixture(note: string, rgb: [number, number, number] = [30, 120, 200],
+  size: { width: number; height: number } = { width: 32, height: 32 }): Buffer {
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
+  header.writeUInt32BE(size.width, 0);
+  header.writeUInt32BE(size.height, 4);
   header.set([8, 2, 0, 0, 0], 8);
-  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: size }, () => Buffer.from(rgb)))]);
-  const pixels = Buffer.concat(Array.from({ length: size }, () => row));
+  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: size.width }, () => Buffer.from(rgb)))]);
+  const pixels = Buffer.concat(Array.from({ length: size.height }, () => row));
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk('IHDR', header),
