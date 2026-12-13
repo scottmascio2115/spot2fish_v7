@@ -192,7 +192,7 @@ RSpec.describe PhotoModerationSweep, :photo_moderation, type: :job do
     it 'is given up on after MAX_ATTEMPTS sweeps, so it cannot be retried for ever' do
       service = failing_service
       # Failing after the cutoff: no one-time re-screen (see below).
-      travel_to(cutoff + 1.day)
+      travel_to([Time.current, cutoff].max + 1.day)
 
       (described_class::MAX_ATTEMPTS + 2).times { sweep_and_run }
 
