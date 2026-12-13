@@ -15,7 +15,7 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
   include WebMock::API
   include ActiveJob::TestHelper
 
-  let(:endpoint) { 'https://content-safety.example.test' }
+  let(:endpoint) { ContentSafetyStub::ENDPOINT }
   let(:analyze_url) { %r{\A#{Regexp.escape(endpoint)}/contentsafety/image:analyze} }
   let(:deliveries) { ActionMailer::Base.deliveries }
   let(:enqueued_moderations) { [] }
@@ -41,28 +41,10 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
     record
   end
 
-  # Content Safety as this card assumes Azure behaves: an image it can take (a
-  # JPEG of at most 2048 px and under 4 MB) gets severities, anything else a
+  # Content Safety as Azure behaves (ContentSafetyStub): an image it can take
+  # (a JPEG of at most 2048 px and under 4 MB) gets severities, anything else a
   # 400 with Azure's documented error body.
-  def stub_content_safety_limits
-    stub_request(:post, analyze_url).to_return do |request|
-      screened_requests << request
-      image = Base64.strict_decode64(JSON.parse(request.body).dig('image', 'content'))
-      azure_would_accept?(image) ? content_safety_verdict : content_safety_refusal
-    end
-  end
-
-  def azure_would_accept?(image)
-    TestImages.jpeg?(image) && image.bytesize < 4.megabytes && TestImages.dimensions(image).max <= 2048
-  end
-
-  def content_safety_verdict
-    { status: 200, body: { categoriesAnalysis: [{ category: 'Sexual', severity: 0 }] }.to_json }
-  end
-
-  def content_safety_refusal
-    { status: 400, body: { error: { code: 'InvalidRequestBody', message: 'Image is not valid.' } }.to_json }
-  end
+  include ContentSafetyStub
 
   # Attaches the image, then performs whatever the upload callback enqueued,
   # followed by any retries the job schedules for itself.
@@ -215,7 +197,7 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
     let(:author) { create(:user) }
 
     it 'screens a photo too large for Azure by sending it downscaled' do
-      stub_content_safety_limits
+      stub_content_safety_limits(screened_requests)
       original = TestImages.png(width: 6000, height: 4000, noise: true)
       expect(original.bytesize).to be > 4.megabytes
       post = create(:post, user: author)
