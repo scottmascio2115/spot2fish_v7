@@ -1,7 +1,7 @@
 ---
 id: S2F-010
 title: A signed one-click unsubscribe page and per-type email opt-outs exist (no email links to them yet)
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-010-signed-unsubscribe
 depends_on: []          # card ids that must be merged first
@@ -263,3 +263,8 @@ CI gate on e9f67d4: completed, success.
 
 ## Release
 - 2026-12-13 merged as af722745d190819cb8c53600839b84ed87b920e2 (PR 258, head e9f67d4); previous release v133 (9ec9b0cc183b2c68c2c4c0591646d4e923ffa367); awaiting release-watcher.
+- 2026-12-13 release-watcher: Heroku released v134 (commit af722745d190819cb8c53600839b84ed87b920e2, created 2026-12-13T04:26:06Z, previous v133 / 9ec9b0cc183b2c68c2c4c0591646d4e923ffa367).
+- Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49066602373 (success).
+- Sentry watch: healthy, 16 checks over 30 minutes (to 05:03:59Z). monitor.yml: no run after the release went live (last success 2026-12-12T21:29Z, the earlier failure predates it).
+- Nothing undone, no fix idea.
+Status: released

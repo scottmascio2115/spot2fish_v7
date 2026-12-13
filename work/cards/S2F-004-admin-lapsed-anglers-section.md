@@ -146,3 +146,18 @@ Checks:
 Unhappy paths: signed out and non-admin are both redirected by `Admin::BaseController`. Flag unset hides the section. With no data the section still renders (the series always has 12 weekly keys). Mobile width is fine. No `:app` variant or iOS work applies (admin only, `ios: false`).
 
 Verdict: pass. The card's behaviour meets all 4 criteria. Merge is still blocked by the unrelated Heroku-smoke flake that makes `CI gate` red on e4691fd.
+
+## Conflicts
+History: round 1 (2026-12-13), merging main af72274 (S2F-010) into e4691fd. No earlier rounds.
+
+- Merged `origin/main` (af72274, S2F-010 signed one-click unsubscribe, PR 258) into the branch. Merge commit 11f1a70. No rebase, no force-push.
+- Files changed on both sides: `docs/app_map.yml` and `e2e/journeys.spec.ts`. Both merged automatically, with no conflict hunks.
+  - `docs/app_map.yml`: main added the unsubscribe routes, code, specs and notes to the email feature. This branch changed the `admin` feature's summary, notes and `_winback` partial. Both sets of entries are kept, and `bin/app-map --check` is OK.
+  - `e2e/journeys.spec.ts`: main added the "signed unsubscribe" journey at the end of the file. This branch switched the spots and trips journeys to `chooseOption`. Both are kept, and no test was removed or loosened.
+- `db/schema.rb` and the migration were changed only by main (`20261212130000_add_email_preferences_to_users`). This card has no migration. The test DB was migrated, and the schema did not change.
+- Semantic check: main touches the unsubscribe and email-preference code. This card touches admin views only and reads `AdminMetrics`, so neither side's behaviour overlaps the other's. The card's diff against main is unchanged; only the blob index lines differ.
+- Specs: `spec/requests/admin_spec.rb` plus main's unsubscribe, email-preference and migration specs ran 86 examples with 0 failures.
+- bin/verify: 4432 examples, 281 failures. Every failure is in `spec/system/**`, because Chrome's driver download is blocked in this sandbox. This is the same as the Dev and QA runs, with 0 non-system failures. By hand, rubocop, lint, brakeman and yarn test (292) all exit 0.
+- `CI gate` on 11f1a70: completed / success.
+
+Verdict: resolved

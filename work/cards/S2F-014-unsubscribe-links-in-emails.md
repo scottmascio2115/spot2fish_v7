@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 263
 ---
 
 ## Why
@@ -85,3 +85,14 @@ and makes it the helper the win-back email (S2F-012) and later typed emails call
 ## Log
 - 2026-12-12 refiner: created (split from S2F-010, judge fix 1: old criteria 3, 4, 9; added the typed-call criterion so the win-back email always carries its opt-out)
 - 2026-12-12 judge: approve (round 2, new card from the S2F-010 split). 4 criteria with specs; legacy footers switch only behind signed_unsubscribe, set by Scott; typed emails always carry their opt-out.
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/263 (head 17cf4894ae4d8f244b8299924a76817daf3c05c7), assigned to scottmascio2115.
+- bin/verify: not run as one command (system specs cannot start Chrome in this environment). Ran by hand on 2026-12-13: non-system RSpec 4158 examples, 0 failures; bin/rubocop, bin/lint, brakeman (0 warnings), yarn test (292 passed), bin/app-map --check, bin/tests-accompany-code, bin/test-hygiene all clean. System specs and Playwright were left to CI. CI gate on 17cf489: success.
+- Files: app/mailers/application_mailer.rb (`unsubscribable`, `signed_unsubscribe_url`, `email_type!`, all private); welcome_emailer, ai_mailer, engagement_mailer (both actions), feature_announcement_mailer, report_mailer, photo_moderation_mailer (each calls `unsubscribable(recipient)` before `mail`); app/views/layouts/_email_footer.html.erb; spec/mailers/unsubscribe_headers_spec.rb (new); the 6 existing mailer specs; e2e/journeys.spec.ts; e2e/support/backdoor/commands.rb (comment only); docs/app_map.yml (spec, summary, notes).
+- Criteria: 1 and 2 are covered by spec/mailers/unsubscribe_headers_spec.rb, plus an extra example showing the flag is asked about the recipient. 3: "a typed email always carries its typed link and headers" and "rejects unknown types", using a stand-in typed mailer. 4: spec/requests/unsubscribe_spec.rb is unchanged and green.
+- For the reviewer:
+  - In test, flags count as on. So the 7 existing "includes an unsubscribe link/footer" mailer examples, which asserted /email_enroll, would have failed. Each one now stubs signed_unsubscribe off and keeps the same assertion. Each also has a new flag-on example that asserts the signed link and the One-Click header. No assertion was removed.
+  - The e2e journey "unsubscribe: ..." also runs with flags on. It now follows the signed link from the first-follower mail while signed out and clicks Unsubscribe. The typed /email_enroll form (upper-case and padded address, unknown address) is still tested, using a third seeded angler.
+  - The URL takes host, port and scheme from `mailer_site_url`, so the default port is left out (https://www.spot2fish.com/unsubscribe?token=...).
+  - TripSummaryMailer and IosAnnouncementMailer are unchanged: they never set @unsubscribe_url, so they keep the old footer.

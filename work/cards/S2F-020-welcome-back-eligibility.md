@@ -1,7 +1,7 @@
 ---
 id: S2F-020
 title: The app can tell when an angler is back after 30+ quiet days and has not been welcomed for it yet (no UI yet)
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-020-welcome-back-eligibility
 depends_on: [S2F-002]   # reuses AnglerActivity (the one definition of "active")
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [migration, feed, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 264
 ---
 
 ## Why
@@ -103,3 +103,9 @@ counts the card shows are S2F-023. "Active" follows the strategy's definition (l
   2. Crew must leave out official (house persona) accounts: every new angler auto-follows them (`FollowGraph#follow_official_accounts`), so seeded persona content would be shown as "your crew logged ...", which is fake activity on the strategy's never-list. Add it to the crew rule and to the counts' spec (S2F-002 already leaves official accounts out of its population).
 - 2026-12-12 refiner: revised per judge fix 1 (crew counts moved to S2F-023; 6 criteria); fix 2 applied in S2F-023
 - 2026-12-12 judge: approve (round 2). Split done (6 criteria); official accounts excluded from the crew in S2F-023; schema overlaps added (S2F-003, S2F-010).
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/264 (head d434e2b; CI gate: success, every workflow green incl. RSpec (system), Old release on the new schema, Deployed schema migrates to this commit)
+- bin/verify: run 2026-12-13; every non-system example green (4440 examples, 281 failures, all in spec/system: Chrome cannot start in this sandbox; system specs left to CI). bin/verify stops after rspec, so the remaining stages were run by hand, all green: bin/rubocop, bin/lint (incl. migration guard: pass, 1 migration), bundle exec brakeman (no warnings), yarn test (292), bin/app-map --check, bin/tests-accompany-code, bin/changed-lines-coverage (21/21 lines, 6/6 branches), spec/migrations/rollback_roundtrip_spec.rb, `bin/rails db:rollback db:migrate`.
+- Files: app/services/welcome_back.rb (new), app/services/angler_activity.rb (`last_active_at(user)`), db/migrate/20261213100000_add_welcome_back_seen_at_to_users.rb, db/schema.rb, spec/services/welcome_back_spec.rb, spec/migrations/add_welcome_back_seen_at_to_users_spec.rb, script/upgrade_path/verify_data.rb + spec/upgrade_path/verify_data_spec.rb (NEW_COLUMNS), docs/app_map.yml (feed code/specs/notes; admin note).
+- For the reviewer: `last_active_at` is built with Arel (GREATEST over two scalar subqueries, no FROM), not interpolated SQL; select_value returns a Time, converted with `in_time_zone`. Its spec (single query, nil for no activity) lives in welcome_back_spec.rb, as the card names that file. "Viewing pages" in criterion 3 is simulated by updating Devise sign-in tracking and `touch`, since this is a service spec with no caller yet. `mark_seen!` uses `update_column` per the design; no rubocop disable was needed.
