@@ -1,7 +1,7 @@
 ---
 id: S2F-023
 title: The app can count the public catches and spots a returning angler's real crew logged while they were away (no UI yet)
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-023-welcome-back-crew-counts
 depends_on: [S2F-020]   # adds methods to WelcomeBack and uses its #since
@@ -92,6 +92,7 @@ personas (`FollowGraph#follow_official_accounts`), so counting their seeded cont
   - In the blocks spec, `Block.insert_all!` skips `sever_followships`, so the follow rows survive (this is the case criterion 4 describes).
   - I also mutated each guard by hand (11 mutants: not_under_review x2, official, blocks, distinct, both window edges, deleted_at, public_spots, shared_publicly, the empty-crew guard). Every one was killed. welcome_back.rb is not in config/mutation.yml.
 - CI gate on 4423900: **red**. The only failing workflow is Playwright e2e (156 passed, 1 failed): `e2e/journeys.spec.ts:123` "spots: private stays private, public is fuzzed for everyone else, delete" [journeys-desktop]. It timed out at line 198 waiting for `#spot_visibility` (md-outlined-select) to read `public_spot`; it still read `private_spot`. This PR changes no view, JS or controller, only a service with no caller and its spec, and Playwright is green on main at 9533772. So this looks like a timing flake in the select menu, not I-012. My attempt to re-run the job was refused (403, the integration lacks permission), so someone with Actions rights needs to re-run it.
+- 2026-12-13 privacy fix (head 92e0e96): `crew_spot_count` now starts from `Spot.publicly_listed` (adds `not_smoke_owned`), per the privacy-auditor LOW; this deliberately goes past the design decision's "publicly_listed minus the smoke-owner filter". New spec "leaves spots owned by smoke-test accounts out of the spot count" (a smoke crew member's spot, and a real crew member's save of a smoke-owned spot): failed first, now passes. The smoke filter is a subquery inside the same COUNT, so the query-count spec is unchanged (<= 6, same for 2 and 20). `crew_catch_count` is unchanged because no criterion asks to filter smoke accounts. Green: welcome_back_spec under default, utc-midnight, month-end, year-end and leap-day clocks; non-system bin/rspec (4172 examples, 0 failures, 62 pending); bin/rubocop on the changed files; bin/app-map --check (feed notes updated); bin/tests-accompany-code; changed-lines coverage 11/11 lines, 4/4 branches. Full bin/verify not run; CI gate covers system specs.
 
 ## Review
 History: round 1, 2026-12-13, 4423900: changes (1 finding: red CI gate, Playwright e2e flake; no code findings). Round 2 (this one), 2026-12-13, f7c37b8, after the main catch-up.
@@ -112,6 +113,22 @@ Optional (carried from round 1):
 
 Review-only principles: 1 ok; 2 n/a; 3 ok; 4 n/a; 5 n/a; 6 ok; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok (merge commit message is git's default; no personal details).
 
+### Round 3, 2026-12-13, delta f7c37b8..92e0e96 (QA f274126 + privacy fix 92e0e96)
+
+Verdict: approve
+
+- Delta: app/services/welcome_back.rb (`crew_spot_count` now starts from `Spot.publicly_listed`; class comment updated), docs/app_map.yml (feed note now says `Spot.publicly_listed`), spec/services/welcome_back_spec.rb (2 new examples). Nothing else changed.
+- Departure from the design note: this is the right call. The card's note described `publicly_listed` minus `not_smoke_owned` as the spot-privacy baseline, but spot-privacy rule 2 and engineering principle 2 say code feeding a user-facing surface starts from `Spot.publicly_listed`. Adding `not_smoke_owned` only narrows the count. Criterion 2's spec still passes, and the card gives no reason to count smoke-owned spots. No criterion is loosened. `Spot.publicly_listed` (app/models/spot.rb:71) is exactly the old chain plus `not_smoke_owned`, a `where.not(id: subquery)`, so the count is still one query and criterion 5's spec (<= 6, the same for 2 and 20) is unchanged.
+- New spec "leaves spots owned by smoke-test accounts out of the spot count" (welcome_back_spec.rb:252): fails without the change. With the old chain it counts 3 (a's spot, the smoke crew member's save, and a's save of the smoke-owned spot) instead of 1. No stubs.
+- QA spec "counts crew items again once an admin dismisses their report" (welcome_back_spec.rb:295): asserts [1, 1]. It would fail if `not_under_review` hid anything ever reported. Test-only, in scope.
+- CI: `CI gate` on 92e0e96 is completed/success. All 29 check runs succeeded, including RSpec (system), Playwright e2e and the mutants.
+
+Findings: none.
+
+Optional: `crew_catch_count` still counts catches by `smoke_test` crew members, and `crew_ids` does not use `User.real`. This is consistent with the card. S2F-021 should decide on it before the counts are shown.
+
+Review-only principles: 1 ok; 2 ok (now starts from Spot.publicly_listed); 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok.
+
 ## Conflicts
 History: 2026-12-13 catch-up with main b0ac961 (PR 262 chooseOption fix and lapsed-anglers admin section): no conflicts.
 
@@ -124,7 +141,7 @@ History: 2026-12-13 catch-up with main b0ac961 (PR 262 chooseOption fix and laps
 - Verdict: resolved
 
 ## QA
-History: round 1, 2026-12-13, f7c37b8 -> f274126 (QA pushed one test-only commit): pass.
+History: round 1, 2026-12-13, f7c37b8 -> f274126 (QA pushed one test-only commit): pass. Round 2, 2026-12-13, 92e0e96 (privacy fix re-check of criteria 2 and 5, no push): pass.
 
 Before reading the code I wrote down how to prove each criterion. Then I checked that the named example passes, that it fails when its guard is mutated by hand (in the working tree only, reverted after each run), and that it passes under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day and 2031-01-01, under TZ Pacific/Kiritimati and America/Adak, and over 5 seeds (`bin/flake-detect`). Every record is created inside `travel_to(now)` with explicit `created_at`. There is no flag, no UI and no iOS, so there was no app run, screenshot or flag-off check (the counts have no caller until S2F-021).
 
@@ -143,16 +160,27 @@ Notes (not blocking): crew_ids does not exclude `smoke_test` accounts, as the re
 
 Verdict: pass
 
+### Round 2, 2026-12-13, head 92e0e96 (delta f274126..92e0e96: crew_spot_count starts from Spot.publicly_listed, plus the smoke-owned example)
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 2 | crew spot count: distinct public, listed spots saved in (since, now] | pass | "counts only public, listed crew spots saved since the viewer was last active" passes. Hand mutants on `Spot.publicly_listed` (reverted after each run): old chain without `not_smoke_owned` -> only the new "leaves spots owned by smoke-test accounts out of the spot count" (:252) fails, so the new guard is held by the new example; `Spot.public_spots` alone and `Spot.all` -> :229, :252, :295 fail; `public_spots.not_under_review.not_smoke_owned` (drop deleted_at) -> :229 fails; drop `distinct` -> :229 fails. Every mutant killed |
+| 5 | at most 6 queries, the same for 2 and 20 followees | pass | "runs a constant number of queries regardless of crew size" passes (2 and 20 crew, <= 6, equal). The spot count stays one statement: the smoke filter is a `NOT IN (SELECT ... users.smoke_test ...)` subquery inside `SELECT COUNT(DISTINCT spots.id)` (checked with a sql.active_record subscriber in test env: 1 query) |
+
+Clocks: spec/services/welcome_back_spec.rb 19 examples, 0 failures under default, SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. CI gate on 92e0e96: completed/success. Criteria 1, 3 and 4 are untouched by the delta (crew_catch_count and crew_ids are unchanged) and still pass in the same runs. Full bin/verify not rerun (one-line service change; the non-system suite and gates ran in round 1 and in Dev at 92e0e96; CI gate green). Note, not blocking: `not_smoke_owned` excludes any spot that a smoke account has saved, not only the ones it owns; this is Spot model behaviour, not new in this card.
+
+Verdict: pass
+
 ## Risk
-History: round 1, 2026-12-13, f274126: auto_merge/low.
+History: round 1, 2026-12-13, f274126: auto_merge/low. Round 2, 92e0e96 (privacy fix: Spot.publicly_listed): auto_merge/low.
 
 Verdict: auto_merge
-- Head scored: f274126 (QA test-only commit on f7c37b8). Tier low, 6 structural points (size only), 3 files, 216 lines. bin/risk-score exit 0.
-- Changed-line coverage 100.0% (11/11) vs 80% needed for the tier (`yarn test:coverage` run first). Whole-suite line coverage 97.35%.
+- Head scored: 92e0e96 (privacy fix in welcome_back.rb + spec + app_map note). Tier low, 6 structural points (size only), 3 files, 232 lines. bin/risk-score exit 0.
+- Changed-line coverage 100.0% (11/11) vs 80% needed for the tier (`yarn test:coverage` run first). Specs from round 1 not re-run in full by this re-score.
 - Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, Chrome cannot start): 4171 examples, 0 failures, 62 pending (Azurite-only). System specs rely on `CI gate`.
-- CI gate on f274126: completed/success; every check run on the commit succeeded (RSpec system, Playwright e2e, mutants, upgrade path, runtime smoke included).
+- CI gate on 92e0e96: green (per orchestrator).
 - Hard stops: none. No schema, no ios/, no flag, no workflow or gate files.
-- Sanity check: counts only, no coordinates or names returned, no caller until S2F-021, spot privacy filters (public_spots, not_under_review, deleted_at) present. No raise.
+- Sanity check: counts only, no coordinates or names returned, no caller until S2F-021, spot privacy filters (public_spots, not_under_review, deleted_at) present. No raise. Round 2: the privacy fix switches to Spot.publicly_listed, which closes the Privacy LOW.
 - Gaps: 0. (Non-blocking, for S2F-021: crew_ids does not exclude smoke_test accounts.)
 
 ## Privacy

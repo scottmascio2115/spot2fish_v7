@@ -1,7 +1,7 @@
 ---
 id: S2F-005
 title: The sign-up smoke check sends its second submission reliably, so the S2F-004 release can pass its post-deploy gate
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-013             # the work/ideas.md entry this came from
 branch: card/S2F-005-signup-smoke-rerendered-form-race
 depends_on: []          # card ids that must be merged first
@@ -15,8 +15,8 @@ release_attempt: 1      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check, frontend]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+risk: auto_merge/low    # last bin/risk-score verdict/tier, set by the risk scorer
+pr: 271
 ---
 
 ## Why
@@ -235,3 +235,94 @@ Fixes:
    kept, with criterion 5 as its only release criterion. No third round of test changes.
 
 2026-12-13, gate 1, round 2: **approve**. Fix 1: `typeInto` takes `expected` (birthdate calls pass `'1990-01-15'`), `whenDefined` only for hyphenated tags. Fix 2: 10x repeat scoped to the two `newVisitor` journeys tests, smoke sign-up run once, throttles unchanged. Fix 3: `'domcontentloaded'` in both specs, never `'load'`. Fix 4: criterion-5 fallback picks attempt 2 from the new diagnostics (named field -> test fix; else revert b0ac961), no third round. Nothing regressed: 5 criteria, each with a Verify; guard, timeouts, retries unchanged or stricter; no app code, no `.github/` change; hard_stop [] and flag lapsed_anglers_admin stand. Judge fixed one typo: there are two birthdate calls, not four.
+
+## Dev
+2026-12-13, round 1. PR: https://github.com/scottmascio2115/spot2fish_v7/pull/271 (branch `claude/s2f-005-signup-smoke-race`, head 217792f, from main b0ac961).
+
+**bin/verify: run by hand, stage by stage (cloud session), 2026-12-13.** These passed (exit 0):
+- `bin/app-map --check`
+- `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 4165 examples, 0 failures, 62 pending
+- `bin/rubocop`: 688 files, no offenses
+- `bin/lint`: erb_lint, ESLint, tsc over e2e, migration guard
+- `bundle exec brakeman -q --no-pager`: no warnings
+- `yarn test`
+- `bin/test-hygiene`
+- `bin/tests-accompany-code`: no behaviour change in app/ or lib/
+
+Not run locally: system specs (ChromeDriver mismatch). `CI gate` is the proof for them and for the CI `e2e` job. `SPEC_CLOCK` does not apply: no RSpec example was added, and the e2e tests create no dated records.
+
+**Red run on `main` (criterion 1).** I ran the new reproduction test with `main`'s `typeInto`/`expectFlash` (`bin/e2e --no-build e2e/journeys.spec.ts -g "second submission after a refused one"`). Both projects failed, the same way as the gate: `expect(locator('#flash').filter({ hasText: /confirmation link has been sent/i }).first()).toBeVisible()` returned element(s) not found, at `support/journey.ts:154`. The mobile screenshot shows the re-rendered form with "Agreed to terms must be accepted". Password and confirmation were empty with "Please fill out this field", and the terms box was unticked. All input after the refusal was lost. The hypothesis is confirmed, so the revert fallback is not needed.
+
+**Probe of the new value check (criterion 3).** I temporarily disabled the `whenDefined` wait and ran the reproduction (desktop). It failed at the field: `typed text did not arrive in user[password]: its value does not end with the typed text (keystrokes lost?)`, with Expected true / Received false. The value is not printed. The change was reverted afterwards.
+
+**Criterion 3 Verify output (local `bin/e2e`, E2E_JOURNEYS=1):**
+- `--repeat-each=10 -g "new angler|second submission after a refused one"`: `40 passed (3.0m)`, 0 failures (both tests, both viewports, 10 times each).
+- `e2e/smoke.spec.ts -g "a new angler signs up"`, run once: `✓ [chromium] › e2e/smoke.spec.ts:147:3 › signing up › a new angler signs up, confirms, signs in to the feed, and is removed again (15.4s)`, 3 passed with setup.
+- Full `bin/e2e` (every spec CI runs, since every `typeInto` call now checks its value): 161 passed, 1 skipped (`gates-mobile` bundle budget, `test.skip` by design).
+
+**Files changed:**
+- `e2e/support/journey.ts`:
+  - `typeInto(page, selector, text, { expected? })`: `whenDefined` for hyphenated `localName` only, plus `updateComplete` when present. After typing it polls a boolean value check whose message names the `name` attribute or the selector.
+  - `expectFlash(page, text, { timeout? })` rethrows with the path, `#flash` innerText (or "none") and `#error_explanation .error-message` texts, with `cause` attached.
+- `e2e/smoke.spec.ts`: birthdate gets `{ expected: '1990-01-15' }`, and `waitForLoadState('domcontentloaded')` follows the refusal. Nothing else changed: guard, timeouts, retries and assertions are untouched.
+- `e2e/journeys.spec.ts`:
+  - the "new angler" test gets the same two changes;
+  - two new tests: the reproduction, and "expectFlash names what the page showed when the flash is missing".
+- `docs/test_reliability.md`: the "new angler" row is now Fixed (with cause and probe result), and there is a new row for the v136 gate failure.
+
+**For the reviewer:**
+- The reproduction test deliberately does **not** call `waitForLoadState('domcontentloaded')` after the refusal. Since `domcontentloaded` waits for the deferred bundle, that call alone would hide the race. The test therefore proves the `typeInto` guard.
+- The bundle hold is a Node `setTimeout` inside the `context.route` handler (a slow network response), not `waitForTimeout`. It arms on the `request` event of the first `POST /users`, not on its response, so that it is set before the re-rendered page asks for the bundle (no ordering race).
+- The two new tests each carry the sign-up form's 4.5s bot-trap waits (`sleep-ok`). These are the same trap waits as the existing tests, not new sleeps in the helper.
+- `expectFlash`'s message includes the first line of Playwright's own error. Path only, never the query string (it may hold a confirmation token).
+- `overlaps: S2F-014`: this PR only inserts tests after the "new angler" test and edits that test. It does not touch the unsubscribe journey.
+
+## Review
+2026-12-13, round 1 (reviewer). Range: main b0ac961 .. head 217792f (merge-base b0ac961), PR 271. `CI gate` on 217792f: completed/success (GitHub REST check-runs; every other check on the sha also success, including `Playwright e2e` and `Post-deploy gate (healthy and broken releases)`).
+
+Verdict: approve
+
+Findings: none blocking.
+
+Checked:
+- AC1: reproduction journey holds `/assets/application-*.js` 2s after the first `POST /users` request and deliberately skips the `domcontentloaded` wait, so only the `typeInto` guard makes it pass; red run on main recorded in `## Dev`.
+- AC2: `e2e/smoke.spec.ts` diff is only the birthdate `{ expected: '1990-01-15' }` (stricter) and `waitForLoadState('domcontentloaded')` (never `'load'`). Guard (`allowWrites`, `smokeToken`), `test.setTimeout`, expect timeout, retries and every assertion untouched. No `.github/`, `script/ci/` or `bin/ci-*` change; no `.only`/new skip.
+- AC3: `typeInto` waits `customElements.whenDefined` only for hyphenated `localName` (+ `updateComplete`), then polls a value check whose message names the field's `name` and never prints the value; `expected` used for both birthdate calls. Other callers (`#prompt-input`, `#spot_name`, catch fields...) are plain or append-only, and the full local e2e run plus CI e2e are green.
+- AC4: `expectFlash` rethrows with pathname only (no query string), `#flash` innerText or "none", and `#error_explanation .error-message` texts; never reads input values. The diagnostics journey asserts the path, flash, form error, and that neither password nor email appear; it fails without the change (no "the page showed" text, and the `timeout` option would not exist).
+- AC5 is a release criterion (release-watcher), not reviewable here.
+- Scope: four files, all named by the card; no app code; `docs/test_reliability.md` rows as the card asks; no new files, so `docs/app_map.yml` needs no update.
+- Untrusted input (Source: release): no new host, HTTP call, env read, route, or logging of user data.
+
+Optional:
+- Card frontmatter `branch:` says `card/S2F-005-signup-smoke-rerendered-form-race`; the PR branch is `claude/s2f-005-signup-smoke-race`.
+- The "fails naming the field" message of AC3 is shown only by the manual probe in `## Dev`, not by an automated test. The card's Verify does not ask for one, so this is fine as is.
+
+Review-only principles: 1 ok (no coordinates; diagnostics print path only, not query) · 2 n/a · 3 ok (the new `sleep-ok` markers give true reasons: bot-trap waits and the simulated slow bundle) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (reproduction red on main, diagnostics test fails without the change, no stub of the helper under test) · 10 n/a · 11 n/a (no UI) · 12 ok (no names/emails in code comments, docs or logs; test emails are `@example.test`)
+
+## QA
+2026-12-13, round 1 (QA). Worktree /home/user/wt/S2F-005, branch `claude/s2f-005-signup-smoke-race`, head 217792f (no test commits pushed; head unchanged). Cloud session: local `bin/e2e` boot (PORT=3051).
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Reproduction red on main, green with fix | pass | `bin/e2e e2e/journeys.spec.ts -g "second submission after a refused one"`: 2/2 passed on head. With `origin/main:e2e/support/journey.ts` swapped in: 2/2 failed at `support/journey.ts:154`, `#flash` "confirmation link has been sent" element(s) not found (same as the v136 gate). Screenshot: /tmp/qa-s2f005/main-red-desktop.png |
+| 2 | Smoke sign-up test passes, nothing loosened | pass | CI `Playwright e2e` and `CI gate` success on 217792f (REST check-runs). Local, run once: `smoke.spec.ts:147` passed. Diff of `smoke.spec.ts` only adds `{ expected: '1990-01-15' }` and `waitForLoadState('domcontentloaded')`. Guard (`allowWrites`, `smokeToken`), `test.setTimeout(120_000)` and retries (`playwright.config.ts` untouched) are unchanged, and no assertion was removed |
+| 3 | Typed text checked per field and named; date via `expected` | pass | `--repeat-each=10 -g "new angler\|second submission after a refused one"`: 40 passed, 0 failed. Mutant (removed the `whenDefined` wait): the reproduction fails with "typed text did not arrive in user[password] ... (keystrokes lost?)", and the value is not printed. Both birthdate calls pass `expected` and stay green |
+| 4 | `expectFlash` diagnostics, no secrets | pass | "expectFlash names what the page showed when the flash is missing" passed on both projects. Mutant (adding input values to the message): the test fails at `not.toContain(email)` |
+| 5 | Post-deploy gate + Sentry watch on release | deferred | Release-time only: release-watcher (smoke.yml on the release sha, `bin/release-watch watch <sha>`) |
+
+Other checks: no app code, so the `lapsed_anglers_admin` flag on/off and the unhappy paths (signed out, other user's record, blocked user) do not apply. Mobile width is covered by `journeys-mobile`. `SPEC_CLOCK`: no RSpec examples or dated records were added, so N/A. No `config/mutation.yml` subject is touched. Gate stages run by hand (exit 0): `bin/app-map --check`, `bin/lint`, `bin/test-hygiene`, `bin/tests-accompany-code --base origin/main`, `bin/rubocop`, `bundle exec brakeman -q --no-pager`, `yarn test`, `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (4165 examples, 0 failures, 62 pending). System specs were not run locally: CI `RSpec (system)` succeeded on 217792f.
+Minor (non-blocking): the diagnostics test's `/#flash: [^;]+;/` also matches "none", so a mutant that never reads `#flash` would survive. The card does not require more.
+
+Verdict: pass (criterion 5 deferred to the release-watcher)
+
+History: 2026-12-13 QA r1 pass.
+
+## Risk
+Verdict: auto_merge
+Tier: low (6 structural points: size only; 4 files, 151 lines). Head 217792f.
+- Changed files: e2e/journeys.spec.ts, e2e/smoke.spec.ts, e2e/support/journey.ts, docs/test_reliability.md. No app code, no migration, no flag.
+- Changed-line coverage: 100% (0/0 Ruby lines changed); tier needs 80%. Only e2e/doc files changed, so there is no Ruby or Vitest-covered line. Local rspec not run (no app code). Playwright specs cannot run in the cloud session.
+- CI gate for 217792f: completed / success.
+- Hard stops: none. Gaps: 0.
+- Sanity check: the change touches the post-deploy smoke spec. It is a reliability fix for the sign-up flow. It does not weaken any assertion that I could see, and no gate script or workflow changed.
+- History: round 1, this scoring.
