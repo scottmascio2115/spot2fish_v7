@@ -78,6 +78,14 @@ RSpec.describe TrophyBeatenMailer, type: :mailer do
     expect(mail.subject).to eq('Your 24-inch walleye record was just beaten')
   end
 
+  it 'rounds a measurement to one decimal' do
+    previous_catch.update_column(:weight, 5.24)
+
+    message = described_class.record_beaten(previous_holder, weight_trophy, previous_catch)
+
+    expect(message.subject).to eq('Your 5.2-pound walleye record was just beaten')
+  end
+
   it 'carries no angler name and no location of either catch' do
     bodies = [html(mail), text(mail), mail.subject]
     forbidden = [
