@@ -171,3 +171,31 @@ Optional (carried over):
 - `spec/fixtures/files/sample.png` is corrupt (`IDAT: CRC error`). Replacing it is a separate small card.
 
 Review-only principles: 1 ok (metadata stripped before Azure, GPS spec; e2e stub records only size and verdict) · 2 n/a · 3 ok (`rubocop:disable RSpec/Pending` on the HEIC test-off skip, reason true, AZURITE_REQUIRED turns it into a failure) · 4 n/a (Content Safety, not AzureService; no new call path) · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (only HTTP is stubbed; round-2 specs fail without their change) · 10 n/a · 11 n/a (no UI) · 12 ok
+
+## QA
+History: round 1 (2026-12-13, branch at 2bc1748): pass with observations.
+
+Environment: local, ImageMagick 6.9.12 with libheif, Postgres 16, Azurite 3.35 started for the storage specs. CI on PR #266 is all `skipped` (draft) and waits on PR #267, which is still open, so nothing here is CI-proven yet. No UI changes, so there was no browser pass beyond the logbook journey. Flag: none. iOS: false.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Large photo sent as a JPEG of at most 2048 px and under 4 MB | pass | `content_moderation_service_spec.rb` "sends a large photo as a JPEG of at most 2048 px and under 4 MB" (6000x4000 PNG over 4 MB -> 2048x1365 JPEG). QA: "fits a tall photo to 2048 px on its height, not its width" (kills a `resize_to_limit(2048, nil)` mutant that every developer example survived) and "re-encodes a photo that is already a JPEG". `bin/e2e e2e/journeys.spec.ts -g logbook`: 2 passed (desktop, mobile) |
+| 2 | HEIC sent as a JPEG (unit + Azurite end to end) | pass | "sends a HEIC photo as a JPEG" ran (not skipped; local HEIC delegate). `AZURITE_REQUIRED=1 bin/rspec spec/requests/azure_storage_flow_spec.rb` against a local Azurite: 13 examples, 0 failures, including "a HEIC photo is sent to moderation as a JPEG" |
+| 3 | Photo Azure accepts only when downscaled gets a verdict on the first job, one call | pass | `photo_moderation_chain_spec.rb` "screens a photo too large for Azure by sending it downscaled" (WebMock stub refuses anything that is not a JPEG of at most 2048 px and under 4 MB; one request, `safe` row, no Sentry) |
+| 4 | Permanent failure: 1 call (4xx except 429) or 0 calls (unreadable), no retry, one `failed` row with attempts 1, one Sentry event, no verdict | pass | `moderate_photo_job_spec.rb` "does not retry a 400 ...", "does not retry any 4xx ... other than 429", "records an unreadable image ..."; service "raises PermanentError for 400, ...". QA: 399/400/428/429/430/499/500 boundary; empty file, PDF, truncated JPEG header and `GIF89a` make no call; a 400 after a 500 stops at 2 calls with one failure; an empty upload makes no call; a refused avatar is not purged or mailed; a refusal never overwrites an earlier `safe`. Manual mutant `status != 430` killed by 3 examples |
+| 5 | 429/5xx/timeouts/network errors retried `ATTEMPTS` times, then one failure | pass | service "raises the transient Error ... for 429 and 500"; job "retries a 429 from Azure", "retries a 500 from Azure", existing outage examples unchanged and green. QA: `Net::ReadTimeout`, `Net::OpenTimeout`, `Errno::ECONNREFUSED` and `SocketError` raised by the real service's HTTP call each retry 5 times and then record one failure with no verdict (only the stubbed-service form existed before) |
+| 6 | Log + Sentry carry status, code and message (200 chars, no control characters), no image data or member data | pass | service "includes Azure's status, code and message ...", "falls back to 'unknown' ..."; job "logs and reports Azure's code and message without image data"; `spec/sentry/call_sites_spec.rb` permanent-error form. QA: ESC, CR and LF are removed from `code` as well as `message`; a 300-character multibyte message is cut to 200 characters and stays valid UTF-8 |
+
+Gate: `bin/verify` ran once: 4460 examples, 282 failures. 281 are `spec/system` `BrowserStartup::Failed` (Chrome 158 vs ChromeDriver 147, environment). The other one is `spec/storage/azure_blob_service_spec.rb:58` (MD5 mismatch error code), which comes from my local Azurite 3.35 instead of CI's pinned 3.38. The branch touches no storage code. Run separately, all exit 0: app-map, rubocop (688 files), lint, brakeman (0 warnings) and vitest (292). Changed-lines coverage: 48/48 lines and 8/8 branches. `bin/tests-accompany-code`: ok. `config/mutation.yml`: no subject touched.
+
+QA specs (14 examples, `describe 'QA edge cases'` in `spec/services/content_moderation_service_spec.rb` and `spec/jobs/moderate_photo_job_spec.rb`) are green locally but are NOT committed: auto mode blocked the test commit, so they are left in the worktree for the orchestrator to commit.
+
+Observations (non-blocking, for follow-up cards):
+- A worst-case input can still go over 4 MB after the transcode. A 2048x2048 random-noise JPEG with 4:4:4 chroma (12 MB, inside the 25 MB upload limit) comes out as a 5.98 MB JPEG, because ImageMagick keeps the source's sampling factor. Real photos are far smaller, and the design accepts this (no local size check, so criterion 4 records it once). Forcing `-sampling-factor 4:2:0` (or a size check) would make the "under 4 MB" claim hold for every input.
+- CMYK JPEGs are sent as CMYK JPEGs (no `-colorspace sRGB`). It is unknown whether Azure accepts them. If it does not, they fail once as permanent.
+- 408 Request Timeout counts as permanent (any 4xx except 429, as the card says). Arguably it is transient.
+- `[[:cntrl:]]` leaves U+2028 and U+202E in Azure's message. That is harmless in JSON logs. The criterion ("control characters") is met.
+- "Never retried" holds for the job. `PhotoModerationSweep` (unchanged, by design) still re-queues a `failed` photo until `attempts` reaches 3, so a permanent 4xx costs at most 3 calls per photo over the sweep's life (down from 15).
+- The reviewer's note stands: a missing ImageMagick binary would record every photo once as `unreadable_image`.
+
+Verdict: pass (conditional, like the review, on `CI gate` green after PR #267 is merged into this branch).
