@@ -16,6 +16,11 @@
 #   AnglerActivity.events                  # user_id, created_at (one row per event)
 #   AnglerActivity.last_active_at_by_user  # user_id, last_active_at (one row per angler)
 #
+# `last_active_at(user)` is the single-user form (a Time or nil, one query) the
+# welcome-back card (WelcomeBack) reads. Unlike the two relations it is not
+# limited to the win-back population: official accounts get a value too, and
+# smoke-test accounts are left for the caller to exclude.
+#
 # The events subquery is aliased as `user_spots` and read through UserSpot, so
 # the usual query methods work on its two columns
 # (`events.where(user_id: ids)`, `events.group_by_week(:created_at)`).
@@ -35,5 +40,14 @@ class AnglerActivity
   def self.last_active_at_by_user
     table = UserSpot.arel_table
     events.group(:user_id).select(table[:user_id], table[:created_at].maximum.as('last_active_at'))
+  end
+
+  def self.last_active_at(user)
+    latest = [Catch, UserSpot].map do |model|
+      max = model.unscoped.where(user_id: user.id).select(model.arel_table[:created_at].maximum)
+      Arel::Nodes::Grouping.new(max.arel)
+    end
+    greatest = Arel::Nodes::NamedFunction.new('GREATEST', latest)
+    ActiveRecord::Base.connection.select_value(Arel::SelectManager.new.project(greatest))&.in_time_zone
   end
 end
