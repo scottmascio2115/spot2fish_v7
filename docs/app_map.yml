@@ -250,7 +250,12 @@ features:
       (AnglerActivity.last_active_at, else sign-up time) and has not been
       welcomed for this return (users.welcome_back_seen_at, set by
       mark_seen!). Smoke-test accounts are never eligible; page views never
-      count as activity. No coordinates or catch details in its output.
+      count as activity. crew_catch_count / crew_spot_count (S2F-023) count
+      public, not-under-review catches and Spot.publicly_listed spots (by
+      user_spots.created_at) from followed real anglers after since, up to
+      now; official accounts and blocks either way are not crew. Counts only,
+      constant queries (at most 6 with eligible?). No coordinates, names or
+      catch details in its output.
 
   - id: discover
     name: Discover and Anglers directory
