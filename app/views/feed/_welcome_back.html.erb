@@ -1,10 +1,15 @@
 <%# One-time welcome-back card (S2F-021) for an angler back after 30+ quiet
     days, shown once per return (FeedController#welcome_back_card records it).
     Counts only: never coordinates, spot names, catch details or anglers' names.
+    Its close button removes it in place (dismissible controller, S2F-024):
+    client-side only, the card was already marked seen when rendered.
     Local: welcome_back – a WelcomeBack. %>
 <% catches = welcome_back.crew_catch_count %>
 <% spots = welcome_back.crew_spot_count %>
-<div id="welcome-back-card" class="m3-next-step" role="status">
+<div id="welcome-back-card" class="m3-next-step m3-next-step--dismissible" role="status" data-controller="dismissible">
+  <button type="button" class="m3-btn m3-btn--text m3-next-step__close" aria-label="Dismiss welcome back" data-action="dismissible#close">
+    <%= m3_icon('close') %>
+  </button>
   <div class="m3-next-step__body">
     <span class="material-symbols-outlined m3-next-step__icon">waving_hand</span>
     <div>
