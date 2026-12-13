@@ -1,7 +1,7 @@
 ---
 id: S2F-010
 title: A signed one-click unsubscribe page and per-type email opt-outs exist (no email links to them yet)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-010-signed-unsubscribe
 depends_on: []          # card ids that must be merged first
@@ -162,6 +162,15 @@ History: round 1 (2026-12-13): origin/main 3c2e393 (#259, #260) merged into the 
 - Merge commit: `93c7f24` "Merge origin/main into card/S2F-010-signed-unsubscribe", pushed.
 - bin/verify: not run as a whole because system specs can't start Chrome here. Each of its steps was run by hand on 93c7f24 and passed: `bin/app-map --check` OK; `bin/rspec` on every spec dir except `spec/system`: 3814 examples, 0 failures; `bin/rubocop`: 679 files, no offenses; `bin/lint` passes (migration guard included); brakeman: 0 warnings; `yarn test`: 292 passed. Main's `script/post_deploy_check_test.rb` needs precompiled assets with a REVISION file, so it is left to CI (its workflow precompiles them).
 - CI gate on 93c7f24: success (every check run on the head succeeded).
+
+Verdict: resolved
+
+Round 2 (2026-12-13): origin/main 9ec9b0c (#257, S2F-002 AdminMetrics win-back counts) merged into the branch at d7c7b6d (pushed by a resolver interrupted by a session restart; this round checked it and finished the job).
+- Conflicted files: none (`git merge-tree` of b101d24 and 9ec9b0c is clean). Main's side added `app/services/admin_metrics.rb` win-back counts, `app/services/angler_activity.rb`, their specs and a `docs/app_map.yml` entry. This side's unsubscribe work is untouched. `db/schema.rb` did not change on main. The migration timestamp 20261212130000 is still the newest (migration guard passes).
+- The card's diff against main is the same as before the merge, apart from hunk line offsets.
+- Branch is level with origin/main and clean (only the untracked `bun.lock`).
+- Checks on d7c7b6d: the card's Verify specs plus the QA spec and main's `admin_metrics`/`angler_activity` specs gave 53 examples, 0 failures. `bin/migration-guard` passes and `bin/app-map --check` is OK. bin/verify was not run as a whole here (Chrome can't start in this environment). CI covers it.
+- CI gate on d7c7b6d: success (every check run succeeded, including RSpec (system) and Playwright e2e).
 
 Verdict: resolved
 

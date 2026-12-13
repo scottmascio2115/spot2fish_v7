@@ -1,7 +1,7 @@
 ---
 id: S2F-002
 title: AdminMetrics can count weekly active, lapsed (30/60/90+ days) and returning anglers (no UI yet)
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006             # the work/ideas.md entry this came from
 branch: card/S2F-002-admin-lapsed-anglers
 depends_on: []          # card ids that must be merged first
@@ -220,3 +220,12 @@ Verdict: resolved
 
 ## Release
 - 2026-12-13: merged as 9ec9b0cc183b2c68c2c4c0591646d4e923ffa367 (squash, PR 257, head f18f29c). Previous release: v132 (fa1dbbd913cdcd6715f5e5dda6e9797d1ccef739). Awaiting release-watcher.
+
+## Release
+- Merge: 9ec9b0cc183b2c68c2c4c0591646d4e923ffa367 (PR 257, 2026-12-13 02:33:47Z)
+- Heroku: v133 (succeeded, live 2026-12-13T02:42:26Z); previous v132 (fa1dbbd913cd)
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49057760547 (Post-deploy gate 9ec9b0cc, success)
+- Sentry watch: healthy, 16 checks over 30 min (to 03:29:04Z). monitor.yml: latest run success (2026-12-12 21:29Z); nothing went red after SINCE.
+- Undone: nothing. Flag: none.
+
+Status: released
