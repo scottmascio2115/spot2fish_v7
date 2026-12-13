@@ -21,7 +21,7 @@ RSpec.describe WinbackRecap do
   it 'reads the logbook in a handful of queries, however often the email asks' do
     spot = create(:spot, users: [user])
     create(:catch, user: user, spot: spot, length: 20.0)
-    create(:trip, users: [user], start_date: now - 3.days, end_date: now - 2.days)
+    create(:trip, users: [user], creator: user, start_date: now - 3.days, end_date: now - 2.days)
     logbook = recap
     queries = []
     callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
@@ -123,22 +123,39 @@ RSpec.describe WinbackRecap do
 
   describe '#last_trip' do
     it 'is the member\'s trip with the latest start that has begun' do
-      create(:trip, users: [user], start_date: now - 20.days, end_date: now - 19.days)
-      started = create(:trip, users: [user], start_date: now - 2.days, end_date: now + 2.days)
-      create(:trip, users: [user], start_date: now + 1.day, end_date: now + 3.days)
+      create(:trip, users: [user], creator: user, start_date: now - 20.days, end_date: now - 19.days)
+      started = create(:trip, users: [user], creator: user, start_date: now - 2.days, end_date: now + 2.days)
+      create(:trip, users: [user], creator: user, start_date: now + 1.day, end_date: now + 3.days)
       create(:trip, users: [create(:user)], start_date: now - 1.day, end_date: now)
 
       expect(recap.last_trip).to eq(started)
     end
 
     it 'counts a trip starting exactly now' do
-      today = create(:trip, users: [user], start_date: now, end_date: now + 1.day)
+      today = create(:trip, users: [user], creator: user, start_date: now, end_date: now + 1.day)
 
       expect(recap.last_trip).to eq(today)
     end
 
     it 'is nil without a started trip' do
-      create(:trip, users: [user], start_date: now + 1.day, end_date: now + 3.days)
+      create(:trip, users: [user], creator: user, start_date: now + 1.day, end_date: now + 3.days)
+
+      expect(recap.last_trip).to be_nil
+    end
+
+    # Privacy: a trip another member created and invited this member to has a
+    # name the member did not write, so the recap never prints it.
+    it 'skips a later trip another member created and invited the member to' do
+      other = create(:user)
+      own = create(:trip, users: [user], creator: user, start_date: now - 10.days, end_date: now - 9.days)
+      create(:trip, users: [other, user], creator: other, start_date: now - 2.days, end_date: now - 1.day)
+
+      expect(recap.last_trip).to eq(own)
+    end
+
+    it 'is nil when the only started trips were created by someone else or have no recorded creator' do
+      create(:trip, users: [create(:user), user], creator: create(:user), start_date: now - 2.days, end_date: now)
+      create(:trip, users: [user], creator: nil, start_date: now - 3.days, end_date: now)
 
       expect(recap.last_trip).to be_nil
     end

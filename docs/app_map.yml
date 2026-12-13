@@ -616,9 +616,10 @@ features:
       confirmed marketing recipients not opted out of winback, active once
       (catch or saved spot, by created_at) but not in the last 30 days, and not
       sent it in 90 days (winback_email_sent_at). WinbackRecap is the member's
-      own logbook (saved spots, best catch with NULLS LAST, last started trip);
-      WinbackMailer.recap renders it with no coordinates, map or address and
-      names the best catch's spot only to its owner. The mailer neither checks
+      own logbook (saved spots, best catch with NULLS LAST, last started trip
+      they created, never one they were only invited to); WinbackMailer.recap
+      renders it with no coordinates, map or address and names the best
+      catch's spot only to its owner. The mailer neither checks
       the winback_email flag nor sets winback_email_sent_at: the sender
       (S2F-015) does both; the admin preview (S2F-013) checks the flag and
       never sets it. Only Scott turns the flag on.
