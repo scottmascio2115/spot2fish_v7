@@ -1,7 +1,7 @@
 ---
 id: S2F-020
 title: The app can tell when an angler is back after 30+ quiet days and has not been welcomed for it yet (no UI yet)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-020-welcome-back-eligibility
 depends_on: [S2F-002]   # reuses AnglerActivity (the one definition of "active")
@@ -109,3 +109,34 @@ counts the card shows are S2F-023. "Active" follows the strategy's definition (l
 - bin/verify: run 2026-12-13; every non-system example green (4440 examples, 281 failures, all in spec/system: Chrome cannot start in this sandbox; system specs left to CI). bin/verify stops after rspec, so the remaining stages were run by hand, all green: bin/rubocop, bin/lint (incl. migration guard: pass, 1 migration), bundle exec brakeman (no warnings), yarn test (292), bin/app-map --check, bin/tests-accompany-code, bin/changed-lines-coverage (21/21 lines, 6/6 branches), spec/migrations/rollback_roundtrip_spec.rb, `bin/rails db:rollback db:migrate`.
 - Files: app/services/welcome_back.rb (new), app/services/angler_activity.rb (`last_active_at(user)`), db/migrate/20261213100000_add_welcome_back_seen_at_to_users.rb, db/schema.rb, spec/services/welcome_back_spec.rb, spec/migrations/add_welcome_back_seen_at_to_users_spec.rb, script/upgrade_path/verify_data.rb + spec/upgrade_path/verify_data_spec.rb (NEW_COLUMNS), docs/app_map.yml (feed code/specs/notes; admin note).
 - For the reviewer: `last_active_at` is built with Arel (GREATEST over two scalar subqueries, no FROM), not interpolated SQL; select_value returns a Time, converted with `in_time_zone`. Its spec (single query, nil for no activity) lives in welcome_back_spec.rb, as the card names that file. "Viewing pages" in criterion 3 is simulated by updating Devise sign-in tracking and `touch`, since this is a service spec with no caller yet. `mark_seen!` uses `update_column` per the design; no rubocop disable was needed.
+
+## Review
+History: round 1 (2026-12-13, head d434e2b): approve.
+
+Verdict: approve
+
+Findings: none blocking.
+
+Checked: every criterion 1-6 has the named example in `spec/services/welcome_back_spec.rb` (plus `spec/migrations/add_welcome_back_seen_at_to_users_spec.rb` for up/down/re-run on rows), each fails without the change (class/column/method absent); boundary at exactly 30 days, saved-spot-newer, backdated `caught_at`, founder/official, single-query and nil cases also covered. `WelcomeBack` matches the design exactly (`since` memoized, `eligible?` order, `mark_seen!` via `update_column`). `AnglerActivity.last_active_at` is one bound Arel query, `unscoped` like the existing `events`, no other AnglerActivity change. Migration: `with_lock_retries` + `disable_ddl_transaction!` + `if_not_exists`/`if_exists`, reversible, no index/backfill/callbacks; `db/schema.rb` committed; `Migration[8.0]` matches every other migration in the repo. `script/upgrade_path/verify_data.rb` NEW_COLUMNS + its spec fixture are required by the Upgrade path check for any added column (in scope). `docs/app_map.yml` lists the new service and specs under `feed` with a truthful note, and the admin note points at the new method. No `.github/`, `script/ci/`, `bin/ci-*`, `config/mutation.yml` or coverage-skip changes. Idea I-008 is `Source: scott`, so check 7 does not apply. CI gate on d434e2b: completed/success.
+
+Optional:
+- spec/services/welcome_back_spec.rb:95 `expect(updated_at).to be <= user.updated_at` holds trivially after the explicit `user.touch`; it proves nothing. The "leaves updated_at alone" example at :111 is the real check, so this line could go.
+- spec/migrations/add_welcome_back_seen_at_to_users_spec.rb:86 the "no-op on a second run" example only asserts no error; also asserting `columns` is unchanged between the runs would make it say what its name says.
+
+Review-only principles: 1 ok (no coordinates or location read or returned), 2 n/a (no signed-out surface), 3 n/a (no disabled checks added), 4 n/a (no AzureService), 5 n/a (no forms), 6 n/a (no feed composition or pagination; `now:` is injected), 7 n/a (no admin aggregation), 8 ok (no backfill; migration fires no callbacks, mail, moderation or geocoding), 9 ok (every new example fails without the change; nothing under test is stubbed), 10 n/a (no new way to see or act on content), 11 n/a (no UI), 12 ok (commit message, PR text and comments carry no names, emails or account details beyond the standard attribution header).
+
+## QA
+History: round 1 (2026-12-13, head d434e2b -> d8b3ff7): pass after a spec-only fix (time bomb in the criterion 3 example).
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Catch 31d / spot 40d, never welcomed: eligible, `since` = catch time | pass | `welcome_back_spec.rb` "is eligible after 30 quiet days, measured from the latest catch or saved spot" (exact `since` match). Kills these mutants: GREATEST->LEAST, `.minimum`, catches only, `>=`/29/31-day boundary |
+| 2 | Catch 29d, or spot 2d with an old catch, or a backdated `caught_at` logged recently: not eligible | pass | "is not eligible while the angler logged a catch or saved a spot in the last 30 days" (all three cases, plus `since` == created_at for the backdated one). Kills the `caught_at` mutant and the UserSpot-dropped mutant. Boundary: "is eligible exactly 30 days after the last activity" |
+| 3 | Once per return; page views and `mark_seen!` do not move `last_active_at`; eligible again after a new catch + 31 quiet days | pass (spec fixed by QA) | "is shown once per return and becomes eligible again after a new lapse". On d434e2b it **failed whenever the clock was past 2026-12-13 12:00 UTC** (user created at wall-clock time, then `touch`ed under `travel_to(now)`, so `updated_at` went backwards; repro: `SPEC_CLOCK=2026-12-14T09:00:00Z bin/rspec spec/services/welcome_back_spec.rb`). Fixed in d8b3ff7: user created under the frozen clock, and the `updated_at` comparison dropped because it asserted nothing (the reviewer's optional note). New example "records the injected time and stays welcomed when the welcome is at the same instant as the latest activity" kills the `seen <= since` and `Time.current` mutants, which had survived |
+| 4 | No activity: `since` = sign-up; eligible from 30 days after sign-up, not before | pass | "uses the sign-up time for an angler who never logged anything" (30d true, 29d false). Kills the `created_at`->`updated_at` mutant |
+| 5 | Smoke-test accounts are never eligible | pass | "never welcomes smoke-test accounts back" (90d lapse, still false). Kills the guard-removed mutant. Official and founder accounts stay eligible ("counts official accounts...") |
+| 6 | Nullable datetime column with no default, reversible, existing rows NULL | pass | "existing users start with no welcome_back_seen_at"; `spec/migrations/add_welcome_back_seen_at_to_users_spec.rb`; `spec/migrations/rollback_roundtrip_spec.rb` green; manual `db:rollback` (column gone) then `db:migrate` gives `[:datetime, true, nil]`, and `db/schema.rb` is unchanged; `bin/migration-guard` pass; CI "Old release on the new schema" + "Deployed schema migrates to this commit" green on d434e2b |
+
+Other checks: no UI, flag or iOS work, so no app run was needed. 12/12 examples pass under every `SPEC_CLOCK` (none, utc-midnight, month-end, year-end, leap-day, 2026-12-14, 2027-03-01) and in TZ=America/Los_Angeles; `bin/flake-detect --runs 5` is stable. 16 hand mutants of `welcome_back.rb` and `angler_activity.rb#last_active_at` are all killed after the fix; neither file is in `config/mutation.yml`. `bin/verify`: 4441 examples, all 281 failures are in `spec/system` (Chrome cannot start in this sandbox); rubocop, lint and migration guard, brakeman (0 warnings), vitest (292), app-map, tests-accompany-code and changed-lines coverage (21/21 lines, 6/6 branches) were run by hand and are green. CI gate on d434e2b: success with every check green; CI needs to re-run on d8b3ff7 (spec-only change).
+
+Verdict: pass

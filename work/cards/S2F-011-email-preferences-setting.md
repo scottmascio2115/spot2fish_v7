@@ -1,7 +1,7 @@
 ---
 id: S2F-011
 title: Anglers can switch off spot-and-catch reminder emails from Edit profile
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-011-email-preferences-setting
 depends_on: [S2F-010]   # card ids that must be merged first
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [frontend, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 265
 ---
 
 ## Why
@@ -78,3 +78,26 @@ in after a one-click opt-out), so the win-back email (S2F-012) has its settings 
 - 2026-12-12 refiner: created
 - 2026-12-12 judge: approve
 - 2026-12-12 judge: approval stands; Judge note updated for S2F-010's query-string token (typo-level fix).
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/265 (branch `card/S2F-011-email-preferences-setting`)
+- bin/verify: not run as one command (system specs cannot start Chrome in this sandbox). Run by hand 2026-12-13, all green: non-system rspec (4161 examples, 0 failures), bin/rubocop, bin/lint, brakeman (0 warnings), yarn test (292), bin/app-map --check, bin/changed-lines-coverage (10/10 lines, 5/5 arms), bin/tests-accompany-code. System specs (criteria 1 and 5) left to CI.
+- Files: `app/models/concerns/email_preferences.rb` (`#email_preferences=`), `app/controllers/profiles_controller.rb` (`profile_params`), `app/views/profiles/edit.html.erb` (Emails fieldset), `app/views/unsubscribes/_result.html.erb` (link), `docs/app_map.yml`, specs: `spec/requests/profile_edit_spec.rb`, `spec/requests/one_click_unsubscribe_spec.rb`, `spec/system/profile_edit_spec.rb`, `spec/models/email_preferences_spec.rb`.
+- For the reviewer: (a) `profile_params` permits `email_preferences` only while `winback_email` is on for the member, so with the flag off a submitted preference is ignored (tested), not just hidden. (b) The setter assigns `email_opt_outs` in memory (read-modify-write through `update`), unlike S2F-010's atomic writers; that's the card's design (failed validation re-renders submitted state). It never touches `email_enrolled`. (c) The unsubscribe link sits in `_result` (shown after the POST, both HTML and turbo-stream), not on the GET prompt; the flag is checked against the token's member since the page is usually signed out. Styled `m3-btn m3-btn--text`.
+
+## Review
+History: round 1 (2026-12-13), this review.
+
+Verdict: approve
+
+Reviewed `git diff af72274...c4eb8e5` (PR 265, head c4eb8e5). The `CI gate` check on c4eb8e5 is completed/success.
+
+Criteria: 1 (system spec, plus request spec for markup), 2, 3, 4, 5 (system spec plus request spec, and the params are dropped server-side when the flag is off), 6 (HTML and turbo-stream result, flag-off case covered). Each named spec exists with the card's title. Criteria 1, 2, 3, 5 and 6 would fail without the change. Criterion 4's spec is a guard against a setter that clears opt-outs when the key is missing, which is all a "leaves unchanged" criterion can be. No specs were deleted, skipped or loosened. No coverage skips and no `config/mutation.yml` change.
+
+Findings: none.
+
+Optional:
+- `app/models/concerns/email_preferences.rb:54`: `email_preferences=` reads, changes and writes `email_opt_outs` through `update`. A one-click opt-out that lands between the form load and the save can be undone by an older form that still shows the switch checked. The card asks for this design (the switch stays in its submitted state on a failed validation), and the window is small. Worth one line in the concern's comment, or an atomic `array_append`/`array_remove` once the update succeeds, if a later card adds more types.
+- `app/views/unsubscribes/_result.html.erb:4`: the link also appears after an "all email" unsubscribe, where `/me/edit` has no global switch yet (out of scope here). The follow-up idea for an `email_enrolled` switch should cover it.
+
+Review-only principles: 1 ok (no coordinates; the unsubscribe link carries no token) · 2 n/a (no new signed-out data source; the result partial reads only the token's member) · 3 n/a (no disabled checks added) · 4 n/a · 5 ok (the /me/edit failure path is unchanged: 422 re-render, tested with the switch kept in its submitted state) · 6 n/a · 7 n/a · 8 n/a (no migration or backfill) · 9 ok (no stub replaces the thing under test; FeatureFlag stubs only pick the flag-off path) · 10 n/a (no new content surface) · 11 ok (new system specs are inside `across_viewports`) · 12 ok (commit message, comments and docs have no personal details)

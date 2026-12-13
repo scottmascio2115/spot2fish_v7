@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences
@@ -96,3 +96,33 @@ and makes it the helper the win-back email (S2F-012) and later typed emails call
   - The e2e journey "unsubscribe: ..." also runs with flags on. It now follows the signed link from the first-follower mail while signed out and clicks Unsubscribe. The typed /email_enroll form (upper-case and padded address, unknown address) is still tested, using a third seeded angler.
   - The URL takes host, port and scheme from `mailer_site_url`, so the default port is left out (https://www.spot2fish.com/unsubscribe?token=...).
   - TripSummaryMailer and IosAnnouncementMailer are unchanged: they never set @unsubscribe_url, so they keep the old footer.
+
+## Review
+History: round 1 (2026-12-13, head 17cf489): approve.
+
+Verdict: approve
+
+Findings: none blocking.
+
+Checked: all 4 criteria are implemented and each has a spec that fails without the change (`unsubscribable` does not exist on main; the 7 single-member mailers render `layouts/_email_footer`, and the spec checks the footer href, the token resolving to the recipient, `type`-free query, and both headers). Flag-off example pins `/email_enroll` and no headers. Typed call sets `type=winback` with the flag on and off; an unknown type raises. `spec/requests/unsubscribe_spec.rb` is untouched. The 7 existing footer examples were not loosened: each keeps its `/email_enroll` assertion under a flag-off stub and gains a flag-on twin. The e2e journey still drives `/email_enroll` (any letter case, unknown address) and now also follows the signed link. `ReportMailer` calls `unsubscribable` after its nil-recipient return. `TripSummaryMailer`/`IosAnnouncementMailer` are untouched and keep the old footer. Token stays in the query string; the footer ERB escapes the URL (`&amp;`); production logs at info, so mail bodies and headers are not logged. POST `/unsubscribe` (S2F-010) skips CSRF and reads the token from the query, so the one-click header works. Idea I-007 Source: scott, so check 7 does not apply. CI gate on 17cf489: success. app_map: spec added, summary and notes updated. No migration, no new route, no new env var.
+
+Optional:
+- `app/mailers/application_mailer.rb` `signed_unsubscribe_url`: no spec pins `port: site.port` (the test `mailer_site_url` uses the default port, so dropping it would go unnoticed). An example with a non-default-port `mailer_site_url` would pin it.
+- The typed-call spec renders its own stand-in template, not the shared footer partial. S2F-012 should assert that the win-back footer carries the typed link.
+
+Review-only principles: 1 ok (token only, no coordinates); 2 n/a; 3 ok (spec `Rails/OutputSafety` disable: test-only markup built from app-generated URL, reason true); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (FeatureFlag stub controls an input, it does not replace `unsubscribable`); 10 n/a; 11 n/a (no new UI); 12 ok.
+
+## QA
+History: round 1 (2026-12-13, head 17cf489, QA spec pushed as 7751376): pass.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Flag on: 7 member emails carry signed footer link (no `type`), `List-Unsubscribe` = that URL, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, token resolves to recipient | pass | `spec/mailers/unsubscribe_headers_spec.rb` "each single-member mailer carries the signed link and both headers" (green). QA added `spec/requests/unsubscribe_headers_qa_spec.rb`: a signed-out POST to the first-follower email's `List-Unsubscribe` URL unsubscribes the recipient and leaves the follower enrolled; a non-default scheme/port in `mailer_site_url` is kept in link and header (this kills a `port:` mutation that the dev spec let survive). Live: dev server on 3024, `FEATURE_SIGNED_UNSUBSCRIBE=on`, welcome email to qa-friend: header, One-Click and footer href match; GET of the link 200 "Unsubscribe", signed-out POST 200 "Unsubscribed", qa-friend `email_enrolled` false, qa-angler unchanged (fixture restored afterwards). `FEATURE_SIGNED_UNSUBSCRIBE=admins`: qa-admin gets the header, qa-friend does not. |
+| 2 | Flag off: `/email_enroll` footer, no header | pass | "flag off keeps the old footer and no header" + "asks the flag about the recipient" (green); each of the 6 existing mailer specs keeps its `/email_enroll` assertion under a flag-off stub. Live: dev with the flag unset (production default) renders no `List-Unsubscribe`. |
+| 3 | Typed call always sets the `type=winback` link and headers, flag on or off; unknown type raises | pass | "a typed email always carries its typed link and headers", "rejects unknown types" (green). Mental mutations (type gated by the flag, type dropped from the URL, unknown type ignored) each fail a named example. Note: the stand-in mailer renders its own markup, not the shared footer; S2F-012 must assert its footer. |
+| 4 | `/email_enroll` and `POST /email` unchanged | pass | `spec/requests/unsubscribe_spec.rb` has no diff against main and is green; `spec/requests/home_spec.rb`, e2e `pages.spec.ts` `/email_enroll`, and the e2e journey (CI Playwright green). Live GET /email_enroll 200. |
+
+Unhappy paths: signed-out one-click POST works (spec + live); token of another member acts only on its owner (S2F-010 QA spec, green); flag `admins` is per recipient; TripSummary/IosAnnouncement are out of scope and untouched. `:app` variant / mobile: no new UI.
+Gates: CI gate on 17cf489 success (Tests accompany code, RSpec incl. changed lines, Playwright, Vitest all green); `config/mutation.yml` lists no changed file. Local `bin/verify`: app map OK; non-system RSpec green, 281 failures all in `spec/system/*` (Chrome cannot start here, CI system leg green); then by hand: rubocop 0 offenses, bin/lint ok, brakeman 0 warnings, Vitest 292 passed, test hygiene clean.
+
+Verdict: pass
