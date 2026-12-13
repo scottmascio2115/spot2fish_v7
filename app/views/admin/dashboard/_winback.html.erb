@@ -1,0 +1,27 @@
+<%# Counts only: no angler names, emails or links (operations rule). Rendered
+    only when :lapsed_anglers_admin is on, so flag-off runs none of these queries. %>
+<% series = metrics.winback_series %>
+<% lapsed = metrics.lapsed_anglers %>
+<% came_back = series.find { |line| line[:name] == 'Came back' }[:data].values.last.to_i %>
+<section class="admin-section" id="winback">
+  <h2 class="admin-section__title">Active &amp; lapsed anglers</h2>
+  <p class="admin-chart__hint">Active = logged a catch or saved a spot. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% lapsed.each do |label, count| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= number_with_delimiter(count) %></span>
+      </div>
+    <% end %>
+    <div class="admin-metric admin-metric--accent">
+      <span class="admin-metric__label">Came back this week</span>
+      <span class="admin-metric__value"><%= number_with_delimiter(came_back) %></span>
+      <span class="admin-metric__sub">active again after 30+ quiet days</span>
+    </div>
+  </div>
+  <div class="admin-chart">
+    <h3 class="admin-chart__title">Weekly active anglers</h3>
+    <p class="admin-chart__hint">Anglers active each week, and how many of them came back after 30+ quiet days. Last 12 weeks.</p>
+    <%= line_chart series, colors: ['#1b6ef3', '#00897b'] %>
+  </div>
+</section>
