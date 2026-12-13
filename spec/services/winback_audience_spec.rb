@@ -137,6 +137,16 @@ RSpec.describe WinbackAudience do
     expect(audience).to contain_exactly(angler)
   end
 
+  # "More than 90 days before now": exactly 90 days is still too soon, a second
+  # past it is not (pins the boundary; 89/91 alone let 89.days or <= survive).
+  it 'excludes a member sent the email exactly 90 days ago, and includes one sent a second earlier' do
+    lapsed_angler(winback_email_sent_at: now - 90.days)
+    expect(audience).to be_empty
+
+    angler = lapsed_angler(winback_email_sent_at: now - 90.days - 1.second)
+    expect(audience).to contain_exactly(angler)
+  end
+
   it 'measures both windows from now:, not the wall clock' do
     angler = lapsed_angler(winback_email_sent_at: now - 91.days)
 
