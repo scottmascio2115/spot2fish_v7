@@ -1,7 +1,7 @@
 ---
 id: S2F-030
 title: Uploaded photos get a moderation verdict again instead of failing with Azure 400 for ever
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott     # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006
 branch: card/S2F-030-photo-moderation-azure-400
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: [7896817350]  # 7896911376 and 7896911416 clear only with S2F-031
 skills: [test, admin, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 266
 ---
 
 ## Why
@@ -112,3 +112,42 @@ Criteria for photos abandoned before this fix (re-screen, alarm clearing, call c
 - 2026-12-13 judge: approve (round 2): all 4 round-1 fixes applied; 6 criteria with real spec paths; no new Azure calls (4xx now 1 call per job instead of 5); judge edit: criterion 4 issue tag trimmed to 7896817350 to match the narrowed sentry_issues
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/266 (back to draft so Actions stop running on a runner known to lack ImageMagick)
+- **Blocked: needs Scott (gate_integrity).** First push (5e29c15: criterion 1 spec + transcode only), main RSpec leg `RSpec (non-system)` on `ubuntu-24.04`, job https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49071150444/job/150944761832, `4147 examples, 9 failures, 96 pending`. The CI log line:
+  `executable not found: "convert"` (status 127, from `convert /tmp/moderation.../original[0] -auto-orient -resize 2048x2048> -quality 85 -strip /tmp/moderation.../screened.jpg`)
+  ImageMagick is not on that runner image, so every spec that reaches the real `ContentModerationService` (and the runtime test-image helper) fails there. Per the card I did not skip, `xit`, pend or test-off anything and did not touch `.github/workflows`. To unblock: a separate `gate_integrity` card for Scott that adds ImageMagick to the two `RSpec (${{ matrix.leg }})` legs of `.github/workflows/ci.yml` (copy storage-azurite's Ubuntu-sources-only `bin/ci-retry` install step; JPEG/PNG/GIF is enough there, HEIC is proved in storage-azurite). The `Storage specs (Azurite)` and `Storage production mode (Azurite)` jobs passed on the same commit (they install ImageMagick). Once that lands on main, merge main into this branch, mark the PR ready, run `bin/verify` and finish the hand-off below.
+- bin/verify: NOT run (stopped at the ImageMagick gate, as the card says). Locally green so far: `AZURITE_REQUIRED=1 bin/rspec spec/services/content_moderation_service_spec.rb spec/jobs/ spec/requests/azure_storage_flow_spec.rb spec/services/photo_moderation_sweep_spec.rb spec/services/operations_check_spec.rb` 271 examples, 0 failures (local Azurite 3.38.0 + ImageMagick 6.9.12 with libheif/libde265); `bin/rubocop` on changed files clean; `bin/app-map --check` OK.
+- Work already on the branch (built locally while the first CI run was in progress, pushed so it is not lost; the PR is a draft so it does not run): criteria 2 to 6 specs (red-first commit 4e0fefe) and their code (b14242d).
+- Red first (each run against `main`'s `app/services/content_moderation_service.rb` / `app/jobs/moderate_photo_job.rb`):
+  - `bin/rspec spec/services/content_moderation_service_spec.rb -e "sends a large photo as a JPEG of at most 2048 px and under 4 MB"` -> `expected: [255, 216, 255] got: [137, 80, 78]` (later form: `expect(TestImages.jpeg?(sent)).to be(true)` expected true got false)
+  - `... -e "sends a HEIC photo as a JPEG"` -> `expect(TestImages.jpeg?(sent)).to be(true)` expected true got false
+  - `... -e "never enlarges a small photo"` / `"sends only the first frame of an animated GIF"` -> expected true got false (not a JPEG)
+  - `... -e "strips the location from a photo before it leaves the app"` -> `expect(PhotoMetadata.exif(sent)).to be_nil` expected: nil
+  - `... -e "raises PermanentError for 400, 401, 403, 404, 413 and 415"`, `"raises the transient Error, not PermanentError, for 429 and 500"`, `"includes Azure's status, code and message in the error, truncated"`, `"falls back to 'unknown' ..."`, `"raises PermanentError without calling Azure for a file ImageMagick cannot read"` -> `NameError: uninitialized constant ContentModerationService::PermanentError`
+  - `AZURITE_REQUIRED=1 bin/rspec spec/requests/azure_storage_flow_spec.rb -e "is sent to moderation as a JPEG"` -> `expected "\x00\x00\x00\x1Cftypheic..." to start with "\xFF\xD8\xFF"`
+  - `bin/rspec spec/jobs/photo_moderation_chain_spec.rb -e "screens a photo too large for Azure by sending it downscaled"` -> `expected: 1 got: 5` (Azure calls)
+  - `bin/rspec spec/jobs/moderate_photo_job_spec.rb -e "does not retry a 400 from Azure and records one failure"` -> `expected: 1 time ... received: 5 times`
+  - `... -e "does not retry any 4xx from Azure other than 429"` -> `expected: {401=>1, ...} got: {401=>5, ...}`
+  - `... -e "records an unreadable image as one failure without calling Azure"` -> `expected: 0 times ... received: 1 time`
+  - `... -e "logs and reports Azure's code and message without image data"` -> `expected: ["[moderation] photo not screened: status=400 code=InvalidRequestBody message=..."] got: []`
+  - `... -e "retries a 429 from Azure"` and `"retries a 500 from Azure"` pass on main by design (criterion 5: behaviour kept).
+- bin/e2e: none (no browser-visible change; the card says no browser test).
+- Criteria -> tests:
+  1. unit `spec/services/content_moderation_service_spec.rb` "sends a large photo as a JPEG of at most 2048 px and under 4 MB" (+ "never enlarges a small photo", "sends only the first frame of an animated GIF", "strips the location from a photo before it leaves the app")
+  2. unit same file "sends a HEIC photo as a JPEG" (test-off skip pattern copied from azure_storage_flow_spec; fails when AZURITE_REQUIRED is set) · integration `spec/requests/azure_storage_flow_spec.rb` "a HEIC photo" "is sent to moderation as a JPEG"
+  3. integration `spec/jobs/photo_moderation_chain_spec.rb` "screens a photo too large for Azure by sending it downscaled"
+  4. unit `spec/jobs/moderate_photo_job_spec.rb` "does not retry a 400 from Azure and records one failure", "does not retry any 4xx from Azure other than 429", "records an unreadable image as one failure without calling Azure" · `spec/services/content_moderation_service_spec.rb` "raises PermanentError for 400, 401, 403, 404, 413 and 415", "raises PermanentError without calling Azure for a file ImageMagick cannot read"
+  5. unit service spec "raises the transient Error, not PermanentError, for 429 and 500" · job spec "retries a 429 from Azure", "retries a 500 from Azure" (existing "retries a moderation outage..." and "swallows a moderation outage..." unchanged and passing)
+  6. unit service spec "includes Azure's status, code and message in the error, truncated", "falls back to 'unknown' ..." · job spec "logs and reports Azure's code and message without image data"
+- Files: `app/services/content_moderation_service.rb`, `app/services/content_moderation_service/error.rb` (new), `app/services/content_moderation_service/permanent_error.rb` (new), `app/jobs/moderate_photo_job.rb`, `spec/services/content_moderation_service_spec.rb`, `spec/jobs/moderate_photo_job_spec.rb`, `spec/jobs/photo_moderation_chain_spec.rb`, `spec/requests/azure_storage_flow_spec.rb`, `spec/support/test_images.rb` (new), `docs/app_map.yml` (new files + moderation `notes`).
+- For the reviewer:
+  - `spec/fixtures/files/sample.png` does not decode (ImageMagick: `IDAT: CRC error`), so moderation specs use images generated at test time (`TestImages`, `spec/support/test_images.rb`) instead of the fixture the card suggested. The large image is 1500x1000 noise scaled 4x to 6000x4000 (~6.4 MB PNG, ~1.4 s): over 4 MB, under the 25 MB upload limit; plain 6000x4000 noise is 144 MB.
+  - The error classes live in their own files under `app/services/content_moderation_service/` (ClassLength); `Error.from_response` builds `Error` or `PermanentError` from status + Azure's error body only.
+  - `UNREADABLE_IMAGE_ERRORS` also includes `MiniMagick::Invalid` (not a subclass of `MiniMagick::Error`).
+  - An unreadable image logs `status=` (empty, no HTTP call) with `code=unreadable_image message=MiniMagick::Error`.
+  - The existing "raises on a non-success response" example's double gained `body: ''` (the error now reads the body); the avatar chain example now asserts the sent image is a JPEG instead of the original bytes (intended behaviour change).
+  - Not yet done because of the block: `bin/verify`, changed-lines coverage, coverage floor bump for the two moderation files, final PR body.
+- Environment notes (local only): the container had Ruby 3.3.6 and Node 22; I built Ruby 3.3.14 with rbenv, used /opt/node24, started Postgres/Redis, installed `libheif-plugin-libde265` (the local libheif listed HEIC as readable but could not decode it) and ran Azurite 3.38.0 from npm.
+
