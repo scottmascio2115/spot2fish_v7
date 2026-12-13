@@ -1,0 +1,32 @@
+<%# One-time welcome-back card (S2F-021) for an angler back after 30+ quiet
+    days, shown once per return (FeedController#welcome_back_card records it).
+    Counts only: never coordinates, spot names, catch details or anglers' names.
+    Its close button removes it in place (dismissible controller, S2F-024):
+    client-side only, the card was already marked seen when rendered.
+    Local: welcome_back – a WelcomeBack. %>
+<% catches = welcome_back.crew_catch_count %>
+<% spots = welcome_back.crew_spot_count %>
+<div id="welcome-back-card" class="m3-next-step m3-next-step--dismissible" role="status" data-controller="dismissible">
+  <button type="button" class="m3-btn m3-btn--text m3-next-step__close" aria-label="Dismiss welcome back" data-action="dismissible#close">
+    <%= m3_icon('close') %>
+  </button>
+  <div class="m3-next-step__body">
+    <span class="material-symbols-outlined m3-next-step__icon">waving_hand</span>
+    <div>
+      <p class="m3-next-step__title">Welcome back!</p>
+      <% if catches.zero? && spots.zero? %>
+        <p class="m3-next-step__text">Your crew has been quiet. Be the first to log one.</p>
+      <% else %>
+        <p class="m3-next-step__text">While you were away, your crew logged <%= pluralize(catches, 'catch') %> and saved <%= pluralize(spots, 'spot') %>.</p>
+      <% end %>
+    </div>
+  </div>
+  <div class="m3-next-step__actions">
+    <%= link_to new_catch_path, class: "m3-btn m3-btn--filled", data: { turbo_frame: "_top" } do %>
+      <%= m3_icon('phishing') %> Log a catch
+    <% end %>
+    <%= link_to new_spot_path, class: "m3-btn m3-btn--tonal", data: { turbo_frame: "_top" } do %>
+      <%= m3_icon('add_location_alt') %> Save a spot
+    <% end %>
+  </div>
+</div>

@@ -15,8 +15,9 @@
 # public, unreported catches and publicly listed spots (Spot.publicly_listed:
 # public, unreported, not soft-deleted, not smoke-test-owned) saved strictly after
 # `since` and up to `now`. The crew is the real anglers they follow: official
-# house accounts (which every new angler auto-follows, the founder included)
-# and anyone with a block either way are left out.
+# house accounts (which every new angler auto-follows, the founder included),
+# smoke-test accounts (whose content the feed never shows) and anyone with a
+# block either way are left out.
 #
 # Reads only the user's own row, single-user aggregates and counts; it never
 # reads or returns coordinates, spot names, catch details or angler names.
@@ -71,6 +72,6 @@ class WelcomeBack
   private
 
   def crew_ids
-    @crew_ids ||= user.following.where(official: false).ids - user.blocked_either_way_ids
+    @crew_ids ||= user.following.real.where(official: false).ids - user.blocked_either_way_ids
   end
 end

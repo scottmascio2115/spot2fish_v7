@@ -215,11 +215,15 @@ features:
     summary: >-
       The signed-in home page: per page, 10 videos, 5 authored items from your
       crew and 5 spots, sampled with a per-load seed so pages never dupe.
-      Filtered views (?type=) are ranked by recency and engagement.
+      Filtered views (?type=) are ranked by recency and engagement. A
+      welcome-back card for anglers back after 30 quiet days tops the "All"
+      feed once per return (crew counts and log-a-catch / save-a-spot buttons);
+      its close button removes it in place, client-side only.
     routes: [/feed, / (signed in)]
     code:
       - app/controllers/feed_controller.rb
       - app/controllers/concerns/ranking_seed.rb
+      - app/controllers/concerns/welcome_back_card.rb
       - app/services/feed_composer.rb
       - app/services/feed_sources.rb
       - app/services/feed_ranker.rb
@@ -238,8 +242,10 @@ features:
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
       - spec/services/welcome_back_spec.rb
+      - spec/controllers/concerns/welcome_back_card_spec.rb
       - spec/migrations/add_welcome_back_seen_at_to_users_spec.rb
       - spec/requests/feed_spec.rb
+      - spec/requests/feed_welcome_back_spec.rb
       - spec/requests/comment_preload_query_growth_spec.rb
       - spec/requests/list_preloads_query_growth_spec.rb
       - spec/system/feed_*_spec.rb
@@ -251,7 +257,10 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
-      WelcomeBack (no caller yet; the card is S2F-021) says whether an angler
+      WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
+      card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
+      ?type= or paged requests, and it never touches seed/at/sources/items;
+      rendering it calls mark_seen!, so this GET writes a row) says whether an angler
       is back after 30+ days without a catch or saved spot
       (AnglerActivity.last_active_at, else sign-up time) and has not been
       welcomed for this return (users.welcome_back_seen_at, set by
@@ -259,9 +268,12 @@ features:
       count as activity. crew_catch_count / crew_spot_count (S2F-023) count
       public, not-under-review catches and Spot.publicly_listed spots (by
       user_spots.created_at) from followed real anglers after since, up to
-      now; official accounts and blocks either way are not crew. Counts only,
+      now; official and smoke-test accounts and blocks either way are not
+      crew. Counts only,
       constant queries (at most 6 with eligible?). No coordinates, names or
-      catch details in its output.
+      catch details in its output. The card's close button (S2F-024) uses the
+      shared dismissible Stimulus controller (ui_shell): it only removes the
+      element, no route or request, nothing stored.
 
   - id: discover
     name: Discover and Anglers directory
@@ -523,7 +535,10 @@ features:
       Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
       growth), user lists, email prospects and email previews. The dashboard
       has an "Active & lapsed anglers" section (weekly active / came-back chart,
-      lapsed buckets) behind the lapsed_anglers_admin flag.
+      lapsed buckets) behind the lapsed_anglers_admin flag. The engagement page
+      has a "Welcome-back card" section (shown in the last 30 days, logged a
+      catch or saved a spot within 7 days, conversion %) behind the
+      welcome_back flag.
     routes: [/admin, /admin/ai_usage, /admin/engagement, /admin/funnel, /admin/growth, /admin/email_prospects]
     code:
       - app/controllers/admin/base_controller.rb
@@ -787,7 +802,8 @@ features:
     name: Layout, navigation and shared UI
     summary: >-
       Application layout, nav bar and drawer, theme toggle, flash messages,
-      fonts, Material 3 helpers and the Turbo runtime glue.
+      fonts, Material 3 helpers, the Turbo runtime glue and shared Stimulus
+      controllers (dismissible: a close button removes its element).
     routes: []
     code:
       - app/helpers/application_helper.rb
@@ -812,6 +828,7 @@ features:
       - app/javascript/controllers/index.js
       - app/javascript/controllers/nav_drawer_controller.js
       - app/javascript/controllers/theme_controller.js
+      - app/javascript/controllers/dismissible_controller.js
     specs:
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
@@ -836,6 +853,7 @@ features:
       - spec/javascript/controllers/index.test.js
       - spec/helpers/heic_and_analytics_helper_spec.rb
       - spec/javascript/controllers/theme_controller.test.js
+      - spec/javascript/controllers/dismissible_controller.test.js
       - e2e/turbo.spec.ts
       - e2e-visual/**
     skills: [frontend]
