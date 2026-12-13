@@ -49,7 +49,7 @@ RSpec.describe ContentModerationService do
   end
 
   # A refusal from Azure, with its documented error body shape.
-  def azure_refusal(status, body = { error: { code: 'InvalidRequestBody', message: 'The image is not valid.' } }.to_json)
+  def azure_refusal(status, body = { error: { code: 'InvalidRequestBody', message: 'Not valid.' } }.to_json)
     instance_double(HTTParty::Response, success?: false, code: status, body:)
   end
 

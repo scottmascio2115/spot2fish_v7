@@ -229,12 +229,17 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       perform_enqueued_jobs(only: described_class) { described_class.perform_later('Post', record.id, 'photo') }
     end
 
+    # One `failed` row with one attempt, one Sentry event, no retry left
+    # queued, and no verdict: not safe, not flagged, no report.
     def expect_one_failure_and_no_verdict
       expect(enqueued_jobs).to be_empty
-      expect([screening.status, screening.attempts]).to eq(['failed', 1])
+      expect(screening).to have_attributes(status: 'failed', attempts: 1)
+      expect_no_verdict
+    end
+
+    def expect_no_verdict
       expect(Sentry).to have_received(:capture_exception).once
-      expect(record.reload).not_to be_under_review
-      expect(Report.count).to eq(0)
+      expect([record.reload.under_review?, Report.count]).to eq([false, 0])
     end
 
     it 'does not retry a 400 from Azure and records one failure' do

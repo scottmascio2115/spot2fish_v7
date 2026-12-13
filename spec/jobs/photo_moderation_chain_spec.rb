@@ -48,12 +48,20 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
     stub_request(:post, analyze_url).to_return do |request|
       screened_requests << request
       image = Base64.strict_decode64(JSON.parse(request.body).dig('image', 'content'))
-      if TestImages.jpeg?(image) && image.bytesize < 4.megabytes && TestImages.dimensions(image).max <= 2048
-        { status: 200, body: { categoriesAnalysis: [{ category: 'Sexual', severity: 0 }] }.to_json }
-      else
-        { status: 400, body: { error: { code: 'InvalidRequestBody', message: 'Image is not valid.' } }.to_json }
-      end
+      azure_would_accept?(image) ? content_safety_verdict : content_safety_refusal
     end
+  end
+
+  def azure_would_accept?(image)
+    TestImages.jpeg?(image) && image.bytesize < 4.megabytes && TestImages.dimensions(image).max <= 2048
+  end
+
+  def content_safety_verdict
+    { status: 200, body: { categoriesAnalysis: [{ category: 'Sexual', severity: 0 }] }.to_json }
+  end
+
+  def content_safety_refusal
+    { status: 400, body: { error: { code: 'InvalidRequestBody', message: 'Image is not valid.' } }.to_json }
   end
 
   # Attaches the image, then performs whatever the upload callback enqueued,

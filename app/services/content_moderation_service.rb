@@ -8,18 +8,24 @@ require 'tmpdir'
 # image:analyze API. This is a safety net only — it checks for sexual, violent,
 # hateful and self-harm imagery, not whether a photo is "fishing related".
 #
-# Like TurnstileVerifier, this fails open: when no endpoint/key is configured
-# (development, test, CI without keys) `configured?` is false and callers skip
-# moderation so local flows and specs aren't blocked. Enforcement only kicks in
-# once content_safety_url + content_safety_api_key are set.
+# When no endpoint/key is configured (development, test, CI without keys)
+# `configured?` is false and callers skip moderation so local flows and specs
+# aren't blocked. Enforcement only kicks in once content_safety_url +
+# content_safety_api_key are set.
+#
+# Every image is transcoded to a small, metadata-free JPEG before it is sent
+# (#transcode). Failures are raised, never turned into a verdict: Error for
+# what may pass on a retry (429, 5xx, a malformed answer), PermanentError for
+# what cannot (any other 4xx, a file ImageMagick cannot read). Both carry
+# Azure's status, error code and message, never the image (error.rb,
+# permanent_error.rb).
 #
 # See docs/azure_cost_controls.md for the Azure resource + spend guidance.
 class ContentModerationService
   include HTTParty
 
-  # Raised on a non-success status or an unparseable body. The moderation job
-  # rescues this and fails open (logs to Sentry, leaves the upload untouched).
-  class Error < StandardError; end
+  # Raised by ImageMagick (through ImageProcessing) for a file it cannot read.
+  UNREADABLE_IMAGE_ERRORS = [MiniMagick::Error, MiniMagick::Invalid, ImageProcessing::Error].freeze
 
   # Keep this short: image moderation runs in a background job, but a slow Azure
   # response still shouldn't pin a worker.
@@ -95,6 +101,9 @@ class ContentModerationService
       jpeg_pipeline(source).call(destination:)
       File.binread(destination)
     end
+  rescue *UNREADABLE_IMAGE_ERRORS => e
+    raise PermanentError.new("Content Safety not called: image could not be read (#{e.class.name})",
+                             azure_code: 'unreadable_image', azure_message: e.class.name)
   end
 
   def jpeg_pipeline(source)
@@ -123,7 +132,7 @@ class ContentModerationService
   end
 
   def parse(response)
-    raise Error, "Content Safety request failed (#{response.code})" unless response.success?
+    raise Error.from_response(response) unless response.success?
 
     categories = JSON.parse(response.body)['categoriesAnalysis']
     raise Error, 'Content Safety returned an unexpected response' unless categories.is_a?(Array)

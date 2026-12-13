@@ -449,6 +449,7 @@ features:
       - app/jobs/moderate_photo_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
       - app/services/content_moderation_service.rb
+      - app/services/content_moderation_service/*.rb
       - app/services/report_queue_preload.rb
       - app/mailers/report_mailer.rb
       - app/mailers/photo_moderation_mailer.rb
@@ -480,6 +481,13 @@ features:
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
+    notes: >-
+      Moderation never fails open: no safe/flagged PhotoScreening without an
+      Azure verdict. ContentModerationService sends every photo as a JPEG of at
+      most 2048 px with metadata stripped (ImageMagick via image_processing).
+      ModeratePhotoJob retries 429/5xx and network errors (ATTEMPTS), but
+      records a PermanentError (any other 4xx, unreadable image) once, with no
+      retry; logs and Sentry carry Azure's status/code/message, never the image.
 
   - id: admin
     name: Admin dashboard and analytics
