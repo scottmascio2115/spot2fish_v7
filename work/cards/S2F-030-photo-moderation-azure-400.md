@@ -8,11 +8,11 @@ depends_on: []
 touches_schema: false
 ios: false
 flag: none              # invisible health work: no page, copy or behaviour a member sees changes
-hard_stop: []           # no billing: docs/azure_cost_controls.md untouched, no new Azure calls (re-screen is S2F-031); OperationsCheck meaning stays as it is (Scott's call)
-overlaps: [S2F-031]     # same moderation specs (photo_moderation_chain_spec, moderation fixtures); S2F-031 depends on this card
+hard_stop: []           # no billing: docs/azure_cost_controls.md untouched, no new Azure calls (re-screen is S2F-038); OperationsCheck meaning stays as it is (Scott's call)
+overlaps: [S2F-038]     # same moderation specs (photo_moderation_chain_spec, moderation fixtures); S2F-038 depends on this card
 fixes_release: null
 release_attempt: 0
-sentry_issues: [7896817350]  # 7896911376 and 7896911416 clear only with S2F-031 (orchestrator: one card per id)
+sentry_issues: [7896817350]  # 7896911376 and 7896911416 clear only with S2F-038 (orchestrator: one card per id)
 skills: [test, admin, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: auto_merge/medium
@@ -50,7 +50,7 @@ only has to be roughly right.
 ## Acceptance criteria
 Each one names its Sentry issue. Every test below fails on today's `main` and passes after the fix.
 No browser test: nothing a person sees changes (photos stay visible exactly as today).
-Criteria for photos abandoned before this fix (re-screen, alarm clearing, call ceiling) are in S2F-031, not here.
+Criteria for photos abandoned before this fix (re-screen, alarm clearing, call ceiling) are in S2F-038, not here.
 
 1. (7896817350) A large photo is sent to Azure as a JPEG no larger than 2048 x 2048 px and under 4 MB, not as its original bytes. Given a PNG of 6000 x 4000 px generated at test time (over 4 MB), `analyze_image` posts a body whose decoded `image.content` starts with the JPEG magic bytes (`FF D8 FF`), is at most 2048 px on its longer side, and is under 4 MB.
    Verify: unit: `spec/services/content_moderation_service_spec.rb` "sends a large photo as a JPEG of at most 2048 px and under 4 MB"
@@ -72,20 +72,20 @@ Criteria for photos abandoned before this fix (re-screen, alarm clearing, call c
 - Azure error detail: `parse` reads `error.code` and `error.message` from the JSON body when present (fall back to `unknown` when the body is not JSON or lacks them), removes control characters, truncates the message to 200 characters, and puts `status`, `code`, `message` both in the exception message and in readers on the exception (`status`, `azure_code`, `azure_message`). Never include request content.
 - In `ModeratePhotoJob`, declare `discard_on ContentModerationService::PermanentError` AFTER the existing `retry_on` (Active Job tries the most recently declared handler first, so the subclass wins). Its block: `PhotoScreening.record_failure(job.screening_blob_id)` once, one `Rails.logger.warn("[moderation] photo not screened: status=... code=... message=...")`, one `Sentry.capture_exception(error, extra: { unscreened_photo: <same string as today>, azure_status:, azure_code:, azure_message: })`. No retry, no verdict.
 - `@screening_blob_id` is set before the download, as today, so the permanent path always has the blob id.
-- Pre-fix abandoned photos are not touched here: `PhotoModerationSweep` (its scopes, constants and `call`) is not changed by this card. Their one-time re-screen is S2F-031 (`hard_stop: [billing]`), which depends on this card.
+- Pre-fix abandoned photos are not touched here: `PhotoModerationSweep` (its scopes, constants and `call`) is not changed by this card. Their one-time re-screen is S2F-038 (`hard_stop: [billing]`), which depends on this card.
 - `OperationsCheck`, its check-in, its Sentry message and `docs/operations.md` are not changed (see Open questions).
-- `docs/azure_cost_controls.md` is NOT edited by this card (judge fix 3): its "at most 15 calls per photo" and "240 calls a day" stay true upper bounds once 4xx stops retrying. Correct the class comments in `ContentModerationService` and `ModeratePhotoJob` that describe retry/fail-open behaviour; leave `PhotoModerationSweep`'s comment to S2F-031.
+- `docs/azure_cost_controls.md` is NOT edited by this card (judge fix 3): its "at most 15 calls per photo" and "240 calls a day" stay true upper bounds once 4xx stops retrying. Correct the class comments in `ContentModerationService` and `ModeratePhotoJob` that describe retry/fail-open behaviour; leave `PhotoModerationSweep`'s comment to S2F-038.
 - ImageMagick in CI comes first (judge fix 4): the developer's first push is the criterion 1 spec plus the transcode only, and reads the main RSpec leg (`.github/workflows/ci.yml`, `ubuntu-24.04`) before building anything else. If `convert` is missing there, stop and set the card `needs_scott` with the CI log line in `## Dev`. Never skip, `xit`, `pending` or test-off the JPEG/PNG specs to get past it. Installing ImageMagick in that workflow is a separate `gate_integrity` card for Scott.
 - Test fixtures: the downscale needs real images, so moderation specs that attach fake bytes (`StringIO.new('img')`) and expect an Azure call must attach `spec/fixtures/files/sample.png` (or a generated image) instead. Specs that stub `ContentModerationService` with an `instance_double` are unaffected. Large test images are generated at runtime into a tmp dir with MiniMagick (`convert -size 6000x4000 xc: +noise Random`), never committed.
 - HEIC test (criterion 2, unit): copy the existing pattern from `spec/requests/azure_storage_flow_spec.rb` "a HEIC photo" (check `convert -list format` for HEIC, fail when `AZURITE_REQUIRED` is set, otherwise `skip` with the `# test-off: ... | tracking: ...` comment). The integration example goes inside that existing `describe 'a HEIC photo'` block, so the storage-azurite workflow proves it with no workflow change.
-- Judge (2026-12-13, gate 1): the extra calls for pre-cutoff abandoned photos are fine on cost (the daily sweep limit, 48 jobs and at most 240 calls a day, is unchanged, the backlog is one-time, and 4xx answers now cost 1 call per job instead of 5), but they are new Azure spend and the card edits `docs/azure_cost_controls.md`, which `bin/risk-score` treats as a `billing` hard stop. A card cannot declare `hard_stop: []` and then change that file. So the re-screen (criteria 8 to 10 of round 1) and the cost-doc edit move to their own card with `hard_stop: [billing]` (now S2F-031), which goes to Scott; the 400 fix itself stays in the loop.
+- Judge (2026-12-13, gate 1): the extra calls for pre-cutoff abandoned photos are fine on cost (the daily sweep limit, 48 jobs and at most 240 calls a day, is unchanged, the backlog is one-time, and 4xx answers now cost 1 call per job instead of 5), but they are new Azure spend and the card edits `docs/azure_cost_controls.md`, which `bin/risk-score` treats as a `billing` hard stop. A card cannot declare `hard_stop: []` and then change that file. So the re-screen (criteria 8 to 10 of round 1) and the cost-doc edit move to their own card with `hard_stop: [billing]` (now S2F-038), which goes to Scott; the 400 fix itself stays in the loop.
 - Judge: the 400 fix must not edit `docs/azure_cost_controls.md`. Its "at most 15 calls per photo" and "240 calls a day" stay true upper bounds once 4xx stops retrying, so the doc does not become wrong. Class comments in `app/` may be corrected.
 - Judge: no fail open is met as written (no `safe`/`flagged` row without an Azure verdict; `record_failure` never overwrites a verdict). The photo staying visible while unscreened is today's behaviour and is out of scope.
 - Judge: ImageMagick in CI. The main RSpec legs on `ubuntu-24.04` have never needed ImageMagick (only storage-azurite installs it), and it is likely, though not checked, that the runner image does not ship it. Once every `analyze_image` call transcodes, every moderation spec that reaches the real service needs it. The developer pushes the criterion 1 spec and the transcode first and reads the RSpec leg's result before building the rest. If `convert` is missing there, stop and mark the card `needs_scott` as the Notes say (installing it is a `gate_integrity` change, copying storage-azurite's Ubuntu-sources-only `bin/ci-retry` step). Never skip the JPEG/PNG specs.
 - Judge: the OperationsCheck check-in question stays with Scott and is not blocking. It changes what an alarm means in `docs/operations.md`, and the re-screen card clears the alarm without it.
 
 ## Open questions
-- For Scott (gate 1, not built here): should a photo that moderation has abandoned still turn the `operations-check` cron check-in to `:error`? The triager suggests keeping the `Photos could not be screened by moderation` warning but checking in `:ok`, so the monitor means "queue alive". That changes the meaning in `docs/operations.md`, so this card leaves `OperationsCheck` and the doc exactly as they are. After this card and S2F-031, the cron goes green on its own once the pre-fix photos get a verdict. If any keeps failing (attempts 4), the check-in stays red until Scott decides or an admin deals with it.
+- For Scott (gate 1, not built here): should a photo that moderation has abandoned still turn the `operations-check` cron check-in to `:error`? The triager suggests keeping the `Photos could not be screened by moderation` warning but checking in `:ok`, so the monitor means "queue alive". That changes the meaning in `docs/operations.md`, so this card leaves `OperationsCheck` and the doc exactly as they are. After this card and S2F-038, the cron goes green on its own once the pre-fix photos get a verdict. If any keeps failing (attempts 4), the check-in stays red until Scott decides or an admin deals with it.
 - Not blocking: the 400's real `code`/`message` has not been read. If it is not about size or format (e.g. an image under 50x50, a bad API version or key), criterion 6's logging shows it on the first post-deploy failure. The fix for that would be a new card.
 
 ## Out of scope
@@ -95,7 +95,7 @@ Criteria for photos abandoned before this fix (re-screen, alarm clearing, call c
 - Any new route, env var, setting, outbound host or credential; any change under `.claude/`, `.github/`, `bin/verify`, CLAUDE.md, `docs/agent_workflow.md`, `docs/untrusted_input.md`.
 - Deleting or resetting `photo_screenings` rows, or any production data fix by hand.
 - Installing ImageMagick in a CI workflow (see Notes: if it is needed, that is a separate `gate_integrity` card).
-- Re-screening photos abandoned before this fix, `RESCREEN_ABANDONED_BEFORE`, a `rescreenable` scope, any change to `PhotoModerationSweep`, and any edit to `docs/azure_cost_controls.md`: all in S2F-031 (`hard_stop: [billing]`).
+- Re-screening photos abandoned before this fix, `RESCREEN_ABANDONED_BEFORE`, a `rescreenable` scope, any change to `PhotoModerationSweep`, and any edit to `docs/azure_cost_controls.md`: all in S2F-038 (`hard_stop: [billing]`).
 
 ## Notes for the developer
 - Files: `app/services/content_moderation_service.rb`, `app/jobs/moderate_photo_job.rb`, specs `spec/services/content_moderation_service_spec.rb`, `spec/jobs/moderate_photo_job_spec.rb`, `spec/jobs/photo_moderation_chain_spec.rb` (WebMock Content Safety stub already there), `spec/requests/azure_storage_flow_spec.rb`, and `spec/jobs/moderate_photo_job_edges_spec.rb` if its fixtures need real images. All already belong to the `moderation` feature in `docs/app_map.yml`. Add any new spec file there and update the feature `notes` line about moderation retries.
@@ -108,7 +108,7 @@ Criteria for photos abandoned before this fix (re-screen, alarm clearing, call c
 ## Log
 - 2026-12-13 refiner: created from I-006 (orchestrator scope: downscale, permanent 4xx, diagnosable logging, one-time re-screen of pre-fix abandoned photos; OperationsCheck semantics left to Scott)
 - 2026-12-13 judge: revise (round 1): (1) split out criteria 8-10 + cost doc into a billing hard-stop card, (2) cut to at most 6 criteria, (3) drop the docs/azure_cost_controls.md edit here, (4) prove ImageMagick in the main RSpec leg first
-- 2026-12-13 refiner (round 2): applied judge fixes 1-4: re-screen, RESCREEN_ABANDONED_BEFORE/rescreenable and the cost-doc edit moved to S2F-031 (hard_stop billing, depends on S2F-030); unreadable-image criterion merged into the permanent-failure criterion (6 criteria); no docs/azure_cost_controls.md edit; ImageMagick-in-CI check first, needs_scott if `convert` is missing
+- 2026-12-13 refiner (round 2): applied judge fixes 1-4: re-screen, RESCREEN_ABANDONED_BEFORE/rescreenable and the cost-doc edit moved to S2F-038 (hard_stop billing, depends on S2F-030); unreadable-image criterion merged into the permanent-failure criterion (6 criteria); no docs/azure_cost_controls.md edit; ImageMagick-in-CI check first, needs_scott if `convert` is missing
 - 2026-12-13 judge: approve (round 2): all 4 round-1 fixes applied; 6 criteria with real spec paths; no new Azure calls (4xx now 1 call per job instead of 5); judge edit: criterion 4 issue tag trimmed to 7896817350 to match the narrowed sentry_issues
 - 2026-12-13 developer: review round 1 fixed (e2e stub matches by JPEG size; Sentry call-site list; error.rb branch arm); back to in_review, waits on PR #267 for CI
 

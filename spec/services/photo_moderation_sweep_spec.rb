@@ -9,7 +9,7 @@ RSpec.describe PhotoModerationSweep, :photo_moderation, type: :job do
   include ActiveSupport::Testing::TimeHelpers
 
   # Photos that failed before this date were abandoned by the code before the
-  # Azure 400 fix (S2F-030) and are screened once more (S2F-031).
+  # Azure 400 fix (S2F-030) and are screened once more (S2F-038).
   let(:cutoff) { Time.utc(2027, 1, 1) }
   let(:safe) { ContentModerationService::Result.new(flagged: []) }
   let(:unsafe) { ContentModerationService::Result.new(flagged: [{ category: 'Sexual', severity: 6 }]) }
