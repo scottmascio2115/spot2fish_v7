@@ -85,3 +85,27 @@ No browser test: nothing a person sees changes.
 - 2026-12-13 judge: needs_scott (billing): card is otherwise right; recommend Scott approve the one-time re-screen (at most 1 extra job per pre-cutoff abandoned photo, lifetime ceiling 20 calls, daily ceiling 240 unchanged); minor: the criterion 3 example on always-4xx photos describes S2F-030 behaviour and will pass before this card, refiner may drop or reword it
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/279
+- bin/verify (2026-12-13): every step that can run here is green. In rspec, 4506 examples with 281 failures, and all 281 are `spec/system/` browser specs that cannot start because the local ChromeDriver is 147 and Chrome is 158. Every non-system example passes, and CI proves the system specs. The remaining steps were run by hand because verify stops at rspec: `bin/rubocop` (694 files, no offenses), `bin/lint` (pass), `bundle exec brakeman` (no warnings), `yarn test` (292 passed). `bin/changed-lines-coverage --only ruby`: 16/16 lines, 6/6 branch arms. `bin/tests-accompany-code`: ok. `bin/app-map --check`: OK. The sweep, operations-check and chain specs were also run under SPEC_CLOCK default, year-end, month-end, utc-midnight, 2026-12-31T23:50Z and 2027-03-01Z: 59/59 each time.
+- Red first (commit 555a5b6, before any app code; `bin/rspec spec/services/photo_moderation_sweep_spec.rb spec/jobs/photo_moderation_chain_spec.rb`):
+  - "re-queues a photo abandoned before the fix once": `expected: 1 got: 0` (from `described_class.call`)
+  - "has the cutoff the card set": `NameError` uninitialized constant `RESCREEN_ABANDONED_BEFORE`
+  - "does not re-queue it a second time after it fails again": `analyze_image expected: 5 times ... received: 0 times`
+  - "leaves photos abandoned after the cutoff alone": `NoMethodError: undefined method 'rescreenable'`
+  - "leaves a photo whose file is not settled yet alone": `NoMethodError: undefined method 'rescreenable'`
+  - "takes the newest abandoned photos first": `expected to enqueue exactly 1 jobs, with ["Post", 14, "photo"], but enqueued 0`
+  - "fills the per-run limit with pending photos first": `expected: 2 got: 1`
+  - "a pre-cutoff abandoned photo gets exactly one extra job": `analyze_image expected: 20 times` (main makes 15)
+  - "a photo Azure always refuses costs one call per sweep and exactly one more after MAX_ATTEMPTS": `expected: 4 times` (main makes 3)
+  - "re-screens stay inside the daily limit": `analyze_image expected: 48 times` (main stops at the 30 pending)
+  - "clears the abandoned-photo alarm once a pre-fix photo is screened": `expected: 1 got: 0` (Content Safety requests)
+  - These examples are guards that already held on main, so they were not red: "leaves a photo with more than MAX_ATTEMPTS attempts alone", "gives every slot to pending photos when there are enough of them", "never re-screens when the sweep is switched off", "records a failure, never a verdict, when the re-screen fails".
+- bin/e2e: none added. Nothing in the browser changes (the card says no browser test).
+- Files: `app/services/photo_moderation_sweep.rb`, `docs/azure_cost_controls.md`, `docs/app_map.yml` (operations notes), `spec/services/photo_moderation_sweep_spec.rb`, `spec/support/content_safety_stub.rb` (new: the S2F-030 WebMock Content Safety stub, shared), `spec/jobs/photo_moderation_chain_spec.rb` (now uses the shared stub).
+- For the reviewer:
+  - The judge flagged the criterion 3 example about photos Azure always refuses. It now asserts MAX_ATTEMPTS + 1 calls (4), which fails on main (3). The test is named "... and exactly one more after MAX_ATTEMPTS".
+  - The existing "is given up on after MAX_ATTEMPTS sweeps" example now travels to `[now, cutoff].max + 1.day` before sweeping. A photo that fails before the cutoff now gets one extra job by design, so that example checks the rule after the cutoff. Its assertions are unchanged.
+  - The cutoff stays 2027-01-01, because S2F-030 merged 2026-12-13, before 2026-12-31. The reason is in the comment next to the constant.
+  - The log line has the same shape. Only when re-screens happened does it add a count: `, N of them abandoned before the fix`.
