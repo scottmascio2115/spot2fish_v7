@@ -14,9 +14,20 @@ bin/rspec                      # full Ruby suite (models, requests, system, serv
 bin/rspec spec/path/to_spec.rb # targeted; append :LINE for one example
 yarn test                      # JS unit suite (Vitest)
 yarn test:js:watch             # Vitest watch mode
-yarn test:e2e                  # Playwright
 yarn test:coverage             # Vitest + coverage of app/javascript, checked against the JS floor
+yarn test:e2e                  # Playwright, against an app you already started
+bin/e2e [file] [-g name]       # Playwright the way CI runs it: fresh e2e DB, seed, Puma, stubs (one at a time)
 ```
+
+## Test-driven, at three levels
+
+New behaviour starts with failing tests, then the code (red, green, refactor):
+end to end (Playwright in `e2e/`: read-only pages in `e2e/pages.spec.ts`, which
+also runs against production after each deploy; writing flows as journeys in
+`e2e/journeys.spec.ts`, CI only), integration (request specs for each action and
+refusal) and unit (model/service/job specs, Vitest for Stimulus). A new GET route
+goes in `e2e/route_coverage.yml` (`spec/routing/e2e_route_coverage_spec.rb`).
+The developer agent's step 2 (`.claude/agents/developer.md`) is the full rule.
 
 ## Conventions that will bite you
 

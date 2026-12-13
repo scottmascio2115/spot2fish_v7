@@ -7,6 +7,21 @@
   </p>
 
   <div class="af-principles">
+    <div class="af-principle af-principle--wide" id="tdd">
+      <h3>Test-driven, at every level</h3>
+      <p>
+        Every developer agent writes the failing tests before the code, at three levels: an end-to-end
+        Playwright test that drives a real browser, request specs for every action and every refusal, and
+        unit specs for every rule. The failing tests are committed first, so the history shows red before green, and the
+        reviewer sends back any change whose code arrived before its test. Separate QA and test-author agents then
+        test what the developer didn't think of.
+      </p>
+      <p>
+        Every page the app serves is mapped to an end-to-end test, and a check fails the build when a new page has
+        none. The read-only ones run again against production after every deploy, so a page that renders in CI but
+        breaks once live fails the release, not a visitor.
+      </p>
+    </div>
     <div class="af-principle">
       <h3>The card is the contract</h3>
       <p>Every change starts as a card with numbered acceptance criteria, a feature flag and risk metadata. Agents pass file paths, not prose; results are written back into the card, and the orchestrator reads the card, never an agent's summary of itself.</p>
