@@ -1,7 +1,7 @@
 ---
 id: S2F-012
 title: The "Your spots are waiting" recap email and who it is for exist (nothing sends it yet)
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-012-winback-email
 depends_on: [S2F-010, S2F-014]   # both halves of the unsubscribe work: opt-out storage/page and the signed link + headers helper
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [spot-privacy, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 277
 ---
 
 ## Why
@@ -97,3 +97,19 @@ S2F-013 lets an admin preview it. Scott's condition: real sends are switched on 
   4. Best catch: `catches.length` and `weight` are nullable floats; the ordering must put NULLs last (a catch with no length must not beat a 24-inch one). State it in Design decisions and cover it in the recap spec.
 - 2026-12-12 refiner: revised. Fix 1: split; the job, cap, claim, log, recurring entry and flag guard moved to S2F-015. Fix 2: this card depends on S2F-010 and S2F-014; S2F-015 depends on S2F-011 and S2F-012. Fix 3: the loop-sets-admins line is gone; the DEFERRED note now lives in S2F-015 (Scott sets admins, then on; agents only off). Fix 4: NULLS LAST ordering in Design decisions and criterion 3.
 - 2026-12-12 judge: approve (round 2). Split done (5 criteria); depends on both unsubscribe halves; NULLS LAST ordering specified and specced; spot names only to their owner, no coordinates.
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/277 (branch `claude/s2f-012-winback-email`, head 4a6f74a). It is stacked on #263 (S2F-014, head ef468c0). Once #263 merges, merge `main` into this branch (no rebase). The orchestrator gave this branch name. The front matter's `card/S2F-012-winback-email` was not used.
+- bin/verify: green, 2026-12-13. Cloud session, so the stages were run by hand: `bin/app-map --check`, the non-system `bin/rspec` (4225 examples, 0 failures; system specs excluded because Chrome cannot start here), `bin/rubocop`, `bin/lint` (erb_lint, ESLint, tsc, migration guard), `bundle exec brakeman` and `yarn test` (292 passed) all passed. `CI gate` is the proof for system specs and Playwright.
+- Gates on the diff: `bin/changed-lines-coverage --only ruby` against #263's head is 100% for lines and branch arms. Against `origin/main` it also lists #263's own mailer lines, because only the winback specs were run locally; #263's own specs cover those lines. `bin/tests-accompany-code` is satisfied by three new spec files. No `config/mutation.yml` subject was touched.
+- Clock: all specs freeze the clock at 2026-12-13 12:00. The 46 examples pass under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day.
+- Hand mutations: each of the following made at least one new spec fail: removing the owner check, the soft-delete check or NULLS LAST; widening the started-trip bound; dropping the confirmed, opt-out or spot-activity rules; and changing the 30-day or 90-day window.
+- Files: app/services/winback_audience.rb, app/services/winback_recap.rb, app/mailers/winback_mailer.rb, app/views/winback_mailer/recap.html.erb, docs/app_map.yml (email_broadcasts code/specs/summary/notes), spec/services/winback_audience_spec.rb, spec/services/winback_recap_spec.rb, spec/mailers/winback_mailer_spec.rb.
+- Criteria: 1 → winback_audience_spec (one example per rule, 89 vs 91 days, `now:` honoured, SQL EXISTS). 2 → winback_mailer_spec "renders the recap from the member's own logbook" and "omits empty sections". 3 → winback_recap_spec "best catch puts missing length and weight last" (plus all-NULL and tie-break). 4 → winback_mailer_spec "names only the member's own spot and never coordinates". 5 → winback_mailer_spec "unsubscribes from the winback type" (signed_unsubscribe on and off; a real one-click POST opts out of winback only).
+- For the reviewer:
+  - Flag: following the Design decisions, the mailer does not check `winback_email`, and nothing in this PR calls it, so nothing user-visible changes and there is no flag-off example to add. S2F-015's job and S2F-013's preview must check the flag. No FEATURE_ variable was set anywhere.
+  - Privacy: the email has no location_label, city, address, map or coordinates. The only image is the inline CID logo. A shared trip shows only its name and start date.
+  - "Filled" button: the email link carries `m3-btn m3-btn--filled` for the house linter and spec, plus inline styles, because mail clients load no stylesheet.
+  - Measurements are written as the catch card writes them (a float prints as "24.0 in"), with any missing part left out instead of the card's "—".
+  - The audience keeps the founder, because it reuses `User.marketing_recipients` (judge accepted this). It does not reuse `AnglerActivity.anglers`, which drops all official accounts.
+  - No schema change: `users.winback_email_sent_at` already exists from S2F-010's migration.

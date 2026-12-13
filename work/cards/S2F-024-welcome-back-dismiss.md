@@ -1,7 +1,7 @@
 ---
 id: S2F-024
 title: Anglers can dismiss the welcome-back card on the feed with a close button
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-024-welcome-back-dismiss
 depends_on: [S2F-021]   # adds the close button to its partial
@@ -14,9 +14,9 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [frontend, feed, test, check]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 276
 ---
 
 ## Why
@@ -65,3 +65,84 @@ S2F-021 at gate 1.
 - 2026-12-12 judge: approve (round 2, new card from the S2F-021 split). 2 criteria, system + Vitest specs; client-side only, no route.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/276 (branch `claude/s2f-024-welcome-back-dismiss`, head 0a71714). Stacked on #273 (S2F-021), which is stacked on #268. Base is main; this branch gets caught up by merging main after those two merge.
+- bin/verify: not run as a whole (2026-12-13, cloud session, so system specs cannot start Chrome). These stages were run by hand and all passed:
+  - `bin/app-map --check`
+  - `bin/rspec` without spec/system: 4194 examples, 0 failures, 62 pending
+  - `bin/rubocop`: 692 files, no offenses
+  - `bin/lint`: erb_lint, ESLint, tsc, migration guard
+  - `bundle exec brakeman -q`
+  - `yarn test`: 293 passed
+  - `yarn test:coverage`
+  - `bin/tests-accompany-code` and `bin/changed-lines-coverage --only js` against the S2F-021 branch: ok (JS 1/1 changed line run)
+  - `spec/requests/feed_welcome_back_spec.rb` under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day: green
+  - The new system spec `spec/system/feed_welcome_back_spec.rb` (both viewports) has not run locally. `CI gate` is the proof for it and for Playwright.
+- Files: `app/javascript/controllers/dismissible_controller.js` (new), `app/javascript/controllers/index.js` (manifest regenerated), `app/views/feed/_welcome_back.html.erb`, `app/assets/stylesheets/components/_card.scss`, `docs/app_map.yml`, `spec/javascript/controllers/dismissible_controller.test.js` (new), `spec/system/feed_welcome_back_spec.rb` (new), `spec/requests/feed_welcome_back_spec.rb`.
+- For the reviewer:
+  - S2F-021's request spec asserted `card.css('button')` is empty. I replaced that with assertions on the single close button (type, aria-label, action, classes, icon) and that the card has no form. This changes the assertion to the new behaviour; it does not weaken it.
+  - The top-right placement needed a few lines of SCSS: a `m3-next-step--dismissible` modifier and a `m3-next-step__close` element added to the existing `.m3-next-step` block. There is no new file.
+  - The system spec freezes the clock only while it creates the dated records. It does not freeze the browser run, because the browser keeps real time. The 15-day margin over the 30-day threshold keeps the angler eligible.
+  - The flag-off case is unchanged: the partial only renders with `welcome_back` on, and S2F-021's flag-off example covers that.
+  - There are no routes, so nothing changes for route_coverage.yml.
+- Review round 1 fixes (2026-12-13, new head 0a71714):
+  1. `spec/system/feed_welcome_back_spec.rb:32` now uses `find("button[aria-label='Dismiss welcome back']").click`, the same pattern as `spec/system/comments_spec.rb:89`. `enable_aria_label` is still off globally. Checked locally: rubocop on the spec is clean, `spec/requests/feed_welcome_back_spec.rb` passes (10 examples, 0 failures) and the dismissible Vitest passes. On 0a71714, `CI gate` is green: `RSpec (system)` passed at both viewports, and `Heroku buildpacks build, release and web` also passed, so the I-012 flake did not come back.
+  - Optional a11y note (focus after removal, button inside the live region): not changed. The review suggests a later card for it.
+
+## Review
+History: round 1 at 9fe6bd2, changes (1 finding: the system spec could not find the button by its aria-label, so CI was red). Round 2 is this one.
+
+Range reviewed: `git diff 9fe6bd2 0a71714`. Rounds 1 and 2 together cover `e814617..0a71714`. PR 276 head is 0a71714cee4b9871d50480ae960f12f4525a966e.
+
+Verdict: approve
+
+Round-1 finding 1 is resolved. `spec/system/feed_welcome_back_spec.rb:32` now uses `find("button[aria-label='Dismiss welcome back']").click`, which is the house pattern. `enable_aria_label` was not switched on globally. Nothing else in the diff changed.
+
+CI: checked through the REST API (`commits/0a71714…/check-runs`). `CI gate` is success, and so are all 30 check runs. That includes `RSpec (system)` and `Heroku buildpacks build, release and web`, which was red at 9fe6bd2 and is green now.
+
+Findings: none.
+
+Optional (carried over from round 1):
+- `app/assets/stylesheets/components/_card.scss`: these are modifiers of `.m3-next-step`, so it is acceptable for them to stay in the existing partial.
+- `app/views/feed/_welcome_back.html.erb:11`: the button sits inside a `role="status"` region, and focus is lost after the card closes. This is a11y polish for a later card.
+
+Review-only principles: 1 ok; 2 n/a; 3 n/a (no disables added); 4 n/a; 5 n/a (no form; the button is type=button); 6 n/a (no feed code changed); 7 n/a; 8 n/a; 9 ok (the system spec now clicks the real button and asserts the card is gone; it would fail without the controller); 10 n/a (it only removes the viewer's own card on the client); 11 ok (uses `across_viewports`, green at desktop and mobile); 12 ok.
+
+## QA
+History: round 1 at 0a71714 (2026-12-13), pass.
+
+Head tested: 0a71714 in /home/user/wt/S2F-024. QA pushed no commits; the existing specs already prove both criteria.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Angler back after 30 quiet days clicks "Dismiss welcome back": the card goes with no page load. In a second run, "Log a catch" opens the new-catch form | pass | `spec/system/feed_welcome_back_spec.rb` "an angler back from a break dismisses the card or taps log a catch" (desktop + mobile). It asserts the card and text are gone, that a window marker survives (so no page load), that the path is still /feed, and then that `new_catch_path` shows h1 "Log a Catch". It is green in CI (`RSpec (system)` on 0a71714). It cannot run locally: chromedriver here is 147, Chrome is 158, and Selenium Manager's download is blocked by the proxy. Manual (Playwright Chromium, PORT 3024, FEATURE_WELCOME_BACK=on, throwaway eligible angler): the click at 1400px and at 390px removes exactly the card's 13-element subtree and nothing else on the feed. No request fires after the click, the window marker survives, the URL stays /feed. Keyboard: Tab reaches the button (20 tabs at 1400px, 13 at 390px), it shows a visible focus ring, and Enter closes the card. "Log a catch" goes to /catches/new at both widths. The `:app` variant (Turbo Native UA) behaves the same. Screenshots: /tmp/qa024/click-{1400,390}-{before,after}.png, /tmp/qa024/keyboard-{1400,390}-focused.png, /tmp/qa024/logcatch-{1400,390}.png. |
+| 2 | `dismissible#close` removes its element | pass | `spec/javascript/controllers/dismissible_controller.test.js` "close removes the controller element" passes. Mutants: a no-op `close` fails the test ("expected <div id=card> to be null"), and `parentElement.remove()` fails it too (the sibling assertion). |
+
+Guards broken (each was restored afterwards):
+- Dropping `data-controller="dismissible"` from the partial fails `spec/requests/feed_welcome_back_spec.rb` (1 failure).
+- Dropping `data-action="dismissible#close"` fails it too (1 failure).
+- Removing the `index.js` registration is caught only by the system spec: the click would leave the card and fail `have_no_css('#welcome-back-card')`. I worked this out by reading the spec; I could not run it locally.
+
+Flag: with FEATURE_WELCOME_BACK=off, `/feed` renders no card and `welcome_back_seen_at` stays nil. The request spec's flag-off example also covers this.
+
+Clock: the request, concern and service specs (41 examples) are green with no SPEC_CLOCK and with utc-midnight, month-end, year-end and leap-day. The system spec freezes time while it creates the dated records.
+
+PR gates on 0a71714: all 30 check runs succeed, including `CI gate`, `Tests accompany code`, `Changed JS lines are tested`, `Vitest`, `Playwright e2e` and the mutation shards. No file in `config/mutation.yml` is touched.
+
+bin/verify: run by hand because this is a cloud session. Every stage except system specs passed:
+- `bin/app-map --check`
+- `bin/rubocop` (692 files, no offenses)
+- `bin/lint`
+- `bundle exec brakeman -q`
+- `yarn test` (293 passed)
+- `yarn test:coverage`
+- `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (4194 examples, 0 failures, 62 pending)
+
+System specs were not run locally (driver/browser version mismatch); CI `RSpec (system)` is green.
+
+Non-blocking observation, already noted in review: after closing, focus falls to BODY, and the button sits inside `role="status"`. This is a11y polish for a later card.
+
+Dev data: the throwaway user qa-welcomeback@spot2fish.test was created and then destroyed, and `bin/rails db:seed` was re-run.
+
+Verdict: pass

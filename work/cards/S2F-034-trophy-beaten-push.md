@@ -70,3 +70,5 @@ second delivery channel, inside the same daily cap.
 - 2026-12-13 judge: approve. 4 criteria in one job spec; shared cap and the trophy_beaten opt-out; no angler name or location in push text; behind trophy_beaten_notice. Develop only after S2F-032 and S2F-033 (both in revise) are approved and merged.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+- 2026-12-13 orchestrator: privacy LOW from S2F-032 audit applies here: spec that the payload has no coordinates or spot name, holder named only by public display name or not at all, and trophy_beaten_notified_at never in profile/JSON output.

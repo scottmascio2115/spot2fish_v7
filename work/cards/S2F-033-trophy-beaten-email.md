@@ -109,3 +109,5 @@ between trips". An admin sees it on `/admin` in S2F-036's "Trophy notices" secti
 - 2026-12-13 judge: approve (round 2). Fixes 1-3 done: S2F-036 carries the admin metric, `## Why` names weekly active anglers, behaviour 2, and DEFERRED holds the flag until S2F-035 and S2F-036 are released. Criteria unchanged, 6, each with a spec; depends_on S2F-014 (not yet on origin/main) must merge first.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+- 2026-12-13 orchestrator: privacy LOW from S2F-032 audit applies here: spec that the payload has no coordinates or spot name, holder named only by public display name or not at all, and trophy_beaten_notified_at never in profile/JSON output.

@@ -1,7 +1,7 @@
 ---
 id: S2F-032
 title: A real new trophy record queues one "your record was beaten" notice for the previous holder, at most one a day (delivers nothing yet)
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-032-trophy-beaten-detection
 depends_on: [S2F-031]   # the daily cap writes users.trophy_beaten_notified_at
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check, spot-privacy]
 attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 2 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/medium    # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 274
 ---
 
@@ -195,3 +195,38 @@ Optional:
 Review-only principles: 1 ok; 2 n/a; 3 ok (no disables; the one new `equivalent` entry, `.to_sym` used as a `where.not` key, really is equivalent, but it leaves with finding 1); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok.
 
 </details>
+
+## QA
+History: round 1 @ f3eb141 → pushed test-only 0358f03 (this one).
+
+Range: PR #274, worktree `/home/user/wt/S2F-032`, tested at f3eb141, then QA pushed **0358f03** (tests only: 3 examples in `spec/requests/trophies_spec.rb` "beating a record by logging a catch (S2F-032)"). The orchestrator should re-score risk on 0358f03; its `CI gate` was in progress when this was written (f3eb141's was green, including mutation 1-4/4 and Tests accompany code). No UI in this card. Flag on is the test default; the flag-off path was checked by stubbing `FeatureFlag.enabled?(:trophy_beaten_notice, A)`.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | One job, (trophy.id, A's catch id), 15 min after commit; none on rollback | pass | `trophy_beaten_notice_spec` "queues one notice, 15 minutes out..." and "queues nothing when the save rolls back" (real savepoint). New QA request spec: POST `/catches` with an uploaded photo enqueues `.at(15.minutes.from_now).once`. Broken by hand, each caught: dropping `after_all_transactions_commit` fails the rollback example; dropping `.set(wait:)` fails :38 and the request example; passing `fish_id` in `Catch#reevaluate_trophies` fails 4 examples and the request example. |
+| 2 | No job for any non-outscore holder change | pass | One example per listed case (private, reported, review cleared, revoke!, destroy, species move, own lowering, tie, beat own record, idempotent re-run, rake task) plus "previous holder no longer competing" and "photo removed". Caught when broken: `>` to `>=` (tie), drop trigger check (own lowering), drop same-user (own record), drop `still_competing?` (2), drop photo join (1), awarder notifying on fish-id runs (review cleared). |
+| 3 | No job across a block (both ways) or with the flag off for A | pass | "queues nothing across a block, in either direction": a one-way `Block.exists?` fails in each direction. "flag off for the previous holder", plus "checks the flag for the previous holder, not the challenger": checking the challenger's flag fails 2. The QA request example covers A blocking B through the controller. |
+| 4 | Atomic 24h cap; concurrent jobs deliver once | pass | `trophy_beaten_notice_job_spec` "delivers at most one notice per member per 24 hours" checks 24h-1s gives 0 and 24h gives 1, on another species. `<=` to `<`, CAP 23h and CAP 25h each fail it. "two concurrent jobs deliver once": a read-then-write claim fails it; removing the claim fails 4. |
+| 5 | Job does nothing and claims no cap when the record no longer stands | pass | "does nothing when the record no longer stands" has one example per case: trophy gone, A's catch gone, record retaken, held by A's other catch, held by a non-beating catch, A's catch without the measurement, trophy under review, "the challenger's catch got a moderation report before the job ran", challenger under review but still holding, block since, flag off. Each asserts 0 deliveries, a nil timestamp and no Sentry call. Caught when broken: job flag check, block check, value check, `Trophy.visible`, same-user check. |
+| 6 | Existing Trophy Case behaviour unchanged | pass | `git diff 35119c4 HEAD`: `trophy_spec`, `trophies_reevaluate_private_spec` and `trophy_card_query_growth_spec` untouched. `trophy_awarder_spec` only gains a new `describe` with 2 examples. All green. |
+
+Time: the card's specs (notice, job, awarder, catch, trophy, and QA's trophies request spec) pass under `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day and 2027-03-14T01:59:59-08:00 (DST eve). All the new specs freeze time.
+Mutation: `bin/mutation-test --subject app/services/trophy_awarder.rb` scored 100% (36 killed, 4 listed equivalents, 0 survivors). `--subject app/models/catch.rb` scored 100% (10/10). The new service and job are not subjects in `config/mutation.yml` (S2F-037). The hand mutations above stand in for them, and every one was caught.
+Gate (cloud session, by hand on 0358f03; system specs and Playwright not run locally, `CI gate` proves them): `bin/app-map --check` OK; `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` 4215 examples, 0 failures, 62 pending; `bin/rubocop` 693 files, no offenses; `bin/lint` exit 0; `bundle exec brakeman -q` 0 warnings; `yarn test` 292 passed; `bin/tests-accompany-code` ok; `bin/test-hygiene` clean.
+Notes (not blocking): the job's extra block re-check (beyond the card) is only pinned in one direction (challenger blocks holder), so a one-way `Block.exists?` in the job would survive. The detection-time check is pinned both ways.
+
+Verdict: pass
+
+## Risk
+
+Verdict: auto_merge
+Head: 0358f03 (QA test-only commit). Scored stacked on PR 270 (S2F-031, head 35119c4): `bin/risk-score --base 35119c4 --head HEAD`, so S2F-031's lines are not counted here. Merge only after PR 270.
+Tier: medium, 25 structural points (+5 jobs_mail `app/jobs/trophy_beaten_notice_job.rb`, +20 size), 12 files, 706 lines. Exit code 0.
+Changed-line coverage: 100.0% (57/57), tier needs 90%. Vitest coverage 100% lines (no JS changed).
+Specs: `bin/rspec` excluding system specs (cloud session, no Chrome): 4215 examples, 0 failures, 62 pending (Azurite not reachable locally; the CI "Storage specs (Azurite)" job passed). System specs rely on CI: "RSpec (system)" success.
+CI: `CI gate` on 0358f03 completed success; every other check run success.
+Hard stops: none. Gaps: 0.
+History: round 1, auto_merge/medium.
+
+## Privacy
+- 2026-12-13 privacy-auditor at 0358f03 (diff 35119c4..0358f03): no leaks; all three S2F-031 asks pass (no spot loaded, ids-only job args, column not exposed). 1 LOW carried to S2F-033/S2F-034: `deliver` receives full records; those cards need specs that the email body / push payload hold no coordinates or spot name, name the new holder only by public display name (or not at all), and that trophy_beaten_notified_at never appears in profile/JSON output.

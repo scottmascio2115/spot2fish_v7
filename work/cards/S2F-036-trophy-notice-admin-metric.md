@@ -1,7 +1,7 @@
 ---
 id: S2F-036
 title: /admin shows how many members got a trophy-record notice in the last 7 days and how many logged a catch or spot after it
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-036-trophy-notice-admin-metric
 depends_on: [S2F-032]   # S2F-032 writes users.trophy_beaten_notified_at (column from S2F-031) when a notice is delivered
@@ -15,8 +15,8 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [admin, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+risk: auto_merge/low              # last bin/risk-score verdict/tier, set by the risk scorer
+pr: 275
 ---
 
 ## Why
@@ -92,3 +92,71 @@ notice. The 4-week kill rule reads it too.
 - 2026-12-13 judge: approve. 5 specced criteria, counts only, at most 2 queries, population is `AnglerActivity.anglers` (origin/main) like the other win-back metrics, no migration or route, behind trophy_beaten_notice; overlaps filled.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/275 (branch `claude/s2f-036-trophy-notice-admin-metric`, head 475482d). Stacked on #274 (S2F-032) on #270; to be caught up by merging `origin/main` after those merge. Only commit 475482d is this card.
+- bin/verify: cloud session, run by stage on 2026-12-13: app map check passed; `bin/rspec` excluding `spec/system` passed (4217 examples, 0 failures, 62 pending); `bin/rubocop` passed; `bin/lint` passed; brakeman passed; `yarn test` passed (292). System specs and Playwright not run here: `CI gate` is the proof. `bin/changed-lines-coverage` 7/7 lines, `bin/tests-accompany-code` ok. New specs green under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day.
+- Files: `app/services/admin_metrics.rb` (`trophy_notice_stats` after the Win-back block, private `events_after_trophy_notice`), `app/views/admin/dashboard/_trophy_notices.html.erb` (new), `app/views/admin/dashboard/index.html.erb` (own flag guard right after the win-back render), `spec/services/admin_metrics_spec.rb` (new `#trophy_notice_stats` describe at the end), `spec/requests/admin_spec.rb` (new describe before "the engagement page"), `docs/app_map.yml` (admin summary).
+- For the reviewer: "came back" is a correlated `EXISTS` over `AnglerActivity.events` (`user_spots.user_id = users.id AND user_spots.created_at > users.trophy_beaten_notified_at`), so it inherits the events' population filter. Window is inline `7.days.ago` (no new constant, to stay out of the constants block that S2F-022 also edits). The percentage tile renders as `33.3%`; the integer tiles via `number_with_delimiter`. The flag-off example stubs `FeatureFlag.enabled?(:trophy_beaten_notice, admin)` to false and asserts `trophy_notice_stats` is never called.
+
+## Review
+Verdict: approve
+
+Reviewed commit 475482d only (`git diff f3eb141 475482d`; f3eb141 is an ancestor of PR 274's current head 0358f03). CI gate on 475482d: completed / success (REST check-runs).
+
+Findings: none.
+
+- AC1 to AC5 each have the named example in `spec/services/admin_metrics_spec.rb` / `spec/requests/admin_spec.rb`, and each would fail without the change (the method and section do not exist before it). AC2 covers the catch and saved-spot paths, activity before the notice, and a stale notice outside the window. The 0.0 case is asserted. AC3 covers smoke-test, official and founder accounts. AC4 asserts counts only (no names, emails, profile links, `a`/`table`/`li`), that flag-off renders no section and never calls `trophy_notice_stats`, and that a non-admin is redirected. AC5 asserts the query count stays the same from 2 to 22 notified members and is at most 2.
+- Correctness: the population is `AnglerActivity.anglers`. "Came back" is a correlated `EXISTS` over `AnglerActivity.events` (aliased `user_spots`) with a strict `>` on the notice time. The inner `anglers.select(:id)` subselect does not shadow the outer `users` reference. `percentage_of` handles zero.
+- Auth: no controller or route change, and the dashboard is still gated by `Admin::BaseController`. The flag guard is separate from `lapsed_anglers_admin`, as the judge asked.
+- app_map: the admin summary is updated. The new partial is already covered by the `app/views/admin/**` glob.
+- Scope: only the six files the card lists.
+- Conflict with S2F-022 (PR 272, head b625729): `git merge-tree` shows textual conflicts in `app/services/admin_metrics.rb` (both add a method block in the same spot after the win-back chart method) and `docs/app_map.yml` (both extend the same admin summary sentence). Both are additive, so the resolution keeps both sides: `welcome_back_stats` plus its helpers and `trophy_notice_stats` plus `events_after_trophy_notice`, and a summary naming both sections. The two spec files merge cleanly.
+
+Optional:
+- Admin has no system specs, so there is no `across_viewports` coverage. The partial reuses the existing responsive `admin-metric-grid`, like `_winback`.
+
+Review-only principles: 1 ok (counts only, no coordinates); 2 n/a (admin-only, not signed-out); 3 ok (no new disables); 4 n/a (no AzureService); 5 n/a (no form); 6 n/a (no feed code); 7 ok (aggregation in AdminMetrics); 8 n/a (no backfill/migration); 9 ok (tests fail without change; the only stubs are FeatureFlag/AdminMetrics.new for the off case, not the thing under test); 10 n/a (no new way to see or act on content; counts only); 11 ok (reuses responsive admin grid; admin surfaces have no system specs, noted under Optional); 12 ok (commit message, comments and spec use no real names or emails).
+
+## QA
+History: 2026-12-13 QA round 1 on 475482d, pushed test-only 2ab9671: pass.
+
+Tested on 2ab9671 (475482d plus QA specs). Cloud session, so `bin/verify` was run stage by stage: app map check OK; `bin/rspec` excluding `spec/system` 4219 examples, 0 failures, 62 pending; `bin/rubocop` clean; `bin/lint` exit 0; brakeman 0 warnings; `yarn test` 292 passed. System specs and Playwright were not run (they can't run here). `CI gate` on 475482d: success. On 2ab9671 it was still in progress when this was written. No file in the diff is listed in `config/mutation.yml`.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Notified at 1/6/9 days and NULL gives 2 | pass | `admin_metrics_spec.rb` "#trophy_notice_stats counts members notified in the last 7 days". The window moved to 8 or 6 days, or made exclusive, survived the card's specs. QA added "#trophy_notice_stats includes a notice exactly 7 days old and not one a second older" (0d/7d-1s/8d), which fails on all three mutants. |
+| 2 | Catch or saved spot after notice counts, before does not, % rounded, 0.0 when none | pass | "#trophy_notice_stats counts a catch or saved spot after the notice" (66.7, and 0/0/0.0). Dropping the EXISTS, or a wrong denominator, fails it. `>` relaxed to `>=` survived. QA added "#trophy_notice_stats does not count activity at the same instant as the notice", which kills it. |
+| 3 | Smoke-test and official accounts excluded | pass | "#trophy_notice_stats leaves out smoke-test and official accounts" (smoke, official, founder). Using `User.where` in place of `AnglerActivity.anglers` fails it. |
+| 4 | /admin section counts only when flag on; absent and not called when off; non-admin redirected | pass | `admin_spec.rb` "the dashboard shows trophy notice counts only when trophy_beaten_notice is on". Removing the guard or dropping the user argument fails it. Manual check on dev, PORT 3036, admin dev login, 3 dev users given notice times (restored to NULL, then `db:seed`): flag on shows 2 / 2 / 100.0%, no links, no horizontal overflow at 1280 or 390 (`/tmp/s2f036qa/on-desktop.png`, `/tmp/s2f036qa/on-mobile.png`). `FEATURE_TROPHY_BEATEN_NOTICE=off`: no section at either width (`/tmp/s2f036qa/off-*.png`). Non-admin dev login sent to `/`. |
+| 5 | At most 2 queries regardless of count | pass | "#trophy_notice_stats runs a constant number of queries" (2 notified vs 22, at most 2). |
+
+Clocks: `admin_metrics_spec.rb` and `admin_spec.rb` green under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day, including the QA examples. All dated records are created under `travel_to`.
+
+Verdict: pass
+
+## Risk
+
+Verdict: auto_merge
+Tier: low (11 structural points: +5 admin, +6 size; 6 files, 216 lines)
+Head: 2ab9671. Scored with `--base f3eb141` (branch cut before PR 274 / S2F-032 head 0358f03; the diff is only this card's 6 files). Rescore against origin/main once PR 274 merges.
+Coverage: changed-line 100.0% (7/7), tier needs 80%. Full suite 97.38% lines. `yarn test:coverage` 100% lines (no JS changed).
+Specs: `bin/rspec` excluding system specs green (cloud session, no Chrome); system specs covered by CI.
+CI: `CI gate` completed/success on 2ab9671; all check runs success.
+Hard stops: none. Admin view shows counts only (no coordinates or emails).
+Gaps: 0
+
+History: round 1 auto_merge/low.
+
+## Privacy
+- 2026-12-13 privacy-auditor at 2ab9671 (diff f3eb141..2ab9671): no findings; counts only, admin-only, no spot columns read.
+
+## Visual
+Head 2ab9671 vs baseline origin/main 093292e. Scratch DB `spot2fish_visual_s2f_036` (seeded), port 3136. Page: `/admin` as dev admin, desktop (Desktop Chrome) and mobile (Pixel 7).
+
+- Flag off (`FEATURE_TROPHY_BEATEN_NOTICE=off`), run twice: no difference from main at either viewport (both runs pass).
+- Flag on (`=on`, 3 non-admin dev users given a notice time 2 days ago), run twice with the same result: **intended**. AC4 says "a 'Trophy notices' section shows the three numbers, counts only". The only change is that section, inserted between the KPI grid and the charts. On desktop it is a title, a one-line hint and three tiles (3 / 3 / 100.0%) in the standard `admin-metric-grid`. On mobile it uses the same 2-column grid as the KPI tiles, with the third tile wrapping alone, like "Pending Reports" above it. It shows no names, emails or links. Nothing below it moved except by the section's height (+364px on mobile). Width stays at 412px, so there is no horizontal scroll, overlap or clipping. Styling matches the neighbouring admin sections. Screenshots: `/tmp/s2f036v-out/on1/results/visual-admin-admin-admin-{desktop,mobile}/admin-{expected,actual,diff}.png` (on2 is the same). Baseline: `/tmp/s2f036v-out/baseline/`.
+- Noise: none.
+
+Verdict: pass
+History: 2026-12-13 round 1 at 2ab9671: pass.
