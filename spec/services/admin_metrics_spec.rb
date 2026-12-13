@@ -361,6 +361,26 @@ RSpec.describe AdminMetrics do
       )
     end
 
+    it '#trophy_notice_stats includes a notice exactly 7 days old and not one a second older' do
+      notified(now - 7.days)
+      notified(now - 7.days - 1.second)
+      notified(now - 8.days)
+
+      expect(metrics.trophy_notice_stats['Notified (last 7 days)']).to eq(1)
+    end
+
+    it '#trophy_notice_stats does not count activity at the same instant as the notice' do
+      at_notice = notified(now - 2.days)
+      log_catch(at_notice, at: now - 2.days)
+      save_spot(at_notice, at: now - 2.days)
+      just_after = notified(now - 3.days)
+      log_catch(just_after, at: now - 3.days + 1.second)
+
+      expect(metrics.trophy_notice_stats).to eq(
+        'Notified (last 7 days)' => 2, 'Came back after notice' => 1, 'Came back %' => 50.0
+      )
+    end
+
     it '#trophy_notice_stats leaves out smoke-test and official accounts' do
       [notified(now - 1.day), notified(now - 2.days)].each { |angler| log_catch(angler, at: now - 1.hour) }
       [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
