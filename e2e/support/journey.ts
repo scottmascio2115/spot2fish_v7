@@ -77,10 +77,40 @@ export async function newVisitor(browser: Browser, options: VisitorOptions = {})
 
 // @material/web fields are form-associated custom elements: focus the host and
 // type, as a person does, so the value reaches the form.
-export async function typeInto(page: Page, selector: string, text: string): Promise<void> {
+//
+// A page that arrives from a full-page POST (a refused sign-up) shows its text
+// before its deferred script bundle has defined those elements; a click and
+// keystrokes sent to an undefined host are lost without a trace. So first wait
+// until the host's element is defined (only a name with a hyphen can be a
+// custom element; customElements.whenDefined throws on any other), and after
+// typing check that the text is in the field, so lost keystrokes fail here,
+// naming the field, and not ten seconds later at a missing flash. The check
+// never prints the value (it may be a password).
+//
+// `expected` is what the field must hold when that differs from the keys
+// typed: a date field typed as 01151990 holds 1990-01-15.
+export async function typeInto(page: Page, selector: string, text: string,
+  options: { expected?: string } = {}): Promise<void> {
   const field = page.locator(selector);
+  await field.evaluate(async (element) => {
+    const name = element.localName;
+    if (!name.includes('-')) return;
+    await customElements.whenDefined(name);
+    await (element as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
+  });
   await field.click();
   await field.pressSequentially(text);
+  const label = (await field.getAttribute('name')) ?? selector;
+  const { expected } = options;
+  await expect
+    .poll(() => field.evaluate((element, [typed, wanted]) => {
+      const value = String((element as HTMLInputElement).value ?? '');
+      return wanted === undefined ? value.endsWith(typed as string) : value === wanted;
+    }, [text, expected] as const), {
+      message: `typed text did not arrive in ${label}: its value ${expected === undefined
+        ? 'does not end with the typed text' : 'is not the expected value'} (keystrokes lost?)`,
+    })
+    .toBe(true);
 }
 
 // Replaces whatever a Material field holds (edit forms arrive pre-filled).
@@ -150,8 +180,32 @@ export async function navigate(page: Page, testInfo: TestInfo, href: string): Pr
   await expect(page).toHaveURL(new RegExp(`${href.replace(/[/?]/g, '\\$&')}$`));
 }
 
-export async function expectFlash(page: Page, text: string | RegExp): Promise<void> {
-  await expect(page.locator('#flash').filter({ hasText: text }).first()).toBeVisible();
+// When the flash is missing, the failure says what the page showed instead:
+// its path (no query string: it can hold a token), the visible #flash text and
+// the form's error messages. It never reads an input's value, so no password,
+// token or email address the test typed can reach the log (the post-deploy
+// gate's log is public).
+export async function expectFlash(page: Page, text: string | RegExp,
+  options: { timeout?: number } = {}): Promise<void> {
+  try {
+    await expect(page.locator('#flash').filter({ hasText: text }).first()).toBeVisible(options);
+  } catch (error) {
+    const reason = (error as Error).message.split('\n')[0];
+    throw new Error(`expected flash ${text} is not on the page (${reason})\n${await whatThePageShows(page)}`, { cause: error });
+  }
+}
+
+async function whatThePageShows(page: Page): Promise<string> {
+  try {
+    const path = new URL(page.url()).pathname;
+    const flash = page.locator('#flash');
+    const flashText = (await flash.count()) ? (await flash.first().innerText()).trim().replace(/\s+/g, ' ') : '';
+    const errors = (await page.locator('#error_explanation .error-message').allInnerTexts())
+      .map((message) => message.trim()).filter(Boolean);
+    return `the page showed: path ${path}; #flash: ${flashText || 'none'}; form errors: ${errors.length ? errors.join(' | ') : 'none'}`;
+  } catch {
+    return 'the page showed: (could not be read)';
+  }
 }
 
 // Turbo paints this inside a frame whose response had no matching frame: the
