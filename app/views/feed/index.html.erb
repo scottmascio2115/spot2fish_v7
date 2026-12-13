@@ -8,6 +8,8 @@
     <%= render 'shared/content_filter', segments: feed_filter_segments, label: 'Filter feed by type' %>
   </div>
 
+  <%= render 'feed/welcome_back', welcome_back: @welcome_back if @welcome_back %>
+
   <%# The composer only belongs where posts live — the All blend and the Posts
       filter; spot/catch/video tabs are browse surfaces. %>
   <% if %w[all posts].include?(@feed_type) %>

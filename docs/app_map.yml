@@ -209,11 +209,14 @@ features:
     summary: >-
       The signed-in home page: per page, 10 videos, 5 authored items from your
       crew and 5 spots, sampled with a per-load seed so pages never dupe.
-      Filtered views (?type=) are ranked by recency and engagement.
+      Filtered views (?type=) are ranked by recency and engagement. A
+      welcome-back card for anglers back after 30 quiet days tops the "All"
+      feed once per return (crew counts and log-a-catch / save-a-spot buttons).
     routes: [/feed, / (signed in)]
     code:
       - app/controllers/feed_controller.rb
       - app/controllers/concerns/ranking_seed.rb
+      - app/controllers/concerns/welcome_back_card.rb
       - app/services/feed_composer.rb
       - app/services/feed_sources.rb
       - app/services/feed_ranker.rb
@@ -234,6 +237,7 @@ features:
       - spec/services/welcome_back_spec.rb
       - spec/migrations/add_welcome_back_seen_at_to_users_spec.rb
       - spec/requests/feed_spec.rb
+      - spec/requests/feed_welcome_back_spec.rb
       - spec/requests/comment_preload_query_growth_spec.rb
       - spec/requests/list_preloads_query_growth_spec.rb
       - spec/system/feed_*_spec.rb
@@ -245,7 +249,10 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
-      WelcomeBack (no caller yet; the card is S2F-021) says whether an angler
+      WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
+      card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
+      ?type= or paged requests, and it never touches seed/at/sources/items;
+      rendering it calls mark_seen!, so this GET writes a row) says whether an angler
       is back after 30+ days without a catch or saved spot
       (AnglerActivity.last_active_at, else sign-up time) and has not been
       welcomed for this return (users.welcome_back_seen_at, set by
@@ -253,7 +260,8 @@ features:
       count as activity. crew_catch_count / crew_spot_count (S2F-023) count
       public, not-under-review catches and Spot.publicly_listed spots (by
       user_spots.created_at) from followed real anglers after since, up to
-      now; official accounts and blocks either way are not crew. Counts only,
+      now; official and smoke-test accounts and blocks either way are not
+      crew. Counts only,
       constant queries (at most 6 with eligible?). No coordinates, names or
       catch details in its output.
 
