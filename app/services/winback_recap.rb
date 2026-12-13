@@ -2,7 +2,7 @@
 
 # What the win-back recap (WinbackMailer) says about one member, read only
 # from their own logbook: how many spots they have saved, their best catch and
-# their most recent trip that has started. Four small queries per member.
+# the most recent started trip they created. Four small queries per member.
 #
 # Spot privacy: the recap carries no coordinates, map or address. The best
 # catch's spot is named only when the member owns it and it is not
@@ -51,9 +51,12 @@ class WinbackRecap
     @best_catch_spot_name = (spot.name if spot && spot.deleted_at.nil? && spot.owned_by?(user))
   end
 
+  # Only trips the member created: a trip another member created and invited
+  # them to carries a name they did not write, so it never appears. Legacy trips
+  # with no recorded creator are left out for the same reason.
   def last_trip
     return @last_trip if defined?(@last_trip)
 
-    @last_trip = user.trips.where(start_date: ..now).order(start_date: :desc, id: :desc).first
+    @last_trip = user.trips.where(creator_id: user.id, start_date: ..now).order(start_date: :desc, id: :desc).first
   end
 end

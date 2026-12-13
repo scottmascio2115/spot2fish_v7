@@ -30,9 +30,9 @@ RSpec.describe WinbackMailer, type: :mailer do
     create(:catch, user: user, spot: home, fish: walleye, length: 24.0, weight: 2.5,
                    caught_at: Time.zone.local(2026, 9, 3, 8), created_at: now - 60.days)
     create(:catch, :spotless, user: user, length: 12.0, weight: 1.0, caught_at: now - 70.days)
-    create(:trip, users: [user], name: 'Lake Erie weekend',
+    create(:trip, users: [user], creator: user, name: 'Lake Erie weekend',
                   start_date: Time.zone.local(2026, 10, 4, 7), end_date: Time.zone.local(2026, 10, 6, 7))
-    create(:trip, users: [user], name: 'Future trip', start_date: now + 5.days, end_date: now + 6.days)
+    create(:trip, users: [user], creator: user, name: 'Future trip', start_date: now + 5.days, end_date: now + 6.days)
 
     expect(mail.to).to eq([user.email])
     expect(mail.from).to eq(['scott@spot2fish.com'])
@@ -74,6 +74,15 @@ RSpec.describe WinbackMailer, type: :mailer do
     expect(link_named(mail, 'Log a catch')['href']).to eq("#{site}/catches/new")
   end
 
+  it 'omits the trip section when the only started trip was created by another member' do
+    host = create(:user, display_name: 'Host Hank')
+    create(:trip, users: [host, user], creator: host, name: 'Hanks secret run',
+                  start_date: now - 20.days, end_date: now - 19.days)
+
+    expect(html(mail).css('#winback-last-trip')).to be_empty
+    expect(body_text(mail)).not_to include('Hanks secret run', 'Last trip')
+  end
+
   it 'leaves out a missing measurement and the spot line of a spotless catch' do
     create(:catch, :spotless, user: user, fish: create(:fish, name: 'Bluegill'), length: nil, weight: nil,
                               caught_at: Time.zone.local(2026, 8, 1, 9))
@@ -96,7 +105,8 @@ RSpec.describe WinbackMailer, type: :mailer do
     create(:catch, user: user, spot: mine, length: 10.0, caught_at: now - 50.days)
     create(:catch, user: other, spot: theirs, fish: create(:fish, name: 'Muskie'), length: 50.0,
                    caught_at: now - 40.days)
-    create(:trip, users: [user, other], name: 'Crew outing', start_date: now - 45.days, end_date: now - 44.days)
+    create(:trip, users: [user, other], creator: user, name: 'Crew outing',
+                  start_date: now - 45.days, end_date: now - 44.days)
 
     raw = (mail.html_part || mail).body.decoded
     text = body_text(mail)
