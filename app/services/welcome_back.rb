@@ -11,8 +11,14 @@
 # lapse passes. Smoke-test accounts are never eligible; official accounts are
 # (the founder is a real person).
 #
-# Reads only the user's own row and two single-user aggregates; it never reads
-# or returns coordinates, spot names or catch details.
+# The crew counts say what the angler's crew logged while they were away:
+# public, unreported catches and public, listed spots saved strictly after
+# `since` and up to `now`. The crew is the real anglers they follow: official
+# house accounts (which every new angler auto-follows, the founder included)
+# and anyone with a block either way are left out.
+#
+# Reads only the user's own row, single-user aggregates and counts; it never
+# reads or returns coordinates, spot names, catch details or angler names.
 class WelcomeBack
   LAPSE = 30.days
 
@@ -38,5 +44,32 @@ class WelcomeBack
   # No callbacks and no updated_at bump: being welcomed is not an edit.
   def mark_seen!
     user.update_column(:welcome_back_seen_at, now)
+  end
+
+  def crew_catch_count
+    @crew_catch_count ||= if crew_ids.empty?
+                            0
+                          else
+                            Catch.where(user_id: crew_ids).shared_publicly.not_under_review
+                                 .where('catches.created_at > ? AND catches.created_at <= ?', since, now)
+                                 .count
+                          end
+  end
+
+  def crew_spot_count
+    @crew_spot_count ||= if crew_ids.empty?
+                           0
+                         else
+                           Spot.public_spots.not_under_review.where(deleted_at: nil)
+                               .joins(:user_spots).where(user_spots: { user_id: crew_ids })
+                               .where('user_spots.created_at > ? AND user_spots.created_at <= ?', since, now)
+                               .distinct.count(:id)
+                         end
+  end
+
+  private
+
+  def crew_ids
+    @crew_ids ||= user.following.where(official: false).ids - user.blocked_either_way_ids
   end
 end
