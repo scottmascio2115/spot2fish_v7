@@ -19,7 +19,10 @@ class UnsubscribesController < ApplicationController
   skip_forgery_protection only: :create
   layout 'home'
 
-  TYPE_DESCRIPTIONS = { 'winback' => 'reminders about your saved spots and catches' }.freeze
+  TYPE_DESCRIPTIONS = {
+    'winback' => 'reminders about your saved spots and catches',
+    'trophy_beaten' => 'notices when another angler beats your trophy record'
+  }.freeze
   ALL_EMAIL = 'all Spot2Fish emails'
 
   before_action :no_referrer

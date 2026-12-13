@@ -43,6 +43,10 @@
   <%= render 'winback', metrics: @metrics %>
 <% end %>
 
+<% if FeatureFlag.enabled?(:trophy_beaten_notice, current_user) %>
+  <%= render 'trophy_notices', metrics: @metrics %>
+<% end %>
+
 <section class="admin-section">
   <div class="admin-chart-grid">
     <div class="admin-chart">

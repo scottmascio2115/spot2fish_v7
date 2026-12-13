@@ -11,7 +11,7 @@
 module EmailPreferences
   extend ActiveSupport::Concern
 
-  TYPES = %w[winback].freeze
+  TYPES = %w[winback trophy_beaten].freeze
 
   included do
     # Signed one-click unsubscribe link (UnsubscribesController). No expiry: a
@@ -44,6 +44,22 @@ module EmailPreferences
     self.class.where(id: id).where('? = ANY(email_opt_outs)', type)
         .update_all(['email_opt_outs = array_remove(email_opt_outs, ?::varchar), updated_at = ?', type, Time.current])
     refresh_email_preference(:email_opt_outs)
+  end
+
+  # The settings switches on /me/edit: { "winback" => "0" } turns that type off,
+  # "1" turns it back on. Unknown types and other values are dropped, so a
+  # forged key never reaches the column. Unlike the writers above, this only
+  # sets the attribute: the profile form's normal update saves it, so a failed
+  # validation re-renders the form with the switches as submitted.
+  def email_preferences=(preferences)
+    opt_outs = email_opt_outs.dup
+    preferences.to_h.slice(*TYPES).each do |type, value|
+      case value.to_s
+      when '0' then opt_outs |= [type]
+      when '1' then opt_outs -= [type]
+      end
+    end
+    self.email_opt_outs = opt_outs
   end
 
   def opt_out_of_all_email!
