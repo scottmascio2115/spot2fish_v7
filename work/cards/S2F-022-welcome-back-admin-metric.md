@@ -1,7 +1,7 @@
 ---
 id: S2F-022
 title: /admin/engagement shows how many welcome-back cards were shown and how many led to a catch or spot within 7 days
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-022-welcome-back-admin-metric
 depends_on: [S2F-020, S2F-002]
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [admin, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 272
 ---
 
 ## Why
@@ -81,3 +81,14 @@ within 7 days of seeing it.
 - 2026-12-12 refiner: created
 - 2026-12-12 judge: approve (overlaps filled: S2F-013)
 - 2026-12-12 judge: approval stands; depends_on still valid after the S2F-002 split (metrics half kept the id). Overlaps: added S2F-004 (engagement view relabel moved there).
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/272 (branch `claude/s2f-022-welcome-back-admin-metric`, head b6257299f20d6e2033763ce21cc7022119198cbb; the orchestrator named the branch, not the card's `card/...`)
+- bin/verify: cloud session, stages run by hand on 2026-12-13, all exit 0: `bin/app-map --check`, `bin/rspec` without `spec/system` (4170 examples, 0 failures, 62 pending), `bin/rubocop` (688 files, no offenses), `bin/lint` (ERB lint, ESLint, tsc, migration guard), `bundle exec brakeman` (0 warnings), `yarn test` (292 passed). Not run here: system specs and Playwright (Chrome not available); `CI gate` is the proof for those. Also `bin/changed-lines-coverage --only ruby` 7/7, `bin/tests-accompany-code` pass; new specs green under `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day.
+- Files: `app/services/admin_metrics.rb`, `app/views/admin/analytics/engagement.html.erb`, `spec/services/admin_metrics_spec.rb`, `spec/requests/admin_spec.rb`, `docs/app_map.yml` (admin summary).
+- For the reviewer:
+  - `winback_anglers` does not exist on main; S2F-002 landed the population as `AnglerActivity.anglers` (`User.real.where(official: false)`), so that is what is used.
+  - One query: `pick` of `COUNT(DISTINCT users.id)` and `COUNT(DISTINCT users.id) FILTER (WHERE EXISTS (...AnglerActivity.events...))` (SQL in `WELCOME_BACK_CONVERTED_SQL`; the events SQL is our own relation, no user input). The spec asserts the count is constant and <= 2.
+  - Window edges: shown = `welcome_back_seen_at >= 30.days.ago` (inclusive); converted = event strictly after seeing and at most 7 days after (inclusive), each edge tested.
+  - Conversion % is shown as e.g. `50.0%` (Float values get a `%`); the approximation comment (latest showing only) is on the method.
+  - Section has `id="welcome-back"`, sits after "Recent sign-ins"; flag-off example proves the method is never called.

@@ -1,7 +1,7 @@
 ---
 id: S2F-005
 title: The sign-up smoke check sends its second submission reliably, so the S2F-004 release can pass its post-deploy gate
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-013             # the work/ideas.md entry this came from
 branch: card/S2F-005-signup-smoke-rerendered-form-race
 depends_on: []          # card ids that must be merged first
@@ -326,3 +326,8 @@ Tier: low (6 structural points: size only; 4 files, 151 lines). Head 217792f.
 - Hard stops: none. Gaps: 0.
 - Sanity check: the change touches the post-deploy smoke spec. It is a reliability fix for the sign-up flow. It does not weaken any assertion that I could see, and no gate script or workflow changed.
 - History: round 1, this scoring.
+
+## Release
+- 2026-12-13: PR 271 squash-merged as 093292ec8cd9b2e92c348f9f68fc716117818271 (head 217792f). Previous release: v137 (Heroku "Rollback to v135"), commit 95337723049177539dbe7dc087ec60d4f0b25847 (rollback target). Carries S2F-004 (b0ac961) too. Flag lapsed_anglers_admin unset in production. Release-watcher next.
+
+- 2026-12-13 release-watcher: Status: released. Heroku v138 (093292ec, created 08:40:52Z), previous v137. Carries S2F-004 (b0ac961), flag lapsed_anglers_admin off. Post-deploy gate run 49088416208 (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49088416208): success, bin/post-deploy-check 26 checks passed, Playwright 58 passed including e2e/smoke.spec.ts:147 (14.5s, first try). Sentry watch 30 min: healthy, 16 checks. monitor.yml: no run after release time red. No rollback. Release freeze lifts.
