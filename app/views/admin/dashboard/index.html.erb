@@ -39,6 +39,10 @@
   </div>
 </section>
 
+<% if FeatureFlag.enabled?(:lapsed_anglers_admin, current_user) %>
+  <%= render 'winback', metrics: @metrics %>
+<% end %>
+
 <section class="admin-section">
   <div class="admin-chart-grid">
     <div class="admin-chart">
