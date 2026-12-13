@@ -1,7 +1,7 @@
 ---
 id: S2F-024
 title: Anglers can dismiss the welcome-back card on the feed with a close button
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-024-welcome-back-dismiss
 depends_on: [S2F-021]   # adds the close button to its partial
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [frontend, feed, test, check]
 attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/medium     # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 276
 ---
 
@@ -146,3 +146,45 @@ Non-blocking observation, already noted in review: after closing, focus falls to
 Dev data: the throwaway user qa-welcomeback@spot2fish.test was created and then destroyed, and `bin/rails db:seed` was re-run.
 
 Verdict: pass
+
+## Risk
+
+Verdict: auto_merge
+Tier: medium (16 structural points: feed +10, size +6; 8 files, 140 lines). Scored with `--base e814617` (PR 273 / S2F-021 head), because PR 276 is stacked on it; against origin/main it would also include S2F-021.
+Head: 0a71714. `CI gate`: success. Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (no Chrome in this session) 4194 examples, 0 failures, 62 pending; system specs rely on `CI gate`. `yarn test:coverage` green: 100% lines, 99.08% branches.
+Changed-line coverage: 100.0% (0/0 measurable Ruby lines, since the change is ERB, JS and SCSS); tier needs 90%. The new JS (`dismissible_controller.js`) is covered 100% by its Vitest spec, and the request and system specs cover the view.
+Hard stops: none.
+Gaps: 0. Sanity check: the change is client-side only (the button removes the element, nothing is requested or stored) and the card still shows counts only, so I found nothing to raise.
+History: round 1, auto_merge/medium.
+
+## Visual
+History: round 1 at 0a71714 vs e814617 (2026-12-13), pass.
+
+Setup: my own worktree at e814617 (S2F-021 head, the PR base), then 0a71714 checked out in it. Scratch DB `spot2fish_visual_s2f_024` (seeded), port 3124, Playwright Chromium, projects desktop (1280) and mobile (Pixel 7, 412). The DB was dropped and the worktree removed afterwards.
+
+Coverage:
+- Flag off (`playwright.visual.config.ts` default list): `/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, at both viewports. Baseline on e814617, then 2 comparison runs on 0a71714: 20/20 passed both times, no diffs.
+- Compiled CSS (`application.css`) e814617 vs 0a71714: the only change is 2 added rules, `.m3-next-step--dismissible{position:relative;padding-right:3.5rem}` and `.m3-next-step__close{position:absolute;top:.25rem;right:.25rem}`. No existing `.m3-next-step` rule changed.
+- First-catch nudge (`shared/_next_step`, created by submitting a first catch on `/catches`): pixel-identical on base and branch at both viewports, for both the card crop and the page (position static, padding 16px, same rect).
+- Flag on (`FEATURE_WELCOME_BACK=on`), scratch eligible anglers: one with crew counts 1/1, and one with a quiet crew (0/0, for the other copy). `/feed?seed=1&at=…` card crop, full page, hover, keyboard focus, and the page after dismiss, at both viewports, base vs branch. Scratch users were deleted before the flag-off reruns.
+
+Differences:
+1. intended: the close "x" (`m3-btn--text`, primary colour, pill state layer, 41.5x40) is at the card's top-right. Criterion 1 ("clicks its close button (labelled "Dismiss welcome back")") and the design decision ("placed at the card's top-right using the existing m3-next-step layout"). The button rect doesn't intersect the title, text, icon or actions at either viewport:
+   - Desktop: button x 1133-1174.5; text ends at 544; actions end at 1122.5.
+   - Mobile: button x 350.5-392, y 234-274; title/text end at x 340.
+   - No horizontal scroll (mobile scrollWidth 412 = clientWidth).
+   - Focus ring fully visible inside the card.
+   - After the click the card is gone and the composer moves up, with nothing left behind.
+   Evidence: /tmp/v024/branch/{desktop,mobile}-visual-wb{,-quiet}-card.png, -card-focus.png, -card-hover.png, -page.png, -after-dismiss.png. Base: /tmp/v024/base/ (same names).
+2. intended side effect, not breakage: the 3.5rem right padding that clears the button also moves the content.
+   - Desktop: "Log a catch / Save a spot" moves 40px left.
+   - Mobile: the text column narrows from 310px to 270px. The quiet-crew copy now wraps to two lines, with "one." alone on the second line, and the card grows from 127px to 148px.
+   It stays readable, and the card asks for the padding to keep the text clear of the button. Copy polish is optional.
+3. noise (first comparison only, `/profiles` both viewports): new "Visual Returner/Quiet/Nudge" rows in the directory. These were my scratch fixture users, created after the baseline. After they were deleted, two reruns were clean. Not code.
+
+Material 3: a text-button icon close, on-brand primary colour, state layer on hover, 2px primary focus outline. Same treatment as other in-card dismiss affordances. Nothing off-system.
+
+Verdict: pass
+
+## Privacy
+- 2026-12-13 privacy-auditor at 0a71714 (diff e814617..0a71714): clean, no findings.
