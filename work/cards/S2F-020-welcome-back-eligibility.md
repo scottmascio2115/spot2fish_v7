@@ -1,0 +1,105 @@
+---
+id: S2F-020
+title: The app can tell when an angler is back after 30+ quiet days and has not been welcomed for it yet (no UI yet)
+status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-008             # the work/ideas.md entry this came from
+branch: card/S2F-020-welcome-back-eligibility
+depends_on: [S2F-002]   # reuses AnglerActivity (the one definition of "active")
+touches_schema: true    # adds users.welcome_back_seen_at (additive, nullable)
+ios: false              # true if it touches ios/ (needs a supervised bin/ios-test pass: always a hard stop)
+flag: none              # invisible: nothing calls the service until S2F-021
+hard_stop: []           # categories only Scott decides: secrets, billing, user_data_deletion, app_store, gate_integrity, product
+overlaps: [S2F-002, S2F-003, S2F-010]     # both edit app/services/angler_activity.rb
+fixes_release: null     # for a fix card: the card whose release was rolled back (idea Source: release)
+release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
+sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
+skills: [migration, feed, test, check]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
+risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+pr: null
+---
+
+## Why
+Idea I-008 (Scott, win-back plan, 2026-12-12): an angler who returns after weeks away lands on the normal feed
+with nothing prompting them to log. The welcome-back card (S2F-021) needs a rule for "this angler is back after a
+lapse and hasn't been welcomed for it" and somewhere to remember that they were welcomed. This card adds that rule
+as a service plus one nullable column, with no caller, so the migration ships and is proven on its own. The crew
+counts the card shows are S2F-023. "Active" follows the strategy's definition (logged a catch or saved a spot;
+`work/strategy.md`) through S2F-002's `AnglerActivity`.
+
+## Acceptance criteria
+
+1. Given an angler whose latest catch was logged (`catches.created_at`) 31 days ago and whose latest saved spot
+   (`user_spots.created_at`) was 40 days ago, and who has never been welcomed back, then `WelcomeBack#eligible?`
+   is true and `#since` is the time of that catch.
+   Verify: spec/services/welcome_back_spec.rb "is eligible after 30 quiet days, measured from the latest catch or saved spot"
+2. Given an angler whose latest catch was logged 29 days ago, or who saved a spot 2 days ago (even with an old
+   catch), then `#eligible?` is false. A catch backdated with an old `caught_at` but logged recently counts as
+   recent.
+   Verify: spec/services/welcome_back_spec.rb "is not eligible while the angler logged a catch or saved a spot in the last 30 days"
+3. Given an eligible angler, after `#mark_seen!` the same angler is no longer eligible (once per return), and
+   viewing pages or calling `#mark_seen!` does not change `AnglerActivity.last_active_at` for them. When that
+   angler then logs a catch and goes quiet for another 31 days, they are eligible again.
+   Verify: spec/services/welcome_back_spec.rb "is shown once per return and becomes eligible again after a new lapse"
+4. Given an angler who has never logged a catch or saved a spot, then `#since` is their sign-up time
+   (`users.created_at`): eligible from 30 days after sign-up, not before.
+   Verify: spec/services/welcome_back_spec.rb "uses the sign-up time for an angler who never logged anything"
+5. Smoke-test accounts (`smoke_test: true`) are never eligible.
+   Verify: spec/services/welcome_back_spec.rb "never welcomes smoke-test accounts back"
+6. The migration adds `users.welcome_back_seen_at` (datetime, nullable, no default), is reversible, and leaves
+   every existing user with `NULL`.
+   Verify: spec/services/welcome_back_spec.rb "existing users start with no welcome_back_seen_at" plus `bin/rails db:migrate db:rollback db:migrate` and `bin/migration-guard` green in `bin/verify`
+
+## Design decisions
+
+- **Schema:** one migration, `AddWelcomeBackSeenAtToUsers`, `add_column :users, :welcome_back_seen_at, :datetime,
+  if_not_exists: true` inside `with_lock_retries` with `disable_ddl_transaction!` and
+  `include DbIntegrity::SafeConstraints` (migration skill). No index (it is only read for the current user's own
+  row). No backfill. Commit `db/schema.rb`.
+- **Activity definition** comes from `AnglerActivity` (S2F-002): a catch row (`catches.created_at`) or a
+  `user_spots` row (`user_spots.created_at`). Add one class method there, `AnglerActivity.last_active_at(user)`,
+  returning the latest of those two timestamps for that one user (or `nil`), in one query
+  (`SELECT GREATEST((SELECT MAX ...catches), (SELECT MAX ...user_spots))`). It is not restricted to S2F-002's
+  winback population (official accounts get a value too); document that.
+- **Service:** `app/services/welcome_back.rb`, `WelcomeBack.new(user, now: Time.current)`. Public API in this
+  card: `eligible?`, `since`, `mark_seen!`. Constant `LAPSE = 30.days`. S2F-023 adds the crew counts to the same
+  class; keep the constructor signature as written so it can.
+  - `since` = `AnglerActivity.last_active_at(user) || user.created_at` (memoized).
+  - `eligible?` = `!user.smoke_test? && since <= now - LAPSE && (user.welcome_back_seen_at.nil? ||
+    user.welcome_back_seen_at < since)`. This is what "once per return" means: once welcomed, the angler is not
+    welcomed again until a new catch/spot moves `since` past `welcome_back_seen_at` and a new 30-day lapse passes.
+  - `mark_seen!` = `user.update_column(:welcome_back_seen_at, now)` (no callbacks, no `updated_at` bump).
+- Official accounts are not excluded from eligibility here (they are house personas that never sign in; the
+  founder is a real person and may see the card). Only smoke-test accounts are excluded.
+- The service never reads or returns coordinates, spot names or catch details.
+- Judge: criterion 6's reversibility is proven by `spec/migrations/rollback_roundtrip_spec.rb`, which rolls back and re-applies every migration newer than the deployed release; that spec must stay green. Overlaps now also name S2F-003 and S2F-010 (both add migrations and edit `db/schema.rb`; one schema card in flight at a time).
+
+## Out of scope
+- Crew catch/spot counts: S2F-023.
+- Any UI, controller wiring, flag check or copy: S2F-021 (card) and S2F-024 (dismiss).
+- The admin metric for the card: S2F-022.
+- Visit-based "away" tracking (last page view); lapse is catch/spot activity only, by design (the idea's risk:
+  page views must not count as active).
+- Emails or pushes to lapsed anglers (I-010, I-011).
+- Changes to `AnglerActivity` beyond adding `last_active_at(user)`.
+
+## Notes for the developer
+- Files: new `db/migrate/<ts>_add_welcome_back_seen_at_to_users.rb`, `db/schema.rb`, new
+  `app/services/welcome_back.rb`, `app/services/angler_activity.rb` (one method), new
+  `spec/services/welcome_back_spec.rb`. Add the service and spec to the `feed` feature in `docs/app_map.yml`
+  (`bin/app-map --check`).
+- `depends_on: [S2F-002]` means its metrics half (`AnglerActivity`); S2F-002 is being split and keeps
+  `AnglerActivity`, so the dashboard UI card (S2F-004) is not a dependency.
+- Only one schema card in flight at a time: S2F-003 (indexes for S2F-002) also touches schema; the orchestrator
+  serializes them.
+- Rollback safety: the old release must boot against the migrated schema; an added nullable column is fine.
+- Invariants: N+1 (single-user aggregates only); no coordinates or user data in the service's output.
+- Use `travel_to` and explicit `created_at` on catches/user_spots in specs.
+
+## Log
+- 2026-12-12 refiner: created
+- 2026-12-12 judge: revise. Fixes:
+  1. 10 criteria (cap 6): split. Keep id S2F-020 for the migration and eligibility (criteria 1-5, 10); move the crew counts (criteria 6-9) to a new card depending on it, and point S2F-021's `depends_on` at both.
+  2. Crew must leave out official (house persona) accounts: every new angler auto-follows them (`FollowGraph#follow_official_accounts`), so seeded persona content would be shown as "your crew logged ...", which is fake activity on the strategy's never-list. Add it to the crew rule and to the counts' spec (S2F-002 already leaves official accounts out of its population).
+- 2026-12-12 refiner: revised per judge fix 1 (crew counts moved to S2F-023; 6 criteria); fix 2 applied in S2F-023
+- 2026-12-12 judge: approve (round 2). Split done (6 criteria); official accounts excluded from the crew in S2F-023; schema overlaps added (S2F-003, S2F-010).

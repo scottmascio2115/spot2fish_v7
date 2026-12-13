@@ -75,7 +75,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-006: Lapsed anglers on /admin (win-back measurement)
 - Kind: feature
 - Source: scott (win-back plan, 2026-12-12; Scott chose to build it tonight)
-- Status: picked
+- Status: carded
 - Problem: /admin's "active" numbers come from Devise's `last_sign_in_at`, not the strategy's definition (logged a catch or saved a spot). Nobody can see how many anglers have gone quiet, or whether any win-back effort brings them back.
 - Why anglers would use it: admin-only; it is how Scott sees who to win back and whether the win-back features work.
 - Evidence: `AdminMetrics#active_users_snapshot` uses `last_sign_in_at`; work/strategy.md defines active as a catch or a spot saved in the window and asks every card to be measurable on /admin.
@@ -86,7 +86,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-007: "Your spots are waiting" win-back email for lapsed anglers
 - Kind: feature
 - Source: scott (win-back plan, 2026-12-12; Scott chose to build it tonight)
-- Status: picked
+- Status: carded
 - Problem: an angler who stops logging hears nothing from Spot2Fish unless someone follows or comments on them, so quiet anglers drift away for good.
 - Why anglers would use it: a reminder, at the start of a trip, of the spots and catches they already saved, with one tap back to log the next catch.
 - Evidence: no win-back or re-engagement email exists (app/mailers); the only emails are welcome, first follower, new comment, trip summary and one-off announcements.
@@ -97,7 +97,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-008: Welcome-back screen for returning anglers
 - Kind: feature
 - Source: scott (win-back plan, 2026-12-12; Scott chose to build it tonight)
-- Status: picked
+- Status: carded
 - Problem: an angler who comes back after weeks away lands on the normal feed with no reason to log anything, so the return doesn't turn into a catch or a spot.
 - Why anglers would use it: the first visit after a break shows what their crew did while they were away and offers a one-tap "log a catch" or "save a spot".
 - Evidence: no "since your last visit" surface exists; strategy behaviour 2 (comes back because the crew did something) and the active-angler definition.
