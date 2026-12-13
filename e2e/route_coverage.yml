@@ -1,0 +1,268 @@
+# Which end-to-end spec opens each page the app serves (every GET route).
+# Checked by spec/routing/e2e_route_coverage_spec.rb, which fails when a GET
+# route is missing here, an entry names a route that no longer exists, a named
+# spec file is missing, or a public page is not in the production smoke.
+#
+# Keys are "controller#action" (framework routes such as GET /up are left out;
+# bin/post-deploy-check probes /up). Each entry says:
+#   public:   true when a signed-out visitor can open it.
+#   smoke:    read-safe specs that open it. They run in the CI `e2e` job AND
+#             against production after every deploy (the post-deploy gate), so
+#             each must contain the route's path. A public page needs one.
+#   ci:       specs that open it only against the app CI boots: the journeys
+#             and gates write data, so they never run against production.
+#   other:    why no browser spec opens it, or what checks it instead.
+#   no_smoke: (public pages only) why it cannot be in the production smoke.
+#
+# Adding a page: write its e2e spec first (TDD), then list it here in the same PR.
+
+revisions#show:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  other: bin/post-deploy-check reads it to tell the new release from the old one.
+readiness#show:
+  public: true
+  no_smoke: Status words only, not a page; bin/post-deploy-check and the monitor assert it with curl.
+  other: bin/post-deploy-check, bin/production-monitor.
+
+# Accounts (Devise).
+users/sessions#new:
+  public: true
+  smoke: [e2e/smoke.spec.ts, e2e/pages.spec.ts]
+users/registrations#new:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+users/passwords#new:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts, e2e/gates/accessibility.spec.ts]
+users/passwords#edit:
+  public: true
+  no_smoke: Needs a reset token from a mailed link; the account-security journey follows one.
+  ci: [e2e/journeys.spec.ts]
+users/confirmations#new:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+users/confirmations#show:
+  public: true
+  no_smoke: Needs a confirmation token from a mailed link; the sign-up smoke and the new-angler journey follow one.
+  ci: [e2e/journeys.spec.ts]
+users/registrations#edit:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+users/registrations#cancel:
+  public: true
+  no_smoke: Not a page.
+  other: Devise's "cancel sign-up" endpoint, which only clears the OAuth session; no page and no link to it.
+
+# Spots, catches, trophies, trips.
+spots#index:
+  public: false
+  smoke: [e2e/smoke.spec.ts, e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+spots#new:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts, e2e/gates/keyboard.spec.ts]
+spots#show:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+  other: The smoke account owns no spots in production, so it has none to open.
+spots#edit:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+catches#index:
+  public: false
+  smoke: [e2e/smoke.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+catches#new:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+catches#show:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+catches#edit:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+trophies#index:
+  public: false
+  smoke: [e2e/smoke.spec.ts, e2e/features.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+trophies#show:
+  public: false
+  smoke: [e2e/features.spec.ts]
+  ci: [e2e/gates/accessibility.spec.ts]
+trips#index:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+trips#new:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+trips#show:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+comments#index:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+  other: Loaded into a card's comment frame, never opened as a page.
+
+# Feed, posts, discover, anglers.
+feed#index:
+  public: false
+  smoke: [e2e/smoke.spec.ts, e2e/features.spec.ts, e2e/turbo.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+posts#show:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+discover#index:
+  public: false
+  smoke: [e2e/smoke.spec.ts, e2e/turbo.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+profiles#index:
+  public: false
+  smoke: [e2e/smoke.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+profiles#show:
+  public: false
+  smoke: [e2e/pages.spec.ts, e2e/features.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+profiles#followers:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+profiles#following:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+profiles#edit:
+  public: false
+  smoke: [e2e/smoke.spec.ts, e2e/features.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+menu#show:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+ai#chat_index:
+  public: true
+  smoke: [e2e/smoke.spec.ts, e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+
+# iOS app support.
+configurations#ios_v1:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+well_known#aasa:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+
+# Landing and public, crawlable pages.
+home#index:
+  public: true
+  smoke: [e2e/smoke.spec.ts, e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+home#terms_and_conditions:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+home#privacy_policy:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+home#email_enroll:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+public_spots#index:
+  public: true
+  smoke: [e2e/smoke.spec.ts, e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+public_spots#map:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+public_spots#map_data:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+public_spots#state:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+public_spots#city:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+public_spots#show:
+  public: true
+  smoke: [e2e/smoke.spec.ts, e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+fish#index:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+fish#show:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+marketing#fishing_spot_finder:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+marketing#faq:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+marketing#best_times_to_fish:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+agentic_flows#show:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/gates/accessibility.spec.ts]
+sitemap#index:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+application#sentry_test:
+  public: false
+  other: Raises on purpose to test Sentry alerting; never opened by a test that runs against production.
+
+# Admin (CI only: the smoke account is not an admin, and pages.spec.ts checks it is refused).
+admin/dashboard#index:
+  public: false
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+admin/analytics#ai_usage:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/analytics#engagement:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/analytics#funnel:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/analytics#growth:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/dashboard#top_users:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/dashboard#new_users:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/dashboard#last_logged_in:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/dashboard#messages:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/email_prospects#index:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+admin/reports#index:
+  public: false
+  ci: [e2e/journeys.spec.ts]

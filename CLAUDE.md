@@ -24,6 +24,7 @@ bin/spec-for       # run just the specs covering your change (test map in docs/a
 bin/app-map        # --check (drift gate) · for <paths> (owning features + skills) · specs <paths>
 bin/rspec          # Ruby tests; --only-failures re-runs what failed last time
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
+bin/e2e            # Playwright as CI runs it (fresh e2e DB + seed + Puma + stubs); bin/e2e e2e/pages.spec.ts -g <name>
 bin/rubocop        # Ruby lint, including the house cops (lib/rubocop/cop/spot2fish)
 bin/lint           # ERB lint, ESLint, tsc over e2e/, migration guard (also in .github/workflows/lint.yml)
 ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)

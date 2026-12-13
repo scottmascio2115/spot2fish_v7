@@ -293,8 +293,12 @@ flight: set `status: in_dev`, then spawn `developer` with
 `isolation: "worktree"`, running independent cards in the same message so they
 run concurrently. Prompt: "Implement card `<path>` on branch `<branch>`."
 Branch name: `card/<id>-<slug>` from the latest `origin/main`.
-When it returns, check the card's `## Dev` section has a PR link and
-"bin/verify: green". Then set `pr`, `status: in_review`.
+The developer works test-driven: failing e2e (Playwright), integration
+(request) and unit specs first, committed before the code, then the code that
+turns them green (`.claude/agents/developer.md` step 2). QA and the test author
+still come after it as independent checks.
+When it returns, check the card's `## Dev` section has a PR link,
+"bin/verify: green" and a `Red first:` list. Then set `pr`, `status: in_review`.
 
 Retry spawn (after any findings): always a FRESH `developer`, same branch.
 Prompt: "Card `<path>` has open findings in `## <section>`. Fix them on branch
