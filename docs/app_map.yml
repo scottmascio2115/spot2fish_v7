@@ -859,7 +859,10 @@ features:
       contents: counts, class names and status words only. Thresholds live in
       QueueHealth; do not change a Skipper cap from here. The photo sweep makes
       paid Azure Content Safety calls, bounded by
-      PHOTO_MODERATION_SWEEP_DAILY_LIMIT.
+      PHOTO_MODERATION_SWEEP_DAILY_LIMIT. It gives up on a photo after
+      MAX_ATTEMPTS jobs; photos given up on before RESCREEN_ABANDONED_BEFORE
+      get one more job (rescreenable), from the slots pending photos leave
+      over, so the daily ceiling is unchanged.
 
   - id: platform
     name: Platform, infrastructure and ops
