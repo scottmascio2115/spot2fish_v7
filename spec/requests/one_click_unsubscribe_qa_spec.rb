@@ -85,10 +85,12 @@ RSpec.describe 'One-click unsubscribe (QA edge cases)', type: :request do
     post form['action'], headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
 
     expect(response).to have_http_status(:ok)
-    expect(response.media_type).to eq('text/vnd.turbo-stream.html'), "Turbo got #{response.media_type}; it shows nothing"
+    expect(response.media_type).to eq('text/vnd.turbo-stream.html'),
+                                   "Turbo got #{response.media_type}; it shows nothing"
     stream = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream[action="replace"][target="unsubscribe"]')
     expect(stream).to be_present
-    expect(stream.at_css('template').inner_html).to include("You're unsubscribed", 'reminders about your saved spots and catches')
+    expect(stream.at_css('template').inner_html).to include("You're unsubscribed",
+                                                            'reminders about your saved spots and catches')
     expect(member.reload.email_opt_outs).to eq(%w[winback])
     expect(member.email_enrolled).to be(true)
   end
