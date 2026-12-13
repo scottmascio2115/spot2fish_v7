@@ -1,7 +1,7 @@
 ---
 id: S2F-031
 title: Photos abandoned by moderation before the Azure 400 fix get one more screening, and the red operations-check clears
-status: needs_scott       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: approved       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006
 branch: card/S2F-031-rescreen-abandoned-photos
 depends_on: [S2F-030]   # needs the downscale + permanent-4xx handling, or the re-screen just fails again at 5 calls a job
