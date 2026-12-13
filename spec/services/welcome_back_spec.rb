@@ -264,6 +264,17 @@ RSpec.describe WelcomeBack do
       end
     end
 
+    it 'leaves catches by followed smoke-test accounts out of the catch count' do
+      travel_to now do
+        real = crew_member
+        smoke = crew_member(smoke_test: true)
+        public_catch(real, at: 2.days.ago)
+        public_catch(smoke, at: 2.days.ago) # the feed never shows it, so the card must not count it
+
+        expect(crew_service.crew_catch_count).to eq(1)
+      end
+    end
+
     it 'leaves official house accounts out of the crew' do
       travel_to now do
         house = crew_member(official: true)
