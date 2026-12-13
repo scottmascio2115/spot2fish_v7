@@ -1,7 +1,7 @@
 ---
 id: S2F-012
 title: The "Your spots are waiting" recap email and who it is for exist (nothing sends it yet)
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-012-winback-email
 depends_on: [S2F-010, S2F-014]   # both halves of the unsubscribe work: opt-out storage/page and the signed link + headers helper
@@ -193,3 +193,16 @@ Verdict: auto_merge
 ## Privacy
 - 2026-12-13 privacy-auditor at 41d9d2d (diff ef468c0..41d9d2d): no coordinate/other-member leak. MED: app/services/winback_recap.rb:57 `user.trips` includes trips another member created and invited this member to; the email prints that free-text trip name. Fix before release: limit to trips the member created (`creator_id: user.id`), or drop the section. LOW: spot and trip names are user-entered text (autoescaped; own spot only) — no action.
 - 2026-12-13 orchestrator: privacy MED closed at df21f96 (re-review approve, CI green); QA verdicts carry (fix is a narrowing filter with its own specs).
+
+## Conflicts
+
+- 2026-12-13 release batch C catch-up: merged origin/main (7814042, trophy chain S2F-031..036 + welcome-back) into claude/s2f-012-winback-email.
+  - Conflicted: `docs/app_map.yml` (email feature). This side added the win-back summary clause, three winback spec globs and the Win-back notes paragraph; main added the "Manage email settings"/Types (winback + trophy_beaten) notes paragraph. Kept both: summary and spec list from this branch, main's Types paragraph followed by this branch's Win-back paragraph.
+  - `EmailPreferences::TYPES` auto-merged to `%w[winback trophy_beaten]`. No gate files (config/mutation.yml, .github/, script/ci/, bin/ci-*) differ from main.
+  - Local: bin/app-map --check OK; rubocop on the 6 changed Ruby files clean; bin/spec-for --no-system over the branch diff 169 examples, 0 failures (app_map.yml maps no specs). bin/verify not run (cloud session); CI gate on 402458a: success.
+  - Verdict: resolved
+  - Catch-up: not clean (conflict in docs/app_map.yml, which main also changed). Old base b0ac961, old head df21f96, new main 7814042, new head 402458a.
+
+## Release
+
+2026-12-13: batch C, PR 277 merged (merge commit) as 5637bb986f1f08272634ae1fd22303e79bf968aa; rollback target Heroku v149 (7814042). Win-back email stays off: no FEATURE_WINBACK_EMAIL set.

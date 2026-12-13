@@ -1,7 +1,7 @@
 ---
 id: S2F-013
 title: Admins can preview the win-back email and see how many recipients came back
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-013-winback-admin-preview-metric
 depends_on: [S2F-012]   # the S2F-012 half that holds WinbackMailer (the preview needs only the mailer, not the job S2F-015)
@@ -197,3 +197,17 @@ Runs:
 
 Bugs found: none.
 Risk: `bin/risk-score --base 4a6f74a` -> `Risk: auto_merge (tier medium, 17 structural points, 13 files, 506 lines)`, changed-line coverage 100.0% (17/17).
+
+## Conflicts
+
+- 2026-12-13 release batch C catch-up: merged the new S2F-012 head (402458a, already contains origin/main 7814042) into claude/s2f-013-winback-admin-preview.
+  - `app/services/admin_metrics.rb`: this side added WINBACK_EMAIL_WINDOW/WINBACK_CAME_BACK_SQL and `winback_stats`; main added WELCOME_BACK_CONVERTED_SQL, `welcome_back_stats` and `trophy_notice_stats`. Kept all constants and all three methods.
+  - `app/views/admin/analytics/engagement.html.erb`: this side's "Win-back email (last 30 days)" section (winback_email flag) and main's "Welcome-back card" section (welcome_back flag); kept both, win-back first.
+  - `docs/app_map.yml` (admin summary): main's trophy-notices and welcome-back sentences, then this side's winback_email preview/card sentence.
+  - No gate files differ from main. Local: bin/app-map --check OK; rubocop on 12 changed Ruby files clean; bin/spec-for --no-system on the conflicted files (7 spec files incl. admin_metrics_spec, admin_spec, dashboard_spec, admin_preview_emails_spec) 118 examples, 0 failures. CI gate on ee8a6da: success.
+  - Verdict: resolved
+  - Catch-up: not clean (three conflicted files). Old base b0ac961, old head e425731, new main 7814042, new head ee8a6da.
+
+## Release
+
+2026-12-13: batch C, PR 278 merged (merge commit) as f1c377eab1a52643b1a5615d1c5d9274016c6066; rollback target Heroku v149 (7814042). Win-back email stays off: no FEATURE_WINBACK_EMAIL set.

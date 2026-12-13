@@ -1,7 +1,7 @@
 ---
 id: S2F-015
 title: Lapsed anglers get the win-back recap from a daily job, capped per run (sends nothing until Scott sets the flag)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-015-winback-email-job
 depends_on: [S2F-011, S2F-012]   # S2F-011: the settings opt-out must exist before any send; S2F-012: audience + mailer
@@ -160,3 +160,18 @@ Round history: round 1 (b1fe5c9): red.
 
 ## Privacy
 - 2026-12-13 privacy-auditor at b1fe5c9 (diff 050dcf6..b1fe5c9): clean, 0 findings. Audience excludes unenrolled/opted-out/smoke/house accounts; admins-only gate checked twice; log line carries counts only; atomic claim = once per 90 days; signed unsubscribe.
+
+## Conflicts
+
+- 2026-12-13 release batch C catch-up: merged the new S2F-013 head (ee8a6da, contains new S2F-012 head and origin/main 7814042) into claude/s2f-015-winback-email-job.
+  - `spec/jobs/retry_policy_spec.rb`: this side's `WinbackEmailJob => []` and main's `TrophyBeatenNoticeJob => [1, 1]` in other_delivery_jobs; kept both.
+  - `spec/queue/solid_queue_end_to_end_spec.rb`: kept both examples (WinbackEmailJob sends once; TrophyBeatenNoticeJob claims the holder's cap) and both class names in the "covers every job class" list.
+  - `docs/app_map.yml` (email feature): this side's summary ("sent by a daily capped job"), its two spec globs and the daily-job paragraph; S2F-013/main's Types paragraph and the corrected sentence "the sender (S2F-015) does both; the admin preview (S2F-013) checks the flag and never sets it".
+  - `config/recurring.yml` auto-merged: all of main's entries plus `winback_email`. TYPES = winback, trophy_beaten. No gate files differ from main.
+  - Local: bin/app-map --check OK; rubocop on 18 changed Ruby files clean; bin/spec-for --no-system over the whole chain's diff vs origin/main (23 files, 116 spec files) 2214 examples, 0 failures, 63 pending. CI gate on e940ebd: success.
+  - Verdict: resolved
+  - Catch-up: not clean (three conflicted files). Old base 05de6ea, old head b1fe5c9, new main 7814042, new head e940ebd.
+
+## Release
+
+2026-12-13: batch C, PR 285 merged (merge commit) as 3d58a0829033f735a00f02e0baec7dbc6dc4310a; rollback target Heroku v149 (7814042). Win-back email stays off: no FEATURE_WINBACK_EMAIL set.
