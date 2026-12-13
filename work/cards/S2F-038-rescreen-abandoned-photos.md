@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: [7896911376, 7896911416]
 skills: [test, admin, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: hard_stop/medium
 pr: 279
 ---
 
@@ -146,3 +146,12 @@ Checks:
 - Not a blocker, carried over from review: a re-queued photo whose job has not finished before the next hourly sweep is queued again, as `pending` photos already are. "Exactly one extra job" therefore assumes the queue drains within the hour (a job's retries take about 6 minutes). The daily limit still bounds the total.
 
 Verdict: pass
+
+## Risk
+Verdict: hard_stop (billing, approved by Scott; see below)
+- Tier medium, 20 structural points (size: 12 files, 765 lines). Changed-line coverage 100.0% (16/16), tier needs 90%. Full non-system run on head 2e2a2a6: 4246 examples, 0 failures.
+- CI: `CI gate` on 2e2a2a6 completed, success.
+- Hard stop: billing, `docs/azure_cost_controls.md` (script exit 2). Approved by Scott under his standing instruction (take the recommended answer unless extremely high risk), logged in `work/decisions.md` on 2026-12-13 ("orchestrator gate S2F-038: approved (billing hard stop)"). One-time extra job per pre-cutoff abandoned photo, lifetime ceiling 20 calls, daily ceiling 240 calls unchanged.
+- Remaining hard stops besides billing: none. The script reports only the billing one.
+- Gaps: 0. (Non-blocking, from review: a re-queued photo whose job has not run by the next hourly sweep is queued again; the daily limit still bounds it.)
+- Merge is allowed on the recorded billing approval; the script verdict stays hard_stop because it cannot read the approval.
