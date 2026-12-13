@@ -1,7 +1,7 @@
 ---
 id: S2F-020
 title: The app can tell when an angler is back after 30+ quiet days and has not been welcomed for it yet (no UI yet)
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-020-welcome-back-eligibility
 depends_on: [S2F-002]   # reuses AnglerActivity (the one definition of "active")

@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences

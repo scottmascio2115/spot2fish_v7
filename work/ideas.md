@@ -137,3 +137,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: A weekly check that emails lapsed anglers who logged catches in the same week last year, with their own catches from that week and a log-a-catch button. Uses I-007's opt-out and caps. Flag `year_ago_email`.
 - Value: medium  ·  Effort: S
 - Risks: own data only; depends on I-007's unsubscribe work.
+
+## I-012: Heroku build smoke check fails when a recurring job fires during it
+- Kind: health
+- Source: qa (S2F-004 run, 2026-12-13)
+- Status: new
+- Problem: CI check "Heroku buildpacks build, release and web" fails with `FAILED: before the request no job has ever been stored` (`script/runtime_smoke/heroku_image_stage.rb:342`) when it runs at a minute a recurring task fires (`sweep_failed_jobs` at minute 42; possibly `operations_check` every 10 minutes). It turned CI gate red on PR 262 head e4691fd (test-only commit; same check green on 89f23c7) and on PR 258 round 1.
+- Evidence: PR 262 check run on e4691fd at 03:42:02Z; config/recurring.yml schedules.
+- Proposal: make the "before the request" assertion count only jobs the request enqueues (for example UnfurlLinkJob), not recurring-task executions, with a spec that runs it while a recurring job is stored.
+- Value: medium  ·  Effort: S
+- Risks: gate_integrity if the file counts as a CI gate script; Scott merges.

@@ -1,7 +1,7 @@
 ---
 id: S2F-010
 title: A signed one-click unsubscribe page and per-type email opt-outs exist (no email links to them yet)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-010-signed-unsubscribe
 depends_on: []          # card ids that must be merged first
@@ -14,8 +14,8 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [migration, test, check, frontend]
-attempts: { review: 1, qa: 1, tests: 0, conflicts: 2, refine: 1 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+attempts: { review: 1, qa: 1, tests: 1, conflicts: 2, refine: 1 }
+risk: auto_merge/high         # set by risk-scorer
 pr: 258
 ---
 
@@ -136,24 +136,19 @@ S2F-014 then points the existing emails' footers and `List-Unsubscribe` headers 
 - Optional review item: the `third-party analytics` example now checks that the invalid page does not echo the token it was actually sent (`'not-a-token'`), so the assertion can fail.
 
 ## Review
-History: round 1 (head 87ed722): changes, 2 findings (red CI gate from upgrade-path NEW_COLUMNS; GA/Plausible scripts sent the token via document.location). Round 2 (head 477b40f): approve, 0 findings. Round 3 (this review, head 49d0d4e, after QA round 1 and the merge of main at ba07ebb).
+History: round 1 (head 87ed722): changes, 2 findings (red CI gate from upgrade-path NEW_COLUMNS; GA/Plausible scripts sent the token via document.location). Round 2 (head 477b40f): approve, 0 findings. Round 3 (head 49d0d4e): approve, 0 findings (one optional: dead `data-turbo` guard in the QA spec). Round 4 (this review, head d7c7b6d).
 
 Verdict: approve
 
-QA round-1 finding (Turbo Drive refused the 200 HTML form response): fixed. `app/views/unsubscribes/create.turbo_stream.erb` replaces `#unsubscribe` (now the id on `show.html.erb`'s container) with the shared `_result` partial; a request without the turbo-stream Accept (RFC 8058 one-click POST) still renders `create.html.erb` with 200, so criterion 4 is unchanged. Invalid tokens still render `invalid.html.erb` with 404 under a Turbo Accept (request formats include html, and Turbo renders 4xx form responses). The turbo-stream format finds no `home` layout, so the stream is bare; the `:app` variant falls back to the same template. `@stops` is one of two server constants, escaped by ERB; the stream does not echo the token (asserted).
+Since 49d0d4e: QA commits dbdd5f8 and b101d24 touch only `spec/requests/one_click_unsubscribe_qa_spec.rb`, and merge d7c7b6d (parents b101d24 and 9ec9b0c = current origin/main) is clean: `git show --remerge-diff` is empty, and every non-QA file changed between 49d0d4e and d7c7b6d (`app/services/admin_metrics.rb`, `app/services/angler_activity.rb`, their two specs, `docs/app_map.yml` admin feature) carries exactly the lines of S2F-002's 9ec9b0c. No application code, view, migration or card-owned app_map entry of S2F-010 changed.
 
-Tests: `spec/requests/one_click_unsubscribe_spec.rb:104` fails without the change (no `#unsubscribe` -> `css` size 0; no turbo_stream template -> media type `text/html`) and asserts the write, the stream target, the result text, no token, and that a plain one-click POST is still HTML. QA's `one_click_unsubscribe_qa_spec.rb` Turbo example passes now. The round-2 optional item is done: the analytics example now checks the token actually sent (`'not-a-token'`), so it can fail. Browser proof: the new journey in `e2e/journeys.spec.ts` (GET writes nothing, click, result heading, button gone, readback `['winback']`, enrolled true) ran in the green `Playwright e2e` job.
+QA spec change: the Turbo Drive example no longer skips through `next if data-turbo == 'false'` (the round-3 optional item, now done). It asserts the form is inside `#unsubscribe` and not opted out of Turbo, a 200 `text/vnd.turbo-stream.html` answer, a `replace` stream targeting `unsubscribe` whose template has the result text, the `winback` opt-out written and enrollment kept. Nothing loosened; no stubs; b101d24 is line-wrapping only.
 
-Merge of main (ba07ebb): the branch's diff against origin/main is only this card's files; it merges cleanly onto the current origin/main (no commits on main since). `e2e/route_coverage.yml` lists `unsubscribes#show` as public with the pages smoke and the journey; `spec/routing/e2e_route_coverage_spec.rb` passes in CI. The pages smoke (`e2e/pages.spec.ts`) uses a made-up token, is read-only and expects the 404 page, so it is safe against production. The backdoor commands `unsubscribe_link` and `email_preferences` live in `e2e/support/backdoor/commands.rb`, which only loads under `Rails.env.test?` with `E2E_REAL_BACKENDS=1`, bound to 127.0.0.1: no new production surface.
-
-CI gate on 49d0d4e: success. Every check run on the head completed with success (RSpec, RSpec (system), Playwright e2e, Tests accompany code, mutation shards 1-4, Deployed schema migrates, Old release on the new schema, Brakeman, ERB lint + migration guard, ESLint + tsc, RuboCop, Vitest, Runtime smoke, gitleaks, among others). No `.github/`, `script/ci/` or `bin/ci-*` file in the diff. Idea I-007 is `Source: scott`, so the untrusted-input check does not apply.
+CI gate on d7c7b6d: completed, success. No `.github/`, `script/ci/` or `bin/ci-*` file in the diff. Idea I-007 is `Source: scott`, so the untrusted-input check does not apply.
 
 No blocking findings.
 
-Optional:
-- `spec/requests/one_click_unsubscribe_qa_spec.rb` ("the confirmation button shows the result in a browser running Turbo Drive"): `next if form['data-turbo'] == 'false'` lets the example pass without asserting anything if the form ever opts out of Turbo. Now that the fix is a turbo-stream, the guard is dead; dropping it would make the example pin the chosen behaviour.
-
-Review-only principles: 1 ok (no coordinates; the token stays out of the stream, logs, Sentry and third-party scripts); 2 n/a; 3 ok (no new disables in round 3; earlier ones unchanged and true); 4 n/a; 5 n/a (the form is not in a turbo-frame; its Turbo success path is a stream and its failure path a 404 page Turbo renders); 6 n/a; 7 n/a; 8 ok (no backfill; additive migration unchanged since round 2); 9 ok (the new request example fails without the change; no stub of the thing under test; the backdoor only plants and reads back state); 10 n/a (no content surface); 11 ok (same single-column page, QA checked 390px; covered by request specs and the Playwright journey, no system spec added); 12 ok (no account details in commits, PR text, comments or logs).
+Review-only principles: 1 ok (no coordinates; token stays out of stream, logs, Sentry, third-party scripts); 2 n/a; 3 ok (no new disables since round 3); 4 n/a; 5 n/a (form not in a turbo-frame; Turbo success is a stream, failure a 404 page Turbo renders); 6 n/a; 7 n/a (merged AdminMetrics code is S2F-002's, already reviewed on main); 8 ok (no backfill; migration unchanged since round 2); 9 ok (QA example now pins the stream and the write, no stub of the thing under test); 10 n/a; 11 ok (unchanged UI; covered by request specs and the Playwright journey); 12 ok (no account details in commits, comments or logs).
 
 ## Conflicts
 History: round 1 (2026-12-13): origin/main 3c2e393 (#259, #260) merged into the branch at 477b40f. Clean, no conflicts.
@@ -193,3 +188,78 @@ Tests worth the tick: CI gate success on 49d0d4e, including Tests accompany code
 bin/verify (b101d24): app map OK; rspec 4402 examples, 281 failures, all in `spec/system` (Chrome download blocked here; green in CI); then by hand: rubocop 681 files clean, `bin/lint` pass, brakeman 0 warnings, vitest 292 passed.
 
 Verdict: pass
+
+## Migrations
+History: round 1 (head d7c7b6d): pass, 0 findings.
+
+Verdict: pass
+
+Script: `bin/migration-guard --base origin/main` exit 0 ("pass, 1 migration(s)").
+
+Own review of `db/migrate/20261212130000_add_email_preferences_to_users.rb`: 0 findings. Additive only (two new columns, constant default `[]` NOT NULL is safe because it has a default; old code ignores them), `with_lock_retries` + `disable_ddl_transaction!` + `if_not_exists`/`if_exists`, reversible `down`, no backfill, no index.
+
+Round trip (scratch DB spot2fish_guard_s2f_010, dropped after):
+- schema load of origin/main + db:migrate: ok
+- committed db/schema.rb matches migrate output: ok
+- db:rollback STEP=1: ok
+- rolled-back schema vs base (minus version): identical
+- re-migrate, schema.rb unchanged: ok
+
+## Risk
+History: round 1 (head d7c7b6d): more_tests/high, 3 gaps (script file-name heuristics: controller and concern spec paths, request spec not updated). Round 2 (this round, head e9f67d4).
+
+Verdict: auto_merge (script exit 0)
+Tier: high, 65 structural points (+20 auth app/models/user.rb, +15 schema migration + db/schema.rb, +5 routes, +25 size: 28 files, 1010 lines).
+Changed-line coverage: 100.0% (55/55), tier needs 95%. Whole-suite line coverage 97.34%.
+Specs: bin/rspec without spec/system: 4146 examples, 0 failures (62 pending, Azurite not reachable here). System specs cannot start Chrome here; CI covers them.
+CI gate on e9f67d4: completed, success (31 check runs, none failed).
+Hard stops: none.
+
+Gaps: none. The three round-1 gaps are closed by spec/requests/unsubscribes_spec.rb and spec/models/concerns/email_preferences_spec.rb; e9f67d4 changes only specs and the app_map specs list since d7c7b6d. My sanity check raised nothing. The privacy LOWs (no /unsubscribe throttle, non-expiring token) are deliberate per the card and are follow-up ideas, not gaps.
+
+## Visual
+History: round 1 (2026-12-13, head d7c7b6d vs origin/main 9ec9b0c): pass, 0 breakages.
+
+Setup: scratch DB `spot2fish_visual_s2f-010` (seeded on main, migrated on the branch, dropped after); main on :3031, branch on :3032; `playwright.visual.config.ts`, desktop (Desktop Chrome 1280) and mobile (Pixel 7, 412).
+
+Pages compared to main: the default list (`/`, `/discover` as guest; `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit` as angler; `/admin`) plus `/email_enroll` (the sibling `home`-layout page, and every layout renders the touched `layouts/_analytics.html.erb`). 22 screenshots per run; both comparison runs: 22 passed, no diffs. Baseline: `/home/user/wt/visual/S2F-010/baseline/{desktop,mobile}/`.
+
+New pages (no baseline on main; the route doesn't exist there), captured on the branch with a seeded member's real token, desktop and mobile, web UA, Turbo Native `:app` UA and JS disabled (the plain-HTML POST that `create.html.erb` serves): `/unsubscribe?token=…&type=winback` (show, then after the button), `/unsubscribe?token=…` (no type: show, after), and a tampered token (404 page). Screenshots: `/home/user/wt/visual/S2F-010/branch-pages/{desktop,mobile}-{web,app,nojs}-{winback,all}-{show,after}.png`, `{desktop,mobile}-{web,app}-invalid.png`.
+- Show page: heading, one sentence naming what stops, one filled `m3-btn m3-btn--filled` pill (Material styling intact). Same layout, margins, type scale and button as `/email_enroll`. Criterion 3 ("a page naming what will stop ... with one filled button"): intended.
+- After the button: the Turbo stream swaps in "You're unsubscribed" plus what stops, button gone; the no-JS POST renders the same content as a full page. Criterion 4: intended.
+- Invalid token: "This unsubscribe link isn't valid" plus a hint, same layout. Criterion 5: intended.
+- No horizontal scroll at any viewport (scrollWidth <= innerWidth: 412/412 on mobile), no overlap or clipping, text wraps cleanly on mobile, contrast is the app's normal dark-on-light. The only console error is the 404 document itself on the invalid page (expected).
+- Minor copy note, not a breakage: the no-type result reads "You will no longer get all Spot2Fish emails." ("any" would read more naturally). The wording comes from the card's own `ALL_EMAIL` string.
+
+Noise: none.
+
+Verdict: pass
+
+## Privacy
+Privacy-auditor, head d7c7b6d, 2026-12-13: 0 HIGH, 0 MEDIUM, 2 LOW. Pass (no HIGH).
+- LOW: `config/initializers/rack_attack.rb:141-149` throttles only `POST /email`; the new `GET/POST /unsubscribe` have no throttle (signed token, so only a valid-vs-404 signal). Follow-up: add `/unsubscribe` to the throttle with a spec.
+- LOW: `generates_token_for :unsubscribe` has no expiry or embedded state, so an old link stays valid (opt-out only, reads no data back). Deliberate per the card; possible follow-up: embed `email` so it invalidates on email change.
+- Clean: no coordinates, token-only lookup (no ids from params), 404 for bad tokens, CSRF skipped only on create, token kept out of referrer, analytics, canonical, logs and Sentry. Auditor asked to confirm the e2e backdoor (`unsubscribe_link`) loads only in test with E2E_REAL_BACKENDS=1 on 127.0.0.1; the round-3 reviewer confirmed that.
+
+## Tests
+History: round 1 (2026-12-13, head d7c7b6d -> e9f67d4): this round.
+
+Commit `e9f67d4` "Add tests for S2F-010 risk gaps" (tests and `docs/app_map.yml` specs list only, no app code).
+
+Gaps closed (3 of 3):
+1. `missing_spec` for `app/controllers/unsubscribes_controller.rb`: closed by `spec/requests/unsubscribes_spec.rb` (the script's second candidate path).
+2. `missing_spec` for `app/models/concerns/email_preferences.rb`: closed by `spec/models/concerns/email_preferences_spec.rb`. It does not repeat `spec/models/email_preferences_spec.rb` (the opt-out writers). It covers the `generates_token_for :unsubscribe` token: it resolves to its owner only, it survives opt-outs, it does not work as a `signed_id` or `find_signed` credential (either way round), and the email is not readable in it. It also covers `marketing_recipients`, which moved into the concern: enrolled real members and the founder are included; personas, unenrolled, smoke-test and blank-address accounts are left out; opting out of one type keeps you, opting out of all removes you.
+3. `request_spec_not_updated` for the controller: closed by the same new request spec. It has 9 examples. GET: signed-out confirmation with no-referrer and no email shown; a mail-scanner prefetch with the one-click body in the query writes nothing; an invalid token gets a 404 with no-referrer and the token is not echoed. POST: a type opt-out touches only the owner; the signed-in owner can use it; `type[]=winback` (array) opts out of all email; an already-unenrolled member still gets 200 plus the type entry; an old link still works after the member changes their email; `token[k]=` (hash) and a `signed_id` with purpose `:unsubscribe` both get a 404 and change no one.
+
+Proven to fail without the change: I moved `unsubscribes_controller.rb` and `email_preferences.rb` aside and checked out `user.rb` and `routes.rb` from origin/main. Result: 14 of the 15 new examples failed. They were then restored. The one that passed is `marketing_recipients` "reaches real, enrolled members ... and nobody else". That scope already existed on main and this PR only moves it, so it is a pure refactor check and is expected to pass.
+
+Bugs found: none. All 15 new examples pass on the branch.
+
+Privacy LOW (no `/unsubscribe` throttle): considered, not a bug. The design decision "No rack-attack rule: the token is unguessable" makes this deliberate. A request without a valid HMAC-signed `generates_token_for` token gets a 404 that tells it nothing. A valid token can only opt its own owner out, so brute force gains nothing to throttle against. This is unlike `POST /email`, which acts on any address typed in. Adding a throttle is at most a hardening follow-up idea, not a defect on this card. Related: the second LOW (old links stay valid after an email change) is now pinned as current, intended behaviour by "keeps an old link working after the member changes their email address". If a later card embeds `email` in the token, that example must change.
+
+Runs: new specs 15/15 green. Full `bin/rspec`: 4427 examples, 281 failures, all in `spec/system` (Chrome cannot start here). Line coverage 97.34%. rubocop is clean, `bin/test-hygiene` is clean, `bin/app-map --check` is OK.
+`bin/risk-score`: `Risk: auto_merge  (tier high, 65 structural points, 28 files, 1010 lines)`, changed-line coverage 100.0% (55/55), no gaps.
+CI gate on e9f67d4: completed, success.
+
+## Release
+- 2026-12-13 merged as af722745d190819cb8c53600839b84ed87b920e2 (PR 258, head e9f67d4); previous release v133 (9ec9b0cc183b2c68c2c4c0591646d4e923ffa367); awaiting release-watcher.
