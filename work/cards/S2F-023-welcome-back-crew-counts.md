@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [feed, spot-privacy, test, check]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 268
 ---
@@ -113,3 +113,14 @@ Optional:
 - `public_catch(viewer, at: 41.days.ago)` does not really test "the viewer's own": the viewer can never be in `crew_ids`, and 41 days ago is outside the window anyway. A catch inside the window would make that line meaningful.
 
 Review-only principles: 1 ok (counts only, no coordinates/bbox/distance); 2 n/a (no signed-out surface, no caller); 3 ok (no disables added); 4 n/a (no AzureService); 5 n/a (no forms); 6 ok (window uses the injected `now`, not wall clock; not feed pagination); 7 n/a (not admin); 8 n/a (no backfill/migration); 9 ok (all five specs fail without the change, nothing under test is stubbed); 10 ok (blocks either way excluded; under-review content excluded via `not_under_review`); 11 n/a (no UI); 12 ok (no personal details in commit, PR text, comments or logs).
+
+## Conflicts
+History: 2026-12-13 catch-up with main b0ac961 (PR 262 chooseOption fix and lapsed-anglers admin section): no conflicts.
+
+- Files: none conflicted. `docs/app_map.yml` changed on both sides, but in different hunks that git auto-merged. Main updated the admin-dashboard summary and win-back notes (`_winback` partial, "Recent sign-ins"). This branch updated the welcome-back notes (crew_catch_count / crew_spot_count). The merged file keeps both, and `bin/app-map --check` is OK.
+- Old base 9533772, old head 4423900, new main b0ac961, new head f7c37b8 (merge commit; message is git's default "Merge remote-tracking branch 'origin/main' into ...", pushed without the session trailer, not amended because the branch is pushed).
+- Card diff identity: `git diff 9533772 4423900` equals `git diff b0ac961 f7c37b8` apart from `index` lines (verified with diff).
+- Verification (cloud session; Chrome 158 vs chromedriver 147, so system specs cannot start locally): the bin/verify run had 4451 examples. 281 failed, all `spec/system` browser startup failures. Every non-system example passed, including spec/services/welcome_back_spec.rb and spec/requests/admin_spec.rb (57 examples, 0 failures). bin/rubocop, bin/lint (incl. migration guard), brakeman (0 warnings), yarn test and bin/app-map --check were run by hand: all green. System specs left to CI.
+- CI gate on f7c37b8: success (incl. RSpec (system) and Playwright e2e).
+- Catch-up: not clean. old base 9533772, old head 4423900, new main b0ac961, new head f7c37b8. Reason: `docs/app_map.yml` was changed by main since the old base and is also in the card's diff. The other two conditions hold (no conflicts; card diff identical).
+- Verdict: resolved

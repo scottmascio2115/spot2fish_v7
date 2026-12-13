@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check, spot-privacy]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 2 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
 pr: null
 ---
@@ -24,6 +24,10 @@ pr: null
 "No surprise emails or pushes" means a new email type ships with its own one-click opt-out, which S2F-010 (page,
 per-type opt-outs) and S2F-014 (`unsubscribable(user, type:)`) already provide. This card adds the email type, the
 mailer and the job's email delivery.
+
+The number it moves: weekly active anglers (`work/strategy.md` goal), through behaviour 2, "an angler comes back
+between trips". An admin sees it on `/admin` in S2F-036's "Trophy notices" section (members notified in the last
+7 days, and how many logged a catch or saved a spot after their notice).
 
 ## Acceptance criteria
 
@@ -78,6 +82,9 @@ mailer and the job's email delivery.
 ## DEFERRED (needs Scott)
 - Turning the email on: Scott sets `FEATURE_TROPHY_BEATEN_NOTICE` (`admins`, then `on`). Agents only ever set it
   `off`.
+- Scott should set the flag beyond `off` only after S2F-035 (the `/me/edit` switch, which the strategy rule "No
+  surprise emails or pushes" requires before a new email or push type goes out) and S2F-036 (the `/admin` metric
+  that measures it) are released. Until then it stays unset (off) in production even if this card ships.
 
 ## Notes for the developer
 - Files: `app/models/concerns/email_preferences.rb`, `app/controllers/unsubscribes_controller.rb`,
@@ -98,5 +105,6 @@ mailer and the job's email delivery.
   2. Name the number in `## Why`: weekly active anglers, behaviour 2.
   3. In `## DEFERRED (needs Scott)`, say Scott should set the flag beyond `off` only after S2F-035 (the settings switch, which the strategy requires before a new email or push type goes out) and S2F-036 are released. Do not add a criterion for this.
   Criteria 1 to 6, the copy, the `/trophies` link and the opt-out order are fine as written.
+- 2026-12-13 refiner: revised per judge fixes 1-3. New card S2F-036 (admin metric on `/admin`, depends on S2F-032); it touches `admin_metrics.rb` and the dashboard view, none of this card's files, so overlaps unchanged. `## Why` names weekly active anglers, behaviour 2; DEFERRED holds the flag until S2F-035 and S2F-036 are released. Criteria unchanged.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

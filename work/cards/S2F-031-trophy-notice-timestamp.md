@@ -1,7 +1,7 @@
 ---
 id: S2F-031
 title: Users can record when they were last told a trophy record was beaten (schema only, nothing reads it yet)
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-031-trophy-notice-timestamp
 depends_on: []          # card ids that must be merged first
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [migration, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 270
 ---
 
 ## Why
@@ -64,3 +64,14 @@ the column, so the idea has one schema card and the rest can ship without touchi
 - 2026-12-13 judge: approve. 3 criteria with specs (migration spec, upgrade-path NEW_COLUMNS, Rollback safety); one additive nullable column modelled on S2F-020; flag none is right (nothing reads it); no hard stop.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/270 (head 26e587b66d2ed1fa677c166d9bb8165a78c1a1ce, base main b0ac961)
+- Cloud session, so no `bin/verify` (no Chrome). These stages passed by hand on 2026-12-13: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (4167 examples, 0 failures, 62 pending), `bin/rubocop`, `bin/lint` (includes migration guard: pass, 1 migration), `bundle exec brakeman` (no warnings), `yarn test`, `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage` (after `yarn test:coverage`). `CI gate` on the head sha: success (all 29 other checks success, including RSpec (system), Playwright e2e, "Deployed schema migrates to this commit" and "Old release on the new schema").
+- SPEC_CLOCK utc-midnight / month-end / year-end / leap-day: the migration spec and verify_data spec pass under each. They create no dated records (the migration spec inserts raw rows with no timestamps).
+- Criteria:
+  1. `spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb` "adds the column as nullable and reverses" (+ "runs outside a DDL transaction and is a no-op on a second run"); written first, failed (migration missing), then passed. `bin/migration-guard`: pass. Also checked `db:rollback` / `db:migrate` locally.
+  2. `NEW_COLUMNS['users']` has `'trophy_beaten_notified_at' => nil`; `spec/upgrade_path/verify_data_spec.rb` fixture adds the column. With the fixture but without the NEW_COLUMNS entry the spec went red ("unexpected new column(s) trophy_beaten_notified_at"). Upgrade path workflow green in CI.
+  3. Rollback safety ("Old release on the new schema") green in CI.
+- Files: `db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb`, `db/schema.rb`, `spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb`, `script/upgrade_path/verify_data.rb`, `spec/upgrade_path/verify_data_spec.rb`, `docs/app_map.yml` (migration + spec under `trophies`, a note about the column added).
+- For the reviewer: the migration and spec are the welcome-back ones with the name changed. Side note, not from this change: `bin/rspec spec/upgrade_path/verify_data_spec.rb` run by itself errors in `spec_helper` (`uninitialized constant DatabaseCleaner`) because nothing loads `rails_helper`. It passes when run with any rails_helper spec and in the full suite. Same on main.

@@ -1,7 +1,7 @@
 ---
 id: S2F-004
 title: /admin shows weekly active anglers, lapsed anglers (30/60/90+ days) and how many came back
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: rolled_back        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-006             # the work/ideas.md entry this came from
 branch: card/S2F-004-admin-lapsed-anglers-section
 depends_on: [S2F-002]   # needs AdminMetrics#weekly_active_anglers, #lapsed_anglers, #returned_anglers, #winback_series
@@ -216,3 +216,6 @@ Verdict: pass
 
 ## Release
 - 2026-12-13: PR 262 squash-merged as b0ac961a82e67dca62ff109b8fc9ac65ea667738 (head 2ed95c1). Previous release: v135, commit 95337723049177539dbe7dc087ec60d4f0b25847 (rollback target). Flag lapsed_anglers_admin unset in production. Release-watcher next.
+
+- 2026-12-13 release-watcher: Heroku released the merge as v136 at 07:05:19Z (previous v135, 95337723). Post-deploy gate https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49080014542 FAILED: bin/post-deploy-check passed; Playwright smoke 57 passed, 1 failed (e2e/smoke.spec.ts:147 sign-up journey, flash "confirmation link has been sent" not visible, twice). v135 passed the same gate. Sentry watch not run to term (gate failure ends the watch). The flag was unset in production so flag-off did not apply; `bin/release-watch rollback 135` made release v137 (v135 code) at 07:09:10Z. Post-rollback gate not started: this session cannot dispatch workflows (403); Scott to run smoke.yml with expected_revision=95337723049177539dbe7dc087ec60d4f0b25847 and wait_minutes=5. Fix idea: I-013 (attempt 1 of 2). Release freeze on main until the fix is released.
+- Status: rolled_back

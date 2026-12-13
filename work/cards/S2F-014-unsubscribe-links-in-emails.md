@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences
@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
 risk: auto_merge/low
 pr: 263
 ---
@@ -141,3 +141,18 @@ Privacy-auditor, head 7751376, 2026-12-13: 0 HIGH, 0 MEDIUM, 1 LOW. Pass (no HIG
 - LOW: `app/models/concerns/email_preferences.rb:19` (unchanged here) `generates_token_for :unsubscribe` never expires, and this PR puts the token in 7 more emails; anyone with an old email can opt that member out. Opt-out only, no data exposed; deliberate per S2F-010. Note, don't block.
 - Clean: no spot or coordinate data; every mailer tokenizes its own recipient (no ids from params); headers carry only the signed URL from `mailer_site_url`; nothing sent to Sentry, AI or analytics; flag-off footer keeps the old link.
 - Product note: transactional mails (report under review, photo removed) now carry an opt-out-of-all link.
+
+## Conflicts
+History: round 1 (2026-12-13, catch-up to main b0ac961 after S2F-020 #264 and S2F-004 #262): merged with no conflicts.
+
+Files: none conflicted. Main also changed two files this card changes, and git merged both automatically:
+- `docs/app_map.yml`: main (S2F-020/S2F-004) added welcome-back service, migration and admin win-back entries; this card added `spec/mailers/unsubscribe_headers_spec.rb` plus a new summary and notes for `email_broadcasts`. The two changes touch different hunks, and both are kept.
+- `e2e/journeys.spec.ts`: main (S2F-004) imported `chooseOption` and used it in two select interactions (spot visibility, trip spots); this card rewrote the "unsubscribe" journey. The changes touch different regions, and both are kept.
+- `db/schema.rb`: main's version (S2F-020 `welcome_back_seen_at`). This card has no migration, so I only reloaded the test DB from it.
+
+Verification: in this cloud session Chrome cannot be downloaded, so I did not run `bin/verify` as one command. I ran each stage by hand at ef468c0: `bin/app-map --check` OK; `bin/rspec` without `spec/system`: 4179 examples, 0 failures, 62 pending; `bin/rubocop`: 0 offenses; `bin/lint`: ok (migration guard: no new migrations); brakeman: 0 warnings; `yarn test`: 292 passed. Targeted run (spec/mailers, both unsubscribe request specs, welcome_back, admin, migrations): 178 examples, 0 failures. CI covers system specs and Playwright: see `CI gate` below.
+
+Catch-up: not clean. Old base af72274, old head 7751376, new main b0ac961, new head ef468c0. The merge had no conflicts, and the card's diff is identical except for hunk line offsets (no content changes). It still fails the rule's second condition: main changed `docs/app_map.yml` and `e2e/journeys.spec.ts`, and the card's diff touches both.
+
+Verdict: resolved
+CI gate on ef468c0: success.

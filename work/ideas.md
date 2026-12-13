@@ -147,3 +147,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: make the "before the request" assertion count only jobs the request enqueues (for example UnfurlLinkJob), not recurring-task executions, with a spec that runs it while a recurring job is stored.
 - Value: medium  ·  Effort: S
 - Risks: gate_integrity if the file counts as a CI gate script; Scott merges.
+
+## I-013: Release of S2F-004 failed the post-deploy gate (sign-up journey), rolled back to v135
+- Kind: health
+- Source: release
+- Status: picked
+- Fixes: S2F-004
+- Release attempt: 1
+- Problem: Heroku v136 (merge b0ac961, PR 262) went live at 2026-12-13T07:05:19Z. Post-deploy gate run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49080014542 failed: gate 1 (bin/post-deploy-check) passed, gate 2 (Playwright smoke) had 57 passed, 1 failed: `e2e/smoke.spec.ts:147` "signing up > a new angler signs up, confirms, signs in to the feed, and is removed again". Failed on the first try and on retry 1 at `expectFlash` (e2e/support/journey.ts:154, called from smoke.spec.ts:180): the `#flash` text "confirmation link has been sent" never became visible within 10s. The previous release (v135, 9533772) passed this same gate (run 49074751731).
+- Evidence: gate run above; Sentry watch did not complete (rolled back before it ran to term); no Sentry issue ids read. The card's diff touches admin views, e2e/support/journey.ts (new chooseOption helper) and e2e/journeys.spec.ts, so the cause is unproven: candidates are the sign-up flash or confirmation mail path in production (S2F-020 and S2F-010 shipped earlier, passing), or a production-only effect of the e2e helper change. The refiner must reproduce before choosing between a fix and a revert.
+- Rollback: `bin/release-watch rollback 135` created Heroku release v137 running the v135 code. The flag lapsed_anglers_admin was never on in production, so flag-off did not apply. The post-rollback gate could not be started from this session (HTTP 403 on workflow dispatch).
+- Value: high  ·  Effort: S
