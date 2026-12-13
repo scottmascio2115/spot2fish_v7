@@ -1,7 +1,7 @@
 ---
 id: S2F-011
 title: Anglers can switch off spot-and-catch reminder emails from Edit profile
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-011-email-preferences-setting
 depends_on: [S2F-010]   # card ids that must be merged first
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [frontend, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/low
 pr: 265
 ---
 
@@ -121,3 +121,39 @@ Unhappy paths: signed out GET/PATCH `/me` -> sign in, nothing written (QA spec);
 Notes (not failures): after signing in from the unsubscribe page's link, Devise lands on `/feed`, not back on `/me/edit` (criterion says "as today"; possible follow-up). Local `bin/verify` stops at rspec: 285 failures, all `spec/system/*`, because this sandbox's ChromeDriver doesn't match Chrome (Azurite examples pending). Remaining gates run by hand: rubocop 0 offenses, `bin/lint` ok, brakeman 0 warnings, vitest 292 passed, app map OK. CI ran the system specs green.
 
 Verdict: pass
+
+## Visual
+History: round 1 (2026-12-13), this review.
+
+Baseline origin/main af72274 (port 3035), branch head 58a6457 (port 3036), same scratch DB `spot2fish_visual_s2f011` (seeded from main), `FEATURE_WINBACK_EMAIL=on` on both servers. Viewports: desktop (Desktop Chrome 1280) and mobile (Pixel 7). Pages: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`), plus the unsubscribe prompt and result page (`GET`/`POST /unsubscribe?token=…&type=winback` as QA Friend, captured by a one-off script because the result page only renders after a POST). Comparison run twice: the same 2 diffs both times, 18/18 other screenshots identical.
+
+| Page | Viewport | Class | Notes |
+|------|----------|-------|-------|
+| `/me/edit` | desktop | intended | Criterion 1: an "Emails" fieldset after "Preferred fishing styles", one checked Material checkbox "Reminders about my saved spots and catches", the supporting line under it, and Save/Cancel pushed down. Nothing overlaps and nothing else moves. |
+| `/me/edit` | mobile | intended | Same as desktop. The label wraps to two lines and stays next to the checkbox. The card and its actions stay inside the viewport. |
+| unsubscribe result | desktop + mobile | intended | Criterion 6: the "Manage email settings" `m3-btn--text` link sits under the confirmation copy and lines up with it. No horizontal scroll (desktop scrollWidth 1265 < 1280; mobile 412 = 412). Its pale pill background is the hover/press state, because the pointer is still where the submit button was clicked. |
+
+Screenshots (removed at cleanup): `/home/user/wt/visual-s2f011/results-run{1,2}/visual-angler-angler-me-edit-{desktop,mobile}/me-edit-{expected,actual,diff}.png` and `/home/user/wt/visual-s2f011/unsub-{main,branch}/{desktop,mobile}-unsubscribe-{show,result}.png`.
+
+Material 3 conventions: the switch uses `f.md_checkbox` (a checkbox, not an `md-switch`, which matches the card's "f.md_checkbox-style markup"), and the fieldset legend matches "Preferred fishing styles". One small inconsistency, not a failure: the supporting line ("At most one every 90 days…") uses `md-typescale-body-small`, a class the app's CSS does not define. It therefore renders at body size (~16px) from the fieldset's left edge, larger than and out of line with the 12px indented `supporting_text` under the text fields above. `spots/_form.html.erb` already uses the same pattern. If you want it to match, route it through the field's supporting-text style.
+
+Noise: none. OSM tiles and YouTube embeds were blocked by the sandbox proxy but are masked (`.leaflet-container`, `iframe`) and identical in both runs.
+
+Verdict: pass
+
+## Risk
+History: round 1 (2026-12-13), this scoring.
+
+Verdict: auto_merge
+Head scored: 58a64570e55d4a30c73a1c09d703422e2dc558c4 (PR 265).
+
+- Tier: low. Structural points: 12 (size only; 10 files, 380 lines). No hard stops.
+- Changed-line coverage: 100.0% (10/10 lines), tier needs 80%.
+- Specs: `bin/rspec` without system specs (Chrome cannot start here): 4168 examples, 0 failures, 62 pending. System specs are covered by CI.
+- CI: `CI gate` on 58a6457 completed/success.
+- Sanity check: params change is gated by an allowlist (`EmailPreferences::TYPES`) and the `winback_email` flag, both tested; no coordinates, no new public page, no migration. Nothing raised.
+
+Gaps: none.
+
+## Privacy
+Privacy-auditor, head 58a6457, 2026-12-13: 0 findings. Pass. Params limited to `EmailPreferences::TYPES` on `current_user` only, behind the flag; the unsubscribe result link is a fixed `/me/edit` with no token; no coordinates, ids from params, or third-party flows. Note: under `admins`, whether the link shows reveals to the token holder whether that member is an admin (the holder already controls that account's email; not counted as a leak).

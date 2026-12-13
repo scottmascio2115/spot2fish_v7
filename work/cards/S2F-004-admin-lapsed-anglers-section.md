@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [admin, frontend, test, check]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 0 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 2, refine: 0 }
 risk: auto_merge/low
 pr: 262
 ---
@@ -85,7 +85,19 @@ sign-ins, which conflicts with the strategy's definition of active. Idea I-006 (
 - 2026-12-12 refiner: created by splitting S2F-002 per judge fix 1 (old criteria 5-7, plus the counts-only/admin-only check split out of old criterion 5).
 - 2026-12-12 judge: approve (round 2, new card from the S2F-002 split). 4 criteria with specs, flag lapsed_anglers_admin, counts only; Judge note added on testing the flag-off case.
 
-<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk
+History: round 1 auto_merge/low at 11f1a70; round 2 (this one) at e1d6690.
+
+Verdict: auto_merge
+Scored head: e1d66909a588398b2bd8eff49be216aa66faca4f. Tier: low, 11 structural points (+5 admin views, +6 size), 8 files, 208 lines. Exit code 0.
+- Changed-line coverage: 100% (0/0 executable Ruby lines; the diff is ERB, specs, e2e and docs), tier needs 80%. Request specs cover all 4 criteria, including the new margin assertion.
+- Specs: full `bin/rspec`: 4432 examples, 282 failures. 281 are `spec/system/**` (Chrome cannot start here; CI runs them). The 282nd, `spec/requests/reports_limit_spec.rb:106` (rack-attack report throttle), is not touched by this diff and passes in isolation (10 examples, 0 failures); treated as an order-dependent flake. Dev and QA saw 0 non-system failures on this code.
+- `CI gate` on e1d6690: completed / success, no failed checks.
+- Hard stops: none. No migration, no iOS, no secrets, no spot coordinates; counts only, behind `lapsed_anglers_admin`.
+- Sanity check: the one change since 11f1a70 is an inline margin-top on the chart card in `_winback.html.erb`. No raise.
+Gaps: none.
+
+## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/262 (head 89f23c7). `CI gate` on 89f23c7: success, including `Playwright e2e`.
@@ -105,20 +117,21 @@ sign-ins, which conflicts with the strategy's definition of active. Idea I-006 (
   - bin/verify 2026-12-13: 4432 examples, 281 failures, all of them `spec/system/**` (Chrome cannot start here, same as before), 0 non-system failures. Run by hand: rubocop, lint, brakeman, yarn test and app-map --check all exit 0.
 
 ## Review
-History: round 1 approve at 89f23c7 (0 findings, 4 optional nits: unawaited listener in `e2e/support/journey.ts:101`, "one in six" vs "20 of 20" wording, missing "Generated with Claude Code" PR line, an unnecessary flag-off stub in the engagement spec). Round 2 is below.
+History: round 1 approve at 89f23c7 (0 findings, 4 optional nits). Round 2 approve at 11f1a70 (0 findings; merge of main clean, QA's e4691fd spec strengthens criterion 1). Round 3 is below.
 
 Verdict: approve
 
-Round 2 re-check at head 11f1a70. Since 89f23c7 there are only two commits: QA's e4691fd and the merge of main af72274 (11f1a70). `CI gate` on 11f1a70: completed / success.
+Round 3 re-check at head e1d6690 (PR 262 head), the fix for the `## Visual` round 1 breakage. The only change since 11f1a70 is e1d6690 (2 files, +3/-1). `CI gate` on e1d66909: completed / success.
 
 Findings: none blocking.
 
-- Branch-only diff: `git diff <merge-base> 89f23c7` and `git diff af72274 11f1a70` are identical apart from blob index hashes (main moved under `docs/app_map.yml` and `e2e/journeys.spec.ts`) and QA's new spec. The S2F-004 hunks in `docs/app_map.yml` and `e2e/journeys.spec.ts` merged cleanly and are unchanged, and `git show --cc` of the merge shows no hand resolution. The merge brings in nothing from S2F-010 beyond what main already has.
-- e4691fd (`spec/requests/admin_spec.rb`, +15, test-only) strengthens criterion 1. With an angler who is active this week but has no 30-day gap, Active is 2 and Came back is 1, so a tile that wrongly reads the Active series now fails. It asserts on the rendered tile and on `AdminMetrics`, and stubs nothing under test. Its data is synthetic (example.com).
+- `app/views/admin/dashboard/_winback.html.erb:22-23`: the chart card now has `style="margin-top: 1.25rem;"`, the same inline gutter `growth.html.erb:31` and `funnel.html.erb:33` already use after a metric grid. No new SCSS or JS, which matches the Design decisions; the ERB comment states why. It fixes exactly the Visual finding and nothing else.
+- `spec/requests/admin_spec.rb:174-175`: the criterion 1 example now asserts `.admin-metric-grid + .admin-chart` carries the margin-top. Without the fix the `style` attribute is nil and the expectation errors, so the assertion fails without the change. It is added to an existing example; nothing is loosened or removed.
+- Scope: whole branch diff against main is still the 8 files reviewed in rounds 1 and 2. No new files, so `docs/app_map.yml` needs no update.
 
-Optional (carried over from round 1, still open): the unawaited `select.evaluate` before `select.click()` in `e2e/support/journey.ts:101`; the "one time in six" comment at `e2e/support/journey.ts:99` versus "20 of 20"; the PR body attribution line.
+Optional (carried over, still open): the unawaited `select.evaluate` before `select.click()` in `e2e/support/journey.ts:101`; the "one time in six" comment at `e2e/support/journey.ts:99` versus "20 of 20"; the PR body attribution line.
 
-Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 n/a · 9 ok (the new QA spec fails against a tile reading the Active series) · 10 n/a · 11 ok (unchanged since round 1) · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 n/a · 9 ok (the new margin assertion fails without the fix) · 10 n/a · 11 ok (Dev checked 412 px; request-level layout assertion, no new system spec needed for an unchanged admin surface) · 12 ok
 
 ## QA
 History: round 1 (this one), no earlier rounds.
@@ -170,18 +183,17 @@ Scored head: 11f1a70. Tier: low, 11 structural points (+5 admin views, +6 size),
 Gaps: none.
 
 ## Visual
-History: round 1 (2026-12-13), no earlier rounds.
+History: round 1 (2026-12-13) fail at 11f1a70: no gap between the win-back tile grid and the "Weekly active anglers" chart on /admin (desktop and mobile).
 
-Baseline origin/main af72274 (port 3033), branch 11f1a70 (port 3034). Same scratch DB `spot2fish_visual_s2f_004` (seeded on main, migrated on branch), `FEATURE_LAPSED_ANGLERS_ADMIN=admins` on both servers. Viewports: desktop (Desktop Chrome, 1280) and mobile (Pixel 7, 412). Pages: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, admin `/admin`) plus admin `/admin/engagement`. The stock spec runs `VISUAL_PATHS` as an angler only, so a scratch copy of `e2e-visual/visual.spec.ts` with `/admin/engagement` added to `ADMIN_PATHS` was used (nothing committed). The comparison ran twice. Screenshots: `tmp/visual/S2F-004/` (`baseline/`, `run1/`, `run2/`, `branch-*.png`). Charts (canvas) are masked by the spec. They were checked unmasked in `branch-winback-{desktop,mobile}.png`: an "Active" and a "Came back" line, legend correct, 12 weekly points.
+Round 2 (2026-12-13). Baseline origin/main 9533772 (port 3037), branch e1d6690 (port 3038), same scratch DB `spot2fish_visual_s2f_004_r2` (seeded on main, migrated on branch), `FEATURE_LAPSED_ANGLERS_ADMIN=admins` on both servers. Main gained S2F-020 (9533772) after round 1; it has no UI, and no page outside /admin differed. Viewports: desktop (Desktop Chrome, 1280) and mobile (Pixel 7, 412). Pages: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, admin `/admin`) plus admin `/admin/engagement`, which was added to `ADMIN_PATHS` in a scratch copy of the spec (nothing committed). The comparison ran twice and both runs matched: 20 passed and 2 failed, the 2 being /admin desktop and mobile. Screenshots: `tmp/visual/S2F-004-r2/` (`baseline/`, `run1/`, `run2/`, `branch-winback-{desktop,mobile}.png`, `branch-engagement-{desktop,mobile}.png`).
 
 | Page | Viewport | Runs | Class | Notes |
 |------|----------|------|-------|-------|
-| /admin | desktop, mobile | 1 and 2 | intended | New "Active & lapsed anglers" section after the KPI grid, before New Anglers/AI Prompts. It has a hint, 4 bucket tiles plus an accent "Came back this week" tile, and the "Weekly active anglers" chart (criterion 1, Design decisions "Placement"). Page height is 1594 -> 2245 (desktop) and 2648 -> 3573 (mobile). `run1/visual-admin-admin-admin-{desktop,mobile}/admin-{expected,actual,diff}.png` |
-| /admin | desktop, mobile | 1 and 2 | **breakage** | The "Weekly active anglers" chart card has no gap above it: its top border touches the bottom border of the metric tiles (0 px measured in both viewports, desktop y=737-739, mobile y=1603-1605 under the blue "Came back this week" tile). The two cards read as one block. Everywhere else in admin, cards are separated by 16-20 px: `growth.html.erb:31` and `funnel.html.erb:33` add `style="margin-top: 1.25rem;"` to an `admin-chart` that follows an `admin-metric-grid`, and engagement/ai_usage put the chart in its own `admin-section`. `_winback.html.erb:22` does neither. Crops: `vis004-crop-desktop.png`, `vis004-junction-{desktop,mobile}.png`. Fix: add the same margin-top to that `admin-chart` (or wrap it in its own section). |
-| /admin/engagement | desktop, mobile | passed both | intended | "Active anglers" becomes "Recent sign-ins" (criterion 4). The title-only change stays under the 1% threshold. Checked directly in `branch-engagement-{desktop,mobile}.png`: same tiles and numbers, layout unchanged. |
-| /profiles | mobile | run 1 only | noise | Angler cards reordered and a transient overlay. The order is `AnglerRanker` with a per-login `RankingSeed` (a new dev login each run). The card does not touch this page, and run 2 passed. |
-| all other default pages | both | passed both | - | No differences. |
+| /admin | desktop, mobile | 1 and 2 | intended | The new "Active & lapsed anglers" section sits after the KPI grid and before New Anglers/AI Prompts (criterion 1, Design decisions "Placement"). Page height went from 1594 to 2265 on desktop and from 2648 to 3593 on mobile. Both are 20 px more than in round 1, which is the gutter fix. `run1/visual-admin-admin-admin-{desktop,mobile}/admin-{expected,actual,diff}.png` |
+| /admin | desktop, mobile | 1 and 2 | fixed (round 1 breakage) | The chart card now sits 20 px below the tile grid in both viewports (measured: `.admin-metric-grid` bottom to `.admin-chart` top = 20). That matches the 1.25rem gutter on growth/funnel. The section is followed by a 40 px gap to the next section, like the other sections. The unmasked crops `branch-winback-{desktop,mobile}.png` show both cards separate, the legend reading "Active" and "Came back", and 12 weekly points. On mobile the sticky app bar overlaps the top of the section in the element crop. That is the crop being taken while scrolled, not a page defect: the full-page `admin-actual.png` shows no overlap. |
+| /admin/engagement | desktop, mobile | passed both | intended | The heading changes from "Active anglers" to "Recent sign-ins" (criterion 4), and the diff stays under the 1% threshold. `branch-engagement-mobile.png` shows the same tiles and layout. |
+| all other default pages | both | passed both | - | No differences. There was no /profiles noise this time. |
 
-Material 3 / consistency check of the new section: it uses existing `admin-section`, `admin-metric`, `admin-metric--accent` and `admin-chart` styling, matching the KPI grid. Labels match the `AdminMetrics` keys. No horizontal scroll on mobile (scrollWidth 412 = viewport). Tiles wrap 2 per row, then the accent tile alone. Text contrast is fine on the accent tile. The only defect is the missing gutter above the chart.
+Material 3 and consistency: the section uses the existing `admin-section`, `admin-metric`, `admin-metric--accent` and `admin-chart` classes. On mobile the tiles wrap 2 per row with the accent tile alone. There is no horizontal scroll on mobile (scrollWidth 412 = viewport). Text on the accent tile has good contrast.
 
-Verdict: fail
+Verdict: pass

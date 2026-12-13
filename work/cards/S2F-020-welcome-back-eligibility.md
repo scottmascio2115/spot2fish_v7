@@ -1,7 +1,7 @@
 ---
 id: S2F-020
 title: The app can tell when an angler is back after 30+ quiet days and has not been welcomed for it yet (no UI yet)
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-020-welcome-back-eligibility
 depends_on: [S2F-002]   # reuses AnglerActivity (the one definition of "active")
@@ -168,3 +168,8 @@ Specs: bin/rspec excluding spec/system: 4160 examples, 0 failures (62 pending, A
 CI: `CI gate` on d8b3ff7 completed/success.
 Hard stops: none.
 Gaps: none (0). Sanity check: no coordinates or user content in the service; migration is additive, nullable, reversible; Old release / Deployed schema / rollback roundtrip checks green.
+
+## Release
+- 2026-12-13 releaser: merged PR 264 as 95337723049177539dbe7dc087ec60d4f0b25847 (squash, pinned to head d8b3ff7). Previous release v134 (af722745d190819cb8c53600839b84ed87b920e2). Release-watcher next.
+- 2026-12-13 release-watcher: Heroku v135 released the merge (created_at 2026-12-13T06:03:40Z, previous v134 af722745). Gate run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49074751731 (Post-deploy gate 95337723): success. Sentry watch 30 min: healthy (16 checks). monitor.yml: no run after release went live, latest earlier run success. No rollback, no idea written.
+- Status: released

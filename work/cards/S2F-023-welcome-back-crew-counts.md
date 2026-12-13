@@ -1,7 +1,7 @@
 ---
 id: S2F-023
 title: The app can count the public catches and spots a returning angler's real crew logged while they were away (no UI yet)
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-023-welcome-back-crew-counts
 depends_on: [S2F-020]   # adds methods to WelcomeBack and uses its #since
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [feed, spot-privacy, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 268
 ---
 
 ## Why
@@ -81,3 +81,14 @@ personas (`FollowGraph#follow_official_accounts`), so counting their seeded cont
 - 2026-12-12 judge: approve (round 2, new card from the S2F-020 split). 5 criteria with specs; official accounts and blocks either way left out of the crew; counts only from public, not-under-review items.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/268 (head 4423900)
+- bin/verify: not run as a whole (2026-12-13). Chrome cannot start in this environment, so I ran each part by hand and all are green: non-system RSpec (4165 examples, 0 failures, 62 pending), bin/rubocop, bin/lint, brakeman (0 warnings), yarn test (292), bin/app-map --check, bin/tests-accompany-code, bin/changed-lines-coverage --only ruby (11/11 lines, 4/4 branches). System specs are left to CI. welcome_back_spec also passes with SPEC_CLOCK=utc-midnight and SPEC_CLOCK=2030-02-28T23:59:00Z, and every record in it is created under travel_to(now).
+- Files: app/services/welcome_back.rb, spec/services/welcome_back_spec.rb, docs/app_map.yml (feed notes).
+- For the reviewer:
+  - The query budget is following ids (1) + blocked_either_way_ids (2) + since (1) + 2 counts = 6. An empty crew returns 0 before touching catches or spots, and the official-accounts spec asserts that no catches/spots SQL is sent.
+  - The crew specs build the service from `User.find` rather than `reload`, because `Blocking#blocked_user_ids` stays memoized on the instance across `reload`. S2F-021 should build WelcomeBack from current_user once per request, which is fine.
+  - In the blocks spec, `Block.insert_all!` skips `sever_followships`, so the follow rows survive (this is the case criterion 4 describes).
+  - I also mutated each guard by hand (11 mutants: not_under_review x2, official, blocks, distinct, both window edges, deleted_at, public_spots, shared_publicly, the empty-crew guard). Every one was killed. welcome_back.rb is not in config/mutation.yml.
+- CI gate on 4423900: **red**. The only failing workflow is Playwright e2e (156 passed, 1 failed): `e2e/journeys.spec.ts:123` "spots: private stays private, public is fuzzed for everyone else, delete" [journeys-desktop]. It timed out at line 198 waiting for `#spot_visibility` (md-outlined-select) to read `public_spot`; it still read `private_spot`. This PR changes no view, JS or controller, only a service with no caller and its spec, and Playwright is green on main at 9533772. So this looks like a timing flake in the select menu, not I-012. My attempt to re-run the job was refused (403, the integration lacks permission), so someone with Actions rights needs to re-run it.
