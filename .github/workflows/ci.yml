@@ -387,6 +387,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install ImageMagick
+        # Photo moderation (ContentModerationService) transcodes every photo to
+        # a JPEG before sending it to Azure, so specs that reach it need
+        # `convert`; the ubuntu-24.04 image does not ship it. Same install as
+        # storage-azurite.yml: only Ubuntu's own package sources (a third-party
+        # source answering 403 failed `apt-get update` there), bounded retry.
+        run: |
+          sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu.sources' -delete
+          bin/ci-retry sudo apt-get update
+          bin/ci-retry sudo apt-get install -y --no-install-recommends imagemagick
+          convert -version
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
