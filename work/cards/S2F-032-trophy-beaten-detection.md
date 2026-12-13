@@ -1,7 +1,7 @@
 ---
 id: S2F-032
 title: A real new trophy record queues one "your record was beaten" notice for the previous holder, at most one a day (delivers nothing yet)
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-032-trophy-beaten-detection
 depends_on: [S2F-031]   # the daily cap writes users.trophy_beaten_notified_at
@@ -136,5 +136,6 @@ between trips". An admin sees it on `/admin` in S2F-036's "Trophy notices" secti
   2. Name the one number this idea moves in `## Why` (strategy "Measurable"): weekly active anglers, behaviour 2 ("comes back between trips"). Point at the admin metric card asked for in S2F-033 fix 1.
   Everything else stands: the "real new record" rule, the trigger-catch-only design, after-commit enqueue, the atomic one-a-day claim and ids-only job args are sound.
 - 2026-12-13 refiner: revised per judge fixes 1-2. Criterion 1 now asserts a 15-minute delayed enqueue (`TrophyBeatenNoticeJob::DELAY`); criterion 5 adds the "challenger's catch got a moderation report before the job ran" example and the job re-checks `under_review?` on the holder catch (still 6 criteria). `## Why` names weekly active anglers, behaviour 2, and points at S2F-036. Overlaps add S2F-036.
+- 2026-12-13 judge: approve (round 2). Both fixes done: criterion 1 asserts the 15-minute delayed enqueue (`TrophyBeatenNoticeJob::DELAY`, which outlasts `ModeratePhotoJob`'s ~6-minute retry span on origin/main), criterion 5 adds the moderation-report example without the claim, `## Why` names weekly active anglers, behaviour 2, and S2F-036. Still 6 criteria, no migration, flag unset = off in production.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

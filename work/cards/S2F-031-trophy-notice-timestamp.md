@@ -1,7 +1,7 @@
 ---
 id: S2F-031
 title: Users can record when they were last told a trophy record was beaten (schema only, nothing reads it yet)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-031-trophy-notice-timestamp
 depends_on: []          # card ids that must be merged first
@@ -75,3 +75,20 @@ the column, so the idea has one schema card and the rest can ship without touchi
   3. Rollback safety ("Old release on the new schema") green in CI.
 - Files: `db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb`, `db/schema.rb`, `spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb`, `script/upgrade_path/verify_data.rb`, `spec/upgrade_path/verify_data_spec.rb`, `docs/app_map.yml` (migration + spec under `trophies`, a note about the column added).
 - For the reviewer: the migration and spec are the welcome-back ones with the name changed. Side note, not from this change: `bin/rspec spec/upgrade_path/verify_data_spec.rb` run by itself errors in `spec_helper` (`uninitialized constant DatabaseCleaner`) because nothing loads `rails_helper`. It passes when run with any rails_helper spec and in the full suite. Same on main.
+
+## Review
+Round 1 (2026-12-13), range b0ac961..26e587b (merge-base = origin/main b0ac961, head 26e587b66d2ed1fa677c166d9bb8165a78c1a1ce).
+
+Verdict: approve
+
+Findings: none.
+
+- AC1: the migration adds one nullable `datetime` with no default and no index. It uses `SafeConstraints`, `disable_ddl_transaction!`, `with_lock_retries` and `if_not_exists`, and has an explicit `down` with `if_exists`. Apart from names and the comment, it matches `AddWelcomeBackSeenAtToUsers` exactly. The spec checks `after.keys - before.keys == ['trophy_beaten_notified_at']`, the type, nullability, no default, the existing rows being NULL, and that two rollbacks restore the table. The second example fails if `if_not_exists` is removed. Both examples fail without the migration, because the `require` of the migration file would fail. `db/schema.rb` version is 2026_12_13_110000 and the column is in the right place.
+- AC2: `NEW_COLUMNS['users']` has the entry. The `verify_data_spec` fixture adds the column, so the spec fails without the NEW_COLUMNS entry.
+- AC3 and CI: `CI gate` on 26e587b is `success` (check-run read via the REST API).
+- Scope: only the 6 files the card lists. Nothing reads the column. No route, env var, outbound call or permission change. Idea source is not triager/feedback/release. `.github/`, `script/ci/` and `bin/ci-*` are not touched.
+- App map: the migration and its spec are under `trophies`, and the notes describe the column truthfully.
+
+Optional: none.
+
+Review-only principles: 1 ok (no location data), 2 n/a, 3 ok (no disabled checks), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 ok (no backfill, and the migration fires no callbacks, mail, moderation or geocoding), 9 ok (both new tests fail without the change, nothing stubbed), 10 n/a, 11 n/a, 12 ok (the commit message, code comments and author-written PR text have no names, emails or account details; the PR's "Requested by" header is platform attribution).

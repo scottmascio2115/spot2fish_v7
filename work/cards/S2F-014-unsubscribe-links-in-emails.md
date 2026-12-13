@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences
@@ -98,19 +98,24 @@ and makes it the helper the win-back email (S2F-012) and later typed emails call
   - TripSummaryMailer and IosAnnouncementMailer are unchanged: they never set @unsubscribe_url, so they keep the old footer.
 
 ## Review
-History: round 1 (2026-12-13, head 17cf489): approve.
+History: round 1 (2026-12-13, head 17cf489): approve. Round 2 (2026-12-13, head ef468c0, catch-up re-check after merge of main b0ac961): approve.
 
 Verdict: approve
 
 Findings: none blocking.
 
-Checked: all 4 criteria are implemented and each has a spec that fails without the change (`unsubscribable` does not exist on main; the 7 single-member mailers render `layouts/_email_footer`, and the spec checks the footer href, the token resolving to the recipient, `type`-free query, and both headers). Flag-off example pins `/email_enroll` and no headers. Typed call sets `type=winback` with the flag on and off; an unknown type raises. `spec/requests/unsubscribe_spec.rb` is untouched. The 7 existing footer examples were not loosened: each keeps its `/email_enroll` assertion under a flag-off stub and gains a flag-on twin. The e2e journey still drives `/email_enroll` (any letter case, unknown address) and now also follows the signed link. `ReportMailer` calls `unsubscribable` after its nil-recipient return. `TripSummaryMailer`/`IosAnnouncementMailer` are untouched and keep the old footer. Token stays in the query string; the footer ERB escapes the URL (`&amp;`); production logs at info, so mail bodies and headers are not logged. POST `/unsubscribe` (S2F-010) skips CSRF and reads the token from the query, so the one-click header works. Idea I-007 Source: scott, so check 7 does not apply. CI gate on 17cf489: success. app_map: spec added, summary and notes updated. No migration, no new route, no new env var.
+Diff identity (catch-up, not clean per step 7: auto-merged `docs/app_map.yml` and `e2e/journeys.spec.ts`): old base af72274, old head 7751376, new main b0ac961, new head ef468c0. `git diff af72274 7751376` and `git diff b0ac961 ef468c0` differ, ignoring `index` lines, only in four `@@` hunk-header line offsets (3 in `docs/app_map.yml`, 1 in `e2e/journeys.spec.ts`). The changed lines themselves are identical, and the file list is the same 19 files (the round-1 17cf489 changes plus QA's `spec/requests/unsubscribe_headers_qa_spec.rb` from 7751376).
+Auto-merged files: main's side is intact. For both files, `git diff af72274 b0ac961 -- <f>` equals `git diff 7751376 ef468c0 -- <f>` apart from hunk headers. `docs/app_map.yml` keeps main's welcome-back service, migration and admin win-back entries together with this card's `email_broadcasts` spec, summary and notes. `e2e/journeys.spec.ts` keeps main's `chooseOption` import and both of its uses (spot visibility, trip spots) together with this card's rewritten "unsubscribe" journey. The card's hunks do not use `chooseOption` or any other helper main changed in `e2e/support/journey.ts`.
+Sign-up path (main's S2F-004 was rolled back for a failing sign-up smoke check): this branch does not touch the sign-up request. No changes to registrations, Devise, routes, `User` or `UserWelcomeJob`. The only nearby change is `WelcomeEmailer#send_welcome_email` calling `unsubscribable(@user)`. That mail is sent by `UserWelcomeJob.perform_later` from `User#after_confirmation`, which is asynchronous and skipped for `smoke_test?` users. With `FEATURE_SIGNED_UNSUBSCRIBE` unset in production, the change only calls `FeatureFlag.enabled?`, which cannot raise. Nothing here is a plausible cause of the S2F-004 sign-up smoke failure. If S2F-004 is reverted on main, this branch needs another catch-up, because main's `chooseOption` lines would leave `e2e/journeys.spec.ts`.
+CI gate on ef468c0: completed/success (check run on head sha ef468c084b047cc6b513d69aceea37b8111a1eb6).
 
-Optional:
-- `app/mailers/application_mailer.rb` `signed_unsubscribe_url`: no spec pins `port: site.port` (the test `mailer_site_url` uses the default port, so dropping it would go unnoticed). An example with a non-default-port `mailer_site_url` would pin it.
-- The typed-call spec renders its own stand-in template, not the shared footer partial. S2F-012 should assert that the win-back footer carries the typed link.
+Round-1 checks still hold (criteria 1-4 with failing-without-change specs, no loosened assertions, no new route/env var/migration, check 7 n/a since I-007 Source: scott).
 
-Review-only principles: 1 ok (token only, no coordinates); 2 n/a; 3 ok (spec `Rails/OutputSafety` disable: test-only markup built from app-generated URL, reason true); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (FeatureFlag stub controls an input, it does not replace `unsubscribable`); 10 n/a; 11 n/a (no new UI); 12 ok.
+Optional (carried from round 1):
+- Pinning `port:` in `signed_unsubscribe_url` is now covered by QA's `spec/requests/unsubscribe_headers_qa_spec.rb`, so this item is resolved.
+- The typed-call spec renders a stand-in template; S2F-012 should assert that the win-back footer carries the typed link.
+
+Review-only principles: 1 ok (token only, no coordinates); 2 n/a; 3 ok (spec `Rails/OutputSafety` disable: test-only markup from an app-generated URL, reason true); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (FeatureFlag stub controls an input, it does not replace `unsubscribable`); 10 n/a; 11 n/a (no new UI); 12 ok.
 
 ## QA
 History: round 1 (2026-12-13, head 17cf489, QA spec pushed as 7751376): pass.

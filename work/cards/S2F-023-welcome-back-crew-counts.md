@@ -1,7 +1,7 @@
 ---
 id: S2F-023
 title: The app can count the public catches and spots a returning angler's real crew logged while they were away (no UI yet)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-023-welcome-back-crew-counts
 depends_on: [S2F-020]   # adds methods to WelcomeBack and uses its #since
@@ -94,25 +94,23 @@ personas (`FollowGraph#follow_official_accounts`), so counting their seeded cont
 - CI gate on 4423900: **red**. The only failing workflow is Playwright e2e (156 passed, 1 failed): `e2e/journeys.spec.ts:123` "spots: private stays private, public is fuzzed for everyone else, delete" [journeys-desktop]. It timed out at line 198 waiting for `#spot_visibility` (md-outlined-select) to read `public_spot`; it still read `private_spot`. This PR changes no view, JS or controller, only a service with no caller and its spec, and Playwright is green on main at 9533772. So this looks like a timing flake in the select menu, not I-012. My attempt to re-run the job was refused (403, the integration lacks permission), so someone with Actions rights needs to re-run it.
 
 ## Review
-History: round 1 (this one), 2026-12-13, reviewed 4423900.
+History: round 1, 2026-12-13, 4423900: changes (1 finding: red CI gate, Playwright e2e flake; no code findings). Round 2 (this one), 2026-12-13, f7c37b8, after the main catch-up.
 
-Verdict: changes
+Verdict: approve
 
-The diff itself (app/services/welcome_back.rb, spec/services/welcome_back_spec.rb, docs/app_map.yml) meets all five criteria and has no code findings. The one blocking item is CI.
+Diff identity: same. old base 9533772, old head 4423900, new main b0ac961, new head f7c37b8 (merge-base of b0ac961 and f7c37b8 is b0ac961). `git diff 9533772 4423900` and `git diff b0ac961 f7c37b8` are identical once `index` lines are removed. The diff is still app/services/welcome_back.rb, spec/services/welcome_back_spec.rb and docs/app_map.yml, so the round-1 code review still applies.
 
-1. CI gate on 4423900 is red (check 8). The only failing workflow is `Playwright e2e` (e2e/journeys.spec.ts:123, `#spot_visibility` md-outlined-select stays at `private_spot`). This diff touches no view, JS or controller, so the failure is very likely the select-timing flake that PR 262 (S2F-004) fixes with `chooseOption`. PR 262 is still open, though, and a red gate is never a pass. Done looks like this: once 262 lands, merge main into this branch and get a green `CI gate` on the new head sha. No code change is needed. If the gate is green on the new head with no other diff changes, this becomes approve without another code review.
+docs/app_map.yml auto-merge: both sides are kept. `git diff 4423900 f7c37b8 -- docs/app_map.yml` is exactly main's change since 9533772 (admin-dashboard summary "Active & lapsed anglers" sentence, and the win-back notes on `_winback` and "Recent sign-ins"). The welcome-back crew_catch_count / crew_spot_count note from this branch is still at f7c37b8:docs/app_map.yml:253.
 
-Checked and ok:
-- AC1-5: every criterion has its named spec, and each spec fails without the change (the methods do not exist on main). The window edges (`> since`, `<= now`), private, under review, stranger, own and after-now cases are all covered. Distinct spots, shared, soft-deleted and saved-before-since are covered. Official and founder accounts are covered, and an empty crew sends no SQL to catches or spots. Blocks in both directions are covered with follow rows still present (`insert_all!` bypasses `sever_followships`). Queries are counted as at most 6 and the same at 2 and 20 crew, with memoized repeat calls.
-- The code matches the card's design decisions exactly. Crew ids are memoized, it returns counts only, and it reads no coordinates or names.
-- app_map feed notes are updated. There are no new files.
-- Scope: only the three files named.
+CI: `CI gate` on f7c37b8 is completed/success. Every check run on that sha succeeded, including Playwright e2e and RSpec (system). This resolves round-1 finding 1.
 
-Optional:
-- A crew member who is a smoke-test account (`smoke_test: true`, not official) would count. The card's crew definition does not exclude them, and `AnglerActivity.anglers` uses `User.real`. S2F-021 could consider `User.real` in `crew_ids` for consistency.
-- `public_catch(viewer, at: 41.days.ago)` does not really test "the viewer's own": the viewer can never be in `crew_ids`, and 41 days ago is outside the window anyway. A catch inside the window would make that line meaningful.
+Findings: none.
 
-Review-only principles: 1 ok (counts only, no coordinates/bbox/distance); 2 n/a (no signed-out surface, no caller); 3 ok (no disables added); 4 n/a (no AzureService); 5 n/a (no forms); 6 ok (window uses the injected `now`, not wall clock; not feed pagination); 7 n/a (not admin); 8 n/a (no backfill/migration); 9 ok (all five specs fail without the change, nothing under test is stubbed); 10 ok (blocks either way excluded; under-review content excluded via `not_under_review`); 11 n/a (no UI); 12 ok (no personal details in commit, PR text, comments or logs).
+Optional (carried from round 1):
+- `crew_ids` does not exclude `smoke_test` accounts (`User.real`). This follows the card's definition; S2F-021 could consider it.
+- In the spec, the viewer's-own-catch line uses `at: 41.days.ago`, which is outside the window. A catch inside the window would make that line test something.
+
+Review-only principles: 1 ok; 2 n/a; 3 ok; 4 n/a; 5 n/a; 6 ok; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a; 12 ok (merge commit message is git's default; no personal details).
 
 ## Conflicts
 History: 2026-12-13 catch-up with main b0ac961 (PR 262 chooseOption fix and lapsed-anglers admin section): no conflicts.

@@ -1,7 +1,7 @@
 ---
 id: S2F-036
 title: /admin shows how many members got a trophy-record notice in the last 7 days and how many logged a catch or spot after it
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-036-trophy-notice-admin-metric
 depends_on: [S2F-032]   # S2F-032 writes users.trophy_beaten_notified_at (column from S2F-031) when a notice is delivered
@@ -67,6 +67,7 @@ notice. The 4-week kill rule reads it too.
 - No new route, controller change or chart.
 - App map: no new globs needed (`app/views/admin/**` and `app/services/admin_metrics.rb` are already in `admin`);
   update the `admin` summary to mention the trophy notice counts.
+- Judge: S2F-004 (same dashboard view and `admin_spec.rb`) is on `main` but was rolled back in production (v137, fix idea I-013). Base this card on `main` as it stands after the I-013 fix lands, and render the new partial independently of the `lapsed_anglers_admin` section so either can be flagged off or reverted alone.
 
 ## Out of scope
 - Email open or click tracking, push delivery counts.
@@ -88,5 +89,6 @@ notice. The 4-week kill rule reads it too.
 
 ## Log
 - 2026-12-13 refiner: created (judge fix 1 on S2F-033)
+- 2026-12-13 judge: approve. 5 specced criteria, counts only, at most 2 queries, population is `AnglerActivity.anglers` (origin/main) like the other win-back metrics, no migration or route, behind trophy_beaten_notice; overlaps filled.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

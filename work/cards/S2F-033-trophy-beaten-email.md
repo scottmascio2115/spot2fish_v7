@@ -1,7 +1,7 @@
 ---
 id: S2F-033
 title: The previous holder gets a "Your 24-inch walleye record was just beaten" email with a one-click opt-out
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-033-trophy-beaten-email
 depends_on: [S2F-032, S2F-014]  # S2F-032: the job and its deliver step; S2F-014: ApplicationMailer#unsubscribable(user, type:)
@@ -106,5 +106,6 @@ between trips". An admin sees it on `/admin` in S2F-036's "Trophy notices" secti
   3. In `## DEFERRED (needs Scott)`, say Scott should set the flag beyond `off` only after S2F-035 (the settings switch, which the strategy requires before a new email or push type goes out) and S2F-036 are released. Do not add a criterion for this.
   Criteria 1 to 6, the copy, the `/trophies` link and the opt-out order are fine as written.
 - 2026-12-13 refiner: revised per judge fixes 1-3. New card S2F-036 (admin metric on `/admin`, depends on S2F-032); it touches `admin_metrics.rb` and the dashboard view, none of this card's files, so overlaps unchanged. `## Why` names weekly active anglers, behaviour 2; DEFERRED holds the flag until S2F-035 and S2F-036 are released. Criteria unchanged.
+- 2026-12-13 judge: approve (round 2). Fixes 1-3 done: S2F-036 carries the admin metric, `## Why` names weekly active anglers, behaviour 2, and DEFERRED holds the flag until S2F-035 and S2F-036 are released. Criteria unchanged, 6, each with a spec; depends_on S2F-014 (not yet on origin/main) must merge first.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
