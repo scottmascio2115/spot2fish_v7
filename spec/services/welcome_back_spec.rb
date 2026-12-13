@@ -277,6 +277,24 @@ RSpec.describe WelcomeBack do
       end
     end
 
+    it 'counts crew items again once an admin dismisses their report' do
+      travel_to now do
+        member = crew_member
+        allowed_catch = public_catch(member, at: 2.days.ago)
+        allowed_spot = create(:spot, :public)
+        save(member, allowed_spot, at: 2.days.ago)
+        held_catch = public_catch(member, at: 2.days.ago)
+        held_spot = create(:spot, :public)
+        save(member, held_spot, at: 2.days.ago)
+
+        [allowed_catch, allowed_spot].each { |record| report(record).dismissed! }
+        [held_catch, held_spot].each { |record| report(record) }
+
+        service = crew_service
+        expect([service.crew_catch_count, service.crew_spot_count]).to eq([1, 1])
+      end
+    end
+
     it 'leaves blocked anglers out of both counts' do
       travel_to now do
         blocked = crew_member
