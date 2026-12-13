@@ -75,3 +75,4 @@ the bottom. Format:
 - 2026-12-13 release-watcher: S2F-023 released as v143, gate 49136441754 success, Sentry watch healthy
 - 2026-12-13 releaser: merged S2F-011 (PR 265) as 4a3583ac1ae31a9afffc497b29d15fe01a7d098f; rollback target v143 (f989d76). Re-verified QA/Visual/Privacy pass, Risk auto_merge at 4605aa2, hard_stops empty (bin/risk-score), CI gate success, mergeable, up to date, main head = v143. Local risk-score showed more_tests only from stale coverage data (0/14); card records fresh 10/10.
 - 2026-12-13 release-watcher: S2F-011 released (v144, 4a3583a); gate run 49141305945 success; Sentry watch healthy 30 min.
+- 2026-12-13 19:20Z S2F-015 (PR 285): privacy clean; risk red only from CI gate red at b1fe5c9 (Heroku image smoke "no job stored", run 49150099304, at 19:00Z = I-012 recurring-task timing pattern). Coverage 100%. New head comes from its catch-up after PR 277 lands; re-score then.

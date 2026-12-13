@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: red/medium          # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 285
 ---
 
@@ -148,3 +148,15 @@ CI gate on b1fe5c9 is **red**, only because of "Heroku buildpacks build, release
 Unhappy paths: opt-out and unconfirmed members are skipped; an opt-out or a competing claim landing mid-run is not sent (existing examples). Signed-out, other-user, UI and mobile checks do not apply (no UI). Dev data is unchanged: every write was rolled back (sent_at rows 0 before and after, users 23 before and after).
 
 Verdict: pass
+
+## Risk
+Verdict: red (script says auto_merge; `CI gate` failed on b1fe5c9)
+- Scored against base 050dcf6 (own changes only: 8 files, 444 lines). Tier medium, 32 structural points (+15 config/recurring.yml, +5 jobs_mail app/jobs/winback_email_job.rb, +12 size). Changed-line coverage 100.0% (27/27), tier needs 90%. Script exit 0 (auto_merge). Hard stops: none.
+- Local: `bin/rspec --exclude-pattern 'spec/system/**/*_spec.rb'`: 4350 examples, 0 failures, 63 pending (Azurite not reachable here). System specs not run locally (ChromeDriver); CI `RSpec (system)` passed.
+- CI on b1fe5c9: `CI gate` = failure; the one failed workflow is `Heroku buildpacks build, release and web` (run 49150099304, step "Release, then web, checked over HTTP"). Failing check: "before the request no job has ever been stored" (`script/runtime_smoke/heroku_image_stage.rb:342`, asserts `select count(*) from solid_queue_jobs` is 0). All other checks passed, including RSpec, system specs, mutants 1-4/4, runtime smoke. On parent df21f96 the same workflow and gate were green.
+Gaps:
+1. `script/runtime_smoke/heroku_image_stage.rb:342` fails with this card's head: the new `winback_email` entry in `config/recurring.yml:43-49` (or its job wrapper) may store a `solid_queue_jobs` row before the first request in the Heroku image smoke. Developer: reproduce, then fix the cause (job/recurring entry or the smoke's premise, not by deleting the check), or re-run the workflow and re-run `CI gate` if it was a timing flake (the run was at about 19:00 UTC; the schedule is 3:05pm).
+Round history: round 1 (b1fe5c9): red.
+
+## Privacy
+- 2026-12-13 privacy-auditor at b1fe5c9 (diff 050dcf6..b1fe5c9): clean, 0 findings. Audience excludes unenrolled/opted-out/smoke/house accounts; admins-only gate checked twice; log line carries counts only; atomic claim = once per 90 days; signed unsubscribe.
