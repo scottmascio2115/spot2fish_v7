@@ -14,7 +14,7 @@ fixes_release: S2F-004  # for a fix card: the card whose release was rolled back
 release_attempt: 1      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, check, frontend]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
 pr: null
 ---
@@ -170,5 +170,42 @@ just-released dynos are slow. This card fixes the race and makes the next failur
   b0ac961`; the Rack::Attack windows; Turnstile/SmokeGate; mail suppression; the open journeys flake in
   docs/test_reliability.md. Verdict: cause outside the diff; likely a test race on the re-rendered form; fix with a
   revert fallback.
+- 2026-12-13 judge: revise (round 1): 4 numbered fixes in ## Judge. Fix-not-revert accepted; no assertion, guard, timeout or retry is loosened; hard_stop [] and flag lapsed_anglers_admin accepted.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Judge
+2026-12-13, gate 1, round 1: **revise**.
+
+Accepted as written: fix rather than revert (the S2F-004 diff does not touch the sign-up request); the smoke test's
+assertions, `guard`, `test.setTimeout(120_000)`, the expect timeout and `retries` stay the same and only get stricter
+(a value check per field, plus a wait). No skipped, focused or deleted test, and no `.github/` change, so
+`hard_stop: []` is correct. `flag: lapsed_anglers_admin` is kept on purpose: this release carries S2F-004, and the
+release-watcher reads `flag:` to decide on the flag-off lever.
+
+Fixes:
+1. **The `typeInto` value check breaks the birthdate field.** `user[birthdate]` is `type: 'date'`
+   (`app/views/home/_signup_form.html.erb:12`). The test types `01151990`, but the field's `value` is `1990-01-15`,
+   so "value ends with the typed text" fails on every sign-up, in both the smoke and the journeys tests. Specify how
+   it is handled: for example an optional `expected` value (the two birthdate calls pass `'1990-01-15'`), or for a
+   date field a check that `value` is non-empty. Also say that the `customElements.whenDefined` wait only runs for
+   tag names that contain a hyphen. For a plain element, `whenDefined` throws.
+2. **Criterion 3's Verify command cannot pass as written.** `--repeat-each=10 -g "signs up|new angler"` also repeats
+   the smoke sign-up test against the local boot. That test uses the default `page`, with no per-run
+   `X-Forwarded-For`, and Rack::Attack throttles for real there: `registrations/ip` allows 5 per hour, and the test
+   makes 2 `POST /users` per run, so it gets a 429 on the third repeat. `logins/ip` allows 10 per 20 minutes. Scope
+   the 10x repeat to the journeys tests (the "new angler" journey and the new reproduction, both on `newVisitor`)
+   and run the smoke test once. Or name a command that really passes. Do not change the throttles.
+3. **Do not make the production gate wait for a third party.** `waitForLoadState('load')` in `e2e/smoke.spec.ts` also
+   waits for the async Turnstile script from `challenges.cloudflare.com` (`layouts/application.html.erb:15`). That
+   gives the gate a new way to fail that has nothing to do with this app. Use `'domcontentloaded'` (the deferred
+   `application` bundle has run by then), or drop the wait, because the `whenDefined` wait in `typeInto` already
+   covers the race. The journeys boot refuses third-party hosts, so `'load'` is harmless there; pick one and say
+   which.
+4. **Make the fallback cover this card's own release too.** The fallback for criterion 1 (blocked, then
+   `git revert b0ac961`) is concrete. Add what happens if criterion 5 fails: this card's release fails the gate on
+   the sign-up test again (release_attempt 2 is the last before Scott). The attempt-2 card is chosen from the
+   new field-naming diagnostics. If they name a lost keystroke in a field, it is a test fix. If they name anything
+   else, or the flash is missing with no field named, it is the revert of b0ac961 plus this card's helper changes
+   kept, with criterion 5 as its only release criterion. No third round of test changes.
+

@@ -1,7 +1,7 @@
 ---
 id: S2F-031
 title: Users can record when they were last told a trophy record was beaten (schema only, nothing reads it yet)
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-031-trophy-notice-timestamp
 depends_on: []          # card ids that must be merged first
@@ -92,3 +92,21 @@ Findings: none.
 Optional: none.
 
 Review-only principles: 1 ok (no location data), 2 n/a, 3 ok (no disabled checks), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 ok (no backfill, and the migration fires no callbacks, mail, moderation or geocoding), 9 ok (both new tests fail without the change, nothing stubbed), 10 n/a, 11 n/a, 12 ok (the commit message, code comments and author-written PR text have no names, emails or account details; the PR's "Requested by" header is platform attribution).
+
+## QA
+History: round 1 (2026-12-13) pass; added a spec example (head 26e587b -> 35119c4).
+
+Worktree /home/user/wt/S2F-031, head 35119c4764320adb5cd5219ead685967f2dd068c. Cloud session, so no `bin/verify` (no Chrome). These stages passed by hand on 35119c4: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (4168 examples, 0 failures, 62 pending), `bin/rubocop`, `bin/lint` (migration guard: pass), `bundle exec brakeman` (0 warnings), `yarn test` (292 passed), `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (no changed lines in scope). The proof for system specs and Playwright is `CI gate` on 35119c4: success, with all 30 check runs successful.
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Migration adds a nullable datetime column with no default and no index, nothing else; existing rows are NULL; it rolls back cleanly | pass | `spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb` "adds the column as nullable and reverses" passes. `bin/migration-guard`: pass. Mutants fail as they should: a default, `:date`, a no-op `down`, or dropping `if_not_exists` each turn the spec red. **Finding:** adding an index to the migration left the spec green. I added the example "adds no index" (it compares `pg_indexes` in the scratch schema before and after) and confirmed it kills that mutant (commit 35119c4, test-only). A real `db:rollback`/`db:migrate` on my test DB removes and restores the column as `timestamp(6)`, null true, default nil. |
+| 2 | Upgrade-path check knows the new column | pass | `NEW_COLUMNS['users']` has `'trophy_beaten_notified_at' => nil`. If that entry is removed, `spec/upgrade_path/verify_data_spec.rb` goes red. Locally, `bin/ci-upgrade-path` on scratch DB `spot2fish_upgrade_qa_s2f031` (with SKIP_STORAGE_VERIFY=1 and a throwaway SECRET_KEY_BASE) passed steps 1-7: the data was migrated as expected, the schema dump is identical to db/schema.rb, and the SQL audit found 1 safe statement. Step 8 (serving pages) needs the Azurite emulator, so the proof for it is CI "Deployed schema migrates to this commit": success on 26e587b and on 35119c4. |
+| 3 | The release production runs today boots and serves against the migrated schema | pass | CI "Old release on the new schema" (Rollback safety): success on 26e587b and on 35119c4. |
+
+- SPEC_CLOCK utc-midnight, month-end, year-end and leap-day: the migration spec and the verify_data spec pass under each. They create no dated records.
+- Flag: none. Not a UI change. Nothing reads the column, so there are no signed-out, other-user or mobile paths to try. iOS: n/a.
+- Mutation testing: the diff touches no file in `config/mutation.yml`. The CI mutation shards are green.
+- Note for other agents: `bin/ci-upgrade-path` run locally precompiles into `public/assets` in the worktree. That makes `spec/lib/asset_hygiene_spec.rb` fail on the next local rspec run. Delete `public/assets` afterwards (I did).
+
+Verdict: pass

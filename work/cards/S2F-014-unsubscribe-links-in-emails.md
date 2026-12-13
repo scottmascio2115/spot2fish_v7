@@ -1,7 +1,7 @@
 ---
 id: S2F-014
 title: Emails to a member carry a signed one-click unsubscribe link and a List-Unsubscribe header
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-014-unsubscribe-links-in-emails
 depends_on: [S2F-010]   # needs the /unsubscribe route, the token and EmailPreferences
@@ -134,12 +134,11 @@ Verdict: pass
 
 ## Risk
 Verdict: auto_merge
-Scored head 7751376. Tier low, 11 structural points (+5 jobs_mail, +6 size), 19 files, 290 lines.
+Scored head ef468c0 (round 2, after catch-up merge of main b0ac961). Tier low, 11 structural points (+5 jobs_mail, +6 size), 19 files, 290 lines.
 Changed-line coverage 100% (19/19); the tier needs 80%.
-Local `bin/rspec` without system specs: 4160 examples, 0 failures (62 pending, all Azurite/Chrome). CI gate: success, with every workflow green including RSpec (system) and Playwright e2e.
-Hard stops: none (no secrets, billing, deletion, schema or ios change; the flag stays off by default).
-Gaps: none. Manual check: the typed path always sets the headers and an unknown type raises. The legacy footer is unchanged when the flag is off.
-History: round 1 scored auto_merge/low.
+Local `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (Chrome unavailable in this cloud session): 4179 examples, 0 failures, 62 pending (Azurite). System specs rely on CI gate: completed/success on ef468c0.
+Hard stops: none. Gaps: none. Script exit 0.
+History: round 1 scored auto_merge/low (head 7751376).
 
 ## Privacy
 Privacy-auditor, head 7751376, 2026-12-13: 0 HIGH, 0 MEDIUM, 1 LOW. Pass (no HIGH).

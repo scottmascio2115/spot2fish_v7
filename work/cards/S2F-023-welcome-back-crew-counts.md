@@ -1,7 +1,7 @@
 ---
 id: S2F-023
 title: The app can count the public catches and spots a returning angler's real crew logged while they were away (no UI yet)
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-008             # the work/ideas.md entry this came from
 branch: card/S2F-023-welcome-back-crew-counts
 depends_on: [S2F-020]   # adds methods to WelcomeBack and uses its #since
@@ -122,3 +122,23 @@ History: 2026-12-13 catch-up with main b0ac961 (PR 262 chooseOption fix and laps
 - CI gate on f7c37b8: success (incl. RSpec (system) and Playwright e2e).
 - Catch-up: not clean. old base 9533772, old head 4423900, new main b0ac961, new head f7c37b8. Reason: `docs/app_map.yml` was changed by main since the old base and is also in the card's diff. The other two conditions hold (no conflicts; card diff identical).
 - Verdict: resolved
+
+## QA
+History: round 1, 2026-12-13, f7c37b8 -> f274126 (QA pushed one test-only commit): pass.
+
+Before reading the code I wrote down how to prove each criterion. Then I checked that the named example passes, that it fails when its guard is mutated by hand (in the working tree only, reverted after each run), and that it passes under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day and 2031-01-01, under TZ Pacific/Kiritimati and America/Adak, and over 5 seeds (`bin/flake-detect`). Every record is created inside `travel_to(now)` with explicit `created_at`. There is no flag, no UI and no iOS, so there was no app run, screenshot or flag-off check (the counts have no caller until S2F-021).
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | crew catch count: only public, unreported crew catches in (since, now] | pass | "counts only public, unreported crew catches logged since the viewer was last active". Killed mutants: drop `not_under_review`, drop `shared_publicly`, `>`->`>=`, `<=`->`<`, drop the upper bound. The "viewer's own catches" mutant is equivalent: `since` is the viewer's latest catch or save `created_at` and `Follow#not_self` forbids a self-follow, so an own catch can never fall inside the window |
+| 2 | crew spot count: distinct public, listed spots saved in (since, now] | pass | "counts only public, listed crew spots saved since the viewer was last active". Killed mutants: drop `distinct`, drop `deleted_at`, drop `public_spots`, drop `not_under_review`, both window edges, `user_spots.created_at`->`spots.created_at` |
+| 3 | official accounts are left out; following only official accounts gives 0/0 | pass | "leaves official house accounts out of the crew" (house account and founder; asserts no catches/spots SQL is sent for an empty crew). Killed mutants: drop `where(official: false)`, drop either empty-crew guard |
+| 4 | blocks either way are excluded while follow rows survive | pass | "leaves blocked anglers out of both counts". Killed mutants: drop the block subtraction, `blocked_either_way_ids`->`blocked_user_ids` (one direction) |
+| 5 | at most 6 queries, the same for 2 and 20 followees | pass | "runs a constant number of queries regardless of crew size". Killed mutants: remove `crew_ids` memo, remove count memo |
+| + | QA addition: an item whose report was dismissed counts again | pass | "counts crew items again once an admin dismisses their report" (commit f274126). It fails if `not_under_review` treats any report, not just a pending one, as under review |
+
+Gates (cloud session; system specs and Playwright not run here, `CI gate` is the proof for them): `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` 4171 examples, 0 failures, 62 pending; `bin/rubocop` clean; `bin/lint` exit 0; `bundle exec brakeman` 0 warnings; `yarn test` 292 passed; `bin/app-map --check` OK; `bin/tests-accompany-code` ok; `bin/changed-lines-coverage --only ruby` 11/11 lines, 4/4 branches; `bin/test-hygiene` clean. welcome_back.rb is not in config/mutation.yml. `CI gate` on f7c37b8: success. It was still running on f274126 at hand-off.
+
+Notes (not blocking): crew_ids does not exclude `smoke_test` accounts, as the reviewer also noted. S2F-021 should decide whether to add `User.real`.
+
+Verdict: pass
