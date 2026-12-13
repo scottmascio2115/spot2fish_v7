@@ -12,7 +12,8 @@
 # (the founder is a real person).
 #
 # The crew counts say what the angler's crew logged while they were away:
-# public, unreported catches and public, listed spots saved strictly after
+# public, unreported catches and publicly listed spots (Spot.publicly_listed:
+# public, unreported, not soft-deleted, not smoke-test-owned) saved strictly after
 # `since` and up to `now`. The crew is the real anglers they follow: official
 # house accounts (which every new angler auto-follows, the founder included)
 # and anyone with a block either way are left out.
@@ -60,7 +61,7 @@ class WelcomeBack
     @crew_spot_count ||= if crew_ids.empty?
                            0
                          else
-                           Spot.public_spots.not_under_review.where(deleted_at: nil)
+                           Spot.publicly_listed
                                .joins(:user_spots).where(user_spots: { user_id: crew_ids })
                                .where('user_spots.created_at > ? AND user_spots.created_at <= ?', since, now)
                                .distinct.count(:id)

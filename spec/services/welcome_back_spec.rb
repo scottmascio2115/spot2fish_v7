@@ -249,6 +249,21 @@ RSpec.describe WelcomeBack do
       end
     end
 
+    it 'leaves spots owned by smoke-test accounts out of the spot count' do
+      travel_to now do
+        a = crew_member
+        smoke = crew_member(smoke_test: true)
+
+        save(a, create(:spot, :public), at: 2.days.ago) # listed: counts
+        save(smoke, create(:spot, :public), at: 2.days.ago) # saved by a smoke-test crew member
+        smoke_owned = create(:spot, :public)
+        save(angler(smoke_test: true), smoke_owned, at: 3.days.ago)
+        save(a, smoke_owned, at: 1.day.ago) # a real crew member saved a smoke-owned spot
+
+        expect(crew_service.crew_spot_count).to eq(1)
+      end
+    end
+
     it 'leaves official house accounts out of the crew' do
       travel_to now do
         house = crew_member(official: true)
