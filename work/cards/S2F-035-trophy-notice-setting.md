@@ -93,3 +93,14 @@ Optional:
 - The smoke stage race (`heroku_image_stage.rb:342` against the 10-minute recurring task) deserves its own health idea. It is out of scope here and touches `script/` CI code (gate_integrity).
 
 Review-only principles: 1 ok; 2 n/a; 3 ok (none added); 4 n/a; 5 n/a (failure paths unchanged, not a turbo-frame form change); 6 n/a; 7 n/a; 8 n/a; 9 ok (new examples fail without the change; stubs only flip FeatureFlag, not the thing under test); 10 n/a (settings on own account, no new content surface); 11 ok (new system examples inside `across_viewports`); 12 ok.
+
+## Conflicts
+History: round 1 (2026-12-13), merge of origin/main 3d58a08 into 85ddf07 -> 0c71563.
+
+- Files: `app/controllers/profiles_controller.rb`, `app/views/profiles/edit.html.erb`, `spec/requests/profile_edit_spec.rb`, `spec/system/profile_edit_spec.rb`, `spec/requests/email_preferences_settings_qa_spec.rb` (add/add), `docs/app_map.yml`.
+- What each side wanted: main squash-merged S2F-011 (#265): a winback-only Emails switch, `profile_params` permits TYPES while `winback_email` is on. This branch had already merged S2F-011's head ba2505e and adds the trophy_beaten switch on top (`EMAIL_SWITCH_FLAGS` / `email_switches`, each switch under its own flag).
+- How combined: main's copy of the five app/spec files is byte-identical to ba2505e, so the branch's version is exactly main plus S2F-035's changes. I took the branch side and checked that `git diff origin/main` for each file equals `git diff ba2505e 85ddf07`. The Edit profile Emails section keeps the winback switch and adds the trophy switch after it. `EmailPreferences::TYPES` is still `%w[winback trophy_beaten]` (from main, untouched). All spec examples from both sides are kept. In `docs/app_map.yml` the profiles summary and notes take the branch text, which describes both switches. In the unsubscribe notes I took main's side: its "Manage email settings" line was already placed before "Types:", and its S2F-012/015 win-back paragraph is kept. No gate files differ from main.
+- Checks: `bin/app-map --check` ok; `bin/rubocop --force-exclusion` on the 4 changed Ruby files found no offenses; `bin/spec-for --no-system` over the diff vs main gave 266 examples, 0 failures; spec/config + email_preferences + one_click_unsubscribe gave 56 examples, 0 failures. Full bin/verify was not run (cloud session); system specs were not run locally, so `CI gate` covers them.
+- Catch-up: not clean (the merge had conflicts). Old base bf4e7e7, old head 85ddf07, new main 3d58a08, new head 0c71563.
+- CI gate on 0c71563: success (23:12 UTC).
+- Verdict: resolved

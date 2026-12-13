@@ -1,7 +1,7 @@
 ---
 id: S2F-012
 title: The "Your spots are waiting" recap email and who it is for exist (nothing sends it yet)
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-012-winback-email
 depends_on: [S2F-010, S2F-014]   # both halves of the unsubscribe work: opt-out storage/page and the signed link + headers helper
@@ -206,3 +206,5 @@ Verdict: auto_merge
 ## Release
 
 2026-12-13: batch C, PR 277 merged (merge commit) as 5637bb986f1f08272634ae1fd22303e79bf968aa; rollback target Heroku v149 (7814042). Win-back email stays off: no FEATURE_WINBACK_EMAIL set.
+
+Release verified (release-watcher, batch C: S2F-012, 013, 015): Heroku v150 (3d58a08) released 2026-12-13T23:03:57Z, previous v149 (7814042); gate run 49176388122 (Post-deploy gate 3d58a08) success; Sentry watch healthy (three 10-minute chunks ending 23:14:43Z, 23:35:41Z, 23:46:56Z; the chunk started at 23:15 hit my own 590s shell timeout and was re-run); monitor.yml no red run after release. FEATURE_WINBACK_EMAIL unset, no flag changes. Status: released.

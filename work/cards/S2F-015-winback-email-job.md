@@ -1,7 +1,7 @@
 ---
 id: S2F-015
 title: Lapsed anglers get the win-back recap from a daily job, capped per run (sends nothing until Scott sets the flag)
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-007             # the work/ideas.md entry this came from
 branch: card/S2F-015-winback-email-job
 depends_on: [S2F-011, S2F-012]   # S2F-011: the settings opt-out must exist before any send; S2F-012: audience + mailer
@@ -175,3 +175,5 @@ Round history: round 1 (b1fe5c9): red.
 ## Release
 
 2026-12-13: batch C, PR 285 merged (merge commit) as 3d58a0829033f735a00f02e0baec7dbc6dc4310a; rollback target Heroku v149 (7814042). Win-back email stays off: no FEATURE_WINBACK_EMAIL set.
+
+Release verified (release-watcher, batch C: S2F-012, 013, 015): Heroku v150 (3d58a08) released 2026-12-13T23:03:57Z, previous v149 (7814042); gate run 49176388122 (Post-deploy gate 3d58a08) success; Sentry watch healthy (three 10-minute chunks ending 23:14:43Z, 23:35:41Z, 23:46:56Z; the chunk started at 23:15 hit my own 590s shell timeout and was re-run); monitor.yml no red run after release. FEATURE_WINBACK_EMAIL unset, no flag changes. Status: released.
