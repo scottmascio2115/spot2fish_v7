@@ -1,0 +1,51 @@
+{
+  "untrusted_fields": [
+    "title",
+    "culprit"
+  ],
+  "issues": [
+    {
+      "id": "7896911416",
+      "short_id": "SPOT2FISH_INTEGRATION-3Q",
+      "title": "Cron failure: operations-check",
+      "culprit": "",
+      "level": "error",
+      "events": 32,
+      "users": 0,
+      "first_seen": "2026-12-12T23:40:00Z",
+      "last_seen": "2026-12-13T04:50:00Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7896911416/",
+      "reason": "new"
+    },
+    {
+      "id": "7896911376",
+      "short_id": "SPOT2FISH_INTEGRATION-3P",
+      "title": "Photos could not be screened by moderation",
+      "culprit": "SolidQueue::RecurringJob",
+      "level": "warning",
+      "events": 32,
+      "users": 0,
+      "first_seen": "2026-12-12T23:40:00Z",
+      "last_seen": "2026-12-13T04:50:00Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7896911376/",
+      "reason": "new"
+    },
+    {
+      "id": "7896817350",
+      "short_id": "SPOT2FISH_INTEGRATION-3N",
+      "title": "ContentModerationService::Error: Content Safety request failed (400) (ContentModerationService::Error)",
+      "culprit": "ModeratePhotoJob",
+      "level": "error",
+      "events": 14,
+      "users": 0,
+      "first_seen": "2026-12-12T21:33:50Z",
+      "last_seen": "2026-12-13T04:33:54Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7896817350/",
+      "reason": "new"
+    }
+  ],
+  "in_flight_or_skipped": 4
+}
