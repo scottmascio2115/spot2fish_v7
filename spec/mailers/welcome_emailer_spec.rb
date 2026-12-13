@@ -22,8 +22,15 @@ RSpec.describe WelcomeEmailer, type: :mailer do
       expect(mail.body.encoded).to match('Save Your First Spot from Google Maps')
     end
 
-    it 'includes an unsubscribe link' do
+    it 'includes an unsubscribe link to the /email_enroll form when signed_unsubscribe is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:signed_unsubscribe, anything).and_return(false)
       expect(mail.body.encoded).to include('https://www.spot2fish.com/email_enroll')
+    end
+
+    it 'includes an unsubscribe link to the signed /unsubscribe page when signed_unsubscribe is on' do
+      expect(mail.body.encoded).to include('https://www.spot2fish.com/unsubscribe?token=')
+      expect(mail['List-Unsubscribe-Post'].value).to eq('List-Unsubscribe=One-Click')
     end
   end
 end
