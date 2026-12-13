@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -569,6 +569,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_100000) do
     t.string "email_opt_outs", default: [], null: false, array: true
     t.datetime "winback_email_sent_at"
     t.datetime "welcome_back_seen_at"
+    t.datetime "trophy_beaten_notified_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["created_at"], name: "index_users_on_created_at"
     t.index ["email"], name: "index_users_on_email", unique: true

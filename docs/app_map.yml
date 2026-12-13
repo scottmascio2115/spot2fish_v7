@@ -194,6 +194,7 @@ features:
       - app/services/trophy_awarder.rb
       - app/views/trophies/**
       - lib/tasks/trophies.rake
+      - db/migrate/20261213110000_add_trophy_beaten_notified_at_to_users.rb
     specs:
       - spec/models/trophy_spec.rb
       - spec/services/trophy_awarder_spec.rb
@@ -201,8 +202,13 @@ features:
       - spec/requests/trophy_card_query_growth_spec.rb
       - spec/system/trophies_spec.rb
       - spec/tasks/trophies_reevaluate_private_spec.rb
+      - spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb
     skills: [spot-privacy]
-    notes: Only public catches are eligible. Original spec and deferred items in docs/history/trophy_case_feature.md.
+    notes: >-
+      Only public catches are eligible. Original spec and deferred items in
+      docs/history/trophy_case_feature.md. users.trophy_beaten_notified_at
+      (nullable, NULL = never notified) is the durable once-a-day cap for the
+      "your record was beaten" notice; nothing reads it until S2F-032.
 
   - id: feed
     name: Fishing Crew home feed
