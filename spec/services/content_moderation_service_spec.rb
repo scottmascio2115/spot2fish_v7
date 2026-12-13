@@ -149,8 +149,9 @@ RSpec.describe ContentModerationService do
       }
     end
 
-    it "falls back to 'unknown' when Azure's error body is not JSON or has no error details" do
-      ['<html>Bad Request</html>', '{"other":1}', '{"error":"flat"}', '', nil].each do |body|
+    it "falls back to 'unknown' when Azure's error body is not JSON, not an object or has no error details" do
+      ['<html>Bad Request</html>', '[{"error":{"code":"x"}}]', '"Bad Request"', '{"other":1}', '{"error":"flat"}', '',
+       nil].each do |body|
         allow(described_class).to receive(:post).and_return(azure_refusal(400, body))
 
         expect { described_class.new.analyze_image(png) }.to raise_error(ContentModerationService::PermanentError) { |e|
