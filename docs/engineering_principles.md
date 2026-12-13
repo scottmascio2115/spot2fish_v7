@@ -71,6 +71,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | --- | --- | --- |
 | No undefined names, unused variables, `var`, loose equality or `eval`. | Each is a common source of bugs that only show in the browser. | ESLint (`eslint.config.mjs`): `no-undef`, `no-unused-vars`, `no-var`, `prefer-const`, `eqeqeq`, `no-eval`. |
 | Shipped code does not write debug output. | `console.log` in a controller is leftover debugging. `warn` and `error` are allowed. | ESLint: `no-console` in `app/javascript`. |
+| Every page the app serves (every GET route) is opened by an end-to-end spec, and every public page by a read-safe one that also runs against production after each deploy. | A page can render in CI and still be broken once deployed; only a spec that runs against production catches that. | `spec/routing/e2e_route_coverage_spec.rb` with `e2e/route_coverage.yml`; the sweep itself is `e2e/pages.spec.ts`. |
 | The Playwright suite type-checks. | A type error there is found at run time, in the smoke run against production. | `yarn typecheck` (`tsc --noEmit -p e2e/tsconfig.json`). |
 
 ## Tests

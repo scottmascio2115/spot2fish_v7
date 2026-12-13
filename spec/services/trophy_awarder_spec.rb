@@ -311,6 +311,30 @@ RSpec.describe TrophyAwarder do
     end
   end
 
+  describe 'handing a displaced holder to TrophyBeatenNotice' do
+    before do
+      freeze_time
+      allow(TrophyBeatenNotice).to receive(:consider)
+    end
+
+    it 'passes the catch that held the row before, not the trophy' do
+      old_holder = catch_for(length: 20)
+      new_holder = catch_for(length: 28)
+
+      expect(TrophyBeatenNotice).to have_received(:consider).once.with(
+        trophy: Trophy.find_by(fish: fish, category: :length),
+        previous_catch: old_holder,
+        trigger: new_holder
+      )
+    end
+
+    it 'does not consider a notice when the row is created from nothing' do
+      catch_for(length: 20, weight: 5)
+
+      expect(TrophyBeatenNotice).not_to have_received(:consider)
+    end
+  end
+
   describe 'idempotency' do
     it 'yields the same holder no matter how many times it runs' do
       winner = catch_for(length: 25)

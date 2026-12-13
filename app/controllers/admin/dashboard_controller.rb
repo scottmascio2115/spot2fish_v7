@@ -34,27 +34,36 @@ module Admin
                          .page(params[:page]).per(MESSAGES_PER_PAGE)
     end
 
-    # Fires the welcome / AI demo / announcement emails to the signed-in admin so
-    # they can preview them — no hardcoded recipient.
+    # Each preview's mail is built for the signed-in admin, its only recipient.
+    # The first param present picks it; an unknown param sends nothing.
+    PREVIEWS = {
+      welcome_email: ->(user) { WelcomeEmailer.send_welcome_email(user.id) },
+      ai_email: ->(user) { AiMailer.ai_email(user.id) },
+      announcement: ->(user) { FeatureAnnouncementMailer.announce(user.id) },
+      ios_announcement: ->(user) { IosAnnouncementMailer.announce(email: user.email, name: user.name) },
+      winback: ->(user) { WinbackMailer.recap(user.id) }
+    }.freeze
+
+    # Fires the welcome / AI demo / announcement / win-back emails to the
+    # signed-in admin so they can preview them — no hardcoded recipient.
+    # The win-back recap (flag winback_email) is enqueued rather than sent
+    # inline (its logbook recap runs queries), and nothing here sets
+    # winback_email_sent_at, so the admin's own audience state is untouched.
     def send_welcome_email
-      mail = preview_email_for(current_user.id)
-      mail&.deliver_now
+      mail = preview_email_for(current_user)
+      params[:winback] ? mail&.deliver_later : mail&.deliver_now
       redirect_to admin_root_path, notice: 'Email sent to your account.'
     end
 
     private
 
-    def preview_email_for(user_id)
-      if params[:welcome_email]
-        WelcomeEmailer.send_welcome_email(user_id)
-      elsif params[:ai_email]
-        AiMailer.ai_email(user_id)
-      elsif params[:announcement]
-        FeatureAnnouncementMailer.announce(user_id)
-      elsif params[:ios_announcement]
-        user = User.find(user_id)
-        IosAnnouncementMailer.announce(email: user.email, name: user.name)
-      end
+    # nil (nothing delivered) for an unknown param, and for winback while the
+    # winback_email flag is off for this admin.
+    def preview_email_for(user)
+      name = PREVIEWS.keys.find { |key| params[key] }
+      return if name.nil? || (name == :winback && !FeatureFlag.enabled?(:winback_email, user))
+
+      PREVIEWS.fetch(name).call(user)
     end
   end
 end

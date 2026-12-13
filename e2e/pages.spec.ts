@@ -1,0 +1,163 @@
+import { test, expect } from './guard';
+import type { Locator, Page, APIRequestContext } from '@playwright/test';
+
+// Every page the app serves, opened once, read-only. It runs wherever the
+// smoke suite runs: in the CI `e2e` job against the app booted on the runner,
+// and in the post-deploy gate against production. So a page that renders in
+// CI but 404s (or errors) once deployed fails the release, not a visitor.
+//
+// Each check asserts the HTTP status AND something only the real page renders
+// (a heading, a form, a JSON key), because a 200 alone also passes on an error
+// page that forgot its status. Nothing here posts: the guard (e2e/guard.ts)
+// aborts and fails on any write, and Skipper is opened but never asked.
+//
+// e2e/route_coverage.yml names, for every GET route, the spec that covers it;
+// spec/e2e/route_coverage_spec.rb fails when a new route is not listed there.
+// A new public page goes in PUBLIC_PAGES below in the same PR.
+
+type Landmark = (page: Page) => Locator;
+type PageCheck = { path: string; landmark: Landmark };
+
+const h1 = (text: RegExp): Landmark => (page) => page.getByRole('heading', { level: 1, name: text });
+const heading = (text: RegExp): Landmark => (page) => page.getByRole('heading', { name: text }).first();
+
+// Pages a visitor reaches without signing in.
+const PUBLIC_PAGES: PageCheck[] = [
+  { path: '/', landmark: (page) => page.locator('form[action="/users"]') },
+  { path: '/users/sign_in', landmark: (page) => page.locator('form[action="/users/sign_in"]') },
+  { path: '/users/sign_up', landmark: (page) => page.locator('form[action="/users"]').first() },
+  { path: '/users/password/new', landmark: heading(/forgot your password/i) },
+  { path: '/users/confirmation/new', landmark: heading(/resend confirmation instructions/i) },
+  { path: '/fishing-spots', landmark: h1(/fishing spot finder/i) },
+  { path: '/fishing-spots/map', landmark: h1(/fishing spots map/i) },
+  { path: '/fish', landmark: h1(/fish species/i) },
+  { path: '/faq', landmark: h1(/fishing faq/i) },
+  { path: '/best-times-to-fish', landmark: h1(/best times to fish/i) },
+  { path: '/fishing-spot-finder', landmark: h1(/fishing spot finder/i) },
+  { path: '/agentic-flow', landmark: h1(/autonomous software team/i) },
+  { path: '/terms-and-conditions', landmark: heading(/welcome to spot2fish/i) },
+  { path: '/privacy-policy', landmark: heading(/privacy/i) },
+  { path: '/email_enroll', landmark: heading(/unsubscribe from emails/i) },
+];
+
+// Pages behind sign-in that only read. (/feed, /discover, /spots, /catches,
+// /trophies, /profiles and /me/edit are in smoke.spec.ts.)
+const MEMBER_PAGES: PageCheck[] = [
+  { path: '/spots?tab=public', landmark: (page) => page.getByRole('link', { name: /new spot/i }).first() },
+  { path: '/spots/new', landmark: h1(/new spot/i) },
+  { path: '/catches/new', landmark: h1(/log a catch/i) },
+  { path: '/trips', landmark: (page) => page.getByRole('link', { name: /trip/i }).first() },
+  { path: '/trips/new', landmark: h1(/new trip/i) },
+  { path: '/menu', landmark: (page) => page.locator('.app-menu') },
+  { path: '/users/edit', landmark: heading(/edit your account/i) },
+];
+
+async function expectPage(page: Page, path: string, landmark: Landmark): Promise<void> {
+  const response = await page.goto(path);
+  expect(response?.status(), path).toBe(200);
+  // Not redirected somewhere else (sign-in, the landing page, an error page).
+  const reached = new URL(page.url());
+  expect(reached.pathname + reached.search, path).toBe(path);
+  await expect(landmark(page), path).toBeVisible();
+}
+
+async function getOk(request: APIRequestContext, path: string): Promise<string> {
+  const response = await request.get(path);
+  expect(response.status(), path).toBe(200);
+  return response.text();
+}
+
+test.describe('every public page, as a guest', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  for (const { path, landmark } of PUBLIC_PAGES) {
+    test(`${path} renders`, async ({ page }) => {
+      await expectPage(page, path, landmark);
+    });
+  }
+
+  // Pages whose address depends on the data: reached by the links a visitor
+  // (or a crawler) follows from the directory and the species index.
+  test('a state hub, a city hub and a spot page render from the directory links', async ({ page }) => {
+    await expectPage(page, '/fishing-spots', h1(/fishing spot finder/i));
+    const stateHref = await page.locator('a[href^="/fishing-spots/state/"]').first().getAttribute('href');
+    expect(stateHref, 'the directory links to at least one state hub').toBeTruthy();
+    await expectPage(page, stateHref!, h1(/fishing spots$/i));
+
+    // A state hub lists its cities once a spot there has been geocoded to one.
+    const cityLink = page.locator('a[href^="/fishing-spots/city/"]').first();
+    if (await cityLink.count()) {
+      const cityHref = await cityLink.getAttribute('href');
+      await expectPage(page, cityHref!, h1(/fishing spots$/i));
+      await page.goBack();
+    }
+
+    const spotHref = await page
+      .locator('a[href^="/fishing-spots/"]:not([href*="/state/"]):not([href*="/city/"]):not([href$="/map"])')
+      .first()
+      .getAttribute('href');
+    expect(spotHref, 'the hub links to at least one spot').toBeTruthy();
+    await expectPage(page, spotHref!, h1(/fishing$/i));
+  });
+
+  test('a species page renders from the species index', async ({ page }) => {
+    await expectPage(page, '/fish', h1(/fish species/i));
+    const href = await page.locator('a[href^="/fish/"]').first().getAttribute('href');
+    expect(href, 'the species index links to at least one species').toBeTruthy();
+    await expectPage(page, href!, h1(/how to catch/i));
+  });
+
+  test.describe('Skipper', () => {
+    test.use({ guard: { allowSkipperPage: true } });
+
+    test('a guest can open Skipper, and no prompt is sent', async ({ page }) => {
+      await expectPage(page, '/ai/fishing_guide', (p) => p.locator('textarea, input[type="text"]').first());
+    });
+  });
+
+  // What crawlers and the iOS app read.
+  test('sitemap, robots, map data and the iOS app files are served', async ({ request }) => {
+    expect(await getOk(request, '/sitemap.xml')).toContain('<urlset');
+    expect(await getOk(request, '/robots.txt')).toMatch(/^Sitemap:/m);
+    expect(Array.isArray(JSON.parse(await getOk(request, '/fishing-spots/map_data')))).toBe(true);
+    expect(JSON.parse(await getOk(request, '/configurations/ios_v1'))).toHaveProperty('rules');
+    expect(JSON.parse(await getOk(request, '/.well-known/apple-app-site-association'))).toHaveProperty('applinks');
+    expect(JSON.parse(await getOk(request, '/up/revision'))).toHaveProperty('revision');
+  });
+
+  // A real link carries a signed token only a mail has; a made-up one must get
+  // the explanation page, never an error (and GET never writes).
+  test('the unsubscribe page refuses a link that is not valid', async ({ page }) => {
+    const response = await page.goto('/unsubscribe?token=not-a-valid-link');
+    expect(response?.status()).toBe(404);
+    await expect(heading(/this unsubscribe link isn.t valid/i)(page)).toBeVisible();
+  });
+
+  test('an address that does not exist is a 404, not an error', async ({ request }) => {
+    expect((await request.get('/fishing-spots/no-such-spot-e2e')).status()).toBe(404);
+    expect((await request.get('/fish/no-such-fish-e2e')).status()).toBe(404);
+  });
+});
+
+test.describe('every read-only member page, as the smoke account', () => {
+  for (const { path, landmark } of MEMBER_PAGES) {
+    test(`${path} renders`, async ({ page }) => {
+      await expectPage(page, path, landmark);
+    });
+  }
+
+  test('the own profile and its followers and following lists render from the menu', async ({ page }) => {
+    await expectPage(page, '/menu', (p) => p.locator('.app-menu'));
+    const href = await page.locator('.app-menu a[href^="/profiles/"]').first().getAttribute('href');
+    expect(href, 'the menu links to the own profile').toMatch(/^\/profiles\/\d+$/);
+    await expectPage(page, href!, (p) => p.getByRole('heading', { level: 1 }).first());
+    await expectPage(page, `${href}/followers`, h1(/followers/i));
+    await expectPage(page, `${href}/following`, h1(/following/i));
+  });
+
+  test('admin pages are refused to a member', async ({ page }) => {
+    const response = await page.goto('/admin');
+    expect(new URL(page.url()).pathname).not.toMatch(/^\/admin/);
+    expect(response?.status()).toBeLessThan(500);
+  });
+});

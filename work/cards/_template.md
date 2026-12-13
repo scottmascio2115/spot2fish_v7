@@ -25,8 +25,11 @@ The problem, for whom, and the evidence (link to analytics, Sentry issue, report
 ## Acceptance criteria
 Each one is observable and has a Verify line naming the test that proves it.
 
+Written test-first by the developer: name every level that applies (e2e for anything a
+person sees, integration for each action and refusal, unit for each rule).
+
 1. <Given / when / then, in user terms>
-   Verify: <spec file and example name, or Playwright test name>
+   Verify: e2e: <e2e/*.spec.ts test name> · integration: <spec/requests/... example> · unit: <spec/... example>
 2. ...
 
 ## Design decisions

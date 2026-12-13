@@ -2,7 +2,7 @@
 id: S2F-003
 title: Index catches and saved spots by angler and time so the win-back counts stay cheap
 status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
-idea: I-006             # the work/ideas.md entry this came from
+idea: I-016             # the work/ideas.md entry this came from
 branch: card/S2F-003-activity-timestamp-indexes
 depends_on: []          # card ids that must be merged first
 touches_schema: true    # true if it adds a migration (only one in flight at a time; additive only)
@@ -20,7 +20,7 @@ pr: 256
 ---
 
 ## Why
-The win-back metrics (S2F-002, idea I-006) and the win-back email/welcome-back features (I-007, I-008) all ask
+The win-back metrics (S2F-002, idea I-016) and the win-back email/welcome-back features (I-007, I-008) all ask
 "when was this angler's last catch or saved spot" and "who was active in week W". `catches` is indexed on
 `(user_id, caught_at)` but not on `created_at`, and `user_spots` only on `user_id` and `(user_id, spot_id)`, so
 both questions scan the tables. The idea lists query cost as its risk and asks for indexed aggregates.
@@ -95,7 +95,7 @@ Findings: none.
 - AC3/AC4: CI gate green, including Rollback safety and the full system suite.
 - `down` is reversible and idempotent: it uses `if_exists: true` with a concurrent drop, and the spec rolls back twice. The single-column `user_id` indexes are kept, as the card requires.
 - `spec/migrations/join_table_constraints_spec.rb`: the schema-tie assertion is unchanged. The example now also applies the later migration, so the scratch `user_spots` reaches the end state that schema.rb records. This is not a loosening and stays in scope.
-- No app code, routes, views, `.github/`, `script/ci/`, `bin/ci-*`, `config/mutation.yml` or coverage skips are touched. The app map lists no migrations, and `spec/migrations/**` is already mapped. Idea I-006 is `Source: scott`, so check 7 does not apply.
+- No app code, routes, views, `.github/`, `script/ci/`, `bin/ci-*`, `config/mutation.yml` or coverage skips are touched. The app map lists no migrations, and `spec/migrations/**` is already mapped. Idea I-016 is `Source: scott`, so check 7 does not apply.
 
 Optional:
 - `join_table_constraints_spec.rb:518`: the comment shortens the class name to `IndexCatchesAndUserSpots...`. Spelling out the full name would make it greppable.

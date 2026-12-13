@@ -20,6 +20,11 @@
 #                     Referrer-Policy, X-Permitted-Cross-Domain-Policies
 #   csp               Content-Security-Policy with a default-src (or the
 #                     report-only header while CSP_REPORT_ONLY is set)
+#   public:<n>        with MONITOR_PUBLIC_URLS: each URL (the addresses people
+#                     actually type, on every public domain) ends, after any
+#                     redirects, in a 200 HTML page. The base URL is the
+#                     platform hostname, so a domain whose DNS or registrar
+#                     forwarding breaks a path is only caught here.
 #
 # docs/operations.md says what each failure means and what to do about it.
 #
@@ -28,6 +33,7 @@
 #
 # Environment (all optional):
 #   MONITOR_TLS_MIN_DAYS  fail when the certificate expires sooner (default 14)
+#   MONITOR_PUBLIC_URLS   space-separated https URLs to check as public:<n>
 #   MONITOR_CACERT        CA bundle for curl (test rigs with a private CA)
 #   MONITOR_RETRIES       curl --retry count for transient errors (default 2)
 #   MONITOR_TIMEOUT       per-request timeout in seconds (default 20)
@@ -181,6 +187,22 @@ else
       ;;
   esac
 fi
+
+# --- public URLs (followed through redirects, as a browser would) -------------
+N=0
+for URL in ${MONITOR_PUBLIC_URLS:-}; do
+  N=$((N + 1))
+  case "$URL" in https://?*) ;; *) fail "public:$N" "$URL is not an https URL"; continue ;; esac
+  args=(--silent --location --max-redirs 5 --max-time "$TIMEOUT" --retry "$RETRIES" --retry-delay 2
+        --user-agent 'production-monitor' --output /dev/null --write-out '%{http_code} %{content_type}')
+  if [ -n "${MONITOR_CACERT:-}" ]; then args+=(--cacert "$MONITOR_CACERT"); fi
+  RESULT="$(curl "${args[@]}" "$URL" 2> /dev/null)" || true
+  CODE="${RESULT%% *}"
+  case "$RESULT" in
+    "200 text/html"*) pass "public:$N" "$URL loads (200 HTML after redirects)" ;;
+    *) fail "public:$N" "$URL answered ${CODE:-000} (${RESULT#* }) after redirects, expected a 200 HTML page" ;;
+  esac
+done
 
 # --- verdict -----------------------------------------------------------------
 echo

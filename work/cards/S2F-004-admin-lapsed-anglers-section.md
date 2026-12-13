@@ -2,7 +2,7 @@
 id: S2F-004
 title: /admin shows weekly active anglers, lapsed anglers (30/60/90+ days) and how many came back
 status: released           # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
-idea: I-006             # the work/ideas.md entry this came from
+idea: I-016             # the work/ideas.md entry this came from
 branch: card/S2F-004-admin-lapsed-anglers-section
 depends_on: [S2F-002]   # needs AdminMetrics#weekly_active_anglers, #lapsed_anglers, #returned_anglers, #winback_series
 touches_schema: false   # true if it adds a migration (only one in flight at a time; additive only)
@@ -23,7 +23,7 @@ pr: 262
 S2F-002 computes weekly active, lapsed and returning anglers (active = logged a catch or saved a spot), but
 nothing shows them. Scott needs to see them on /admin to know who has gone quiet and whether the win-back work
 (I-007, I-008) brings anglers back. The existing /admin/engagement "Active anglers" snapshot is based on
-sign-ins, which conflicts with the strategy's definition of active. Idea I-006 (split from S2F-002 by the judge).
+sign-ins, which conflicts with the strategy's definition of active. Idea I-016 (split from S2F-002 by the judge).
 
 ## Acceptance criteria
 

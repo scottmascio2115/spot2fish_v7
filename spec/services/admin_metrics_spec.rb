@@ -147,4 +147,438 @@ RSpec.describe AdminMetrics do
       expect(metrics.skipper_caps).to eq(global: 1_000, member: 10, guest: 3, alert_at: 800)
     end
   end
+
+  describe 'win-back metrics' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:this_week) { Date.new(2026, 12, 7) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:)
+      create(:catch, :spotless, user: user, created_at: at)
+    end
+
+    def save_spot(user, at:)
+      UserSpot.create!(user: user, spot: create(:spot), created_at: at)
+    end
+
+    describe '#weekly_active_anglers' do
+      it 'counts each angler once per week across catches and saved spots' do
+        both = create(:user)
+        log_catch(both, at: now - 1.day)
+        save_spot(both, at: now - 1.hour)
+        spots_only = create(:user)
+        save_spot(spots_only, at: now - 2.days)
+        save_spot(spots_only, at: now - 2.days + 1.hour)
+        old_week = create(:user)
+        log_catch(old_week, at: now - 3.weeks)
+        # Monday 00:00 belongs to the new week; Sunday 23:59 to the one before.
+        save_spot(old_week, at: this_week.in_time_zone)
+        log_catch(create(:user), at: this_week.in_time_zone - 1.minute)
+        log_catch(create(:user), at: now - 13.weeks)
+
+        series = metrics.weekly_active_anglers
+
+        expect(series.keys).to eq((0..11).map { |n| this_week - (11 - n).weeks })
+        expect(series[this_week]).to eq(3)
+        expect(series[this_week - 1.week]).to eq(1)
+        expect(series[this_week - 3.weeks]).to eq(1)
+        expect(series[this_week - 2.weeks]).to eq(0)
+        expect(series.values.sum).to eq(5)
+        expect(metrics.weekly_active_anglers(weeks: 4).keys.first).to eq(this_week - 3.weeks)
+      end
+    end
+
+    describe '#lapsed_anglers' do
+      it 'buckets anglers by days since their last catch or saved spot' do
+        { 10 => :catch, 45 => :spot, 75 => :catch, 120 => :spot }.each do |days, kind|
+          angler = create(:user)
+          log_catch(angler, at: now - 200.days) # an older event never decides the bucket
+          kind == :catch ? log_catch(angler, at: now - days.days) : save_spot(angler, at: now - days.days)
+        end
+        create(:user) # never logged anything
+
+        expect(metrics.lapsed_anglers).to eq(
+          'Active (<30 days)' => 1, 'Quiet 30–59 days' => 1, 'Quiet 60–89 days' => 1, 'Quiet 90+ days' => 1
+        )
+      end
+
+      it 'puts the 30, 60 and 90 day marks in the quieter bucket and returns every key when empty' do
+        expect(metrics.lapsed_anglers.values).to eq([0, 0, 0, 0])
+
+        [29, 30, 59, 60, 89, 90].each { |days| log_catch(create(:user), at: now - days.days) }
+
+        expect(metrics.lapsed_anglers.values).to eq([1, 2, 2, 1])
+      end
+    end
+
+    describe '#returned_anglers' do
+      it 'counts anglers active again after 30+ quiet days' do
+        returning = create(:user)
+        log_catch(returning, at: this_week.in_time_zone - 31.days)
+        save_spot(returning, at: now - 1.day)
+        log_catch(create(:user), at: now - 1.hour) # first-ever activity is not a return
+        regular = create(:user)
+        log_catch(regular, at: now - 10.days)
+        save_spot(regular, at: now - 1.hour)
+        # Quiet exactly 30 days before the week started is not "more than 30".
+        borderline = create(:user)
+        log_catch(borderline, at: this_week.in_time_zone - 30.days)
+        log_catch(borderline, at: now - 1.hour)
+        # The same rule per week: back three weeks ago after two quiet months.
+        earlier = create(:user)
+        log_catch(earlier, at: now - 90.days)
+        save_spot(earlier, at: now - 3.weeks)
+        save_spot(earlier, at: now - 3.weeks + 1.hour)
+
+        series = metrics.returned_anglers
+
+        expect(series.keys).to eq(metrics.weekly_active_anglers.keys)
+        expect(series[this_week]).to eq(1)
+        expect(series[this_week - 3.weeks]).to eq(1)
+        expect(series.values.sum).to eq(2)
+        expect(metrics.returned_anglers(weeks: 2)).to eq(this_week - 1.week => 0, this_week => 1)
+      end
+
+      it 'judges a return by the latest earlier event, and counts an event at Monday 00:00 in its week' do
+        # Active long ago, but also 10 days ago: not quiet for 30 days, so no return.
+        steady = create(:user)
+        log_catch(steady, at: now - 100.days)
+        log_catch(steady, at: now - 10.days)
+        save_spot(steady, at: now - 1.hour)
+        # Back at the very first instant of this week after 40 quiet days.
+        on_the_dot = create(:user)
+        log_catch(on_the_dot, at: this_week.in_time_zone - 40.days)
+        save_spot(on_the_dot, at: this_week.in_time_zone)
+
+        expect(metrics.returned_anglers(weeks: 2)).to eq(this_week - 1.week => 0, this_week => 1)
+      end
+    end
+
+    describe '#winback_series' do
+      it 'pairs the weekly active and came-back series for Chartkick' do
+        save_spot(create(:user), at: now - 1.hour)
+
+        expect(metrics.winback_series).to eq([
+                                               { name: 'Active', data: metrics.weekly_active_anglers },
+                                               { name: 'Came back', data: metrics.returned_anglers }
+                                             ])
+      end
+    end
+
+    it 'win-back metrics leave out smoke-test and official accounts' do
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 60.days)
+        log_catch(excluded, at: now - 1.hour)
+        save_spot(excluded, at: now - 1.hour)
+      end
+
+      expect(metrics.weekly_active_anglers.values).to all(eq(0))
+      expect(metrics.lapsed_anglers.values).to all(eq(0))
+      expect(metrics.returned_anglers.values).to all(eq(0))
+    end
+
+    describe '#winback_stats' do
+      def sent(at, **attrs)
+        create(:user, winback_email_sent_at: at, **attrs)
+      end
+
+      it 'winback_stats counts sends and returns in the window' do
+        by_catch = sent(now - 10.days)
+        log_catch(by_catch, at: now - 5.days)
+        by_spot = sent(now - 30.days) # the window's first instant is in
+        save_spot(by_spot, at: now - 1.hour)
+        before_only = sent(now - 10.days)
+        log_catch(before_only, at: now - 20.days)
+        save_spot(before_only, at: now - 15.days)
+        same_instant = sent(now - 4.days) # activity exactly at the send is not "after"
+        log_catch(same_instant, at: now - 4.days)
+        sent(now - 1.day) # nothing since
+        too_old = sent(now - 30.days - 1.second)
+        log_catch(too_old, at: now - 2.days)
+        never = create(:user, winback_email_sent_at: nil)
+        log_catch(never, at: now - 2.days)
+        smoke = sent(now - 2.days, smoke_test: true)
+        log_catch(smoke, at: now - 1.day)
+
+        expect(metrics.winback_stats).to eq(sent: 5, came_back: 2, pct: 40.0)
+      end
+
+      it 'winback_stats counts a spot saved after the send, not one saved at the same instant' do
+        at_send = sent(now - 6.days)
+        save_spot(at_send, at: now - 6.days)
+        just_after = sent(now - 6.days)
+        save_spot(just_after, at: now - 6.days + 1.second)
+
+        expect(metrics.winback_stats).to eq(sent: 2, came_back: 1, pct: 50.0)
+      end
+
+      it 'winback_stats is zero, and 0% came back, when nothing was sent' do
+        log_catch(create(:user), at: now - 1.day)
+
+        expect(metrics.winback_stats).to eq(sent: 0, came_back: 0, pct: 0.0)
+      end
+
+      it 'winback_stats uses the fixed 30-day window, not the page window' do
+        log_catch(sent(now - 20.days), at: now - 1.day)
+
+        expect(described_class.new(days: 7).winback_stats).to eq(sent: 1, came_back: 1, pct: 100.0)
+      end
+
+      it 'winback_stats runs a constant number of queries' do
+        add_recipients = lambda do |count|
+          count.times do |i|
+            angler = sent(now - (i % 25).days - 1.hour)
+            log_catch(angler, at: now - (i % 25).days) if i.even?
+            save_spot(angler, at: now - 1.minute) if (i % 3).zero?
+          end
+        end
+        query_count = lambda do
+          queries = 0
+          counter = lambda do |*, payload|
+            queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+          end
+          ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.winback_stats }
+          queries
+        end
+
+        add_recipients.call(3)
+        with_three = query_count.call
+        add_recipients.call(27)
+
+        expect(query_count.call).to eq(with_three)
+        expect(with_three).to eq(1)
+        expect(metrics.winback_stats[:sent]).to eq(30)
+      end
+    end
+
+    it 'win-back metrics run a constant number of queries' do
+      query_count = lambda do
+        queries = 0
+        counter = lambda do |*, payload|
+          queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+        end
+        ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+          metrics.weekly_active_anglers
+          metrics.lapsed_anglers
+          metrics.returned_anglers
+          metrics.winback_series
+        end
+        queries
+      end
+      add_anglers = lambda do |count|
+        count.times do |i|
+          angler = create(:user)
+          log_catch(angler, at: now - (i * 5).days)
+          save_spot(angler, at: now - (i * 3).days)
+        end
+      end
+
+      add_anglers.call(3)
+      with_three = query_count.call
+      add_anglers.call(27)
+
+      expect(query_count.call).to eq(with_three)
+      expect(with_three).to eq(5)
+    end
+
+    describe '#welcome_back_stats' do
+      def shown(days_ago, *traits)
+        create(:user, *traits, welcome_back_seen_at: now - days_ago.days)
+      end
+
+      it '#welcome_back_stats counts anglers shown the card in the last 30 days' do
+        shown(3)
+        shown(10)
+        shown(40)
+        create(:user) # never shown
+        # Exactly 30 days ago is still inside the window; a minute more is not.
+        create(:user, welcome_back_seen_at: now - 30.days - 1.minute)
+
+        expect(metrics.welcome_back_stats['Shown (last 30 days)']).to eq(2)
+
+        shown(30)
+        expect(metrics.welcome_back_stats['Shown (last 30 days)']).to eq(3)
+      end
+
+      it '#welcome_back_stats counts a catch or saved spot within 7 days of seeing the card' do
+        expect(metrics.welcome_back_stats).to eq(
+          'Shown (last 30 days)' => 0, 'Logged within 7 days' => 0, 'Conversion %' => 0.0
+        )
+
+        caught = shown(20)
+        log_catch(caught, at: caught.welcome_back_seen_at + 2.days)
+        saved = shown(25)
+        save_spot(saved, at: saved.welcome_back_seen_at + 6.days)
+        on_the_mark = shown(15) # the last instant of the 7 days still counts
+        log_catch(on_the_mark, at: on_the_mark.welcome_back_seen_at + 7.days)
+        too_late = shown(12)
+        log_catch(too_late, at: too_late.welcome_back_seen_at + 9.days)
+        just_late = shown(11)
+        save_spot(just_late, at: just_late.welcome_back_seen_at + 7.days + 1.second)
+        before = shown(5)
+        log_catch(before, at: before.welcome_back_seen_at - 1.day)
+        save_spot(before, at: before.welcome_back_seen_at - 40.days)
+        at_the_moment = shown(4) # not after seeing it
+        save_spot(at_the_moment, at: at_the_moment.welcome_back_seen_at)
+        # Shown too long ago to be in the window, though they logged in time.
+        old = shown(40)
+        log_catch(old, at: old.welcome_back_seen_at + 1.day)
+
+        expect(metrics.welcome_back_stats).to eq(
+          'Shown (last 30 days)' => 7, 'Logged within 7 days' => 3, 'Conversion %' => 42.9
+        )
+        expect(metrics.welcome_back_stats.keys).to eq(['Shown (last 30 days)', 'Logged within 7 days', 'Conversion %'])
+      end
+
+      it '#welcome_back_stats leaves out smoke-test and official accounts' do
+        [shown(3, :smoke_test), shown(3, :official), shown(3, :founder)].each do |excluded|
+          log_catch(excluded, at: excluded.welcome_back_seen_at + 1.day)
+          save_spot(excluded, at: excluded.welcome_back_seen_at + 1.day)
+        end
+        counted = shown(3)
+        log_catch(counted, at: counted.welcome_back_seen_at + 1.day)
+
+        expect(metrics.welcome_back_stats).to eq(
+          'Shown (last 30 days)' => 1, 'Logged within 7 days' => 1, 'Conversion %' => 100.0
+        )
+      end
+
+      it '#welcome_back_stats runs a constant number of queries' do
+        query_count = lambda do
+          queries = 0
+          counter = lambda do |*, payload|
+            queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+          end
+          ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.welcome_back_stats }
+          queries
+        end
+        add_shown = lambda do |count|
+          count.times do |i|
+            angler = shown(1 + i)
+            log_catch(angler, at: angler.welcome_back_seen_at + 1.day)
+            save_spot(angler, at: angler.welcome_back_seen_at + 2.days)
+          end
+        end
+
+        add_shown.call(2)
+        with_two = query_count.call
+        add_shown.call(20)
+
+        expect(query_count.call).to eq(with_two)
+        expect(with_two).to be <= 2
+      end
+    end
+  end
+
+  describe '#trophy_notice_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def notified(at, **attrs)
+      create(:user, trophy_beaten_notified_at: at, **attrs)
+    end
+
+    def log_catch(user, at:)
+      create(:catch, :spotless, user: user, created_at: at)
+    end
+
+    def save_spot(user, at:)
+      UserSpot.create!(user: user, spot: create(:spot), created_at: at)
+    end
+
+    it '#trophy_notice_stats counts members notified in the last 7 days' do
+      notified(now - 1.day)
+      notified(now - 6.days)
+      notified(now - 9.days)
+      create(:user)
+
+      expect(metrics.trophy_notice_stats['Notified (last 7 days)']).to eq(2)
+    end
+
+    it '#trophy_notice_stats counts a catch or saved spot after the notice' do
+      expect(metrics.trophy_notice_stats).to eq(
+        'Notified (last 7 days)' => 0, 'Came back after notice' => 0, 'Came back %' => 0.0
+      )
+
+      catcher = notified(now - 3.days)
+      log_catch(catcher, at: now - 2.days)
+      saver = notified(now - 5.days)
+      save_spot(saver, at: now - 1.day)
+      before_only = notified(now - 2.days)
+      log_catch(before_only, at: now - 4.days)
+      save_spot(before_only, at: now - 2.days - 1.minute)
+      # Active after an older notice that fell out of the window: not counted.
+      stale = notified(now - 9.days)
+      log_catch(stale, at: now - 1.day)
+
+      expect(metrics.trophy_notice_stats).to eq(
+        'Notified (last 7 days)' => 3, 'Came back after notice' => 2, 'Came back %' => 66.7
+      )
+    end
+
+    it '#trophy_notice_stats includes a notice exactly 7 days old and not one a second older' do
+      notified(now - 7.days)
+      notified(now - 7.days - 1.second)
+      notified(now - 8.days)
+
+      expect(metrics.trophy_notice_stats['Notified (last 7 days)']).to eq(1)
+    end
+
+    it '#trophy_notice_stats does not count activity at the same instant as the notice' do
+      at_notice = notified(now - 2.days)
+      log_catch(at_notice, at: now - 2.days)
+      save_spot(at_notice, at: now - 2.days)
+      just_after = notified(now - 3.days)
+      log_catch(just_after, at: now - 3.days + 1.second)
+
+      expect(metrics.trophy_notice_stats).to eq(
+        'Notified (last 7 days)' => 2, 'Came back after notice' => 1, 'Came back %' => 50.0
+      )
+    end
+
+    it '#trophy_notice_stats leaves out smoke-test and official accounts' do
+      [notified(now - 1.day), notified(now - 2.days)].each { |angler| log_catch(angler, at: now - 1.hour) }
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        excluded.update_columns(trophy_beaten_notified_at: now - 1.day)
+        log_catch(excluded, at: now - 1.hour)
+        save_spot(excluded, at: now - 1.hour)
+      end
+
+      expect(metrics.trophy_notice_stats).to eq(
+        'Notified (last 7 days)' => 2, 'Came back after notice' => 2, 'Came back %' => 100.0
+      )
+    end
+
+    it '#trophy_notice_stats runs a constant number of queries' do
+      query_count = lambda do
+        queries = 0
+        counter = lambda do |*, payload|
+          queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+        end
+        ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.trophy_notice_stats }
+        queries
+      end
+      add_notified = lambda do |count|
+        count.times do |i|
+          angler = notified(now - (i % 6).days - 1.hour)
+          log_catch(angler, at: now - (i % 3).days)
+          save_spot(angler, at: now - (i % 4).days)
+        end
+      end
+
+      add_notified.call(2)
+      with_two = query_count.call
+      add_notified.call(20)
+
+      expect(query_count.call).to eq(with_two)
+      expect(with_two).to be <= 2
+    end
+  end
 end

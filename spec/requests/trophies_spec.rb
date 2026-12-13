@@ -253,4 +253,47 @@ RSpec.describe 'Trophies', type: :request do
       expect(Trophy.not_under_review).not_to include(trophy)
     end
   end
+
+  # The real save path (S2F-032): the challenger logs the catch through the
+  # form with an uploaded photo, not a factory, and the notice is queued only
+  # once that request's save commits.
+  describe 'beating a record by logging a catch (S2F-032)' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:fish) { create(:fish) }
+    let(:holder_angler) { create(:user, id: User.maximum(:id).to_i + 100_000) }
+    let!(:previous_catch) do
+      create(:catch, :public, :with_photo, user: holder_angler, fish: fish, length: 20, weight: nil)
+    end
+
+    around { |example| freeze_time { example.run } }
+
+    def log_catch(length:, caught_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
+      post catches_path, params: { catch: { fish_id: fish.id, length: length, public: '1', caught_at: caught_at,
+                                            photo: fixture_file_upload('sample.png', 'image/png') } }
+    end
+
+    it 'queues one notice for the previous holder, 15 minutes out' do
+      trophy = Trophy.find_by!(fish: fish, category: :length)
+
+      expect { log_catch(length: 25) }
+        .to have_enqueued_job(TrophyBeatenNoticeJob).with(trophy.id, previous_catch.id).at(15.minutes.from_now).once
+      expect(response).to redirect_to(catches_path)
+      expect(trophy.reload.catch.user).to eq(viewer)
+    end
+
+    it 'queues nothing for a catch that only ties the record or fails to save' do
+      expect { log_catch(length: 20) }.not_to have_enqueued_job(TrophyBeatenNoticeJob)
+      expect { log_catch(length: 30, caught_at: '') }.not_to have_enqueued_job(TrophyBeatenNoticeJob)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Trophy.find_by!(fish: fish, category: :length).catch).to eq(previous_catch)
+    end
+
+    it 'queues nothing when the previous holder has blocked the angler logging the catch' do
+      Block.create!(blocker: holder_angler, blocked: viewer)
+
+      expect { log_catch(length: 25) }.not_to have_enqueued_job(TrophyBeatenNoticeJob)
+      expect(Trophy.find_by!(fish: fish, category: :length).catch.user).to eq(viewer)
+    end
+  end
 end

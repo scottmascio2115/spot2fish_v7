@@ -40,6 +40,12 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('5,000', '10,000', 'Reliability', 'Cutting-edge features', 'Growth and SEO')
     end
 
+    it 'highlights that the loop builds with test-driven development' do
+      expect(response.body).to include('id="tdd"', 'Test-driven, at every level')
+      expect(response.body).to include('end-to-end', 'request specs', 'unit specs', 'red before green')
+      expect(response.body).to include('failing tests first', 'builds it test-driven')
+    end
+
     it 'leaves out environment values and internal hosts' do
       sensitive = [ENV.fetch('SENTRY_ORG', nil), ENV.fetch('SENTRY_PROJECT', nil), 'herokuapp.com',
                    'sentry.io/organizations']

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -103,6 +103,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"
     t.index ["user_id", "caught_at"], name: "index_catches_on_user_id_and_caught_at"
+    t.index ["user_id", "created_at"], name: "index_catches_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_catches_on_user_id"
     t.index ["user_id"], name: "index_catches_on_user_id_public", where: "(public = true)"
   end
@@ -526,6 +527,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["spot_id"], name: "index_user_spots_on_spot_id"
+    t.index ["user_id", "created_at"], name: "index_user_spots_on_user_id_and_created_at"
     t.index ["user_id", "spot_id"], name: "index_user_spots_on_user_id_and_spot_id", unique: true
     t.index ["user_id"], name: "index_user_spots_on_user_id"
   end
@@ -564,6 +566,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_010002) do
     t.datetime "ios_announcement_sent_at"
     t.integer "failed_attempts", default: 0, null: false
     t.datetime "locked_at"
+    t.string "email_opt_outs", default: [], null: false, array: true
+    t.datetime "winback_email_sent_at"
+    t.datetime "welcome_back_seen_at"
+    t.datetime "trophy_beaten_notified_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["created_at"], name: "index_users_on_created_at"
     t.index ["email"], name: "index_users_on_email", unique: true

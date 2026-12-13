@@ -10,6 +10,49 @@
 # only have as much history as the prune window keeps.
 class AdminMetrics # rubocop:disable Metrics/ClassLength
   DEFAULT_DAYS = 30
+  WINBACK_WEEKS = 12
+  LAPSED_BUCKETS = ['Active (<30 days)', 'Quiet 30–59 days', 'Quiet 60–89 days', 'Quiet 90+ days'].freeze
+
+  # Per week (idx, starts_at, ends_at, quiet_since): anglers with an event in
+  # the week whose latest earlier event is before quiet_since (week start
+  # minus 30 days). A first-ever event has no earlier one, so it is no return.
+  RETURNED_SQL = <<~SQL.squish
+    WITH events AS (%<events>s),
+    weeks (idx, starts_at, ends_at, quiet_since) AS (VALUES %<weeks>s)
+    SELECT weeks.idx, COUNT(DISTINCT events.user_id)
+    FROM weeks
+    JOIN events ON events.created_at >= weeks.starts_at AND events.created_at < weeks.ends_at
+    WHERE EXISTS (
+      SELECT 1 FROM events earlier
+      WHERE earlier.user_id = events.user_id AND earlier.created_at < weeks.quiet_since
+    ) AND NOT EXISTS (
+      SELECT 1 FROM events recent
+      WHERE recent.user_id = events.user_id
+        AND recent.created_at >= weeks.quiet_since AND recent.created_at < weeks.starts_at
+    )
+    GROUP BY weeks.idx
+  SQL
+
+  # Win-back email (S2F-013): a recipient "came back" with a catch logged or a
+  # spot saved after their send (created_at, as in AnglerActivity).
+  WINBACK_EMAIL_WINDOW = 30.days
+  WINBACK_CAME_BACK_SQL = <<~SQL.squish
+    EXISTS (SELECT 1 FROM catches WHERE catches.user_id = users.id
+              AND catches.created_at > users.winback_email_sent_at)
+    OR EXISTS (SELECT 1 FROM user_spots WHERE user_spots.user_id = users.id
+              AND user_spots.created_at > users.winback_email_sent_at)
+  SQL
+
+  # Shown anglers (users rows) with a catch or saved spot in the 7 days after
+  # they saw the welcome-back card; the moment of seeing it does not count.
+  WELCOME_BACK_CONVERTED_SQL = <<~SQL.squish
+    COUNT(DISTINCT users.id) FILTER (WHERE EXISTS (
+      SELECT 1 FROM (%<events>s) events
+      WHERE events.user_id = users.id
+        AND events.created_at > users.welcome_back_seen_at
+        AND events.created_at <= users.welcome_back_seen_at + interval '7 days'
+    ))
+  SQL
 
   def initialize(days: DEFAULT_DAYS)
     @days = days
@@ -162,6 +205,79 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     ]
   end
 
+  # ------------------------------------------------------------ Win-back ----
+  # Counts only, of the anglers AnglerActivity calls active (logged a catch or
+  # saved a spot). Each method is a fixed number of aggregate queries. Weeks
+  # start on the app's week start (Monday) in Time.zone, like week_range.
+
+  # { week start Date => distinct active anglers }, current week included.
+  def weekly_active_anglers(weeks: WINBACK_WEEKS)
+    AnglerActivity.events.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week)
+                  .distinct.count(:user_id)
+  end
+
+  # Anglers by whole days since their last event; never-active anglers are in
+  # no bucket. Every key is always present.
+  def lapsed_anglers
+    counts = UserSpot.unscoped.from(AnglerActivity.last_active_at_by_user, :last_active)
+                     .group(Arel.sql(lapsed_bucket_sql)).count
+    LAPSED_BUCKETS.each_with_index.to_h { |label, index| [label, counts.fetch(index, 0)] }
+  end
+
+  # { week start Date => anglers who came back that week after 30+ quiet days }.
+  def returned_anglers(weeks: WINBACK_WEEKS)
+    starts = winback_week_starts(weeks)
+    counts = UserSpot.connection.select_rows(returned_sql(starts)).to_h { |idx, count| [idx.to_i, count.to_i] }
+    starts.each_with_index.to_h { |start, index| [start.to_date, counts.fetch(index, 0)] }
+  end
+
+  def winback_series
+    [{ name: 'Active', data: weekly_active_anglers }, { name: 'Came back', data: returned_anglers }]
+  end
+
+  # { sent:, came_back:, pct: } for members sent the win-back email in the
+  # last WINBACK_EMAIL_WINDOW (fixed, not the page's days). Counts only, one
+  # query whatever the number of recipients.
+  def winback_stats
+    sent, came_back = anglers.where(winback_email_sent_at: WINBACK_EMAIL_WINDOW.ago..)
+                             .pick(Arel.sql('COUNT(*)'), Arel.sql("COUNT(*) FILTER (WHERE #{WINBACK_CAME_BACK_SQL})"))
+    { sent: sent, came_back: came_back, pct: percentage_of(came_back, sent) }
+  end
+
+  # ------------------------------------------------ Welcome-back card ----
+  # Of the win-back anglers (AnglerActivity.anglers) shown the feed's
+  # welcome-back card in the last 30 days, how many logged a catch or saved a
+  # spot within 7 days after seeing it. Counts only, in one query.
+  #
+  # Known approximation: welcome_back_seen_at holds only the latest showing per
+  # angler, so an angler welcomed twice in 30 days counts once, measured from
+  # the later showing. Acceptable at this scale.
+  def welcome_back_stats
+    shown, converted = welcome_back_counts
+    {
+      'Shown (last 30 days)' => shown,
+      'Logged within 7 days' => converted,
+      'Conversion %' => percentage_of(converted, shown)
+    }
+  end
+
+  # Trophy notices (S2F-032): members told another angler beat their trophy
+  # record in the last 7 days, and how many of them logged a catch or saved a
+  # spot after it. users.trophy_beaten_notified_at is written only when a
+  # notice is delivered, so it is one row per recipient. It holds only the
+  # latest notice, so a member notified twice in 7 days counts once, measured
+  # from the later notice. Two aggregate queries, however many were notified.
+  def trophy_notice_stats
+    notified = AnglerActivity.anglers.where(trophy_beaten_notified_at: 7.days.ago..)
+    total = notified.count
+    came_back = notified.where(events_after_trophy_notice.arel.exists).count
+    {
+      'Notified (last 7 days)' => total,
+      'Came back after notice' => came_back,
+      'Came back %' => percentage_of(came_back, total)
+    }
+  end
+
   # ------------------------------------------------ Activation & retention ----
 
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation
@@ -242,6 +358,46 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # deletes) would otherwise show up as daily sign-ups and sign-ins.
   def anglers
     User.real
+  end
+
+  # [shown, converted]: an EXISTS over AnglerActivity.events per shown angler,
+  # aggregated in the database (one query whatever the number of anglers).
+  def welcome_back_counts
+    converted = format(WELCOME_BACK_CONVERTED_SQL, events: AnglerActivity.events.to_sql)
+    AnglerActivity.anglers.where(welcome_back_seen_at: 30.days.ago..)
+                  .pick(Arel.sql('COUNT(DISTINCT users.id)'), Arel.sql(converted))
+                  .map(&:to_i)
+  end
+
+  # 0 = active (<30 days), 1 = 30-59, 2 = 60-89, 3 = 90+ days since last event.
+  def lapsed_bucket_sql
+    now = Time.zone.now
+    ActiveRecord::Base.sanitize_sql_array(
+      ['CASE WHEN last_active_at > ? THEN 0 WHEN last_active_at > ? THEN 1 WHEN last_active_at > ? THEN 2 ELSE 3 END',
+       now - 30.days, now - 60.days, now - 90.days]
+    )
+  end
+
+  # The start of each of the last `weeks` weeks, oldest first, current included.
+  def winback_week_starts(weeks)
+    current = Time.zone.now.beginning_of_week
+    (weeks - 1).downto(0).map { |back| current - back.weeks }
+  end
+
+  def returned_sql(starts)
+    rows = starts.each_with_index.map do |start, index|
+      ActiveRecord::Base.sanitize_sql_array(
+        ['(?, ?::timestamp, ?::timestamp, ?::timestamp)', index, start, start + 1.week, start - 30.days]
+      )
+    end
+    format(RETURNED_SQL, events: AnglerActivity.events.to_sql, weeks: rows.join(', '))
+  end
+
+  # A catch or saved spot of the outer `users` row made after its notice
+  # (correlated, for an EXISTS in trophy_notice_stats).
+  def events_after_trophy_notice
+    AnglerActivity.events.where('user_spots.user_id = users.id')
+                  .where('user_spots.created_at > users.trophy_beaten_notified_at')
   end
 
   def percentage_of(part, whole)

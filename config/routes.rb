@@ -143,6 +143,10 @@ Rails.application.routes.draw do
   get 'sentry_test', to: 'application#sentry_test'
   post 'email', to: 'home#email'
   get 'email_enroll', to: 'home#email_enroll'
+  # Signed one-click unsubscribe; the token travels in the query string (?token=&type=)
+  # where Sentry and the request log already drop it.
+  get 'unsubscribe', to: 'unsubscribes#show', as: :unsubscribe
+  post 'unsubscribe', to: 'unsubscribes#create'
 
   # Sitemap
   get 'sitemap.xml', to: 'sitemap#index', defaults: { format: 'xml' }

@@ -2,7 +2,7 @@
 id: S2F-002
 title: AdminMetrics can count weekly active, lapsed (30/60/90+ days) and returning anglers (no UI yet)
 status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
-idea: I-006             # the work/ideas.md entry this came from
+idea: I-016             # the work/ideas.md entry this came from
 branch: card/S2F-002-admin-lapsed-anglers
 depends_on: []          # card ids that must be merged first
 touches_schema: false   # true if it adds a migration (only one in flight at a time; additive only)
@@ -23,7 +23,7 @@ pr: 257
 /admin's only "active" numbers (`AdminMetrics#active_users_snapshot`, shown on /admin/engagement) come from
 Devise's `last_sign_in_at`, not the strategy's definition of an active angler (logged a catch or saved a spot;
 `work/strategy.md`, Q1 2027 goal "grow weekly active anglers"). Nobody can see how many anglers have gone quiet,
-or whether the win-back work (I-007 email, I-008 welcome-back card) brings any of them back. Idea I-006.
+or whether the win-back work (I-007 email, I-008 welcome-back card) brings any of them back. Idea I-016.
 This card adds the one shared definition of "active" (`AnglerActivity`) and the aggregate `AdminMetrics`
 methods; S2F-004 shows them on /admin. S2F-020 and S2F-022 build on this card.
 

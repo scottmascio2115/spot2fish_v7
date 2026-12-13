@@ -1,5 +1,5 @@
 <% content_for :title, 'The Agentic Flow — How Spot2Fish Ships with Autonomous AI Agents' %>
-<% content_for :meta_description, "How Spot2Fish is built and run by #{@stats[:agents]} Claude Code agents: idea to cards to parallel test-first builds, independent review, numeric risk gates, auto-deploy, post-deploy checks, Sentry-driven self-repair and a strategy-steered run that ships features on its own three nights a week, with a human only for what can't be undone." %>
+<% content_for :meta_description, "How Spot2Fish is built and run by #{@stats[:agents]} Claude Code agents: idea to cards to parallel test-driven builds, independent review, numeric risk gates, auto-deploy, post-deploy checks, Sentry-driven self-repair and a strategy-steered run that ships features on its own three nights a week, with a human only for what can't be undone." %>
 <% content_for :canonical, agentic_flow_url %>
 <% content_for :stylesheets, stylesheet_link_tag('agentic_flow', 'data-turbo-track': 'reload') %>
 
@@ -12,7 +12,7 @@
       <h1 class="af-hero__title">An autonomous software team of <%= @stats[:agents] %> AI agents, with one human who sets the rules</h1>
       <p class="af-hero__lede">
         Spot2Fish is a production Rails and iOS app for anglers. A multi-agent loop built on Claude Code decides
-        what to build, specs it, builds it test-first in parallel, reviews and proves it, then ships it and
+        what to build, specs it, builds it test-driven in parallel (failing tests first, then the code), reviews and proves it, then ships it and
         watches production. A person is pulled in only for what can't be undone.
       </p>
       <dl class="af-stats">
@@ -58,6 +58,7 @@
   <nav class="af-toc" aria-label="On this page">
     <a href="#autopilot">Autopilot</a>
     <a href="#principles">Principles</a>
+    <a href="#tdd">Test-driven</a>
     <a href="#loop">The loop</a>
     <a href="#case-study">A real run</a>
     <a href="#gate-2">Merge gate</a>

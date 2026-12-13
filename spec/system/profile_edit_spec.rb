@@ -72,6 +72,39 @@ RSpec.describe 'Profile editing', :js, type: :system do
       expect(page).to have_no_css('.m3-avatar-picker')
     end
 
+    it 'shows the reminder email switch reflecting the current preference' do
+      me.update!(email_enrolled: true)
+      visit edit_my_profile_path
+
+      within('fieldset', text: 'Emails') do
+        expect(page).to have_content('Reminders about my saved spots and catches')
+        expect(page).to have_content('At most one every 90 days')
+      end
+      expect(page).to have_css('md-checkbox[name="user[email_preferences][winback]"][checked]', visible: :all)
+
+      uncheck_md 'user[email_preferences][winback]', '1'
+      click_md_button 'Save profile'
+
+      expect(page).to have_current_path(profile_path(me))
+      expect(me.reload.email_opt_outs).to eq(%w[winback])
+      expect(me.email_enrolled).to be(true)
+
+      visit edit_my_profile_path
+      expect(page).to have_css('md-checkbox[name="user[email_preferences][winback]"]', visible: :all)
+      expect(page).to have_no_css('md-checkbox[name="user[email_preferences][winback]"][checked]', visible: :all)
+    end
+
+    it 'hides the Emails section when winback_email is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winback_email, anything).and_return(false)
+
+      visit edit_my_profile_path
+
+      expect(page).to have_content('Preferred fishing styles')
+      expect(page).to have_no_css('legend', text: 'Emails')
+      expect(page).to have_no_css('md-checkbox[name="user[email_preferences][winback]"]', visible: :all)
+    end
+
     it 'clears every fishing style when all boxes are unchecked' do
       me.update!(fishing_styles: %w[Fly Kayak])
       visit edit_my_profile_path

@@ -46,6 +46,10 @@ RSpec.describe UpgradePath::DataCheck do
                                          [5, 'y@example.test', true, nil]])
     add_column(migrated, 'users', 'failed_attempts', 0)
     add_column(migrated, 'users', 'locked_at', nil)
+    add_column(migrated, 'users', 'email_opt_outs', [])
+    add_column(migrated, 'users', 'winback_email_sent_at', nil)
+    add_column(migrated, 'users', 'welcome_back_seen_at', nil)
+    add_column(migrated, 'users', 'trophy_beaten_notified_at', nil)
     add_column(migrated, 'trips', 'creator_id', nil)
     add_column(migrated, 'catches', 'trophy_revoked_at', nil)
     migrated['solid_queue_jobs'] = table(%w[id], [])
@@ -166,6 +170,12 @@ RSpec.describe UpgradePath::DataCheck do
     after['users']['rows'].first['failed_attempts'] = 3
 
     expect(failures).to contain_exactly('users.failed_attempts: 1 existing row(s) are not 0')
+  end
+
+  it 'fails when an existing member starts out opted out of an email type' do
+    after['users']['rows'].first['email_opt_outs'] = ['winback']
+
+    expect(failures).to contain_exactly('users.email_opt_outs: 1 existing row(s) are not []')
   end
 
   it 'fails on a column or table it has not been taught about' do
