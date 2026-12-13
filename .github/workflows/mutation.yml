@@ -40,8 +40,6 @@ on:
       - "app/models/trip.rb"
       - "app/models/trophy.rb"
       - "app/services/trophy_awarder.rb"
-      - "app/services/trophy_beaten_notice.rb"
-      - "app/jobs/trophy_beaten_notice_job.rb"
       - "lib/smoke_gate.rb"
       # Their specs, and what every spec loads.
       - "spec/models/**"
@@ -50,7 +48,6 @@ on:
       - "spec/requests/**"
       - "spec/controllers/**"
       - "spec/lib/**"
-      - "spec/jobs/trophy_beaten_notice_job_spec.rb"
       - "spec/support/**"
       - "spec/factories/**"
       - "spec/*_helper.rb"
