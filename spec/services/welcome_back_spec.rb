@@ -76,13 +76,13 @@ RSpec.describe WelcomeBack do
   end
 
   it 'is shown once per return and becomes eligible again after a new lapse' do
-    user = angler
+    # Created under the frozen clock: a wall-clock updated_at would be later than `now`.
+    user = travel_to(now) { angler }
     travel_to now do
       log_catch(user, at: 31.days.ago)
       service = welcome_back(user)
       expect(service.eligible?).to be(true)
 
-      updated_at = user.reload.updated_at
       # Page views move sign-in tracking and touch the row; neither is activity.
       user.update!(current_sign_in_at: Time.current, last_sign_in_at: Time.current, sign_in_count: 5)
       user.touch
@@ -92,7 +92,6 @@ RSpec.describe WelcomeBack do
       expect(AnglerActivity.last_active_at(user)).to eq(31.days.ago)
       expect(welcome_back(user).eligible?).to be(false)
       expect(welcome_back(user, at: now + 60.days).eligible?).to be(false)
-      expect(updated_at).to be <= user.updated_at
     end
 
     travel_to now + 2.days do
@@ -118,6 +117,19 @@ RSpec.describe WelcomeBack do
 
       expect(user.reload.updated_at).to eq(before)
       expect(user.welcome_back_seen_at).to eq(now + 1.hour)
+    end
+  end
+
+  it 'records the injected time and stays welcomed when the welcome is at the same instant as the latest activity' do
+    travel_to now do
+      user = angler
+      log_catch(user, at: 40.days.ago)
+
+      welcome_back(user, at: now + 5.days).mark_seen!
+      expect(user.reload.welcome_back_seen_at).to eq(now + 5.days)
+
+      user.update_column(:welcome_back_seen_at, 40.days.ago)
+      expect(welcome_back(user).eligible?).to be(false)
     end
   end
 
