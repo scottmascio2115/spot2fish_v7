@@ -35,15 +35,31 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
       .to_return(status: status, body: body, headers: { 'Content-Type' => 'application/json' })
   end
 
-  def attach_image(record, name)
-    record.public_send(name).attach(io: StringIO.new('img-bytes'), filename: 'x.png', content_type: 'image/png')
+  # A real image: the service transcodes every photo before sending it.
+  def attach_image(record, name, bytes = TestImages.png)
+    record.public_send(name).attach(io: StringIO.new(bytes), filename: 'x.png', content_type: 'image/png')
     record
+  end
+
+  # Content Safety as this card assumes Azure behaves: an image it can take (a
+  # JPEG of at most 2048 px and under 4 MB) gets severities, anything else a
+  # 400 with Azure's documented error body.
+  def stub_content_safety_limits
+    stub_request(:post, analyze_url).to_return do |request|
+      screened_requests << request
+      image = Base64.strict_decode64(JSON.parse(request.body).dig('image', 'content'))
+      if TestImages.jpeg?(image) && image.bytesize < 4.megabytes && TestImages.dimensions(image).max <= 2048
+        { status: 200, body: { categoriesAnalysis: [{ category: 'Sexual', severity: 0 }] }.to_json }
+      else
+        { status: 400, body: { error: { code: 'InvalidRequestBody', message: 'Image is not valid.' } }.to_json }
+      end
+    end
   end
 
   # Attaches the image, then performs whatever the upload callback enqueued,
   # followed by any retries the job schedules for itself.
-  def upload_and_moderate(record, name)
-    attach_image(record, name)
+  def upload_and_moderate(record, name, bytes = TestImages.png)
+    attach_image(record, name, bytes)
     enqueued_moderations.shift(enqueued_moderations.size).each { |args| ModeratePhotoJob.perform_now(*args) }
     perform_enqueued_jobs(only: ModeratePhotoJob) while enqueued_jobs.any? { |job| job[:job] == ModeratePhotoJob }
     record
@@ -84,8 +100,8 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
 
       expect(screened_requests.size).to eq(1)
       expect(screened_requests.first.headers['Ocp-Apim-Subscription-Key']).to eq('test-key')
-      expect(JSON.parse(screened_requests.first.body).dig('image', 'content'))
-        .to eq(Base64.strict_encode64('img-bytes'))
+      sent = Base64.strict_decode64(JSON.parse(screened_requests.first.body).dig('image', 'content'))
+      expect(TestImages.jpeg?(sent)).to be(true)
       expect(deliveries.size).to eq(1)
       expect(deliveries.last.to).to eq(['angler@example.com'])
       expect(deliveries.last.subject).to eq('Your profile photo on Spot2Fish was removed')
@@ -184,6 +200,23 @@ RSpec.describe 'Photo moderation, upload to notification', :photo_moderation, ty
 
       expect(post.reload).not_to be_under_review
       expect(deliveries).to be_empty
+    end
+  end
+
+  describe 'a photo too large for Azure as uploaded' do
+    let(:author) { create(:user) }
+
+    it 'screens a photo too large for Azure by sending it downscaled' do
+      stub_content_safety_limits
+      original = TestImages.png(width: 6000, height: 4000, noise: true)
+      expect(original.bytesize).to be > 4.megabytes
+      post = create(:post, user: author)
+
+      upload_and_moderate(post, :photo, original)
+
+      expect(screened_requests.size).to eq(1)
+      expect(PhotoScreening.find_by(blob_id: post.photo.blob.id).status).to eq('safe')
+      expect(Sentry).not_to have_received(:capture_exception)
     end
   end
 end
