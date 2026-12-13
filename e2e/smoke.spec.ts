@@ -158,7 +158,7 @@ test.describe('signing up', () => {
       await typeInto(page, field('email'), email);
       await typeInto(page, field('password'), password);
       await typeInto(page, field('password_confirmation'), password);
-      await typeInto(page, field('birthdate'), '01151990');
+      await typeInto(page, field('birthdate'), '01151990', { expected: '1990-01-15' });
 
       // The form has a submit-timing trap: sent back within four seconds of
       // being rendered, it is treated as a bot.
@@ -170,6 +170,10 @@ test.describe('signing up', () => {
       await expect(page.getByText(/agreed to terms must be accepted/i).first()).toBeVisible();
       // No account yet: there is nothing to confirm.
       expect(await confirmSignup(request, email)).toBe(404);
+      // The refusal is a new page: its text shows before its deferred scripts
+      // have run. Not 'load': that would also wait for Turnstile's third-party
+      // script. typeInto also waits for the Material fields to be defined.
+      await page.waitForLoadState('domcontentloaded');
 
       // Terms ticked: the account is created and waits for its email check.
       await typeInto(page, field('password'), password);
