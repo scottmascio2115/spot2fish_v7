@@ -418,7 +418,11 @@ its fix idea goes round the loop. Flag changes may happen on release days and
 do not count toward the release cap; only one release or flag change is
 watched at a time. Scott only: `privacy` and `ai_spend` flags, an email flag's
 first send to members, and anything past the 1,500 emails/day budget
-(`docs/feature_flags.yml`).
+(`docs/feature_flags.yml`). Last stage, cleanup (`bin/flag cleanup`): a flag on
+for everyone for 3 days becomes a `Retire flag <name>` health idea (remove the
+check and the old path), a killed flag becomes `Remove killed feature <name>`
+(remove its code), and a flag left off for 28 days goes to Scott to ship or
+kill.
 
 ### Blocked cards (agent: `product-judge`, mode `blocked`)
 Prompt: "Mode blocked: `<path>`." `re-refine` -> refiner, then gate 1;
@@ -458,7 +462,7 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | `bin/risk-score [--base origin/main] [--json]` | structural tier from size and sensitive areas; changed-line coverage from `coverage/.resultset.json`; required tests per tier; hard stops | 0 auto_merge, 1 more_tests, 2 hard_stop, 3 unknown |
 | `bin/untrusted-scan [--ideas work/ideas.md] [--batch FILE] [FILE...]` | prompt-injection tripwire: ideas from Sentry, feedback or failed releases whose text reads like instructions, or that claim a Sentry issue intake flagged `suspect` (`docs/untrusted_input.md`) | 0 clean, 1 hand to Scott, 2 usage |
 | `bin/sentry-sync intake\|record\|resolve` | which Sentry issues need triage; claims them for ideas; resolves them once the fix is merged, gated, soaked and quiet (step 1e) | 0 ok, 1 usage or missing env, 2 Sentry or GitHub API error |
-| `bin/flag status\|advance\|back` | a flag's live stage, what holds it, one stage up (both reviewers approved, soak over, nothing else in its watch, not Scott's) or one stage down (step 8c) | 0 ok/advanced, 1 blocked or error, 2 needs Scott, 3 credential missing, 64 usage |
+| `bin/flag status\|advance\|back\|cleanup` | a flag's live stage, what holds it, what is due for removal, one stage up (both reviewers approved, soak over, nothing else in its watch, not Scott's) or one stage down (step 8c) | 0 ok/advanced, 1 blocked or error, 2 needs Scott, 3 credential missing, 64 usage |
 | `bin/release-watch check\|current\|released\|watch\|rollback\|flag-off` | did Heroku release the merge; did Sentry stay quiet for it; undo it (step 8b) | 0 ok/released/healthy, 1 failed/regressed, 2 timeout or Sentry unreadable, 3 credential missing |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |

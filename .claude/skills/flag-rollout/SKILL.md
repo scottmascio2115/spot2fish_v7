@@ -3,7 +3,7 @@ name: flag-rollout
 description: Move shipped feature flags toward everyone, one stage at a time, with two adversarial reviewers and an automatic step back on a red watch. Use for /flag-rollout, the scheduled rollout run, or when asked to turn a flag on or widen it.
 ---
 
-# Flag rollout: off -> admins -> 25% -> everyone
+# Flag rollout: off -> admins -> 25% -> everyone -> flag removed
 
 Every user-visible feature ships behind a flag that starts **off**. This skill moves flags up, fast and without Scott, except where `bin/flag` says `needs_scott`. Registry, stages, soaks and classes: `docs/feature_flags.yml`. Speed is the point (Scott, 2026-12-14): a flag can go from off to everyone in about a day.
 
@@ -27,7 +27,12 @@ An `admin_only` flag goes straight from off to on.
    Traffic is too low to compare groups, so no reviewer is asked for metric comparisons between stages.
 5. Both `VERDICT: approve` -> `bin/flag advance <name> --approved-by will-it-break,good-for-anglers`. Either `hold` -> leave the flag, record the reasons in the run summary; a concrete bug becomes an idea in `work/ideas.md` (`Kind: health`, `Source: release`) for the feature loop.
 6. After `advanced`, run the `watch` command it printed (30 minutes). `healthy` -> next candidate. `regressed` -> `bin/flag back <name>` at once (no one is asked), then the fix idea as in step 5. `unknown` (Sentry unreadable) -> `bin/flag back <name>` too: a stage is only kept when it was watched.
-7. End with one short summary: what moved, what held and why, what waits for Scott.
+7. **Cleanup**, so flags don't pile up in the code (Scott, 2026-12-14): `bin/flag cleanup`.
+   - `retire` (on for everyone 3+ days, watch healthy): append a health idea to `work/ideas.md`, `I-xxx: Retire flag <name>`, `Kind: health`, `Source: flag-rollout`, `Status: new`, Proposal: remove every `FeatureFlag.enabled?` check for it and the off path, keep the feature, delete its `docs/feature_flags.yml` entry, keep the specs green. Effort S.
+   - `remove` (the flag is `killed` in the registry: Scott's 4-week kill call, a fast kill, or a reviewer hold he turned into a kill): the same idea, `I-xxx: Remove killed feature <name>`, Proposal: delete the feature's code, views, jobs, specs and registry entry; any table or column goes through the `migration` skill as a separate, reversible card (dropping data is a hard stop for Scott).
+   - `stale` (off 28+ days, no decision): list it for Scott: ship it or kill it.
+   Skip a flag that already has an open idea or card for it. The feature loop takes health ideas before features, so a retire ships in its next run.
+8. End with one short summary: what moved, what held and why, what is up for cleanup, what waits for Scott.
 
 ## Never
 

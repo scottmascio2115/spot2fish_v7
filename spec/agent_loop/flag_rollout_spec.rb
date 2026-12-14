@@ -21,13 +21,17 @@ RSpec.describe AgentLoop::FlagRollout do
       soak_hours: { admins: 2, "pct:25": 24 }
       watch_minutes: 30
       email_budget_per_day: 1500
+      retire_after_days: 3
+      stale_off_days: 28
       flags:
-        stats: { class: admin_only }
-        card: { class: ui }
-        map: { class: privacy }
-        recap: { class: email, emails_per_day: 50, scott_approved_first_send: null }
-        notice: { class: email, emails_per_day: 100, scott_approved_first_send: "2026-12-14" }
-        blast: { class: email, emails_per_day: 1450, scott_approved_first_send: "2026-12-14" }
+        stats: { class: admin_only, added: "2026-12-10" }
+        card: { class: ui, added: "2026-12-10" }
+        map: { class: privacy, added: "2026-12-10" }
+        recap: { class: email, added: "2026-12-10", emails_per_day: 50, scott_approved_first_send: null }
+        notice: { class: email, added: "2026-12-10", emails_per_day: 100, scott_approved_first_send: "2026-12-14" }
+        blast: { class: email, added: "2026-12-10", emails_per_day: 1450, scott_approved_first_send: "2026-12-14" }
+        old: { class: ui, added: "2026-11-01" }
+        dead: { class: ui, added: "2026-11-01", killed: "2026-12-12: kill rule, no movement" }
     YAML
     path
   end
@@ -194,6 +198,30 @@ RSpec.describe AgentLoop::FlagRollout do
     end
   end
 
+  describe '#cleanup' do
+    it 'retires a flag on for everyone for 3 days, and not before' do
+      config['FEATURE_CARD'] = 'on'
+      list.unshift(release(161, 'Set FEATURE_CARD config vars', 4 * 86_400))
+      expect(rollout.cleanup['flags']['card']['cleanup'])
+        .to eq('action' => 'retire', 'why' => 'on for everyone for 4 days')
+
+      list.replace([release(162, 'Set FEATURE_CARD config vars', 86_400)])
+      expect(rollout.cleanup['flags']).not_to have_key('card')
+    end
+
+    it 'counts from the added date when the change is older than the release history' do
+      config['FEATURE_STATS'] = 'on'
+      expect(rollout.cleanup['flags']['stats']['cleanup']['action']).to eq('retire')
+    end
+
+    it 'removes a killed flag and calls an old untouched off flag stale' do
+      flags = rollout.cleanup['flags']
+      expect(flags['dead']['cleanup']).to eq('action' => 'remove', 'why' => 'killed 2026-12-12: kill rule, no movement')
+      expect(flags['old']['cleanup']).to eq('action' => 'stale', 'why' => 'off for 43 days with no kill decision')
+      expect(flags.keys).to contain_exactly('dead', 'old')
+    end
+  end
+
   describe '.cli' do
     def run(*argv, with: rollout)
       out = StringIO.new
@@ -208,8 +236,9 @@ RSpec.describe AgentLoop::FlagRollout do
       expect(run('advance', 'map', '--approved-by', 'will-it-break,good-for-anglers', with: rollout).first).to eq(2)
     end
 
-    it 'runs status and back' do
+    it 'runs status, cleanup and back' do
       expect(run('status').last['verdict']).to eq('status')
+      expect(run('cleanup', with: rollout).last['verdict']).to eq('cleanup')
       config['FEATURE_CARD'] = 'admins'
       expect(run('back', 'card', with: rollout).first).to eq(0)
     end

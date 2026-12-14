@@ -11,6 +11,7 @@ module AgentLoop
   #   bin/flag advance <name> --approved-by will-it-break,good-for-anglers
   #                                      one stage up, then the 30-minute watch
   #   bin/flag back <name>               one stage down (a red watch; any agent, any time)
+  #   bin/flag cleanup                   flags to retire (on and stable), remove (killed) or decide (stale)
   #
   # The live stage is the FEATURE_<NAME> config var of Heroku's current release
   # (the plain config-vars endpoint can lag; the release's own config is what
@@ -52,10 +53,19 @@ module AgentLoop
           'class' => flags[name]['class'], 'stage' => stage, 'next' => nxt,
           'changed_at' => last_change(list, name)&.iso8601,
           'needs_scott' => nxt ? scott_reasons(name, nxt, config) : [],
-          'waits' => nxt ? wait_reasons(name, stage, list) : []
+          'waits' => nxt ? wait_reasons(name, stage, list) : [],
+          'cleanup' => cleanup_for(name, stage, list)
         }]
       end
       verdict('status', 'flags' => all)
+    end
+
+    # Flags that should leave the code: retire (on for everyone and stable),
+    # remove (killed), stale (off too long without a decision; Scott's call).
+    def cleanup
+      due = status['flags'].select { |_, f| f['cleanup'] }
+                           .transform_values { |f| f.slice('class', 'stage', 'changed_at', 'cleanup') }
+      verdict('cleanup', 'flags' => due)
     end
 
     def advance(name, approved_by:)
@@ -96,6 +106,7 @@ module AgentLoop
                when 'status' then rollout.status
                when 'advance' then rollout.advance(args.fetch(0), approved_by: approved)
                when 'back' then rollout.back(args.fetch(0))
+               when 'cleanup' then rollout.cleanup
                else raise ArgumentError, "unknown command #{command.inspect}"
                end
       out.puts JSON.pretty_generate(result)
@@ -105,7 +116,8 @@ module AgentLoop
       EXIT[:blind]
     rescue ArgumentError, IndexError => e
       warn "bin/flag: #{e.message}"
-      warn 'usage: bin/flag status | advance <name> --approved-by will-it-break,good-for-anglers | back <name>'
+      warn 'usage: bin/flag status | cleanup | back <name> | ' \
+           'advance <name> --approved-by will-it-break,good-for-anglers'
       EXIT[:usage]
     rescue Error => e
       out.puts JSON.pretty_generate('verdict' => 'error', 'error' => e.message)
@@ -203,6 +215,24 @@ module AgentLoop
       reasons
     end
 
+    def cleanup_for(name, stage, list)
+      return { 'action' => 'remove', 'why' => "killed #{flags[name]['killed']}" } if flags[name]['killed']
+
+      days = days_at_stage(name, list)
+      if stage == 'on' && days >= registry.fetch('retire_after_days')
+        { 'action' => 'retire', 'why' => "on for everyone for #{days.floor} days" }
+      elsif stage == 'off' && days >= registry.fetch('stale_off_days')
+        { 'action' => 'stale', 'why' => "off for #{days.floor} days with no kill decision" }
+      end
+    end
+
+    # Days since the flag last changed. Not in the release history we read
+    # means it changed before it: count from the flag's `added` date.
+    def days_at_stage(name, list)
+      since = last_change(list, name) || Time.parse("#{flags[name].fetch('added')}T00:00:00Z")
+      (@clock.call - since) / 86_400.0
+    end
+
     def freeze?
       Dir.glob(File.join(@cards, '*.md')).any? { |f| File.read(f).match?(/^status:\s*rolled_back\b/) }
     end
@@ -225,7 +255,10 @@ module AgentLoop
       "bin/release-watch watch #{commit} --since #{@clock.call.iso8601} --minutes #{registry.fetch('watch_minutes')}"
     end
 
-    def release_list = @release_list ||= releases
+    # Deeper than ReleaseWatch#releases: a flag's last change can be weeks back.
+    def release_list
+      @release_list ||= heroku(:get, "/apps/#{app}/releases", headers: { 'Range' => 'version ..; order=desc, max=200' })
+    end
 
     def live_config
       live = release_list.find { |r| r['current'] } || release_list.first
