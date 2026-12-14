@@ -1,0 +1,93 @@
+<%# Recent wins: what the loop did in production lately. Facts come from work/decisions.md, the cards and the PRs linked here.
+    Public page: no app names, error-tracker ids, env values, emails or risk-score weights. Update the flag story when the rollout goes live. %>
+<section class="af-section" id="recent" aria-labelledby="recent-title">
+  <p class="af-kicker"><span class="af-new">New</span> Recent wins</p>
+  <h2 id="recent-title">One weekend in production</h2>
+  <p class="af-lede">
+    Diagrams show how the loop is meant to work. These four stories, all from the weekend of December 12 and 13, 2026, show
+    what it did when real releases, a real production bug and a failed release came up, with Scott mostly away.
+  </p>
+
+  <div class="af-wins">
+    <article class="af-panel af-win">
+      <p class="af-win__when">Dec 13</p>
+      <h3>22 pull requests to production in one day</h3>
+      <p>
+        Scott asked for every open pull request to be released safely that day. One session ran the queue and gave
+        out merge slots one at a time. After each merge, the release-watcher confirmed the deploy, ran the
+        post-deploy gate against production and watched Sentry for 30 minutes before the next one went in.
+      </p>
+      <ul class="af-pillars">
+        <li><b>Single releases first</b> About 40 minutes each. Seven in a row came back healthy.</li>
+        <li><b>Then safe batches</b> To go faster, the rest went out in three batches of 2, 5 and 3 pull requests,
+          with one gate and one watch each. If a batch failed, the whole batch would roll back and be bisected.</li>
+        <li><b>Nothing new switched on</b> New features shipped behind flags that stayed off, and no email that
+          hadn't been approved could be sent.</li>
+      </ul>
+      <dl class="af-metrics af-metrics--two">
+        <div><dt>pull requests merged and deployed</dt><dd>22</dd></div>
+        <div><dt>failed releases after the morning rollback</dt><dd>0</dd></div>
+      </dl>
+    </article>
+
+    <article class="af-panel af-win">
+      <p class="af-win__when">Dec 13</p>
+      <h3>Sentry found a real bug, and the loop fixed it</h3>
+      <p>
+        Photo moderation was failing in production. Uploads, some of them iPhone HEIC files up to 25 MB, were sent
+        to the moderation service unchanged and rejected. Each photo was retried 15 times and then abandoned, and an
+        alarm went off every 10 minutes. No person debugged it.
+      </p>
+      <ul class="af-pillars">
+        <li><b>Diagnosed</b> The triager grouped the Sentry events and traced them to the image being sent as-is.</li>
+        <li><b>Pushed back</b> The product judge rejected the first card as too big and split it. The fix went
+          through the loop, and a one-time re-check of the abandoned photos, which costs AI spend, went to Scott.</li>
+        <li><b>Fixed and proved</b> Every photo is now sent as a JPEG of at most 2048 px, and a rejected one is no
+          longer retried. CI needed an image library first, so the fix waited for that instead of skipping tests.
+          QA passed all six criteria.</li>
+        <li><b>Shipped and watched</b> Gate green, Sentry quiet for 30 minutes, then the stuck photos were
+          re-checked once. The issue closes only after 12 quiet hours.</li>
+      </ul>
+      <p class="af-panel__note"><%= link_to 'The fix: pull request #266', af_repo_url('pull/266') %></p>
+    </article>
+
+    <article class="af-panel af-win">
+      <p class="af-win__when">Dec 13, 2 AM</p>
+      <h3>A failed release, rolled back with nobody awake</h3>
+      <p>
+        A new admin chart was released overnight. The post-deploy gate's sign-up check failed twice against
+        production, so the release-watcher rolled production back to the last good release and froze merges. Other
+        ready fixes waited.
+      </p>
+      <ul class="af-pillars">
+        <li><b>Roll back first, debug second</b> The rule is that a red gate means rollback, before anyone knows
+          whose fault it is.</li>
+        <li><b>The real cause</b> The feature was fine. The test typed into sign-up fields before the page's scripts
+          had loaded, so the typing was lost. A new test reproduced it every time.</li>
+        <li><b>Fix before anything else</b> The test fix passed 40 runs in a row and shipped within two hours of the
+          bad release. The chart went back out with it, the freeze lifted and the queue went on.</li>
+      </ul>
+      <p class="af-panel__note"><%= link_to 'The fix: pull request #271', af_repo_url('pull/271') %></p>
+    </article>
+
+    <article class="af-panel af-win af-win--next">
+      <p class="af-win__when"><span class="af-soon">Being built</span> Designed Dec 13</p>
+      <h3>Feature flags that turn themselves on</h3>
+      <p>
+        Every new feature ships behind a flag that starts off. Scott wants flags to roll out without him, so the
+        next stage of the loop moves each flag one step at a time, and two reviewer agents must both approve every
+        step.
+      </p>
+      <ul class="af-pillars">
+        <li><b>"Will it break?"</b> Checks that it works, edge cases and errors, privacy and load.</li>
+        <li><b>"Is it good for anglers?"</b> Uses the feature on phone and desktop, with screenshots, and asks if
+          it is clear, fits the strategy and isn't annoying.</li>
+        <li><b>Small steps</b> Admins for 2 hours, then 25% of anglers for 24 hours, then everyone. New Sentry
+          errors step the flag back on their own.</li>
+        <li><b>Still a human for some things</b> The first real send of a new kind of email, and anything touching
+          privacy or AI spend, waits for Scott.</li>
+      </ul>
+      <p class="af-panel__note">This is the design, being built now. It isn't live yet.</p>
+    </article>
+  </div>
+</section>
