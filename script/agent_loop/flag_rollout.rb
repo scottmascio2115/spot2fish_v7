@@ -8,8 +8,9 @@ module AgentLoop
   # change at a time (the flag-rollout skill; docs/feature_flags.yml).
   #
   #   bin/flag status                    every flag: live stage, last change, next step, what blocks it
-  #   bin/flag advance <name> --approved-by will-it-break,good-for-anglers
-  #                                      one stage up, then the 30-minute watch
+  #   bin/flag advance <name> --approved-by will-it-break,good-for-anglers [--screenshots DIR]
+  #                                      one stage up, then the 30-minute watch; a stage that
+  #                                      reaches members needs DIR to hold *phone* and *desktop* shots
   #   bin/flag back <name>               one stage down (a red watch; any agent, any time)
   #   bin/flag cleanup                   flags to retire (on and stable), remove (killed) or decide (stale)
   #
@@ -68,7 +69,7 @@ module AgentLoop
       verdict('cleanup', 'flags' => due)
     end
 
-    def advance(name, approved_by:)
+    def advance(name, approved_by:, screenshots: nil)
       require!(:heroku)
       entry!(name)
       missing = REVIEWERS - approved_by
@@ -83,7 +84,7 @@ module AgentLoop
       scott = scott_reasons(name, to, config)
       return verdict('needs_scott', 'flag' => name, 'stage' => from, 'next' => to, 'reasons' => scott) if scott.any?
 
-      waits = wait_reasons(name, from, list)
+      waits = wait_reasons(name, from, list) + screenshot_reasons(name, to, screenshots)
       return verdict('blocked', 'flag' => name, 'stage' => from, 'next' => to, 'reasons' => waits) if waits.any?
 
       set(name, to).merge('verdict' => 'advanced', 'from' => from, 'watch' => watch_hint(list))
@@ -101,10 +102,10 @@ module AgentLoop
 
     def self.cli(argv, out: $stdout, rollout: new)
       command = argv.shift
-      args, approved = parse_flag_args(argv)
+      args, approved, shots = parse_flag_args(argv)
       result = case command
                when 'status' then rollout.status
-               when 'advance' then rollout.advance(args.fetch(0), approved_by: approved)
+               when 'advance' then rollout.advance(args.fetch(0), approved_by: approved, screenshots: shots)
                when 'back' then rollout.back(args.fetch(0))
                when 'cleanup' then rollout.cleanup
                else raise ArgumentError, "unknown command #{command.inspect}"
@@ -117,7 +118,7 @@ module AgentLoop
     rescue ArgumentError, IndexError => e
       warn "bin/flag: #{e.message}"
       warn 'usage: bin/flag status | cleanup | back <name> | ' \
-           'advance <name> --approved-by will-it-break,good-for-anglers'
+           'advance <name> --approved-by will-it-break,good-for-anglers [--screenshots DIR]'
       EXIT[:usage]
     rescue Error => e
       out.puts JSON.pretty_generate('verdict' => 'error', 'error' => e.message)
@@ -127,15 +128,17 @@ module AgentLoop
     def self.parse_flag_args(argv)
       args = []
       approved = []
+      shots = nil
       until argv.empty?
         arg = argv.shift
         case arg
         when '--approved-by' then approved = argv.shift.to_s.split(',').map(&:strip)
+        when '--screenshots' then shots = argv.shift.to_s
         when /\A--/ then raise ArgumentError, "unknown option #{arg}"
         else args << arg
         end
       end
-      [args, approved]
+      [args, approved, shots]
     end
 
     # The env key, without loading the app (lib/feature_flag.rb uses Zlib and
@@ -231,6 +234,20 @@ module AgentLoop
     def days_at_stage(name, list)
       since = last_change(list, name) || Time.parse("#{flags[name].fetch('added')}T00:00:00Z")
       (@clock.call - since) / 86_400.0
+    end
+
+    # A step that reaches members needs the "is it good for anglers?" review to
+    # have used the feature: a phone and a desktop screenshot in the folder it
+    # names. A review from the code alone can take a flag to admins, no further.
+    def screenshot_reasons(name, to, dir)
+      return [] if admin_only?(name) || !to.match?(MEMBER_STAGES)
+
+      shots = dir ? Dir.glob(File.join(dir, '*.{png,jpg,jpeg}')).map { |f| File.basename(f).downcase } : []
+      missing = { 'phone' => /phone|mobile/, 'desktop' => /desktop/ }.reject { |_, re| shots.any? { |f| f.match?(re) } }
+      return [] if missing.empty?
+
+      ["#{to} reaches members: needs the anglers review's #{missing.keys.join(' and ')} screenshots " \
+       '(--screenshots DIR)']
     end
 
     def freeze?
