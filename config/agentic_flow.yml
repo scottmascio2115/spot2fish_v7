@@ -35,6 +35,18 @@ agent_runs:
       new ones. The triager groups them and finds the likely cause; each real
       bug becomes an idea that goes through the full loop, from cards to a
       merged, deployed and gated fix.
+  - name: Feature flag rollout
+    cadence: Every 3 hours
+    schedule: Every 3 hours, at 44 minutes past
+    command: /flag-rollout
+    agents: [flag-reviewer-break, flag-reviewer-anglers]
+    summary: >-
+      Widens each shipped feature one stage at a time: admins, then a quarter
+      of members, then everyone. Before every step two adversarial reviewers
+      ask "will it break?" and "is it good for anglers?", and both must
+      approve; a 30-minute Sentry watch follows and a red one steps the flag
+      back at once. Once a feature has been on for everyone for three days, its
+      flag is queued for removal so dead flags don't pile up.
   - name: Health digest
     cadence: Weekly
     schedule: Mondays, 7:47 AM ET

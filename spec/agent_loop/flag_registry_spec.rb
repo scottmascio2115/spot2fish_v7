@@ -34,6 +34,17 @@ RSpec.describe 'docs/feature_flags.yml' do
     end
   end
 
+  it 'dates every flag, and gives a killed flag a date and a reason' do
+    registry['flags'].each do |name, entry|
+      expect(entry['added'].to_s).to match(/\A\d{4}-\d{2}-\d{2}\z/), "#{name}: added"
+      expect(entry['killed'].to_s).to match(/\A\d{4}-\d{2}-\d{2}: \S/), "#{name}: killed" if entry.key?('killed')
+    end
+  end
+
+  it 'sets the cleanup windows' do
+    expect(registry.values_at('retire_after_days', 'stale_off_days')).to all(be_a(Integer))
+  end
+
   it 'gives every email flag a daily volume and a first-send field' do
     registry['flags'].select { |_, e| e['class'] == 'email' }.each do |name, entry|
       expect(entry['emails_per_day']).to be_a(Integer), name

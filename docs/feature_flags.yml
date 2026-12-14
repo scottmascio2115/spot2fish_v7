@@ -20,10 +20,20 @@
 #   privacy     shows locations or one member's data to others: Scott only
 #   ai_spend    raises Azure OpenAI use: Scott only
 #
-# Fields: summary (one line), class, code (globs a reviewer reads first),
-# metric (the admin metric for the 4-week review), emails_per_day (email
-# class: the most the flag can send in a day), scott_approved_first_send
-# (email class: date of Scott's OK, or null).
+# Fields: summary (one line), class, added (date the flag shipped), code
+# (globs a reviewer reads first), metric (the admin metric for the 4-week
+# review), emails_per_day (email class: the most the flag can send in a day),
+# scott_approved_first_send (email class: date of Scott's OK, or null), killed
+# (only once a kill decision is made: "<date>: <reason>").
+#
+# Cleanup, so flags don't pile up (Scott, 2026-12-14). `bin/flag cleanup` lists:
+#   retire  on for everyone for retire_after_days: remove the flag check and the
+#           old (off) path, keep the feature
+#   remove  marked killed: remove the flag and the feature's code
+#   stale   off for stale_off_days with no kill decision: Scott decides, ship
+#           it or kill it
+# The flag-rollout skill turns retire/remove into a health idea for the
+# feature loop; the PR that removes the flag deletes its entry here.
 version: 1
 
 stages: ["off", admins, "pct:25", "on"]
@@ -34,9 +44,12 @@ soak_hours:
 
 watch_minutes: 30
 email_budget_per_day: 1500
+retire_after_days: 3
+stale_off_days: 28
 
 flags:
   lapsed_anglers_admin:
+    added: "2026-12-13"
     summary: Lapsed-angler counts (30/60/90 days quiet, came back) on /admin.
     class: admin_only
     code:
@@ -45,6 +58,7 @@ flags:
     metric: /admin lapsed anglers panel (it is the metric)
 
   welcome_back:
+    added: "2026-12-13"
     summary: One-time welcome-back card on the home feed after 30+ quiet days.
     class: ui
     code:
@@ -54,6 +68,7 @@ flags:
     metric: /admin/analytics engagement, Welcome-back card (shown, converted)
 
   signed_unsubscribe:
+    added: "2026-12-13"
     summary: Signed one-click unsubscribe link and List-Unsubscribe headers on older emails.
     class: ui
     code:
@@ -63,6 +78,7 @@ flags:
     metric: none (compliance; review unsubscribe errors in Sentry)
 
   trophy_beaten_notice:
+    added: "2026-12-13"
     summary: Email and push to an angler whose Trophy Case record was beaten (1 a day at most).
     class: email
     code:
@@ -74,6 +90,7 @@ flags:
     scott_approved_first_send: null
 
   winback_email:
+    added: "2026-12-13"
     summary: '"Your spots are waiting" recap to lapsed anglers, daily, 50 per run.'
     class: email
     code:

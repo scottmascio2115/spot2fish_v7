@@ -164,7 +164,12 @@ them.
   admin metric Scott should check. It never picks these itself.
 - **Kill rule for Scott.** If after 4 weeks the metric hasn't moved and fewer than
   5% of weekly active anglers used the feature, turn the flag off
-  (`FEATURE_<NAME>=off`) and the judge stops picking follow-ups for it.
+  (`FEATURE_<NAME>=off`), mark it `killed` in `docs/feature_flags.yml`, and the
+  judge stops picking follow-ups for it. The flag-rollout run then files the
+  idea that removes its code.
+- **No dead flags.** A flag on for everyone for 3 days is retired (its check and
+  old path removed); a killed flag's code is removed; a flag off for 28 days
+  with no decision goes to Scott.
 - **Fast kill.** Any feature tied to a failed release twice, or to a new
   location-leak report, is flagged off at once and its follow-ups are dropped.
 - If Scott exports metrics into `work/metrics/`, the judge may cite them as
