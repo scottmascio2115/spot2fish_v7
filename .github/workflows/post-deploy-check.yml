@@ -24,20 +24,48 @@ name: Post-deploy gate test
 # credential below is a placeholder, the database and Redis are throwaway
 # service containers.
 on:
+# Only when the gate, the monitor, the endpoints they read or the production
+# boot configuration change: this tests the gate script itself. Every other
+# change still gets a production boot with HTTP checks (runtime-smoke.yml) and
+# the real gate against production after its deploy (smoke.yml).
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - ".claude/**"
-      - "work/**"
+    paths:
+      - "bin/post-deploy-check"
+      - "bin/production-monitor"
+      - "script/post_deploy_check/**"
+      - "script/post_deploy_check_test.rb"
+      - "script/runtime_smoke/**"
+      - "app/controllers/readiness_controller.rb"
+      - "app/controllers/revisions_controller.rb"
+      - "app/controllers/smoke_signups_controller.rb"
+      - "lib/smoke_gate.rb"
+      - "lib/structured_log.rb"
+      - "config/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Procfile"
+      - ".ruby-version"
+      - ".github/workflows/post-deploy-check.yml"
   push:
     branches: [main]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - ".claude/**"
-      - "work/**"
+    paths:
+      - "bin/post-deploy-check"
+      - "bin/production-monitor"
+      - "script/post_deploy_check/**"
+      - "script/post_deploy_check_test.rb"
+      - "script/runtime_smoke/**"
+      - "app/controllers/readiness_controller.rb"
+      - "app/controllers/revisions_controller.rb"
+      - "app/controllers/smoke_signups_controller.rb"
+      - "lib/smoke_gate.rb"
+      - "lib/structured_log.rb"
+      - "config/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Procfile"
+      - ".ruby-version"
+      - ".github/workflows/post-deploy-check.yml"
 
 permissions:
   contents: read
@@ -47,9 +75,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  tested-on-pr:
+    # On a push to main: did this workflow already pass, on this exact tree,
+    # in the pull request that was merged? Then the jobs below skip instead of
+    # running a second time before the deploy (script/ci/tested_on_pr.rb,
+    # docs/ci.md "No second run on main"). Pull requests skip this job and run
+    # everything. It never fails: any doubt is a full run.
+    name: Already passed on its pull request?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read       # the script
+      actions: read        # the pull request's runs of this workflow
+      pull-requests: read  # which pull request the push merged
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: script/ci
+      - name: Same tree, same workflow, green on the pull request?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby script/ci/tested_on_pr.rb
+
   gate:
     name: Post-deploy gate (healthy and broken releases)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:

@@ -40,7 +40,6 @@ class AgentCatalog
     'reviewer' => 'Review',
     'qa' => 'QA',
     'risk-scorer' => 'Gate 2',
-    'test-author' => 'Gate 2',
     'migration-guard' => 'Gate 2',
     'visual-reviewer' => 'Gate 2',
     'privacy-auditor' => 'Gate 2',

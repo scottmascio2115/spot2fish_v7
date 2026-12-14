@@ -11,7 +11,7 @@ bin/verify
 
 Fail-fast, single exit code: `bin/app-map --check` → `bin/rspec` → `bin/rubocop` → `bin/lint` → `bundle exec brakeman -q --no-pager` → `yarn test`. **Green here == done.** Don't hand-roll the sequence. It takes about 11 minutes, so run it once, at the end.
 
-While iterating use `bin/verify --fast` (app map check, rubocop on changed files, and the specs `bin/spec-for` maps to your change, browser specs skipped). It is never a substitute for the full run before hand-off.
+While iterating use `bin/verify --fast` (app map check, rubocop on changed files, and the specs `bin/spec-for` maps to your change, browser specs skipped). It is never a substitute for the full run before hand-off, except in the feature loop: there no agent runs the full `bin/verify` (Scott, 2026-12-14) because CI runs it on every push and `CI gate` on the head is the full gate (`docs/agent_workflow.md` step 3).
 
 ## Individual gates
 

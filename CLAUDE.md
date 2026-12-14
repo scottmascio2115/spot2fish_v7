@@ -18,7 +18,7 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ```bash
 bin/dev            # run app (web + js/css watchers, Procfile.dev)
-bin/verify         # full gate: app map + rspec + rubocop + lint + brakeman + vitest (~11 min) — green == done
+bin/verify         # full gate: app map + rspec + rubocop + lint + brakeman + vitest (~11 min) — green == done (loop agents skip it: --fast + CI gate)
 bin/verify --fast  # inner loop only: app map, rubocop on changed files, mapped specs minus browser specs
 bin/spec-for       # run just the specs covering your change (test map in docs/app_map.yml); --list, --no-system
 bin/app-map        # --check (drift gate) · for <paths> (owning features + skills) · specs <paths>
@@ -33,7 +33,7 @@ ruby script/ci/workflow_policy.rb  # house rules for .github/workflows (with act
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
 bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
-bin/sentry-sync intake|record|resolve  # daily Sentry hand-off for /feature-loop sentry (only writer to Sentry; docs/agent_workflow.md step 1e)
+bin/sentry-sync intake|record|resolve  # weekly Sentry hand-off for /feature-loop sentry (only writer to Sentry; docs/agent_workflow.md step 1e)
 bin/release-watch check|current|released <sha>|watch <sha>|rollback <v>|flag-off <name>  # post-deploy stage for the release-watcher agent: Heroku released it? Sentry quiet for 30 min? undo (docs/agent_workflow.md step 8b)
 bin/flag status|advance <name> --approved-by will-it-break,good-for-anglers|back <name>|cleanup  # feature-flag rollout, one stage at a time, then removal of retired or killed flags (flag-rollout skill, docs/feature_flags.yml)
 bin/post-deploy-check <https-url> [sha]  # post-deploy gate: curl checks of a live release (run by smoke.yml, then Playwright)
@@ -94,7 +94,7 @@ The full list of rules, each with its reason and the check that fails when it is
 
 ## Production health
 
-How agents know production is healthy, without a dashboard: `GET /up/ready` (per-dependency status words; 503 names what is failing), the 15-minute `monitor.yml` workflow (`gh run list --workflow monitor.yml`), the 10-minute `OperationsCheck` recurring task (Sentry alerts + `operations-check` cron check-in; re-runs missed recurring tasks), queue health and the unscreened-photo backlog on `/admin`, the daily Skipper cap report on `/admin/ai_usage`, and JSON logs (`lib/structured_log.rb`). Every alarm, its meaning, first runbook step and threshold: `docs/operations.md`. Signals carry counts, class names and status words only: never coordinates, emails, tokens or message contents.
+How agents know production is healthy, without a dashboard: `GET /up/ready` (per-dependency status words; 503 names what is failing), the Sentry uptime monitor on `/up/ready` (a downtime is a Sentry issue), the daily `monitor.yml` workflow (`gh run list --workflow monitor.yml`; certificate, headers, public pages), the 10-minute `OperationsCheck` recurring task (Sentry alerts + `operations-check` cron check-in; re-runs missed recurring tasks), queue health and the unscreened-photo backlog on `/admin`, the daily Skipper cap report on `/admin/ai_usage`, and JSON logs (`lib/structured_log.rb`). Every alarm, its meaning, first runbook step and threshold: `docs/operations.md`. Signals carry counts, class names and status words only: never coordinates, emails, tokens or message contents.
 
 ## iOS app
 
