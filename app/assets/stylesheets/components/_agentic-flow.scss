@@ -1293,16 +1293,4 @@ $af-wide: 1180px;
   .af-panel__note { margin: 0; }
 
   &__when { font-size: 0.8rem; font-weight: 600; color: var(--md-sys-color-on-surface-variant); }
-
-  &--next { border-style: dashed; }
-}
-
-.af-soon {
-  margin-right: 0.4rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--af-gate-bg);
-  color: var(--af-gate-fg);
-  font-size: 0.72rem;
-  text-transform: uppercase;
 }

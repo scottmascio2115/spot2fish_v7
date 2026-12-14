@@ -1,5 +1,5 @@
 <%# Recent wins: what the loop did in production lately. Facts come from work/decisions.md, the cards and the PRs linked here.
-    Public page: no app names, error-tracker ids, env values, emails or risk-score weights. Update the flag story when the rollout goes live. %>
+    Public page: no app names, error-tracker ids, env values, emails or risk-score weights. %>
 <section class="af-section" id="recent" aria-labelledby="recent-title">
   <p class="af-kicker"><span class="af-new">New</span> Recent wins</p>
   <h2 id="recent-title">One weekend in production</h2>
@@ -70,24 +70,29 @@
       <p class="af-panel__note"><%= link_to 'The fix: pull request #271', af_repo_url('pull/271') %></p>
     </article>
 
-    <article class="af-panel af-win af-win--next">
-      <p class="af-win__when"><span class="af-soon">Being built</span> Designed Dec 13</p>
+    <article class="af-panel af-win">
+      <p class="af-win__when"><span class="af-new">Live</span> Shipped Dec 13</p>
       <h3>Feature flags that turn themselves on</h3>
       <p>
-        Every new feature ships behind a flag that starts off. Scott wants flags to roll out without him, so the
-        next stage of the loop moves each flag one step at a time, and two reviewer agents must both approve every
-        step.
+        Every new feature ships behind a flag that starts off. Scott wanted flags to roll out without him, so a
+        scheduled run now checks every 3 hours and moves each flag one step at a time. Two reviewer agents must
+        both approve every step.
       </p>
       <ul class="af-pillars">
         <li><b>"Will it break?"</b> Checks that it works, edge cases and errors, privacy and load.</li>
         <li><b>"Is it good for anglers?"</b> Uses the feature on phone and desktop, with screenshots, and asks if
           it is clear, fits the strategy and isn't annoying.</li>
-        <li><b>Small steps</b> Admins for 2 hours, then 25% of anglers for 24 hours, then everyone. New Sentry
-          errors step the flag back on their own.</li>
+        <li><b>Small steps</b> Admins for 2 hours, then 25% of anglers for 24 hours, then everyone. Each step gets a
+          30-minute Sentry watch, and new errors step the flag back on their own.</li>
+        <li><b>No dead flags</b> Three days after a feature reaches everyone, its flag is queued for removal. A
+          killed feature gets its code removed, and a flag left off for four weeks goes to Scott to ship or kill.</li>
         <li><b>Still a human for some things</b> The first real send of a new kind of email, and anything touching
           privacy or AI spend, waits for Scott.</li>
       </ul>
-      <p class="af-panel__note">This is the design, being built now. It isn't live yet.</p>
+      <p class="af-panel__note">
+        Flag steps don't count toward the loop's cap of 6 code releases a day, which Scott raised from 3 the same
+        night to ship faster.
+      </p>
     </article>
   </div>
 </section>

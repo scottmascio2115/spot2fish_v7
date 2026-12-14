@@ -46,12 +46,13 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('failing tests first', 'builds it test-driven')
     end
 
-    it 'tells the recent production wins, with the flag rollout marked as not live yet' do
+    it 'tells the recent production wins, with the flag rollout live' do
       expect(response.body).to include('id="recent"', 'href="#recent"', 'One weekend in production')
       expect(response.body).to include('22 pull requests to production in one day', 'three batches of 2, 5 and 3')
       expect(response.body).to include('Sentry found a real bug', '/pull/266')
       expect(response.body).to include('A failed release, rolled back with nobody awake', '/pull/271')
-      expect(response.body).to include('Feature flags that turn themselves on', 'Being built', "It isn't live yet.")
+      expect(response.body).to include('Feature flags that turn themselves on', 'Shipped Dec 13', 'No dead flags')
+      expect(response.body).not_to include('Being built')
     end
 
     it 'leaves out environment values and internal hosts' do
