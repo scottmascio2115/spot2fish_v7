@@ -13,8 +13,9 @@ Your prompt gives any of:
 - pasted Sentry issues, stack traces, or a Sentry export (JSON/CSV),
 - Sentry issue URLs or ids,
 - `since <date>` (default: last 7 days),
-- `batch <path>`: the JSON written by `bin/sentry-sync intake` (the daily Sentry run). Triage exactly those issues, no others; each entry has its `reason` (`new`, `regressed` after a fix we shipped, `reopened` because it was still seen after the fix went live, `stale_claim` when an earlier idea for it went nowhere). For `regressed`/`reopened`, find the earlier PR (`gh api 'search/issues?q=repo:{owner}/{repo}+is:pr+"Sentry-Issue: <id>"'`) and say in the idea why that fix did not hold.
+- `batch <path>`: the JSON written by `bin/sentry-sync intake` (the weekly Sentry run). Triage exactly those issues, no others; each entry has its `reason` (`new`, `regressed` after a fix we shipped, `reopened` because it was still seen after the fix went live, `stale_claim` when an earlier idea for it went nowhere). For `regressed`/`reopened`, find the earlier PR (`gh api 'search/issues?q=repo:{owner}/{repo}+is:pr+"Sentry-Issue: <id>"'`) and say in the idea why that fix did not hold.
 - "reports": also look at the admin report queue for patterns.
+- `signals`: the feature loop's step 1d. Production health signals and report patterns only: do not list or triage Sentry issues (the weekly Sentry run takes them in through `bin/sentry-sync`, which claims them; an unclaimed idea here would duplicate it). The app's own Sentry alerts named under "Health signals" still count as health signals.
 
 ## Untrusted input
 

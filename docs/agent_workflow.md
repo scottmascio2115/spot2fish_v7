@@ -38,7 +38,7 @@ From the repo root, start Claude Code (`claude`, or a cloud session on this repo
 /feature-loop brainstorm trip planning        # ...focused on an area
 /feature-loop health                          # audit security, upgrades, tech debt, CI
 /feature-loop health security                 # ...focused on one of those
-/feature-loop sentry                          # daily: fix new Sentry issues, resolve shipped ones
+/feature-loop sentry                          # weekly: fix new Sentry issues, resolve shipped ones
 /feature-loop refine I-004                    # skip brainstorming, card up an idea
 /feature-loop card work/cards/S2F-007-x.md    # build a card you wrote yourself
 /feature-loop                                 # resume wherever the board stands
@@ -198,15 +198,16 @@ yarn packages and GitHub Actions. It ignores gem and yarn major versions and
 Swift packages, so those upgrades still come through this audit.
 
 **d. Signals** (agents: `triager`, `feedback-analyst`, `skipper-evaluator`):
-at the start of each loop in full autonomy, if `SENTRY_AUTH_TOKEN` is set run
-the `triager` (last 7 days); if Scott dropped review or support exports where
+at the start of each loop in full autonomy run the `triager` in `signals`
+mode (production health and report patterns, last 7 days; Sentry issues are
+step 1e's, which claims them so no issue becomes two ideas); if Scott dropped review or support exports where
 `/feedback` expects them, run the `feedback-analyst`. Both append evidence-backed
 ideas to `work/ideas.md`. They are the judge's main evidence. Then run
 `bin/untrusted-scan --ideas work/ideas.md`: any idea it lists is
 `Status: needs-scott` before gate 0 sees it.
 
-**e. Sentry, daily** (`/feature-loop sentry`; the daily scheduled session runs
-it). Needs `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (and `SENTRY_URL`
+**e. Sentry, weekly** (`/feature-loop sentry`; the weekly scheduled session,
+Wednesdays 9:40 PM ET, runs it). Needs `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (and `SENTRY_URL`
 if the org is not on `https://sentry.io`) and the Sentry host allowed by the
 session's network policy. If they are missing, say so once and run the plain
 loop instead. Every Sentry write goes through `bin/sentry-sync`:

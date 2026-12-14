@@ -33,7 +33,7 @@ ruby script/ci/workflow_policy.rb  # house rules for .github/workflows (with act
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)
 bin/secret-scan    # gitleaks over the working tree; --history for every commit on every branch
 bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bundle exec)
-bin/sentry-sync intake|record|resolve  # daily Sentry hand-off for /feature-loop sentry (only writer to Sentry; docs/agent_workflow.md step 1e)
+bin/sentry-sync intake|record|resolve  # weekly Sentry hand-off for /feature-loop sentry (only writer to Sentry; docs/agent_workflow.md step 1e)
 bin/release-watch check|current|released <sha>|watch <sha>|rollback <v>|flag-off <name>  # post-deploy stage for the release-watcher agent: Heroku released it? Sentry quiet for 30 min? undo (docs/agent_workflow.md step 8b)
 bin/flag status|advance <name> --approved-by will-it-break,good-for-anglers|back <name>|cleanup  # feature-flag rollout, one stage at a time, then removal of retired or killed flags (flag-rollout skill, docs/feature_flags.yml)
 bin/post-deploy-check <https-url> [sha]  # post-deploy gate: curl checks of a live release (run by smoke.yml, then Playwright)
