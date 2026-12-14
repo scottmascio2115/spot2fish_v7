@@ -98,7 +98,7 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 | `billing` | `lib/azure_service.rb`, Azure cost docs, Skipper prompt-cap constants in `AiController`, `Procfile`/`app.json` (dynos, add-ons), any paid API |
 | `user_data_deletion` | dropping tables or columns, `delete_all`/`destroy_all`/raw `DELETE` in migrations, rake tasks or seeds |
 | `app_store` | anything under `ios/` (needs a supervised `bin/ios-test`), fastlane, App Store submission |
-| `gate_integrity` | the loop changing its own gates: `.github/`, `bin/verify`, the gate scripts, `.claude/`, this file, RuboCop/Brakeman/gitleaks/prosopite config, and any skipped, focused or deleted test |
+| `gate_integrity` | the loop changing its own gates: `.github/`, `bin/verify`, the gate scripts, `.claude/`, this file, RuboCop/Brakeman/gitleaks/prosopite config, `docs/feature_flags.yml`, and any skipped, focused or deleted test. Exempt (Scott, 2026-12-14): a `docs/feature_flags.yml` diff that only adds new flag entries, each starting off (no stage field, no `FEATURE_<NAME>` set elsewhere in the diff), in class `admin_only`/`ui`/`notify`/`email` (email: `emails_per_day` set, `scott_approved_first_send: null`), documented fields only (`script/agent_loop/new_flag_entries.rb`). A new `privacy`/`ai_spend` entry, or any edit, removal or reordering of an existing entry or other change to that file, is still a stop |
 | `product` | a question the judge can't answer from `work/strategy.md` (pricing, legal, brand voice, the never-list) |
 
 ## Ground rules for the orchestrator
