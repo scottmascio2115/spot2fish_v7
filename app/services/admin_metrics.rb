@@ -54,6 +54,13 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     ))
   SQL
 
+  # Bite mode (S2F-040): the four counts bite_mode_stats reads, in order.
+  BITE_MODE_SQL = "catches.logged_via = 'bite_mode'"
+  BITE_MODE_COUNTS_SQL = [
+    'COUNT(*)', "COUNT(*) FILTER (WHERE #{BITE_MODE_SQL})",
+    'COUNT(DISTINCT catches.user_id)', "COUNT(DISTINCT catches.user_id) FILTER (WHERE #{BITE_MODE_SQL})"
+  ].freeze
+
   def initialize(days: DEFAULT_DAYS)
     @days = days
     @since = days.days.ago
@@ -284,16 +291,10 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # whole percent, how many anglers used it, and all catches per angler who
   # logged one. Counts only, one aggregate query.
   def bite_mode_stats
-    bite = "catches.logged_via = 'bite_mode'"
-    all, bite_catches, loggers, bite_anglers =
-      Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
-           .pick(Arel.sql('COUNT(*)'), Arel.sql("COUNT(*) FILTER (WHERE #{bite})"),
-                 Arel.sql('COUNT(DISTINCT catches.user_id)'),
-                 Arel.sql("COUNT(DISTINCT catches.user_id) FILTER (WHERE #{bite})"))
-    return { bite_catches: 0, all_catches: 0, share_pct: 0, bite_anglers: 0, catches_per_active_angler: 0.0 } if all.zero?
-
-    { bite_catches: bite_catches, all_catches: all, share_pct: (bite_catches * 100.0 / all).round,
-      bite_anglers: bite_anglers, catches_per_active_angler: (all.to_f / loggers).round(1) }
+    all, bite_catches, loggers, bite_anglers = bite_mode_counts
+    none = all.zero? # no catches means no loggers either
+    { bite_catches: bite_catches, all_catches: all, share_pct: none ? 0 : (bite_catches * 100.0 / all).round,
+      bite_anglers: bite_anglers, catches_per_active_angler: none ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
   # ------------------------------------------------ Activation & retention ----
@@ -385,6 +386,13 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     AnglerActivity.anglers.where(welcome_back_seen_at: 30.days.ago..)
                   .pick(Arel.sql('COUNT(DISTINCT users.id)'), Arel.sql(converted))
                   .map(&:to_i)
+  end
+
+  # [all catches, bite-mode catches, anglers who logged, anglers who used bite
+  # mode] for bite_mode_stats, in one aggregate query.
+  def bite_mode_counts
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
+         .pick(*BITE_MODE_COUNTS_SQL.map { |sql| Arel.sql(sql) })
   end
 
   # 0 = active (<30 days), 1 = 30-59, 2 = 60-89, 3 = 90+ days since last event.
