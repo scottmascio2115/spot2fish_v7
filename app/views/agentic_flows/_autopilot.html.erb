@@ -1,13 +1,13 @@
 <%# The loop starting itself on a schedule. Schedule and command: config/agentic_flow.yml (first agent run). Goals and pillars: work/strategy.md. %>
 <section class="af-section af-autopilot" id="autopilot" aria-labelledby="autopilot-title">
-  <p class="af-kicker"><span class="af-new">New</span> Autopilot</p>
+  <p class="af-kicker">Autopilot</p>
   <h2 id="autopilot-title">Nobody presses go: the loop ships features on its own schedule</h2>
   <p class="af-lede">
     <% if autopilot %>On <strong><%= autopilot.schedule %></strong>,<% else %>Several nights a week,<% end %>
-    a scheduled Claude Code session starts the loop with no prompt from anyone. Agents invent features, a judge
-    picks the one that best serves a written product strategy, and the same pipeline that handles human ideas
-    specs it, builds it, proves it, deploys it behind a flag and watches production. The morning starts with a
-    shipped feature, or a note in the decision log saying why nothing cleared the bar.
+    a scheduled Claude Code session starts the loop with no prompt from anyone. Agents propose features, a judge
+    picks the one that best fits the written product strategy, and the same pipeline that handles Scott's ideas
+    builds, proves, deploys and monitors it behind a flag. Each run ends with a shipped feature or a decision-log
+    entry saying why nothing cleared the bar.
   </p>
 
   <div class="af-autopilot__grid">
@@ -22,9 +22,9 @@
         <div><dt>fishing spots saved</dt><dd>10,000</dd></div>
       </dl>
       <ul class="af-pillars" aria-label="Strategy pillars">
-        <li><b>Reliability</b> Production errors and flaky tests come before new features.</li>
-        <li><b>Cutting-edge features</b> One bold, flagged bet a month, inside the AI spend caps.</li>
-        <li><b>Growth and SEO</b> Public pages, share and invite loops; no paid acquisition.</li>
+        <li><b>Reliability and polish</b> Production errors and flaky tests come before new features.</li>
+        <li><b>Standout features</b> One bold, flagged bet a month, inside the AI spend caps.</li>
+        <li><b>Marketing and SEO</b> Public pages, share and invite loops; no paid acquisition.</li>
       </ul>
     </div>
 
@@ -36,12 +36,11 @@
         <li><span class="af-node af-node--agent">refiner → developers → reviewer → QA</span> cards, test-first build, independent proof</li>
         <li><span class="af-node af-node--check">bin/risk-score</span> merge gate, plus migration, visual and privacy checks</li>
         <li><span class="af-node af-node--agent">releaser → release-watcher</span> deploy, smoke gate, 30-minute Sentry watch</li>
-        <li><span class="af-node af-node--done">Shipped behind a flag</span> four weeks later, a keep-or-kill review</li>
+        <li><span class="af-node af-node--done">Shipped behind a flag</span> reviewed four weeks later: keep or kill</li>
       </ol>
       <figcaption id="autopilot-caption" class="af-caption">
-        Running on a schedule doesn't loosen any safety rules. Agents still won't build anything on the off-limits
-        list, still stop and wait for a person on risky changes, still give up after a few failed tries, and still
-        roll back any release that breaks. The only difference is that nobody has to type the command to start a run.
+        The schedule loosens no safety rules. Off-limits work is still refused, risky changes still wait for a
+        person, repeated failures still stop the run, and a broken release is still rolled back.
       </figcaption>
     </figure>
   </div>

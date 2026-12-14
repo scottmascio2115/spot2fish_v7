@@ -137,7 +137,7 @@ $af-wide: 1180px;
   @include bp.down(sm) {
     padding: 0.7rem 0.75rem;
 
-    dt { font-size: 0.68rem; }
+    dt { font-size: 0.75rem; letter-spacing: 0.02em; }
     dd { font-size: 1.4rem; }
   }
 
@@ -238,9 +238,11 @@ $af-wide: 1180px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   scrollbar-width: none;
 
+  @include bp.down(md) { mask-image: linear-gradient(90deg, #000 85%, transparent); }
+
   a {
     flex: none;
-    padding: 0.35rem 0.8rem;
+    padding: 0.55rem 0.9rem;
     border-radius: 999px;
     font-size: 0.875rem;
     font-weight: 500;
@@ -431,6 +433,8 @@ $af-wide: 1180px;
   color: var(--md-sys-color-on-surface-variant);
 
   li { display: flex; align-items: center; gap: 0.45rem; }
+
+  @include bp.down(sm) { display: grid; grid-template-columns: 1fr 1fr; }
 }
 
 // ---- Diagram 1: the loop ---------------------------------------------------
@@ -689,6 +693,8 @@ $af-wide: 1180px;
 }
 
 .af-weight {
+  align-self: center;
+  white-space: nowrap;
   padding: 0.05rem 0.55rem;
   border-radius: 999px;
   font-size: 0.78rem;
@@ -1218,36 +1224,7 @@ $af-wide: 1180px;
   &__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 }
 
-// Autopilot: the scheduled run, featured right under the hero.
-.af-new {
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--af-done-bg);
-  color: var(--af-done-fg);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.af-hero .af-hero__news {
-  margin: 0 0 1rem;
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.35rem 0.9rem 0.35rem 0.4rem;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-    font-size: 0.9rem;
-    text-decoration: none;
-
-    &:hover, &:focus-visible { background: rgba(255, 255, 255, 0.2); }
-  }
-}
-
+// Autopilot: the scheduled run.
 .af-autopilot__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
@@ -1275,7 +1252,11 @@ $af-wide: 1180px;
   b { display: block; color: var(--md-sys-color-on-surface); }
 }
 
-.af-autopilot__steps { gap: 0.6rem; }
+.af-autopilot__steps {
+  gap: 0.6rem;
+
+  @include bp.down(sm) { li { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; } }
+}
 
 // Recent wins: four short production stories under Autopilot.
 .af-wins {
@@ -1294,3 +1275,22 @@ $af-wide: 1180px;
 
   &__when { font-size: 0.8rem; font-weight: 600; color: var(--md-sys-color-on-surface-variant); }
 }
+
+// Review pass: phone gutters, unbroken inline code, the 2-column loop's last card, the collapsible roster.
+.m3-public-main:has(> .af) { @include bp.down(sm) { padding-inline: 0.25rem; } }
+
+.af-diagram { @include bp.down(sm) { padding: 0.75rem; border-radius: 16px; } }
+
+.af p code { white-space: nowrap; }
+
+.af-phase:last-child { @include bp.down(lg) { grid-column: 1 / -1; } }
+
+.af-agents-group > summary {
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker { display: none; }
+  &::after { content: 'Show'; margin-left: auto; font-size: 0.85rem; color: var(--md-sys-color-primary); }
+}
+
+.af-agents-group[open] > summary::after { content: 'Hide'; }

@@ -2,24 +2,23 @@
   <p class="af-kicker">Design principles</p>
   <h2 id="principles-title">Autonomy is only useful if you can trust it</h2>
   <p class="af-lede">
-    Letting agents merge to production is easy. Letting them do it without a human re-checking their work took
-    a handful of rules, each enforced by a script or a separate agent rather than by a prompt asking nicely.
+    Letting agents merge to production is the easy part. Trusting them to do it unchecked took seven rules, each
+    enforced by a script or a separate agent, not by a prompt.
   </p>
 
   <div class="af-principles">
     <div class="af-principle af-principle--wide" id="tdd">
       <h3>Test-driven, at every level</h3>
       <p>
-        Every developer agent writes the failing tests before the code, at three levels: an end-to-end
-        Playwright test that drives a real browser, request specs for every action and every refusal, and
-        unit specs for every rule. The failing tests are committed first, so the history shows red before green, and the
-        reviewer sends back any change whose code arrived before its test. Separate QA and test-author agents then
-        test what the developer didn't think of.
+        Developer agents write failing tests before any code, at three levels: end-to-end Playwright tests in a
+        real browser, request specs for every action and every refusal, and unit specs for every rule. The failing
+        tests are committed first, so the history shows red before green, and the reviewer rejects any change whose
+        code arrived before its test. QA and test-author agents then probe what the developer missed.
       </p>
       <p>
-        Every page the app serves is mapped to an end-to-end test, and a check fails the build when a new page has
-        none. The read-only ones run again against production after every deploy, so a page that renders in CI but
-        breaks once live fails the release, not a visitor.
+        Every page has an end-to-end test, and the build fails when a new page has none. The read-only ones run
+        again against production after every deploy, so a page that breaks only once live fails the release, not a
+        visitor.
       </p>
     </div>
     <div class="af-principle">
@@ -32,15 +31,15 @@
     </div>
     <div class="af-principle">
       <h3>Numbers, not vibes</h3>
-      <p>"Is this safe to merge?" is a score. <%= af_code('bin/risk-score', path: 'bin/risk-score') %> grades the diff's blast radius and sets the test bar; CI demands 100% changed-line coverage and kills injected mutants in critical files. If the proof is short, an agent writes more tests.</p>
+      <p>"Is this safe to merge?" is a score from <%= af_code('bin/risk-score', path: 'bin/risk-score') %>, and the score sets how much test proof a change needs. CI also requires every changed line to run under test. If the proof falls short, an agent writes more tests.</p>
     </div>
     <div class="af-principle">
       <h3>One signal, no shortcuts</h3>
-      <p>The only merge signal is a single <%= af_code('CI gate', path: 'docs/ci.md') %> check that is red if any applicable workflow failed, was cancelled or never ran. Skipping, focusing or deleting a test is itself a hard stop.</p>
+      <p>The only merge signal is a single <%= af_code('CI gate', path: 'docs/ci.md') %> check that is red if any applicable workflow failed, was cancelled or never ran.</p>
     </div>
     <div class="af-principle">
       <h3>Humans for the irreversible</h3>
-      <p>Six categories always stop for a person: secrets, spend, deleting user data, the App Store, the loop editing its own gates, and product questions the strategy doc can't answer. Everything else keeps moving.</p>
+      <p>Six kinds of change always stop for a person; they are listed under Hard stops below. Everything else keeps moving.</p>
     </div>
     <div class="af-principle">
       <h3>State on disk, decisions logged</h3>

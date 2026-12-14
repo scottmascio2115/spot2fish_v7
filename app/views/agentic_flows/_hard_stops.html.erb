@@ -2,8 +2,8 @@
   <p class="af-kicker">Diagram 3</p>
   <h2 id="hard-stops-title">Hard stops: where the agents must ask</h2>
   <p class="af-lede">
-    Full autonomy has a short, explicit list of exceptions. A card that hits one parks in
-    <%= af_code('needs_scott') %>, the owner is told once, and every other card keeps moving.
+    Full autonomy has six explicit exceptions. A card that hits one is parked for Scott
+    (<%= af_code('needs_scott') %>) while every other card keeps moving.
   </p>
 
   <figure class="af-diagram af-stops" aria-labelledby="stops-caption">
@@ -54,9 +54,8 @@
     </div>
 
     <figcaption id="stops-caption" class="af-caption">
-      Hard stops are looked for at three independent points, so no single agent's judgment, or a cleverly
-      worded diff, can wave a change through. Merging, deploying and rolling back are reserved to dedicated
-      roles: the orchestrator that routes the work can do none of them.
+      Hard stops are checked at three independent points, so no single agent or cleverly worded diff can wave a
+      change through. Only dedicated roles can merge, deploy or roll back; the orchestrator can do none of them.
     </figcaption>
   </figure>
 </section>
