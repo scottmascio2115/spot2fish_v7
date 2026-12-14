@@ -143,6 +143,23 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to redirect_to(catches_path)
         expect(catch.reload.spot).to be_nil
       end
+
+      # S2F-040 QA: the form can neither clear nor forge the bite-mode marker.
+      it 'keeps logged_via on a bite-mode catch edited through the form' do
+        catch = create(:catch, user: user, fish: fish, spot: spot, logged_via: 'bite_mode')
+        patch catch_path(catch), params: { catch: { notes: 'edited', logged_via: '' } }
+
+        expect(response).to redirect_to(catches_path)
+        expect(catch.reload).to have_attributes(notes: 'edited', logged_via: 'bite_mode')
+      end
+
+      it 'ignores a logged_via param on update of a form catch' do
+        catch = create(:catch, user: user, fish: fish, spot: spot)
+        patch catch_path(catch), params: { catch: { notes: 'edited', logged_via: 'bite_mode' } }
+
+        expect(response).to redirect_to(catches_path)
+        expect(catch.reload).to have_attributes(notes: 'edited', logged_via: nil)
+      end
     end
 
     describe 'DELETE /catches/:id' do

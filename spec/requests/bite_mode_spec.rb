@@ -118,6 +118,19 @@ RSpec.describe 'Bite mode', type: :request do
         expect(user.catches.sole.logged_via).to eq('bite_mode')
       end
 
+      # S2F-040 QA: the iOS shell (:app variant) logs through the same action.
+      it 'marks the catch as logged via bite mode from the native app too' do
+        post bite_catches_path, params: bite_params(bass), headers: turbo.merge('User-Agent' => native_ua)
+
+        expect(user.catches.sole.logged_via).to eq('bite_mode')
+      end
+
+      it 'a double tap leaves a single bite-mode catch' do
+        2.times { post bite_catches_path, params: bite_params(bass), headers: turbo }
+
+        expect(user.catches.pluck(:logged_via)).to eq(%w[bite_mode])
+      end
+
       it 'leaves bait blank when no catch at the spot had one' do
         post bite_catches_path, params: bite_params(bass), headers: turbo
 

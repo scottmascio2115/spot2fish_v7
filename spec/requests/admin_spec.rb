@@ -359,6 +359,29 @@ RSpec.describe 'Admin', type: :request do
         )
       end
 
+      # S2F-040 QA: end to end, a tap in bite mode and a form catch reach the panel.
+      it 'counts a catch a member logs in bite mode and one from the form' do
+        sign_out admin
+        member = create(:user)
+        spot = create(:spot, users: [member])
+        fish = Fish.find_or_create_by!(name: 'Largemouth Bass')
+        sign_in member
+        post bite_catches_path, params: { spot_id: spot.id, since: now.to_i, fish_id: fish.id },
+                                headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+        post catches_path, params: { catch: { fish_id: fish.id, spot_id: spot.id, caught_at: now.iso8601,
+                                              logged_via: 'bite_mode' } }
+        expect(member.catches.order(:id).pluck(:logged_via)).to eq(['bite_mode', nil])
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(bite_section)).to eq(
+          'Bite-mode catches' => '1', 'All catches' => '2', 'Bite-mode share' => '50%',
+          'Anglers who used bite mode' => '1', 'Catches per angler who logged' => '2.0'
+        )
+      end
+
       it 'refuses the dashboard, panel included, to a member' do
         sign_out admin
         sign_in create(:user)
