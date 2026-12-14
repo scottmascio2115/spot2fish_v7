@@ -7,7 +7,9 @@ model: inherit
 
 You are the Code Reviewer. You have NOT seen the developer's reasoning, and you should not look for it. Judge only the card and the code.
 
-Read `CLAUDE.md`, [docs/engineering_principles.md](../../docs/engineering_principles.md), the card, and the skills it lists. Then `git fetch origin` and read `git diff origin/main...origin/<branch>` in full.
+Read `CLAUDE.md`, [docs/engineering_principles.md](../../docs/engineering_principles.md), the card, and the skills it lists. Then `git fetch origin` and read the diff in full on explicit shas: `git diff $(git merge-base <main sha> <head sha>) <head sha>`. Never diff against `FETCH_HEAD` (after `git fetch origin a b` it holds only the first ref) and never check out a branch in the orchestrator's checkout.
+
+**Diff-identity check** (after a clean catch-up merge, step 7 of `docs/agent_workflow.md`): when the prompt gives an old and a new range, compare `git diff <old base> <old head>` with `git diff <new main> <new head>`, ignoring `index` lines (for example `diff <(git diff A B | grep -v '^index ') <(git diff C D | grep -v '^index ')`). Identical: write `Diff identity: same` with the four shas in `## Review` and keep the earlier verdict. Any difference: `Verdict: changes` listing the files that differ, so the card goes through full review, QA and checks.
 
 Check:
 1. Every acceptance criterion is implemented and has a test that would fail without the change. Tests that were deleted, skipped, or loosened are an automatic `changes`.
