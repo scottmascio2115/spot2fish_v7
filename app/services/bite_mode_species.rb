@@ -4,9 +4,9 @@
 # most likely to land at this spot, so most fish are one tap.
 #
 # Order: the angler's own catch count at the spot, then their catch count
-# anywhere, then FALLBACK in its order, skipping species already chosen. Ties
-# break by species name. Two grouped counts and one Fish lookup, whatever the
-# angler's history.
+# anywhere (which also breaks a tie at the spot), then FALLBACK in its order,
+# skipping species already chosen. Remaining ties break by species name. Two
+# grouped counts and one Fish lookup, whatever the angler's history.
 class BiteModeSpecies
   FALLBACK = ['Largemouth Bass', 'Bluegill', 'Black Crappie', 'Walleye', 'Smallmouth Bass'].freeze
 
@@ -25,7 +25,7 @@ class BiteModeSpecies
     overall = counts(@user.catches)
     fishes = candidates(overall.keys)
 
-    (ranked(fishes, at_spot) + ranked(fishes, overall) + fallback(fishes)).uniq.first(@limit)
+    (ranked(fishes, at_spot, overall) + ranked(fishes, overall) + fallback(fishes)).uniq.first(@limit)
   end
 
   private
@@ -40,7 +40,10 @@ class BiteModeSpecies
     FALLBACK.filter_map { |name| fishes.find { |fish| fish.name == name } }
   end
 
-  def ranked(fishes, counts)
-    fishes.select { |fish| counts.key?(fish.id) }.sort_by { |fish| [-counts[fish.id], fish.name] }
+  # The species in `counts`, most caught first; `tie_break` counts settle an
+  # equal count before the name does.
+  def ranked(fishes, counts, tie_break = {})
+    fishes.select { |fish| counts.key?(fish.id) }
+          .sort_by { |fish| [-counts[fish.id], -tie_break.fetch(fish.id, 0), fish.name] }
   end
 end
