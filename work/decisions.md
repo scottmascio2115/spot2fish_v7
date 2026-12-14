@@ -101,3 +101,4 @@ the bottom. Format:
 - 2026-12-13 releaser: batch C (PRs 277, 278, 285: S2F-012, 013, 015 win-back email) merged back to back as merge commits per Scott's batching yes; main 3d58a08; rollback target v149; no FEATURE_ flag changes.
 - 2026-12-13 release-watcher: batch C (S2F-012, 013, 015) released as Heroku v150 (3d58a08), gate 49176388122 success, Sentry watch healthy; no rollback.
 - 2026-12-14 releaser: S2F-035 (PR 282, trophy record-beaten switch on Edit profile) merged as merge commit c40c38e732bb6f44badd97bfb00eeb61534b273d; rollback target v151 (58a407d); no FEATURE_ flag changes; release-watcher next.
+- 2026-12-14 release-watcher: PR 269 (be76d94, docs/agent/work files only) live inside Heroku v156/v157 (Heroku coalesced it with PRs 289, 290; v157 = 197f91f), gates 49206702095 and 49208757669 success, Sentry watch healthy until 04:18Z; no rollback.
