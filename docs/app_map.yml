@@ -1066,4 +1066,6 @@ features:
     skills: [migration, check]
     notes: >-
       Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
-      user) with FEATURE_<NAME>=on|admins is the per-feature kill switch.
+      user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
+      every flag has an entry in docs/feature_flags.yml (checked by
+      spec/agent_loop/flag_registry_spec.rb) and bin/flag moves it a stage.

@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Feature-flag rollout (docs/feature_flags.yml, .claude/skills/flag-rollout).
+# Plain Ruby, no Rails boot. Moves a production flag one stage at a time.
+require_relative '../script/agent_loop/flag_rollout'
+exit AgentLoop::FlagRollout.cli(ARGV.dup)

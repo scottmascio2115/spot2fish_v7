@@ -5,8 +5,10 @@
 #
 # Nothing goes out unless the winback_email flag is on for the recipient:
 # FEATURE_WINBACK_EMAIL unset or off sends nothing (and runs no query), admins
-# sends only to admins, on sends to the whole audience. Only Scott sets it to
-# admins or on; agents only ever set it off.
+# sends only to admins, pct:N to admins and that share of the audience, on to
+# the whole audience. The first stage that reaches members needs Scott's OK
+# (docs/feature_flags.yml, scott_approved_first_send); agents may always set it
+# back or off.
 #
 # Each member is claimed before delivery: winback_email_sent_at is set by an
 # UPDATE that re-checks the audience conditions (opt-out, confirmed address,

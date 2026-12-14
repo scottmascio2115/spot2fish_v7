@@ -1,0 +1,237 @@
+# frozen_string_literal: true
+
+require 'yaml'
+require_relative 'release_watch'
+
+module AgentLoop
+  # Moves feature flags through their stages in production, one stage and one
+  # change at a time (the flag-rollout skill; docs/feature_flags.yml).
+  #
+  #   bin/flag status                    every flag: live stage, last change, next step, what blocks it
+  #   bin/flag advance <name> --approved-by will-it-break,good-for-anglers
+  #                                      one stage up, then the 30-minute watch
+  #   bin/flag back <name>               one stage down (a red watch; any agent, any time)
+  #
+  # The live stage is the FEATURE_<NAME> config var of Heroku's current release
+  # (the plain config-vars endpoint can lag; the release's own config is what
+  # the dynos run). Changing a config var makes a new release and restarts the
+  # dynos: no build, no CI.
+  #
+  # Nothing here moves a flag that waits for Scott (privacy, ai_spend, an email
+  # flag's first real send, the daily email budget); those come back as
+  # `needs_scott` with the reason, and he sets the stage himself or records his
+  # OK in the registry (scott_approved_first_send).
+  class FlagRollout < ReleaseWatch
+    REGISTRY = File.expand_path('../../docs/feature_flags.yml', __dir__)
+    CARDS = File.expand_path('../../work/cards', __dir__)
+    REVIEWERS = %w[will-it-break good-for-anglers].freeze
+    SCOTT_ONLY = %w[privacy ai_spend].freeze
+    MEMBER_STAGES = /\A(pct:\d+|on)\z/
+
+    EXIT = ReleaseWatch::EXIT.merge(needs_scott: 2)
+
+    def initialize(registry: REGISTRY, cards: CARDS, **)
+      super(**)
+      @registry_path = registry
+      @cards = cards
+    end
+
+    def registry = @registry ||= YAML.safe_load_file(@registry_path)
+
+    def flags = registry.fetch('flags')
+    def stages = registry.fetch('stages')
+
+    def status
+      require!(:heroku)
+      config = live_config
+      list = release_list
+      all = flags.keys.to_h do |name|
+        stage = stage_of(config[FeatureFlagKey.key(name)])
+        nxt = next_stage(name, stage)
+        [name, {
+          'class' => flags[name]['class'], 'stage' => stage, 'next' => nxt,
+          'changed_at' => last_change(list, name)&.iso8601,
+          'needs_scott' => nxt ? scott_reasons(name, nxt, config) : [],
+          'waits' => nxt ? wait_reasons(name, stage, list) : []
+        }]
+      end
+      verdict('status', 'flags' => all)
+    end
+
+    def advance(name, approved_by:)
+      require!(:heroku)
+      entry!(name)
+      missing = REVIEWERS - approved_by
+      raise ArgumentError, "advance needs both reviewers' approval (missing: #{missing.join(', ')})" if missing.any?
+
+      config = live_config
+      list = release_list
+      from = stage_of(config[FeatureFlagKey.key(name)])
+      to = next_stage(name, from)
+      return verdict('blocked', 'flag' => name, 'stage' => from, 'reasons' => ['already on for everyone']) unless to
+
+      scott = scott_reasons(name, to, config)
+      return verdict('needs_scott', 'flag' => name, 'stage' => from, 'next' => to, 'reasons' => scott) if scott.any?
+
+      waits = wait_reasons(name, from, list)
+      return verdict('blocked', 'flag' => name, 'stage' => from, 'next' => to, 'reasons' => waits) if waits.any?
+
+      set(name, to).merge('verdict' => 'advanced', 'from' => from, 'watch' => watch_hint(list))
+    end
+
+    def back(name)
+      require!(:heroku)
+      entry!(name)
+      from = stage_of(live_config[FeatureFlagKey.key(name)])
+      to = previous_stage(name, from)
+      return verdict('blocked', 'flag' => name, 'stage' => from, 'reasons' => ['already off']) unless to
+
+      set(name, to).merge('verdict' => 'stepped_back', 'from' => from)
+    end
+
+    def self.cli(argv, out: $stdout, rollout: new)
+      command = argv.shift
+      args, approved = parse_flag_args(argv)
+      result = case command
+               when 'status' then rollout.status
+               when 'advance' then rollout.advance(args.fetch(0), approved_by: approved)
+               when 'back' then rollout.back(args.fetch(0))
+               else raise ArgumentError, "unknown command #{command.inspect}"
+               end
+      out.puts JSON.pretty_generate(result)
+      EXIT.fetch({ 'blocked' => :bad, 'needs_scott' => :needs_scott }.fetch(result['verdict'], :ok))
+    rescue Blind => e
+      out.puts JSON.pretty_generate('verdict' => 'blind', 'missing' => e.message.split(', '))
+      EXIT[:blind]
+    rescue ArgumentError, IndexError => e
+      warn "bin/flag: #{e.message}"
+      warn 'usage: bin/flag status | advance <name> --approved-by will-it-break,good-for-anglers | back <name>'
+      EXIT[:usage]
+    rescue Error => e
+      out.puts JSON.pretty_generate('verdict' => 'error', 'error' => e.message)
+      EXIT[:bad]
+    end
+
+    def self.parse_flag_args(argv)
+      args = []
+      approved = []
+      until argv.empty?
+        arg = argv.shift
+        case arg
+        when '--approved-by' then approved = argv.shift.to_s.split(',').map(&:strip)
+        when /\A--/ then raise ArgumentError, "unknown option #{arg}"
+        else args << arg
+        end
+      end
+      [args, approved]
+    end
+
+    # The env key, without loading the app (lib/feature_flag.rb uses Zlib and
+    # may read Rails); kept in step by spec/agent_loop/flag_rollout_spec.rb.
+    module FeatureFlagKey
+      def self.key(name) = "FEATURE_#{name.to_s.upcase.gsub(/[^A-Z0-9]+/, '_')}"
+    end
+
+    private
+
+    def entry!(name)
+      flags.fetch(name.to_s) { raise ArgumentError, "#{name} is not in docs/feature_flags.yml" }
+    end
+
+    def stage_of(value)
+      value = value.to_s.strip.downcase
+      return 'off' if value.empty? || value == 'off'
+      return 'on' if %w[on true 1 all].include?(value)
+
+      value
+    end
+
+    def next_stage(name, stage)
+      return 'on' if admin_only?(name) && stage != 'on'
+
+      i = stages.index(stage) || stages.index('admins') # an unknown pct goes on to the next listed stage
+      stages[i + 1]
+    end
+
+    def previous_stage(name, stage)
+      return nil if stage == 'off'
+      return 'off' if admin_only?(name) || stage == 'admins'
+
+      i = stages.index(stage) || stages.index('on')
+      stages[i - 1]
+    end
+
+    def admin_only?(name) = flags[name.to_s]['class'] == 'admin_only'
+
+    def scott_reasons(name, to, config)
+      entry = flags[name.to_s]
+      reasons = []
+      reasons << "#{entry['class']} flags are Scott's to move" if SCOTT_ONLY.include?(entry['class'])
+      return reasons unless entry['class'] == 'email' && to.match?(MEMBER_STAGES)
+
+      unless entry['scott_approved_first_send']
+        reasons << 'first real send to members needs Scott (scott_approved_first_send is empty)'
+      end
+      budget = registry.fetch('email_budget_per_day')
+      total = emails_per_day(config, name)
+      reasons << "#{total} emails a day would pass the #{budget}/day budget" if total > budget
+      reasons
+    end
+
+    # Email that flags reaching members could send in a day, counting `name`
+    # as if it already reached them.
+    def emails_per_day(config, name)
+      flags.sum do |other, entry|
+        next 0 unless entry['class'] == 'email'
+
+        reaching = other == name.to_s || stage_of(config[FeatureFlagKey.key(other)]).match?(MEMBER_STAGES)
+        reaching ? entry.fetch('emails_per_day').to_i : 0
+      end
+    end
+
+    def wait_reasons(name, stage, list)
+      reasons = []
+      now = @clock.call
+      soak = registry.fetch('soak_hours')[stage]
+      changed = last_change(list, name)
+      if soak && changed && now - changed < soak * 3600
+        reasons << "soaking at #{stage} until #{(changed + (soak * 3600)).iso8601}"
+      end
+      busy = list.find { |r| now - Time.iso8601(r['created_at']) < registry.fetch('watch_minutes') * 60 }
+      reasons << "release v#{busy['version']} (#{busy['description']}) is still in its watch" if busy
+      reasons << 'release freeze: a card is rolled_back' if freeze?
+      reasons
+    end
+
+    def freeze?
+      Dir.glob(File.join(@cards, '*.md')).any? { |f| File.read(f).match?(/^status:\s*rolled_back\b/) }
+    end
+
+    def last_change(list, name)
+      key = FeatureFlagKey.key(name)
+      hit = list.find { |r| r['description'].to_s.match?(/\b#{key}\b/) }
+      hit && Time.iso8601(hit['created_at'])
+    end
+
+    def set(name, stage)
+      key = FeatureFlagKey.key(name)
+      heroku(:patch, "/apps/#{app}/config-vars", body: { key => stage == 'off' ? nil : stage })
+      verdict('set', 'flag' => name.to_s, 'to' => stage, 'since' => @clock.call.iso8601)
+    end
+
+    def watch_hint(list)
+      live = list.find { |r| r['current'] } || list.first
+      commit = live && describe(live)['commit']
+      "bin/release-watch watch #{commit} --since #{@clock.call.iso8601} --minutes #{registry.fetch('watch_minutes')}"
+    end
+
+    def release_list = @release_list ||= releases
+
+    def live_config
+      live = release_list.find { |r| r['current'] } || release_list.first
+      raise Error, 'Heroku returned no releases' unless live
+
+      heroku(:get, "/apps/#{app}/releases/#{live['version']}/config-vars")
+    end
+  end
+end
