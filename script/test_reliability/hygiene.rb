@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Test hygiene: the things that let a suite go quietly soft. Plain Ruby, no
-# Rails boot. Run by bin/test-hygiene (CI: the Lint workflow, .github/workflows/lint.yml).
+# Rails boot. Run by bin/test-hygiene (CI: .github/workflows/test-hygiene.yml).
 #
 # It fails when the test code contains, without the written justification the
 # rule asks for:
