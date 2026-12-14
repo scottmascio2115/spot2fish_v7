@@ -1,7 +1,7 @@
 ---
 id: S2F-035
 title: Anglers can switch trophy-record notices off and on again from Edit profile
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-035-trophy-notice-setting
 depends_on: [S2F-011, S2F-033]  # S2F-011: the Emails fieldset on /me/edit and User#email_preferences=; S2F-033: the trophy_beaten type
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [frontend, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/low        # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 282
 ---
 
@@ -126,3 +126,30 @@ Optional:
 - Still open from round 1: the unsubscribe page's "Manage email settings" link is gated on `winback_email` alone. Consider a follow-up before `trophy_beaten_notice` goes on while `winback_email` is off.
 
 Review-only principles: 1 ok; 2 n/a; 3 ok (none added); 4 n/a; 5 n/a (form failure paths unchanged); 6 n/a; 7 n/a; 8 n/a; 9 ok (new examples fail on main; stubs only flip FeatureFlag/ENV, not the thing under test); 10 n/a (own-account settings, no content surface); 11 ok (system examples inside `across_viewports`); 12 ok.
+
+## QA
+History: round 1 (2026-12-13) on head 0c71563, PR 282.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Flag on: Emails section shows "When another angler beats my trophy record", checked unless opted out | pass | `spec/requests/profile_edit_spec.rb` "shows the trophy switch after the reminder switch, reflecting the current preference" (order, label, supporting text, hidden "0", checked both ways). `spec/system/profile_edit_spec.rb` "shows the trophy notice switch reflecting the current preference" is green in CI `RSpec (system)` on 0c71563 (run 49176293478, job 151278478607). It was not run locally (no ChromeDriver). Live app (`FEATURE_TROPHY_BEATEN_NOTICE=on`, qa-angler): the switch comes after the winback switch and is checked. Screenshots `/tmp/qa_s2f035/desktop-before.png` and `/tmp/qa_s2f035/mobile-before.png` (390 px). |
+| 2 | Uncheck and save adds `trophy_beaten` only (`winback` and `email_enrolled` unchanged); check and save removes it | pass | Request "PATCH /me toggles the trophy_beaten preference both ways". Live: unchecked and saved, the DB went from `[]` to `["trophy_beaten"]` with `email_enrolled` still true, and the switch is unchecked on reload (`/tmp/qa_s2f035/desktop-unchecked.png`). QA probe (temporary, not committed): a signed one-click unsubscribe with `type=trophy_beaten`, then sign in, the switch is unchecked, check and save gives `email_opt_outs == []`, and every other user column is unchanged. |
+| 3 | Flag off: no switch, and a save leaves the opt-out as it was. Both flags off: no Emails section | pass | Request "PATCH /me without the trophy switch leaves its opt-out alone", "ignores a submitted trophy switch for a member without an opt-out" and "does not render the Emails section when trophy_beaten_notice is off too". System "hides the trophy notice switch when trophy_beaten_notice is off" is green in CI on 0c71563. Live, trophy off: no switch, and a forged hidden `trophy_beaten=1` submit left `["trophy_beaten"]` in place. Live, both off: no Emails legend. Live, `=admins`: qa-angler gets no switch, qa-admin gets it. |
+
+- Mutations by hand (each reverted): permitting all TYPES in `profile_params` gave 3 failures; inverting the checked state, 1; gating trophy on `:winback_email`, 5; removing the hidden "0", 1. No touched file is in `config/mutation.yml`.
+- Clock: `profile_edit_spec.rb` and `email_preferences_settings_qa_spec.rb` (35 examples) are green under default, utc-midnight, month-end, year-end and leap-day.
+- Unhappy paths: signed out (existing QA spec), unknown type and garbage value ignored, `Turbo Native` UA renders the switch, mobile width checked live.
+- CI on 0c71563: every check is green, including `CI gate`, RSpec (system), Playwright e2e, Tests accompany code and Mutants. I did not run `bin/verify` here (cloud session, no app-code change from QA; the dev ran the stages by hand). No commits or pushes from QA.
+- Non-blocking, out of scope by the card: the unsubscribe page's "Manage email settings" link is still gated on `winback_email` only. A follow-up card is needed before `trophy_beaten_notice` goes on while `winback_email` is off.
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge
+Tier: low (6 structural points: size only; 6 files, 255 lines). Head 0c71563 vs main 3d58a08.
+Coverage: changed-line 100.0% (5/5), tier needs 80%. Non-system rspec 4491 examples, 0 failures (63 pending), line 97.49%; yarn test:coverage 100% lines. System specs not run (cloud, no Chrome): rely on `CI gate`, which is green on 0c71563.
+Hard stops: none. Gaps: 0.
+History: round 1 (this one).
+
+## Privacy
+Clean: `profile_params` permits `email_preferences` keys only for the member's own flag-enabled switches, the view renders only the member's own `email_opt_outs`, and the diff adds no logging or data output.
