@@ -2,6 +2,7 @@
 
 require 'json'
 require_relative 'diff'
+require_relative 'new_flag_entries'
 
 module AgentLoop
   # Decides whether a card's PR can merge without Scott, from the diff alone
@@ -108,8 +109,12 @@ module AgentLoop
 
     # coverage: a parsed SimpleCov .resultset.json (Hash) or nil.
     # repo_files: every path in the head tree (to find existing specs).
-    def initialize(diff:, coverage:, repo_files:)
+    # registry: { before:, after: } text of docs/feature_flags.yml at the
+    # merge base and head, so a diff that only adds new off entries isn't a
+    # gate_integrity stop (NewFlagEntries); nil keeps every change a stop.
+    def initialize(diff:, coverage:, repo_files:, registry: nil)
       @diff = diff
+      @registry = registry
       @coverage = coverage && merge_coverage(coverage)
       @repo_files = repo_files
     end
@@ -199,9 +204,23 @@ module AgentLoop
       diff = Diff.from_git(base: opts[:base], head: opts[:head])
       coverage = File.exist?(opts[:coverage]) ? JSON.parse(File.read(opts[:coverage])) : nil
       files = IO.popen(['git', 'ls-tree', '-r', '--name-only', opts[:head]], &:read).split("\n")
-      scorer = new(diff: diff, coverage: coverage, repo_files: files)
+      scorer = new(diff: diff, coverage: coverage, repo_files: files,
+                   registry: registry_texts(diff, opts[:base], opts[:head]))
       opts[:json] ? out.puts(JSON.pretty_generate(scorer.result)) : out.puts(scorer.report)
       scorer.exit_code
+    end
+
+    # docs/feature_flags.yml at the merge base (what `base...head` diffs
+    # against) and at head, read only when the diff touches it.
+    def self.registry_texts(diff, base, head)
+      return nil unless diff[NewFlagEntries::PATH]
+
+      merge_base = IO.popen(['git', 'merge-base', base, head], &:read).strip
+      texts = [merge_base, head].map do |ref|
+        IO.popen(['git', 'show', "#{ref}:#{NewFlagEntries::PATH}"], err: File::NULL, &:read)
+          .then { |t| Process.last_status.success? && !ref.empty? ? t : nil }
+      end
+      texts.all? ? { before: texts[0], after: texts[1] } : nil
     end
 
     private
@@ -220,9 +239,16 @@ module AgentLoop
         path_hit = rule[:paths]&.any? { |re| re.match?(f.path) || re.match?(f.old_path) }
         text_hit = rule[:text]&.find { |re| re.match?(forward_text(f)) }
         next unless path_hit || text_hit
+        next if category == :gate_integrity && !text_hit && new_flag_entries_only?(f)
 
         { category: category, file: f.path, why: rule[:why] }
       end
+    end
+
+    def new_flag_entries_only?(file)
+      return false unless file.path == NewFlagEntries::PATH && file.old_path == file.path && @registry
+
+      NewFlagEntries.only_new_entries?(diff: diff, before: @registry[:before], after: @registry[:after])
     end
 
     # A migration's `down` only runs on rollback, where removing what `up`
