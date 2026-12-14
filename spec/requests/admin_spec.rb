@@ -300,6 +300,99 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Bite mode (S2F-040): admin-only, shown whatever the bite_mode flag stage.
+    describe 'the bite mode section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def bite_section
+        response.parsed_body.at_css('#bite-mode')
+      end
+
+      def tiles(section)
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def log_catches(user, count, via: nil)
+        create_list(:catch, count, :spotless, user: user, created_at: now - 1.day, logged_via: via)
+      end
+
+      it 'dashboard shows the bite mode panel' do
+        biter = create(:user, display_name: 'BiteName', email: 'biter@example.com')
+        form_angler = create(:user, display_name: 'FormName', email: 'former@example.com')
+        log_catches(biter, 2, via: 'bite_mode')
+        log_catches(biter, 1)
+        log_catches(form_angler, 4)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        section = bite_section
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Bite mode')
+        expect(section.text).to include('last 7 days', 'Excludes test and house accounts.')
+        expect(tiles(section)).to eq(
+          'Bite-mode catches' => '2', 'All catches' => '7', 'Bite-mode share' => '29%',
+          'Anglers who used bite mode' => '1', 'Catches per angler who logged' => '3.5'
+        )
+        [biter, form_angler].each do |angler|
+          expect(section.to_html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        end
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'shows the bite mode panel with its counts while bite_mode is off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:bite_mode, anything).and_return(false)
+        log_catches(create(:user), 1, via: 'bite_mode')
+
+        get admin_root_path
+
+        expect(tiles(bite_section)).to eq(
+          'Bite-mode catches' => '1', 'All catches' => '1', 'Bite-mode share' => '100%',
+          'Anglers who used bite mode' => '1', 'Catches per angler who logged' => '1.0'
+        )
+      end
+
+      # S2F-040 QA: end to end, a tap in bite mode and a form catch reach the panel.
+      it 'counts a catch a member logs in bite mode and one from the form' do
+        sign_out admin
+        member = create(:user)
+        spot = create(:spot, users: [member])
+        fish = Fish.find_or_create_by!(name: 'Largemouth Bass')
+        sign_in member
+        post bite_catches_path, params: { spot_id: spot.id, since: now.to_i, fish_id: fish.id },
+                                headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+        post catches_path, params: { catch: { fish_id: fish.id, spot_id: spot.id, caught_at: now.iso8601,
+                                              logged_via: 'bite_mode' } }
+        expect(member.catches.order(:id).pluck(:logged_via)).to eq(['bite_mode', nil])
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(bite_section)).to eq(
+          'Bite-mode catches' => '1', 'All catches' => '2', 'Bite-mode share' => '50%',
+          'Anglers who used bite mode' => '1', 'Catches per angler who logged' => '2.0'
+        )
+      end
+
+      it 'refuses the dashboard, panel included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Bite mode')
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 

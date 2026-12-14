@@ -4,7 +4,8 @@
 # your spots once and log each fish with one tap. Every catch is built here,
 # not through CatchesController#catch_params: the client only names the
 # species; the spot is one the angler owns, caught_at is now, the catch is
-# private and its bait is the last bait used at the spot.
+# private, its bait is the last bait used at the spot, and it is marked
+# logged_via 'bite_mode' for the admin Bite mode panel (S2F-040).
 #
 # A session is the angler's catches at the spot since `since` (epoch seconds
 # set when the page opens and carried on every form; BiteModeSession.since).
@@ -30,7 +31,7 @@ class BiteModeController < ApplicationController
     notice = nil
     unless @bite_session.duplicate?(fish)
       current_user.catches.create!(spot: @spot, fish: fish, caught_at: Time.current, public: false,
-                                   bait_used: @bite_session.last_bait)
+                                   bait_used: @bite_session.last_bait, logged_via: 'bite_mode')
       notice = "Logged #{fish.name}."
     end
     respond_with_tally(notice)

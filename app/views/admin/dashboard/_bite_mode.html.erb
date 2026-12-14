@@ -1,0 +1,21 @@
+<%# Counts only: no angler names, emails or links (operations rule). Admin only
+    and shown whatever the bite_mode flag stage: the counts are zero while it is off. %>
+<% stats = metrics.bite_mode_stats %>
+<section class="admin-section" id="bite-mode">
+  <h2 class="admin-section__title">Bite mode</h2>
+  <p class="admin-chart__hint">Catches logged in the last 7 days, and how many came from bite mode. Older catches count as form catches. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Bite-mode catches', number_with_delimiter(stats[:bite_catches])],
+         ['All catches', number_with_delimiter(stats[:all_catches])],
+         ['Bite-mode share', "#{stats[:share_pct]}%"],
+         ['Anglers who used bite mode', number_with_delimiter(stats[:bite_anglers])],
+         ['Catches per angler who logged', stats[:catches_per_active_angler]]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

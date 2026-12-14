@@ -33,6 +33,20 @@ RSpec.describe Catch, type: :model do
     expect(create(:catch).public).to be(false)
   end
 
+  describe 'logged_via (S2F-040)' do
+    it 'logged_via is nil by default' do
+      expect(create(:catch).reload.logged_via).to be_nil
+    end
+
+    it 'accepts bite_mode and nil, and rejects any other value' do
+      expect(Catch::LOGGED_VIA).to eq(%w[bite_mode])
+      expect(build(:catch, logged_via: 'bite_mode')).to be_valid
+      expect(build(:catch, logged_via: nil)).to be_valid
+      expect(build(:catch, logged_via: 'skipper')).not_to be_valid
+      expect(build(:catch, logged_via: '')).not_to be_valid
+    end
+  end
+
   describe '.visible_to' do
     it 'includes the viewer\'s own catches and anyone\'s public catches, not others\' private ones' do
       viewer = create(:user)
