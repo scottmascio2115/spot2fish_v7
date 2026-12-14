@@ -2,10 +2,9 @@
   <p class="af-kicker">Diagram 1</p>
   <h2 id="loop-title">The loop, end to end</h2>
   <p class="af-lede">
-    One command, <%= af_code('/feature-loop') %>, starts an orchestrator that runs the whole team. It hands each
-    step to a specialist agent: developer agents write the production code and tests for every feature and
-    fix, two at a time in parallel, each in its own git worktree with its own branch, port and test database.
-    The orchestrator only coordinates, so no agent ever reviews or approves its own work. Cards ship one at a time.
+    One command, <%= af_code('/feature-loop') %>, starts an orchestrator that hands each step to a different
+    specialist agent, so no agent reviews or approves its own work. Developer agents build two cards in parallel,
+    each in its own git worktree with its own branch, port and test database. Cards ship one at a time.
   </p>
 
   <ul class="af-legend" aria-label="Legend">
@@ -19,7 +18,7 @@
     <ol class="af-flow__phases">
       <li class="af-phase">
         <h3 class="af-phase__title"><span>01</span>Discover</h3>
-        <p class="af-phase__sub">Five sources of ideas</p>
+        <p class="af-phase__sub">Five sources, plus failed releases</p>
         <div class="af-node af-node--ext">Scott's idea</div>
         <div class="af-node af-node--agent">brainstormer</div>
         <div class="af-node af-node--agent">maintainer <small>health audit</small></div>
@@ -76,9 +75,9 @@
     </div>
 
     <figcaption id="loop-caption" class="af-caption">
-      Review, QA and check failures always flow <strong>back</strong> to a fresh developer with the findings
-      written into the card. A push after the checks invalidates them, so the card goes through review and
-      checks again. Blocked cards go to the product judge, who re-refines, splits or drops them.
+      Failed reviews, QA and checks go <strong>back</strong> to a fresh developer with the findings written into
+      the card. A push after the checks voids them and restarts review. Blocked cards go to the product judge to
+      re-refine, split or drop.
     </figcaption>
   </figure>
 </section>

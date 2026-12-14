@@ -785,7 +785,7 @@ features:
       Public engineering page at /agentic-flow describing the multi-agent Claude
       Code workflow that builds and runs Spot2Fish: diagrams of the loop, the
       merge gate, deploy and rollback, hard stops and the Sentry loop, a real
-      case study, recent production wins, every AI agent, and the scheduled jobs.
+      recent production wins, every AI agent, and the scheduled jobs.
     routes: [/agentic-flow]
     code:
       - app/controllers/agentic_flows_controller.rb

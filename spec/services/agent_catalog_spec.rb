@@ -43,6 +43,21 @@ RSpec.describe AgentCatalog do
     end
   end
 
+  it 'names the skill command for an agent a skill spawns and tidies its description for the page' do
+    Dir.mktmpdir do |dir|
+      write_agent(dir, 'flag-reviewer-break', <<~MD)
+        ---
+        name: flag-reviewer-break
+        description: Spot2fish flag review - before a flag moves up a stage. Spawned by the flag-rollout skill.
+        ---
+      MD
+
+      agent = described_class.all(dir).sole
+      expect(agent.command).to eq('/flag-rollout')
+      expect(agent.purpose).to eq('Spot2Fish flag review: before a flag moves up a stage.')
+    end
+  end
+
   it 'reads the agents the repo ships' do
     agents = described_class.all
 

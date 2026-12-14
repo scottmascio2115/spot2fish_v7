@@ -14,8 +14,12 @@ class AgentCatalog
   Agent = Data.define(:name, :purpose, :guardrails, :spawned_by, :tools, :model, :stage, :loop_order) do
     def title = name.tr('-', ' ').capitalize.gsub(/\b(qa|seo)\b/i, &:upcase)
 
-    # The slash command that starts a standalone agent ("/announce"), if any.
-    def command = spawned_by.to_s[%r{/[a-z][a-z-]*}]
+    # The slash command that starts a standalone agent ("/announce"), if any. An
+    # agent spawned by a skill ("the flag-rollout skill") is started by that
+    # skill's command.
+    def command
+      spawned_by.to_s[%r{/[a-z][a-z-]*}] || spawned_by.to_s[/\bthe ([a-z][a-z-]*) skill\b/, 1]&.then { "/#{_1}" }
+    end
 
     def in_loop? = !loop_order.nil?
 
@@ -97,8 +101,11 @@ class AgentCatalog
     match[1].lines.to_h { |line| line.chomp.split(/:\s*/, 2) }.select { |key, _| key.match?(/\A[a-z_]+\z/) }
   end
 
+  # Agent files are prompts, written for Claude Code; the page shows them as
+  # prose, so the brand is spelled as on the site and " - " reads as a colon.
   def purpose(sentences)
     sentences.reject { |s| s.start_with?('Spawned by') || s.match?(GUARDRAIL) }.join(' ')
+             .gsub('Spot2fish', 'Spot2Fish').gsub(' - ', ': ')
   end
 
   # "Never posts anything." / "Read-only; never edits code." become chips.

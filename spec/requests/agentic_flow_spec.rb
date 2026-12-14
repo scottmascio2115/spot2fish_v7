@@ -37,7 +37,8 @@ RSpec.describe 'Agentic flow page', type: :request do
     it 'features the scheduled autonomous feature run with its schedule and strategy goals' do
       expect(response.body).to include('id="autopilot"', 'Nobody presses go')
       expect(response.body).to include('Mondays, Wednesdays and Fridays, 1:53 AM ET', '/feature-loop brainstorm')
-      expect(response.body).to include('5,000', '10,000', 'Reliability', 'Cutting-edge features', 'Growth and SEO')
+      expect(response.body).to include('5,000', '10,000', 'Reliability and polish', 'Standout features',
+                                       'Marketing and SEO')
     end
 
     it 'highlights that the loop builds with test-driven development' do
@@ -50,9 +51,16 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('id="recent"', 'href="#recent"', 'One weekend in production')
       expect(response.body).to include('22 pull requests to production in one day', 'three batches of 2, 5 and 3')
       expect(response.body).to include('Sentry found a real bug', '/pull/266')
-      expect(response.body).to include('A failed release, rolled back with nobody awake', '/pull/271')
-      expect(response.body).to include('Feature flags that turn themselves on', 'Shipped Dec 13', 'No dead flags')
+      expect(response.body).to include('A failed release, rolled back automatically overnight', '/pull/271')
+      expect(response.body).to include('Feature flags that turn themselves on', 'shipped that night', 'No dead flags')
       expect(response.body).not_to include('Being built')
+    end
+
+    it 'leads with results: the outcome in the hero and the recent wins before the explanations' do
+      expect(response.body).to include('In one day it shipped 22 pull requests to production', 'PRs shipped in one day')
+      expect(response.body.index('id="recent"')).to be < response.body.index('id="autopilot"')
+      expect(response.body).to include('A personal project, designed, built and operated by')
+      expect(response.body).not_to include('id="case-study"', 'class="af-new"')
     end
 
     it 'leaves out environment values and internal hosts' do
