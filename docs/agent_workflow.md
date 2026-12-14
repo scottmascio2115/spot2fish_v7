@@ -62,7 +62,7 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Refine rounds (judge sends cards back) | 2 |
 | Max cards per batch | 5 |
 | Judge minimum score to pick an idea | 3.5 of 5 |
-| Max releases per day | 3 |
+| Max releases per day | 6 code releases (merges to `main`). Turning a feature flag on or widening its audience is not a release and does not count (Scott 2026-12-14: move fast). Each release still waits for the previous one's watch, rule 8 |
 | Deploy method | Heroku GitHub auto-deploy of `main`, with "wait for CI to pass" (on since 2026-12-12): every merge deploys once CI on `main` is green. The release-watcher proves it did (step 8b) |
 | Release wait | 35 minutes from merge for Heroku to release the sha (CI on `main`, then build and release phase) |
 | Post-deploy gate | `.github/workflows/smoke.yml`, started by Heroku's GitHub deployment status once the release is live (by hand, only after the release: `gh workflow run smoke.yml --ref main -f expected_revision=<sha> -f wait_minutes=5`): `bin/post-deploy-check`, then every Playwright spec that is safe against production. A successful run is the only pass |
