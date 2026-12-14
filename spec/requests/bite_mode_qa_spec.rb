@@ -142,4 +142,19 @@ RSpec.describe 'Bite mode (QA)', type: :request do
 
     expect(BiteModeSpecies.for(user, shared).map(&:name).first(2)).to eq(['Zulu Tie', 'Alpha Tie'])
   end
+
+  it 'ranks by the count at the spot before the count anywhere' do
+    sign_in user
+    other = create(:spot, users: [user])
+    alpha = create(:fish, name: 'Alpha Rank')
+    zulu = create(:fish, name: 'Zulu Rank')
+    create_list(:catch, 2, user: user, spot: shared, fish: alpha)
+    create(:catch, user: user, spot: shared, fish: zulu)
+    create_list(:catch, 5, user: user, spot: other, fish: zulu)
+
+    get bite_catches_path(spot_id: shared.id)
+
+    names = response.parsed_body.css('form button').map { |b| b.text.strip }
+    expect(names.index('Alpha Rank')).to be < names.index('Zulu Rank')
+  end
 end
