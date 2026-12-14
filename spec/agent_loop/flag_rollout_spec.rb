@@ -11,6 +11,12 @@ RSpec.describe AgentLoop::FlagRollout do
   let(:env) { { 'HEROKU_API_KEY' => 'k' } }
   let(:cards) { Dir.mktmpdir }
   let(:approvals) { %w[will-it-break good-for-anglers] }
+  let(:shots) do
+    Dir.mktmpdir.tap do |dir|
+      File.write(File.join(dir, 'welcome-phone.png'), 'x')
+      File.write(File.join(dir, 'welcome-desktop.png'), 'x')
+    end
+  end
   let(:config) { {} }
   let(:list) { [release(160, 'Deploy abc1234', 3 * 3600)] }
 
@@ -96,11 +102,29 @@ RSpec.describe AgentLoop::FlagRollout do
     it 'moves admins to pct:25 after the 2-hour soak, then on after 24 hours' do
       list.unshift(release(161, 'Set FEATURE_CARD config vars', 3 * 3600))
       config['FEATURE_CARD'] = 'admins'
-      expect(rollout.advance('card', approved_by: approvals)).to include('to' => 'pct:25')
+      expect(rollout.advance('card', approved_by: approvals, screenshots: shots)).to include('to' => 'pct:25')
 
       list.replace([release(162, 'Set FEATURE_CARD config vars', 25 * 3600)])
       config['FEATURE_CARD'] = 'pct:25'
-      expect(rollout.advance('card', approved_by: approvals)).to include('to' => 'on')
+      expect(rollout.advance('card', approved_by: approvals, screenshots: shots)).to include('to' => 'on')
+    end
+
+    it 'holds a step that reaches members until the anglers review has phone and desktop shots' do
+      list.replace([release(161, 'Set FEATURE_CARD config vars', 3 * 3600)])
+      config['FEATURE_CARD'] = 'admins'
+      expect(rollout.advance('card', approved_by: approvals)['reasons'])
+        .to eq(["pct:25 reaches members: needs the anglers review's phone and desktop screenshots " \
+                '(--screenshots DIR)'])
+
+      File.delete(File.join(shots, 'welcome-desktop.png'))
+      expect(rollout.advance('card', approved_by: approvals, screenshots: shots)['reasons'])
+        .to eq(['pct:25 reaches members: needs the anglers review\'s desktop screenshots (--screenshots DIR)'])
+      expect(patches).to be_empty
+    end
+
+    it 'needs no screenshots to reach admins, or for an admin-only flag' do
+      expect(rollout.advance('card', approved_by: approvals)).to include('to' => 'admins')
+      expect(rollout.advance('stats', approved_by: approvals)).to include('to' => 'on')
     end
 
     it 'waits while the flag is soaking' do
@@ -147,7 +171,7 @@ RSpec.describe AgentLoop::FlagRollout do
     it 'stops an email flag that would pass the daily email budget' do
       config.merge!('FEATURE_NOTICE' => 'on', 'FEATURE_BLAST' => 'admins')
       list.replace([release(161, 'Set FEATURE_BLAST config vars', 3 * 3600)])
-      result = rollout.advance('blast', approved_by: approvals)
+      result = rollout.advance('blast', approved_by: approvals, screenshots: shots)
       expect(result['reasons']).to eq(['1550 emails a day would pass the 1500/day budget'])
     end
 
@@ -230,7 +254,8 @@ RSpec.describe AgentLoop::FlagRollout do
     end
 
     it 'exits 0 when advanced, 1 when blocked and 2 when it needs Scott' do
-      expect(run('advance', 'card', '--approved-by', 'will-it-break,good-for-anglers').first).to eq(0)
+      expect(run('advance', 'card', '--approved-by', 'will-it-break,good-for-anglers', '--screenshots', shots).first)
+        .to eq(0)
       list.unshift(release(161, 'Deploy x', 60))
       expect(run('advance', 'card', '--approved-by', 'will-it-break,good-for-anglers', with: rollout).first).to eq(1)
       expect(run('advance', 'map', '--approved-by', 'will-it-break,good-for-anglers', with: rollout).first).to eq(2)
