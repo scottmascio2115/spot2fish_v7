@@ -12,7 +12,7 @@ module AgentLoop
   #     touches. Tests can't lower this; it sets the TIER.
   #   * confidence: what the tier demands from tests (changed-line coverage,
   #     request specs for controllers, system/e2e tests for UI). Missing pieces
-  #     are GAPS, and the test-author agent closes gaps until there are none.
+  #     are GAPS, and the QA agent (risk-gaps mode) closes gaps until there are none.
   #
   # Verdicts: auto_merge (no gaps), more_tests (gaps listed), unknown (no
   # coverage to judge from), hard_stop (a category only Scott decides).

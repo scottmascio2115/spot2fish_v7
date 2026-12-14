@@ -42,11 +42,14 @@ No such run 5 minutes after the release (for example the deploy made no GitHub d
 
 ## 3. Watch Sentry
 
+A records-only merge (`docs/agent_workflow.md` rule 12: every file a loop record under `work/`) gets no Sentry watch: once steps 1 and 2 pass it is `released`.
+
+
 `bin/release-watch watch <merge sha> --since <SINCE> --minutes <Settings: Sentry watch>`
 
 It polls every 2 minutes and stops early on a regression: an issue first seen since the release with 5+ events or 2+ users, 3+ new issues of any size, or a resolved issue that came back. Exit 0 `healthy`, 1 `regressed` (with `reasons`), 2 `unknown` (Sentry unreadable 3 times running: not a regression; log it, read `gh run list --workflow monitor.yml -L 4` instead, and if that is green call the release `released` with "Sentry watch incomplete"). Run steps 2 and 3 side by side if you can (`watch` in the background); a failure in either ends the watch.
 
-Then read the standing signals once: `gh run list --workflow monitor.yml -L 4 --json conclusion,createdAt`. A run that went red after `SINCE` is a failed release, like a failed gate.
+Then read the standing signals once: a Sentry uptime issue ("Downtime detected for ...") first seen or seen again after `SINCE` is a failed release, like a failed gate (the watch above already lists it as a new issue). The daily `monitor.yml` rarely runs inside a watch; if its latest run is after `SINCE` and red, that is a failed release too.
 
 All green: write `## Release` (`Status: released`, release version, gate run link, watch verdict) and reply.
 

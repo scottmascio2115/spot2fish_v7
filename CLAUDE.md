@@ -18,7 +18,7 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ```bash
 bin/dev            # run app (web + js/css watchers, Procfile.dev)
-bin/verify         # full gate: app map + rspec + rubocop + lint + brakeman + vitest (~11 min) — green == done
+bin/verify         # full gate: app map + rspec + rubocop + lint + brakeman + vitest (~11 min) — green == done (loop agents skip it: --fast + CI gate)
 bin/verify --fast  # inner loop only: app map, rubocop on changed files, mapped specs minus browser specs
 bin/spec-for       # run just the specs covering your change (test map in docs/app_map.yml); --list, --no-system
 bin/app-map        # --check (drift gate) · for <paths> (owning features + skills) · specs <paths>
@@ -94,7 +94,7 @@ The full list of rules, each with its reason and the check that fails when it is
 
 ## Production health
 
-How agents know production is healthy, without a dashboard: `GET /up/ready` (per-dependency status words; 503 names what is failing), the 15-minute `monitor.yml` workflow (`gh run list --workflow monitor.yml`), the 10-minute `OperationsCheck` recurring task (Sentry alerts + `operations-check` cron check-in; re-runs missed recurring tasks), queue health and the unscreened-photo backlog on `/admin`, the daily Skipper cap report on `/admin/ai_usage`, and JSON logs (`lib/structured_log.rb`). Every alarm, its meaning, first runbook step and threshold: `docs/operations.md`. Signals carry counts, class names and status words only: never coordinates, emails, tokens or message contents.
+How agents know production is healthy, without a dashboard: `GET /up/ready` (per-dependency status words; 503 names what is failing), the Sentry uptime monitor on `/up/ready` (a downtime is a Sentry issue), the daily `monitor.yml` workflow (`gh run list --workflow monitor.yml`; certificate, headers, public pages), the 10-minute `OperationsCheck` recurring task (Sentry alerts + `operations-check` cron check-in; re-runs missed recurring tasks), queue health and the unscreened-photo backlog on `/admin`, the daily Skipper cap report on `/admin/ai_usage`, and JSON logs (`lib/structured_log.rb`). Every alarm, its meaning, first runbook step and threshold: `docs/operations.md`. Signals carry counts, class names and status words only: never coordinates, emails, tokens or message contents.
 
 ## iOS app
 

@@ -15,7 +15,8 @@ message contents. Keep it that way when adding one.
 
 | Signal | Read it with | Answers |
 | --- | --- | --- |
-| Production monitor | `gh run list --workflow monitor.yml -L 20` | Was the site healthy every 15 minutes? This run history is the uptime record. |
+| Uptime (Sentry) | Sentry issues of the uptime type ("Downtime detected for ..."), from the Sentry uptime monitor on `/up/ready` | Is the site up right now, and when was it down? Minute-level; a downtime is a Sentry issue, so the release watch and the triager see it. |
+| Production monitor | `gh run list --workflow monitor.yml -L 7` | Once a day: dependencies, the live commit, certificate expiry, security headers and public pages. |
 | Readiness endpoint | `curl -s https://<host>/up/ready` | Which dependency is unhealthy right now? |
 | Revision endpoint | `curl -s https://<host>/up/revision` | Which commit is serving? |
 | Post-deploy gate | `gh run list --workflow smoke.yml -L 5` | Did the last deploy pass? |
@@ -49,11 +50,12 @@ load the database. Code: `lib/readiness.rb`, thresholds: `app/services/queue_hea
 
 The gate (`bin/post-deploy-check`) asks `/up/ready` for up to 90 seconds after
 a deploy (`POST_DEPLOY_READY_WAIT`), because the queue registers a moment after
-Puma starts. The monitor asks it every 15 minutes.
+Puma starts. Sentry's uptime monitor asks it every few minutes, and the
+daily monitor workflow once a day.
 
 ## The production monitor: `.github/workflows/monitor.yml`
 
-Runs `bin/production-monitor` every 15 minutes with only the base URL secret,
+Runs `bin/production-monitor` once a day (it ran every 15 minutes until 2026-12-14, but GitHub dropped most of those runs; minute-level uptime is now the Sentry uptime monitor on `/up/ready`) with only the base URL secret,
 and skips with a notice when that secret is not set. A failed attempt is
 retried once after 60 seconds, so one dropped connection is not an alarm. A
 red run is an alarm; the failing check names are in the log
@@ -192,15 +194,16 @@ with the reason it does not.
 | TLS certificate | 14 days | Renewal is automatic well before this; two weeks is time for a person to fix DNS. |
 | Skipper alert | 80% of the global daily cap | Leaves a fifth of the day's allowance to react before anglers are refused. |
 | Readiness cache | 10 seconds (storage 60) | A flood of requests costs one set of queries every 10 seconds. |
-| Monitor interval | 15 minutes | 96 short runs a day, free on a public repository; an outage is noticed within about 16 minutes. |
+| Uptime interval | Sentry uptime monitor, a few minutes (its own setting) | GitHub's 15-minute schedule was dropped most of the time (4 runs in 3.5 days to 2026-12-14); Sentry checks on time and opens an issue on downtime. The `monitor.yml` workflow runs daily for what Sentry does not check (certificate, headers, public pages). |
 
 ## What is still invisible
 
 - Nothing pages a person. A red monitor run and a Sentry alert wait until an
   agent or the owner looks; routing Sentry alerts to a phone is the owner's
   setup in Sentry.
-- The monitor measures from one place, every 15 minutes: a short outage
-  between runs, or one region's network problem, is not seen.
+- Uptime is measured by Sentry's uptime monitor at its interval: an outage
+  shorter than that is not seen. Certificate and header drift is seen within
+  a day (the daily `monitor.yml` run) or at the next deploy's gate.
 - Memory, CPU, dyno restarts and router errors (timeouts, connection limits)
   are only in the platform's own metrics and log lines.
 - Database size, connection count and slow queries beyond a request's `db_ms`.
