@@ -1,7 +1,7 @@
 ---
 id: S2F-035
 title: Anglers can switch trophy-record notices off and on again from Edit profile
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released                 # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009             # the work/ideas.md entry this came from
 branch: card/S2F-035-trophy-notice-setting
 depends_on: [S2F-011, S2F-033]  # S2F-011: the Emails fieldset on /me/edit and User#email_preferences=; S2F-033: the trophy_beaten type
@@ -166,3 +166,8 @@ History: round 1 (2026-12-14), head 0c71563 vs main 3d58a08, port 3157, scratch 
   - `/me/edit` desktop and mobile: **intended** (AC1: "shows in the Emails section a switch 'When another angler beats my trophy record'", and the design decision "Order: after the winback switch"). The new switch and its supporting text "Email and app notification, at most one a day." come right after the winback switch's supporting text. The checkbox, label typography, indent, supporting-text style and spacing are the same as winback. The mobile page is 80 px taller and everything below the switch moves down by that amount. The winback switch is pixel-identical. At 412 px the label wraps onto 2 lines cleanly, with no overlap or horizontal scroll. Save/Cancel and "Account settings" keep their Material styling. Files: `/home/user/wt/S2F-035-visual/tmp/visual/S2F-035-flagson/results/visual-angler-angler-me-edit-{desktop,mobile}/me-edit-{expected,actual,diff}.png`.
 - Material 3 check of the branch `/me/edit` (flags on): it matches the rest of the form and the S2F-011 winback switch. Both "switches" are `md_checkbox` checkboxes, the control S2F-011 already uses on main, so this card does not introduce it.
 Verdict: pass
+
+## Release
+- 2026-12-14 releaser: PR 282 merged as merge commit c40c38e732bb6f44badd97bfb00eeb61534b273d (head 0c71563 pinned; mergeable clean; catch-up over 58a407d touched only work/ files, none in this card's diff). Local `bin/risk-score` hard_stops: none (its local coverage reading was 0% for lack of coverage data; the card's Risk section holds 100% changed-line coverage and `CI gate` was success on 0c71563). Previous release: Heroku v151 (58a407d3c6959c663e7c3fb6acf09940149c4e5b). Migrations: none. No FEATURE_ flag changes. Status: deploying; release-watcher next.
+
+- 2026-12-14 release-watcher: Heroku v152 (c40c38e732bb6f44badd97bfb00eeb61534b273d) released 2026-12-14T00:37:43Z, previous v151 (58a407d3c6959c663e7c3fb6acf09940149c4e5b). Gate run 49186302380 (Post-deploy gate c40c38e) success. Sentry watch healthy (chunks of 10, 9 and 7 minutes, ending 00:50:17Z, 01:01:07Z, 01:09:31Z; no regression reasons). monitor.yml: no run after release (latest 2026-12-13T09:17Z, success). No flag changes, no rollback. Status: released.
