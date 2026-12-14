@@ -183,6 +183,7 @@ features:
       - spec/models/fish_spec.rb
       - spec/requests/catches_spec.rb
       - spec/requests/bite_mode_spec.rb
+      - spec/requests/bite_mode_qa_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
       - spec/system/catches_spec.rb
