@@ -14,7 +14,7 @@ RSpec.describe AgentLoop::FlagRollout do
   let(:config) { {} }
   let(:list) { [release(160, 'Deploy abc1234', 3 * 3600)] }
 
-  let(:registry) do
+  let(:registry_file) do
     path = File.join(Dir.mktmpdir, 'flags.yml')
     File.write(path, <<~YAML)
       stages: ["off", admins, "pct:25", "on"]
@@ -61,7 +61,7 @@ RSpec.describe AgentLoop::FlagRollout do
 
   def rollout(with_env = env)
     stub_heroku
-    described_class.new(registry: registry, cards: cards, env: with_env, http: fake_http,
+    described_class.new(registry: registry_file, cards: cards, env: with_env, http: fake_http,
                         sleeper: ->(_) {}, clock: -> { now })
   end
 
