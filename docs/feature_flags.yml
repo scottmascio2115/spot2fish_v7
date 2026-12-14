@@ -1,0 +1,85 @@
+# Every feature flag the app reads (FeatureFlag.enabled? or a FLAG constant),
+# with what the flag-rollout skill needs to move it safely. The flag's live
+# stage is NOT stored here: production config (FEATURE_<NAME>) is the truth,
+# read by `bin/flag status`. spec/agent_loop/flag_registry_spec.rb fails when
+# code reads a flag that is missing here, or this file lists a flag no code
+# reads: add the entry in the same PR as the flag.
+#
+# Stages, in order: off -> admins -> pct:25 -> on. `bin/flag advance` moves a
+# flag one stage, after the soak, when both reviewers approved, and only one
+# change at a time (no other release or flag change in the last 30 minutes).
+#
+# class (what can go wrong, and so who may advance it):
+#   admin_only  renders only on /admin; skips straight from off to on
+#   ui          changes a page members see
+#   notify      sends push notifications or in-app notices to members
+#   email       sends email to members: the first stage that reaches members
+#               (pct:25) waits for Scott's OK once (scott_approved_first_send),
+#               and emails_per_day counts toward the 1,500/day budget
+#               (Gmail SMTP allows about 2,000)
+#   privacy     shows locations or one member's data to others: Scott only
+#   ai_spend    raises Azure OpenAI use: Scott only
+#
+# Fields: summary (one line), class, code (globs a reviewer reads first),
+# metric (the admin metric for the 4-week review), emails_per_day (email
+# class: the most the flag can send in a day), scott_approved_first_send
+# (email class: date of Scott's OK, or null).
+version: 1
+
+stages: ["off", admins, "pct:25", "on"]
+
+soak_hours:
+  admins: 2
+  "pct:25": 24
+
+watch_minutes: 30
+email_budget_per_day: 1500
+
+flags:
+  lapsed_anglers_admin:
+    summary: Lapsed-angler counts (30/60/90 days quiet, came back) on /admin.
+    class: admin_only
+    code:
+      - app/views/admin/dashboard/_winback.html.erb
+      - app/services/admin_metrics.rb
+    metric: /admin lapsed anglers panel (it is the metric)
+
+  welcome_back:
+    summary: One-time welcome-back card on the home feed after 30+ quiet days.
+    class: ui
+    code:
+      - app/controllers/concerns/welcome_back_card.rb
+      - app/services/welcome_back.rb
+      - app/views/feed/_welcome_back.html.erb
+    metric: /admin/analytics engagement, Welcome-back card (shown, converted)
+
+  signed_unsubscribe:
+    summary: Signed one-click unsubscribe link and List-Unsubscribe headers on older emails.
+    class: ui
+    code:
+      - app/mailers/application_mailer.rb
+      - app/controllers/unsubscribes_controller.rb
+      - app/views/layouts/_email_footer*.erb
+    metric: none (compliance; review unsubscribe errors in Sentry)
+
+  trophy_beaten_notice:
+    summary: Email and push to an angler whose Trophy Case record was beaten (1 a day at most).
+    class: email
+    code:
+      - app/services/trophy_beaten_notice.rb
+      - app/jobs/trophy_beaten_notice_job.rb
+      - app/mailers/trophy_beaten_mailer.rb
+    metric: /admin trophy notices panel (notified, came back)
+    emails_per_day: 100
+    scott_approved_first_send: null
+
+  winback_email:
+    summary: '"Your spots are waiting" recap to lapsed anglers, daily, 50 per run.'
+    class: email
+    code:
+      - app/jobs/winback_email_job.rb
+      - app/mailers/winback_mailer.rb
+      - app/services/winback_audience.rb
+    metric: /admin/analytics engagement, Win-back email (sent, came back %)
+    emails_per_day: 50
+    scott_approved_first_send: null

@@ -72,7 +72,8 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Production app | integration-spot2fish |
 | Max Sentry issues taken in per day | 5 (`bin/sentry-sync intake --limit`); the rest wait for the next day, most frequent first |
 | Sentry soak before resolving | 12 hours after the post-deploy gate passed (`bin/sentry-sync resolve --soak-hours`) |
-| Kill switch for a shipped feature | `heroku config:set FEATURE_<NAME>=off -a integration-spot2fish` (every user-visible card ships behind `FeatureFlag`) |
+| Kill switch for a shipped feature | `bin/flag back <name>` (one stage down) or `bin/release-watch flag-off <name>` (off for everyone); every user-visible card ships behind `FeatureFlag`, starting off |
+| Flag rollout | off -> admins (2 h) -> pct:25 (24 h) -> on, by the `flag-rollout` skill (step 8c, `docs/feature_flags.yml`). Flag changes are not releases and do not count toward `Max releases per day` |
 
 ## Untrusted input (always)
 
@@ -115,9 +116,10 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
    was not updated, the step did not happen: re-run it once, then mark `blocked`.
 5. **Merge only through the releaser**, and only when every pre-merge check
    passed for the current head sha (full) or Scott said yes (supervised).
-   Never deploy, change Heroku config or roll back yourself: the only agent
-   that touches production is the release-watcher, and only through
-   `bin/release-watch rollback` and `flag-off`.
+   Never deploy, change Heroku config or roll back yourself: production is
+   touched only by the release-watcher (`bin/release-watch rollback` and
+   `flag-off`) and by the flag-rollout skill (`bin/flag advance` after both
+   flag reviewers approved, and `bin/flag back`).
 6. **Never** force-push, rewrite `main`, skip/delete tests to get green, touch
    production data, or change a hard-stop file to unblock a card. Only
    `bin/sentry-sync` writes to Sentry (claim notes and resolving); no agent
@@ -405,6 +407,19 @@ deploy (Heroku auto-deploys `main` when CI is green). The watcher, through
   rollback failed), it replies `ROLLBACK NEEDED` first: `needs_scott`, tell
   Scott at once.
 
+### 8c. Flag rollout (skill: `flag-rollout`, reviewers `flag-reviewer-break` and `flag-reviewer-anglers`)
+A released card's flag starts `off`. The `flag-rollout` skill (its own
+scheduled run, or by hand) moves each flag one stage at a time: admins, then a
+quarter of members, then everyone. Before each step two adversarial reviewers
+run in parallel, "will it break?" and "is it good for anglers?", and both must
+approve; `bin/flag advance` then changes the config var and the usual 30-minute
+watch follows. A red watch steps the flag back at once (`bin/flag back`) and
+its fix idea goes round the loop. Flag changes may happen on release days and
+do not count toward the release cap; only one release or flag change is
+watched at a time. Scott only: `privacy` and `ai_spend` flags, an email flag's
+first send to members, and anything past the 1,500 emails/day budget
+(`docs/feature_flags.yml`).
+
 ### Blocked cards (agent: `product-judge`, mode `blocked`)
 Prompt: "Mode blocked: `<path>`." `re-refine` -> refiner, then gate 1;
 `split` -> refiner with that instruction; `drop` -> `rejected`;
@@ -443,6 +458,7 @@ the judge's bar, the daily release cap is hit, or `Paused` is `yes`.
 | `bin/risk-score [--base origin/main] [--json]` | structural tier from size and sensitive areas; changed-line coverage from `coverage/.resultset.json`; required tests per tier; hard stops | 0 auto_merge, 1 more_tests, 2 hard_stop, 3 unknown |
 | `bin/untrusted-scan [--ideas work/ideas.md] [--batch FILE] [FILE...]` | prompt-injection tripwire: ideas from Sentry, feedback or failed releases whose text reads like instructions, or that claim a Sentry issue intake flagged `suspect` (`docs/untrusted_input.md`) | 0 clean, 1 hand to Scott, 2 usage |
 | `bin/sentry-sync intake\|record\|resolve` | which Sentry issues need triage; claims them for ideas; resolves them once the fix is merged, gated, soaked and quiet (step 1e) | 0 ok, 1 usage or missing env, 2 Sentry or GitHub API error |
+| `bin/flag status\|advance\|back` | a flag's live stage, what holds it, one stage up (both reviewers approved, soak over, nothing else in its watch, not Scott's) or one stage down (step 8c) | 0 ok/advanced, 1 blocked or error, 2 needs Scott, 3 credential missing, 64 usage |
 | `bin/release-watch check\|current\|released\|watch\|rollback\|flag-off` | did Heroku release the merge; did Sentry stay quiet for it; undo it (step 8b) | 0 ok/released/healthy, 1 failed/regressed, 2 timeout or Sentry unreadable, 3 credential missing |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |
