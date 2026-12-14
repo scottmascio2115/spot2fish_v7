@@ -49,6 +49,15 @@ RSpec.describe BiteModeSpecies do
     expect(described_class.for(user, spot).map(&:name)).to eq(['Asp Tie', 'Zander Tie', 'Burbot Tie'])
   end
 
+  it 'breaks a tie at the spot by the count anywhere, then by name' do
+    log(species('Alder Tie'), at: spot)
+    log(species('Yarrow Tie'), at: spot)
+    log(species('Yarrow Tie'), at: other_spot, times: 3)
+    log(species('Birch Tie'), at: spot)
+
+    expect(described_class.for(user, spot).map(&:name)).to eq(['Yarrow Tie', 'Alder Tie', 'Birch Tie'])
+  end
+
   it 'a new angler gets the first three fallback species' do
     BiteModeSpecies::FALLBACK.each { |name| species(name) }
 
