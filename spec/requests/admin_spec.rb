@@ -346,15 +346,16 @@ RSpec.describe 'Admin', type: :request do
         expect(section.css('a, table, tr, li')).to be_empty
       end
 
-      it 'shows the bite mode panel with zero counts while bite_mode is off' do
+      it 'shows the bite mode panel with its counts while bite_mode is off' do
         allow(FeatureFlag).to receive(:enabled?).and_call_original
         allow(FeatureFlag).to receive(:enabled?).with(:bite_mode, anything).and_return(false)
+        log_catches(create(:user), 1, via: 'bite_mode')
 
         get admin_root_path
 
         expect(tiles(bite_section)).to eq(
-          'Bite-mode catches' => '0', 'All catches' => '0', 'Bite-mode share' => '0%',
-          'Anglers who used bite mode' => '0', 'Catches per angler who logged' => '0.0'
+          'Bite-mode catches' => '1', 'All catches' => '1', 'Bite-mode share' => '100%',
+          'Anglers who used bite mode' => '1', 'Catches per angler who logged' => '1.0'
         )
       end
 
