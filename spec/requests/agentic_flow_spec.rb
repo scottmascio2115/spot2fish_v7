@@ -63,6 +63,14 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).not_to include('id="case-study"', 'class="af-new"')
     end
 
+    it 'says up front that no one starts the loop, and shows the first scheduled run' do
+      expect(response.body).to include('class="af-autorun"', 'No one presses start.',
+                                       'Mondays, Wednesdays and Fridays, 1:53 AM ET, the loop wakes')
+      expect(response.body).to include('Its own schedule', 'The first scheduled run, Monday, December 14, 2026')
+      expect(response.body).to include('never starting the work')
+      expect(response.body).not_to match(/no human intervention/i)
+    end
+
     it 'opens with the loop diagram, then alternates visual and text sections' do
       order = %w[loop recent deploy principles hard-stops autopilot sentry lessons gate-2 context agents schedule]
       positions = order.map { |id| response.body.index(%(id="#{id}")) }

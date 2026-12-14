@@ -9,6 +9,11 @@
      <div class="af-hero__copy">
       <p class="af-eyebrow">Engineering at Spot2Fish</p>
       <h1 class="af-hero__title">An autonomous software team of <%= @stats[:agents] %> AI agents, with one human who sets the rules</h1>
+      <a class="af-autorun" href="#autopilot">
+        <span class="af-autorun__dot" aria-hidden="true"></span>
+        <span><strong>No one presses start.</strong> <%= @autopilot&.schedule || 'Three nights a week' %>, the loop wakes
+        itself, picks a feature from the product strategy, builds it and ships it.</span>
+      </a>
       <p class="af-hero__lede">
         Spot2Fish is a production Rails and iOS app for anglers. A multi-agent loop built on Claude Code decides
         what to build, specs it, builds it test-driven in parallel (failing tests first, then the code), reviews and proves it, then ships it and

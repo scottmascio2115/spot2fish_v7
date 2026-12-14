@@ -1294,3 +1294,39 @@ $af-wide: 1180px;
 }
 
 .af-agents-group[open] > summary::after { content: 'Hide'; }
+
+// Hero callout: the loop starts itself.
+.af-autorun {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 0 0 1.25rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.45;
+  text-decoration: none;
+
+  &:hover, &:focus-visible { background: rgba(255, 255, 255, 0.2); }
+
+  &__dot {
+    flex: none;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-top: 0.4rem;
+    border-radius: 50%;
+    background: #5ee08a;
+    box-shadow: 0 0 0 0 rgba(94, 224, 138, 0.6);
+
+    @media (prefers-reduced-motion: no-preference) { animation: af-pulse 2s infinite; }
+  }
+}
+
+@keyframes af-pulse { 70% { box-shadow: 0 0 0 0.6rem rgba(94, 224, 138, 0); } 100% { box-shadow: 0 0 0 0 rgba(94, 224, 138, 0); } }
+
+.af-node--clock { border: 2px solid var(--md-sys-color-primary); }
+
+.af-autopilot .af-timeline { margin-top: 0.5rem; }
