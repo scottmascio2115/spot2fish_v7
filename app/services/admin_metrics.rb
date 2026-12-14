@@ -278,6 +278,24 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     }
   end
 
+  # Bite mode (S2F-040): catches logged in the last 7 days (created_at, as in
+  # AnglerActivity) by real, non-official anglers (the trophy notices
+  # exclusion): how many came from bite mode (logged_via), the share as a
+  # whole percent, how many anglers used it, and all catches per angler who
+  # logged one. Counts only, one aggregate query.
+  def bite_mode_stats
+    bite = "catches.logged_via = 'bite_mode'"
+    all, bite_catches, loggers, bite_anglers =
+      Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
+           .pick(Arel.sql('COUNT(*)'), Arel.sql("COUNT(*) FILTER (WHERE #{bite})"),
+                 Arel.sql('COUNT(DISTINCT catches.user_id)'),
+                 Arel.sql("COUNT(DISTINCT catches.user_id) FILTER (WHERE #{bite})"))
+    return { bite_catches: 0, all_catches: 0, share_pct: 0, bite_anglers: 0, catches_per_active_angler: 0.0 } if all.zero?
+
+    { bite_catches: bite_catches, all_catches: all, share_pct: (bite_catches * 100.0 / all).round,
+      bite_anglers: bite_anglers, catches_per_active_angler: (all.to_f / loggers).round(1) }
+  end
+
   # ------------------------------------------------ Activation & retention ----
 
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation
