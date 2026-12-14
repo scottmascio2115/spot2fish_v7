@@ -112,6 +112,12 @@ RSpec.describe 'Bite mode', type: :request do
                                           bait_used: 'Crankbait')
       end
 
+      it 'marks the catch as logged via bite mode' do
+        post bite_catches_path, params: bite_params(bass).merge(logged_via: 'form'), headers: turbo
+
+        expect(user.catches.sole.logged_via).to eq('bite_mode')
+      end
+
       it 'leaves bait blank when no catch at the spot had one' do
         post bite_catches_path, params: bite_params(bass), headers: turbo
 

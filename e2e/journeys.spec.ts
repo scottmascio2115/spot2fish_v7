@@ -827,6 +827,10 @@ test.describe('angler journeys', () => {
     await navigate(admin, testInfo, '/admin');
     await expect(admin.locator('.admin__sidebar')).toBeVisible();
     await expect(admin.locator('canvas').first()).toBeVisible();
+    // S2F-040: the bite mode panel (counts only) shows whatever the flag stage.
+    const biteMode = admin.locator('#bite-mode');
+    await expect(biteMode.getByRole('heading', { name: 'Bite mode', exact: true })).toBeVisible();
+    await expect(biteMode).toContainText('Catches per angler who logged');
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);

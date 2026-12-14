@@ -300,6 +300,75 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Bite mode (S2F-040): admin-only, shown whatever the bite_mode flag stage.
+    describe 'the bite mode section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def bite_section
+        response.parsed_body.at_css('#bite-mode')
+      end
+
+      def tiles(section)
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def log_catches(user, count, via: nil)
+        create_list(:catch, count, :spotless, user: user, created_at: now - 1.day, logged_via: via)
+      end
+
+      it 'dashboard shows the bite mode panel' do
+        biter = create(:user, display_name: 'BiteName', email: 'biter@example.com')
+        form_angler = create(:user, display_name: 'FormName', email: 'former@example.com')
+        log_catches(biter, 2, via: 'bite_mode')
+        log_catches(biter, 1)
+        log_catches(form_angler, 4)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        section = bite_section
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Bite mode')
+        expect(section.text).to include('last 7 days', 'Excludes test and house accounts.')
+        expect(tiles(section)).to eq(
+          'Bite-mode catches' => '2', 'All catches' => '7', 'Bite-mode share' => '29%',
+          'Anglers who used bite mode' => '1', 'Catches per angler who logged' => '3.5'
+        )
+        [biter, form_angler].each do |angler|
+          expect(section.to_html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        end
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'shows the bite mode panel with zero counts while bite_mode is off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:bite_mode, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(tiles(bite_section)).to eq(
+          'Bite-mode catches' => '0', 'All catches' => '0', 'Bite-mode share' => '0%',
+          'Anglers who used bite mode' => '0', 'Catches per angler who logged' => '0.0'
+        )
+      end
+
+      it 'refuses the dashboard, panel included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Bite mode')
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 
