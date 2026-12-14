@@ -141,3 +141,4 @@ the bottom. Format:
 - 2026-12-14 orchestrator: S2F-040 merged 7b6d9e4 (rollback target v165); deploying, release-watcher spawned.
 - 2026-12-14 release-watcher: S2F-040 released as Heroku v166 (7b6d9e4); gate run 49256888368 success; Sentry watch 30 min healthy; no rollback.
 - 2026-12-14 orchestrator: run done. Bite mode (S2F-039 v165, S2F-040 v166) released, flag bite_mode off; judge rule: no wider than admins until S2F-040 released (now met). Gate exemption PR 294 waits for Scott.
+- 2026-12-14 release-watcher: PR 296 (b4ff44b, work/ records only) released as Heroku v168 (10:19:05Z, previous v167); gate run 49263687591 success; Sentry watch 30 min healthy (16 checks); bite_mode=admins (10:11Z) covered, no flag back, no rollback.
