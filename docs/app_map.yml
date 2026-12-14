@@ -423,8 +423,9 @@ features:
     name: Profiles and avatars
     summary: >-
       Angler profile pages with a timeline, followers/following lists, and
-      profile editing with an uploaded or preset avatar and (behind the
-      winback_email flag) an Emails switch for spot-and-catch reminders.
+      profile editing with an uploaded or preset avatar and an Emails section
+      with a switch per email type: spot-and-catch reminders (winback_email
+      flag) and trophy-record notices (trophy_beaten_notice flag).
     routes: [/profiles/:id, /me/edit, PATCH /me]
     code:
       - app/controllers/profiles_controller.rb
@@ -446,8 +447,12 @@ features:
     notes: >-
       Render avatars with avatar_tag. Uploads go through photo moderation.
       The Emails fieldset posts user[email_preferences][<type>] = "0"/"1"
-      (hidden "0" first); profile_params permits only EmailPreferences::TYPES
-      keys and only while winback_email is on, and User#email_preferences=
+      (hidden "0" first). ProfilesController::EMAIL_SWITCH_FLAGS maps each type
+      to the flag that shows its switch (winback -> winback_email,
+      trophy_beaten -> trophy_beaten_notice, the same per-member check
+      TrophyBeatenNotice uses); email_switches drives both the view (fieldset
+      only when any switch shows, switches in that order) and profile_params,
+      which permits only those keys, and User#email_preferences=
       sets email_opt_outs in memory so the normal update saves it (a save
       without the fieldset leaves opt-outs alone).
 

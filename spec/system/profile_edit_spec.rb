@@ -94,15 +94,64 @@ RSpec.describe 'Profile editing', :js, type: :system do
       expect(page).to have_no_css('md-checkbox[name="user[email_preferences][winback]"][checked]', visible: :all)
     end
 
-    it 'hides the Emails section when winback_email is off' do
+    it 'hides the Emails section when winback_email and trophy_beaten_notice are off' do
       allow(FeatureFlag).to receive(:enabled?).and_call_original
       allow(FeatureFlag).to receive(:enabled?).with(:winback_email, anything).and_return(false)
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, anything).and_return(false)
 
       visit edit_my_profile_path
 
       expect(page).to have_content('Preferred fishing styles')
       expect(page).to have_no_css('legend', text: 'Emails')
       expect(page).to have_no_css('md-checkbox[name="user[email_preferences][winback]"]', visible: :all)
+    end
+
+    it 'shows the trophy notice switch reflecting the current preference' do
+      me.update!(email_enrolled: true, email_opt_outs: %w[winback])
+      visit edit_my_profile_path
+
+      within('fieldset', text: 'Emails') do
+        expect(page).to have_content('When another angler beats my trophy record')
+        expect(page).to have_content('Email and app notification, at most one a day.')
+      end
+      trophy = 'md-checkbox[name="user[email_preferences][trophy_beaten]"]'
+      expect(page).to have_css("#{trophy}[checked]", visible: :all)
+
+      uncheck_md 'user[email_preferences][trophy_beaten]', '1'
+      click_md_button 'Save profile'
+
+      expect(page).to have_current_path(profile_path(me))
+      expect(me.reload.email_opt_outs).to contain_exactly('winback', 'trophy_beaten')
+      expect(me.email_enrolled).to be(true)
+
+      visit edit_my_profile_path
+      expect(page).to have_css(trophy, visible: :all)
+      expect(page).to have_no_css("#{trophy}[checked]", visible: :all)
+
+      check_md 'user[email_preferences][trophy_beaten]', '1'
+      click_md_button 'Save profile'
+
+      expect(page).to have_current_path(profile_path(me))
+      expect(me.reload.email_opt_outs).to eq(%w[winback])
+    end
+
+    it 'hides the trophy notice switch when trophy_beaten_notice is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, anything).and_return(false)
+      me.update!(email_enrolled: true, email_opt_outs: %w[trophy_beaten])
+
+      visit edit_my_profile_path
+
+      within('fieldset', text: 'Emails') do
+        expect(page).to have_content('Reminders about my saved spots and catches')
+        expect(page).to have_no_content('When another angler beats my trophy record')
+      end
+      expect(page).to have_no_css('md-checkbox[name="user[email_preferences][trophy_beaten]"]', visible: :all)
+
+      click_md_button 'Save profile'
+
+      expect(page).to have_current_path(profile_path(me))
+      expect(me.reload.email_opt_outs).to eq(%w[trophy_beaten])
     end
 
     it 'clears every fishing style when all boxes are unchecked' do

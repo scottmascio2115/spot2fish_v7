@@ -7,9 +7,12 @@ require 'rails_helper'
 RSpec.describe 'Email preference settings (unhappy paths)', type: :request do
   let(:user) { create(:user, email_enrolled: true) }
 
+  # trophy_beaten_notice (S2F-035) also renders the Emails section; it stays
+  # unset here, as in production until Scott turns it on.
   def with_winback_flag(value)
     allow(ENV).to receive(:fetch).and_call_original
     allow(ENV).to receive(:fetch).with('FEATURE_WINBACK_EMAIL', anything).and_return(value)
+    allow(ENV).to receive(:fetch).with('FEATURE_TROPHY_BEATEN_NOTICE', anything).and_return('')
   end
 
   describe 'signed out' do
