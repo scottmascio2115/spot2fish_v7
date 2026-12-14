@@ -33,6 +33,7 @@ RSpec.describe BiteModeSpecies do
   end
 
   it 'fills the rest from the fallback list in its order, skipping species already chosen' do
+    BiteModeSpecies::FALLBACK.each { |name| species(name) }
     log(species('Largemouth Bass'), at: spot)
     log(species('Walleye'), at: other_spot)
 

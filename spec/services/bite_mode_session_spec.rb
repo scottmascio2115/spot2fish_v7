@@ -19,7 +19,7 @@ RSpec.describe BiteModeSession do
 
   describe '#tally' do
     it 'tally counts only the user\'s catches at the spot since the session start' do
-      log(bass, created_at: 1.minute.ago)               # before the session
+      log(bass, created_at: 1.minute.ago) # before the session
       log(bass)
       log(bass)
       log(gill)

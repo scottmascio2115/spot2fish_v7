@@ -32,6 +32,10 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'catches#show' => -> { [catch_path(public_catch), catch_path(private_catch)] },
     'catches#new' => -> { [new_catch_path] },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
+    'bite_mode#show' => lambda {
+      [bite_catches_path(spot_id: private_spot.id), bite_catches_path(spot_id: honey_hole.id),
+       bite_catches_path(spot_id: shared_spot.id)]
+    },
     'trips#index' => -> { [trips_path] },
     'trips#show' => -> { [trip_path(owner_trip)] },
     'trips#new' => -> { [new_trip_path] },

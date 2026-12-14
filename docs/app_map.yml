@@ -163,10 +163,16 @@ features:
     summary: >-
       Log a catch (species, length, weight, bait, conditions, photo, spot).
       Private by default; public catches show in the crew feed and can win
-      trophies.
-    routes: [/catches, /catches/:id]
+      trophies. Bite mode (flag bite_mode, from a spot's page) logs a private
+      catch per tap at one of your own spots, with a session tally and Undo.
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
     code:
       - app/controllers/catches_controller.rb
+      - app/controllers/bite_mode_controller.rb
+      - app/services/bite_mode_species.rb
+      - app/services/bite_mode_session.rb
+      - app/views/bite_mode/**
+      - app/assets/stylesheets/components/_bite_mode.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**
@@ -176,11 +182,18 @@ features:
       - spec/models/catch_spec.rb
       - spec/models/fish_spec.rb
       - spec/requests/catches_spec.rb
+      - spec/requests/bite_mode_spec.rb
+      - spec/services/bite_mode_species_spec.rb
+      - spec/services/bite_mode_session_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
     skills: [spot-privacy]
-    notes: catch_params never trusts a spot_id the user doesn't own. Species list is db/data/fish_species.yml.
+    notes: >-
+      catch_params never trusts a spot_id the user doesn't own. Species list is
+      db/data/fish_species.yml. BiteModeController builds its catches itself
+      (never catch_params): spot from current_user.spots.find, caught_at now,
+      public false; every refusal is a 404 and the page shows the spot by name only.
 
   - id: trophies
     name: Trophy Case

@@ -1,0 +1,11 @@
+<%# The session tally and, once something was logged, Undo last. Replaced in
+    place by create/undo (turbo stream). %>
+<div id="bite_tally" class="m3-bite-mode__tally">
+  <p class="md-typescale-title-medium m3-bite-mode__summary" role="status"><%= bite_session.summary %></p>
+  <% if bite_session.tally.any? %>
+    <%= button_to 'Undo last', bite_last_catches_path, method: :delete,
+                  params: { spot_id: spot.id, since: since.to_i },
+                  class: 'm3-btn m3-btn--outlined m3-bite-mode__undo',
+                  data: { turbo_submits_with: 'Undoing…' } %>
+  <% end %>
+</div>

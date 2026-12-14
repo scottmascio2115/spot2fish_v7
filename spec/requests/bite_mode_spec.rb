@@ -55,14 +55,15 @@ RSpec.describe 'Bite mode', type: :request do
 
     describe 'GET /catches/bite' do
       it 'renders the species buttons for an own spot' do
-        create_list(:catch, 2, user: user, spot: spot, fish: gill)
+        create_list(:catch, 2, user: user, spot: spot, fish: gill, created_at: 1.hour.ago)
+        bass
         Fish.find_or_create_by!(name: 'Black Crappie')
         Fish.find_or_create_by!(name: 'Walleye')
 
         get bite_catches_path(spot_id: spot.id)
 
         expect(response).to have_http_status(:ok)
-        page = Nokogiri::HTML(response.body)
+        page = response.parsed_body
         expect(page.at_css('h1').text).to include('Dawn Cove')
         species = page.css('.m3-bite-mode__species button').map { |button| button.text.strip }
         expect(species).to eq(['Bluegill', 'Largemouth Bass', 'Black Crappie'])
@@ -119,7 +120,7 @@ RSpec.describe 'Bite mode', type: :request do
 
       it 'ignores caught_at, bait_used and public sent by the client' do
         post bite_catches_path, params: bite_params(bass).merge(caught_at: '2020-01-01', bait_used: 'Lie',
-                                                               public: '1'), headers: turbo
+                                                                public: '1'), headers: turbo
 
         expect(user.catches.last).to have_attributes(caught_at: Time.current, bait_used: nil, public: false)
       end

@@ -3,9 +3,17 @@
     <%= m3_icon('arrow_back') %> Back to Spots
   <% end %>
   <% if @spot.owned_by?(current_user) %>
-    <%= link_to edit_spot_path(@spot), class: 'm3-btn m3-btn--outlined', id: "edit_spot_#{@spot.id}" do %>
-      <%= m3_icon('edit') %> Edit
-    <% end %>
+    <div class="m3-spot-owner-actions">
+      <%# Bite mode (S2F-039): one tap per fish at this spot. %>
+      <% if FeatureFlag.enabled?(:bite_mode, current_user) %>
+        <%= link_to bite_catches_path(spot_id: @spot.id), class: 'm3-btn m3-btn--tonal' do %>
+          <%= m3_icon('phishing') %> Bite mode
+        <% end %>
+      <% end %>
+      <%= link_to edit_spot_path(@spot), class: 'm3-btn m3-btn--outlined', id: "edit_spot_#{@spot.id}" do %>
+        <%= m3_icon('edit') %> Edit
+      <% end %>
+    </div>
   <% end %>
 </div>
 
