@@ -59,27 +59,28 @@
   </header>
 
   <nav class="af-toc" aria-label="On this page">
-    <a href="#recent">Recent wins</a>
-    <a href="#autopilot">Autopilot</a>
-    <a href="#principles">Principles</a>
     <a href="#loop">The loop</a>
-    <a href="#gate-2">Merge gate</a>
+    <a href="#recent">Recent wins</a>
     <a href="#deploy">Deploy &amp; watch</a>
+    <a href="#principles">Principles</a>
     <a href="#hard-stops">Hard stops</a>
+    <a href="#autopilot">Autopilot</a>
     <a href="#sentry">Self-repair</a>
     <a href="#lessons">Lessons</a>
+    <a href="#gate-2">Merge gate</a>
     <a href="#agents">Agents</a>
   </nav>
 
-  <%= render 'agentic_flows/recent_wins' %>
-  <%= render 'agentic_flows/autopilot', autopilot: @autopilot %>
-  <%= render 'agentic_flows/principles' %>
+  <%# Diagram first, then visual and text sections in turn: skimmers follow the diagrams, readers the text. %>
   <%= render 'agentic_flows/loop' %>
-  <%= render 'agentic_flows/gate_two' %>
+  <%= render 'agentic_flows/recent_wins' %>
   <%= render 'agentic_flows/deploy' %>
+  <%= render 'agentic_flows/principles' %>
   <%= render 'agentic_flows/hard_stops' %>
+  <%= render 'agentic_flows/autopilot', autopilot: @autopilot %>
   <%= render 'agentic_flows/sentry' %>
   <%= render 'agentic_flows/lessons' %>
+  <%= render 'agentic_flows/gate_two' %>
   <%= render 'agentic_flows/context' %>
   <%= render 'agentic_flows/agents', agents: @agents %>
   <%= render 'agentic_flows/schedule', agent_runs: @agent_runs, workflows: @workflows %>

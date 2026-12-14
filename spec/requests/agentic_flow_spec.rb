@@ -63,6 +63,14 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).not_to include('id="case-study"', 'class="af-new"')
     end
 
+    it 'opens with the loop diagram, then alternates visual and text sections' do
+      order = %w[loop recent deploy principles hard-stops autopilot sentry lessons gate-2 context agents schedule]
+      positions = order.map { |id| response.body.index(%(id="#{id}")) }
+
+      expect(positions).to all(be_present)
+      expect(positions).to eq(positions.sort)
+    end
+
     it 'leaves out environment values and internal hosts' do
       sensitive = [ENV.fetch('SENTRY_ORG', nil), ENV.fetch('SENTRY_PROJECT', nil), 'herokuapp.com',
                    'sentry.io/organizations']
