@@ -153,3 +153,16 @@ History: round 1 (this one).
 
 ## Privacy
 Clean: `profile_params` permits `email_preferences` keys only for the member's own flag-enabled switches, the view renders only the member's own `email_opt_outs`, and the diff adds no logging or data output.
+
+## Visual
+History: round 1 (2026-12-14), head 0c71563 vs main 3d58a08, port 3157, scratch DB `spot2fish_visual_s2f035` (dropped).
+- The screenshot paths below were in the `-visual` worktrees, which were removed at cleanup (as the playbook requires), so the files no longer exist.
+
+- Pages: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`), desktop (Desktop Chrome) and mobile (Pixel 7). The card renders only `/me/edit`, so no extra paths were needed.
+- Flags off (dev default), branch vs main, two runs: 19/20 identical in both. One difference:
+  - `/profiles` mobile, about 2% of pixels: the same angler cards in a different order. **noise**. The card does not change `profiles#index`, and main compared with its own baseline gives the same kind of diff (22855 px). The order comes from `AnglerRanker` jitter seeded by `RankingSeed`, which changes on every dev login. Files: `/home/user/wt/S2F-035-visual/tmp/visual/S2F-035-run1/results/visual-angler-angler-profiles-mobile/profiles-{expected,actual,diff}.png`.
+  - `/me/edit`, desktop and mobile: no difference from main, as expected.
+- Flags on (`FEATURE_WINBACK_EMAIL=on FEATURE_TROPHY_BEATEN_NOTICE=on`, local only). Main with the same env was the baseline, so it shows the winback switch only:
+  - `/me/edit` desktop and mobile: **intended** (AC1: "shows in the Emails section a switch 'When another angler beats my trophy record'", and the design decision "Order: after the winback switch"). The new switch and its supporting text "Email and app notification, at most one a day." come right after the winback switch's supporting text. The checkbox, label typography, indent, supporting-text style and spacing are the same as winback. The mobile page is 80 px taller and everything below the switch moves down by that amount. The winback switch is pixel-identical. At 412 px the label wraps onto 2 lines cleanly, with no overlap or horizontal scroll. Save/Cancel and "Account settings" keep their Material styling. Files: `/home/user/wt/S2F-035-visual/tmp/visual/S2F-035-flagson/results/visual-angler-angler-me-edit-{desktop,mobile}/me-edit-{expected,actual,diff}.png`.
+- Material 3 check of the branch `/me/edit` (flags on): it matches the rest of the form and the S2F-011 winback switch. Both "switches" are `md_checkbox` checkboxes, the control S2F-011 already uses on main, so this card does not introduce it.
+Verdict: pass
