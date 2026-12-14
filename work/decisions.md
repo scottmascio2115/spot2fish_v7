@@ -83,6 +83,8 @@ the bottom. Format:
 - 2026-12-13 orchestrator card S2F-038: renumbered from S2F-031 because the win-back loop already uses S2F-031 (PR 270); evidence: release-sequencing thread note 14:11Z
 - 2026-12-13 releaser: merged S2F-014 (PR 263) as aff20441215a2679e06169c9fe2bfca13073288a; rollback target v140 (0695d51). Re-verified QA pass, risk auto_merge at fe59423, hard_stops empty (bin/risk-score), CI gate success, mergeable and up to date, main head = v140.
 - 2026-12-13 release-watcher: S2F-014 released (v141, aff2044), gate run 49122858672 success, Sentry watch healthy; flag signed_unsubscribe still off.
+- 2026-12-13 releaser S2F-038: merged PR #279 as 768f61e (rollback target v141 aff2044) because QA pass, review approve, only hard stop billing approved by Scott's standing instruction, CI gate success on 1b53dfc; evidence: work/cards/S2F-038-rescreen-abandoned-photos.md
+- 2026-12-13 orchestrator release-watch S2F-038: released and healthy; Heroku v142 (768f61e) live 15:21:02Z, post-deploy gate run 49127169799 success, 30-min Sentry watch healthy at 15:51:43Z; evidence: bin/release-watch
 - 2026-12-13 orchestrator: PR 265 head 490990e CI gate red only on 'Jobs run inside Puma (single mode)' SIGTERM step (expected 1, got 2; main passed same job) = timing flake; session can't re-run jobs (403) and won't push an empty commit. 265 waits for its next real catch-up; 268 takes the slot. S2F-035 CI red only on the I-012 Heroku buildpacks flake, same handling.
 - 2026-12-13 releaser: merged S2F-023 (PR 268) as f989d76; rollback target v142 (768f61e). No schema, no flag, no caller until S2F-021.
 - 2026-12-13 release-watcher: S2F-023 released as v143, gate 49136441754 success, Sentry watch healthy

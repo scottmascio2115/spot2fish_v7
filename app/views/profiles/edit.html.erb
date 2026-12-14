@@ -47,17 +47,29 @@
             </div>
           </fieldset>
 
-          <% if FeatureFlag.enabled?(:winback_email, current_user) %>
+          <%# Each switch shows only under its own flag (email_switches, which also gates profile_params). %>
+          <% if email_switches.any? %>
             <fieldset class="m3-form-fieldset">
               <legend>Emails</legend>
-              <%# Hidden "0" first so an unchecked switch still submits (and opts out). %>
-              <%= hidden_field_tag 'user[email_preferences][winback]', '0', id: nil %>
-              <%= f.md_checkbox :email_preferences, 'Reminders about my saved spots and catches',
-                                name: 'user[email_preferences][winback]', value: '1',
-                                checked: @user.email_opt_outs.exclude?('winback') %>
-              <p class="md-typescale-body-small text-muted mt-1 mb-0">
-                At most one every 90 days, only when you haven't logged anything for a month.
-              </p>
+              <% if email_switches.include?('winback') %>
+                <%# Hidden "0" first so an unchecked switch still submits (and opts out). %>
+                <%= hidden_field_tag 'user[email_preferences][winback]', '0', id: nil %>
+                <%= f.md_checkbox :email_preferences, 'Reminders about my saved spots and catches',
+                                  name: 'user[email_preferences][winback]', value: '1',
+                                  checked: @user.email_opt_outs.exclude?('winback') %>
+                <p class="md-typescale-body-small text-muted mt-1 mb-0">
+                  At most one every 90 days, only when you haven't logged anything for a month.
+                </p>
+              <% end %>
+              <% if email_switches.include?('trophy_beaten') %>
+                <%= hidden_field_tag 'user[email_preferences][trophy_beaten]', '0', id: nil %>
+                <%= f.md_checkbox :email_preferences, 'When another angler beats my trophy record',
+                                  name: 'user[email_preferences][trophy_beaten]', value: '1',
+                                  checked: @user.email_opt_outs.exclude?('trophy_beaten') %>
+                <p class="md-typescale-body-small text-muted mt-1 mb-0">
+                  Email and app notification, at most one a day.
+                </p>
+              <% end %>
             </fieldset>
           <% end %>
 

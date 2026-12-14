@@ -134,8 +134,10 @@ All of it free: no paid ads, sponsored posts, paid influencers or paid SEO tools
 ## Guardrails for every card
 
 - **Behind a flag.** Every user-visible change ships behind `FeatureFlag`
-  (`flag:` on the card). Default it to `admins` for the first deploy where the
-  feature has a risky first run; otherwise `on`.
+  (`flag:` on the card, an entry in `docs/feature_flags.yml`), starting off.
+  The `flag-rollout` skill widens it (admins, a quarter of members, everyone)
+  once two adversarial reviewers approve; speed matters, so a healthy flag can
+  reach everyone in about a day.
 - **Web first.** Cards target the Rails app, which the iOS shell renders too. A
   feature that needs native code is split: the web slice goes through the loop,
   the iOS slice becomes a card for Scott.
