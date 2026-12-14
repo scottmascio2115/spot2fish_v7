@@ -100,3 +100,13 @@ flags:
     metric: /admin/analytics engagement, Win-back email (sent, came back %)
     emails_per_day: 50
     scott_approved_first_send: null
+
+  bite_mode:
+    added: "2026-12-14"
+    summary: Bite mode, a big-button screen on an own spot that logs a private catch per tap (S2F-039).
+    class: ui
+    code:
+      - app/controllers/bite_mode_controller.rb
+      - app/services/bite_mode_*.rb
+      - app/views/bite_mode/**
+    metric: /admin Bite mode panel (bite-mode share, Catches per angler who logged), S2F-040

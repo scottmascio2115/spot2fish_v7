@@ -1,0 +1,63 @@
+# frozen_string_literal: true
+
+# One bite-mode session (S2F-039): the catches an angler logged at one of
+# their spots since `since`. There is no session table; `since` is epoch
+# seconds that the bite page carries on every form, clamped by `.since`.
+class BiteModeSession
+  MAX_AGE = 24.hours
+  DOUBLE_TAP = 3.seconds
+
+  # A `since` param as a time: an epoch inside the last 24 hours, else
+  # `fallback` (missing, unparseable, in the future or too old).
+  def self.since(raw, fallback:)
+    seconds = Integer(raw.to_s, 10, exception: false)
+    return fallback if seconds.nil?
+
+    time = Time.zone.at(seconds)
+    now = Time.current
+    time.between?(now - MAX_AGE, now) ? time : fallback
+  end
+
+  def initialize(user, spot, since)
+    @user = user
+    @spot = spot
+    @since = since
+  end
+
+  # [[species name, count], ...], most first, then by name. One query.
+  def tally
+    @tally ||= session_catches.joins(:fish).group('fishes.name').count.sort_by { |name, count| [-count, name] }
+  end
+
+  def summary
+    counts = tally
+    return 'No fish yet this session' if counts.empty?
+
+    "#{counts.map { |name, count| "#{count} #{name}" }.join(', ')} this session"
+  end
+
+  # The bait on the newest catch (by caught_at) at this spot that had one.
+  def last_bait
+    spot_catches.where.not(bait_used: [nil, '']).order(caught_at: :desc, id: :desc).pick(:bait_used)
+  end
+
+  # A second log of the same species at this spot within 3 seconds is a
+  # double tap, not a second fish.
+  def duplicate?(fish)
+    spot_catches.where(fish: fish).exists?(['catches.created_at > ?', DOUBLE_TAP.ago])
+  end
+
+  def last_catch
+    session_catches.order(created_at: :desc, id: :desc).first
+  end
+
+  private
+
+  def spot_catches
+    @user.catches.where(spot: @spot)
+  end
+
+  def session_catches
+    spot_catches.where(created_at: @since..)
+  end
+end
