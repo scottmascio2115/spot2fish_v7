@@ -5,7 +5,7 @@ name: Production monitor
 #   gh run list --workflow monitor.yml --limit 20
 #   gh run view <id> --log          # which check failed, in one line each
 #
-# Every 15 minutes this runs bin/production-monitor against the live site:
+# Once a day this runs bin/production-monitor against the live site:
 # four anonymous GET requests and one TLS handshake. It checks that every
 # dependency is working (GET /up/ready: database, Redis, the job queue,
 # storage), that the release can name its commit, that the TLS certificate has
@@ -27,8 +27,12 @@ name: Production monitor
 # list is a gap in the record, not proof the site was up.
 on:
   schedule:
-    # Off the quarter hours, where GitHub's scheduler is busiest.
-    - cron: '7,22,37,52 * * * *'
+    # Daily, not every 15 minutes (Scott, 2026-12-14): GitHub dropped most of
+    # the 15-minute runs (4 runs in 3.5 days). Minute-level uptime is the
+    # Sentry uptime monitor on /up/ready, which opens a Sentry issue when the
+    # site is down (docs/operations.md). This daily run keeps what Sentry does
+    # not check: certificate expiry, security headers and the public pages.
+    - cron: '37 11 * * *'
   workflow_dispatch:
 
 permissions:

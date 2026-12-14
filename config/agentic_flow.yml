@@ -56,9 +56,10 @@ workflows:
     public pages, robots and sitemap, then runs Playwright through the main
     signed-out and signed-in flows. The same workflow is the post-deploy gate.
   monitor.yml: >-
-    Checks every dependency (database, Redis, job queue, storage), the live
-    commit, the TLS certificate and security headers. Alerts only if a retry a
-    minute later also fails.
+    Once a day, checks every dependency (database, Redis, job queue, storage),
+    the live commit, the TLS certificate and security headers. Alerts only if a
+    retry a minute later also fails. Minute-level uptime is a Sentry uptime
+    monitor.
   mutation.yml: >-
     Mutation testing of the files where a wrong line is a privacy leak, an
     authorization hole or runaway AI spend: every injected fault must make a

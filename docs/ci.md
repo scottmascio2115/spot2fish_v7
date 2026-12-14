@@ -82,28 +82,53 @@ job's `timeout-minutes`.
 
 | Workflow (file) | Checks | Runs on | Typical / limit | Proves | Red means |
 | --- | --- | --- | --- | --- | --- |
-| CI (`ci.yml`) | RuboCop; Brakeman + bundle-audit; Production boot; Vitest; RSpec (system), RSpec (non-system), RSpec; Playwright e2e | PR and push to main, except changes only under `**/*.md`, `docs/`, `.claude/`, `work/` | 5 to 11 min / 20 | Style, static security scan and gem advisories, the app eager-loads in production mode, JS unit tests, the Ruby suite with the merged coverage floor, the browser journeys against a booted app | A test, lint or scan failed, or coverage fell under the floor. Read the failed job. |
+| CI (`ci.yml`) | RuboCop; Brakeman + bundle-audit; Production boot; Vitest; RSpec (system), RSpec (non-system), RSpec; Playwright e2e | PR and push to main, except changes only under `**/*.md`, `docs/`, `.claude/`, `work/`; on main only when not already green on its PR (below) | 5 to 11 min / 20 | Style, static security scan and gem advisories, the app eager-loads in production mode, JS unit tests, the Ruby suite with the merged coverage floor, the browser journeys against a booted app | A test, lint or scan failed, or coverage fell under the floor. Read the failed job. |
 | Secret scan (`secrets.yml`) | gitleaks | every PR and push to main; by hand | under 2 min / 10 | No secret in the commits of the change | A credential-shaped string was committed. Rotate it, then remove it; never allowlist a real one. |
 | Runtime smoke (`runtime-smoke.yml`) | Runtime smoke (production boot behind Puma); Redis integration specs (real Redis) | as CI | 1 to 5 min / 20 | The production configuration serves real HTTP behind Puma; cache, throttling and locks work against a real Redis | The app does not boot or answer as deployed, or a Redis-backed feature is broken. |
 | Queue in Puma (`queue-in-puma.yml`) | Jobs run inside Puma (single mode / cluster mode / supervisor off must fail) | as CI | 1 to 4 min / 15 | Background jobs run inside the web process, in both Puma modes, and the check itself fails when the supervisor is off | Jobs would not run in production. |
 | Storage (`storage-azurite.yml`) | Storage specs (Azurite); Storage production mode (Azurite) | as CI | 1 to 4 min / 20 | Active Storage against an Azure Blob emulator, in test and production mode | Uploads, variants or blob URLs are broken on the production storage service. |
 | Heroku build (`heroku-build.yml`) | Heroku buildpacks build, release and web | as CI | 2 to 6 min / 25 | The slug builds with the platform's buildpacks, the release command runs, the built image serves | The next deploy would fail to build or boot. |
-| Post-deploy gate test (`post-deploy-check.yml`) | Post-deploy gate (healthy and broken releases) | as CI | 1 to 3 min / 20 | `bin/post-deploy-check` passes a healthy release and fails each deliberately broken one | The post-deploy gate can no longer be trusted, or a header, redirect or asset it checks is gone. |
-| Rollback safety (`rollback-safety.yml`) | Old release on the new schema | PR and push to main, except changes only under `ios/` or `work/` | 1 to 3 min / 30 | The release production runs (`db/rollback_safety.yml`) works on this commit's schema | This change could not be rolled back after deploy. Do not merge. |
-| Upgrade path (`upgrade-path.yml`) | Deployed schema migrates to this commit | PR touching `db/`, `config/`, `lib/`, `Gemfile*`, `Procfile`, its own scripts; every push to main | 1 to 7 min / 20 | The deployed schema, with dirty data, migrates to this commit through the release command | The deploy's migration step would fail or damage data. |
+| Post-deploy gate test (`post-deploy-check.yml`) | Post-deploy gate (healthy and broken releases) | PR and push to main touching the gate and monitor scripts, `script/runtime_smoke/`, the readiness, revision and smoke-signup controllers, `lib/smoke_gate.rb`, `lib/structured_log.rb`, `config/`, `Gemfile*`, `Procfile`, `.ruby-version`, the workflow | 1 to 3 min / 20 | `bin/post-deploy-check` passes a healthy release and fails each deliberately broken one | The post-deploy gate can no longer be trusted, or a header, redirect or asset it checks is gone. |
+| Rollback safety (`rollback-safety.yml`) | Old release on the new schema | PR and push to main touching `db/`, `config/`, `Gemfile*`, `Procfile`, `.ruby-version`, its scripts or the workflow | 1 to 3 min / 30 | The release production runs (`db/rollback_safety.yml`) works on this commit's schema | This change could not be rolled back after deploy. Do not merge. |
+| Upgrade path (`upgrade-path.yml`) | Deployed schema migrates to this commit | PR and push to main touching `db/`, `config/`, `lib/`, `Gemfile*`, `Procfile`, its own scripts | 1 to 7 min / 20 | The deployed schema, with dirty data, migrates to this commit through the release command | The deploy's migration step would fail or damage data. |
 | iOS (`ios.yml`) | Swift unit tests | PR and push to main touching `ios/`, `bin/ios-test`, the workflow; by hand | about 9 min / 30 | The iOS shell compiles and its unit tests pass | The native app is broken. |
 | iOS UI (`ios-ui.yml`) | XCUITest (app + dev server) | PR and push to main touching `ios/`, `app/javascript/`, layouts, the lockfiles and a few controllers (see the file); by hand | 16 to 21 min / 60 | The app in a simulator against a live dev server: tabs, bridge components, login | A web change broke the native shell, or the reverse. |
-| Lint (`lint.yml`) | ERB lint + migration guard; ESLint + tsc | every PR and push to main | about 1 min each / 10 | The rules in `docs/engineering_principles.md` that RuboCop cannot check: view safety and house view rules, JavaScript lint, types in the Playwright suite, safe migrations | A principle is broken. The message names the rule; `bin/lint` reproduces it locally. A migration that deletes data is red on purpose: that decision is the owner's. |
+| Lint (`lint.yml`) | ERB lint + migration guard + test hygiene; ESLint + tsc | every PR and push to main | about 1 min each / 10 | The rules in `docs/engineering_principles.md` that RuboCop cannot check: view safety and house view rules, JavaScript lint, types in the Playwright suite, safe migrations; and no test focused, skipped, slept through or retried without a written reason (`bin/test-hygiene`, `docs/test_reliability.md`) | A principle is broken. The message names the rule; `bin/lint` reproduces it locally. A migration that deletes data is red on purpose: that decision is the owner's. |
 | PR gates (`pr-gates.yml`) | Tests accompany code; Changed JS lines are tested | every PR (not on push: both read a pull request's diff) | under 1 min / 5 and 10 | A behaviour change in `app/` or `lib/` comes with a test change; every JS line, and branch arm, the PR adds or edits in `app/javascript/` is run by Vitest. The Ruby half of the changed-lines check is the last step of the `RSpec` check in CI | The diff has code no test accompanies or runs. Write the test (`.claude/skills/test/SKILL.md`, "Gates on the change itself"). |
-| Mutation testing (`mutation.yml`) | Mutants of the critical files are killed (1/4 to 4/4) | PR touching a file in `config/mutation.yml`, its specs or the runner; nightly; by hand | 4 to 6 min each / 20 | Every small fault injected into the privacy, ownership, blocking and Skipper-cap code makes a named spec fail | A surviving mutant: a bug of that shape would pass CI. Write the spec that kills it. |
+| Mutation testing (`mutation.yml`) | Mutants of the critical files are killed (1/4 to 4/4) | PR touching a file in `config/mutation.yml`, the runner or `Gemfile.lock` (not specs: nearly every PR touches `spec/`, and the nightly run catches a spec change that lets a mutant live); nightly; by hand | 4 to 6 min each / 20 | Every small fault injected into the privacy, ownership, blocking and Skipper-cap code makes a named spec fail | A surviving mutant: a bug of that shape would pass CI. Write the spec that kills it. |
 | Workflow lint (`workflow-lint.yml`) | actionlint + zizmor + workflow policy | PR and push to main touching `.github/`, `bin/ci-*`, `script/ci/` | under 1 min / 10 | The workflows are valid, their shell passes shellcheck, the security audit is clean, the house rules below hold | A workflow change is invalid or weakens CI. Fix it, or silence the one finding inline with the reason. |
 | CI gate (`ci-gate.yml`) | CI gate | every PR and push to main; by hand for a PR number | as long as the slowest workflow / 120 | Everything above that applies succeeded | See the table in its job summary. |
 | Requeue unacquired macOS jobs (`requeue-unacquired.yml`) | (none on the pull request) | when an iOS or iOS UI run completes as a failure on its first attempt | seconds / 5 | Nothing. It re-runs, once, a run whose jobs no runner ever picked up | It could not re-run; re-run the iOS workflow by hand. |
 | Production smoke tests (`smoke.yml`) | Post-deploy gate | by itself when Heroku reports a release of `main` live (GitHub `deployment_status`), by hand after a deploy that made no GitHub deployment (`docs/deploy_runbook.md`), and daily | 3 to 10 min / 60 | The release that is live is healthy | Roll back (`docs/deploy_runbook.md`). Not part of `CI gate`: it tests production, not a commit. |
 
-"As CI" means the same triggers and the same `paths-ignore` list. A change
-that touches only documentation therefore runs Secret scan, Rollback safety
-and the gate, and the gate lists the rest as `n/a`.
+"As CI" means the same triggers and the same `paths-ignore` list, and the
+same skip on main (below). A change that touches only documentation therefore
+runs Secret scan, Lint and the gate, and the gate lists the rest as `n/a`.
+
+## No second run on main
+
+CI, Heroku build, Runtime smoke, Queue in Puma, Storage, Post-deploy gate
+test, Rollback safety and Upgrade path each start with a small job, `Already
+passed on its pull request?` (`script/ci/tested_on_pr.rb`, specs
+`spec/ci/tested_on_pr_spec.rb`). On a pull request it is skipped and every
+job runs. On a push to `main` it lets the rest of the workflow skip only when
+all of these hold, and otherwise the workflow runs in full:
+
+- the pushed commit is the merge of a merged pull request into `main`;
+- its tree is identical to the pull request head's tree, and that head
+  contained the commit `main` was at before the merge (so the merge ref the
+  pull request run tested had the same tree);
+- the push changes no `Gemfile`, `Gemfile.lock`, `package.json`, `yarn.lock`,
+  `.ruby-version`, `.node-version` or `.tool-versions` (a full run on `main`
+  is what saves the caches pull requests restore);
+- this workflow's newest `pull_request` run for that head succeeded.
+
+So the run on `main` still exists and still succeeds (one green job, the rest
+skipped), the gate counts it as passed, and Heroku's "wait for CI" releases
+the deploy minutes sooner. Any API error or missing data is a full run, never
+a red check. A merge of a branch that was behind `main` runs everything.
+
+Lint, Secret scan, Workflow lint and the gate itself always run on `main`.
 
 ## Transient failures
 
