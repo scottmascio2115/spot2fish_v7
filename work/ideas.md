@@ -31,7 +31,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-002: Metric units for catches and trophies
 - Kind: feature
 - Source: scott
-- Status: new
+- Status: dropped (judge 2026-12-14: work/strategy.md puts metric units "not this quarter", no evidence of non-US users)
 - Problem: lengths and weights are stored and shown in inches and pounds only (Catch::LENGTH_UNIT / WEIGHT_UNIT).
 - Why anglers would use it: anglers outside the US log and read sizes in cm and kg.
 - Evidence: deferred from the Trophy Case spec
@@ -174,7 +174,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-014: Queue-in-Puma check counts recurring jobs as test jobs
 - Kind: health
 - Source: release thread + merge-conflict-resolver (PR 265 head 490990e, 2026-12-13)
-- Status: new
+- Status: needs-scott (judge 2026-12-14: bin/untrusted-scan listed it, and the fix edits bin/ci-queue-in-puma, a gate_integrity path)
 - Problem: "Jobs run inside Puma (single mode)" in `bin/ci-queue-in-puma` (~line 227, SIGTERM step) asserts the ready count is 1, but counts every ready job. When SIGTERM lands on a 10-minute boundary, OperationsCheck's recurring enqueue makes it 2 ("expected 1, got 2"). Turned CI gate red on PR 265; main passed the same job. Sibling of I-012.
 - Proposal: scope the count to the test job's class or id; spec that runs it with a recurring job enqueued.
 - Value: medium  ·  Effort: S
@@ -186,3 +186,58 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Status: new
 - Items: (1) unsubscribe page "Manage email settings" link is gated only by winback_email, so a trophy_beaten unsubscribe shows no link when only trophy_beaten_notice is on (S2F-035 review); (2) TrophyBeatenMailer renders later via deliver_later without re-checking Trophy.visible (S2F-033 privacy LOW); (3) welcome-back card close leaves focus on BODY and the button sits inside role=status (S2F-024 review); (4) `bin/rails fonts:material_symbols` fails since Google Fonts returns /l/font?kit= URLs (S2F-021 dev).
 - Value: low-medium  ·  Effort: S each
+
+## I-017: Conditions filled in automatically when you log a catch
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the catch form's "Weather / conditions" field is free text hidden under "Add details", so almost nobody fills it in, and the logbook can never say "they bite here on falling pressure and a south wind". Anglers want to know that, but typing it at the water with wet hands is too much.
+- Why anglers would use it: you land a fish, tap Save, and the catch already says "48°F air, SW wind 9 mph, 30.02 inHg and falling, overcast, waxing gibbous". Months later you can look back at what the conditions were on your good days without having written anything down.
+- Evidence: creative bet. `catches.weather_conditions` is a free-text string with no structure (db/schema.rb). Strategy theme 2 names "conditions captured with a catch" from free sources as an example. `MoonPhase` (app/services/moon_phase.rb) already computes the moon phase offline.
+- Proposal: Slice 1 (M): an additive nullable `catches.conditions` jsonb column and a `CatchConditionsJob`, enqueued after a catch is saved with a spot and a `caught_at` in the last 3 hours. The job calls the National Weather Service API (api.weather.gov: `/points/{lat},{lon}` gives the nearest stations, then `/stations/{id}/observations/latest`), which is free and keyless but needs a User-Agent header with a generic app name and contact address, has unpublished rate limits (back off and retry after about 5 s), covers the US only, and can lag about 20 minutes. It stores air temperature, wind speed and direction, pressure and its trend, and sky cover, plus `MoonPhase.for(date)`, and shows them as a chip row on the owner's catch card. Catches from outside the US or older than 3 hours get the moon phase only. Slice 2 (S): show the same chips on public catches, for the angler's crew. Flag `catch_conditions`.
+- Value: high  ·  Effort: M (slice 1), S (slice 2)
+- Risks: spot privacy. Never send a private spot's exact coordinates to a third party: call NWS with `display_lat/display_long`-style rounding (2 decimals, about 1 km, finer than the NWS grid needs anyway) and never log coordinates or station-to-spot distances. Add one hostname to the outbound allowlist if one exists (`lib/allowed_hosts.rb`). Rate limits: one cached `/points` lookup per rounded cell (Redis, 30 days), at most one call per catch, and the job gives up quietly after 2 failures. This is an additive migration. No AI spend.
+
+## I-018: "What works here": patterns from your own catches on the spot page
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: an angler standing at a spot they've fished 20 times has to scroll the logbook to remember what worked there. The spot page shows the pin, the notes and photos, but nothing from their own catches.
+- Why anglers would use it: you open the spot at the water (or the night before) and see "Your 14 catches here: mostly largemouth, best on a green pumpkin senko, 6 to 8 am, May and September. Last catch 12 days ago." That's the "remember what worked" job the strategy is built around.
+- Evidence: creative bet. Strategy "Who it's for": repeat anglers who "want to remember what worked (where, when, what bait, what conditions)". Catches already carry `spot_id`, `fish_id`, `bait_used`, `caught_at`, `length`, `weight` with an index on `spot_id`.
+- Proposal: Slice 1 (S): a "What works here" panel on `spots#show`, computed only from `current_user`'s own catches at that spot: catch count, top 3 species, top 3 baits (case- and whitespace-folded), best time-of-day bucket and best months, their personal best here, and the last catch date. Show it only when the viewer has 3 or more catches there, with an empty state otherwise ("Log 3 catches here to see your patterns") linking to a new catch with the spot pre-selected. Slice 2 (S): include the I-017 conditions (most common wind and pressure trend, moon phase) once that ships. No migration, no API, no AI. Flag `spot_patterns`.
+- Value: high  ·  Effort: S
+- Risks: privacy. The panel uses only the viewer's own catches, never other anglers' catches at a shared or public spot (that would show one angler's activity to others). It's one aggregate query on an indexed column, so mind the N+1 guard. Admin metric: views of the panel and catches logged from its "log a catch here" link.
+
+## I-019: Bite mode: a big-button screen for logging catch after catch at the water
+- Kind: feature
+- Source: brainstormer
+- Status: carded
+- Problem: when the fish are biting, the full catch form (spot select, species combobox, time field, expander) is too many taps per fish with wet, cold hands. So anglers log the first fish and give up on the rest, and the logbook (and weekly activity) understates every good day.
+- Why anglers would use it: you pick the spot once and get a screen with three huge buttons for the species you most often catch there, plus "Other". Each tap logs a catch with the spot, species, your last bait and the time right now, and shows a running count ("4 bass, 1 crappie this session"). Details and photos can wait until you're back at the truck.
+- Evidence: creative bet. Strategy theme 2 (fit 5): "fewer taps to log a catch ... works one-handed, with wet hands". The current form (app/views/catches/_form.html.erb) needs at least a spot select, a species search and a save per fish.
+- Proposal: Slice 1 (S): `GET /catches/bite?spot_id=` (own spots only) renders full-width `m3-btn--filled` species buttons, ordered by the angler's own catch counts at that spot and then overall, falling back to a few common species. Each button POSTs to the existing `catches#create` with spot, fish, `caught_at: now` and the last `bait_used` at that spot. Catches stay private by default, and a Turbo Stream updates the session tally with an "Undo last" button. Entry points: a "Bite mode" button on the spot page and on the Mark Spot success flash. Slice 2 (S): "Finish session" lists the session's catches for adding a length, photo or public toggle in one place. No migration. Flag `bite_mode`.
+- Value: high  ·  Effort: S
+- Risks: double taps creating duplicate catches (disable the button until the response, and keep the Undo); `catch_params` must keep refusing a `spot_id` the user doesn't own. No new data leaves the owner. Measurable: catches per active angler per week and the share of catches created from bite mode (admin count).
+
+## I-020: Trip board: friendly competition inside a trip
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: trips group spots and invited anglers, but once the trip starts the app has nothing to say about it. The ribbing over who caught the biggest fish happens in a group text, not in Spot2fish.
+- Why anglers would use it: on a weekend trip with three buddies, the trip page shows a live board (biggest fish, most fish, most species), and every catch someone logs moves it. That gives everyone a reason to log each fish right away and to open the app between bites to see if they've been passed.
+- Evidence: creative bet. Strategy theme 4 (fit 4) names "friendly comparison inside a crew", and behaviours 1 and 2 (log on the water, come back because the crew did something). `trips` already have `start_date`/`end_date`, `trip_users` and `spot_trips`, so the board needs no new tables.
+- Proposal: Slice 1 (S): a "Trip board" card on `trips#show`, visible only to trip members, built from catches by trip members with `caught_at` between the trip's start and end dates at the trip's spots, counting only catches each angler marked public. It shows biggest by length, biggest by weight, most catches and most species, with avatar, species and size, and no spot coordinates (the trip's spots are already visible to its members). It shows an empty state with a "Log a catch" button that pre-selects a trip spot. Slice 2 (S, one additive column `trip_users.board_opt_in`): a per-member "Count my private catches on this trip's board" switch, off by default. Flag `trip_board`.
+- Value: medium  ·  Effort: S (slice 1)
+- Risks: never show a private catch without its owner's opt-in, and respect blocks (a blocked member's catches drop off the board for the blocker). The board shows only to trip members, never in the feed or public pages. No email or push in these slices: a "you've been passed" push would be a new push type that needs an opt-out, so it would be its own idea later. Admin metric: catches logged during active trips per week.
+
+## I-021: Share a catch outside the app with a public brag link
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: catch pages need a login (`CatchesController#set_viewable_catch`), and every page shares the same logo as its preview image (`SeoHelper#og_image_url`). When an angler texts or posts a big fish, the people who see it get a login wall and no picture, so the best word-of-mouth moment brings in no signups.
+- Why anglers would use it: you land a personal best and tap "Share", and your crew chat gets a link that previews the fish photo with "24 in walleye, caught by Dan in Lake County, MN". Non-members who open it see the catch and a "Log your own catches on Spot2fish" sign-up button.
+- Evidence: creative bet. Strategy theme 5 (fit 4) growth playbook: "Share loops. Make a catch, trophy or trip worth sharing outside the app: a public share link with a good preview image and an 'open in Spot2Fish / sign up' landing". No signup-source tracking exists today (no `signup_source`/UTM in the schema).
+- Proposal: Slice 1 (M): a "Share" button on the owner's public catches that copies a link to `GET /c/:token` (a `signed_id` with purpose `:catch_share`, so no migration and no guessable ids). It's a no-login page showing the photo (only if moderation has screened it and it isn't under review), species, size, date, the angler's display name and avatar, and the place as city/state only when the spot is public (otherwise "a secret spot"). It sets `og:image`, `og:title` and `og:description` from the catch, is `noindex`, and carries a sign-up call to action with `?ref=catch_share`. Slice 2 (S, additive column `users.signup_source`): record `ref` at sign-up and show signups by source on /admin. On iOS the button uses the web share sheet through the existing page (no native work). Flag `catch_share_link`.
+- Value: high  ·  Effort: M (slice 1), S (slice 2)
+- Risks: privacy is the whole risk. Never a private spot's name, coordinates or map tile, and the photo must be the GPS-scrubbed stored variant. A private catch, a catch that turns private, a reported catch or a deleted catch must answer 404, so check on every request rather than at link creation. Blocks can't apply to logged-out viewers, so only the owner can create the link, and it only works while the catch is public. Rate-limit the route in rack-attack. Run /privacy-audit on the diff.
