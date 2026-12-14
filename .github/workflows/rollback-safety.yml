@@ -27,16 +27,35 @@ name: Rollback safety
 # credential is a placeholder or generated for the run, and the servers' outbound
 # HTTP is pointed at a dead local proxy.
 on:
+  # Only when what an old release meets on a rollback can change: the schema
+  # and migrations (db/), session, cookie and cache configuration (config/),
+  # the framework and Ruby (Gemfile.lock, .ruby-version) and the release
+  # command (Procfile). An app-code-only change leaves the database and the
+  # cookies as production already has them.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
-      - "ios/**"
-      - "work/**"
+    paths:
+      - "db/**"
+      - "config/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Procfile"
+      - ".ruby-version"
+      - "script/rollback_safety.rb"
+      - "script/rollback_safety/**"
+      - ".github/workflows/rollback-safety.yml"
   push:
     branches: [main]
-    paths-ignore:
-      - "ios/**"
-      - "work/**"
+    paths:
+      - "db/**"
+      - "config/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Procfile"
+      - ".ruby-version"
+      - "script/rollback_safety.rb"
+      - "script/rollback_safety/**"
+      - ".github/workflows/rollback-safety.yml"
 
 permissions:
   contents: read
@@ -46,9 +65,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  tested-on-pr:
+    # On a push to main: did this workflow already pass, on this exact tree,
+    # in the pull request that was merged? Then the jobs below skip instead of
+    # running a second time before the deploy (script/ci/tested_on_pr.rb,
+    # docs/ci.md "No second run on main"). Pull requests skip this job and run
+    # everything. It never fails: any doubt is a full run.
+    name: Already passed on its pull request?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read       # the script
+      actions: read        # the pull request's runs of this workflow
+      pull-requests: read  # which pull request the push merged
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: script/ci
+      - name: Same tree, same workflow, green on the pull request?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby script/ci/tested_on_pr.rb
+
   rollback:
     name: Old release on the new schema
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
