@@ -13,7 +13,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | Command | What it runs | In CI |
 | --- | --- | --- |
 | `bin/rubocop` | RuboCop with `rubocop-rails`, `-rspec`, `-performance`, `-capybara`, `-factory_bot` and the house cops in `lib/rubocop/cop/spot2fish/` | `ci.yml`, job `RuboCop` |
-| `bin/lint` | `erb_lint` (with the house linters in `.erb_linters/`), ESLint, `tsc --noEmit` over `e2e/`, `bin/migration-guard` | `lint.yml`, jobs `ERB lint + migration guard` and `ESLint + tsc` |
+| `bin/lint` | `erb_lint` (with the house linters in `.erb_linters/`), ESLint, `tsc --noEmit` over `e2e/`, `bin/migration-guard` | `lint.yml`, jobs `ERB lint + migration guard + test hygiene` and `ESLint + tsc` |
 | `bin/rspec` | The Ruby suite: behaviour specs, the N+1 guard, the coverage floor | `ci.yml`, jobs `RSpec (…)` and `RSpec` |
 | `yarn test` | Vitest | `ci.yml`, job `Vitest` |
 | `bundle exec brakeman` | Static security scan | `ci.yml`, job `Brakeman + bundle-audit` |

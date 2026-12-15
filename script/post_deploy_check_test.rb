@@ -23,7 +23,7 @@
 #
 #   * GET /up/ready against releases with a dependency really broken (the job
 #     queue not running, Redis unreachable): it must answer 503 and name them;
-#   * bin/production-monitor, the every-15-minutes check, healthy and broken
+#   * bin/production-monitor, the daily check, healthy and broken
 #     (a dependency down, no revision, a certificate about to expire, a missing
 #     header);
 #   * the production log: JSON lines, and nothing a request carried in its

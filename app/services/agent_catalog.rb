@@ -31,6 +31,7 @@ class AgentCatalog
   # agent file not listed here is shown as a standalone (slash-command) agent.
   LOOP_STAGES = {
     'brainstormer' => 'Ideas',
+    'market-scout' => 'Ideas · weekly',
     'maintainer' => 'Ideas',
     'triager' => 'Ideas · Sentry intake',
     'product-judge' => 'Gates 0 and 1',
@@ -40,7 +41,6 @@ class AgentCatalog
     'reviewer' => 'Review',
     'qa' => 'QA',
     'risk-scorer' => 'Gate 2',
-    'test-author' => 'Gate 2',
     'migration-guard' => 'Gate 2',
     'visual-reviewer' => 'Gate 2',
     'privacy-auditor' => 'Gate 2',

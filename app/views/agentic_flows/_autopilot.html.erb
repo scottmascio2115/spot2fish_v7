@@ -31,6 +31,7 @@
     <figure class="af-diagram af-autopilot__run" aria-labelledby="autopilot-caption">
       <ol class="af-mini-flow af-autopilot__steps">
         <li><span class="af-node af-node--ext">Scheduled session</span> wakes up, resumes any cards in flight</li>
+        <li><span class="af-node af-node--agent">market-scout</span> once a week: what other fishing apps offer, what their users complain about, fishing news</li>
         <li><span class="af-node af-node--agent">brainstormer</span> new ideas, each tied to a pillar</li>
         <li><span class="af-node af-node--gate">product-judge</span> scores them, picks at most one feature</li>
         <li><span class="af-node af-node--agent">refiner → developers → reviewer → QA</span> cards, test-first build, independent proof</li>
@@ -44,4 +45,32 @@
       </figcaption>
     </figure>
   </div>
+  <h3 class="af-group-title" id="autopilot-run">The first scheduled run, Monday, December 14, 2026</h3>
+  <ol class="af-timeline" aria-labelledby="autopilot-run">
+    <li>
+      <span class="af-timeline__who af-node af-node--ext">1:53 AM</span>
+      <div><h3>Woke itself up</h3><p>A scheduled session started the loop. Nobody typed a command or picked an idea.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--gate">product-judge</span>
+      <div><h3>Picked a feature</h3><p>Of the brainstormer's ideas, the judge chose Bite mode: a big-button screen that logs a catch with one tap, for anglers with wet hands. It scored highest against the strategy.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--agent">developers</span>
+      <div><h3>Built and pushed back on itself</h3><p>The judge sent the first cards back for having too many criteria. QA failed the first build on a tie-break rule, and a fresh developer fixed it. Review, QA, the risk score and the privacy and visual checks then passed.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--ext">3:10 AM</span>
+      <div><h3>Shipped</h3><p>Released behind a flag that starts off, then gated and watched for 30 minutes. A second slice, an admin count of catches logged this way, followed at 4:32 AM.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--done">5:11 AM</span>
+      <div><h3>Turned on for admins</h3><p>The flag rollout run moved it to its first audience on its own, after both reviewer agents approved.</p></div>
+    </li>
+  </ol>
+  <p class="af-caption">
+    One question reached Scott during the run, at 2:14 AM: the feature added a new entry to the flag registry,
+    which then counted as a change to the loop's own rules. He said yes and made new, off-by-default flags exempt,
+    so the next run won't ask. That is the only kind of human input left: rules and hard stops, never starting the work.
+  </p>
 </section>

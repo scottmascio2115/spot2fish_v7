@@ -41,17 +41,10 @@ on:
       - "app/models/trophy.rb"
       - "app/services/trophy_awarder.rb"
       - "lib/smoke_gate.rb"
-      # Their specs, and what every spec loads.
-      - "spec/models/**"
-      - "spec/services/**"
-      - "spec/helpers/**"
-      - "spec/requests/**"
-      - "spec/controllers/**"
-      - "spec/lib/**"
-      - "spec/support/**"
-      - "spec/factories/**"
-      - "spec/*_helper.rb"
-      - "db/schema.rb"
+      # Not their specs: almost every pull request touches spec/, so listing
+      # it ran mutation testing on nearly every change. A spec change that
+      # lets a mutant survive is caught by the nightly run below, and the
+      # reviewer's check 10 still reads every change to config/mutation.yml.
       - "Gemfile.lock"
   schedule:
     - cron: "17 7 * * *"

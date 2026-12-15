@@ -9,6 +9,11 @@
      <div class="af-hero__copy">
       <p class="af-eyebrow">Engineering at Spot2Fish</p>
       <h1 class="af-hero__title">An autonomous software team of <%= @stats[:agents] %> AI agents, with one human who sets the rules</h1>
+      <a class="af-autorun" href="#autopilot">
+        <span class="af-autorun__dot" aria-hidden="true"></span>
+        <span><strong>No one presses start.</strong> <%= @autopilot&.schedule || 'Three nights a week' %>, the loop wakes
+        itself, picks a feature from the product strategy, builds it and ships it.</span>
+      </a>
       <p class="af-hero__lede">
         Spot2Fish is a production Rails and iOS app for anglers. A multi-agent loop built on Claude Code decides
         what to build, specs it, builds it test-driven in parallel (failing tests first, then the code), reviews and proves it, then ships it and
@@ -59,27 +64,28 @@
   </header>
 
   <nav class="af-toc" aria-label="On this page">
-    <a href="#recent">Recent wins</a>
-    <a href="#autopilot">Autopilot</a>
-    <a href="#principles">Principles</a>
     <a href="#loop">The loop</a>
-    <a href="#gate-2">Merge gate</a>
+    <a href="#recent">Recent wins</a>
     <a href="#deploy">Deploy &amp; watch</a>
+    <a href="#principles">Principles</a>
     <a href="#hard-stops">Hard stops</a>
+    <a href="#autopilot">Autopilot</a>
     <a href="#sentry">Self-repair</a>
     <a href="#lessons">Lessons</a>
+    <a href="#gate-2">Merge gate</a>
     <a href="#agents">Agents</a>
   </nav>
 
-  <%= render 'agentic_flows/recent_wins' %>
-  <%= render 'agentic_flows/autopilot', autopilot: @autopilot %>
-  <%= render 'agentic_flows/principles' %>
+  <%# Diagram first, then visual and text sections in turn: skimmers follow the diagrams, readers the text. %>
   <%= render 'agentic_flows/loop' %>
-  <%= render 'agentic_flows/gate_two' %>
+  <%= render 'agentic_flows/recent_wins' %>
   <%= render 'agentic_flows/deploy' %>
+  <%= render 'agentic_flows/principles' %>
   <%= render 'agentic_flows/hard_stops' %>
+  <%= render 'agentic_flows/autopilot', autopilot: @autopilot %>
   <%= render 'agentic_flows/sentry' %>
   <%= render 'agentic_flows/lessons' %>
+  <%= render 'agentic_flows/gate_two' %>
   <%= render 'agentic_flows/context' %>
   <%= render 'agentic_flows/agents', agents: @agents %>
   <%= render 'agentic_flows/schedule', agent_runs: @agent_runs, workflows: @workflows %>

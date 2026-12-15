@@ -14,7 +14,7 @@ Pull requests here are merged on a green CI run with no human check. That only w
 8. **System specs talk to the app and nothing else.** The browser resolves no other host (`spec/support/capybara.rb`): no fonts, map tiles or embeds. Do not assert on them, and do not wait for them.
 9. **Counting throttled requests? Pin the window.** Rack::Attack counts in windows aligned to the clock, so a burst that straddles :00, :20 or :40 never reaches its limit. Request specs that count attempts include the shared context `'at the start of a throttle window'` (`spec/support/throttle_window.rb`).
 
-Rules 1 to 5 are enforced by `bin/test-hygiene` (workflow `Test hygiene`, and the spec `spec/test_reliability/hygiene_spec.rb`, which also scans the repository). It reads `spec/`, `e2e/`, the Vitest files, the Swift test targets, `bin/` and the workflows.
+Rules 1 to 5 are enforced by `bin/test-hygiene` (the Lint workflow's `ERB lint + migration guard + test hygiene` job, and the spec `spec/test_reliability/hygiene_spec.rb`, which also scans the repository). It reads `spec/`, `e2e/`, the Vitest files, the Swift test targets, `bin/` and the workflows.
 
 ## Reproducing a CI failure
 
@@ -72,7 +72,7 @@ Fix the leak in the example that causes it, not by ordering the victim after it.
 | What | Where | Catches |
 | --- | --- | --- |
 | Random order, printed seed, reproduce command | every RSpec run (`spec/support/suite_order.rb`) | order dependence, as soon as an order exposes it |
-| `Test hygiene` | every pull request and push to main | focused tests; skips, sleeps, retries and fixed order without a reason |
+| `ERB lint + migration guard + test hygiene` (Lint) | every pull request and push to main | focused tests; skips, sleeps, retries and fixed order without a reason |
 | `Flake detection` | nightly, on demand (`workflow_dispatch`), and on pull requests that change the detector | see below |
 
 `Flake detection` (`.github/workflows/flake-detection.yml`, `bin/flake-detect`) runs:

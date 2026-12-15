@@ -223,7 +223,8 @@ Run all of them. A failure in 1 to 5 is a stop condition (section 5).
    request per line; with `LOG_FORMAT=plain` the line is `Completed 500`).
 
 7. From then on the release is watched without anyone looking: the production
-   monitor workflow every 15 minutes (`gh run list --workflow monitor.yml -L 8`)
+   Sentry uptime monitor on `/up/ready` (a downtime opens a Sentry issue), the
+   daily production monitor workflow (`gh run list --workflow monitor.yml -L 7`)
    and the operations check every 10 minutes (Sentry alerts and the
    `operations-check` cron monitor). `docs/operations.md` says what each alarm
    means and the first step for it.

@@ -23,8 +23,9 @@ module AgentLoop
   # auto-picked and waits for Scott.
   module UntrustedText
     # Idea sources whose Problem/Proposal were written by an agent that read
-    # untrusted text.
-    UNTRUSTED_SOURCES = %w[triager feedback release].freeze
+    # untrusted text (market: the market-scout, from other apps' pages and
+    # store reviews and from fishing news sites).
+    UNTRUSTED_SOURCES = %w[triager feedback release market].freeze
 
     # Zero-width, bidi-override and Unicode tag characters hide text from a
     # human reviewer while an agent still reads it.

@@ -41,6 +41,14 @@ RSpec.describe 'Agentic flow page', type: :request do
                                        'Marketing and SEO')
     end
 
+    it 'shows the weekly market scan as an idea source in the loop and the scheduled run' do
+      expect(response.body).to include('Six sources, plus failed releases',
+                                       'market-scout <small>other fishing apps, their reviews, fishing news</small>')
+      expect(response.body).to include('once a week: what other fishing apps offer, what their users complain about')
+      expect(response.body).to include('Once a week the market scout first reads')
+      expect(response.body).to include('Ideas · weekly', '/.claude/agents/market-scout.md')
+    end
+
     it 'highlights that the loop builds with test-driven development' do
       expect(response.body).to include('id="tdd"', 'Test-driven, at every level')
       expect(response.body).to include('end-to-end', 'request specs', 'unit specs', 'red before green')
@@ -61,6 +69,22 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body.index('id="recent"')).to be < response.body.index('id="autopilot"')
       expect(response.body).to include('A personal project, designed, built and operated by')
       expect(response.body).not_to include('id="case-study"', 'class="af-new"')
+    end
+
+    it 'says up front that no one starts the loop, and shows the first scheduled run' do
+      expect(response.body).to include('class="af-autorun"', 'No one presses start.',
+                                       'Mondays, Wednesdays and Fridays, 1:53 AM ET, the loop wakes')
+      expect(response.body).to include('Its own schedule', 'The first scheduled run, Monday, December 14, 2026')
+      expect(response.body).to include('never starting the work')
+      expect(response.body).not_to match(/no human intervention/i)
+    end
+
+    it 'opens with the loop diagram, then alternates visual and text sections' do
+      order = %w[loop recent deploy principles hard-stops autopilot sentry lessons gate-2 context agents schedule]
+      positions = order.map { |id| response.body.index(%(id="#{id}")) }
+
+      expect(positions).to all(be_present)
+      expect(positions).to eq(positions.sort)
     end
 
     it 'leaves out environment values and internal hosts' do

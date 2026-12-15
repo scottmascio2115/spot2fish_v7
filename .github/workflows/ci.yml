@@ -37,9 +37,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  tested-on-pr:
+    # On a push to main: did this workflow already pass, on this exact tree,
+    # in the pull request that was merged? Then the jobs below skip instead of
+    # running a second time before the deploy (script/ci/tested_on_pr.rb,
+    # docs/ci.md "No second run on main"). Pull requests skip this job and run
+    # everything. It never fails: any doubt is a full run.
+    name: Already passed on its pull request?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read       # the script
+      actions: read        # the pull request's runs of this workflow
+      pull-requests: read  # which pull request the push merged
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: script/ci
+      - name: Same tree, same workflow, green on the pull request?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby script/ci/tested_on_pr.rb
+
   lint:
     name: RuboCop
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -56,7 +84,8 @@ jobs:
 
   security:
     name: Brakeman + bundle-audit
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -75,7 +104,8 @@ jobs:
 
   boot:
     name: Production boot
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -136,7 +166,8 @@ jobs:
 
   js:
     name: Vitest
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -173,7 +204,8 @@ jobs:
   # `rspec` job below aggregates them under the stable check name "RSpec".
   test:
     name: RSpec (${{ matrix.leg }})
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -270,8 +302,8 @@ jobs:
     # `!cancelled()` makes it run (and fail) when a leg failed, instead of
     # being skipped; the rest is the same draft condition as every other job.
     name: RSpec
-    needs: test
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    needs: [tested-on-pr, test]
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -331,7 +363,8 @@ jobs:
 
   e2e:
     name: Playwright e2e
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: tested-on-pr
+    if: ${{ !cancelled() && needs.tested-on-pr.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
