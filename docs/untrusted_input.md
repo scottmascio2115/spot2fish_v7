@@ -42,8 +42,9 @@ Where it comes from:
 | App Store reviews, support mail | `feedback-analyst` | all of it |
 | Reported posts, spots, catches, comments | `moderation-assistant` | all of it |
 | Web pages, advisories, changelogs, videos | `brainstormer`, `maintainer`, `seo-writer`, `starter-feed-curator` | all of it |
+| Other fishing apps' pages and store reviews, fishing news sites | `market-scout` | all of it |
 | PR comments and reviews from anyone but Scott | every agent that reads a PR | all of it |
-| Ideas from `Source: triager`, `feedback` or `release` | `product-judge`, `refiner`, `developer`, `reviewer` | Problem, Proposal, Evidence, Risks: an agent wrote them from untrusted text |
+| Ideas from `Source: triager`, `feedback`, `release` or `market` | `product-judge`, `refiner`, `developer`, `reviewer` | Problem, Proposal, Evidence, Risks: an agent wrote them from untrusted text |
 
 ## The checks (hold even if an agent is fooled)
 

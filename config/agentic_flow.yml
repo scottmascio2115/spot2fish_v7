@@ -15,11 +15,13 @@ agent_runs:
     cadence: 3x weekly
     schedule: Mondays, Wednesdays and Fridays, 1:53 AM ET
     command: /feature-loop brainstorm
-    agents: [brainstormer, product-judge, refiner, developer, reviewer, qa, risk-scorer, migration-guard,
+    agents: [market-scout, brainstormer, product-judge, refiner, developer, reviewer, qa, risk-scorer, migration-guard,
              visual-reviewer, privacy-auditor, releaser, release-watcher]
     summary: >-
-      Resumes any cards in flight, then the brainstormer proposes ideas and the
-      product judge picks at most one. That feature goes through the full loop
+      Resumes any cards in flight. Once a week the market scout first reads
+      other fishing apps, their store reviews and fishing news sites for gaps
+      worth beating. Then the brainstormer proposes ideas and the product judge
+      picks at most one. That feature goes through the full loop
       behind a flag. If nothing clears the bar, nothing ships.
   - name: Sentry auto-fix
     cadence: Weekly

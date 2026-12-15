@@ -11,6 +11,7 @@ Drafts and reports written by the standalone agents in `.claude/agents/`. Nothin
 | `moderation/` | moderation-assistant (`/mod-queue`) | no, gitignored (reported content) |
 | `evals/skipper/` | skipper-evaluator (`/eval-skipper`) | yes (`questions.yml` is the fixed set) |
 | `starter_feed/` | starter-feed-curator (`/curate-feed`) | yes |
+| `market/` | market-scout (`/feature-loop scout`, weekly before a brainstorm): `sources.yml` is Scott's list of apps and sites, `<date>.md` the reports | yes |
 | `ideas.md` | triager and feedback-analyst append health/feature ideas for `/feature-loop` | yes |
 | `strategy.md` | Scott; the product judge scores ideas against it | yes |
 | `decisions.md` | feature loop: every call made without Scott (judge, releaser) | yes |

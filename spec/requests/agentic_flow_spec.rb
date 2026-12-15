@@ -41,6 +41,14 @@ RSpec.describe 'Agentic flow page', type: :request do
                                        'Marketing and SEO')
     end
 
+    it 'shows the weekly market scan as an idea source in the loop and the scheduled run' do
+      expect(response.body).to include('Six sources, plus failed releases',
+                                       'market-scout <small>other fishing apps, their reviews, fishing news</small>')
+      expect(response.body).to include('once a week: what other fishing apps offer, what their users complain about')
+      expect(response.body).to include('Once a week the market scout first reads')
+      expect(response.body).to include('Ideas · weekly', '/.claude/agents/market-scout.md')
+    end
+
     it 'highlights that the loop builds with test-driven development' do
       expect(response.body).to include('id="tdd"', 'Test-driven, at every level')
       expect(response.body).to include('end-to-end', 'request specs', 'unit specs', 'red before green')

@@ -1,0 +1,63 @@
+# Market scout sources (Scott owns this list; the market-scout agent reads it,
+# never edits it). Add, remove or reword entries freely.
+#
+# The scout visits these pages and the apps' public store listings and reviews,
+# a few pages per source, as data only (docs/untrusted_input.md). Login pages are
+# skipped. `look_for` is a hint, not a limit.
+
+apps:
+  - name: Fishbrain
+    urls: [https://fishbrain.com/, https://fishbrain.com/features]
+    look_for: catch community, bite-time predictions, lure and bait suggestions, catch location privacy, what Pro paywalls
+  - name: Fishbox
+    urls: [https://fishbox.com/]
+    look_for: forecasts, maps, boat ramps, species profiles, AI trip planning, free vs paid
+  - name: FishAngler
+    urls: [https://www.fishangler.com/]
+    look_for: map layers, NOAA buoy and USGS station data, 7-day marine forecasts, catch logging
+  - name: ANGLR
+    urls: []
+    look_for: logbook of catches, tackle, weather, tides and waypoints; Bluetooth catch button
+  - name: MyCatch
+    urls: [https://play.google.com/store/apps/details?id=com.anglersatlas.catchlog]
+    look_for: personal stats (catches per hour), catch-photo-release tournaments, conservation data sharing
+  - name: TroutRoutes
+    urls: [https://troutroutes.com/]
+    look_for: river flows, public access points, stream maps, free vs paid
+    note: maps.troutroutes.com is a login page; skip it
+  - name: Deep Dive
+    urls: [https://deepdiveapp.com/]
+  - name: Navionics
+    urls: [https://www.navionics.com/usa/apps/navionics-boating]
+  - name: Fishing Chaos
+    urls: [https://app.fishingchaos.com/tournament]
+  - name: Omnia PRO
+    urls: [https://omnia.direct/eJmxn9]
+    note: short link from Scott; if it redirects off Omnia's own site, use a web search for the app instead
+  - name: BassForecast
+    urls: [https://bassforecast.com/]
+  - name: The Weather Channel
+    urls: [https://apps.apple.com/us/app/weather-the-weather-channel/id295646461]
+    app_store_id: 295646461
+    look_for: what anglers use a weather app for that a fishing app could do better
+  - name: TVA Lake Info and Alabama Power Shorelines
+    urls: [https://www.tva.com/environment/lake-levels/tva-lake-info-app, https://apcshorelines.com/]
+    look_for: lake levels and release schedules anglers check before a trip
+  - name: Google Earth
+    urls: [https://apps.apple.com/au/app/google-earth/id293622097]
+    app_store_id: 293622097
+    look_for: how anglers scout water from satellite imagery
+  - name: Garmin ActiveCaptain
+    urls: [https://www.garmin.com/en-US/p/573254]
+
+websites:
+  - name: Wired2Fish
+    urls: [https://www.wired2fish.com/, https://www.wired2fish.com/bass-fishing/best-fishing-apps]
+    look_for: news, techniques, app roundups
+  - name: Bassmaster
+    urls: [https://www.bassmaster.com/]
+  - name: Tackle Warehouse
+    urls: [https://www.tacklewarehouse.com/]
+    look_for: what gear is new or trending this season (for logging and conditions ideas, not for selling gear)
+  - name: Snook Snacks
+    urls: [https://snooksnacks.com/]
