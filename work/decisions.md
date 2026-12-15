@@ -142,3 +142,4 @@ the bottom. Format:
 - 2026-12-14 orchestrator: S2F-040 merged 7b6d9e4 (rollback target v165); deploying, release-watcher spawned.
 - 2026-12-14 release-watcher: S2F-040 released as Heroku v166 (7b6d9e4); gate run 49256888368 success; Sentry watch 30 min healthy; no rollback.
 - 2026-12-14 orchestrator: run done. Bite mode (S2F-039 v165, S2F-040 v166) released, flag bite_mode off; judge rule: no wider than admins until S2F-040 released (now met). Gate exemption PR 294 waits for Scott.
+- 2026-12-15 01:45Z Scott ("go for it", thread "Win back and retain lapsed anglers") approved the first real sends of winback_email and trophy_beaten_notice, and S2F-037. Registry scott_approved_first_send set to 2026-12-14 (his ET date) for both, in a gate-file PR he merges; flag-rollout then moves each to pct:25 through its usual reviewers and watch.
