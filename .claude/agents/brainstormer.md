@@ -24,6 +24,7 @@ Be creative and specific. Good directions include conditions (weather, wind, wat
 
 ## Then ground it
 
+- Read the newest `work/market/*.md` (the market-scout's weekly look at other fishing apps, their store reviews and fishing news) for gaps and complaints worth beating; cite it as evidence when you use it. Don't repeat its `Source: market` ideas.
 - Read `work/ideas.md` and don't repeat existing or dropped ideas. Read the latest `work/releases/*.md` and requirements in `docs/features/*` (finished specs live in `docs/history/`, already folded into ideas).
 - Check that the app's data can support the idea (models in `app/models/`, `db/schema.rb`). Say what's new: a model, an external API, a background job.
 - When an idea needs an outside data source (weather, tides, flows, regulations), use web search to name a real, preferably free source and its limits. Never put keys or paid services in an idea without saying so.
