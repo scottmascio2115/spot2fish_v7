@@ -209,4 +209,32 @@ RSpec.describe TrophyBeatenNotice do
       expect(trophy.catch.user).to eq(challenger)
     end
   end
+
+  # The words the mailer and the push share. Built from unsaved records: Copy
+  # reads only the trophy's species, category and value and the previous
+  # catch's measurement.
+  describe TrophyBeatenNotice::Copy do
+    let(:pike) { build(:fish, name: 'Northern Pike') }
+
+    def copy_for(category, previous:, holder:)
+      measures = ->(value) { category == :length ? { length: value } : { weight: value } }
+      holder_catch = build(:catch, fish: pike, **measures.call(holder))
+      previous_catch = build(:catch, fish: pike, **measures.call(previous))
+      described_class.new(build(:trophy, fish: pike, category: category, catch: holder_catch), previous_catch)
+    end
+
+    it 'names the species in lower case under its category title, with whole inches for a length record' do
+      copy = copy_for(:length, previous: 24, holder: 26)
+
+      expect([copy.species, copy.trophy_title, copy.previous_measure, copy.new_measure])
+        .to eq(['northern pike', 'Longest Northern Pike', '24-inch', '26-inch'])
+    end
+
+    it 'rounds a weight record to one decimal, in pounds' do
+      copy = copy_for(:weight, previous: 5.24, holder: 6.76)
+
+      expect([copy.trophy_title, copy.previous_measure, copy.new_measure])
+        .to eq(['Heaviest Northern Pike', '5.2-pound', '6.8-pound'])
+    end
+  end
 end

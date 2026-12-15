@@ -40,6 +40,8 @@ on:
       - "app/models/trip.rb"
       - "app/models/trophy.rb"
       - "app/services/trophy_awarder.rb"
+      - "app/services/trophy_beaten_notice.rb"
+      - "app/jobs/trophy_beaten_notice_job.rb"
       - "lib/smoke_gate.rb"
       # Not their specs: almost every pull request touches spec/, so listing
       # it ran mutation testing on nearly every change. A spec change that
