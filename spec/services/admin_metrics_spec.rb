@@ -581,4 +581,76 @@ RSpec.describe AdminMetrics do
       expect(with_two).to be <= 2
     end
   end
+
+  # Bite mode (S2F-040): catches logged from bite mode over the last 7 days.
+  describe '#bite_mode_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:, via: nil)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via)
+    end
+
+    it 'bite_mode_stats counts bite-mode catches, share and anglers over 7 days, excluding test and house accounts' do
+      biter, other_biter, form_only = create_list(:user, 3)
+      log_catch(biter, at: now - 1.hour, via: 'bite_mode')
+      log_catch(biter, at: now - 2.days, via: 'bite_mode')
+      log_catch(biter, at: now - 3.days)
+      log_catch(other_biter, at: now - 7.days, via: 'bite_mode')
+      log_catch(form_only, at: now - 6.days)
+      log_catch(form_only, at: now - 5.days)
+      # Older than 7 days (a second past the edge): not counted.
+      log_catch(form_only, at: now - 7.days - 1.second, via: 'bite_mode')
+      log_catch(create(:user), at: now - 8.days)
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 1.hour, via: 'bite_mode')
+        log_catch(excluded, at: now - 1.hour)
+      end
+
+      expect(metrics.bite_mode_stats).to eq(
+        bite_catches: 3, all_catches: 6, share_pct: 50, bite_anglers: 2, catches_per_active_angler: 2.0
+      )
+    end
+
+    it 'bite_mode_stats rounds the share to a whole percent and the rate to one decimal' do
+      biter, form_only, third = create_list(:user, 3)
+      log_catch(biter, at: now - 1.day, via: 'bite_mode')
+      log_catch(form_only, at: now - 1.day)
+      log_catch(form_only, at: now - 2.days)
+      log_catch(third, at: now - 1.day)
+      log_catch(third, at: now - 2.days)
+      log_catch(third, at: now - 3.days)
+      log_catch(third, at: now - 4.days)
+
+      stats = metrics.bite_mode_stats
+      expect(stats[:share_pct]).to eq(14) # 1 of 7 = 14.28...
+      expect(stats[:share_pct]).to be_an(Integer)
+      expect(stats[:catches_per_active_angler]).to eq(2.3) # 7 / 3
+    end
+
+    it 'bite_mode_stats with no catches reports zero share' do
+      log_catch(create(:user), at: now - 8.days, via: 'bite_mode')
+
+      expect(metrics.bite_mode_stats).to eq(
+        bite_catches: 0, all_catches: 0, share_pct: 0, bite_anglers: 0, catches_per_active_angler: 0.0
+      )
+    end
+
+    it 'bite_mode_stats runs one query whatever the number of catches' do
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      create_list(:user, 4).each_with_index do |angler, i|
+        log_catch(angler, at: now - i.days, via: i.even? ? 'bite_mode' : nil)
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.bite_mode_stats }
+
+      expect(queries).to be <= 2
+    end
+  end
 end

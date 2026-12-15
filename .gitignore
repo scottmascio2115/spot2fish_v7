@@ -65,3 +65,6 @@ ios/**/DerivedData/
 /work/feedback/
 /work/moderation/
 spec/storage/legacy_adapter/Gemfile.lock
+
+# Flag-rollout reviewer screenshots (scratch, see .claude/agents/flag-reviewer-anglers.md)
+/work/flag-reviews/

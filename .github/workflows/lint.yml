@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   ruby:
-    name: ERB lint + migration guard
+    name: ERB lint + migration guard + test hygiene
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -50,6 +50,10 @@ jobs:
           esac
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base="HEAD~1"; fi
           bin/migration-guard --base "$base"
+      - name: Test hygiene (no focused, skipped, sleeping or retried tests without a reason)
+        # Was its own workflow (test-hygiene.yml); one runner fewer per commit.
+        if: ${{ !cancelled() }}
+        run: bin/test-hygiene
 
   js:
     name: ESLint + tsc

@@ -9,7 +9,7 @@ require 'uri'
 require_relative 'untrusted_text'
 
 module AgentLoop
-  # The daily Sentry hand-off for the feature loop (docs/agent_workflow.md,
+  # The weekly Sentry hand-off for the feature loop (docs/agent_workflow.md,
   # step 1e). Three moves, all deterministic, so no agent ever writes to Sentry:
   #
   #   intake   which unresolved issues nobody is working on yet (read-only)

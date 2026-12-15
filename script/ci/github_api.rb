@@ -46,6 +46,20 @@ module Ci
         .flat_map { |f| [f['filename'], f['previous_filename']] }.compact.uniq
     end
 
+    def commit(sha) = get("commits/#{sha}")
+
+    # Pull requests GitHub associates with a commit (for a merge commit: the
+    # pull request it merged).
+    def commit_pulls(sha) = pages("commits/#{sha}/pulls?per_page=100").flatten
+
+    # ahead_by / behind_by / status of head relative to base.
+    def compare(base, head) = get("compare/#{base}...#{head}?per_page=1")
+
+    def workflow_runs(file, head_sha:, event:)
+      pages("actions/workflows/#{file}/runs?head_sha=#{head_sha}&event=#{event}&per_page=100")
+        .flat_map { |page| page['workflow_runs'] }
+    end
+
     def rerun_failed_jobs(run_id) = gh('api', '-X', 'POST', "repos/#{@repo}/actions/runs/#{run_id}/rerun-failed-jobs")
 
     private

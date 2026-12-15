@@ -4,15 +4,15 @@
   <p class="af-kicker">The roster</p>
   <h2 id="agents-title">Every AI agent, and what it's for</h2>
   <p class="af-lede">
-    Read live from the agent definitions in the repo, so this list is always the team that's actually
-    running: <%= pluralize(loop_agents.size, 'agent') %> in the feature loop and
-    <%= pluralize(standalone.size, 'standalone agent') %> behind slash commands. Standalone agents only draft or
-    read; none of them posts, submits, moderates or commits.
+    Generated from the agent definitions in the repo: <%= pluralize(loop_agents.size, 'agent') %> in the feature
+    loop and <%= pluralize(standalone.size, 'standalone agent') %> started by a slash command or a scheduled run.
+    Standalone agents only draft or read; none of them posts, submits, moderates or commits.
   </p>
 
-  <% [['In the feature loop', loop_agents, 'loop'], ['Standalone, on demand', standalone, 'standalone']].each do |heading, group, key| %>
+  <% [['In the feature loop', loop_agents, 'loop'], ['Standalone', standalone, 'standalone']].each do |heading, group, key| %>
     <% next if group.empty? %>
-    <h3 class="af-group-title" id="agents-<%= key %>"><%= heading %> <span><%= group.size %></span></h3>
+    <details class="af-agents-group" <%= 'open' if key == 'loop' %>>
+    <summary class="af-group-title" id="agents-<%= key %>"><%= heading %> <span><%= group.size %></span></summary>
     <ul class="af-agents" aria-labelledby="agents-<%= key %>">
       <% group.each do |agent| %>
         <li class="af-agent">
@@ -30,11 +30,10 @@
           <% end %>
           <p class="af-agent__meta">
             <%= link_to agent.name, af_repo_url("blob/main/.claude/agents/#{agent.name}.md"), class: 'af-agent__file' %>
-            <span><%= agent.model_label %></span>
-            <span title="<%= agent.tools.join(', ') %>"><%= pluralize(agent.tools.size, 'tool') %></span>
           </p>
         </li>
       <% end %>
     </ul>
+    </details>
   <% end %>
 </section>

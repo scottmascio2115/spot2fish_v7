@@ -1,0 +1,5 @@
+<%= turbo_stream.replace 'bite_tally', partial: 'bite_mode/tally',
+                                       locals: { bite_session: @bite_session, spot: @spot, since: @since } %>
+<% if flash[:notice] %>
+  <%= turbo_stream.prepend 'flash', partial: 'layouts/flash_messages' %>
+<% end %>

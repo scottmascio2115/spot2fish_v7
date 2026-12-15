@@ -827,6 +827,10 @@ test.describe('angler journeys', () => {
     await navigate(admin, testInfo, '/admin');
     await expect(admin.locator('.admin__sidebar')).toBeVisible();
     await expect(admin.locator('canvas').first()).toBeVisible();
+    // S2F-040: the bite mode panel (counts only) shows whatever the flag stage.
+    const biteMode = admin.locator('#bite-mode');
+    await expect(biteMode.getByRole('heading', { name: 'Bite mode', exact: true })).toBeVisible();
+    await expect(biteMode).toContainText('Catches per angler who logged');
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
@@ -992,6 +996,69 @@ test.describe('angler journeys', () => {
     const member = await signedInPage(browser, anglers.owner);
     const personal = await member.request.get('/fishing-spots');
     expect(personal.headers()['cache-control']).toBe('max-age=300, private, must-revalidate');
+  });
+
+  test('bite mode: log three fish in three taps, undo one, the logbook keeps them private', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const spotName = `Bite Cove ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+
+    // The owner's spot page offers bite mode; it opens on /catches/bite for that spot.
+    await angler.goto(`/spots/${spot.id}`);
+    await angler.getByRole('link', { name: /bite mode/i }).click();
+    await expect(angler).toHaveURL(new RegExp(`/catches/bite\\?spot_id=${spot.id}`));
+    await expect(angler.getByRole('heading', { level: 1 })).toContainText(spotName);
+    const tally = angler.locator('#bite_tally');
+    await expect(tally).toContainText('No fish yet this session');
+    await expect(angler.getByRole('button', { name: /undo last/i })).toHaveCount(0);
+
+    // One tap per fish; the page stays put and only the tally changes.
+    const bass = angler.locator('.m3-bite-mode__species').getByRole('button', { name: 'Largemouth Bass' });
+    await bass.click();
+    await expect(tally).toContainText('1 Largemouth Bass this session');
+    await expectFlash(angler, 'Logged Largemouth Bass.');
+    const tappedAt = Date.now();
+
+    // Any catalog species through "Other".
+    await angler.locator('.m3-bite-mode__other summary').click();
+    await angler.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: species });
+    await angler.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' }).click();
+    await expect(tally).toContainText(`1 Largemouth Bass, 1 ${species} this session`);
+
+    // A second Largemouth Bass. A repeat of the same species inside three
+    // seconds is taken for a double tap, so the angler's next fish comes later.
+    // sleep-ok: the three-second double-tap window is the behaviour under test
+    await angler.waitForTimeout(Math.max(0, 3_200 - (Date.now() - tappedAt)));
+    await bass.click();
+    await expect(tally).toContainText(`2 Largemouth Bass, 1 ${species} this session`);
+    await expect(angler).toHaveURL(/\/catches\/bite/);
+
+    // Undo takes back the newest one only.
+    await angler.getByRole('button', { name: /undo last/i }).click();
+    await expect(tally).toContainText(`1 Largemouth Bass, 1 ${species} this session`);
+    await expectFlash(angler, 'Removed the last catch.');
+
+    // The logbook keeps both, private.
+    await angler.getByRole('link', { name: /done/i }).click();
+    await expect(angler).toHaveURL(/\/catches$/);
+    const logged = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: species });
+    await expect(logged).toHaveCount(1);
+    await expect(angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: 'Largemouth Bass' })).toHaveCount(1);
+    const catchPath = `/catches/${((await logged.getAttribute('id')) as string).replace('catch_', '')}`;
+
+    // Nobody else sees them: not in a follower's feed, not by URL.
+    for (const path of ['/feed', '/feed?type=catches', `/profiles/${anglers.angler.id}?type=catches`]) {
+      await crew.goto(path);
+      expect(await crew.content(), `${path} must not show a bite-mode catch`).not.toContain(species);
+    }
+    await crew.goto(catchPath);
+    await expect(crew).toHaveURL(/\/spots$/);
+    await expectFlash(crew, 'Record not found');
   });
 
   test('recast: a recast reaches the recaster\'s crew, survives a reload, and undoing it takes it back', async ({ browser }, testInfo) => {

@@ -15,38 +15,33 @@ agent_runs:
     cadence: 3x weekly
     schedule: Mondays, Wednesdays and Fridays, 1:53 AM ET
     command: /feature-loop brainstorm
-    agents: [brainstormer, product-judge, refiner, developer, reviewer, qa, risk-scorer, migration-guard,
+    agents: [market-scout, brainstormer, product-judge, refiner, developer, reviewer, qa, risk-scorer, migration-guard,
              visual-reviewer, privacy-auditor, releaser, release-watcher]
     summary: >-
-      Nobody starts it. It first resumes any cards already in flight, then the
-      brainstormer proposes ideas tied to the product strategy and the product
-      judge picks at most one. That feature is built behind a flag, reviewed,
-      QA'd, risk-scored, merged, auto-deployed, gated in production and watched
-      in Sentry for 30 minutes, with rollback-then-fix if the release fails.
-      If nothing clears the judge's bar, nothing ships.
+      Resumes any cards in flight. Once a week the market scout first reads
+      other fishing apps, their store reviews and fishing news sites for gaps
+      worth beating. Then the brainstormer proposes ideas and the product judge
+      picks at most one. That feature goes through the full loop
+      behind a flag. If nothing clears the bar, nothing ships.
   - name: Sentry auto-fix
     cadence: Weekly
     schedule: Wednesdays, 9:40 PM ET
     command: /feature-loop sentry
-    agents: [triager, refiner, product-judge, developer, reviewer, qa, risk-scorer, releaser]
+    agents: [triager, refiner, product-judge, developer, reviewer, qa, risk-scorer, releaser, release-watcher]
     summary: >-
-      Resolves the Sentry issues whose fix has shipped, passed the post-deploy
-      gate and stayed quiet through a 12-hour soak, then takes in up to five
-      new ones. The triager groups them and finds the likely cause; each real
-      bug becomes an idea that goes through the full loop, from cards to a
-      merged, deployed and gated fix.
+      Closes issues whose fix has shipped and stayed quiet for 12 hours, then
+      takes in up to five new ones. The triager finds the likely cause, and
+      each real bug goes through the full loop as a fix.
   - name: Feature flag rollout
     cadence: Every 3 hours
     schedule: Every 3 hours, at 44 minutes past
     command: /flag-rollout
     agents: [flag-reviewer-break, flag-reviewer-anglers]
     summary: >-
-      Widens each shipped feature one stage at a time: admins, then a quarter
-      of members, then everyone. Before every step two adversarial reviewers
-      ask "will it break?" and "is it good for anglers?", and both must
-      approve; a 30-minute Sentry watch follows and a red one steps the flag
-      back at once. Once a feature has been on for everyone for three days, its
-      flag is queued for removal so dead flags don't pile up.
+      Moves each shipped feature one stage at a time: admins, then 25% of
+      anglers, then everyone. Two reviewer agents must both approve each step,
+      and a failed 30-minute Sentry watch steps the flag back. A flag is queued
+      for removal three days after it reaches everyone.
   - name: Health digest
     cadence: Weekly
     schedule: Mondays, 7:47 AM ET
@@ -59,14 +54,14 @@ agent_runs:
 
 workflows:
   smoke.yml: >-
-    End-to-end smoke test of production: curl checks of health, the deployed
-    revision, HTTPS, security headers, public pages, robots and sitemap, then
-    Playwright journeys through the main signed-out and signed-in flows.
-    The same workflow is the post-deploy gate after every merge.
+    Checks production health, the deployed version, HTTPS, security headers,
+    public pages, robots and sitemap, then runs Playwright through the main
+    signed-out and signed-in flows. The same workflow is the post-deploy gate.
   monitor.yml: >-
-    Uptime record: every dependency (database, Redis, job queue, storage), the
-    live commit, the TLS certificate and security headers. Red only when a
-    retry a minute later fails too.
+    Once a day, checks every dependency (database, Redis, job queue, storage),
+    the live commit, the TLS certificate and security headers. Alerts only if a
+    retry a minute later also fails. Minute-level uptime is a Sentry uptime
+    monitor.
   mutation.yml: >-
     Mutation testing of the files where a wrong line is a privacy leak, an
     authorization hole or runaway AI spend: every injected fault must make a

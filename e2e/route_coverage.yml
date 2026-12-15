@@ -86,6 +86,10 @@ catches#show:
 catches#edit:
   public: false
   ci: [e2e/journeys.spec.ts]
+bite_mode#show:
+  public: false
+  ci: [e2e/journeys.spec.ts]
+  other: Behind the bite_mode flag (off in production) and the journey writes catches, so no production smoke opens it.
 trophies#index:
   public: false
   smoke: [e2e/smoke.spec.ts, e2e/features.spec.ts]

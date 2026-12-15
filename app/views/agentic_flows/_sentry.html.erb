@@ -45,10 +45,10 @@
     </ol>
 
     <figcaption id="sentry-caption" class="af-caption">
-      Sessions are disposable, so the loop keeps no state of its own: it lives in notes on each Sentry issue
-      and in <%= af_code('Sentry-Issue:') %> lines in pull request bodies. Only one script,
-      <%= af_code('bin/sentry-sync', path: 'bin/sentry-sync') %>, is allowed to write to Sentry; no agent
-      can resolve, ignore or comment on an issue.
+      Sessions are disposable, so the loop's state lives in notes on each Sentry issue and in
+      <%= af_code('Sentry-Issue:') %> lines in pull requests. Only
+      <%= af_code('bin/sentry-sync', path: 'bin/sentry-sync') %> writes to Sentry; no agent can resolve, ignore or
+      comment on an issue.
     </figcaption>
   </figure>
 </section>

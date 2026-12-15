@@ -1,13 +1,13 @@
 <%# The loop starting itself on a schedule. Schedule and command: config/agentic_flow.yml (first agent run). Goals and pillars: work/strategy.md. %>
 <section class="af-section af-autopilot" id="autopilot" aria-labelledby="autopilot-title">
-  <p class="af-kicker"><span class="af-new">New</span> Autopilot</p>
+  <p class="af-kicker">Autopilot</p>
   <h2 id="autopilot-title">Nobody presses go: the loop ships features on its own schedule</h2>
   <p class="af-lede">
     <% if autopilot %>On <strong><%= autopilot.schedule %></strong>,<% else %>Several nights a week,<% end %>
-    a scheduled Claude Code session starts the loop with no prompt from anyone. Agents invent features, a judge
-    picks the one that best serves a written product strategy, and the same pipeline that handles human ideas
-    specs it, builds it, proves it, deploys it behind a flag and watches production. The morning starts with a
-    shipped feature, or a note in the decision log saying why nothing cleared the bar.
+    a scheduled Claude Code session starts the loop with no prompt from anyone. Agents propose features, a judge
+    picks the one that best fits the written product strategy, and the same pipeline that handles Scott's ideas
+    builds, proves, deploys and monitors it behind a flag. Each run ends with a shipped feature or a decision-log
+    entry saying why nothing cleared the bar.
   </p>
 
   <div class="af-autopilot__grid">
@@ -22,27 +22,55 @@
         <div><dt>fishing spots saved</dt><dd>10,000</dd></div>
       </dl>
       <ul class="af-pillars" aria-label="Strategy pillars">
-        <li><b>Reliability</b> Production errors and flaky tests come before new features.</li>
-        <li><b>Cutting-edge features</b> One bold, flagged bet a month, inside the AI spend caps.</li>
-        <li><b>Growth and SEO</b> Public pages, share and invite loops; no paid acquisition.</li>
+        <li><b>Reliability and polish</b> Production errors and flaky tests come before new features.</li>
+        <li><b>Standout features</b> One bold, flagged bet a month, inside the AI spend caps.</li>
+        <li><b>Marketing and SEO</b> Public pages, share and invite loops; no paid acquisition.</li>
       </ul>
     </div>
 
     <figure class="af-diagram af-autopilot__run" aria-labelledby="autopilot-caption">
       <ol class="af-mini-flow af-autopilot__steps">
         <li><span class="af-node af-node--ext">Scheduled session</span> wakes up, resumes any cards in flight</li>
+        <li><span class="af-node af-node--agent">market-scout</span> once a week: what other fishing apps offer, what their users complain about, fishing news</li>
         <li><span class="af-node af-node--agent">brainstormer</span> new ideas, each tied to a pillar</li>
         <li><span class="af-node af-node--gate">product-judge</span> scores them, picks at most one feature</li>
         <li><span class="af-node af-node--agent">refiner → developers → reviewer → QA</span> cards, test-first build, independent proof</li>
         <li><span class="af-node af-node--check">bin/risk-score</span> merge gate, plus migration, visual and privacy checks</li>
         <li><span class="af-node af-node--agent">releaser → release-watcher</span> deploy, smoke gate, 30-minute Sentry watch</li>
-        <li><span class="af-node af-node--done">Shipped behind a flag</span> four weeks later, a keep-or-kill review</li>
+        <li><span class="af-node af-node--done">Shipped behind a flag</span> reviewed four weeks later: keep or kill</li>
       </ol>
       <figcaption id="autopilot-caption" class="af-caption">
-        Running on a schedule doesn't loosen any safety rules. Agents still won't build anything on the off-limits
-        list, still stop and wait for a person on risky changes, still give up after a few failed tries, and still
-        roll back any release that breaks. The only difference is that nobody has to type the command to start a run.
+        The schedule loosens no safety rules. Off-limits work is still refused, risky changes still wait for a
+        person, repeated failures still stop the run, and a broken release is still rolled back.
       </figcaption>
     </figure>
   </div>
+  <h3 class="af-group-title" id="autopilot-run">The first scheduled run, Monday, December 14, 2026</h3>
+  <ol class="af-timeline" aria-labelledby="autopilot-run">
+    <li>
+      <span class="af-timeline__who af-node af-node--ext">1:53 AM</span>
+      <div><h3>Woke itself up</h3><p>A scheduled session started the loop. Nobody typed a command or picked an idea.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--gate">product-judge</span>
+      <div><h3>Picked a feature</h3><p>Of the brainstormer's ideas, the judge chose Bite mode: a big-button screen that logs a catch with one tap, for anglers with wet hands. It scored highest against the strategy.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--agent">developers</span>
+      <div><h3>Built and pushed back on itself</h3><p>The judge sent the first cards back for having too many criteria. QA failed the first build on a tie-break rule, and a fresh developer fixed it. Review, QA, the risk score and the privacy and visual checks then passed.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--ext">3:10 AM</span>
+      <div><h3>Shipped</h3><p>Released behind a flag that starts off, then gated and watched for 30 minutes. A second slice, an admin count of catches logged this way, followed at 4:32 AM.</p></div>
+    </li>
+    <li>
+      <span class="af-timeline__who af-node af-node--done">5:11 AM</span>
+      <div><h3>Turned on for admins</h3><p>The flag rollout run moved it to its first audience on its own, after both reviewer agents approved.</p></div>
+    </li>
+  </ol>
+  <p class="af-caption">
+    One question reached Scott during the run, at 2:14 AM: the feature added a new entry to the flag registry,
+    which then counted as a change to the loop's own rules. He said yes and made new, off-by-default flags exempt,
+    so the next run won't ask. That is the only kind of human input left: rules and hard stops, never starting the work.
+  </p>
 </section>

@@ -18,15 +18,24 @@ if [[ -x /opt/node24/bin/node ]] && ! node -v 2>/dev/null | grep -q '^v2[4-6]'; 
   log "using Node $(node -v)"
 fi
 
-# Ruby: Gemfile pins .ruby-version. rbenv can only build it if the container's
-# network allows cache.ruby-lang.org.
+# Ruby: Gemfile pins .ruby-version. The image's ruby-build can be older than
+# the pinned patch release, so when rbenv doesn't know it, build it with a
+# fresh ruby-build from GitHub (needs github.com and cache.ruby-lang.org; about
+# 5 minutes once per container). Without the right Ruby nothing boots: no
+# specs, no `bin/dev`, no flag-rollout screenshots.
 want="$(cat .ruby-version)"
 if ! ruby -v 2>/dev/null | grep -q "ruby $want"; then
   if command -v rbenv >/dev/null && rbenv install -s "$want" >/dev/null 2>&1; then
     log "installed Ruby $want"
+  elif command -v rbenv >/dev/null && fresh="$(mktemp -d)" &&
+       git clone -q --depth 1 https://github.com/rbenv/ruby-build.git "$fresh" >/dev/null 2>&1 &&
+       MAKE_OPTS=-j"$(nproc)" "$fresh/bin/ruby-build" "$want" "$(rbenv root)/versions/$want" >/dev/null 2>&1; then
+    rbenv rehash >/dev/null 2>&1
+    gem install bundler -N -q >/dev/null 2>&1
+    log "installed Ruby $want with a fresh ruby-build"
   else
     log "Ruby $want is not available (have $(ruby -e 'print RUBY_VERSION' 2>/dev/null))."
-    log "Allow cache.ruby-lang.org in the environment's network settings so rbenv can install it."
+    log "Allow github.com and cache.ruby-lang.org in the environment's network settings so it can be built."
   fi
 fi
 

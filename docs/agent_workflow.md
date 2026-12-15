@@ -5,12 +5,12 @@ runs `/feature-loop` is the **orchestrator** and follows this file exactly.
 Design rationale: the "Spot2fish multi-agent feature workflow: architecture" doc.
 
 ```
-ideas (scott | brainstormer | maintainer | triager | feedback-analyst | Sentry intake | failed release)
+ideas (scott | brainstormer | market-scout | maintainer | triager | feedback-analyst | Sentry intake | failed release)
   -> [GATE 0: product-judge picks]  -> refine into cards
   -> [GATE 1: product-judge approves cards]
   -> develop (parallel) -> code review -> QA
   -> [GATE 2: pre-merge checks]
-       risk-scorer  --more_tests-->  test-author  --> risk-scorer (until auto_merge)
+       risk-scorer  --more_tests-->  qa (risk gaps) --> risk-scorer (until auto_merge)
        migration-guard (schema cards) · visual-reviewer (UI cards) · privacy-auditor (spot/public cards)
   -> releaser merges ONE card  (the merge is the deploy: Heroku auto-deploys main once CI is green)
   -> release-watcher: Heroku released the sha? -> post-deploy gate (curl checks + Playwright)
@@ -36,9 +36,10 @@ From the repo root, start Claude Code (`claude`, or a cloud session on this repo
 /feature-loop idea "Tide and solunar times on each spot"   # kick off with YOUR idea
 /feature-loop brainstorm                      # let the agents invent ideas
 /feature-loop brainstorm trip planning        # ...focused on an area
+/feature-loop scout                           # look at other fishing apps, their reviews and fishing news, add ideas
 /feature-loop health                          # audit security, upgrades, tech debt, CI
 /feature-loop health security                 # ...focused on one of those
-/feature-loop sentry                          # daily: fix new Sentry issues, resolve shipped ones
+/feature-loop sentry                          # weekly: fix new Sentry issues, resolve shipped ones
 /feature-loop refine I-004                    # skip brainstorming, card up an idea
 /feature-loop card work/cards/S2F-007-x.md    # build a card you wrote yourself
 /feature-loop                                 # resume wherever the board stands
@@ -57,12 +58,12 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Autonomy | full (`supervised` = Scott approves at gates 0, 1, 2) |
 | Max parallel developers | 2 |
 | Retry cap per stage (review, QA) | 3 |
-| Test-author rounds before a card is blocked | 3 |
+| Risk-gap rounds (QA closing `more_tests` gaps) before a card is blocked | 3 |
 | Conflict-resolver attempts before a card is blocked | 2 |
 | Refine rounds (judge sends cards back) | 2 |
 | Max cards per batch | 5 |
 | Judge minimum score to pick an idea | 3.5 of 5 |
-| Max releases per day | 6 code releases (merges to `main`). Turning a feature flag on or widening its audience is not a release and does not count (Scott 2026-12-14: move fast). Each release still waits for the previous one's watch, rule 8 |
+| Max releases per day | 6 code releases (merges to `main`). Turning a feature flag on or widening its audience is not a release and does not count (Scott 2026-12-14: move fast), and neither is a records-only merge (rule 12). Each release still waits for the previous one's watch, rule 8 |
 | Deploy method | Heroku GitHub auto-deploy of `main`, with "wait for CI to pass" (on since 2026-12-12): every merge deploys once CI on `main` is green. The release-watcher proves it did (step 8b) |
 | Release wait | 35 minutes from merge for Heroku to release the sha (CI on `main`, then build and release phase) |
 | Post-deploy gate | `.github/workflows/smoke.yml`, started by Heroku's GitHub deployment status once the release is live (by hand, only after the release: `gh workflow run smoke.yml --ref main -f expected_revision=<sha> -f wait_minutes=5`): `bin/post-deploy-check`, then every Playwright spec that is safe against production. A successful run is the only pass |
@@ -98,7 +99,7 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 | `billing` | `lib/azure_service.rb`, Azure cost docs, Skipper prompt-cap constants in `AiController`, `Procfile`/`app.json` (dynos, add-ons), any paid API |
 | `user_data_deletion` | dropping tables or columns, `delete_all`/`destroy_all`/raw `DELETE` in migrations, rake tasks or seeds |
 | `app_store` | anything under `ios/` (needs a supervised `bin/ios-test`), fastlane, App Store submission |
-| `gate_integrity` | the loop changing its own gates: `.github/`, `bin/verify`, the gate scripts, `.claude/`, this file, RuboCop/Brakeman/gitleaks/prosopite config, and any skipped, focused or deleted test |
+| `gate_integrity` | the loop changing its own gates: `.github/`, `bin/verify`, the gate scripts, `.claude/`, this file, RuboCop/Brakeman/gitleaks/prosopite config, `docs/feature_flags.yml`, and any skipped, focused or deleted test. Exempt (Scott, 2026-12-14): a `docs/feature_flags.yml` diff that only adds new flag entries, each starting off (no stage field, no `FEATURE_<NAME>` set elsewhere in the diff), in class `admin_only`/`ui`/`notify`/`email` (email: `emails_per_day` set, `scott_approved_first_send: null`), documented fields only (`script/agent_loop/new_flag_entries.rb`). A new `privacy`/`ai_spend` entry, or any edit, removal or reordering of an existing entry or other change to that file, is still a stop |
 | `product` | a question the judge can't answer from `work/strategy.md` (pricing, legal, brand voice, the never-list) |
 
 ## Ground rules for the orchestrator
@@ -150,6 +151,17 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
     your turn: spawn the `release-watcher` in the same message as the next
     agents (developers, reviewers, catch-up merges) so the work carries on,
     and post Scott a short status line before any long wait.
+12. **Records ride along, they are not releases** (Scott, 2026-12-14). A PR
+    whose every file is a loop record (`work/cards/*.md` except
+    `_template.md`, `work/decisions.md`, `work/ideas.md`, `work/releases/`,
+    `work/triage/`, `work/release_notes/`, `work/evals/`) changes nothing that
+    runs. Keep one open records PR per run on your thread branch and let the
+    releaser merge it in the gap right after a card's watch ends (or once the
+    board is quiet at the end of the run): it does not count toward `Max
+    releases per day` and gets no 30-minute Sentry watch. Its `CI gate` must
+    still be green, and the release-watcher only confirms Heroku released it
+    and the automatic post-deploy gate passed. A records PR that touches
+    anything else (including `work/strategy.md`) is a normal release.
 
 ## Card statuses (only the orchestrator changes `status`)
 
@@ -158,7 +170,7 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 | `proposed` | Refiner wrote it | `product-judge` mode cards (supervised: ask Scott) |
 | `approved` | Judge or Scott approved | `developer` (if dependencies merged and a slot is free) |
 | `in_dev` | Developer working, or fixing findings | wait / `developer` |
-| `in_review` | PR open, `bin/verify` green | `reviewer` |
+| `in_review` | PR open, quick checks green (`CI gate` may still be running) | `reviewer` |
 | `in_qa` | Review approved | `qa` |
 | `in_checks` | QA passed | pre-merge checks (step 6) |
 | `ready_to_release` | Every check passed | `releaser` (supervised: gate 2, ask Scott) |
@@ -181,14 +193,16 @@ he already chose it.
 
 **b. Brainstormed** (agent: `brainstormer`): spawn when Scott asks, or when
 there are no `approved`/`in_*` cards left at the end of a loop.
-Prompt: "Add 5 ideas to `work/ideas.md`" plus any focus Scott gave.
+Prompt: "Add 5 ideas to `work/ideas.md`" plus any focus Scott gave. Before
+it, if the newest `work/market/<date>.md` is more than 7 days old (or there is
+none), run step 1g first, so the market scan happens about once a week.
 
 **c. Health and maintenance** (agent: `maintainer`, `/feature-loop health [focus]`):
 the maintainer audits security advisories, outdated dependencies, Ruby/Rails/
 Node/iOS versions against EOL dates, CI, flaky tests and code health, then adds
 up to 5 `Kind: health` ideas, most urgent first. Health cards follow the same
 loop with two extra rules: a major upgrade (Ruby, Rails, a major gem) is always
-its own card and ships alone, and its acceptance criteria include "`bin/verify`
+its own card and ships alone, and its acceptance criteria include "`CI gate`
 green with no new deprecation warnings" plus the specific audit command coming
 back clean.
 
@@ -198,15 +212,16 @@ yarn packages and GitHub Actions. It ignores gem and yarn major versions and
 Swift packages, so those upgrades still come through this audit.
 
 **d. Signals** (agents: `triager`, `feedback-analyst`, `skipper-evaluator`):
-at the start of each loop in full autonomy, if `SENTRY_AUTH_TOKEN` is set run
-the `triager` (last 7 days); if Scott dropped review or support exports where
+at the start of each loop in full autonomy run the `triager` in `signals`
+mode (production health and report patterns, last 7 days; Sentry issues are
+step 1e's, which claims them so no issue becomes two ideas); if Scott dropped review or support exports where
 `/feedback` expects them, run the `feedback-analyst`. Both append evidence-backed
 ideas to `work/ideas.md`. They are the judge's main evidence. Then run
 `bin/untrusted-scan --ideas work/ideas.md`: any idea it lists is
 `Status: needs-scott` before gate 0 sees it.
 
-**e. Sentry, daily** (`/feature-loop sentry`; the daily scheduled session runs
-it). Needs `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (and `SENTRY_URL`
+**e. Sentry, weekly** (`/feature-loop sentry`; the weekly scheduled session,
+Wednesdays 9:40 PM ET, runs it). Needs `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (and `SENTRY_URL`
 if the org is not on `https://sentry.io`) and the Sentry host allowed by the
 session's network policy. If they are missing, say so once and run the plain
 loop instead. Every Sentry write goes through `bin/sentry-sync`:
@@ -282,6 +297,18 @@ own release and watch. Its release passing marks the original card
 `released` too. When `<n>` is above `Release fix attempts`, the watcher
 leaves the idea `Status: new` and the card goes to `needs_scott` instead.
 
+**g. Market scan, weekly** (agent: `market-scout`, `/feature-loop scout`, or
+step 1b when the last report is over 7 days old): it reads the sources Scott
+keeps in `work/market/sources.yml` (other fishing apps, their public store
+reviews, fishing news and websites), public pages only and a few per source,
+writes `work/market/<date>.md` and appends up to 5 `Source: market` ideas.
+Prompt: "Scan the market sources and add up to 5 ideas". Every page it read is
+untrusted, so then run `bin/untrusted-scan --ideas work/ideas.md
+work/market/<date>.md`: a listed idea is `Status: needs-scott`; if the report
+itself is listed, every idea from that run is. Market ideas are features and go
+through gate 0 like the brainstormer's; nothing skips it because another app
+has it. A run where no page loads writes the report anyway and adds no ideas.
+
 ### GATE 0: pick the idea (agent: `product-judge`, mode `ideas`)
 Prompt: "Mode ideas." It scores every `new` idea against `work/strategy.md` and
 the evidence, picks at most one feature and one health idea above the minimum
@@ -313,11 +340,14 @@ independent cards in the same message so they run concurrently. Prompt: "Impleme
 Branch name: `card/<id>-<slug>` from the latest `origin/main`.
 The developer works test-driven: failing e2e (Playwright), integration
 (request) and unit specs first, committed before the code, then the code that
-turns them green (`.claude/agents/developer.md` step 2). QA and the test author
-still come after it as independent checks.
-When it returns, check the card's `## Dev` section has a PR link,
-"bin/verify: green" (in a cloud session, the stage list from "Running in a
-cloud session") and a `Red first:` list. Then set `pr`, `status: in_review`.
+turns them green (`.claude/agents/developer.md` step 2). QA still comes after
+it as an independent check, and closes the risk scorer's gaps at gate 2.
+When it returns, check the card's `## Dev` section has a PR link, the
+quick checks that passed and a `Red first:` list. Nobody in the loop runs the
+full `bin/verify` (Scott, 2026-12-14): CI runs the whole suite on every push,
+and `CI gate` green on the head is required before gate 2 (risk scorer and
+releaser both check it). If `CI gate` goes red at any point, send the failing
+job to a fresh developer like any finding. Then set `pr`, `status: in_review`.
 
 Retry spawn (after any findings): always a FRESH `developer`, same branch.
 Prompt: "Card `<path>` has open findings in `## <section>`. Fix them on branch
@@ -351,12 +381,12 @@ each section from the card:
 | Privacy | `privacy-auditor` | the diff touches spots, maps, public/SEO pages, `api/`, or params | no HIGH finding (you write its report into `## Privacy`) |
 
 Then:
-- **Risk `more_tests`** -> spawn `test-author` ("Close the gaps in `## Risk` on
-  card `<path>`, branch `<branch>`"), `attempts.tests += 1`, then the
+- **Risk `more_tests`** -> spawn `qa` in its risk-gaps mode ("Close the gaps in
+  `## Risk` on card `<path>`, branch `<branch>`"), `attempts.tests += 1`, then the
   `risk-scorer` again. Repeat until `auto_merge`. At the cap -> `blocked`.
   This is how a PR that "needs a human to feel OK about it" gets the proof
   instead: tests until the score clears the bar for its tier.
-- **Test author found a bug** (`## Tests` lists one) -> fresh developer, then
+- **QA's risk-gap tests found a bug** (`## Tests` lists one) -> fresh developer, then
   back through review, QA and checks.
 - **Migrations, Visual or Privacy fail** -> fresh developer with that section's
   findings, then back through review.
@@ -369,7 +399,7 @@ Then:
 A push to the branch after the checks (for example a conflict resolution)
 invalidates them: run review and checks again. Two exceptions, and only
 these:
-- **Test-only commits** (QA or the test-author adding specs after the
+- **Test-only commits** (QA adding specs after the
   checks): when every new commit touches only files under `spec/` and `e2e/`
   and the spec lists in `docs/app_map.yml`, the Migrations, Visual and
   Privacy verdicts carry over. Risk is always re-scored on the new head, and
@@ -493,7 +523,7 @@ sessions. Instead, every agent that needs a checkout makes its own from the
 main checkout: `git worktree add /home/user/wt/<card-id>[-<role>] <branch or
 sha>`, and works only there. Nobody checks out a branch in the
 orchestrator's checkout. The developer's worktree (`/home/user/wt/<card-id>`)
-is reused by the QA, risk-scorer, test-author and resolver for the same card;
+is reused by the QA, risk-scorer and resolver for the same card;
 the migration-guard and visual-reviewer make their own (`-mg`, `-visual`) and
 remove them when done (`git worktree remove`). Agents with no worktree
 (reviewer, privacy-auditor, releaser) read diffs with `git fetch` and
@@ -502,8 +532,9 @@ remove them when done (`git worktree remove`). Agents with no worktree
 
 **System specs and Playwright don't run here.** Chrome cannot start for
 `spec/system` (ChromeDriver and Chrome versions differ, and the proxy blocks
-the driver download). So instead of `bin/verify`, run every other stage by
-hand: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, `bin/rubocop`,
+the driver download). That changes little now that no agent runs the full
+`bin/verify` (rule in step 3); when an agent wants more than `bin/verify --fast`,
+these stages run here: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, `bin/rubocop`,
 `bin/lint`, `bundle exec brakeman`, `yarn test`, `bin/app-map --check`,
 `bin/tests-accompany-code` and `bin/changed-lines-coverage`. Write exactly
 that in `## Dev` (and `## QA`), not "bin/verify: green", and treat `CI gate`
@@ -532,13 +563,13 @@ the card's absolute path in your checkout.
 | Feedback analyst | `feedback-analyst` | no | the export paths Scott provided |
 | Maintainer | `maintainer` | no | "Audit and add up to 5 health ideas" + optional focus |
 | Brainstormer | `brainstormer` | no | "Add 5 ideas" + optional focus |
+| Market scout | `market-scout` | no | "Scan the market sources and add up to 5 ideas" |
 | Product judge | `product-judge` | no | mode (`ideas`, `cards <paths>`, `blocked <path>`) |
 | Refiner | `refiner` | no | idea id (+ judge's fixes) |
 | Developer | `developer` | yes | card path, branch |
 | Reviewer | `reviewer` | no | card path, branch |
 | QA | `qa` | developer's | card path, branch, worktree path |
 | Risk scorer | `risk-scorer` | developer's | card path, branch, worktree path |
-| Test author | `test-author` | developer's | card path, branch, worktree path |
 | Migration guard | `migration-guard` | own (`-mg`) | card path, branch |
 | Visual reviewer | `visual-reviewer` | own (`-visual`) | card path, branch, a free port |
 | Privacy auditor | `privacy-auditor` | no | branch |

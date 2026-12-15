@@ -1,0 +1,37 @@
+<%# Bite mode (S2F-039): one tap per fish at one of your own spots. The spot is
+    shown by name only: no coordinates, no map. Every form carries the session
+    start (`since`) so the tally and Undo cover this session only. %>
+<div class="m3-bite-mode">
+  <div class="header">
+    <p class="md-typescale-label-large m3-bite-mode__eyebrow">Bite mode</p>
+    <h1 class="md-typescale-headline-medium"><%= @spot.name %></h1>
+  </div>
+
+  <%= render 'bite_mode/tally', bite_session: @bite_session, spot: @spot, since: @since %>
+
+  <div class="m3-bite-mode__species">
+    <% @species.each do |fish| %>
+      <%= button_to fish.name, bite_catches_path,
+                    params: { spot_id: @spot.id, since: @since.to_i, fish_id: fish.id },
+                    class: 'm3-btn m3-btn--filled m3-bite-mode__button',
+                    data: { turbo_submits_with: 'Logging…' } %>
+    <% end %>
+  </div>
+
+  <details class="m3-bite-mode__other">
+    <summary class="m3-btn m3-btn--text">Other species</summary>
+    <%= form_with url: bite_catches_path, method: :post, class: 'm3-bite-mode__other-form' do %>
+      <%= hidden_field_tag :spot_id, @spot.id, id: nil %>
+      <%= hidden_field_tag :since, @since.to_i, id: nil %>
+      <label class="m3-bite-mode__label" for="bite_mode_fish_id">Species</label>
+      <%= select_tag :fish_id, options_from_collection_for_select(@fishes, :id, :name),
+                     id: 'bite_mode_fish_id', class: 'm3-bite-mode__select', autocomplete: 'off' %>
+      <button type="submit" class="m3-btn m3-btn--filled m3-bite-mode__button"
+              data-turbo-submits-with="Logging…">Log</button>
+    <% end %>
+  </details>
+
+  <div class="m3-bite-mode__footer">
+    <%= link_to 'Done', catches_path, class: 'm3-btn m3-btn--text' %>
+  </div>
+</div>

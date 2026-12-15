@@ -14,6 +14,12 @@ class Catch < ApplicationRecord
   LENGTH_UNIT = 'in'
   WEIGHT_UNIT = 'lb'
 
+  # How a catch was logged, when not through the normal form (nil). Only
+  # BiteModeController sets it; catch_params never permits it. A plain marker
+  # for the admin Bite mode panel (AdminMetrics#bite_mode_stats), never shown
+  # to members. Catches from before S2F-040 are nil and count as form catches.
+  LOGGED_VIA = %w[bite_mode].freeze
+
   belongs_to :user
   belongs_to :spot, optional: true
   belongs_to :fish
@@ -30,6 +36,7 @@ class Catch < ApplicationRecord
   validates :caught_at, presence: true
   validates :weight, numericality: { greater_than: 0 }, allow_nil: true
   validates :length, numericality: { greater_than: 0 }, allow_nil: true
+  validates :logged_via, inclusion: { in: LOGGED_VIA }, allow_nil: true
 
   after_destroy :reevaluate_trophies
   # A catch competes for its species' length/weight trophies, so re-award on

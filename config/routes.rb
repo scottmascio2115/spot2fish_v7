@@ -37,7 +37,15 @@ Rails.application.routes.draw do
     resources :comments, only: %i[index create destroy]
   end
 
-  resources :catches
+  resources :catches do
+    # Bite mode (S2F-039, flag bite_mode): one tap per fish at an own spot.
+    # Collection routes, so "bite" never resolves as a catch id.
+    collection do
+      get :bite, to: 'bite_mode#show'
+      post :bite, to: 'bite_mode#create'
+      delete 'bite/last', to: 'bite_mode#undo', as: :bite_last
+    end
+  end
 
   resources :trophies, only: %i[index show] do
     resources :comments, only: %i[index create destroy]

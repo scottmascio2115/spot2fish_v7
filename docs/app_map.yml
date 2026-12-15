@@ -163,24 +163,43 @@ features:
     summary: >-
       Log a catch (species, length, weight, bait, conditions, photo, spot).
       Private by default; public catches show in the crew feed and can win
-      trophies.
-    routes: [/catches, /catches/:id]
+      trophies. Bite mode (flag bite_mode, from a spot's page) logs a private
+      catch per tap at one of your own spots, with a session tally and Undo.
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
     code:
       - app/controllers/catches_controller.rb
+      - app/controllers/bite_mode_controller.rb
+      - app/services/bite_mode_species.rb
+      - app/services/bite_mode_session.rb
+      - app/views/bite_mode/**
+      - app/assets/stylesheets/components/_bite_mode.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
       - lib/tasks/catches.rake
+      - db/migrate/20261214100000_add_logged_via_to_catches.rb
     specs:
       - spec/models/catch_spec.rb
       - spec/models/fish_spec.rb
       - spec/requests/catches_spec.rb
+      - spec/requests/bite_mode_spec.rb
+      - spec/requests/bite_mode_qa_spec.rb
+      - spec/services/bite_mode_species_spec.rb
+      - spec/services/bite_mode_session_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
     skills: [spot-privacy]
-    notes: catch_params never trusts a spot_id the user doesn't own. Species list is db/data/fish_species.yml.
+    notes: >-
+      catch_params never trusts a spot_id the user doesn't own. Species list is
+      db/data/fish_species.yml. BiteModeController builds its catches itself
+      (never catch_params): spot from current_user.spots.find, caught_at now,
+      public false; every refusal is a 404 and the page shows the spot by name only.
+      catches.logged_via (S2F-040) is 'bite_mode' for a bite-mode catch and nil
+      otherwise (Catch::LOGGED_VIA, inclusion validation); only
+      BiteModeController#create sets it, catch_params never permits it, and it
+      is never shown to members (read only by AdminMetrics#bite_mode_stats).
 
   - id: trophies
     name: Trophy Case
@@ -570,7 +589,10 @@ features:
       has an "Active & lapsed anglers" section (weekly active / came-back chart,
       lapsed buckets) behind the lapsed_anglers_admin flag, and a "Trophy
       notices" section (members notified in the last 7 days, how many logged a
-      catch or saved a spot after it; counts only) behind trophy_beaten_notice.
+      catch or saved a spot after it; counts only) behind trophy_beaten_notice,
+      and a "Bite mode" section (last 7 days: bite-mode catches, all catches,
+      share %, anglers who used it, catches per angler who logged; counts only,
+      not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch or saved a spot within 7 days, conversion %)
       behind the welcome_back flag. Behind the winback_email flag: a "Send
@@ -615,6 +637,11 @@ features:
       winback_email_sent_at; AdminMetrics#winback_stats (one query, counts
       only, fixed 30-day window) is called only from the engagement view's
       flag check.
+      Bite mode panel (S2F-040): admin/dashboard/_bite_mode renders
+      AdminMetrics#bite_mode_stats (one aggregate query over catches.created_at
+      in the last 7 days, AnglerActivity.anglers only; share_pct a whole
+      percent, 0 with no catches) on every dashboard load, whatever the
+      bite_mode flag stage.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -785,7 +812,7 @@ features:
       Public engineering page at /agentic-flow describing the multi-agent Claude
       Code workflow that builds and runs Spot2Fish: diagrams of the loop, the
       merge gate, deploy and rollback, hard stops and the Sentry loop, a real
-      case study, recent production wins, every AI agent, and the scheduled jobs.
+      recent production wins, every AI agent, and the scheduled jobs.
     routes: [/agentic-flow]
     code:
       - app/controllers/agentic_flows_controller.rb

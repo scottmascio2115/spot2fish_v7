@@ -33,7 +33,7 @@ module UpgradePath
     # Columns the migrations add to existing tables, with the value every
     # existing row must have afterwards.
     NEW_COLUMNS = {
-      'catches' => { 'trophy_revoked_at' => nil },
+      'catches' => { 'trophy_revoked_at' => nil, 'logged_via' => nil },
       'trips' => { 'creator_id' => nil },
       'users' => { 'failed_attempts' => 0, 'locked_at' => nil, 'email_opt_outs' => [],
                    'winback_email_sent_at' => nil, 'welcome_back_seen_at' => nil,

@@ -1,7 +1,7 @@
 ---
 id: S2F-001
 title: Sign-up returns about a second sooner; the house-account follows happen in a background job
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
+status: released      # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | released | blocked | needs_scott | rejected
 idea: I-005             # the work/ideas.md entry this came from
 branch: claude/project-thread-3a0ofq
 depends_on: []          # card ids that must be merged first
