@@ -135,4 +135,71 @@ RSpec.describe TrophyBeatenMailer, type: :mailer do
 
     expect(query(mail['List-Unsubscribe'].value.delete_prefix('<').delete_suffix('>'))['type']).to eq('trophy_beaten')
   end
+
+  # S2F-046: the mail is rendered in the mail job, after TrophyBeatenNoticeJob
+  # checked Trophy.visible. A record hidden in between is not described.
+  describe 'when the trophy is hidden by render time' do
+    def expect_no_message(message)
+      expect(message.message).to be_a(ActionMailer::Base::NullMail)
+      expect { message.deliver_now }.not_to raise_error
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    before { ActionMailer::Base.deliveries.clear }
+
+    it 'sends nothing when the trophy went under review after it was queued' do
+      expect(length_trophy).to be_present # loaded while still visible, as the job had it
+      create(:report, reportable: length_trophy, user: create(:user))
+
+      expect_no_message(described_class.record_beaten(previous_holder, length_trophy, previous_catch))
+    end
+
+    it "sends nothing when the trophy's catch turned private after it was queued" do
+      expect(length_trophy.catch).to eq(new_catch)
+      # update_column: the row stays parked on the now-private catch, as it is
+      # between the catch going private and the record being recomputed.
+      new_catch.update_column(:public, false)
+
+      expect_no_message(described_class.record_beaten(previous_holder, length_trophy, previous_catch))
+    end
+
+    it "sends nothing when the trophy's catch was reported after it was queued" do
+      # Reporting the catch would hand the record back to previous_catch, so
+      # keep that one out of the running while the report lands: the row
+      # stays parked on the reported catch (no other catch can take it).
+      previous_catch.update!(public: false)
+      create(:report, reportable: new_catch, user: create(:user))
+      previous_catch.update_column(:public, true)
+      expect(length_trophy.reload.catch).to eq(new_catch)
+
+      expect_no_message(described_class.record_beaten(previous_holder, length_trophy, previous_catch))
+    end
+
+    # QA (S2F-046): the guard must hide only what Trophy.visible hides.
+    it 'still sends once the report on the trophy was dismissed before render' do
+      report = create(:report, reportable: length_trophy, user: create(:user))
+      report.update!(status: :dismissed)
+
+      message = described_class.record_beaten(previous_holder, length_trophy, previous_catch)
+
+      expect(message.message).not_to be_a(ActionMailer::Base::NullMail)
+      message.deliver_now
+      expect(ActionMailer::Base.deliveries.map(&:subject)).to eq(['Your 24-inch walleye record was just beaten'])
+    end
+
+    it "still sends when a different trophy (the species' weight record) went under review" do
+      expect(weight_trophy.catch).to eq(new_catch)
+      create(:report, reportable: weight_trophy, user: create(:user))
+
+      described_class.record_beaten(previous_holder, length_trophy, previous_catch).deliver_now
+
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[previous_holder.email]])
+    end
+
+    it 'still sends while the trophy is visible' do
+      mail.deliver_now
+
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[previous_holder.email]])
+    end
+  end
 end
