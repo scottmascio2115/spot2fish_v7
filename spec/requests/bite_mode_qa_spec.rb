@@ -307,4 +307,64 @@ RSpec.describe 'Bite mode (QA)', type: :request do
       expect(response.body).not_to include('30.111111', '-83.222222', '30.11', '-83.22')
     end
   end
+
+  # S2F-042: each tap is confirmed by one line inside the tally card, never a
+  # snackbar in #flash; refusals still interrupt through #flash.
+  describe 'the in-tally confirmation (S2F-042)' do
+    def stream_pairs
+      Nokogiri::HTML5.fragment(response.body).css('turbo-stream').map { |stream| [stream['action'], stream['target']] }
+    end
+
+    def tally_node
+      Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream[target=bite_tally] template #bite_tally')
+    end
+
+    before { sign_in user }
+
+    it 'puts the line after the summary with no live region of its own, and no coordinates' do
+      post bite_catches_path, params: bite_params(gill), headers: turbo
+
+      lines = tally_node.css('.m3-bite-mode__last-action')
+      expect(lines.map { |line| line.text.strip }).to eq(['Logged Bluegill.'])
+      expect(lines.first.name).to eq('p')
+      expect(lines.first.attributes.keys).to contain_exactly('class')
+      expect(tally_node.css('[role], [aria-live]').pluck('role')).to eq(['status'])
+      expect(tally_node.css('p').pluck('class').last).to include('m3-bite-mode__last-action')
+      expect(response.body).not_to include('29.98', '-81.12')
+    end
+
+    it 'answers a double tap with the tally only: no line and no snackbar' do
+      post bite_catches_path, params: bite_params(bass), headers: turbo
+      travel 1.second
+
+      expect { post bite_catches_path, params: bite_params(bass), headers: turbo }.not_to change(Catch, :count)
+      expect(stream_pairs).to eq([%w[replace bite_tally]])
+      expect(tally_node.css('.m3-bite-mode__last-action')).to be_empty
+    end
+
+    it 'shows the iOS app the undone tally on the reloaded page with no line and no snackbar' do
+      create(:catch, user: user, spot: shared, fish: bass, created_at: start + 1.second)
+      create(:catch, user: user, spot: shared, fish: gill, created_at: start + 2.seconds)
+      native = { 'User-Agent' => native_ua }
+      travel 5.seconds
+
+      delete bite_last_catches_path, params: { spot_id: shared.id, since: start.to_i }, headers: native
+      expect(response).to have_http_status(:see_other)
+      expect(flash[:notice]).to be_nil
+      follow_redirect!(headers: native)
+
+      summary = response.parsed_body.at_css('#bite_tally .m3-bite-mode__summary')
+      expect(summary.text).to include('1 Largemouth Bass this session')
+      expect(response.parsed_body.css('.m3-bite-mode__last-action, .m3-snackbar')).to be_empty
+    end
+
+    it 'still refuses a suspended poster through the #flash alert, with no line and no catch' do
+      allow_any_instance_of(User).to receive(:posting_suspended?).and_return(true)
+
+      expect { post bite_catches_path, params: bite_params(bass), headers: turbo }.not_to change(Catch, :count)
+      expect(stream_pairs).to eq([%w[prepend flash]])
+      expect(response.body).to include('under review', 'role="alert"')
+      expect(response.body).not_to include('m3-bite-mode__last-action', 'Logged')
+    end
+  end
 end
