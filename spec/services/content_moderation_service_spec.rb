@@ -90,6 +90,27 @@ RSpec.describe ContentModerationService do
       expect(described_class).not_to have_received(:post)
     end
 
+    it 'transcodes the sample.png fixture to the JPEG it sends' do
+      result = nil
+      sent = posted_image { result = described_class.new.analyze_image(file_fixture('sample.png').binread) }
+
+      expect(TestImages.jpeg?(sent)).to be(true)
+      expect(TestImages.dimensions(sent)).to eq([16, 16])
+      expect(result).to be_a(ContentModerationService::Result)
+      expect(result).to be_safe
+    end
+
+    it 'raises PermanentError without calling Azure for a PNG whose header is valid but whose image data is broken ' \
+       '(corrupt.png)' do
+      allow(described_class).to receive(:post)
+
+      expect { described_class.new.analyze_image(file_fixture('corrupt.png').binread) }
+        .to raise_error(ContentModerationService::PermanentError) { |e|
+          expect([e.status, e.azure_code]).to eq([nil, 'unreadable_image'])
+        }
+      expect(described_class).not_to have_received(:post)
+    end
+
     it 'raises PermanentError for 400, 401, 403, 404, 413 and 415' do
       [400, 401, 403, 404, 413, 415].each do |status|
         allow(described_class).to receive(:post).and_return(azure_refusal(status))
