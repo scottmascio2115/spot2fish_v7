@@ -218,11 +218,14 @@ export async function fontsReady(page: Page): Promise<void> {
 
 // Follows a primary-navigation link the way each layout offers it: the app bar
 // on desktop; on a phone the bottom bar, or its "More" page for the rest.
+// On a phone it waits for the bottom bar before counting its links: right
+// after sign-in the bar may not be parsed yet, a count of 0 would send a
+// bottom-bar link to "More", and /menu never lists those (I-041).
 export async function navigate(page: Page, testInfo: TestInfo, href: string): Promise<void> {
   await fontsReady(page);
   if (!isMobile(testInfo)) {
     await page.locator(`.m3-app-bar__nav a[href="${href}"]`).click();
-  } else if (await page.locator(`.m3-bottom-nav a[href="${href}"]`).count()) {
+  } else if (await bottomNavHas(page, href)) {
     await page.locator(`.m3-bottom-nav a[href="${href}"]`).click();
   } else {
     await page.locator('.m3-bottom-nav a[href="/menu"]').click();
@@ -230,6 +233,13 @@ export async function navigate(page: Page, testInfo: TestInfo, href: string): Pr
     await page.locator(`.app-menu a[href="${href}"]`).click();
   }
   await expect(page).toHaveURL(new RegExp(`${href.replace(/[/?]/g, '\\$&')}$`));
+}
+
+async function bottomNavHas(page: Page, href: string): Promise<boolean> {
+  const bar = page.locator('.m3-bottom-nav');
+  await expect(bar).toBeVisible();
+  await expect(bar.locator('a[href="/menu"]')).toBeVisible();
+  return (await bar.locator(`a[href="${href}"]`).count()) > 0;
 }
 
 // When the flash is missing, the failure says what the page showed instead:
