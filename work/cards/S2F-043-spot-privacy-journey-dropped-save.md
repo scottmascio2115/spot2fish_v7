@@ -1,7 +1,7 @@
 ---
 id: S2F-043
 title: When Save in the spot-privacy journey submits nothing, the journey fails at the click and says why (cause still open)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released                # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-031             # the work/ideas.md entry this came from
 branch: card/S2F-043-spot-privacy-journey-dropped-save
 depends_on: []          # card ids that must be merged first
@@ -88,6 +88,9 @@ The first version of this card bet on one cause: Save clicked while the `md-sele
 - 2026-12-16T04:05Z orchestrator: catch-up merged main (02a6b65, CI gate green), not clean (journeys.spec.ts changed on main); back to in_review, then QA and Risk again.
 - 2026-12-16T04:20Z orchestrator: re-review approved (diff identical) and QA pass at 02a6b65; in_checks. Releases after S2F-042 (oldest ready first); will need another catch-up then.
 - 2026-12-16T04:45Z orchestrator: second catch-up to d265ebd (7a448bb, CI gate green), not clean (journeys.spec.ts); in_review, QA and Risk again.
+- 2026-12-16T05:00Z orchestrator: review (diff identical) and QA pass at 7a448bb; in_checks, risk re-score.
+- 2026-12-16T05:20Z orchestrator: Risk auto_merge/low at 7a448bb (CI gate success); ready_to_release (main d265ebd, branch up to date).
+- 2026-12-16 QA round 3: pass on second catch-up merge 7a448bb (no new commits).
 - 2026-12-16 QA round 2: pass on catch-up merge 02a6b65 (no new commits).
 - 2026-12-16 QA: pass; added test "submitting helper is not fooled by another form starting a submission" (78c616f, test-only).
 
@@ -133,57 +136,54 @@ The first version of this card bet on one cause: Save clicked while the `md-sele
   - CI gate on 7ff6d0f: green (2026-12-16 02:28Z).
 
 ## Review
-History: round 1 on 91229f7: changes (1 finding: self-test did not pin the submit/invalid parts of the message, and a form-level listener could hide the submit event). Round 2 on 7ff6d0f: approve, no findings. Round 3 (this one): diff-identity check after the catch-up merge, on 02a6b65.
+History: round 1 on 91229f7: changes (1 finding). Round 2 on 7ff6d0f: approve. Round 3 on 02a6b65: diff identity same, approve (also read QA commit 78c616f, test-only). Round 4 (this one): diff-identity check after the second catch-up merge, on 7a448bb.
 
 Diff identity: same
-- old base dcf8ab898cacbd82deb4b49fed036d75be02dd0d .. old head 78c616f99573439329473e8d835aa4b9141b1b99
-- new main 021085eb768313b69deccd00232bbd582ac9e8ba .. new head 02a6b65093295d7974da5f7726968c94001ff4cb
-- `diff <(git diff old-base old-head | grep -v '^index ') <(git diff new-main new-head | grep -v '^index ')` is empty. merge-base(new main, new head) = 021085e. The merge parents are 78c616f and 021085e. Files: `docs/test_reliability.md`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts` (193+/6-).
-- CI gate on 02a6b65: completed, success.
+- old base 021085eb768313b69deccd00232bbd582ac9e8ba .. old head 02a6b65093295d7974da5f7726968c94001ff4cb
+- new main d265ebd2b61318bee975967c9f495d8ec5f56ecf .. new head 7a448bb292b3d0dd0816b675319f5c0727c0c90f
+- `diff <(git diff old-base old-head | grep -v '^index ') <(git diff new-main new-head | grep -v '^index ')` is empty. merge-base(new main, new head) = d265ebd. Files: `docs/test_reliability.md`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts` (193+/6-).
+- Both sides' tests are intact. Every `test('...')` title in `e2e/journeys.spec.ts` at d265ebd is still there at 7a448bb (17 at main, 21 at head = main's 17 plus the card's 4). Main's S2F-042 bite mode journeys and `bite_history` backdoor are byte-identical to main. `spec/requests/bite_mode_spec.rb`, `spec/requests/bite_mode_qa_spec.rb` and `e2e/support/backdoor*` show no diff from d265ebd. The only `-` lines in the card's diff are the same 5 as before: the import line and the Save click with its comment. The diff adds no skip, fixme or only.
+- CI gate on 7a448bb: completed, success.
 
 Verdict: approve
 
 No findings.
 
-QA commit 78c616f, which came after the round-2 approval, was also read. It is test-only (`e2e/journeys.spec.ts` +30): "submitting helper is not fooled by another form starting a submission". It dispatches `turbo:submit-start` from a different form, and it asserts the rejection and the exact message (`no turbo:submit-start; submit event: fired`). It weakens nothing and changes no helper. It uses fixture coordinates on a private spot, and only the owner sees them. The rest of the round-2 notes still apply. No new route or file, so the app map and `route_coverage.yml` are unaffected. No `.github/` or gate-script change, so no gate_integrity.
-
 Optional: none.
 
-Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (self-tests red at be9fea6/7591e61; QA's test was red against the filter-removed mutant, per ## QA; no stub replaces `submitForm`) · 10 n/a · 11 n/a (no new UI; journeys run at both viewports) · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (unchanged from round 3) · 10 n/a · 11 n/a (no new UI; journeys run at both viewports) · 12 ok
 
 ## QA
-History: round 1 on 7ff6d0f, pass, with QA's test-only commit 78c616f. Round 2 (this one) on the catch-up merge 02a6b65093295d7974da5f7726968c94001ff4cb.
+History: round 1 on 7ff6d0f, pass, with QA's test-only commit 78c616f. Round 2 on the catch-up merge 02a6b65, pass. Round 3 (this one) on the second catch-up merge 7a448bb292b3d0dd0816b675319f5c0727c0c90f (main d265ebd, S2F-042).
 
-Worktree /home/user/wt/S2F-043, local `bin/e2e` (PORT=3143, stubs 4143, backdoor 4144, smtp 4145, `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw043`), `--retries=0`. Flag: none. iOS: false.
-The merge changed nothing in the card's own lines. The `+`/`-` lines of `git diff origin/main...HEAD -- e2e docs` are identical to the card's delta at 78c616f. `origin/main` (021085e) is an ancestor of the head. The diff is still 3 files and 199 lines.
+Worktree /home/user/wt/S2F-043, local `bin/e2e` (default ports), `--retries=0`. Flag: none. iOS: false.
+The merge changed nothing in the card's own lines: `git diff origin/main...HEAD -- e2e docs` (index lines dropped) is byte-identical (same md5) to `git diff 021085e 02a6b65` from round 2. `origin/main` (d265ebd) is an ancestor of the head. Still 3 files, 193+/6-.
 
 | # | Criterion | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Spots journey passes with Save through `submitForm` | pass | `bin/e2e e2e/journeys.spec.ts -g "spots: \|submitting helper" --retries=0 --repeat-each 5`: 50/50 passed. That includes "spots: private stays private, public is fuzzed for everyone else, delete" 5/5 on journeys-desktop and 5/5 on journeys-mobile. The card's Notes ask for `--repeat-each 2` after a rebase. CI `Playwright e2e` passed on 02a6b65. |
-| 2 | A click that starts no submission fails at the click with the named message, and clicks once | pass | The same run: "submitting helper names a click that did not submit the form", "...names the invalid fields of a form the browser refused to submit" and "...is not fooled by another form starting a submission" (QA, round 1) each passed 5/5 per project. |
-| 3 | Throttled probe: Save still submits, viewer sees `27.12, -82.65` | pass | "spots: Save straight after choosing a visibility submits the form even when the menu is still closing": 5/5 per project in the same run. |
-| 4 | Privacy assertions as strong as before; only `e2e/` and the doc change | pass | The only `-` lines in the journeys diff are the import line, the Save click and its 3-line comment. Every privacy `expect` is kept. The branch adds no `waitForTimeout`, `toPass`, skip, fixme, slow or retries. The `toPass` at line 339 and the sleeps come from main. `spec/test_reliability/hygiene_spec.rb`: 11/11. `bin/test-hygiene`: clean. `bin/tests-accompany-code --base origin/main`: "No behaviour change in app/ or lib/". `bin/risk-score`: `auto_merge (tier low, 6 structural points, 3 files, 199 lines)`, no gate_integrity. |
+| 1 | Spots journey passes with Save through `submitForm` | pass | `bin/e2e e2e/journeys.spec.ts -g "spots: \|submitting helper\|bite" --retries=0 --repeat-each 3`: 42/42. "spots: private stays private, public is fuzzed for everyone else, delete" 3/3 on journeys-desktop and 3/3 on journeys-mobile. CI `Playwright e2e` success on 7a448bb. |
+| 2 | A click that starts no submission fails at the click with the named message, clicks once | pass | Same run: "submitting helper names a click that did not submit the form", "...names the invalid fields of a form the browser refused to submit", "...is not fooled by another form starting a submission" 3/3 per project. |
+| 3 | Throttled probe: Save still submits, viewer sees `27.12, -82.65` | pass | "spots: Save straight after choosing a visibility submits the form even when the menu is still closing" 3/3 per project. |
+| 4 | Privacy assertions as strong as before; only `e2e/` and the doc change | pass | Only `-` lines in the journeys diff: the import line, the Save click and its 3-line comment. No added `waitForTimeout`/`toPass`/skip/fixme/slow/retries. `spec/test_reliability/hygiene_spec.rb` 11/11; `bin/test-hygiene` clean; `bin/tests-accompany-code --base origin/main`: no behaviour change in app/ or lib/; `bin/risk-score`: `auto_merge (tier low, 6 structural points, 3 files, 199 lines)`, no gate_integrity. |
 
-Merged file as a whole: `bin/e2e e2e/journeys.spec.ts --retries=0` (one pass): 34 passed and 4 failed. The 4 failures are skipper and logbook on both projects, and the cause is local only. `bin/e2e` hard-codes the Azure and Content Safety stub URLs to port 4010, so with stubs on 4143 Skipper answers "hit a snag" and no moderation call arrives (same as `## Dev`). They are not caused by this card, and CI `Playwright e2e` on the head is green. The S2F-041 bite journey that came in with the merge passed locally.
-CI on 02a6b65: `CI gate` success. `Playwright e2e`, `Tests accompany code`, `ERB lint + migration guard + test hygiene`, `ESLint + tsc` and `Vitest` all succeeded.
-Design decision 7 (doc rows): unchanged by the merge, so the round-1 check stands.
-Unhappy paths: none apply (no `app/` change). Mobile is covered by journeys-mobile. SPEC_CLOCK: n/a (no RSpec spec changed). Mutation: n/a (no listed file).
-Ran: `bin/verify --fast` (passed: 1994 examples, 0 failures, 63 pending) and `bin/spec-for --no-system` (passed), plus the e2e runs and checks above. The full `bin/verify` was not run; the CI gate covers it.
-No new commits from QA in this round. The head is unchanged at 02a6b65.
-Post-merge (release step, from Notes): read the next nightly Flake detection run on main for both repetitions of the spots journey, and record the run id.
+Merge interaction: S2F-042's two bite journeys ("log three fish in three taps...", "fast taps leave the Log and Done buttons clickable") ran in the same run, 3/3 per project.
+CI on 7a448bb: `CI gate`, `Playwright e2e`, `Tests accompany code`, `ERB lint + migration guard + test hygiene`, `ESLint + tsc`, `Vitest` all success.
+Design decision 7 (doc rows): unchanged by the merge; round-1 check stands. Unhappy paths: n/a (no app change; mobile via journeys-mobile). SPEC_CLOCK and mutation: n/a (no RSpec spec or listed file changed).
+Ran: `bin/verify --fast` (passed) and `bin/spec-for --no-system` (1994 examples, 0 failures, 63 pending). Full `bin/verify` not run; CI gate covers it.
+No new QA commits this round; head unchanged at 7a448bb.
+Post-merge (release step, from Notes): read the next nightly Flake detection run on main for both repetitions of the spots journey and record the run id.
 
 Verdict: pass
 
 ## Risk
-History: first scoring, on 78c616f.
+History: first scoring on 78c616f (auto_merge/low); second scoring on 7a448bb (this one, after two catch-up merges).
 
 Verdict: auto_merge
 Tier: low. Structural points: 6 (size only; 3 files, 199 lines: `e2e/journeys.spec.ts`, `e2e/support/journey.ts`, `docs/test_reliability.md`).
-Hard stops: none (no `gate_integrity`: no `playwright.config.ts`, `.github/` or script change, no test turned off).
-Coverage: changed-line coverage 100.0% (0/0 executable Ruby lines; no `app/` or `lib/` change), tier needs 80%. Full suite on 78c616f without system specs (cloud session, no Chrome): 4655 examples, 0 failures, 63 pending; line coverage 97.54%. The e2e specs this card changes run in the CI `e2e` job.
-CI: `CI gate` on 78c616f: completed, success (27 check runs).
-Branch state: 5 ahead and 4 behind `origin/main` (S2F-041 021085e merged). A trial merge (`git merge-tree`) is clean, with no conflict in `e2e/journeys.spec.ts`. The CI result is for the unrebased head; a merge is fine, and a rebase would need criteria 1 to 3 re-run once (`--repeat-each 2`).
-Gaps: none. (QA's non-blocking note about `submitForm` listener cleanup is not a risk gap.)
+Hard stops: none (no `gate_integrity`: no `playwright.config.ts`, `.github/` or script change, no test turned off; the only skip/retries/toPass words in the diff are comments).
+Coverage: changed-line coverage 100.0% (0/0 executable Ruby lines; no `app/` or `lib/` change), tier needs 80%. Full suite on 7a448bb without system specs (cloud session, no Chrome): 4693 examples, 0 failures, 63 pending; line coverage 97.55%. The e2e specs this card changes run in the CI `e2e` job.
+CI: `CI gate` on 7a448bb: completed, success (27 check runs, none failed).
+Gaps: none.
 
 ## Conflicts
 History: first catch-up, 2026-12-16 (main at S2F-041 merge 021085e; merge 02a6b65, no conflicts, not clean because of shared `e2e/journeys.spec.ts`, CI gate success). Second catch-up, 2026-12-16 (main at S2F-042 merge d265ebd), below.
@@ -200,3 +200,8 @@ Merge `origin/main` into the branch (no rebase, no force-push): no conflicts. Me
 
 Verdict: resolved
 
+## Release
+- 2026-12-16 merged PR 307 (squash, head 7a448bb) as 65967552e4d6e0b5246254fb4db4f87d91618cd5. Previous release: Heroku v183, commit d265ebd (S2F-042). Test-only; no migration; flag none. Post-merge: record the next nightly Flake detection run id here. Release-watcher next.
+- 2026-12-16 release-watcher: merge 65967552e4d6e0b5246254fb4db4f87d91618cd5 released as Heroku v184 (live 2026-12-16T04:32:12Z; previous v183 / d265ebd). Post-deploy gate run 49719085562: success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49719085562). Sentry watch 30 min: healthy (16 checks, no regression). monitor.yml latest run (2026-12-14) green, before the release. Nothing rolled back, no fix idea.
+- Status: released
+- Open post-merge step: record the next nightly Flake detection run id for the spots journey (both repetitions) here.

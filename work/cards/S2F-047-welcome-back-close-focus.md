@@ -1,7 +1,7 @@
 ---
 id: S2F-047
 title: Closing the welcome-back card puts keyboard and screen-reader focus on the feed, and the card is no longer a live region
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-047-welcome-back-close-focus
 depends_on: []          # card ids that must be merged first
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [frontend, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 312
 ---
 
 ## Why
@@ -50,6 +50,7 @@ for content that is server-rendered on load and never updates. Raised in the S2F
   welcome back"`), copy and links unchanged so the visual diff is nil.
 - Do not edit `app/views/feed/index.html.erb`: `#feed_items` gets its `tabindex="-1"` from the controller at close.
 - Still client-side only: no request, nothing stored (the card was marked seen when rendered).
+- Judge: `docs/app_map.yml` describes the dismissible controller as "only removes its element" in two places (feed notes ~line 322 and ui_shell ~line 914); update both to mention the optional focus target. `#feed_items` is rendered on every feed load (also when empty), so the target always exists on the page that shows the card.
 
 ## Out of scope
 - The posting-suspended snackbar's `role="status"` in `feed/index.html.erb` and any other live region.
@@ -71,5 +72,21 @@ for content that is server-rendered on load and never updates. Raised in the S2F
 
 ## Log
 - 2026-12-16 refiner: created
+- 2026-12-16 judge: approve (gate 1 round 1); judge added a Judge design note (ui_shell app_map note). Wave 2, in parallel with S2F-044.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/312 (branch `card/S2F-047-welcome-back-close-focus`, head f38139e)
+- Quick checks (2026-12-16, all pass): `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code --base origin/main` (ok), `yarn test` (298 passed), `yarn test:coverage` (lines 100%, branches 99.09%, over the floor), `bin/app-map --check`. The request spec passes under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. `dismissible_controller.js` is not in `config/mutation.yml`.
+- CI gate on f38139e: green (2026-12-16). RSpec (system), which runs the extended feed_welcome_back system spec, passed; so did Vitest, changed-JS-lines coverage and Playwright.
+- Red first:
+  - `npx vitest run spec/javascript/controllers/dismissible_controller.test.js` "close moves focus to the focus target" -> `AssertionError: expected <body><main>…(1)</main></body> to be <div id="feed_items">…(1)</div>`
+  - same, "close adds tabindex -1 to a non-focusable target" -> `AssertionError: expected null to be '-1'`
+  - same, "close keeps an existing tabindex" -> `AssertionError: expected <body>… to be <div id="feed_items" tabindex="0">…`
+  - same, "close without a focus target only removes the element" and "close with a missing target does not throw" passed before the code: they guard the existing remove-only behaviour, which did not change.
+  - `bin/rspec spec/requests/feed_welcome_back_spec.rb:109` "renders the card as a labelled section, not a live region" -> `expected: "section" got: "div"`
+  - `spec/system/feed_welcome_back_spec.rb` (closes by keyboard, then checks `document.activeElement.id == 'feed_items'`): not run locally because the chromedriver download is blocked here. Before the code it would fail on `<body>` (empty id); CI runs it in the system leg.
+- bin/e2e: not used. The card rules out a Playwright test because the e2e seed has no returning angler.
+- Files: `app/javascript/controllers/dismissible_controller.js`, `app/views/feed/_welcome_back.html.erb`, `docs/app_map.yml`, `spec/javascript/controllers/dismissible_controller.test.js`, `spec/requests/feed_welcome_back_spec.rb`, `spec/system/feed_welcome_back_spec.rb`.
+- For the reviewer: the system spec focuses the close button with JS (`arguments[0].focus()`) and closes it with `send_keys(:enter)`, so it proves the keyboard path at both viewports. The first request example's `role == 'status'` assertion was removed because criterion 2 replaces it. No CSS targets the element type, so changing `div` to `section` should leave the visual diff empty. `#feed_items` gets `tabindex="-1"` at close time, and its focus outline comes from the browser default; focus styling is out of scope.

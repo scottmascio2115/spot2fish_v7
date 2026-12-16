@@ -1,7 +1,7 @@
 ---
 id: S2F-044
 title: The photo specs upload a PNG that really decodes, and the broken one is tested on purpose
-status: proposed
+status: in_review
 idea: I-033
 branch: card/S2F-044-real-sample-png-fixture
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 313
 ---
 
 ## Why
@@ -67,5 +67,27 @@ No Playwright test applies: nothing a person sees or does changes, and no e2e te
 
 ## Log
 - 2026-12-16 refiner: created from I-033 (judge pick, second tech-debt loop). Refiner re-checked: current `sample.png` fails `convert` (IDAT CRC error); `gps.png` and `gps.jpg` convert fine; the proposed generator gives a 96-byte IHDR/IDAT/IEND PNG that converts to JPEG.
+- 2026-12-16 judge: approve (gate 1 round 1). Parallel slot 2 of wave 2 (with S2F-047); no shared code files with S2F-045..047 beyond separate docs/app_map.yml sections.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/313 (branch `card/S2F-044-real-sample-png-fixture`, head d79c2a9)
+- Quick checks (2026-12-16, all pass): `bin/verify --fast`, `bin/lint`, `bin/test-hygiene` (clean), `bin/tests-accompany-code --base origin/main` (no behaviour change in app/lib), `bin/app-map --check`, `bin/risk-score --base origin/main` (auto_merge, tier low, no `gate_integrity` path). Specs I added/extended pass under `SPEC_CLOCK=utc-midnight|month-end|year-end|leap-day` (89 examples, 0 failures each). Request specs using sample.png (`photo_uploads`, `trophies`, `catches`, `posts`) plus the five service/job specs: 192 examples, 0 failures.
+- CI gate: green on head d79c2a9 (2026-12-16), including `Storage specs (Azurite)`, `Storage production mode (Azurite)`, `RSpec (system)`, `RSpec (non-system)`, `Playwright e2e`. The first head (d03c25b) was red only on `Storage specs (Azurite)`: see the reviewer note below.
+- Red first (commit 9e2dd21, run against the old 70-byte sample.png, before corrupt.png existed):
+  - `bin/rspec spec/services/photo_fixtures_spec.rb:41` -> `identify-im6.q16: IDAT: CRC error` (MiniMagick::Error)
+  - `bin/rspec spec/services/photo_fixtures_spec.rb:52` -> `expected: ["IHDR", "IDAT", "IEND"] got: ["IHDR", "IDAT", "\x00\x00IE (truncated)"]`
+  - `bin/rspec spec/services/photo_fixtures_spec.rb:68` -> `the directory 'spec/fixtures/files' does not contain a file named 'corrupt.png'`
+  - `bin/rspec spec/services/content_moderation_service_spec.rb:93` -> `ContentModerationService::PermanentError: Content Safety not called: image could not be read (MiniMagick::Error)`
+  - `bin/rspec spec/services/content_moderation_service_spec.rb:103` -> `expected ContentModerationService::PermanentError, got #<ArgumentError: ... does not contain a file named 'corrupt.png'>`
+  - `bin/rspec spec/jobs/moderate_photo_job_spec.rb:288` -> `(ContentModerationService (class)).post(*(any args)) expected: 1 time ... received: 0 times`
+  - `bin/rspec spec/jobs/moderate_photo_job_spec.rb:302` -> `ArgumentError: ... does not contain a file named 'corrupt.png'`
+  - `bin/rspec spec/services/photo_location_scrubber_spec.rb:87` -> `identify-im6.q16: IDAT: CRC error` (on the added decode check)
+  - `bin/rspec spec/services/stored_photo_location_scrub_spec.rb:56` -> `MiniMagick::Error` IDAT CRC error (on the added decode check)
+  - `spec/requests/azure_storage_flow_spec.rb:108` width/height check: no Azurite locally; on CI at d03c25b it failed `expected {"analyzed" => true, "identified" => true} to include {"width" => 16, "height" => 16}` (cause below). With production's processor, a local `bin/rails runner` analysis gives `width 16, height 16` for sample.png and no size for corrupt.png, so the old bytes would fail this check too.
+  - "sample.png is over the 50-byte limit ... and under 1 KB" passed on the old 70-byte file too: it is a boundary guard for the size-stub spec, not a red test.
+  - The three corrupt.png examples describe behaviour the app already has, so their only possible red was the missing fixture; they went green once the old bytes moved to corrupt.png.
+- bin/e2e: not applicable (card: no Playwright test applies).
+- Files changed: `spec/fixtures/files/sample.png` (new 96-byte 16x16 RGBA PNG, refiner's command), `spec/fixtures/files/corrupt.png` (old bytes, byte-identical to origin/main's sample.png), `spec/services/photo_fixtures_spec.rb` (new, generator command in header), `spec/services/content_moderation_service_spec.rb`, `spec/jobs/moderate_photo_job_spec.rb`, `spec/services/photo_location_scrubber_spec.rb`, `spec/services/stored_photo_location_scrub_spec.rb`, `spec/requests/azure_storage_flow_spec.rb`, `docs/app_map.yml` (photo_fixtures_spec under moderation specs).
+- For the reviewer: (1) The Azurite "is analysed from storage" example now sets `ActiveStorage.variant_processor = :mini_magick` for its duration (restored in `ensure`), the same thing the HEIC block in that file does in an `around` hook. The test environment does not set a processor, so it gets the Rails default `:vips`. ruby-vips is not bundled, so the Vips analyzer records no width/height, and the criterion-6 check could never hold in test. Production sets `:mini_magick` (config/environments/production.rb:35), whose analyzer records them. This is not an app defect and no config was changed. (2) No app finding: every spec that used the old bytes passed unchanged with the new ones. The system specs (`profile_edit`, `catches`, `feed`) could not run locally (this sandbox's chromedriver 147 does not match Chrome 158 and the driver download host is blocked), so CI's system-spec job is their proof. Git shows the fixture as `sample.png` modified + `corrupt.png` added (same content as a `git mv` + new file; git's rename detection pairs it this way). `sample.heic` not touched.
