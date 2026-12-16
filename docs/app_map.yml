@@ -130,8 +130,11 @@ features:
   - id: trips
     name: Trips
     summary: >-
-      Group spots into a trip, invite other anglers by email, and get an
-      AI-written trip summary email.
+      Group your spots into a trip with dates; members can view it and only
+      the creator can delete it. The Emails field (stored in trip_emails, never
+      sent: Trip::INVITES_ENABLED is false) is hidden and no longer stored
+      behind flag trip_form_without_emails; an AI trip summary email exists but
+      is switched off with invites.
     routes: [/trips, /trips/:id]
     code:
       - app/controllers/trips_controller.rb
