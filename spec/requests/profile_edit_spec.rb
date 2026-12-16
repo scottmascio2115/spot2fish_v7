@@ -223,7 +223,7 @@ RSpec.describe 'Profile editing', type: :request do
     end
 
     it 'gives every email type a switch flag, so a new type cannot reach the form unflagged' do
-      expect(ProfilesController::EMAIL_SWITCH_FLAGS.keys).to eq(EmailPreferences::TYPES)
+      expect(EmailPreferences::SWITCH_FLAGS.keys).to eq(EmailPreferences::TYPES)
     end
 
     it 'shows the trophy switch after the reminder switch, reflecting the current preference' do

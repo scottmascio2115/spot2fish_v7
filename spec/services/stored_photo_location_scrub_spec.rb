@@ -64,6 +64,7 @@ RSpec.describe StoredPhotoLocationScrub do
     expect(result.to_a).to eq([2, 0, 0])
     expect(ActiveStorage::Blob.service).not_to have_received(:upload)
     expect(clean.reload.download).to eq(fixture('sample.png'))
+    expect(MiniMagick::Image.read(clean.download).dimensions).to eq([16, 16])
   end
 
   it 'reports a photo it cannot process and carries on with the rest' do

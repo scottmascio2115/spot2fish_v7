@@ -13,6 +13,11 @@ module EmailPreferences
 
   TYPES = %w[winback trophy_beaten].freeze
 
+  # The feature flag that shows each type's switch on /me/edit, in TYPES order.
+  # email_switch_types reads it for both the /me/edit Emails section and the
+  # unsubscribe page's settings link, so the two cannot disagree.
+  SWITCH_FLAGS = { 'winback' => :winback_email, 'trophy_beaten' => :trophy_beaten_notice }.freeze
+
   included do
     # Signed one-click unsubscribe link (UnsubscribesController). No expiry: a
     # link in an old email must keep working. Resolved with find_by_token_for.
@@ -60,6 +65,12 @@ module EmailPreferences
       end
     end
     self.email_opt_outs = opt_outs
+  end
+
+  # Email types whose switch this member sees on /me/edit, in TYPES order. The
+  # flags are asked about this member, so a signed-out unsubscribe page can use it.
+  def email_switch_types
+    SWITCH_FLAGS.select { |_type, flag| FeatureFlag.enabled?(flag, self) }.keys
   end
 
   def opt_out_of_all_email!
