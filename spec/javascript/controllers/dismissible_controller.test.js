@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, vi } from "vitest"
 import DismissibleController from "../../../app/javascript/controllers/dismissible_controller.js"
 import { mount, teardown } from "../test_helper.js"
 
@@ -43,6 +43,20 @@ describe("dismissible_controller", () => {
 
     expect(element.isConnected).toBe(false)
     expect(document.activeElement).toBe(document.getElementById("feed_items"))
+  })
+
+  // Visual (S2F-047): default focus() scrolled #feed_items to the viewport top,
+  // under the sticky app bar. The list already sits where the card was.
+  it("close focuses the target without scrolling the page", async () => {
+    const { element } = await mount("dismissible", DismissibleController, page("#feed_items"))
+    const feed = document.getElementById("feed_items")
+    const focus = vi.spyOn(feed, "focus")
+
+    closeWithButton(element)
+
+    expect(focus).toHaveBeenCalledTimes(1)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(document.activeElement).toBe(feed)
   })
 
   it("close adds tabindex -1 to a non-focusable target", async () => {

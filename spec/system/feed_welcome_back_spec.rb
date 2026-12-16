@@ -21,9 +21,30 @@ RSpec.describe 'Feed welcome-back card', :js, type: :system do
     end
   end
 
+  # A feed long enough to scroll: the angler's own posts (posts are not
+  # activity, so the angler stays eligible). Dated with the clock frozen.
+  def with_full_feed(user)
+    freeze_time do
+      8.times { |i| create(:post, user: user, body: "Post #{i}", created_at: (i + 1).days.ago) }
+    end
+    user
+  end
+
+  # The top of the first feed item minus the bottom of the sticky app bar:
+  # negative means the item is (partly) hidden under the bar.
+  def first_item_clearance
+    page.evaluate_script(<<~JS)
+      (function() {
+        var item = document.querySelector('#feed_items > *');
+        var bar = document.querySelector('.m3-app-bar');
+        return item.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+      })()
+    JS
+  end
+
   across_viewports do
     it 'an angler back from a break dismisses the card or taps log a catch' do
-      sign_in_as(returning_angler)
+      sign_in_as(with_full_feed(returning_angler))
       visit feed_path
 
       # Marks the current document: a page load would replace it and drop the mark.
@@ -40,6 +61,9 @@ RSpec.describe 'Feed welcome-back card', :js, type: :system do
       expect(page.evaluate_script('window.welcomeBackSamePage')).to be(true)
       expect(page).to have_current_path(feed_path)
       expect(page.evaluate_script('document.activeElement.id')).to eq('feed_items')
+      # Focusing the list does not scroll it under the sticky app bar (S2F-047 visual).
+      expect(page.evaluate_script('window.scrollY')).to eq(0)
+      expect(first_item_clearance).to be >= 0
 
       Capybara.reset_sessions!
       sign_in_as(returning_angler)
