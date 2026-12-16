@@ -216,3 +216,8 @@ the bottom. Format:
 - 2026-12-16 orchestrator: S2F-045 merged e8d3fac (rollback target v185 0dce2da); release-watcher spawned. S2F-047 Risk auto_merge/medium at 1ae0344; ready_to_release. Release order: S2F-044 then S2F-047 (catch-up for S2F-044 now). Sibling scheduled feature-loop thread active: told it ideas from I-036, cards S2F-060+, and to coordinate release watches.
 - 2026-12-16 release-watcher: S2F-045 released (Heroku v186, e8d3fac), gate run 49738861749 success, 30-min Sentry watch healthy, no rollback.
 - 2026-12-16 orchestrator: S2F-045 released (v186, gate 49738861749, 30-min watch healthy in foreground windows). S2F-044 catch-up 63c8ea3 not clean (docs/app_map.yml); in_review, QA and Risk again.
+- 2026-12-16 orchestrator: S2F-044 at 63c8ea3: full re-review approve (round 3; round 2 was procedural), QA pass, Risk auto_merge/low; ready_to_release. Slot free (Heroku v186 = main e8d3fac; sibling thread has PR 314 open, not merged). Releaser spawned.
+- 2026-12-16 releaser: S2F-044 merged (PR 313, 64864d29c5543a1d1918dd207ffec15d6a11389a); previous release v186 e8d3fac. Handed to release-watcher.
+- 2026-12-16 orchestrator: S2F-044 merged 64864d2 (rollback target v186 e8d3fac); release-watcher spawned; S2F-047 catch-up started (last card of the run).
+- 2026-12-16 release-watcher: S2F-044 released as Heroku v187 (64864d29); gate run 49746435020 success; Sentry watch healthy 32 min. No rollback.
+- 2026-12-16 orchestrator: S2F-044 released (v187, gate 49746435020, watch continuous and healthy). S2F-047 catch-up 346f59a not clean (app_map); in_review. Gave the release slot to the sibling feature-loop thread (PR 314 S2F-060, which unblocks its next card); S2F-047 re-review and release after its watch (it will need another catch-up).

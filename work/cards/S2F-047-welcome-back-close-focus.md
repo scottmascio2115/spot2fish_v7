@@ -1,7 +1,7 @@
 ---
 id: S2F-047
 title: Closing the welcome-back card puts keyboard and screen-reader focus on the feed, and the card is no longer a live region
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-047-welcome-back-close-focus
 depends_on: []          # card ids that must be merged first
@@ -171,3 +171,12 @@ Verdict: auto_merge
 - CI gate on 75a4342: success (RSpec system and non-system, Vitest, Playwright, XCUITest, Changed JS lines, Tests accompany code and all other checks success).
 - Hard stops: none. No schema, ios/, flag or privacy change (card shows counts only, unchanged).
 - Gaps: none. No raise from the sanity check.
+
+## Conflicts
+- History: round 1 (2026-12-16) merged origin/main 64864d2 into PR 312, no conflicts.
+
+- Files: none conflicted. `docs/app_map.yml` changed on both sides and git merged it automatically. Main (S2F-045 email prefs/unsubscribe, S2F-044 photo spec fixtures) edited other features' entries. This branch edits the feed welcome-back notes and the ui_shell summary (dismissible focus target). Both sides' entries are kept.
+- Quick check: `bin/app-map --check` OK; `spec/requests/feed_welcome_back_spec.rb` passed; Vitest `dismissible_controller.test.js` 9/9; `bin/verify --fast` passed. `spec/system/feed_welcome_back_spec.rb` could not run locally: ChromeDriver does not match the local Chrome, so no browser started. CI covers it.
+- Catch-up: not clean (no conflicts, but `docs/app_map.yml` is in both main's change since the old base and the card's diff). Old base 0dce2da1763127529b51f1beca72f999c3989c84, old head 1ae03441d22669647aae5ce82d8d1727bbc4c73d, new main 64864d29c5543a1d1918dd207ffec15d6a11389a, new head 346f59a49061d3ef481de11790a781d2ccc84234. The card's diff is identical apart from `index` lines and one hunk-header line offset in `docs/app_map.yml` (@@ -920 to @@ -924).
+
+Verdict: resolved
