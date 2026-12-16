@@ -172,3 +172,6 @@ the bottom. Format:
 - 2026-12-16 orchestrator: S2F-043 approved after re-refine; in_review on PR 307 (91229f7).
 - 2026-12-16 orchestrator: S2F-041 QA pass r2, Visual pass, Privacy pass (LOW) at 97aa985; in_checks.
 - 2026-12-16 orchestrator: S2F-043 review changes r1; fresh developer.
+- 2026-12-16 orchestrator: maintainer ideas renumbered I-028..I-032 -> I-031..I-035 (market scan on main took I-028..I-030 first); PR 307 body updated.
+- 2026-12-16 orchestrator: S2F-041 gate 2 passed at 97aa985; ready_to_release. Releases today (ET 12-15): none of this run's yet.
+- 2026-12-16 orchestrator: S2F-043 review fix 7ff6d0f (CI gate green); in_review.

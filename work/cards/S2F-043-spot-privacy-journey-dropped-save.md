@@ -1,7 +1,7 @@
 ---
 id: S2F-043
 title: When Save in the spot-privacy journey submits nothing, the journey fails at the click and says why (cause still open)
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-031             # the work/ideas.md entry this came from
 branch: card/S2F-043-spot-privacy-journey-dropped-save
 depends_on: []          # card ids that must be merged first
@@ -81,6 +81,7 @@ The first version of this card bet on one cause: Save clicked while the `md-sele
 - 2026-12-16 judge: approve (gate 1 after blocked re-refine): 4 observable criteria, each with a real Verify (self-test and probe exist by those names in e2e/journeys.spec.ts at 91229f7, both journeys projects in playwright.config.ts, spec/test_reliability/hygiene_spec.rb, bin/test-hygiene, bin/tests-accompany-code, bin/risk-score); no fix claimed; diff touches only e2e/ and docs/test_reliability.md (only the Save click and its comment removed from the spots journey, every privacy expect kept); doc row reads "Not proven" / "Open, instrumented"; flag none, hard_stop [], no migration; invariants named (spot privacy, ensure_eula!, prosopite). PR 307 goes to review as is.
 - 2026-12-16T02:20Z orchestrator: approved after re-refine; PR 307 (91229f7) to in_review.
 - 2026-12-16T02:35Z orchestrator: review changes round 1 (submitForm misreports submit when a form listener stops propagation; self-test does not pin the message parts). attempts.review 1; fresh developer.
+- 2026-12-16T02:55Z orchestrator: review fix pushed (7ff6d0f, CI gate green); back to in_review.
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/307 (head 91229f7, branch card/S2F-043-spot-privacy-journey-dropped-save)

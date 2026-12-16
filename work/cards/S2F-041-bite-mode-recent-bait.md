@@ -1,7 +1,7 @@
 ---
 id: S2F-041
 title: Bite mode shows the bait it will save, lets the angler change it, and never copies an old bait
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-027             # the work/ideas.md entry this came from
 branch: card/S2F-041-bite-mode-recent-bait
 depends_on: []          # card ids that must be merged first
@@ -89,6 +89,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-16T02:15Z orchestrator: Visual fix pushed (97aa985, CI gate green); back to in_review.
 - 2026-12-16T02:20Z orchestrator: re-review approved at 97aa985; in_qa (Visual and Privacy re-run alongside).
 - 2026-12-16T02:35Z orchestrator: QA pass round 2 (97aa985), Visual pass, Privacy pass (1 LOW); in_checks, risk re-score.
+- 2026-12-16T02:55Z orchestrator: gate 2 at 97aa985: Risk auto_merge/medium (11/11, CI gate success), Visual pass, Privacy pass (LOW only). ready_to_release; PR mergeable clean on c79abf5.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
