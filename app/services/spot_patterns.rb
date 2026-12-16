@@ -1,0 +1,84 @@
+# frozen_string_literal: true
+
+# "What works here" (S2F-060): what an angler's own catches at one spot say
+# about it: top species, top baits, best months, personal best and last catch.
+#
+# Reads only `user.catches` at the spot (private and public alike), never
+# another angler's, co-owners included. Two queries at most, whatever the
+# number of catches: one pluck of the catch columns, aggregated in Ruby, and
+# one for the species names. Everything is memoised, so the view can ask for
+# each line without asking the database again.
+class SpotPatterns
+  READY_AT = 3
+  TOP = 3
+  TOP_MONTHS = 2
+  COLUMNS = %i[id fish_id bait_used caught_at length weight].freeze
+
+  Row = Struct.new(*COLUMNS)
+
+  def initialize(user, spot)
+    @user = user
+    @spot = spot
+  end
+
+  def count = rows.size
+
+  def ready? = count >= READY_AT
+
+  # [[species name, count], ...], most caught first, ties by name.
+  def top_species
+    @top_species ||= rows.group_by(&:fish_id)
+                         .map { |fish_id, caught| [species_name(fish_id), caught.size] }
+                         .sort_by { |name, size| [-size, name.to_s] }
+                         .first(TOP)
+  end
+
+  # [[bait, count], ...]: case and spacing folded, blanks ignored, most used
+  # first, ties by the folded text; shown with its first letter capitalised.
+  def top_baits
+    @top_baits ||= rows.filter_map { |row| row.bait_used.to_s.squish.downcase.presence }
+                       .tally
+                       .sort_by { |bait, size| [-size, bait] }
+                       .first(TOP)
+                       .map { |bait, size| [bait.upcase_first, size] }
+  end
+
+  # Month numbers (1..12), most catches first, ties in calendar order.
+  def best_months
+    @best_months ||= rows.map { |row| row.caught_at.month }
+                         .tally
+                         .sort_by { |month, size| [-size, month] }
+                         .first(TOP_MONTHS)
+                         .map(&:first)
+  end
+
+  # The longest catch with a length (ties: heavier, then newer), else the
+  # heaviest with a weight (ties: newer), else nil. Built from the plucked
+  # values, never re-loaded; name its species with #species_name.
+  def personal_best
+    return @personal_best if defined?(@personal_best)
+
+    @personal_best = best_row&.then { |row| Catch.new(row.to_h).tap(&:readonly!) }
+  end
+
+  def last_caught_at = rows.map(&:caught_at).max
+
+  def species_name(fish_id) = species_names[fish_id]
+
+  private
+
+  def best_row
+    measured = rows.select(&:length)
+    return measured.max_by { |row| [row.length, row.weight || 0, row.caught_at] } if measured.any?
+
+    rows.select(&:weight).max_by { |row| [row.weight, row.caught_at] }
+  end
+
+  def rows
+    @rows ||= @user.catches.where(spot_id: @spot.id).pluck(*COLUMNS).map { |values| Row.new(*values) }
+  end
+
+  def species_names
+    @species_names ||= Fish.where(id: rows.map(&:fish_id).uniq).pluck(:id, :name).to_h
+  end
+end

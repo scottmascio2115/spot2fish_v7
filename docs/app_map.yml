@@ -73,6 +73,7 @@ features:
       Save a spot with a pin, notes and photos; private, shared with friends, or
       public. Non-owners only see fuzzed coordinates. Mark Spot creates one from
       GPS in one tap. Spots are reverse-geocoded to city/state for card labels.
+      Owners see a What works here panel from their own catches at the spot.
     routes: [/spots, /spots/:id, POST /spots/quick]
     code:
       - app/controllers/spots_controller.rb
@@ -83,6 +84,7 @@ features:
       - app/models/concerns/location_refresh.rb
       - app/jobs/geocode_spot_job.rb
       - app/services/location_geocoder.rb
+      - app/services/spot_patterns.rb
       - app/helpers/spots_helper.rb
       - app/views/spots/**
       - app/javascript/controllers/map_controller.js
@@ -106,6 +108,8 @@ features:
       - spec/requests/geocode_throttle_spec.rb
       - spec/jobs/geocode_spot_job_spec.rb
       - spec/services/location_geocoder_spec.rb
+      - spec/services/spot_patterns_spec.rb
+      - spec/requests/spot_patterns_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
