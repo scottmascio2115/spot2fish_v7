@@ -137,7 +137,7 @@ RSpec.describe 'Bite mode', type: :request do
         expect(form.at_css('input[type=hidden][name=spot_id]')['value']).to eq(spot.id.to_s)
         expect(form.at_css('input[type=hidden][name=since]')['value']).to eq((start - 5.minutes).to_i.to_s)
         field = form.at_css('input[type=text][name=bait]')
-        expect(field).to include('maxlength' => '100', 'autocomplete' => 'off')
+        expect(field.to_h).to include('maxlength' => '100', 'autocomplete' => 'off')
         expect(form.at_css("label[for='#{field['id']}']").text.strip).to eq('Bait / lure')
         expect(form.at_css('.m3-btn.m3-btn--tonal').text.strip).to eq('Use this bait')
       end
@@ -217,7 +217,7 @@ RSpec.describe 'Bite mode', type: :request do
         post bite_catches_path, params: bite_params(bass).merge(bait: ' Spinnerbait '), headers: turbo
 
         expect(user.catches.order(:id).last).to have_attributes(fish: bass, bait_used: 'Spinnerbait')
-        expect(response.parsed_body.css('#bite_tally form input[name=bait]').map { |i| i['value'] })
+        expect(Nokogiri::HTML(response.body).css('#bite_tally form input[name=bait]').map { |i| i['value'] })
           .to eq(['Spinnerbait'])
       end
 

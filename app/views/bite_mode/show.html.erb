@@ -1,18 +1,22 @@
 <%# Bite mode (S2F-039): one tap per fish at one of your own spots. The spot is
     shown by name only: no coordinates, no map. Every form carries the session
-    start (`since`) so the tally and Undo cover this session only. %>
+    start (`since`) so the tally and Undo cover this session only, and the
+    session's bait (`bait`, '' for none; S2F-041) so every catch gets the bait
+    shown here. %>
 <div class="m3-bite-mode">
   <div class="header">
     <p class="md-typescale-label-large m3-bite-mode__eyebrow">Bite mode</p>
     <h1 class="md-typescale-headline-medium"><%= @spot.name %></h1>
   </div>
 
-  <%= render 'bite_mode/tally', bite_session: @bite_session, spot: @spot, since: @since %>
+  <%= render 'bite_mode/tally', bite_session: @bite_session, spot: @spot, since: @since, bait: @bait %>
+
+  <p id="bite_bait" class="md-typescale-body-large m3-bite-mode__bait">Bait: <%= @bait.presence || 'none' %></p>
 
   <div class="m3-bite-mode__species">
     <% @species.each do |fish| %>
       <%= button_to fish.name, bite_catches_path,
-                    params: { spot_id: @spot.id, since: @since.to_i, fish_id: fish.id },
+                    params: { spot_id: @spot.id, since: @since.to_i, bait: @bait.to_s, fish_id: fish.id },
                     class: 'm3-btn m3-btn--filled m3-bite-mode__button',
                     data: { turbo_submits_with: 'Logging…' } %>
     <% end %>
@@ -23,11 +27,24 @@
     <%= form_with url: bite_catches_path, method: :post, class: 'm3-bite-mode__other-form' do %>
       <%= hidden_field_tag :spot_id, @spot.id, id: nil %>
       <%= hidden_field_tag :since, @since.to_i, id: nil %>
+      <%= hidden_field_tag :bait, @bait.to_s, id: nil %>
       <label class="m3-bite-mode__label" for="bite_mode_fish_id">Species</label>
       <%= select_tag :fish_id, options_from_collection_for_select(@fishes, :id, :name),
                      id: 'bite_mode_fish_id', class: 'm3-bite-mode__select', autocomplete: 'off' %>
       <button type="submit" class="m3-btn m3-btn--filled m3-bite-mode__button"
               data-turbo-submits-with="Logging…">Log</button>
+    <% end %>
+  </details>
+
+  <details class="m3-bite-mode__bait-change">
+    <summary class="m3-btn m3-btn--text">Change bait</summary>
+    <%= form_with url: bite_catches_path, method: :get, class: 'm3-bite-mode__bait-form' do %>
+      <%= hidden_field_tag :spot_id, @spot.id, id: nil %>
+      <%= hidden_field_tag :since, @since.to_i, id: nil %>
+      <label class="m3-bite-mode__label" for="bite_mode_bait">Bait / lure</label>
+      <%= text_field_tag :bait, @bait, id: 'bite_mode_bait', class: 'm3-bite-mode__input',
+                                       maxlength: 100, autocomplete: 'off' %>
+      <button type="submit" class="m3-btn m3-btn--tonal">Use this bait</button>
     <% end %>
   </details>
 

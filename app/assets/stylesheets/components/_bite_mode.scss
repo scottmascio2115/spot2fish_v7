@@ -34,6 +34,12 @@
   overflow-wrap: anywhere;
 }
 
+// S2F-041: the bait the next catch gets, and the form to change it.
+.m3-bite-mode__bait {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .m3-bite-mode__species {
   display: flex;
   flex-direction: column;
@@ -63,6 +69,27 @@
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.m3-bite-mode__bait-change {
+  summary {
+    cursor: pointer;
+  }
+}
+
+.m3-bite-mode__bait-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.m3-bite-mode__input {
+  min-height: 56px;
+  width: 100%;
+  padding: 0 0.75rem;
+  border-radius: 4px;
+  font-size: 1rem;
 }
 
 .m3-bite-mode__select {

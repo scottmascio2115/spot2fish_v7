@@ -164,7 +164,9 @@ features:
       Log a catch (species, length, weight, bait, conditions, photo, spot).
       Private by default; public catches show in the crew feed and can win
       trophies. Bite mode (flag bite_mode, from a spot's page) logs a private
-      catch per tap at one of your own spots, with a session tally and Undo.
+      catch per tap at one of your own spots, with a session tally and Undo;
+      the page shows the bait each catch gets (a recent bait at the spot by
+      default) and lets the angler change it for the session.
     routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
     code:
       - app/controllers/catches_controller.rb
@@ -196,6 +198,11 @@ features:
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
+      Bite-mode bait (S2F-041): the `bait` param the page carries on every form
+      (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
+      only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
+      this session, so an old bait is never copied; shown as "Bait: ..." and
+      changed by a GET reload of the bite page; redirects keep since and bait.
       catches.logged_via (S2F-040) is 'bite_mode' for a bite-mode catch and nil
       otherwise (Catch::LOGGED_VIA, inclusion validation); only
       BiteModeController#create sets it, catch_params never permits it, and it
