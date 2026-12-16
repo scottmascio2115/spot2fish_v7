@@ -73,6 +73,7 @@ features:
       Save a spot with a pin, notes and photos; private, shared with friends, or
       public. Non-owners only see fuzzed coordinates. Mark Spot creates one from
       GPS in one tap. Spots are reverse-geocoded to city/state for card labels.
+      Owners see a What works here panel from their own catches at the spot.
     routes: [/spots, /spots/:id, POST /spots/quick]
     code:
       - app/controllers/spots_controller.rb
@@ -83,6 +84,7 @@ features:
       - app/models/concerns/location_refresh.rb
       - app/jobs/geocode_spot_job.rb
       - app/services/location_geocoder.rb
+      - app/services/spot_patterns.rb
       - app/helpers/spots_helper.rb
       - app/views/spots/**
       - app/javascript/controllers/map_controller.js
@@ -106,6 +108,8 @@ features:
       - spec/requests/geocode_throttle_spec.rb
       - spec/jobs/geocode_spot_job_spec.rb
       - spec/services/location_geocoder_spec.rb
+      - spec/services/spot_patterns_spec.rb
+      - spec/requests/spot_patterns_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
@@ -203,6 +207,8 @@ features:
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
       this session, so an old bait is never copied; shown as "Bait: ..." and
       changed by a GET reload of the bite page; redirects keep since and bait.
+      new preselects an own spot from ?spot_id= behind spot_patterns (S2F-061:
+      current_user.spots.find_by, any other id gives the plain form).
       catches.logged_via (S2F-040) is 'bite_mode' for a bite-mode catch and nil
       otherwise (Catch::LOGGED_VIA, inclusion validation); only
       BiteModeController#create sets it, catch_params never permits it, and it
@@ -328,8 +334,12 @@ features:
       crew. Counts only,
       constant queries (at most 6 with eligible?). No coordinates, names or
       catch details in its output. The card's close button (S2F-024) uses the
-      shared dismissible Stimulus controller (ui_shell): it only removes the
-      element, no route or request, nothing stored.
+      shared dismissible Stimulus controller (ui_shell): it removes the
+      element, then focuses #feed_items (its focus target, S2F-047) without
+      scrolling (the list stays below the sticky app bar), no route
+      or request, nothing stored. The card is a <section> labelled by its
+      title (aria-labelledby welcome-back-title), not a role=status live
+      region.
 
   - id: discover
     name: Discover and Anglers directory
@@ -575,6 +585,7 @@ features:
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
       - spec/services/content_moderation_service/*_spec.rb
+      - spec/services/photo_fixtures_spec.rb
       - spec/mailers/report_mailer_spec.rb
       - spec/mailers/photo_moderation_mailer_spec.rb
       - spec/requests/reports_spec.rb
@@ -923,7 +934,9 @@ features:
     summary: >-
       Application layout, nav bar and drawer, theme toggle, flash messages,
       fonts, Material 3 helpers, the Turbo runtime glue and shared Stimulus
-      controllers (dismissible: a close button removes its element).
+      controllers (dismissible: a close button removes its element, then
+      focuses an optional focus-target selector without scrolling, given
+      tabindex=-1 if needed).
     routes: []
     code:
       - app/helpers/application_helper.rb

@@ -110,3 +110,14 @@ flags:
       - app/services/bite_mode_*.rb
       - app/views/bite_mode/**
     metric: /admin Bite mode panel (bite-mode share, Catches per angler who logged), S2F-040
+
+  spot_patterns:
+    added: "2026-12-16"
+    summary: What works here panel on an own spot page, from the viewer's own catches there (S2F-060, S2F-061).
+    class: ui
+    code:
+      - app/services/spot_patterns.rb
+      - app/views/spots/_patterns.html.erb
+      - app/views/spots/show.html.erb
+      - app/controllers/catches_controller.rb
+    metric: none yet; /admin What works here panel (anglers shown the panel, catches logged from its link) is the I-018 metric card, required before spot_patterns goes past admins

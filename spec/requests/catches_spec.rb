@@ -12,6 +12,17 @@ RSpec.describe 'Catches', type: :request do
       get catches_path
       expect(response).to redirect_to(new_user_session_path)
     end
+
+    it 'new sends a user without terms to the EULA page' do
+      not_agreed = create(:user).tap { |angler| angler.update_column(:agreed_to_terms, false) }
+      own_spot = create(:spot, users: [not_agreed])
+      sign_in not_agreed
+
+      get new_catch_path(spot_id: own_spot.id)
+
+      expect(response).to redirect_to('/')
+      expect(flash[:alert]).to eq('Please agree to terms and conditions.')
+    end
   end
 
   context 'when signed in' do
@@ -44,6 +55,72 @@ RSpec.describe 'Catches', type: :request do
         get new_catch_path
         expect(response.body).to match(/only catches with a photo/i)
         expect(response.body).to include('m3-catch-form__trophy-hint')
+      end
+
+      # What the angler can see of the spot select: which options it offers and
+      # which one is chosen (the blank prompt is value "").
+      def spot_select
+        select = response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]')
+        options = select.css('md-select-option')
+        { options: options.map { |option| [option['value'], option.text.strip] },
+          selected: options.select { |option| option['selected'] }.pluck('value') }
+      end
+
+      def visible_form
+        { status: response.status, select: spot_select,
+          flash: response.parsed_body.css('.m3-flash, [role="alert"]').map { |node| node.text.strip } }
+      end
+
+      describe 'preselecting a spot from ?spot_id=' do
+        let(:other_spot) { create(:spot, users: [user], name: 'Back Creek') }
+
+        before do
+          spot
+          other_spot
+        end
+
+        it 'new preselects an own spot from spot_id' do
+          get new_catch_path(spot_id: spot.id)
+
+          expect(response).to have_http_status(:ok)
+          expect(spot_select[:selected]).to eq([spot.id.to_s])
+          expect(spot_select[:options]).to include([spot.id.to_s, 'Secret Lake'], [other_spot.id.to_s, 'Back Creek'])
+        end
+
+        it 'new without spot_id leaves the spot blank' do
+          get new_catch_path
+
+          expect(response).to have_http_status(:ok)
+          expect(spot_select[:selected]).to eq([''])
+        end
+
+        it 'new ignores a spot_id the viewer does not own (public, shared, private, missing, junk)' do
+          stranger = create(:user)
+          public_spot = create(:spot, :public, users: [stranger])
+          shared_spot = create(:spot, :shared, users: [stranger])
+          create(:spot_share, spot: shared_spot, user: user)
+          private_spot = create(:spot, users: [stranger])
+          missing_id = Spot.maximum(:id).to_i + 1000
+
+          get new_catch_path
+          plain = visible_form
+
+          [public_spot.id, shared_spot.id, private_spot.id, missing_id, 'junk', '-1', ''].each do |id|
+            get new_catch_path(spot_id: id)
+            expect(visible_form).to eq(plain), "spot_id=#{id.inspect} changed the form"
+          end
+          expect(plain[:select][:selected]).to eq([''])
+        end
+
+        it 'new ignores spot_id when spot_patterns is off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, anything).and_return(false)
+
+          get new_catch_path(spot_id: spot.id)
+
+          expect(response).to have_http_status(:ok)
+          expect(spot_select[:selected]).to eq([''])
+        end
       end
     end
 
@@ -206,5 +283,94 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to redirect_to(feed_path)
       end
     end
+
+    # QA (S2F-061): what the developer's examples do not reach.
+    describe 'GET /catches/new?spot_id= edge cases' do
+      def chosen_spot_ids
+        select = response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]')
+        select.css('md-select-option').select { |option| option['selected'] }.pluck('value')
+      end
+
+      def plain_form
+        get new_catch_path
+        [response.status, response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]').to_html]
+      end
+
+      def form_for(spot_id)
+        get "#{new_catch_path}?#{spot_id}"
+        [response.status, response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]').to_html]
+      end
+
+      it 'shows the plain form for a stranger id with trailing text, an out-of-range id and array/hash params' do
+        spot
+        stranger_spot = create(:spot, users: [create(:user)])
+        plain = plain_form
+
+        ["spot_id=#{stranger_spot.id}abc", "spot_id=#{stranger_spot.id}.0x", 'spot_id=99999999999999999999999',
+         "spot_id[]=#{stranger_spot.id}", "spot_id[x]=#{stranger_spot.id}", 'spot_id=%20'].each do |query|
+          expect(form_for(query)).to eq(plain), "#{query} changed the form"
+        end
+        expect(plain.first).to eq(200)
+      end
+
+      it 'shows the plain form for a spot of an angler who blocked the viewer' do
+        blocker = create(:user)
+        blocked_spot = create(:spot, :public, users: [blocker])
+        Block.create!(blocker: blocker, blocked: user)
+        plain = plain_form
+
+        expect(form_for("spot_id=#{blocked_spot.id}")).to eq(plain)
+      end
+
+      it 'preselects a spot the viewer co-owns with another angler' do
+        co_owned = create(:spot, users: [create(:user), user], name: 'Shared Bank')
+
+        get new_catch_path(spot_id: co_owned.id)
+
+        expect(chosen_spot_ids).to eq([co_owned.id.to_s])
+      end
+
+      it 'preselects in the Hotwire Native app variant too' do
+        spot
+
+        get new_catch_path(spot_id: spot.id),
+            headers: { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS' }
+
+        expect(response).to have_http_status(:ok)
+        expect(chosen_spot_ids).to eq([spot.id.to_s])
+      end
+
+      it 'follows the flag stage: admins-only preselects for an admin and not for a member' do
+        spot
+        admin = create(:user, :admin)
+        admin_spot = create(:spot, users: [admin])
+        stub_const('ENV', ENV.to_h.merge('FEATURE_SPOT_PATTERNS' => 'admins'))
+
+        get new_catch_path(spot_id: spot.id)
+        expect(chosen_spot_ids).to eq([''])
+
+        sign_in admin
+        get new_catch_path(spot_id: admin_spot.id)
+        expect(chosen_spot_ids).to eq([admin_spot.id.to_s])
+      end
+
+      it 'saving the preselected form unchanged logs the catch at that spot' do
+        spot
+        get new_catch_path(spot_id: spot.id)
+        preselected = chosen_spot_ids.first
+
+        expect do
+          post catches_path, params: { catch: { fish_id: fish.id, spot_id: preselected,
+                                                caught_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M') } }
+        end.to change(Catch, :count).by(1)
+        expect(Catch.last.spot).to eq(spot)
+      end
+    end
+  end
+
+  it 'new with spot_id still redirects a guest to sign in' do
+    get new_catch_path(spot_id: create(:spot).id)
+
+    expect(response).to redirect_to(new_user_session_path)
   end
 end

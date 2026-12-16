@@ -1,0 +1,37 @@
+{
+  "untrusted_fields": [
+    "title",
+    "culprit"
+  ],
+  "issues": [
+    {
+      "id": "7896911376",
+      "short_id": "SPOT2FISH_INTEGRATION-3P",
+      "title": "Photos could not be screened by moderation",
+      "culprit": "SolidQueue::RecurringJob",
+      "level": "warning",
+      "events": 107,
+      "users": 0,
+      "first_seen": "2026-12-12T23:40:00Z",
+      "last_seen": "2026-12-13T17:20:00Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7896911376/",
+      "reason": "reopened"
+    },
+    {
+      "id": "7898452261",
+      "short_id": "SPOT2FISH_INTEGRATION-3R",
+      "title": "Recurring tasks missed their schedule and were run late",
+      "culprit": "SolidQueue::RecurringJob",
+      "level": "warning",
+      "events": 2,
+      "users": 0,
+      "first_seen": "2026-12-14T05:40:00Z",
+      "last_seen": "2026-12-14T10:20:00Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7898452261/",
+      "reason": "new"
+    }
+  ],
+  "in_flight_or_skipped": 3
+}

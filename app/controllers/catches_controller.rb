@@ -18,8 +18,14 @@ class CatchesController < ApplicationController
 
   def show; end
 
+  # "Log a catch here" (spot page) links to ?spot_id=<id>. Only one of your
+  # own spots is preselected; any other id silently gives the plain form, so
+  # ids cannot be probed.
   def new
     @catch = current_user.catches.build(caught_at: Time.current)
+    return unless params[:spot_id].present? && FeatureFlag.enabled?(:spot_patterns, current_user)
+
+    @catch.spot = current_user.spots.find_by(id: params[:spot_id])
   end
 
   def edit; end

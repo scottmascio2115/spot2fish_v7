@@ -1,0 +1,40 @@
+<%# "What works here" (S2F-060): the owner's own catches at this spot, summed up.
+    Only rendered for an owner with spot_patterns on (spots/show). Never shows
+    coordinates, a map, or another angler's catches. %>
+<div id="spot_patterns" class="card mb-2">
+  <div class="card-header"><%= m3_icon('phishing') %> What works here</div>
+  <% if patterns.ready? %>
+    <div class="card-body">
+      <p class="md-typescale-title-small mb-2">Your <%= patterns.count %> catches here</p>
+      <dl class="m3-spot-patterns mb-0">
+        <dt>Top species:</dt>
+        <dd><%= patterns.top_species.map { |name, size| "#{name} (#{size})" }.join(', ') %></dd>
+        <% if patterns.top_baits.any? %>
+          <dt>Top baits:</dt>
+          <dd><%= patterns.top_baits.map { |bait, size| "#{bait} (#{size})" }.join(', ') %></dd>
+        <% end %>
+        <dt>Best months:</dt>
+        <dd><%= patterns.best_months.map { |month| Date::MONTHNAMES[month] }.join(', ') %></dd>
+        <% if (best = patterns.personal_best) %>
+          <% size, unit = best.length ? [best.length, Catch::LENGTH_UNIT] : [best.weight, Catch::WEIGHT_UNIT] %>
+          <dt>Personal best here:</dt>
+          <dd>
+            <%= number_with_precision(size, precision: 2, strip_insignificant_zeros: true) %> <%= unit %>
+            <%= patterns.species_name(best.fish_id) %> (<%= best.caught_at.strftime('%b %-d, %Y') %>)
+          </dd>
+        <% end %>
+        <dt>Last catch</dt>
+        <dd><%= patterns.last_caught_at.to_date == Date.current ? 'today' : "#{time_ago_in_words(patterns.last_caught_at)} ago" %></dd>
+      </dl>
+    </div>
+  <% else %>
+    <div class="card-body m3-empty-state">
+      <span class="material-symbols-outlined">phishing</span>
+      <h5 class="md-typescale-title-medium mb-1">Log 3 catches here to see your patterns</h5>
+      <p class="text-muted mb-3">You've logged <%= patterns.count %> here</p>
+      <%= link_to new_catch_path(spot_id: spot.id), class: 'm3-btn m3-btn--tonal' do %>
+        <%= m3_icon('add_circle') %> Log a catch here
+      <% end %>
+    </div>
+  <% end %>
+</div>

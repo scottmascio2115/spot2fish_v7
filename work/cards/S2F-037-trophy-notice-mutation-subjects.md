@@ -1,7 +1,7 @@
 ---
 id: S2F-037
 title: The trophy-beaten notice code is mutation-tested on every PR that touches it
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-009
 branch: card/S2F-037-trophy-notice-mutation-subjects
 depends_on: [S2F-032]

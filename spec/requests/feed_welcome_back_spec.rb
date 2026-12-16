@@ -67,7 +67,6 @@ RSpec.describe 'Feed welcome-back card', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(card).to be_present
-      expect(card['role']).to eq('status')
       expect(card.text).to include('Welcome back!')
       expect(card.text.squish).to include('While you were away, your crew logged 3 catches and saved 2 spots.')
 
@@ -103,6 +102,30 @@ RSpec.describe 'Feed welcome-back card', type: :request do
       body = response.body
       expect(body.index('m3-feed__filter')).to be < body.index('id="welcome-back-card"')
       expect(body.index('id="welcome-back-card"')).to be < body.index('post_composer')
+    end
+  end
+
+  # S2F-047: a labelled landmark, not a live region around interactive content.
+  it 'renders the card as a labelled section, not a live region' do
+    travel_to now do
+      sign_in returning_angler
+
+      get feed_path
+
+      expect(response).to have_http_status(:ok)
+      expect(card.name).to eq('section')
+      expect(card['role']).to be_nil
+      expect(card['aria-live']).to be_nil
+      expect(card.css('[role], [aria-live]')).to be_empty
+      expect(card['aria-labelledby']).to eq('welcome-back-title')
+      title = response.parsed_body.css('#welcome-back-title')
+      expect(title.size).to eq(1)
+      expect(title.first.ancestors).to include(card)
+      expect(title.first.text.squish).to eq('Welcome back!')
+
+      # Closing focuses the always-rendered feed list.
+      expect(card['data-dismissible-focus-target-value']).to eq('#feed_items')
+      expect(response.parsed_body.css('#feed_items').size).to eq(1)
     end
   end
 
