@@ -1,7 +1,7 @@
 ---
 id: S2F-042
 title: Bite mode, quick taps no longer stack snackbars over the Log and Done buttons
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-026             # the work/ideas.md entry this came from
 branch: card/S2F-042-bite-mode-no-snackbar-pileup
 depends_on: []          # card ids that must be merged first
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 308
 ---
 
 ## Why
@@ -82,5 +82,32 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-16 refiner: created
 - 2026-12-16 judge: approve (gate 1 round 1). 6 observable criteria, real Verify paths (bite_mode_spec.rb examples at :147, :164, :171, :197, :228, :244, :255 exist; new Playwright test in e2e/journeys.spec.ts runs on journeys-desktop and journeys-mobile/Pixel 7), UI only, no route/param/flag/migration, stays within I-026's evidence; flag bite_mode, hard_stop [] correct. Serial: start after S2F-041 merges and rebase on it (same partial locals, streams, controller method, spec file and bite journey). The existing "redirects the iOS app back to bite mode too" example may be renamed rather than duplicated.
+- 2026-12-16T03:05Z orchestrator: S2F-041 merged (021085e); approved -> in_dev, developer spawned on card/S2F-042-bite-mode-no-snackbar-pileup from main with S2F-041.
+- 2026-12-16T03:40Z orchestrator: PR 308 opened (head ca16033, CI gate green); in_review.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/308 (branch `card/S2F-042-bite-mode-no-snackbar-pileup`, from origin/main 021085e with S2F-041; head ca16033)
+- Quick checks (2026-12-16): `bin/verify --fast` pass, `bin/lint` pass, `bin/tests-accompany-code --base origin/main` ok, `bin/changed-lines-coverage --only ruby` 3/3 lines, 2/2 arms, `bin/app-map --check` OK. `yarn test` not needed (no `app/javascript/` change).
+- SPEC_CLOCK: `bite_mode_spec.rb` + `bite_mode_qa_spec.rb` 69 examples, 0 failures at utc-midnight, month-end, year-end, leap-day.
+- CI gate: green on head ca16033 (2026-12-16; every check success or not applicable)
+- Red first (failing specs committed alone in 6adf619 and 024f079, code in ca16033):
+  - `bin/rspec spec/requests/bite_mode_spec.rb` -> 46 examples, 7 failures. Failure lines:
+    - "answers with a turbo stream that replaces the tally": `expect(streams.map ...).to eq([%w[replace bite_tally]])` (flash prepend present)
+    - "a second log replaces the confirmation line instead of adding one": `expect(last_action_lines).to eq(['Logged Largemouth Bass.'])` (no line)
+    - "redirects an HTML request back to bite mode without a snackbar" (create): `expect(flash[:notice]).to be_nil`
+    - "redirects the iOS app back to bite mode without a snackbar": `expect(flash[:notice]).to be_nil`
+    - "undo deletes the newest session catch only": `expect(streams.map ...).to eq([%w[replace bite_tally]])`
+    - "redirects an HTML request back to bite mode without a snackbar" (undo): `expect(flash[:notice]).to be_nil`
+    - "redirects the iOS app back to bite mode without a snackbar after undo": `expect(flash[:notice]).to be_nil`
+  - `bin/e2e e2e/journeys.spec.ts -g "fast taps"` (old app code) -> desktop and mobile: `expect(received).toBe(expected) Expected: 0 Received: 4` (4 snackbars in `#flash`). With that count removed, the trial click failed too: `locator.click: Timeout 2000ms exceeded ... m3-snackbar ... from <div id="flash"> subtree intercepts pointer events`.
+  - `bin/e2e e2e/journeys.spec.ts -g "log three fish"` (old app code) -> desktop and mobile: `expect(locator).toHaveText(expected) failed Expected: "Logged Largemouth Bass." Error: element(s) not found` (`#bite_tally .m3-bite-mode__last-action`).
+- bin/e2e (2026-12-16, with the code): `bin/e2e e2e/journeys.spec.ts -g "bite mode"` 4 passed (desktop + mobile); `--repeat-each 3` 12 passed. Run on ports PORT=3042 / E2E_STUB_PORT=4042 / E2E_BACKDOOR_PORT=4043 / E2E_SMTP_PORT=4044 because S2F-043's QA was using 3000/4010.
+- Files: `app/controllers/bite_mode_controller.rb` (`respond_with_tally` only), `app/views/bite_mode/{_tally.html.erb,create.turbo_stream.erb,undo.turbo_stream.erb}`, `app/assets/stylesheets/components/_bite_mode.scss` (`.m3-bite-mode__last-action`), `spec/requests/bite_mode_spec.rb`, `e2e/journeys.spec.ts`, `e2e/support/backdoor.rb`, `e2e/support/backdoor/commands.rb`, new `e2e/support/backdoor/bite_history.rb`.
+- For the reviewer:
+  - New e2e-only backdoor command `bite_history` (in its own file; `commands.rb` was at the ModuleLength limit). The e2e catalog holds only Largemouth Bass from `BiteModeSpecies::FALLBACK`, so without it the bite page shows one button and the journey could not tap three different species. The command creates three run-named species, each caught once at the spot a day ago, private and outside the session. It is test-only, behind the E2E boot guard like the other commands.
+  - The snackbar count in the new journey is a single `count()`, not `toHaveCount(0)`. A retrying assertion waits out the snackbars' 5 seconds and passed on the old code (seen in my first red run).
+  - The partial reads `local_assigns[:last_action]`, so `show.html.erb` and every other render still need no change. The line has no role; the summary keeps its `role="status"`.
+  - Card criterion 4 asked for a "new" iOS example; I renamed the existing "redirects the iOS app back to bite mode too" (the judge allowed this) and added an iOS undo example. I also added "a turbo-stream 404 still shows the Record not found alert snackbar" to pin criterion 5.
+  - `docs/app_map.yml`: the `catches` notes do not mention the snackbar, so no change. The new backdoor file is not a watched path (`bin/app-map --check` OK).

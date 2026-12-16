@@ -175,3 +175,7 @@ the bottom. Format:
 - 2026-12-16 orchestrator: maintainer ideas renumbered I-028..I-032 -> I-031..I-035 (market scan on main took I-028..I-030 first); PR 307 body updated.
 - 2026-12-16 orchestrator: S2F-041 gate 2 passed at 97aa985; ready_to_release. Releases today (ET 12-15): none of this run's yet.
 - 2026-12-16 orchestrator: S2F-043 review fix 7ff6d0f (CI gate green); in_review.
+- 2026-12-16 releaser: merged S2F-041 (PR 306) as 021085e; previous release v180 (c79abf5). Handed to release-watcher.
+- 2026-12-16 orchestrator: S2F-041 merged 021085e (rollback target v180 c79abf5); deploying, release-watcher spawned. S2F-043 re-review approved (7ff6d0f); in_qa. S2F-042 to in_dev (S2F-041 merged).
+- 2026-12-16 release-watcher: S2F-041 released as Heroku v181 (021085e); gate run 49702597903 success; 30-min Sentry watch healthy (16 checks); nothing rolled back.
+- 2026-12-16 orchestrator: S2F-041 released (v181). S2F-043 QA pass (78c616f); in_checks. S2F-042 PR 308 (ca16033, CI gate green); in_review.

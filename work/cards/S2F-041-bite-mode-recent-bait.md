@@ -1,7 +1,7 @@
 ---
 id: S2F-041
 title: Bite mode shows the bait it will save, lets the angler change it, and never copies an old bait
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released                # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-027             # the work/ideas.md entry this came from
 branch: card/S2F-041-bite-mode-recent-bait
 depends_on: []          # card ids that must be merged first
@@ -208,3 +208,12 @@ privacy-auditor, 2026-12-16, PR 306 b345c72 vs dcf8ab8: 1 finding (HIGH 0 / MEDI
 - LOW app/controllers/bite_mode_controller.rb:61-79 and the "Change bait" GET form in app/views/bite_mode/show.html.erb: bait is free text and travels in the query string (request logs, history, Referer). Angler's own data on an owner-only page, no third-party sink; `bait` is not in filter_parameter_logging.rb. Consider filtering `bait` or a POST form. Not a leak today.
 - Clean: no raw coordinates in changed app files; no new route/public surface; set_spot stays current_user.spots.find; last_bait scoped to the user's own catches at the spot; bait escaped and capped at 100; created catches stay private.
 - Re-audit 2026-12-16 at 97aa985 vs c79abf5: same single LOW (bait in the GET query string / redirect; not in filter_parameters), everything else clean (no coordinates, owner-scoped, escaped, no new surface). Pass.
+
+## Release
+- 2026-12-16 releaser: merged PR 306 (squash) at head 97aa985 as 021085eb768313b69deccd00232bbd582ac9e8ba. Re-checked: QA pass, Risk auto_merge, hard_stops [] from bin/risk-score on the sha, Visual pass, Privacy LOW only, CI gate success, PR mergeable clean and up to date with main (c79abf5). touches_schema false. Previous release v180 (c79abf5d8811, "Set FEATURE_WINBACK_EMAIL config vars"), seen live and equal to origin/main before the merge. Deploy is Heroku auto-deploy; release-watcher next.
+
+Release watch (release-watcher, 2026-12-16): Status: released
+- Merge 021085eb768313b69deccd00232bbd582ac9e8ba; Heroku v181 (succeeded, live 2026-12-16T02:33:20Z); previous v180 (c79abf5d8811).
+- Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49702597903 (Post-deploy gate 021085eb, completed / success).
+- Sentry watch: healthy, 30 minutes, 16 checks, ended 03:04Z; no new issues, no regressions. monitor.yml latest run (2026-12-14) green and before the release.
+- Nothing undone; no fix idea. This release passes for fixes_release S2F-039 (the loop marks S2F-039 released).

@@ -1,7 +1,7 @@
 ---
 id: S2F-043
 title: When Save in the spot-privacy journey submits nothing, the journey fails at the click and says why (cause still open)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-031             # the work/ideas.md entry this came from
 branch: card/S2F-043-spot-privacy-journey-dropped-save
 depends_on: []          # card ids that must be merged first
@@ -82,6 +82,9 @@ The first version of this card bet on one cause: Save clicked while the `md-sele
 - 2026-12-16T02:20Z orchestrator: approved after re-refine; PR 307 (91229f7) to in_review.
 - 2026-12-16T02:35Z orchestrator: review changes round 1 (submitForm misreports submit when a form listener stops propagation; self-test does not pin the message parts). attempts.review 1; fresh developer.
 - 2026-12-16T02:55Z orchestrator: review fix pushed (7ff6d0f, CI gate green); back to in_review.
+- 2026-12-16T03:05Z orchestrator: re-review approved at 7ff6d0f; in_qa.
+- 2026-12-16T03:40Z orchestrator: QA pass (head 78c616f, QA test-only commit); in_checks. Only Risk applies (e2e/ and docs only).
+- 2026-12-16 QA: pass; added test "submitting helper is not fooled by another form starting a submission" (78c616f, test-only).
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/307 (head 91229f7, branch card/S2F-043-spot-privacy-journey-dropped-save)
@@ -125,19 +128,39 @@ The first version of this card bet on one cause: Save clicked while the `md-sele
   - CI gate on 7ff6d0f: green (2026-12-16 02:28Z).
 
 ## Review
-History: round 1 (this one) on 91229f7.
+History: round 1 on 91229f7: changes (1 finding: self-test did not pin the submit/invalid parts of the message, and a form-level listener could hide the submit event). Round 2 (this one) on 7ff6d0f.
 
-Range: merge base dcf8ab8 (main c79abf5) .. head 91229f75a8de542db5cfe41d16d8fa99de537736. CI gate on the head: success (2026-12-16T01:42Z). Diff: `docs/test_reliability.md`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts` only. No app, config, `.github/` or gate-script change; no gate_integrity.
+Range: merge base dcf8ab8 (main c79abf5) .. head 7ff6d0f2dc3a846e955558327c45b6abf6d816bb. CI gate on the head: success (2026-12-16T02:25Z). Diff: `docs/test_reliability.md`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts` only. No app, config, `.github/` or gate-script change; no gate_integrity.
 
-Verdict: changes
+Verdict: approve
 
-1. `e2e/journeys.spec.ts:216-232` with `e2e/support/journey.ts:158,171`: criterion 2 requires the failure message to say whether the `submit` event fired and to name the invalid fields. The self-test asserts neither. Deleting the `submit event: ...; invalid fields: ...` part of the message would still pass it, so this part of criterion 2 has no test that fails without it (checks 1 and 10). The self-test's setup also makes that part of the message wrong. Its capture-phase `submit` listener on the form is registered before `submitForm`'s listener and calls `stopImmediatePropagation()`, so `submitForm`'s listener never runs and the message says `submit event: not fired` when the submit event did fire. The same happens on a real page if any form-level capture listener stops propagation first, which is the case the message exists to tell apart. Done looks like this. (a) `submitForm` sees the `submit` event where no page listener can hide it, for example a capture listener on `window`/`document` filtered by `event.target === form`, removed afterwards. (b) The self-test cancels the submission in a way that still lets `submit` fire, and asserts `submit event: fired` and `invalid fields: none`. (c) Optional but preferred: a second case with a required field left empty, asserting its name appears and that no field value does.
+No findings.
 
-Optional:
-- The PR 307 body still numbers criteria the old way: "2. Not met", "5. n/a", and the self-test is listed as criterion 3. Update it to the re-cut card's four criteria so that readers do not see "Not met" against the current criterion 2. It already claims no fix and gives the measurements, as design decision 1 asks.
-- `## Dev` still says "Criterion 2 is not met" and "Design decision 3 was not applied". Both use the old numbering, so mark them as such.
-- The `invalid` capture listener in `submitForm` is never removed. Harmless for a single use, but removing it (and the `submit` one) after the poll keeps the page clean for later steps.
+Round-1 finding 1 resolved: (a) `e2e/support/journey.ts:155-189` listens for `turbo:submit-start`, `submit` and `invalid` in the capture phase on `window`, filtered to its form (`event.target === form` / `form.contains(field)`). Window capture runs before the form's own capture listeners, so a form-level `stopImmediatePropagation` cannot hide the event. All three listeners are removed in `finally` and the handle is disposed. (b) The self-test (`e2e/journeys.spec.ts:205-237`) keeps its form-level cancel and now asserts `submit event: fired; invalid fields: none`. (c) The new invalid-fields test (`e2e/journeys.spec.ts:239-264`) asserts `submit event: not fired; invalid fields: spot[name], spot[text]` and that the field value is absent. Red first: 7591e61 (tests) comes before 7ff6d0f (helper), and `## Dev` records the red output. Still one click, values never read, no re-click, poll timeout only overridden in the self-tests.
 
-Checked and fine: every privacy `expect` in the spots journey is unchanged (exact pin for owner, `27.12, -82.65` and no exact coords for viewer/visitor/directory/`map_data`, delete). Only the Save line and its comment changed. No `waitForTimeout`, `toPass`, `skip`, `retries` or second click. The only timeout override is the self-test's shorter 1 s. `chooseOption`, `typeInto`, `expectFlash` and `whatThePageShows` are unchanged. `submitForm` prints field names only, never values. The doc rows match design decision 7: 2026-12-13 "Superseded by the row below", 2026-12-14 "Not proven" and "Open, instrumented", no "Fixed". CDP throttling is valid on both journeys projects (Desktop Chrome, Pixel 7, both Chromium). No new route or file, so the app map and `route_coverage.yml` are unaffected. TDD: be9fea6 (tests plus a click-only `submitForm`) comes before 91229f7, and `## Dev` has `Red first:` for the self-test. The probe is a regression guard by the card's own terms (criterion 3).
+Optional: none. The PR body now uses the re-cut four criteria, claims no fix and gives the measurements. The old-numbering lines in `## Dev` are marked.
 
-Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 finding (finding 1: part of the self-test's message is unasserted, and its setup hides the signal it should check) · 10 n/a · 11 n/a (no new UI; journeys run at both viewports) · 12 ok (no names or account details in commits, code or logs; the PR's "Requested by" header is the tool's attribution line for the repo owner)
+Checked again and fine: every privacy `expect` in the spots journey is unchanged. No `waitForTimeout`, `toPass`, skip or retries. `chooseOption`, `typeInto`, `expectFlash` and `whatThePageShows` are unchanged. The doc rows match design decision 7. No new route or file, so the app map and `route_coverage.yml` are unaffected.
+
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (both self-tests fail without the change: red at be9fea6 and 7591e61; no stub replaces `submitForm`) · 10 n/a · 11 n/a (no new UI; journeys run at both viewports) · 12 ok
+
+## QA
+History: round 1 on 7ff6d0f, then QA pushed test-only 78c616f (this section).
+
+Worktree /home/user/wt/S2F-043, local `bin/e2e` (ports 3000/4010), `--retries=0`. Flag: none. iOS: false.
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Spots journey passes with Save through `submitForm` | pass | `bin/e2e e2e/journeys.spec.ts -g "spots: " --retries=0 --repeat-each 20`: 80/80, which includes the journey 20/20 on journeys-desktop and 20/20 on journeys-mobile. Also 5/5 per project in a separate run. Diff: the Save line is `submitForm(...)`, followed by `expectFlash('Spot was successfully updated.')`. |
+| 2 | A click that starts no submission fails at the click with the named message, and clicks once | pass | "submitting helper names a click that did not submit the form" (message text, `submit event: fired`, path/#flash/form errors, `saveClicks === 1`) and "...names the invalid fields..." (`spot[name], spot[text]`, value absent) both green on both projects. **QA added** "submitting helper is not fooled by another form starting a submission": no existing test failed when the helper's `event.target === form` filter was removed. With that mutant my test was red on both projects (`rejects.toThrow()`: promise resolved); with the real helper it is green 5/5 per project. |
+| 3 | Throttled probe: Save still submits, viewer sees `27.12, -82.65` | pass | Probe in the same 80/80 run: 20/20 per project. |
+| 4 | Privacy assertions as strong as before; only `e2e/` and the doc change | pass | `git diff origin/main...HEAD` touches only `e2e/journeys.spec.ts`, `e2e/support/journey.ts` and `docs/test_reliability.md`. In the spots journey only the Save line and its comment changed; every privacy `expect` is intact. No skip, fixme, slow, `waitForTimeout`, `toPass` or retries. `spec/test_reliability/hygiene_spec.rb` 11/11. `bin/test-hygiene` is clean. `bin/tests-accompany-code --base origin/main`: no app change. `bin/risk-score`: `auto_merge (tier low)`, no gate_integrity. |
+
+Design decision 7 (doc rows): checked. The 2026-12-13 row reads "Superseded by the row below" and keeps the `chooseOption` fix. The 2026-12-14 row gives the symptom with run 49332199945, "Not proven", the lead and why the measurements disproved it, why the trace and log could not be read, and "Open, instrumented". It says "Fixed" nowhere.
+Unhappy paths: none of signed out, another user's record, blocked user or the `:app` variant applies, because nothing in `app/` changed. The mobile viewport is covered by journeys-mobile. SPEC_CLOCK: n/a, since no RSpec spec was added or changed. Mutation config: no file in the diff is listed.
+Gap (not blocking): no test notices if `submitForm` fails to remove its window listeners (the `stop()` in `finally`). Each test opens a fresh page, so leftover listeners have no visible effect.
+Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` (passed), `bin/lint` (passed), and the e2e runs above. The full `bin/verify` was not run; the CI gate covers it.
+Post-merge (release step, from Notes): read the next nightly Flake detection run on main for both repetitions of the spots journey, and record the run id.
+Test-only commit pushed: 78c616f. The orchestrator should re-score risk on that head and wait for `CI gate` on it.
+
+Verdict: pass
