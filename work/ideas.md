@@ -340,3 +340,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Slice 1 (S): a committed `db/data/state_fishing_rules.yml` with one entry per US state (and DC): agency name, the official freshwater regulations URL and the licence-purchase URL, plus a `checked_on` date, all entered and verified by hand and never fetched or parsed automatically. The spot page (`spots#show`, everyone who can see the spot) shows a "Fishing rules in <State>" link card when `Spot#state` matches. The public state hub (`/fishing-spots/state/:state`) shows the same card with a sentence saying rules change every season and the official page is the source. Links open the agency site (`rel="noopener"`); we never restate limits. Slice 2 (S): add the links to the FAQ licence answer and the species pages ("check <State>'s limits"), and add a `/seo-refresh` step that flags any entry whose `checked_on` is more than 12 months old. Flag `state_rules_links`.
 - Value: medium  ·  Effort: S
 - Risks: liability and staleness. Never summarise limits; label the link as the official agency page and the information as the agency's. Agencies move their URLs, so a link checker must not crawl. Use a manual yearly review, or at most one request per state in a rake task Scott runs, named here for him. No spot data leaves the app (the link is chosen from `state`, a coarse field already shown as `location_label`). No migration, API, key or AI. Spots outside the US show nothing. Admin metric: clicks on rules links (a simple counter), and signups that start from state hub pages once signup-source tracking (I-021/I-024 slice 2) exists.
+
+## I-031: Bite mode: species buttons jump down after the first tap on phone
+- Kind: health
+- Source: release
+- Status: new
+- Fixes: S2F-039
+- Problem: on a phone, the first tap adds the Undo button and the "Logged ..." line above the species buttons, pushing them down about 100px, more than one button's height (Largemouth went from y=290 to y=390 at 390px wide). A quick second tap in the same place logs the species above the one meant. The tally and Undo let the angler see and fix it, but on the water with wet hands this is exactly the mis-tap bite mode is meant to avoid.
+- Evidence: flag-rollout anglers review of `bite_mode` admins -> pct:25, 2026-12-16 ~03:55Z (approved, follow-up not a hold); 02-bite-open-phone.png vs 03-after-taps-phone.png.
+- Proposal: reserve the space for the tally line, the "Logged ..." line and Undo from the first render (fixed-height area, Undo shown disabled before the first catch), so the species buttons never move. Add a system/visual spec that the first species button's position is the same before and after a tap. Minor, same card if cheap: the floating "Mark Spot" button overlaps "Change bait"/"Done" on phone until you scroll.
+- Value: medium  ·  Effort: S
+- Risks: none (layout only).
