@@ -425,4 +425,118 @@ RSpec.describe 'Spot patterns panel', type: :request do
       expect(seen_at).to be_nil
     end
   end
+
+  # QA (S2F-062): the real flag stages (admins, off) end to end through the
+  # admin panel, the other catch paths a `from` could ride on, and the native
+  # app variant.
+  describe 'admin metric (QA)' do
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:native_ua) { 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+    let(:member) { create(:user) }
+    let(:member_spot) { create(:spot, users: [member]) }
+    let(:admin) { create(:user, :admin) }
+    let(:admin_spot) { create(:spot, users: [admin]) }
+
+    def flag_stage!(value)
+      stub_const('ENV', ENV.to_h.merge('FEATURE_SPOT_PATTERNS' => value))
+    end
+
+    def link_catch(angler, spot, headers: {})
+      sign_in angler
+      get spot_path(spot), headers: headers
+      get new_catch_path(spot_id: spot.id, from: 'spot_patterns'), headers: headers
+      post catches_path, params: { from: 'spot_patterns',
+                                   catch: { fish_id: bass.id, spot_id: spot.id, caught_at: now.iso8601 } },
+                         headers: headers
+      sign_out angler
+    end
+
+    def panel_tiles
+      sign_in admin
+      get admin_root_path
+      response.parsed_body.css('#spot-patterns .admin-metric').to_h do |tile|
+        [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+      end
+    end
+
+    it 'at the admins stage counts only the admin owner, never a member who follows a hand-made link' do
+      flag_stage!('admins')
+      member_spot
+      admin_spot
+
+      link_catch(member, member_spot)
+      link_catch(admin, admin_spot)
+
+      expect(member.reload.spot_patterns_seen_at).to be_nil
+      expect(Catch.where(user: member).sole.logged_via).to be_nil
+      expect(admin.reload.spot_patterns_seen_at).to eq(now)
+      expect(Catch.where(user: admin).sole.logged_via).to eq('spot_patterns')
+      # The admin is a real angler (not a test or house account), so counted.
+      expect(panel_tiles).to eq('Anglers shown the panel' => '1', 'Catches from its link' => '1',
+                                'Anglers who logged from it' => '1', 'Shown anglers who logged' => '100%')
+    end
+
+    it 'with the flag off the same journey records nothing and the panel stays at zeros' do
+      flag_stage!('off')
+      admin_spot
+
+      link_catch(admin, admin_spot)
+
+      expect(admin.reload.spot_patterns_seen_at).to be_nil
+      expect(Catch.where(user: admin).sole.logged_via).to be_nil
+      expect(panel_tiles).to eq('Anglers shown the panel' => '0', 'Catches from its link' => '0',
+                                'Anglers who logged from it' => '0', 'Shown anglers who logged' => '0%')
+    end
+
+    it 'records and marks from the native app variant too' do
+      link_catch(member, member_spot, headers: { 'User-Agent' => native_ua })
+
+      expect(member.reload.spot_patterns_seen_at).to eq(now)
+      expect(Catch.where(user: member).sole.logged_via).to eq('spot_patterns')
+    end
+
+    it 'the native catch form carries the hidden from field' do
+      sign_in member
+
+      get new_catch_path(spot_id: member_spot.id, from: 'spot_patterns'), headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.css('form[action="/catches"] input[type="hidden"][name="from"]').pluck('value'))
+        .to eq(['spot_patterns'])
+    end
+
+    it 'a bite-mode catch keeps bite_mode even with from=spot_patterns' do
+      sign_in member
+
+      post bite_catches_path, params: { spot_id: member_spot.id, since: now.to_i, fish_id: bass.id,
+                                        from: 'spot_patterns' },
+                              headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+
+      expect(Catch.where(user: member).sole.logged_via).to eq('bite_mode')
+    end
+
+    it 'a signed-out post with from=spot_patterns saves nothing' do
+      expect do
+        post catches_path, params: { from: 'spot_patterns', catch: { fish_id: bass.id, caught_at: now.iso8601 } }
+      end.not_to change(Catch, :count)
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'opening a second own spot within the hour writes nothing; viewing another angler spot never refreshes it' do
+      second = create(:spot, users: [member])
+      public_spot = create(:spot, :public, users: [create(:user)])
+      sign_in member
+
+      get spot_path(member_spot)
+      travel_to(now + 30.minutes)
+      get spot_path(second)
+      expect(member.reload.spot_patterns_seen_at).to eq(now)
+
+      travel_to(now + 2.hours)
+      get spot_path(public_spot)
+      expect(response).to have_http_status(:ok)
+      expect(member.reload.spot_patterns_seen_at).to eq(now)
+    end
+  end
 end
