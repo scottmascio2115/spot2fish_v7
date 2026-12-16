@@ -262,6 +262,8 @@ features:
       for both comes from TrophyBeatenNotice::Copy. Email and push name
       species, category and measurements only: never either spot or the new
       holder; the email links to /trophies. trophy_beaten_notified_at is never rendered or serialized.
+      The mailer re-checks Trophy.visible at render (S2F-046): a trophy hidden
+      after the job queued the email gets no message, silently.
       The job logs one line: trophy id + status word.
 
   - id: feed

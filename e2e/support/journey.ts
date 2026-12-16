@@ -139,6 +139,56 @@ export async function chooseOption(select: Locator, option: Locator): Promise<vo
   await option.click();
 }
 
+// Clicks a Turbo form's submit control once and proves the click started a
+// submission: Turbo fires `turbo:submit-start` on the form the moment it sends
+// one. If none starts within the expect timeout, it fails here, naming the
+// control and what the page showed, instead of seconds later at a missing
+// flash that could also mean a slow or failed response. It never clicks again.
+// The failure also says whether the form's `submit` event fired and which
+// fields the browser found invalid (by name only, never a value). Those two are
+// heard in the capture phase on `window`, before any listener on the page or
+// the form can stop the event, and every listener is removed once it is known.
+type SubmitSignals = { started: boolean; submitted: boolean; invalid: string[] };
+type SubmitWatch = { seen: SubmitSignals; stop: () => void };
+
+export async function submitForm(page: Page, submitter: Locator, options: { timeout?: number } = {}): Promise<void> {
+  const label = ((await submitter.innerText()).trim() || 'submit').replace(/\s+/g, ' ');
+  const watch = await submitter.evaluateHandle((element): SubmitWatch => {
+    const form = (element as HTMLElement & { form?: HTMLFormElement | null }).form ?? element.closest('form');
+    if (!form) throw new Error('submitForm: the submit control is not in a form');
+    const seen: SubmitSignals = { started: false, submitted: false, invalid: [] };
+    const onStart = (event: Event) => { if (event.target === form) seen.started = true; };
+    const onSubmit = (event: Event) => { if (event.target === form) seen.submitted = true; };
+    const onInvalid = (event: Event) => {
+      const field = event.target as Element;
+      if (form.contains(field)) seen.invalid.push(field.getAttribute('name') || field.id || field.localName);
+    };
+    window.addEventListener('turbo:submit-start', onStart, { capture: true });
+    window.addEventListener('submit', onSubmit, { capture: true });
+    window.addEventListener('invalid', onInvalid, { capture: true });
+    const stop = () => {
+      window.removeEventListener('turbo:submit-start', onStart, { capture: true });
+      window.removeEventListener('submit', onSubmit, { capture: true });
+      window.removeEventListener('invalid', onInvalid, { capture: true });
+    };
+    return { seen, stop };
+  });
+  await submitter.click();
+  try {
+    await expect.poll(() => watch.evaluate(({ seen }) => seen.started), options).toBe(true);
+  } catch (error) {
+    const seen = await watch.evaluate(({ seen: signals }) => ({ ...signals, invalid: [...signals.invalid] })).catch(() => null);
+    const detail = seen
+      ? `submit event: ${seen.submitted ? 'fired' : 'not fired'}; invalid fields: ${seen.invalid.join(', ') || 'none'}`
+      : 'submit event: (could not be read)';
+    throw new Error(`the ${label} click did not submit the form (no turbo:submit-start; ${detail})\n`
+      + `${await whatThePageShows(page)}`, { cause: error });
+  } finally {
+    await watch.evaluate(({ stop }) => stop()).catch(() => undefined);
+    await watch.dispose().catch(() => undefined);
+  }
+}
+
 export async function submitSignIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/users/sign_in');
   await typeInto(page, '#user_email', email);
