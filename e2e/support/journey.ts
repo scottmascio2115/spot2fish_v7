@@ -139,6 +139,10 @@ export async function chooseOption(select: Locator, option: Locator): Promise<vo
   await option.click();
 }
 
+export async function submitForm(_page: Page, submitter: Locator, _options: { timeout?: number } = {}): Promise<void> {
+  await submitter.click();
+}
+
 export async function submitSignIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/users/sign_in');
   await typeInto(page, '#user_email', email);
