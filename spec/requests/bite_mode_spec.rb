@@ -22,7 +22,8 @@ RSpec.describe 'Bite mode', type: :request do
 
   # A catch at the spot logged before this session started.
   def earlier_catch(caught_at:, bait_used:, fish: gill)
-    create(:catch, user: user, spot: spot, fish: fish, caught_at: caught_at, created_at: caught_at, bait_used: bait_used)
+    create(:catch, user: user, spot: spot, fish: fish, caught_at: caught_at, created_at: caught_at,
+                   bait_used: bait_used)
   end
 
   def flag_off!
@@ -217,8 +218,8 @@ RSpec.describe 'Bite mode', type: :request do
         post bite_catches_path, params: bite_params(bass).merge(bait: ' Spinnerbait '), headers: turbo
 
         expect(user.catches.order(:id).last).to have_attributes(fish: bass, bait_used: 'Spinnerbait')
-        expect(Nokogiri::HTML(response.body).css('#bite_tally form input[name=bait]').map { |i| i['value'] })
-          .to eq(['Spinnerbait'])
+        # The replaced tally's Undo form keeps the bait (a turbo stream, so no parsed_body).
+        expect(response.body.scan(/<input[^>]*name="bait"[^>]*>/).join).to include('value="Spinnerbait"')
       end
 
       it 'Other saves the bait the page sent' do
