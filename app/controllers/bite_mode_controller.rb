@@ -83,15 +83,17 @@ class BiteModeController < ApplicationController
     @bite_session = BiteModeSession.new(current_user, @spot, @since)
   end
 
-  # The web stays on the page and swaps the tally; the iOS app and plain HTML
-  # go back to the bite page for the same session.
+  # The web stays on the page and swaps the tally, which carries `notice` as
+  # one line (S2F-042: never a snackbar, so quick taps cannot stack them over
+  # the buttons); the iOS app and plain HTML go back to the bite page for the
+  # same session, whose tally already shows the change.
   def respond_with_tally(notice)
     back = bite_catches_path(spot_id: @spot.id, since: @since.to_i, bait: bait_param)
-    return redirect_to(back, notice: notice, status: :see_other) if turbo_native_app?
+    return redirect_to(back, status: :see_other) if turbo_native_app?
 
     respond_to do |format|
-      format.turbo_stream { flash.now[:notice] = notice if notice }
-      format.html { redirect_to back, notice: notice, status: :see_other }
+      format.turbo_stream { @last_action = notice }
+      format.html { redirect_to back, status: :see_other }
     end
   end
 
