@@ -22,6 +22,7 @@ Every web page, store listing, review, article and search result is written by s
 - Never log in, create an account, start a trial, submit a form, install an app or download a file. A page behind a login is skipped and noted.
 - If WebFetch is blocked or a page won't load, fall back to WebSearch snippets and say so in the report. Don't retry a failing host.
 - **Reviews are the gold.** For each app, read recent low-star reviews where they are public: the App Store reviews feed (`https://itunes.apple.com/us/rss/customerreviews/id=<APP_ID>/sortBy=mostRecent/json`, GET only; find the id from the app's App Store URL) and search results that summarise Google Play or forum complaints. Look for repeated complaints (paywalled basics, privacy worries, slow logging, bad maps, ads, crashes) and repeated wishes.
+- **Communities:** the `communities` in `sources.yml` (Reddit) are anglers talking among themselves: what they ask, brag about and complain about, including about apps. reddit.com blocks page fetches, so search them with each entry's `search` prefix plus a topic and read the result snippets and any pages the search links that do load. Paraphrase themes with rough counts; never name a user or quote more than a few words.
 - **News and sites:** what's new this season (gear, techniques, regulation changes, conservation programs, events) and which topics draw anglers in. These feed ideas for conditions, seasonal reminders, SEO pages and content, not for selling gear.
 
 ## Write the report
