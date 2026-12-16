@@ -74,6 +74,29 @@ describe("dismissible_controller", () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  // QA (S2F-047): through a click, Stimulus would swallow a throw, so call close()
+  // directly; an empty value must not reach document.querySelector("").
+  it("close without a focus target does not throw", async () => {
+    const { element, controller } = await mount("dismissible", DismissibleController, page())
+
+    expect(() => controller.close()).not.toThrow()
+
+    expect(element.isConnected).toBe(false)
+    expect(document.getElementById("feed_items").hasAttribute("tabindex")).toBe(false)
+  })
+
+  // QA (S2F-047): the selector is looked up in the document, first match wins.
+  it("close focuses the first element matching the focus target", async () => {
+    const html = page(".feed-list").replace('<div id="feed_items">', '<div id="feed_items" class="feed-list">') +
+      '<div id="second" class="feed-list"></div>'
+    const { element } = await mount("dismissible", DismissibleController, html)
+
+    closeWithButton(element)
+
+    expect(document.activeElement).toBe(document.getElementById("feed_items"))
+    expect(document.getElementById("second").hasAttribute("tabindex")).toBe(false)
+  })
+
   it("close with a missing target does not throw", async () => {
     const { element, controller } = await mount("dismissible", DismissibleController, page("#nowhere"))
 
