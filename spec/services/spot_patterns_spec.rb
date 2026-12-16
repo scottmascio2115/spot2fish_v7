@@ -18,8 +18,11 @@ RSpec.describe SpotPatterns do
 
   around { |example| travel_to(now) { example.run } }
 
-  def log(fish: bass, bait: nil, at: 3.days.ago, length: nil, weight: nil, owner: user, where: spot)
-    create(:catch, user: owner, spot: where, fish: fish, bait_used: bait, caught_at: at, length: length, weight: weight)
+  # A catch by `owner` (default: the viewer) at `where` (default: the spot);
+  # unmeasured and without bait unless given.
+  def log(owner: user, where: spot, bait: nil, at: 3.days.ago, **measures)
+    create(:catch, user: owner, spot: where, fish: bass, bait_used: bait, caught_at: at, length: nil, weight: nil,
+                   **measures)
   end
 
   def patterns = described_class.new(user, spot)

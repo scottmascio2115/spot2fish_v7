@@ -16,12 +16,13 @@ RSpec.describe 'Spot patterns panel', type: :request do
 
   around { |example| travel_to(now) { example.run } }
 
-  def log(owner: user, fish: bass, bait: nil, at: 3.days.ago, length: nil, weight: nil)
-    create(:catch, user: owner, spot: spot, fish: fish, bait_used: bait, caught_at: at, length: length, weight: weight)
+  def log(owner: user, bait: nil, at: 3.days.ago, **measures)
+    create(:catch, user: owner, spot: spot, fish: bass, bait_used: bait, caught_at: at, length: nil, weight: nil,
+                   **measures)
   end
 
   def panel
-    Nokogiri::HTML5(response.body).at_css('#spot_patterns')
+    response.parsed_body.at_css('#spot_patterns')
   end
 
   def panel_text
@@ -34,7 +35,8 @@ RSpec.describe 'Spot patterns panel', type: :request do
   end
 
   it 'shows the panel to an owner with three or more catches at the spot' do
-    9.times { |i| log(fish: bass, bait: i < 6 ? 'Green Pumpkin Senko' : 'spinnerbait', at: Time.zone.local(2026, 5, 3)) }
+    may = Time.zone.local(2026, 5, 3)
+    9.times { |i| log(fish: bass, bait: i < 6 ? 'Green Pumpkin Senko' : 'spinnerbait', at: may) }
     log(fish: bass, bait: 'Spinnerbait', at: Time.zone.local(2025, 9, 9), length: 22, weight: 4.5)
     3.times { log(fish: gill, bait: 'nightcrawler', at: Time.zone.local(2025, 9, 1)) }
     log(fish: crappie, bait: ' ', at: 12.days.ago)
