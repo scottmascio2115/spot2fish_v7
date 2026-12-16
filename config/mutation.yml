@@ -83,6 +83,7 @@ subjects:
     specs:
       - spec/models/catch_spec.rb
       - spec/services/trophy_awarder_spec.rb
+      - spec/services/trophy_beaten_notice_spec.rb
 
   - name: Comment visibility
     file: app/models/comment.rb
@@ -213,6 +214,7 @@ subjects:
     file: app/services/trophy_awarder.rb
     specs:
       - spec/services/trophy_awarder_spec.rb
+      - spec/services/trophy_beaten_notice_spec.rb
     equivalent:
       - mutant: "#award: drop call: `trophy.persisted?`: drop `.persisted?`"
         reason: "Destroying a trophy that was never saved touches no row; the result is the same with or without the check."
@@ -222,6 +224,21 @@ subjects:
         reason: "The measure is only used as a hash key in where.not and order, where ActiveRecord treats a string and a symbol column name alike."
       - mutant: "#contenders: drop call: `category.to_sym`: drop `.to_sym`"
         reason: "The measure is only used as a hash key in where.not and order, where ActiveRecord treats a string and a symbol column name alike."
+
+  # Who is told their record was beaten: honours blocks, the flag and the
+  # once-a-day cap.
+  - name: Trophy beaten notice rule
+    file: app/services/trophy_beaten_notice.rb
+    specs:
+      - spec/services/trophy_beaten_notice_spec.rb
+    equivalent:
+      - mutant: "#still_competing?: drop call: `@trophy.category.to_sym`: drop `.to_sym`"
+        reason: "The category is only used as a hash key in where.not, where ActiveRecord treats a string and a symbol column name alike."
+
+  - name: Trophy beaten notice job
+    file: app/jobs/trophy_beaten_notice_job.rb
+    specs:
+      - spec/jobs/trophy_beaten_notice_job_spec.rb
 
   - name: Smoke-suite gate
     file: lib/smoke_gate.rb
