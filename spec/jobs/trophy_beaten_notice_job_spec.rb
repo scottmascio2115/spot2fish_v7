@@ -143,6 +143,27 @@ RSpec.describe TrophyBeatenNoticeJob, type: :job do
       expect(io.string).not_to include(holder_angler.email)
     end
 
+    # S2F-046: the email is rendered by the queued mail job, after this job
+    # checked Trophy.visible; the push and the cap are settled at job time.
+    it 'delivers no email when the trophy is hidden before the mail job runs' do
+      allow(PushNotifier).to receive(:notify)
+      ActionMailer::Base.deliveries.clear
+
+      described_class.perform_later(trophy.id, a_catch.id)
+      perform_enqueued_jobs(only: described_class)
+      expect(enqueued_jobs.pluck('job_class')).to eq(['ActionMailer::MailDeliveryJob'])
+      expect(PushNotifier).to have_received(:notify).with(holder_angler, hash_including(url: '/trophies')).once
+      expect(notified_at).to eq(Time.current)
+
+      create(:report, reportable: trophy, user: create(:user))
+      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
+
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(PushNotifier).to have_received(:notify).once
+      expect(notified_at).to eq(Time.current)
+      expect(Sentry).not_to have_received(:capture_exception)
+    end
+
     it 'a Sentry event from a failed delivery carries no address' do
       allow(TrophyBeatenMailer).to receive(:record_beaten).and_raise(ArgumentError, 'boom')
 
