@@ -1,7 +1,7 @@
 ---
 id: S2F-047
 title: Closing the welcome-back card puts keyboard and screen-reader focus on the feed, and the card is no longer a live region
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-047-welcome-back-close-focus
 depends_on: []          # card ids that must be merged first
@@ -186,3 +186,11 @@ Verdict: auto_merge
 
 Verdict: resolved
 - Catch-up 2 (09:0xZ): merged main 1d2cec3 (S2F-060) into the branch, no conflicts, not clean (docs/app_map.yml on both sides, hunk offsets only). Old head 346f59a, new head 9244d1839e8fa3300fcedf2ec1e2e3fe7923445d. Checks: app-map --check, request spec 11/0, Vitest 9/9.
+
+## Release
+- Merge sha: 6453105e7669cc1b0b6fc2caac852567d917773d (PR 312)
+- Heroku release: v189 (live 2026-12-16T09:47:39Z); previous v188 (1d2cec3)
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49767794413 success
+- Watch: healthy, 32 minutes, no regression reasons
+- Undone: nothing
+- Status: released
