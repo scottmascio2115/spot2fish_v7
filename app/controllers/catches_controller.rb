@@ -36,10 +36,7 @@ class CatchesController < ApplicationController
 
   def create
     @catch = current_user.catches.build(catch_params)
-    if from_spot_patterns?
-      @from = 'spot_patterns'
-      @catch.logged_via = 'spot_patterns'
-    end
+    mark_from_spot_patterns if from_spot_patterns?
 
     if @catch.save
       flag_first_create(:catch) if current_user.catches.count == 1
@@ -90,6 +87,13 @@ class CatchesController < ApplicationController
   # the server from the top-level `from`, never from catch_params.
   def from_spot_patterns?
     params[:from] == 'spot_patterns' && FeatureFlag.enabled?(:spot_patterns, current_user)
+  end
+
+  # The catch being created is marked for the admin count, and a failed save's
+  # re-render keeps the hidden field.
+  def mark_from_spot_patterns
+    @from = 'spot_patterns'
+    @catch.logged_via = 'spot_patterns'
   end
 
   def load_form_collections
