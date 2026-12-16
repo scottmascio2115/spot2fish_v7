@@ -214,4 +214,77 @@ RSpec.describe SpotPatterns do
     empty = patterns
     expect(count_queries { empty.top_species }).to eq(1)
   end
+
+  # S2F-062: who sees the panel, and the "shown" marker the admin panel counts.
+  describe '.visible_to?' do
+    it 'is true only for an owner or co-owner with spot_patterns on' do
+      co_owner = create(:user)
+      spot.users << co_owner
+      viewer = create(:user)
+      public_spot = create(:spot, :public, users: [user])
+
+      expect(described_class.visible_to?(user, spot)).to be(true)
+      expect(described_class.visible_to?(co_owner, spot)).to be(true)
+      expect(described_class.visible_to?(viewer, public_spot)).to be(false)
+      expect(described_class.visible_to?(nil, public_spot)).to be(false)
+
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, user).and_return(false)
+      expect(described_class.visible_to?(user, spot)).to be(false)
+    end
+  end
+
+  describe '.mark_shown!' do
+    def seen_at = user.reload.spot_patterns_seen_at
+
+    it 'mark_shown! writes seen_at only for a visible panel and at most hourly, without touching updated_at' do
+      updated_at = user.reload.updated_at
+      expect(seen_at).to be_nil
+
+      described_class.mark_shown!(user, spot)
+      expect(seen_at).to eq(now)
+      expect(user.reload.updated_at).to eq(updated_at)
+
+      # Within the hour (up to and including 59:59 later): nothing is written.
+      travel_to(now + 59.minutes + 59.seconds) do
+        expect(count_queries { described_class.mark_shown!(user, spot) }).to eq(0)
+        expect(seen_at).to eq(now)
+      end
+
+      # An hour later exactly: written again.
+      later = now + described_class::SEEN_THROTTLE
+      described_class.mark_shown!(user, spot, now: later)
+      expect(seen_at).to eq(later)
+      expect(user.reload.updated_at).to eq(updated_at)
+    end
+
+    it 'writes nothing for a non-owner, a signed-out visitor or with spot_patterns off' do
+      viewer = create(:user)
+      public_spot = create(:spot, :public, users: [user])
+
+      expect(count_queries { described_class.mark_shown!(viewer, public_spot) }).to be <= 1
+      expect(viewer.reload.spot_patterns_seen_at).to be_nil
+      expect { described_class.mark_shown!(nil, public_spot) }.not_to raise_error
+
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, user).and_return(false)
+      described_class.mark_shown!(user, spot)
+      expect(seen_at).to be_nil
+    end
+
+    it 'writes with a single UPDATE of the column alone' do
+      user.reload
+      spot.reload
+      statements = sql_queries { described_class.mark_shown!(user, spot) }
+      writes = statements.grep(/\A\s*UPDATE/i)
+
+      expect(writes.size).to eq(1)
+      expect(writes.first).to include('spot_patterns_seen_at')
+      expect(writes.first).not_to include('updated_at')
+    end
+
+    it 'SEEN_THROTTLE is one hour' do
+      expect(described_class::SEEN_THROTTLE).to eq(1.hour)
+    end
+  end
 end

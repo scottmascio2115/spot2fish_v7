@@ -94,7 +94,7 @@ RSpec.describe 'Spot patterns panel', type: :request do
     log
     get spot_path(spot)
     expect(panel_text).to include("You've logged 2 here")
-    link = panel.at_css("a[href='#{new_catch_path(spot_id: spot.id)}']")
+    link = panel.at_css("a[href='#{new_catch_path(spot_id: spot.id, from: 'spot_patterns')}']")
     expect(link).to be_present
     expect(link.text.squish).to include('Log a catch here')
     expect(link['class']).to include('m3-btn m3-btn--tonal')
@@ -226,7 +226,7 @@ RSpec.describe 'Spot patterns panel', type: :request do
       expect(panel_text).to include('Your 3 catches here')
       expect(panel_text).to include('Top baits: Senko (3)')
       expect(panel_text).not_to include('Log 3 catches here')
-      expect(panel.at_css("a[href='#{new_catch_path(spot_id: spot.id)}']")).to be_nil
+      expect(panel.at_css("a[href*='#{new_catch_path}']")).to be_nil
     end
 
     it "a co-owner with three catches sees a panel of their own, without the other owner's" do
@@ -319,6 +319,105 @@ RSpec.describe 'Spot patterns panel', type: :request do
       get_as user, headers: { 'User-Agent' => 'Turbo Native iOS' }
 
       expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
+  # S2F-062: opening the panel (or its empty state) records the owner as
+  # shown, for the admin "What works here" counts.
+  describe 'recording an angler as shown' do
+    def seen_at(angler = user) = angler.reload.spot_patterns_seen_at
+
+    it 'records an owner as shown when the panel renders' do
+      3.times { log }
+      updated_at = user.reload.updated_at
+      sign_in user
+
+      get spot_path(spot)
+
+      expect(panel_text).to include('Your 3 catches here')
+      expect(seen_at).to eq(now)
+      expect(user.reload.updated_at).to eq(updated_at)
+    end
+
+    it 'records the empty state as shown too' do
+      co_owner = create(:user)
+      spot.users << co_owner
+      sign_in co_owner
+
+      get spot_path(spot)
+
+      expect(panel_text).to include("You've logged 0 here")
+      expect(seen_at(co_owner)).to eq(now)
+      expect(seen_at(user)).to be_nil
+    end
+
+    it 'does not write again within the hour' do
+      sign_in user
+      get spot_path(spot)
+
+      travel_to(now + 59.minutes) do
+        statements = sql_queries { get spot_path(spot) }
+        expect(statements.grep(/\A\s*UPDATE\b.*spot_patterns_seen_at/i)).to be_empty
+        expect(seen_at).to eq(now)
+      end
+
+      travel_to(now + 61.minutes) do
+        get spot_path(spot)
+        expect(seen_at).to eq(now + 61.minutes)
+      end
+    end
+
+    it 'adds at most one UPDATE to the spot page' do
+      sign_in user
+      get spot_path(spot)
+      quiet = travel_to(now + 30.minutes) { sql_queries { get spot_path(spot) } }
+      written = travel_to(now + 2.hours) { sql_queries { get spot_path(spot) } }
+
+      expect(written.size - quiet.size).to eq(1)
+      expect((written - quiet).grep(/\A\s*UPDATE "users" SET "spot_patterns_seen_at"/).size).to eq(1)
+    end
+
+    it 'never records a non-owner of a public or shared spot' do
+      viewer = create(:user)
+      public_spot = create(:spot, :public, users: [user])
+      shared_spot = create(:spot, :shared, users: [user])
+      create(:spot_share, spot: shared_spot, user: viewer)
+      admin = create(:user, :admin)
+
+      [viewer, admin].each do |angler|
+        sign_in angler
+        [public_spot, shared_spot].each do |where|
+          get spot_path(where)
+          expect(response).to have_http_status(:ok) if angler == viewer
+          expect(panel).to be_nil
+        end
+        expect(seen_at(angler)).to be_nil
+      end
+      expect(seen_at(user)).to be_nil
+    end
+
+    it 'records nothing when spot_patterns is off' do
+      3.times { log }
+      flag_off!
+      sign_in user
+
+      get spot_path(spot)
+
+      expect(response).to have_http_status(:ok)
+      expect(panel).to be_nil
+      expect(seen_at).to be_nil
+    end
+
+    it 'records nothing for a signed-out visitor or a user without terms' do
+      get spot_path(spot)
+      expect(response).to redirect_to(new_user_session_path)
+
+      user.update_column(:agreed_to_terms, false)
+      sign_in user
+      get spot_path(spot)
+      expect(response).to redirect_to('/')
+
+      expect(seen_at).to be_nil
     end
   end
 end

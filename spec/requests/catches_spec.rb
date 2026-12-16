@@ -150,6 +150,122 @@ RSpec.describe 'Catches', type: :request do
         expect(user.catches.sole.logged_via).to be_nil
       end
 
+      # S2F-062: the panel's "Log a catch here" link adds a top-level
+      # from=spot_patterns, carried by a hidden field and set by the server.
+      describe 'from the spot patterns link' do
+        def from_field
+          response.parsed_body.css('input[type="hidden"][name="from"]')
+        end
+
+        def flag_off!
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, anything).and_return(false)
+        end
+
+        it 'new carries from=spot_patterns in a hidden field outside catch[...]' do
+          get new_catch_path(spot_id: spot.id, from: 'spot_patterns')
+
+          expect(response).to have_http_status(:ok)
+          expect(from_field.pluck('value')).to eq(['spot_patterns'])
+          expect(from_field.first.ancestors('form').first['action']).to eq(catches_path)
+        end
+
+        it 'new renders no from field without from, with another from, or with spot_patterns off' do
+          get new_catch_path(spot_id: spot.id)
+          expect(from_field).to be_empty
+
+          get new_catch_path(spot_id: spot.id, from: 'spots_list')
+          expect(from_field).to be_empty
+
+          flag_off!
+          get new_catch_path(spot_id: spot.id, from: 'spot_patterns')
+          expect(from_field).to be_empty
+        end
+
+        it 'marks a catch from the spot patterns link as logged via spot_patterns' do
+          expect do
+            post catches_path, params: valid_params.merge(from: 'spot_patterns')
+          end.to change(user.catches, :count).by(1)
+
+          expect(response).to redirect_to(catches_path)
+          expect(user.catches.sole.logged_via).to eq('spot_patterns')
+        end
+
+        it 'marks it whatever spot is finally chosen, or none' do
+          other = create(:spot, users: [user])
+          post catches_path, params: { from: 'spot_patterns',
+                                       catch: valid_params[:catch].merge(spot_id: other.id) }
+          post catches_path, params: { from: 'spot_patterns', catch: valid_params[:catch].merge(spot_id: '') }
+
+          expect(user.catches.order(:id).pluck(:spot_id, :logged_via))
+            .to eq([[other.id, 'spot_patterns'], [nil, 'spot_patterns']])
+        end
+
+        it 'keeps the marker through a failed save' do
+          post catches_path, params: { from: 'spot_patterns', catch: valid_params[:catch].merge(caught_at: '') }
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(from_field.pluck('value')).to eq(['spot_patterns'])
+
+          post catches_path, params: valid_params.merge(from: from_field.first['value'])
+
+          expect(user.catches.sole.logged_via).to eq('spot_patterns')
+        end
+
+        it 'a failed save of a plain form catch renders no from field' do
+          post catches_path, params: { catch: valid_params[:catch].merge(caught_at: '') }
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(from_field).to be_empty
+        end
+
+        it 'ignores an unknown from value' do
+          ['spots_list', 'bite_mode', 'SPOT_PATTERNS', '', %w[spot_patterns]].each do |from|
+            post catches_path, params: valid_params.merge(from: from)
+          end
+          post catches_path, params: valid_params
+
+          expect(user.catches.pluck(:logged_via)).to eq([nil] * 6)
+        end
+
+        it 'ignores from when spot_patterns is off' do
+          flag_off!
+
+          post catches_path, params: valid_params.merge(from: 'spot_patterns')
+
+          expect(user.catches.sole.logged_via).to be_nil
+        end
+
+        it 'a logged_via inside catch[...] is still ignored next to from' do
+          post catches_path, params: { from: 'spot_patterns',
+                                       catch: valid_params[:catch].merge(logged_via: 'bite_mode') }
+
+          expect(user.catches.sole.logged_via).to eq('spot_patterns')
+        end
+
+        it 'update never sets logged_via from from' do
+          form_catch = create(:catch, user: user, fish: fish, spot: spot)
+          bite_catch = create(:catch, user: user, fish: fish, spot: spot, logged_via: 'bite_mode')
+
+          [form_catch, bite_catch].each do |record|
+            patch catch_path(record), params: { from: 'spot_patterns', catch: { notes: 'edited' } }
+            expect(response).to redirect_to(catches_path)
+          end
+
+          expect(form_catch.reload).to have_attributes(notes: 'edited', logged_via: nil)
+          expect(bite_catch.reload).to have_attributes(notes: 'edited', logged_via: 'bite_mode')
+        end
+
+        it 'edit renders no from field even when asked' do
+          record = create(:catch, user: user, fish: fish, spot: spot)
+
+          get edit_catch_path(record, from: 'spot_patterns')
+
+          expect(response).to have_http_status(:ok)
+          expect(from_field).to be_empty
+        end
+      end
+
       it 'logs the catch spot-less rather than at a spot the user does not own' do
         others_spot = create(:spot, users: [create(:user)])
 

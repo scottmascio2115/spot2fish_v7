@@ -38,9 +38,11 @@ RSpec.describe Catch, type: :model do
       expect(create(:catch).reload.logged_via).to be_nil
     end
 
-    it 'accepts bite_mode and nil, and rejects any other value' do
-      expect(Catch::LOGGED_VIA).to eq(%w[bite_mode])
+    it 'accepts bite_mode, spot_patterns and nil, and rejects any other value' do
+      expect(Catch::LOGGED_VIA).to eq(%w[bite_mode spot_patterns])
       expect(build(:catch, logged_via: 'bite_mode')).to be_valid
+      expect(build(:catch, logged_via: 'spot_patterns')).to be_valid
+      expect(build(:catch, logged_via: 'spots_list')).not_to be_valid
       expect(build(:catch, logged_via: nil)).to be_valid
       expect(build(:catch, logged_via: 'skipper')).not_to be_valid
       expect(build(:catch, logged_via: '')).not_to be_valid
