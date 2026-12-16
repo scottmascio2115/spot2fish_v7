@@ -143,6 +143,13 @@ RSpec.describe 'Bite mode', type: :request do
         expect(form.at_css('.m3-btn.m3-btn--tonal').text.strip).to eq('Use this bait')
       end
 
+      it "draws the bait field with the app's M3 input style, not the browser's bevel" do
+        get bite_catches_path(spot_id: spot.id, since: (start - 5.minutes).to_i)
+
+        field = response.parsed_body.at_css('details.m3-bite-mode__bait-change input#bite_mode_bait')
+        expect(field['class'].split).to include('m3-input', 'm3-bite-mode__input')
+      end
+
       it 'GET with a bait shows it and carries it on every bite form' do
         earlier_catch(caught_at: 1.hour.ago, bait_used: 'Chatterbait')
         create(:catch, user: user, spot: spot, fish: bass, created_at: start)
