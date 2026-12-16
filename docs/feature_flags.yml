@@ -87,7 +87,7 @@ flags:
       - app/mailers/trophy_beaten_mailer.rb
     metric: /admin trophy notices panel (notified, came back)
     emails_per_day: 100
-    scott_approved_first_send: null
+    scott_approved_first_send: "2026-12-14"
 
   winback_email:
     added: "2026-12-13"
@@ -99,7 +99,7 @@ flags:
       - app/services/winback_audience.rb
     metric: /admin/analytics engagement, Win-back email (sent, came back %)
     emails_per_day: 50
-    scott_approved_first_send: null
+    scott_approved_first_send: "2026-12-14"
 
   bite_mode:
     added: "2026-12-14"
