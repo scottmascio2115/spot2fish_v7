@@ -174,7 +174,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-014: Queue-in-Puma check counts recurring jobs as test jobs
 - Kind: health
 - Source: release thread + merge-conflict-resolver (PR 265 head 490990e, 2026-12-13)
-- Status: needs-scott (judge 2026-12-14: bin/untrusted-scan listed it, and the fix edits bin/ci-queue-in-puma, a gate_integrity path)
+- Status: fix in PR for Scott to merge (thread "Clear the backlog to grow users", 2026-12-16): ready/claimed counts scoped to the script's own jobs; the SIGTERM step now enqueues a recurring-task job on purpose, so every run exercises the race
 - Problem: "Jobs run inside Puma (single mode)" in `bin/ci-queue-in-puma` (~line 227, SIGTERM step) asserts the ready count is 1, but counts every ready job. When SIGTERM lands on a 10-minute boundary, OperationsCheck's recurring enqueue makes it 2 ("expected 1, got 2"). Turned CI gate red on PR 265; main passed the same job. Sibling of I-012.
 - Proposal: scope the count to the test job's class or id; spec that runs it with a recurring job enqueued.
 - Value: medium  ·  Effort: S
