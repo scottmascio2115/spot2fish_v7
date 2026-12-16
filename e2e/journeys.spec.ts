@@ -1277,6 +1277,64 @@ test.describe('angler journeys', () => {
     await expect(angler.locator('#flash .m3-snackbar')).toHaveCount(0);
   });
 
+  // S2F-060: an owner's spot page says what has worked there, from their own
+  // catches only, once they have logged three; before that it asks for more.
+  test('spot patterns: log three catches at my spot and see what works here', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const spotName = `Pattern Point ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const panel = angler.locator('#spot_patterns');
+
+    // One catch from the normal form, choosing the spot in the select.
+    const logCatch = async (options: { bait: string; length?: string }) => {
+      const select = angler.locator('md-outlined-select[name="catch[spot_id]"]');
+      await chooseOption(select, select.locator('md-select-option').filter({ hasText: spotName }));
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(species);
+      await picker.locator('[role="option"]').filter({ hasText: species }).click();
+      await angler.locator('.m3-catch-details__summary').click();
+      await typeInto(angler, '#catch_bait_used', options.bait);
+      if (options.length) await typeInto(angler, '#catch_length', options.length);
+      await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+      await expectFlash(angler, 'Catch was successfully logged.');
+    };
+
+    // No catches yet: the empty state, and its button opens the catch form.
+    await angler.goto(`/spots/${spot.id}`);
+    await expect(panel).toContainText('Log 3 catches here to see your patterns');
+    await expect(panel).toContainText("You've logged 0 here");
+    await panel.getByRole('link', { name: /log a catch here/i }).click();
+    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?spot_id=${spot.id}$`));
+    await logCatch({ bait: 'Green Pumpkin Senko' });
+
+    await angler.goto(`/spots/${spot.id}`);
+    await expect(panel).toContainText("You've logged 1 here");
+    await expect(panel).not.toContainText('Top species');
+
+    for (const options of [{ bait: '  green pumpkin  senko', length: '18' }, { bait: 'Spinnerbait' }]) {
+      await angler.goto('/catches/new');
+      await logCatch(options);
+    }
+
+    // Three catches: the panel, and no empty state.
+    await angler.goto(`/spots/${spot.id}`);
+    await angler.reload();
+    await expect(panel.getByText('What works here')).toBeVisible();
+    await expect(panel).toContainText('Your 3 catches here');
+    await expect(panel).toContainText(`${species} (3)`);
+    await expect(panel).toContainText('Green pumpkin senko (2), Spinnerbait (1)');
+    await expect(panel).toContainText('Best months');
+    await expect(panel).toContainText(`Personal best here: 18 in ${species}`);
+    // "today" unless the form was filled just before midnight UTC.
+    await expect(panel).toContainText(/Last catch (today|less than a minute ago|1 minute ago)/);
+    await expect(panel).not.toContainText('Log 3 catches here');
+  });
+
   test('recast: a recast reaches the recaster\'s crew, survives a reload, and undoing it takes it back', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     // The watcher follows the recaster only, so the post can reach the watcher's

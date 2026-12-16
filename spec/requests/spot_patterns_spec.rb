@@ -1,0 +1,208 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# "What works here" (S2F-060): the panel on an own spot page, from the
+# viewer's own catches at that spot.
+RSpec.describe 'Spot patterns panel', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:now) { Time.zone.local(2026, 6, 15, 12, 0, 0) }
+  let(:user) { create(:user) }
+  let(:spot) { create(:spot, users: [user], name: 'Dawn Cove') }
+  let(:bass) { create(:fish, name: 'Largemouth Bass') }
+  let(:gill) { create(:fish, name: 'Bluegill') }
+  let(:crappie) { create(:fish, name: 'Black Crappie') }
+
+  around { |example| travel_to(now) { example.run } }
+
+  def log(owner: user, fish: bass, bait: nil, at: 3.days.ago, length: nil, weight: nil)
+    create(:catch, user: owner, spot: spot, fish: fish, bait_used: bait, caught_at: at, length: length, weight: weight)
+  end
+
+  def panel
+    Nokogiri::HTML5(response.body).at_css('#spot_patterns')
+  end
+
+  def panel_text
+    panel&.text.to_s.squish
+  end
+
+  def flag_off!
+    allow(FeatureFlag).to receive(:enabled?).and_call_original
+    allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, anything).and_return(false)
+  end
+
+  it 'shows the panel to an owner with three or more catches at the spot' do
+    9.times { |i| log(fish: bass, bait: i < 6 ? 'Green Pumpkin Senko' : 'spinnerbait', at: Time.zone.local(2026, 5, 3)) }
+    log(fish: bass, bait: 'Spinnerbait', at: Time.zone.local(2025, 9, 9), length: 22, weight: 4.5)
+    3.times { log(fish: gill, bait: 'nightcrawler', at: Time.zone.local(2025, 9, 1)) }
+    log(fish: crappie, bait: ' ', at: 12.days.ago)
+    log(fish: crappie, bait: 'nightcrawler ', at: 20.days.ago)
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(response).to have_http_status(:ok)
+    expect(panel).to be_present
+    text = panel_text
+    expect(text).to include('What works here')
+    expect(text).to include('Your 15 catches here')
+    expect(text).to include('Largemouth Bass (10), Bluegill (3), Black Crappie (2)')
+    expect(text).to include('Green pumpkin senko (6), Nightcrawler (4), Spinnerbait (4)')
+    expect(text).to include('May, September')
+    expect(text).to include('Personal best here: 22 in Largemouth Bass (Sep 9, 2025)')
+    expect(text).to include('Last catch 12 days ago')
+    expect(text).not_to include('Log 3 catches here')
+  end
+
+  it 'reads the personal best in pounds when only weights were logged, and says today for a catch today' do
+    log(weight: 5.25, at: 30.days.ago)
+    log(fish: gill, weight: 1.5, at: 2.days.ago)
+    log(fish: gill, at: 1.hour.ago)
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel_text).to include('Personal best here: 5.25 lb Largemouth Bass (May 16, 2026)')
+    expect(panel_text).to include('Last catch today')
+  end
+
+  it 'leaves out the lines it has nothing for' do
+    3.times { log(bait: '') }
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel_text).to include('Your 3 catches here')
+    expect(panel_text).not_to include('Top baits')
+    expect(panel_text).not_to include('Personal best')
+  end
+
+  it 'shows the empty state with the log-a-catch link below three catches' do
+    sign_in user
+    get spot_path(spot)
+    expect(panel_text).to include('Log 3 catches here to see your patterns')
+    expect(panel_text).to include("You've logged 0 here")
+
+    log
+    get spot_path(spot)
+    expect(panel_text).to include("You've logged 1 here")
+
+    log
+    get spot_path(spot)
+    expect(panel_text).to include("You've logged 2 here")
+    link = panel.at_css("a[href='#{new_catch_path(spot_id: spot.id)}']")
+    expect(link).to be_present
+    expect(link.text.squish).to include('Log a catch here')
+    expect(link['class']).to include('m3-btn m3-btn--tonal')
+    expect(panel_text).not_to include('Top species')
+  end
+
+  it 'a co-owner sees only their own catches' do
+    co_owner = create(:user)
+    spot.users << co_owner
+    3.times { log(fish: bass, bait: 'Senko') }
+    log(owner: co_owner, fish: crappie, bait: 'Minnow')
+
+    sign_in co_owner
+    get spot_path(spot)
+
+    expect(panel_text).to include("You've logged 1 here")
+    expect(panel_text).not_to include('Largemouth Bass')
+    expect(panel_text).not_to include('Senko')
+
+    sign_in user
+    get spot_path(spot)
+    expect(panel_text).to include('Your 3 catches here')
+    expect(panel_text).not_to include('Black Crappie')
+    expect(panel_text).not_to include('Minnow')
+  end
+
+  it "another angler's catches at the spot never count" do
+    stranger = create(:user)
+    3.times { log(owner: stranger, fish: crappie, bait: 'Minnow', length: 30) }
+    2.times { log }
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel_text).to include("You've logged 2 here")
+    expect(panel_text).not_to include('Black Crappie')
+    expect(panel_text).not_to include('Minnow')
+  end
+
+  it 'a non-owner of a public or shared spot sees no panel' do
+    viewer = create(:user)
+    public_spot = create(:spot, :public, users: [user])
+    shared_spot = create(:spot, :shared, users: [user])
+    create(:spot_share, spot: shared_spot, user: viewer)
+    [public_spot, shared_spot].each do |where|
+      3.times { create(:catch, user: viewer, spot: where, fish: bass, caught_at: 2.days.ago) }
+    end
+
+    sign_in viewer
+    [public_spot, shared_spot].each do |where|
+      get spot_path(where)
+      expect(response).to have_http_status(:ok)
+      expect(panel).to be_nil
+      expect(response.body).not_to include('What works here')
+      expect(response.body).not_to include('Log 3 catches here')
+    end
+  end
+
+  it 'hides the panel when spot_patterns is off' do
+    3.times { log }
+    flag_off!
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(response).to have_http_status(:ok)
+    expect(panel).to be_nil
+    expect(response.body).not_to include('What works here')
+    expect(response.body).not_to include('Log 3 catches here')
+    expect(response.body).to include('Dawn Cove')
+  end
+
+  it 'hides the empty state too when spot_patterns is off' do
+    flag_off!
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel).to be_nil
+  end
+
+  it 'redirects a signed-out visitor to sign in' do
+    get spot_path(spot)
+
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
+  it 'sends a user without terms to the EULA page' do
+    user.update_column(:agreed_to_terms, false)
+    sign_in user
+
+    get spot_path(spot)
+
+    expect(response).to redirect_to('/')
+    expect(flash[:alert]).to eq('Please agree to terms and conditions.')
+  end
+
+  it 'keeps the page query count flat as catches at the spot grow' do
+    species = [bass, gill, crappie]
+    grown = 0
+    grow = lambda do
+      5.times do
+        log(fish: species[grown % 3], bait: "Bait #{grown % 4}", length: 10 + grown, at: (grown + 1).days.ago)
+        grown += 1
+      end
+    end
+
+    sign_in user
+    small, large = expect_flat_query_count(grow: grow) { get spot_path(spot) }
+    expect(small).to include('Your 10 catches here')
+    expect(large).to include('Your 15 catches here')
+  end
+end
