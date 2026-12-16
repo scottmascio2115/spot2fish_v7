@@ -166,3 +166,26 @@ the bottom. Format:
 - 2026-12-16 orchestrator: S2F-060 review approved at 6e3caee (CI gate green); in_qa. S2F-062 approved at gate 1 (waits on S2F-060/061).
 - 2026-12-16 orchestrator: S2F-060 QA pass (head 9f21990, QA test-only commit); in_checks: risk, visual, privacy.
 - 2026-12-16 orchestrator: S2F-060 gate 2 at 9f21990: Risk auto_merge/medium (36/36, CI gate success), Visual pass (polish notes: oversized empty-state icon pre-existing, panel line styling), Privacy clean. ready_to_release; waiting for the tech-debt thread's S2F-044 release watch (rule 8).
+- 2026-12-16 orchestrator: S2F-060 caught up to 64864d2 (head 0ab0920): merge had no conflicts and the card diff is identical, but docs/app_map.yml changed on both sides, so not a clean catch-up: attempts.conflicts 1, back through review, QA and checks. Review and QA run concurrently (QA's verdict is read only after review approves).
+- 2026-12-16 orchestrator: S2F-060 re-review approved (diff identical, CI gate success on 0ab0920) and re-QA pass; in_checks again (risk, visual, privacy).
+- 2026-12-16 orchestrator: S2F-060 gate 2 round 2 at 0ab0920: Risk auto_merge/medium (36/36, CI gate success), Visual pass, Privacy clean. ready_to_release; release slot given by the tech-debt thread after S2F-044's watch (v187).
+- 2026-12-16 releaser: merged S2F-060 (PR 314) as 1d2cec3f99ec5e228f605089783d33ab4bac12be; rollback target Heroku v187 64864d2; spot_patterns off; release-watcher next.
+- 2026-12-16 orchestrator: S2F-060 merged 1d2cec3 (rollback target v187 64864d2); deploying, release-watcher spawned. S2F-061 to in_dev (dependency merged).
+- 2026-12-16 release-watcher: S2F-060 released (Heroku v188, gate run 49755104543 success, Sentry watch healthy, spot_patterns still off). Status released.
+- 2026-12-16 orchestrator: S2F-060 released (v188 1d2cec3, gate 49755104543 success, Sentry 30 min healthy). Release slot handed back to the tech-debt thread. S2F-061 PR 316 opened (head a194f57, CI gate success); in_review.
+- 2026-12-16 orchestrator: S2F-061 review approved at a194f57 (CI gate success); in_qa.
+- 2026-12-16 orchestrator: S2F-061 QA pass (head 0d3ad74, QA test-only commit); in_checks: risk, privacy (no view/JS/style change, so no visual).
+- 2026-12-16 orchestrator: S2F-061 gate 2 at 0d3ad74: Risk auto_merge/low (2/2, CI gate success), Privacy clean, no visual (no view change). ready_to_release; waiting for the tech-debt thread's S2F-047 watch.
+- 2026-12-16 orchestrator: S2F-061 caught up to 6453105 (head bd81090): no conflicts, card diff identical, but docs/app_map.yml changed on both sides: not clean, attempts.conflicts 1, back through review, QA and checks (review and QA concurrently).
+- 2026-12-16 orchestrator: S2F-061 re-review approved (identical diff, CI gate success on bd81090), re-QA pass, privacy clean; in_checks for risk re-score.
+- 2026-12-16 orchestrator: S2F-061 gate 2 round 2 at bd81090: Risk auto_merge/low (2/2, CI gate success), Privacy clean. ready_to_release; releaser next (6th of 6 code releases today ET).
+- 2026-12-16 releaser: S2F-061 merged (PR 316, cba8cdd); rollback target v190 6453105; 6th of 6 releases today; release-watcher next.
+- 2026-12-16 orchestrator: S2F-061 merged cba8cdd (rollback target v190 6453105); deploying, release-watcher spawned. S2F-062 to in_dev (dependencies merged); it cannot release today (6/6 cap), so it waits for tomorrow's slot.
+- 2026-12-16 orchestrator: note: v190 (flag-rollout run set FEATURE_SPOT_PATTERNS) was still in its watch when the releaser merged S2F-061; the two watches overlap. The release-watcher is told so it can attribute any Sentry issue; the releaser's slot check missed flag-change watches (only looked at merges).
+- 2026-12-16 release-watcher: S2F-061 released (v191, gate 49778992265 success, Sentry watch healthy 16 checks); no rollback.
+- 2026-12-16 orchestrator: S2F-061 released (v191 cba8cdd, gate 49778992265 success, Sentry 30 min healthy). 6/6 code releases today ET: no more code merges today. S2F-062 PR 318 opened (head a63d79a, CI gate success); in_review.
+- 2026-12-16 orchestrator: S2F-062 review approved at a63d79a (CI gate success); in_qa.
+- 2026-12-16 orchestrator: S2F-062 QA pass (head 6411aea, QA test-only commit); in_checks: risk, migrations, visual, privacy.
+- 2026-12-16 orchestrator: S2F-062 gate 2 at 6411aea: Migrations pass, Visual pass, Privacy clean, Risk more_tests/high (1 gap: spots_spec not updated for SpotsController#show). QA risk-gaps round 1 (attempts.tests 1).
+- 2026-12-16 orchestrator: S2F-062 CI gate red on edfc2f7 (Playwright e2e journeys-mobile: Skipper daily-cap journey timed out, a file this PR doesn't touch). Per playbook, no re-run: fresh developer to find the root cause or show it isn't this PR's; status in_dev.
+- 2026-12-16 orchestrator: S2F-062: developer found the red CI gate is not this PR's (race in e2e/support/journey.ts navigate on phone right after sign-in; health idea I-041). No re-run. Card stays in_checks: on the next real push (catch-up at release time) it needs CI gate green and a risk re-score; Migrations/Visual/Privacy carry over (test-only commits since). It cannot release today (6/6 cap); next scheduled run resumes it. spot_patterns stays at admins until S2F-062 is released (registry metric line).

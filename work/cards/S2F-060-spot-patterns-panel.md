@@ -1,7 +1,7 @@
 ---
 id: S2F-060
 title: "What works here" panel on your own spot, from your own catches there
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released                # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-018
 branch: card/S2F-060-spot-patterns-panel
 depends_on: []
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: auto_merge/medium
 pr: 314
 ---
@@ -98,7 +98,18 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-16 refiner: created
 - 2026-12-16 judge: approve (open questions answered: time-of-day deferred; metric card required this run, flag held at admins until it ships)
 
-<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk
+History: round 1 head 9f21990 auto_merge/medium. Round 2 (this one), head 0ab0920 (catch-up merge of main 64864d2).
+
+Verdict: auto_merge
+
+- Tier medium, 40 structural points: +20 spot_privacy (`app/views/spots/_patterns.html.erb`, `app/views/spots/show.html.erb`), +20 size (8 files, 743 lines). No hard stops.
+- Changed-line coverage 100.0% (36/36), tier needs 90%.
+- Local `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 4762 examples, 0 failures, 63 pending. System specs rely on CI.
+- CI gate on 0ab0920: completed / success.
+- `bin/risk-score` exit 0 (auto_merge).
+- Sanity check: unchanged from round 1 (owner-only, own catches, no coordinates, flag-gated). No raise. Gaps: 0.
+- Rollout reminder: `spot_patterns` stays off or at admins until the I-018 admin metric card is released.
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/314 (branch `card/S2F-060-spot-patterns-panel`, assigned to scottmascio2115)
@@ -117,7 +128,23 @@ Fixed choices the developer must follow. Do not invent alternatives.
   4. The journey's last-catch check accepts "today", "less than a minute ago" or "1 minute ago", because the form pre-fills caught_at in UTC and a run that crosses UTC midnight would otherwise flake.
 
 ## Review
-History: round 1 (this one).
+History: round 1 approve on 6e3caee (below); round 2 (this one), re-review after catch-up merge, approve on 0ab0920.
+
+### Round 2 (2026-12-16, catch-up merge)
+Diff identity: same. `git diff e8d3fac898b9ca2018a823bf3166408424e515c1 9f21990a75303e3c3d19d93a10da93ab3d5f35d3` equals `git diff 64864d29c5543a1d1918dd207ffec15d6a11389a 0ab092050e7adc9e8c40f5d0c87c2925764ba1b5`, ignoring `index` lines (empty `diff`, 8 files, +743).
+
+Verdict: approve
+
+Findings: none blocking.
+
+Checked:
+- Merge 0ab0920 (parents 9f21990, 64864d2): `git diff 9f21990 0ab0920` is exactly main's S2F-044 change (9 files, +146), with nothing else added. `docs/app_map.yml` at 0ab0920 keeps both sides: spots `summary`, `app/services/spot_patterns.rb`, and both spot-patterns specs (lines 76, 87, 111-112), plus main's `spec/services/photo_fixtures_spec.rb` under moderation (line 582). Our hunks are untouched.
+- QA commit 9f21990 (not in round 1's range): it only adds the request spec (9 examples in an `edges` block). No existing example is deleted, skipped or loosened. Each example asserts the rendered output (exact-three boundary, co-owner isolation, admin non-owner sees nothing, escaped markup, no coordinates or map, number formatting, previous-day "today", native variant, native EULA redirect). No stub of the thing under test.
+- CI gate on 0ab0920: `completed / success` (check-runs API, run 49752089044).
+
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 ok · 11 ok · 12 ok (unchanged from round 1; QA commit and merge add no new surface)
+
+### Round 1
 
 Range reviewed: `git diff e8d3fac898b9ca2018a823bf3166408424e515c1 6e3caeee2eb9912314201f622b838106070d6705` (merge base = origin/main e8d3fac). CI gate: `completed / success` on 6e3caee (check-runs API).
 
@@ -156,6 +183,10 @@ Not exercised: a live browser run and screenshots (no Chrome here); mobile width
 
 Verdict: pass
 
+Round 2, 2026-12-16, on 0ab0920 (catch-up merge of main 64864d2; no QA commits this round): card diff unchanged vs 9f21990 except main's own `docs/app_map.yml` line (`spec/services/photo_fixtures_spec.rb`, another feature); no app/spec/e2e file of the card changed. Card specs 40 examples, 0 failures under default, utc-midnight, month-end, year-end, leap-day; `bin/verify --fast` passed (Vitest 55/55); `bin/spec-for --no-system` 2245 examples, 0 failures, 63 pending. `CI gate` on 0ab0920 was still in_progress when checked; the orchestrator must see it green before gate 2 (system/Playwright proof). All five criteria remain pass as in round 1.
+
+Verdict: pass (pending `CI gate` green on 0ab0920)
+
 ## Risk
 History: round 1 (this one), head 9f21990.
 
@@ -172,7 +203,24 @@ Verdict: auto_merge
 Gaps: none.
 
 ## Visual
-History: round 1 (this one), 2026-12-16, main e8d3fac vs branch 9f21990, FEATURE_SPOT_PATTERNS=on on both runs.
+History: round 1 pass, main e8d3fac vs branch 9f21990 (below); round 2 (this one) pass, main 64864d2 vs branch 0ab0920 (catch-up merge).
+
+### Round 2 (2026-12-16, catch-up merge)
+Setup: scratch dev DB `spot2fish_visual_s2f060_r2` (seeded, then 13 catches inserted for dev-login user "Ruby" at spot 6 before the baseline, so 14 there; spot 7 has 1, spot 9 has 0), FEATURE_SPOT_PATTERNS=on on both servers, main on port 3074 (baseline), branch on 3073 (compare). Chromium 1243 from /opt/pw-browsers, linked under the build name Playwright 1.65.2 expects (1255) through a scratch PLAYWRIGHT_BROWSERS_PATH. Pages: the default list (/, /discover, /feed, /spots, /catches, /trophies, /trips, /profiles, /me/edit, /admin) plus VISUAL_PATHS `/spots/6` (panel), `/spots/7` (empty state, 1 catch) and `/spots/9` (empty state, 0 catches), at desktop and Pixel 7. 26 captures per run.
+
+Comparison run twice. Both runs showed the same 6 diffs (spots 6, 7 and 9 at both viewports), so nothing was flaky. The other 20 pages matched main in both runs, which means main's S2F-044 merge changed nothing visible.
+
+Differences (screenshots in /mnt/project-files/feature-loop-2026-12-16/S2F-060/round2/):
+- `/spots/6` desktop + mobile: the new "What works here" card under the spot card shows "Your 14 catches here", top species, folded top baits ("Green pumpkin senko (6), Spinnerbait (4), Nightcrawler (2)"), "May, September", "24 in Largemouth Bass (Apr 28, 2026)" and "8 days ago". The diff image is red only inside the new card, and everything above it is unchanged. **intended**: criterion 1. Files: visualdiff-spots-6-{desktop,mobile}-{expected,actual,diff}.png, branch-spot6-{desktop,mobile}-{panel,scrolled-bottom}.png.
+- `/spots/7` and `/spots/9` desktop + mobile: the empty state reads "Log 3 catches here to see your patterns", then "You've logged 1 here" / "You've logged 0 here", with a tonal "Log a catch here" button. **intended**: criterion 4. Files: visualdiff-spots-{7,9}-{desktop,mobile}-*.png, branch-spot{7,9}-{desktop,mobile}-{panel,scrolled-bottom}.png.
+- The "Mark Spot" FAB and the mobile bottom nav overlap the panel in the full-page captures. **noise**: both are position: fixed, and a full-page capture paints them where the viewport sat. Scrolled to the bottom (branch-spot7-mobile-scrolled-bottom.png), the button and text sit clear of both. Same as round 1.
+- Mobile scrollWidth = innerWidth = 412 on all three pages, so there is no horizontal scroll. Desktop: 1265 within 1280.
+
+The polish notes from round 1 still apply and none of them blocks: the oversized `add_circle` icon in the empty-state button comes from the existing `_empty-state.scss` rule, the `<dl>` uses browser default indents, and the header icon is `phishing`, not `insights`. The branch's view code is unchanged since 9f21990.
+
+Verdict: pass
+
+### Round 1
 
 Setup: scratch dev DB `spot2fish_visual_s2f-060` (seeded, then 13 extra catches added for the dev-login user "Ruby" at spot 6 before the baseline, so 14 there; spot 7 has 1, spot 9 has 0), port 3071, Chromium 158 from /opt/pw-browsers (the repo's Playwright wants build 1255, not installed, so a scratch config pinned `executablePath`). Pages: the default list (/, /discover, /feed, /spots, /catches, /trophies, /trips, /profiles, /me/edit, /admin) plus VISUAL_PATHS `/spots/6` (panel), `/spots/7` (empty state, 1 catch), `/spots/9` (empty state, 0 catches); desktop and Pixel 7. Extra light + dark captures of the three spot pages (full page, panel element, scrolled to the bottom) from a separate script.
 
@@ -189,3 +237,23 @@ Looked at, not breakage (follow-ups, not blocking):
 - Header icon is `phishing`, not `insights` (accepted deviation, see Review).
 
 Verdict: pass
+
+## Privacy
+privacy-auditor, 2026-12-16.
+- Round 2, head 0ab0920 vs 64864d2: 0 findings (0 HIGH / 0 MEDIUM / 0 LOW). The merge added nothing; the card diff is the same 8 files.
+- Round 1, head 9f21990 vs e8d3fac: 0 findings. No coordinates, map, JSON or data attributes in the panel; no new route or action; panel only when @spot.owned_by?(current_user) and the flag is on; reads current_user.catches only; bait escaped by ERB; no third-party egress. Not privacy: CatchesController#new ignores spot_id until S2F-061 ships.
+
+## Conflicts
+History: round 1 (this one), 2026-12-16, merged main 64864d2 (PR 313, S2F-044 photo spec fixtures) into 9f21990.
+
+- Conflicted files: none. Git auto-merged `docs/app_map.yml`, the one file both sides changed. Main added the new `spec/services/photo_fixtures_spec.rb` to its feature's specs. This branch added the spot-patterns service, view and specs. Both sides' entries are kept, and `bin/app-map --check` is OK.
+- Quick check, all passed: `bin/rspec spec/requests/spot_patterns_spec.rb spec/services/spot_patterns_spec.rb spec/services/photo_fixtures_spec.rb` (44 examples, 0 failures) and `bin/verify --fast`.
+- Merge commit `Merge origin/main into card/S2F-060-spot-patterns-panel` pushed (no rebase, no force-push).
+
+Verdict: resolved
+
+Catch-up: not clean. Old base e8d3fac898b9ca2018a823bf3166408424e515c1, old head 9f21990a75303e3c3d19d93a10da93ab3d5f35d3, new main 64864d29c5543a1d1918dd207ffec15d6a11389a, new head 0ab092050e7adc9e8c40f5d0c87c2925764ba1b5. There were no conflicts, and `git diff <old base> <old head>` equals `git diff <new main> <new head>` apart from `index` lines. But main changed `docs/app_map.yml` since the old base, and that file is in the card's diff, so the second condition fails.
+
+## Release
+- 2026-12-16: squash-merged PR 314, merge commit 1d2cec3f99ec5e228f605089783d33ab4bac12be. Previous release: Heroku v187 (64864d2). Flag spot_patterns off. Awaiting release-watcher.
+- 2026-12-16 release-watcher: merge sha 1d2cec3f99ec5e228f605089783d33ab4bac12be. Heroku v188 (new, live 2026-12-16T08:36:45Z), previous v187 (64864d2). Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49755104543 success. Sentry watch 30 min, 16 checks: healthy (no regressions). Nothing undone, no fix idea. Status: released.
