@@ -1017,6 +1017,20 @@ test.describe('angler journeys', () => {
     await expect(tally).toContainText('No fish yet this session');
     await expect(angler.getByRole('button', { name: /undo last/i })).toHaveCount(0);
 
+    // S2F-041: the page says which bait the next catch gets (none yet: no
+    // recent bait at this spot), and the angler can change it for the session.
+    const bait = angler.locator('#bite_bait');
+    await expect(bait).toHaveText('Bait: none');
+    await angler.locator('.m3-bite-mode__bait-change summary').click();
+    await angler.getByLabel('Bait / lure').fill('Spinnerbait');
+    await angler.getByRole('button', { name: 'Use this bait' }).click();
+    await expect(bait).toHaveText('Bait: Spinnerbait');
+    const baitUrl = new URL(angler.url());
+    expect(baitUrl.searchParams.get('bait')).toBe('Spinnerbait');
+    // The reload keeps this session (its start travels as `since`).
+    expect(baitUrl.searchParams.get('since')).toMatch(/^\d+$/);
+    await expect(tally).toContainText('No fish yet this session');
+
     // One tap per fish; the page stays put and only the tally changes.
     const bass = angler.locator('.m3-bite-mode__species').getByRole('button', { name: 'Largemouth Bass' });
     await bass.click();
@@ -1049,6 +1063,9 @@ test.describe('angler journeys', () => {
     const logged = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: species });
     await expect(logged).toHaveCount(1);
     await expect(angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: 'Largemouth Bass' })).toHaveCount(1);
+    // Both the tapped fish and the "Other" one got the chosen bait.
+    await expect(logged).toContainText('Spinnerbait');
+    await expect(angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: 'Largemouth Bass' })).toContainText('Spinnerbait');
     const catchPath = `/catches/${((await logged.getAttribute('id')) as string).replace('catch_', '')}`;
 
     // Nobody else sees them: not in a follower's feed, not by URL.

@@ -6,6 +6,9 @@
 class BiteModeSession
   MAX_AGE = 24.hours
   DOUBLE_TAP = 3.seconds
+  # A bait counts as "today's" for this long (S2F-041). The app runs in UTC
+  # and users have no time zone, so a calendar day would split an evening.
+  BAIT_WINDOW = 12.hours
 
   # A `since` param as a time: an epoch inside the last 24 hours, else
   # `fallback` (missing, unparseable, in the future or too old).
@@ -36,9 +39,13 @@ class BiteModeSession
     "#{counts.map { |name, count| "#{count} #{name}" }.join(', ')} this session"
   end
 
-  # The bait on the newest catch (by caught_at) at this spot that had one.
+  # The bait on the newest catch (by caught_at, then id) at this spot that
+  # had one and is recent: caught in the last BAIT_WINDOW or logged during
+  # this session. An older bait is never copied (S2F-041).
   def last_bait
-    spot_catches.where.not(bait_used: [nil, '']).order(caught_at: :desc, id: :desc).pick(:bait_used)
+    spot_catches.where.not(bait_used: [nil, ''])
+                .where('catches.caught_at >= ? OR catches.created_at >= ?', BAIT_WINDOW.ago, @since)
+                .order(caught_at: :desc, id: :desc).pick(:bait_used)
   end
 
   # A second log of the same species at this spot within 3 seconds is a
