@@ -20,6 +20,12 @@ RSpec.describe 'Bite mode', type: :request do
     { spot_id: spot_id, since: since, fish_id: fish.id }
   end
 
+  # A catch at the spot logged before this session started.
+  def earlier_catch(caught_at:, bait_used:, fish: gill)
+    create(:catch, user: user, spot: spot, fish: fish, caught_at: caught_at, created_at: caught_at,
+                   bait_used: bait_used)
+  end
+
   def flag_off!
     allow(FeatureFlag).to receive(:enabled?).and_call_original
     allow(FeatureFlag).to receive(:enabled?).with(:bite_mode, anything).and_return(false)
@@ -91,6 +97,97 @@ RSpec.describe 'Bite mode', type: :request do
         expect(response.body).to include('Undo last')
       end
 
+      it 'shows the bait that will be saved' do
+        earlier_catch(caught_at: 2.hours.ago, bait_used: 'Chatterbait')
+
+        get bite_catches_path(spot_id: spot.id)
+
+        page = response.parsed_body
+        expect(page.at_css('p#bite_bait.m3-bite-mode__bait').text.strip).to eq('Bait: Chatterbait')
+        expect(page.css('.m3-bite-mode > *').map { |node| node['id'] || node['class'] }
+                   .values_at(1, 2, 3)).to eq(%w[bite_tally bite_bait m3-bite-mode__species])
+        expect(page.at_css('.m3-bite-mode__bait-change input[name=bait]')['value']).to eq('Chatterbait')
+      end
+
+      it 'shows Bait: none when there is no recent bait' do
+        earlier_catch(caught_at: 45.days.ago, bait_used: 'Crankbait')
+
+        get bite_catches_path(spot_id: spot.id)
+
+        page = response.parsed_body
+        expect(page.at_css('#bite_bait').text.strip).to eq('Bait: none')
+        expect(response.body).not_to include('Crankbait')
+        expect(page.at_css('.m3-bite-mode__bait-change input[name=bait]')['value']).to be_blank
+      end
+
+      it 'escapes the bait on the bite screen' do
+        get bite_catches_path(spot_id: spot.id, bait: '<script>alert(1)</script>')
+
+        expect(response.body).not_to include('<script>alert(1)</script>')
+        expect(response.body).to include('Bait: &lt;script&gt;alert(1)&lt;/script&gt;')
+      end
+
+      it 'offers a Change bait form that reloads this page for the same session' do
+        get bite_catches_path(spot_id: spot.id, since: (start - 5.minutes).to_i)
+
+        change = response.parsed_body.at_css('details.m3-bite-mode__bait-change')
+        expect(change.at_css('summary.m3-btn.m3-btn--text').text.strip).to eq('Change bait')
+        form = change.at_css('form')
+        expect(form['method']).to eq('get')
+        expect(form['action']).to eq(bite_catches_path)
+        expect(form.at_css('input[type=hidden][name=spot_id]')['value']).to eq(spot.id.to_s)
+        expect(form.at_css('input[type=hidden][name=since]')['value']).to eq((start - 5.minutes).to_i.to_s)
+        field = form.at_css('input[type=text][name=bait]')
+        expect(field.to_h).to include('maxlength' => '100', 'autocomplete' => 'off')
+        expect(form.at_css("label[for='#{field['id']}']").text.strip).to eq('Bait / lure')
+        expect(form.at_css('.m3-btn.m3-btn--tonal').text.strip).to eq('Use this bait')
+      end
+
+      it "draws the bait field with the app's M3 input style, not the browser's bevel" do
+        get bite_catches_path(spot_id: spot.id, since: (start - 5.minutes).to_i)
+
+        field = response.parsed_body.at_css('details.m3-bite-mode__bait-change input#bite_mode_bait')
+        expect(field['class'].split).to include('m3-input', 'm3-bite-mode__input')
+      end
+
+      it 'GET with a bait shows it and carries it on every bite form' do
+        earlier_catch(caught_at: 1.hour.ago, bait_used: 'Chatterbait')
+        create(:catch, user: user, spot: spot, fish: bass, created_at: start)
+
+        get bite_catches_path(spot_id: spot.id, since: start.to_i, bait: '  Spinnerbait  ')
+
+        page = response.parsed_body
+        expect(page.at_css('#bite_bait').text.strip).to eq('Bait: Spinnerbait')
+        expect(page.at_css('#bite_tally').text).to include('1 Largemouth Bass this session')
+        forms = page.css('.m3-bite-mode__species form, form.m3-bite-mode__other-form, #bite_tally form')
+        expect(forms.size).to eq(page.css('.m3-bite-mode__species button').size + 2)
+        forms.each do |form|
+          expect(form.css('input[type=hidden][name=bait]').map { |input| input['value'] }).to eq(['Spinnerbait'])
+        end
+      end
+
+      it 'carries an empty bait on every bite form when there is none' do
+        create(:catch, user: user, spot: spot, fish: bass, created_at: start, bait_used: nil)
+
+        get bite_catches_path(spot_id: spot.id, since: start.to_i)
+
+        forms = response.parsed_body.css('.m3-bite-mode__species form, form.m3-bite-mode__other-form, #bite_tally form')
+        expect(forms.size).to be >= 3
+        forms.each { |form| expect(form.at_css('input[type=hidden][name=bait]')['value'].to_s).to eq('') }
+      end
+
+      it 'reads the default bait once per page' do
+        earlier_catch(caught_at: 1.hour.ago, bait_used: 'Chatterbait')
+        allow(BiteModeSession).to receive(:new).and_wrap_original do |original, *args|
+          original.call(*args).tap { |session| allow(session).to receive(:last_bait).and_call_original }
+        end
+
+        get bite_catches_path(spot_id: spot.id)
+
+        expect(response.parsed_body.at_css('#bite_bait').text.strip).to eq('Bait: Chatterbait')
+        expect(controller.instance_variable_get(:@bite_session)).to have_received(:last_bait).once
+      end
+
       it 'starts the session now when since is too old' do
         create(:catch, user: user, spot: spot, fish: bass, created_at: start - 1.minute)
 
@@ -101,15 +198,85 @@ RSpec.describe 'Bite mode', type: :request do
     end
 
     describe 'POST /catches/bite' do
+      # S2F-041: the bait catch sat 2 days back (the stale-bait bug); it is now
+      # inside the 12-hour window.
       it 'POST logs a private catch with now, the species and the last bait at the spot' do
-        create(:catch, user: user, spot: spot, fish: gill, caught_at: 2.days.ago, bait_used: 'Crankbait')
-        create(:catch, user: user, spot: spot, fish: gill, caught_at: 1.day.ago, bait_used: nil)
+        earlier_catch(caught_at: 5.hours.ago, bait_used: 'Crankbait')
+        earlier_catch(caught_at: 1.hour.ago, bait_used: nil)
 
         expect { post bite_catches_path, params: bite_params(bass), headers: turbo }.to change(Catch, :count).by(1)
 
         logged = user.catches.order(:created_at, :id).last
         expect(logged).to have_attributes(spot: spot, fish: bass, caught_at: Time.current, public: false,
                                           bait_used: 'Crankbait')
+      end
+
+      it 'a 45-day-old bait is not copied onto a bite-mode catch' do
+        earlier_catch(caught_at: 45.days.ago, bait_used: 'Crankbait')
+
+        post bite_catches_path, params: bite_params(bass), headers: turbo
+
+        expect(user.catches.order(:id).last).to have_attributes(fish: bass, bait_used: nil)
+      end
+
+      it 'POST saves the bait the page sent' do
+        earlier_catch(caught_at: 1.hour.ago, bait_used: 'Chatterbait')
+
+        post bite_catches_path, params: bite_params(bass).merge(bait: ' Spinnerbait '), headers: turbo
+
+        expect(user.catches.order(:id).last).to have_attributes(fish: bass, bait_used: 'Spinnerbait')
+        # The replaced tally's Undo form keeps the bait (a turbo stream, so no parsed_body).
+        expect(response.body.scan(/<input[^>]*name="bait"[^>]*>/).join).to include('value="Spinnerbait"')
+      end
+
+      it 'Other saves the bait the page sent' do
+        rare = create(:fish, name: 'Rare Sturgeon')
+
+        post bite_catches_path, params: bite_params(rare).merge(bait: 'Cut shad'), headers: turbo
+
+        expect(user.catches.order(:id).last).to have_attributes(fish: rare, bait_used: 'Cut shad')
+      end
+
+      it 'a blank bait saves no bait even with a recent bait at the spot' do
+        earlier_catch(caught_at: 1.hour.ago, bait_used: 'Chatterbait')
+
+        post bite_catches_path, params: bite_params(bass).merge(bait: '   '), headers: turbo
+
+        expect(user.catches.order(:id).last).to have_attributes(fish: bass, bait_used: nil)
+      end
+
+      it 'a bait over 100 characters is cut to 100' do
+        post bite_catches_path, params: bite_params(bass).merge(bait: "#{'x' * 100}tail"), headers: turbo
+
+        expect(user.catches.order(:id).last.bait_used).to eq('x' * 100)
+      end
+
+      it 'the HTML fallback redirect keeps the session and the bait' do
+        post bite_catches_path, params: bite_params(bass).merge(bait: 'Spinnerbait')
+
+        expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i, bait: 'Spinnerbait'))
+
+        travel 5.seconds
+        delete bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i, bait: '' }
+
+        expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i, bait: ''))
+      end
+
+      it 'the native app redirect keeps the session and the bait' do
+        native = turbo.merge('User-Agent' => native_ua)
+        post bite_catches_path, params: bite_params(bass).merge(bait: 'Spinnerbait'), headers: native
+
+        expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i, bait: 'Spinnerbait'))
+        follow_redirect!(headers: native)
+        expect(response.parsed_body.at_css('#bite_bait').text.strip).to eq('Bait: Spinnerbait')
+
+        travel 5.seconds
+        post bite_catches_path, params: bite_params(gill).merge(bait: 'Spinnerbait'), headers: native
+        expect(user.catches.order(:id).last).to have_attributes(fish: gill, bait_used: 'Spinnerbait')
+
+        delete bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i, bait: 'Spinnerbait' },
+                                       headers: native
+        expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i, bait: 'Spinnerbait'))
       end
 
       it 'marks the catch as logged via bite mode' do

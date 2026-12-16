@@ -4,7 +4,8 @@
 # your spots once and log each fish with one tap. Every catch is built here,
 # not through CatchesController#catch_params: the client only names the
 # species; the spot is one the angler owns, caught_at is now, the catch is
-# private, its bait is the last bait used at the spot, and it is marked
+# private, its bait is the one the page shows (S2F-041: the `bait` param the
+# angler chose, else a recent bait at the spot, else none), and it is marked
 # logged_via 'bite_mode' for the admin Bite mode panel (S2F-040).
 #
 # A session is the angler's catches at the spot since `since` (epoch seconds
@@ -23,6 +24,7 @@ class BiteModeController < ApplicationController
     @bite_session = BiteModeSession.new(current_user, @spot, @since)
     @species = BiteModeSpecies.for(current_user, @spot)
     @fishes = Fish.ordered
+    @bait = bait
   end
 
   def create
@@ -31,7 +33,7 @@ class BiteModeController < ApplicationController
     notice = nil
     unless @bite_session.duplicate?(fish)
       current_user.catches.create!(spot: @spot, fish: fish, caught_at: Time.current, public: false,
-                                   bait_used: @bite_session.last_bait, logged_via: 'bite_mode')
+                                   bait_used: bait, logged_via: 'bite_mode')
       notice = "Logged #{fish.name}."
     end
     respond_with_tally(notice)
@@ -56,6 +58,26 @@ class BiteModeController < ApplicationController
     @spot = current_user.spots.find(params[:spot_id])
   end
 
+  # The bait for this session's catches: the `bait` param when the page sent
+  # one (stripped, at most 100 characters, blank = no bait), else the recent
+  # default from BiteModeSession#last_bait. Read once per request.
+  def bait
+    return @bait if defined?(@bait)
+
+    @bait = if params.key?(:bait)
+              params[:bait].to_s.strip.first(100).presence
+            else
+              @bite_session.last_bait
+            end
+  end
+
+  # The bait as the bite page's forms and redirects carry it: '' when the
+  # angler chose none, so a reload keeps that choice; nil (left out of the
+  # URL) only when there is no bait and none was chosen.
+  def bait_param
+    params.key?(:bait) ? bait.to_s : bait
+  end
+
   def load_session
     @since = BiteModeSession.since(params[:since], fallback: BiteModeSession::MAX_AGE.ago)
     @bite_session = BiteModeSession.new(current_user, @spot, @since)
@@ -64,7 +86,7 @@ class BiteModeController < ApplicationController
   # The web stays on the page and swaps the tally; the iOS app and plain HTML
   # go back to the bite page for the same session.
   def respond_with_tally(notice)
-    back = bite_catches_path(spot_id: @spot.id, since: @since.to_i)
+    back = bite_catches_path(spot_id: @spot.id, since: @since.to_i, bait: bait_param)
     return redirect_to(back, notice: notice, status: :see_other) if turbo_native_app?
 
     respond_to do |format|

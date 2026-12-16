@@ -157,4 +157,154 @@ RSpec.describe 'Bite mode (QA)', type: :request do
     names = response.parsed_body.css('form button').map { |b| b.text.strip }
     expect(names.index('Alpha Rank')).to be < names.index('Zulu Rank')
   end
+
+  # S2F-041 (QA): the bait the bite page shows and saves, checked from the
+  # angles the developer's spec does not take.
+  describe 'the session bait (S2F-041)' do
+    let(:mine) { create(:spot, users: [user], name: 'Solo Pond', lat: 30.111111, long: -83.222222) }
+
+    def bait_line
+      response.parsed_body.at_css('#bite_bait').text.strip
+    end
+
+    before { sign_in user }
+
+    it "never offers a co-owner's recent bait as mine" do
+      create(:catch, user: partner, spot: shared, fish: gill, caught_at: 10.minutes.ago, bait_used: 'Partner jig')
+
+      get bite_catches_path(spot_id: shared.id)
+      expect(bait_line).to eq('Bait: none')
+      expect(response.body).not_to include('Partner jig')
+
+      post bite_catches_path, params: bite_params(bass), headers: turbo
+      expect(user.catches.order(:id).last.bait_used).to be_nil
+    end
+
+    it 'defaults to a bait just inside 12 hours and drops it one second past' do
+      create(:catch, user: user, spot: mine, fish: gill, caught_at: 12.hours.ago + 1.second,
+                     created_at: 12.hours.ago + 1.second, bait_used: 'Inside spoon')
+
+      get bite_catches_path(spot_id: mine.id)
+      expect(bait_line).to eq('Bait: Inside spoon')
+
+      travel 2.seconds
+      get bite_catches_path(spot_id: mine.id)
+      expect(bait_line).to eq('Bait: none')
+    end
+
+    it 'offers a bait back-logged during this session even with an old caught_at' do
+      since = start - 30.minutes
+      create(:catch, user: user, spot: mine, fish: gill, caught_at: 20.hours.ago, created_at: start - 10.minutes,
+                     bait_used: 'Back-logged frog')
+
+      get bite_catches_path(spot_id: mine.id, since: since.to_i)
+      expect(bait_line).to eq('Bait: Back-logged frog')
+
+      get bite_catches_path(spot_id: mine.id, since: start.to_i)
+      expect(bait_line).to eq('Bait: none')
+    end
+
+    it 'saves the chosen bait over a client-sent bait_used, and ignores bait_used alone' do
+      create(:catch, user: user, spot: mine, fish: gill, caught_at: 1.hour.ago, created_at: 1.hour.ago,
+                     bait_used: 'Recent worm')
+
+      post bite_catches_path, params: bite_params(gill, spot: mine).merge(bait_used: 'Forged'), headers: turbo
+      expect(user.catches.order(:id).last.bait_used).to eq('Recent worm')
+
+      travel 5.seconds
+      post bite_catches_path, params: bite_params(bass, spot: mine).merge(bait: 'Spinnerbait', bait_used: 'Forged'),
+                              headers: turbo
+      expect(user.catches.order(:id).last.bait_used).to eq('Spinnerbait')
+    end
+
+    it 'keeps a chosen "none" through the plain-HTML reload even with a recent bait at the spot' do
+      create(:catch, user: user, spot: mine, fish: gill, caught_at: 1.hour.ago, created_at: 1.hour.ago,
+                     bait_used: 'Recent worm')
+
+      post bite_catches_path, params: bite_params(bass, spot: mine).merge(bait: '')
+      expect(user.catches.order(:id).last.bait_used).to be_nil
+      follow_redirect!
+
+      expect(bait_line).to eq('Bait: none')
+      forms = response.parsed_body.css('.m3-bite-mode__species form, form.m3-bite-mode__other-form, #bite_tally form')
+      expect(forms.size).to be >= 3
+      forms.each { |form| expect(form.at_css('input[type=hidden][name=bait]')['value'].to_s).to eq('') }
+
+      travel 5.seconds
+      post bite_catches_path, params: bite_params(gill, spot: mine).merge(bait: '')
+      expect(user.catches.order(:id).last.bait_used).to be_nil
+    end
+
+    it 'redirects with the default bait when the request named none, and leaves bait out when there is none' do
+      post bite_catches_path, params: bite_params(bass, spot: mine)
+      expect(response).to redirect_to(bite_catches_path(spot_id: mine.id, since: start.to_i))
+      expect(URI(response.location).query).not_to include('bait')
+
+      create(:catch, user: user, spot: mine, fish: gill, caught_at: 1.hour.ago, created_at: 1.hour.ago,
+                     bait_used: 'Recent worm')
+      travel 5.seconds
+      post bite_catches_path, params: bite_params(gill, spot: mine)
+      expect(response).to redirect_to(bite_catches_path(spot_id: mine.id, since: start.to_i, bait: 'Recent worm'))
+    end
+
+    it "keeps the bait on the turbo-stream Undo's replaced tally" do
+      create(:catch, user: user, spot: mine, fish: bass, created_at: start)
+
+      delete bite_last_catches_path, params: { spot_id: mine.id, since: (start - 1.minute).to_i, bait: 'Spinnerbait' },
+                                     headers: turbo
+
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(user.catches.where(spot: mine)).to be_empty
+      create(:catch, user: user, spot: mine, fish: bass, created_at: start)
+      create(:catch, user: user, spot: mine, fish: gill, created_at: start)
+      delete bite_last_catches_path, params: { spot_id: mine.id, since: (start - 1.minute).to_i, bait: 'Spinnerbait' },
+                                     headers: turbo
+      expect(response.body.scan(/<input[^>]*name="bait"[^>]*>/).join).to include('value="Spinnerbait"')
+    end
+
+    it 'cuts a multi-byte bait at 100 characters and keeps exactly 100' do
+      post bite_catches_path, params: bite_params(bass, spot: mine).merge(bait: "\u{1F41F}" * 101), headers: turbo
+      expect(user.catches.order(:id).last.bait_used).to eq("\u{1F41F}" * 100)
+
+      travel 5.seconds
+      post bite_catches_path, params: bite_params(gill, spot: mine).merge(bait: 'y' * 100), headers: turbo
+      expect(user.catches.order(:id).last.bait_used).to eq('y' * 100)
+    end
+
+    it "answers 404 with a bait on someone else's spot and logs nothing" do
+      theirs = create(:spot, users: [create(:user)], name: 'Their Hole')
+
+      get bite_catches_path(spot_id: theirs.id, bait: 'Probe bait')
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include('Probe bait')
+
+      expect do
+        post bite_catches_path, params: bite_params(bass, spot: theirs).merge(bait: 'Probe bait'), headers: turbo
+      end.not_to change(Catch, :count)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'refuses a bait when bite_mode is off or the angler is signed out' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:bite_mode, anything).and_return(false)
+
+      get bite_catches_path(spot_id: mine.id, bait: 'Spinnerbait')
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include('Spinnerbait')
+
+      sign_out user
+      expect do
+        post bite_catches_path, params: bite_params(bass, spot: mine).merge(bait: 'Spinnerbait')
+      end.not_to change(Catch, :count)
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'shows the bait and change form in the iOS app without the spot coordinates' do
+      get bite_catches_path(spot_id: mine.id, bait: 'Spinnerbait'), headers: { 'User-Agent' => native_ua }
+
+      expect(bait_line).to eq('Bait: Spinnerbait')
+      expect(response.parsed_body.at_css('.m3-bite-mode__bait-change input[name=bait]')['value']).to eq('Spinnerbait')
+      expect(response.body).not_to include('30.111111', '-83.222222', '30.11', '-83.22')
+    end
+  end
 end
