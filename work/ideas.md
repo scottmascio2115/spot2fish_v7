@@ -289,7 +289,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-026: Bite mode: snackbars pile up over the Log and Done buttons on phone
 - Kind: health
 - Source: release
-- Status: new
+- Status: carded
 - Fixes: S2F-039
 - Problem: every tap in bite mode prepends a "Logged X." success snackbar into the fixed `#flash` overlay (`app/views/bite_mode/create.turbo_stream.erb`). Each stays 5 seconds and takes taps, so in a hot bite they stack. On phone (390x844), after 3 quick taps plus one "Other species" log and another tap, 5 snackbars sat on top of the Other-species "Log" button and "Done", so the next fish can't be logged for about 5 seconds. On desktop they covered "Done".
 - Evidence: flag-rollout anglers review of `bite_mode` admins -> pct:25, 2026-12-14 12:55Z (held). Screenshot 04-other-species-phone.png shows the stack. The admins -> off review raised it too.
@@ -300,10 +300,61 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-027: Bite mode: catches silently copy an old bait
 - Kind: health
 - Source: release
-- Status: new
+- Status: carded (S2F-041; judge 2026-12-16, health pick 1 of 3, score 4.3)
 - Fixes: S2F-039
 - Problem: `BiteModeSession#last_bait` takes the newest bait at the spot with no age limit, and the bite screen never says which bait will be saved. In the review, a single 45-day-old "Crankbait" catch made all 8 bite-mode catches "Crankbait", and the logbook shows it as fact. That writes the wrong "what worked" into the logbook of exactly the repeat angler the strategy targets.
 - Evidence: flag-rollout anglers review of `bite_mode` admins -> pct:25, 2026-12-14 12:55Z (held); 06-logbook-phone.png. Also on the previous review's recheck list.
 - Proposal: show the bait that will be saved on the bite screen with a way to change it for the session (a small chip/select), and only default to a bait from this session or the same day; otherwise leave it blank. Update the card's criterion-3 specs.
 - Value: high  ·  Effort: S
 - Risks: none (own private catches). Blocks bite_mode going to 25%.
+
+## I-031: Spots privacy journey still flakes in CI after the "fixed" select change
+- Kind: health
+- Source: maintainer
+- Status: carded (S2F-043; judge 2026-12-16, health pick 3 of 3, score 4.0)
+- Problem: `e2e/journeys.spec.ts:202` "spots: private stays private, public is fuzzed for everyone else, delete" [journeys-desktop] failed 4 times in Actions between 2026-12-12 and 2026-12-14, on unrelated changes: CI runs 49003652515 (PR branch 1353e5d), 49058193450 (274d21e) and 49075063696 (4423900), then Flake detection run 49332199945 (bbb08d9, 2026-12-14), which already had both fixes: `chooseOption` waits for `opened`, and the test waits for value `public_spot` and the menu to be closed. That last run failed with a new symptom: `expected flash Spot was successfully updated. is not on the page ... the page showed: path /spots/9/edit; #flash: none; form errors: none` (journeys.spec.ts:279). So the Save click on `md-filled-button[type=submit]` sometimes never submits the form. `docs/test_reliability.md` still lists this test as "Fixed" (row dated 2026-12-13).
+- Evidence: the four runs above (`gh api .../actions/jobs/<id>/logs`); the earlier symptom, `#spot_visibility` still `private_spot`, appears in jobs 150957056010 and 150726115709 (before chooseOption). The CI `e2e` job runs with `retries: 0` (playwright.config.ts:62), so each failure turned CI gate red on a PR that did not touch spots.
+- Proposal: reproduce with `--repeat-each 20 --retries=0` under CPU throttling, find why a submit-button click right after the select closes is dropped (focus/blur on the closing md-select, the button not yet upgraded, or a Turbo submission that is still running), and fix the cause in the test or the app: wait on a real signal such as the form's `turbo:submit-start`, never a sleep or a retry. Update the known-flaky row with the new symptom and the fix, and prove it with a green Flake detection run.
+- Value: high  ·  Effort: S-M
+- Risks: e2e only. This test is the browser-level proof of spot privacy, so it must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). If no test is skipped, it does not touch gate_integrity paths. If the cause turns out to be in the app (a dropped submit on the spot form), that is a user-facing bug: say so in the PR.
+
+## I-032: Nightly flake detection never compares Playwright repetitions
+- Kind: health
+- Source: maintainer
+- Status: needs-scott (judge 2026-12-16: the idea names its fix gate_integrity (flake-detect gate script and spec), so Scott merges or reclassifies; score 3.7, a strong pick if he does)
+- Problem: `bin/flake-detect playwright --repeat-each 2` runs every test twice but reports only one repetition. Nightly run 49457342106 on main (job 152245558918): `Running 326 tests` then `repetition 1 of 2: 163 tests, 0 failed` / `repetition 2 of 2: 0 tests, 0 failed`. `script/test_reliability/flake_detect.rb:202` files each result under `test['repeatEachIndex']`, which Playwright's JSON report does not include here, so every result goes to repetition 1 and the second copy of a test overwrites the first. A test that fails once and passes once is reported as "Broken: failed in 1 of 1 runs" (run 49332199945, the I-031 test) if the failure is stored last. If the pass is stored last, the failure is hidden and the job ends with only "exited 1 with no failed test". `spec/test_reliability/flake_detect_spec.rb:120` passes only because it builds its own JSON with `repeatEachIndex`.
+- Evidence: the two job logs above; Flake detection runs listed with `gh api .../actions/workflows/flake-detection.yml/runs`.
+- Proposal: tell repetitions apart from data the real report has (for example, the order of a spec's `tests` entries for each project), and build the spec fixture from a real `--repeat-each 2` JSON report so this kind of drift fails the spec. Acceptance: on a real run, both repetitions list 163 tests, and a test that fails once is labelled flaky.
+- Value: high (the nightly check that is meant to catch flaky Playwright tests does not compare runs)  ·  Effort: S
+- Risks: gate_integrity: edits a test-reliability gate script and its spec (`script/test_reliability/flake_detect.rb`, `bin/flake-detect`, `spec/test_reliability/`), so Scott merges. No app code.
+
+## I-033: The sample.png test fixture is a corrupt PNG
+- Kind: health
+- Source: maintainer
+- Status: new
+- Problem: `spec/fixtures/files/sample.png` (70 bytes) has a valid PNG signature and IHDR, so `file`/`identify` say "PNG 1x1". But its IDAT chunk has a bad CRC and a truncated zlib stream (`inflate err -5: incomplete or truncated stream`), and the IEND chunk is malformed. `convert sample.png x.jpg` fails with `IDAT: CRC error ... no images defined`. It is the default "valid photo" in 13 spec files (37 references): photo_uploads_spec "photos it accepts", azure_storage_flow_spec (avatar/post uploads, ModeratePhotoJob screening), stored_photo_location_scrub_spec ("a photo that never had a position"), trophies/posts request specs, and the feed, catches and profile-edit system specs. It also feeds spec/storage/production_round_trip.rb and the legacy-adapter seed.
+- Risk if ignored: these specs check that an image nobody can decode is accepted, stored, screened and left unscrubbed. Content sniffing reads only the header, so they pass. But any spec that resizes, scrubs, re-encodes or makes a variant of "a normal PNG" is testing an error path without anyone knowing, and a regression in real PNG handling (the moderation JPEG pipeline from S2F-030, GPS scrub, thumbnails) could pass CI.
+- Proposal: replace it with a real, small, metadata-free PNG (for example 16x16 RGBA, generated once and checked in). If a corrupt file is wanted somewhere, add it as `corrupt.png` and use it on purpose. Then run the 13 files and fix any that change behaviour.
+- Value: medium  ·  Effort: S
+- Risks: specs only, no app code. Changing the bytes can change the outcome of the moderation and scrub specs (that is the point), so fix any spec that changes, and do not loosen it. Not a gate_integrity path, unless a spec ends up skipped.
+
+## I-034: Sentry intake docs still describe a daily run
+- Kind: health
+- Source: maintainer
+- Status: needs-scott (judge 2026-12-16: the fix edits docs/agent_workflow.md, a gate_integrity path, and the --limit question is his call)
+- Problem: the Sentry hand-off now runs weekly (`config/agentic_flow.yml`: "Sentry auto-fix", Weekly, Wednesdays 9:40 PM ET; docs/agent_workflow.md step 1e "Sentry, weekly"). Three places still describe a daily run: `docs/agent_workflow.md:74` ("Max Sentry issues taken in per day: 5 ... the rest wait for the next day"), `work/README.md:8` ("`<date>-sentry.json` is the day's intake batch") and the template in `work/ideas.md:14` ("triager, daily Sentry intake only"). The grep found no other stale "daily Sentry" text in docs/, CLAUDE.md, .claude/ or config/. CLAUDE.md's "daily" mentions are about monitor.yml and the Skipper cap report, which really are daily.
+- Risk if ignored: the limit of 5 issues "per day" is really 5 per week, so a busy week leaves issues waiting a whole week while the playbook says one day. Agents reading the table plan around the wrong cadence.
+- Proposal: fix the wording in those three places. Separately, Scott decides whether `bin/sentry-sync intake --limit 5` should go up for a weekly run (a decision, not part of the wording fix).
+- Value: low  ·  Effort: S
+- Risks: gate_integrity: edits `docs/agent_workflow.md` (the loop playbook), so Scott merges. Docs only.
+
+## I-035: 50 merged branches left on GitHub; delete-on-merge is off
+- Kind: health
+- Source: maintainer
+- Status: needs-scott (judge 2026-12-16: repo settings and branch deletion are Scott-only actions; no agent deletes branches)
+- Problem: the repo has 54 branches besides main (15 `card/`, 37 `claude/`, 2 `fix/`). 50 of them belong to merged PRs. The other 4 have no merged PR: card/S2F-001-signup-follows-job, claude/project-thread-4dey1f, fix/trip-invite-email-argument and fix/trip-invites-never-kick-off. `delete_branch_on_merge` is `false`. There are no open PRs.
+- Evidence: `gh api repos/{owner}/{repo}/branches?per_page=100` compared with the head refs of merged PRs from `pulls?state=closed`; `gh api repos/{owner}/{repo} --jq .delete_branch_on_merge`.
+- Risk if ignored: branch lists and `--history` secret scans keep growing, and old `claude/project-thread-*` branches make it harder for loop agents to tell live work from dead work.
+- Proposal: Scott turns on "Automatically delete head branches" and deletes the 50 merged branches. For the 4 unmerged ones, check whether they hold anything not already on main (the two trip-invite fixes look like they were superseded), then delete them or card them.
+- Value: low  ·  Effort: S
+- Risks: repository settings and branch deletion are Scott's call: no agent deletes branches. Not a gate_integrity path, and branch protection on main is not touched.
