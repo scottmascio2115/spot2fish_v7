@@ -29,7 +29,9 @@ RSpec.describe 'Trips', type: :request do
     end
 
     it 'new sends a user without terms to the EULA page' do
-      sign_in create(:user).tap { |u| u.update_column(:agreed_to_terms, false) }
+      not_agreed = create(:user)
+      not_agreed.update_column(:agreed_to_terms, false)
+      sign_in not_agreed
 
       get new_trip_path
 
@@ -103,7 +105,8 @@ RSpec.describe 'Trips', type: :request do
         expect(user.trips.last.creator).to eq(user)
       end
 
-      it 'ignores trip[emails] when trip_form_without_emails is on: no trip_emails, no job, account, membership, push or email' do
+      it 'ignores trip[emails] when trip_form_without_emails is on: ' \
+         'no trip_emails, no job, account, membership, push or email' do
         spot = create(:spot, users: [user])
         allow(PushNotifier).to receive(:notify)
         ActionMailer::Base.deliveries.clear
