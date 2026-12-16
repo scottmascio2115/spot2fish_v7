@@ -1335,6 +1335,42 @@ test.describe('angler journeys', () => {
     await expect(panel).not.toContainText('Log 3 catches here');
   });
 
+  test('spot patterns: log a catch here preselects the spot', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const spotName = `Preselect Point ${run}`;
+    // A second own spot, so "selected" can't just mean "the only option".
+    await backdoor('spot', { user_id: anglers.angler.id, name: `Other Cove ${run}`, lat: 28.5, long: -81.4,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const panel = angler.locator('#spot_patterns');
+
+    await angler.goto(`/spots/${spot.id}`);
+    await expect(panel).toContainText("You've logged 0 here");
+    await panel.getByRole('link', { name: /log a catch here/i }).click();
+    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?spot_id=${spot.id}$`));
+
+    // The spot is already chosen in "Where did you catch it?".
+    const select = angler.locator('md-outlined-select[name="catch[spot_id]"]');
+    await expect(select.locator('md-select-option[selected]')).toHaveCount(1);
+    await expect(select.locator('md-select-option[selected]')).toContainText(spotName);
+    await expect(select).toHaveJSProperty('value', String(spot.id));
+
+    // Save without touching the spot.
+    const picker = angler.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(species);
+    await picker.locator('[role="option"]').filter({ hasText: species }).click();
+    await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Catch was successfully logged.');
+
+    await angler.goto(`/spots/${spot.id}`);
+    await expect(panel).toContainText("You've logged 1 here");
+  });
+
   test('recast: a recast reaches the recaster\'s crew, survives a reload, and undoing it takes it back', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     // The watcher follows the recaster only, so the post can reach the watcher's

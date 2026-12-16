@@ -12,6 +12,17 @@ RSpec.describe 'Catches', type: :request do
       get catches_path
       expect(response).to redirect_to(new_user_session_path)
     end
+
+    it 'new sends a user without terms to the EULA page' do
+      not_agreed = create(:user).tap { |angler| angler.update_column(:agreed_to_terms, false) }
+      own_spot = create(:spot, users: [not_agreed])
+      sign_in not_agreed
+
+      get new_catch_path(spot_id: own_spot.id)
+
+      expect(response).to redirect_to('/')
+      expect(flash[:alert]).to eq('Please agree to terms and conditions.')
+    end
   end
 
   context 'when signed in' do
@@ -44,6 +55,72 @@ RSpec.describe 'Catches', type: :request do
         get new_catch_path
         expect(response.body).to match(/only catches with a photo/i)
         expect(response.body).to include('m3-catch-form__trophy-hint')
+      end
+
+      # What the angler can see of the spot select: which options it offers and
+      # which one is chosen (the blank prompt is value "").
+      def spot_select
+        select = response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]')
+        options = select.css('md-select-option')
+        { options: options.map { |option| [option['value'], option.text.strip] },
+          selected: options.select { |option| option['selected'] }.pluck('value') }
+      end
+
+      def visible_form
+        { status: response.status, select: spot_select,
+          flash: response.parsed_body.css('.m3-flash, [role="alert"]').map { |node| node.text.strip } }
+      end
+
+      describe 'preselecting a spot from ?spot_id=' do
+        let(:other_spot) { create(:spot, users: [user], name: 'Back Creek') }
+
+        before do
+          spot
+          other_spot
+        end
+
+        it 'new preselects an own spot from spot_id' do
+          get new_catch_path(spot_id: spot.id)
+
+          expect(response).to have_http_status(:ok)
+          expect(spot_select[:selected]).to eq([spot.id.to_s])
+          expect(spot_select[:options]).to include([spot.id.to_s, 'Secret Lake'], [other_spot.id.to_s, 'Back Creek'])
+        end
+
+        it 'new without spot_id leaves the spot blank' do
+          get new_catch_path
+
+          expect(response).to have_http_status(:ok)
+          expect(spot_select[:selected]).to eq([''])
+        end
+
+        it 'new ignores a spot_id the viewer does not own (public, shared, private, missing, junk)' do
+          stranger = create(:user)
+          public_spot = create(:spot, :public, users: [stranger])
+          shared_spot = create(:spot, :shared, users: [stranger])
+          create(:spot_share, spot: shared_spot, user: user)
+          private_spot = create(:spot, users: [stranger])
+          missing_id = Spot.maximum(:id).to_i + 1000
+
+          get new_catch_path
+          plain = visible_form
+
+          [public_spot.id, shared_spot.id, private_spot.id, missing_id, 'junk', "#{spot.id}abc", ''].each do |id|
+            get new_catch_path(spot_id: id)
+            expect(visible_form).to eq(plain), "spot_id=#{id.inspect} changed the form"
+          end
+          expect(plain[:select][:selected]).to eq([''])
+        end
+
+        it 'new ignores spot_id when spot_patterns is off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, anything).and_return(false)
+
+          get new_catch_path(spot_id: spot.id)
+
+          expect(response).to have_http_status(:ok)
+          expect(spot_select[:selected]).to eq([''])
+        end
       end
     end
 
