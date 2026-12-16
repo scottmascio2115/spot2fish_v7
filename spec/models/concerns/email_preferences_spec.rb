@@ -64,4 +64,51 @@ RSpec.describe EmailPreferences, type: :model do
       expect(User.marketing_recipients).not_to include(all)
     end
   end
+
+  describe 'the email switches' do
+    let(:member) { create(:user) }
+
+    def flags(winback:, trophy:, user: member)
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winback_email, user).and_return(winback)
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, user).and_return(trophy)
+    end
+
+    it 'SWITCH_FLAGS covers every TYPE' do
+      expect(EmailPreferences::SWITCH_FLAGS.keys).to eq(EmailPreferences::TYPES)
+      expect(EmailPreferences::SWITCH_FLAGS.values).to all(be_a(Symbol))
+      expect(EmailPreferences::SWITCH_FLAGS).to be_frozen
+    end
+
+    it 'email_switch_types lists the types whose flag is on for the member' do
+      flags(winback: true, trophy: true)
+      expect(member.email_switch_types).to eq(%w[winback trophy_beaten])
+
+      flags(winback: false, trophy: true)
+      expect(member.email_switch_types).to eq(%w[trophy_beaten])
+
+      flags(winback: true, trophy: false)
+      expect(member.email_switch_types).to eq(%w[winback])
+
+      flags(winback: false, trophy: false)
+      expect(member.email_switch_types).to eq([])
+    end
+
+    it 'asks each flag about this member, not anyone else' do
+      other = create(:user)
+      flags(winback: false, trophy: false)
+      flags(winback: true, trophy: true, user: other)
+
+      expect(member.email_switch_types).to eq([])
+      expect(other.email_switch_types).to eq(%w[winback trophy_beaten])
+    end
+
+    it 'does not depend on the member still getting email: a switch shows to turn it back on' do
+      member.opt_out_of_all_email!
+      member.opt_out_of_email!(:trophy_beaten)
+      flags(winback: false, trophy: true)
+
+      expect(member.email_switch_types).to eq(%w[trophy_beaten])
+    end
+  end
 end
