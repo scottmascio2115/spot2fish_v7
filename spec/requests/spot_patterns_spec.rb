@@ -207,4 +207,118 @@ RSpec.describe 'Spot patterns panel', type: :request do
     expect(small).to include('Your 5 catches here')
     expect(large).to include('Your 10 catches here')
   end
+
+  # QA (S2F-060): edges the examples above do not reach.
+  describe 'edges' do
+    def get_as(viewer, where = spot, headers: {})
+      sign_in viewer
+      get spot_path(where), headers: headers
+    end
+
+    it 'turns the empty state into the panel at exactly three catches' do
+      2.times { log(bait: 'Senko') }
+      get_as user
+      expect(panel_text).to include("You've logged 2 here")
+      expect(panel_text).not_to include('Your 2 catches here')
+
+      log(bait: 'senko')
+      get spot_path(spot)
+      expect(panel_text).to include('Your 3 catches here')
+      expect(panel_text).to include('Top baits: Senko (3)')
+      expect(panel_text).not_to include('Log 3 catches here')
+      expect(panel.at_css("a[href='#{new_catch_path(spot_id: spot.id)}']")).to be_nil
+    end
+
+    it "a co-owner with three catches sees a panel of their own, without the other owner's" do
+      co_owner = create(:user)
+      spot.users << co_owner
+      5.times { log(fish: bass, bait: 'Senko', length: 25, at: 1.day.ago) }
+      3.times { log(owner: co_owner, fish: crappie, bait: 'Minnow', at: Time.zone.local(2026, 3, 2)) }
+
+      get_as co_owner
+
+      expect(panel_text).to include('Your 3 catches here')
+      expect(panel_text).to include('Top species: Black Crappie (3)')
+      expect(panel_text).to include('Top baits: Minnow (3)')
+      expect(panel_text).to include('Best months: March')
+      expect(panel_text).not_to include('Personal best')
+      expect(panel_text).to include('Last catch 4 months ago')
+      expect(panel_text).not_to include('Largemouth Bass')
+      expect(panel_text).not_to include('Senko')
+    end
+
+    it 'shows no panel to an admin looking at a spot they do not own' do
+      admin = create(:user, :admin)
+      public_spot = create(:spot, :public, users: [user])
+      3.times { create(:catch, user: admin, spot: public_spot, fish: bass, caught_at: 1.day.ago) }
+
+      get_as admin, public_spot
+
+      expect(response).to have_http_status(:ok)
+      expect(panel).to be_nil
+    end
+
+    it 'escapes a bait that looks like markup' do
+      3.times { log(bait: '<script>alert(1)</script>') }
+
+      get_as user
+
+      expect(panel.at_css('script')).to be_nil
+      expect(panel_text).to include('<script>alert(1)</script> (3)')
+    end
+
+    it 'renders no coordinates in the panel' do
+      3.times { log(length: 12.5) }
+
+      get_as user
+
+      html = panel.to_html
+      [spot.lat, spot.long, spot.display_lat(create(:user)),
+       spot.display_long(create(:user))].compact.each do |coordinate|
+        expect(html).not_to include(coordinate.to_s)
+      end
+      expect(panel.at_css('[data-controller~="map"]')).to be_nil
+    end
+
+    it 'formats lengths without trailing zeros and lists a single best month alone' do
+      log(length: 18.5, at: Time.zone.local(2026, 4, 2))
+      log(length: 20.0, at: Time.zone.local(2026, 4, 9))
+      log(at: Time.zone.local(2026, 4, 20))
+
+      get_as user
+
+      expect(panel_text).to include('Personal best here: 20 in Largemouth Bass (Apr 9, 2026)')
+      expect(panel_text).not_to include('20.0')
+      expect(panel_text).to include('Best months: April Personal best')
+    end
+
+    it 'does not say today for a catch late on the previous day' do
+      travel_back
+      travel_to(Time.zone.local(2026, 6, 16, 0, 30, 0))
+      3.times { log(at: Time.zone.local(2026, 6, 15, 23, 50, 0)) }
+
+      get_as user
+
+      expect(panel_text).not_to include('Last catch today')
+      expect(panel_text).to include('Last catch 40 minutes ago')
+    end
+
+    it 'shows the panel in the native app (Turbo Native) variant' do
+      3.times { log(bait: 'Senko') }
+
+      get_as user, headers: { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+      expect(response).to have_http_status(:ok)
+      expect(panel_text).to include('Your 3 catches here')
+    end
+
+    it 'sends a native user without terms to sign in, panel or not' do
+      user.update_column(:agreed_to_terms, false)
+      3.times { log }
+
+      get_as user, headers: { 'User-Agent' => 'Turbo Native iOS' }
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
 end
