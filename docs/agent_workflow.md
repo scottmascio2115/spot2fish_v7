@@ -137,6 +137,12 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
    treat it like a release of your own (no merge of yours until its
    `CI gate` on `main` and its release watch are done), and when your own
    release watch ends, tell the sibling threads that the release slot is free.
+   A flag change (`bin/flag advance`/`back`) and a rollback are Heroku
+   releases too and get the same watch. Before sending a card to the
+   releaser, run `bin/release-watch slot`: it is `free` only when the newest
+   Heroku release of any kind (deploy, config change, rollback) is past its
+   watch and fewer than `Max releases per day` code releases went out since
+   midnight US Eastern (records-only deploys, rule 12, don't count).
 9. Parallel agents each get their own test database automatically: in a git
    worktree `config/database.yml` names it `spot2fish_test_<worktree folder>`
    (`TEST_DATABASE_NAME` still overrides). Each also uses its own port (`PORT=30<nn>`).
@@ -431,11 +437,19 @@ branch is behind `main`, spawn the resolver: "Bring card `<path>`, branch
 At the cap -> `blocked`.
 
 **Clean catch-up.** Most of the time `main` only moved (a release, or another
-thread's merge) and the approved PR is just behind. The resolver reports
-`Catch-up: clean` when all of these hold: the merge had no conflicts; no file
-`main` changed since the old base is a file the card's diff touches; and the
-card's own diff is identical, that is `git diff <old base> <old head>` equals
-`git diff <new main> <new head>` apart from `index` lines. A clean catch-up
+thread's merge) and the approved PR is just behind. The resolver runs
+`bin/catch-up-check --old-base <A> --old-head <B> --new-main <C> --new-head <D>`
+and reports `Catch-up: clean` when it exits 0, that is when all of these
+hold: the new head is exactly a plain merge of the old head and the new main
+(no conflicts, nothing edited in the merge); no file `main` changed since the
+old base is a file the card's diff touches, except the shared registry
+`docs/app_map.yml`, which nearly every card edits in a different place; and
+the card's own diff is identical, that is `git diff <old base> <old head>`
+equals `git diff <new main> <new head>` apart from `index` lines (for the
+registry, the card's own added and removed lines, in order). Before the
+registry exception every catch-up on 2026-12-16 was "not clean" only because
+both sides had added app-map entries; CI still checks the whole map
+(`bin/app-map --check`). A clean catch-up
 does not count toward `attempts.conflicts`, and the card stays
 `ready_to_release` (or where it was) once all of these hold for the new head:
 - `CI gate` green;
@@ -549,7 +563,28 @@ changes: `CI gate` must still be green before release.
 - Local Postgres accepts `root` over the socket; no password needed.
 - Playwright: point `PLAYWRIGHT_BROWSERS_PATH` at the installed browsers, and
   if the build number Playwright expects is missing, symlink the installed
-  build to that name.
+  build to that name (in a temp folder, e.g. `chromium-1255` -> the
+  installed `chromium-1243`). Avoid port 4045 for servers Playwright opens:
+  the browser refuses it as an unsafe port.
+- The session-start hook can stop before every gem is installed (the log
+  says `bundle install failed`, then `test DB prepare failed`). Run
+  `bundle install` and `RAILS_ENV=test bin/rails db:prepare` by hand before
+  spawning agents. It only runs on its own when the session starts in the
+  repo; otherwise run `.claude/hooks/session-start.sh` (about 5 minutes the
+  first time: it builds Ruby).
+- Two agents in one worktree (developer then QA, or QA and the risk scorer
+  together) share its test database: give each a different
+  `TEST_DATABASE_NAME` when they can overlap.
+- A background command over about 10 minutes can be stopped by the sandbox.
+  Run the Sentry watch in foreground windows instead: `bin/release-watch
+  watch <sha> --since <SINCE> --minutes 9`, repeated with the same `--since`
+  until `Sentry watch` minutes past SINCE are covered; each window re-reads
+  everything since SINCE, so no gap opens between them.
+- GitHub through this proxy: open PRs with the REST API (`gh api
+  repos/{owner}/{repo}/pulls -f title=... -f head=... -f base=main -f
+  body=...`); `gh pr create` and other GraphQL commands are refused. A review
+  request for Scott on a PR the token opened as Scott answers 422 (author):
+  skip it. Branch deletes and repo settings writes are refused (403).
 
 ## Spawning cheat sheet
 
@@ -586,6 +621,8 @@ the card's absolute path in your checkout.
 | `bin/sentry-sync intake\|record\|resolve` | which Sentry issues need triage; claims them for ideas; resolves them once the fix is merged, gated, soaked and quiet (step 1e) | 0 ok, 1 usage or missing env, 2 Sentry or GitHub API error |
 | `bin/flag status\|advance\|back\|cleanup` | a flag's live stage, what holds it, what is due for removal, one stage up (both reviewers approved, soak over, nothing else in its watch, not Scott's) or one stage down (step 8c) | 0 ok/advanced, 1 blocked or error, 2 needs Scott, 3 credential missing, 64 usage |
 | `bin/release-watch check\|current\|released\|watch\|rollback\|flag-off` | did Heroku release the merge; did Sentry stay quiet for it; undo it (step 8b) | 0 ok/released/healthy, 1 failed/regressed, 2 timeout or Sentry unreadable, 3 credential missing |
+| `bin/release-watch slot [--minutes 30] [--cap 6]` | may the next card merge: newest Heroku release (code, flag change or rollback) past its watch, and today's code releases (US Eastern, records-only excluded) under the cap | 0 free, 2 busy, 3 credential missing |
+| `bin/catch-up-check --old-base A --old-head B --new-main C --new-head D [--json]` | whether a catch-up merge is clean (step 7): plain merge, no shared file but the app map, card diff identical | 0 clean, 1 not clean, 2 usage or git error |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |
 | `bin/changed-lines-coverage [--only ruby\|js] [--base origin/main]` | CI check: every executable line, branch arm and method a PR adds or edits in `app/`, `lib/`, `app/javascript/` is run by the suite (100%) | 0 pass, 1 uncovered, 2 no data |
