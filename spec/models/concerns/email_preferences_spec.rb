@@ -68,8 +68,9 @@ RSpec.describe EmailPreferences, type: :model do
   describe 'the email switches' do
     let(:member) { create(:user) }
 
+    before { allow(FeatureFlag).to receive(:enabled?).and_call_original }
+
     def flags(winback:, trophy:, user: member)
-      allow(FeatureFlag).to receive(:enabled?).and_call_original
       allow(FeatureFlag).to receive(:enabled?).with(:winback_email, user).and_return(winback)
       allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, user).and_return(trophy)
     end
