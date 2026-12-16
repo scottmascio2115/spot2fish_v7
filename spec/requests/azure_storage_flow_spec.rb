@@ -105,11 +105,18 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(served.body.b).to eq(png)
     end
 
+    # Analysed the way production analyses it: production.rb sets
+    # `variant_processor = :mini_magick`, whose analyzer records the size; the
+    # test environment's default (:vips, gem not bundled) records none.
     it 'is analysed from storage by the background job (a ranged and a full read)' do
+      original = ActiveStorage.variant_processor
+      ActiveStorage.variant_processor = :mini_magick
       photo_post = perform_enqueued_jobs { create_post_with_photo('sample.png', 'image/png') }
 
       expect(photo_post.photo.blob.reload).to be_analyzed
       expect(photo_post.photo.blob.metadata).to include('width' => 16, 'height' => 16)
+    ensure
+      ActiveStorage.variant_processor = original
     end
 
     it 'is deleted from the container when the post is deleted' do
