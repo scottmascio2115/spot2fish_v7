@@ -11,7 +11,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: who has it and what they experience
 - Why anglers would use it: the moment on the water or at home where this helps
 - Evidence: metric, Sentry issue, report count, user quote, or "creative bet"
-- Sentry: issue ids this idea fixes, comma-separated (triager, daily Sentry intake only; omit otherwise)
+- Sentry: issue ids this idea fixes, comma-separated (triager, weekly Sentry intake only; omit otherwise)
 - Proposal: what we would build, in 2 to 3 sentences
 - Value: high | medium | low  ·  Effort: S | M | L
 - Risks: privacy, cost, migration, iOS
@@ -354,7 +354,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-032: Nightly flake detection never compares Playwright repetitions
 - Kind: health
 - Source: maintainer
-- Status: needs-scott (judge 2026-12-16: the idea names its fix gate_integrity (flake-detect gate script and spec), so Scott merges or reclassifies; score 3.7, a strong pick if he does)
+- Status: fix in PR for Scott to merge (thread "Clear the backlog to grow users", 2026-12-16): the Nth report entry of a test is its Nth repetition; spec reads a real --repeat-each 2 report
 - Problem: `bin/flake-detect playwright --repeat-each 2` runs every test twice but reports only one repetition. Nightly run 49457342106 on main (job 152245558918): `Running 326 tests` then `repetition 1 of 2: 163 tests, 0 failed` / `repetition 2 of 2: 0 tests, 0 failed`. `script/test_reliability/flake_detect.rb:202` files each result under `test['repeatEachIndex']`, which Playwright's JSON report does not include here, so every result goes to repetition 1 and the second copy of a test overwrites the first. A test that fails once and passes once is reported as "Broken: failed in 1 of 1 runs" (run 49332199945, the I-031 test) if the failure is stored last. If the pass is stored last, the failure is hidden and the job ends with only "exited 1 with no failed test". `spec/test_reliability/flake_detect_spec.rb:120` passes only because it builds its own JSON with `repeatEachIndex`.
 - Evidence: the two job logs above; Flake detection runs listed with `gh api .../actions/workflows/flake-detection.yml/runs`.
 - Proposal: tell repetitions apart from data the real report has (for example, the order of a spec's `tests` entries for each project), and build the spec fixture from a real `--repeat-each 2` JSON report so this kind of drift fails the spec. Acceptance: on a real run, both repetitions list 163 tests, and a test that fails once is labelled flaky.
@@ -374,7 +374,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-034: Sentry intake docs still describe a daily run
 - Kind: health
 - Source: maintainer
-- Status: needs-scott (judge 2026-12-16: the fix edits docs/agent_workflow.md, a gate_integrity path, and the --limit question is his call)
+- Status: wording fix in PR for Scott to merge (thread "Clear the backlog to grow users", 2026-12-16); the --limit 5 question stays open for Scott
 - Problem: the Sentry hand-off now runs weekly (`config/agentic_flow.yml`: "Sentry auto-fix", Weekly, Wednesdays 9:40 PM ET; docs/agent_workflow.md step 1e "Sentry, weekly"). Three places still describe a daily run: `docs/agent_workflow.md:74` ("Max Sentry issues taken in per day: 5 ... the rest wait for the next day"), `work/README.md:8` ("`<date>-sentry.json` is the day's intake batch") and the template in `work/ideas.md:14` ("triager, daily Sentry intake only"). The grep found no other stale "daily Sentry" text in docs/, CLAUDE.md, .claude/ or config/. CLAUDE.md's "daily" mentions are about monitor.yml and the Skipper cap report, which really are daily.
 - Risk if ignored: the limit of 5 issues "per day" is really 5 per week, so a busy week leaves issues waiting a whole week while the playbook says one day. Agents reading the table plan around the wrong cadence.
 - Proposal: fix the wording in those three places. Separately, Scott decides whether `bin/sentry-sync intake --limit 5` should go up for a weekly run (a decision, not part of the wording fix).

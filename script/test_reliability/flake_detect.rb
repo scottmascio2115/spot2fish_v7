@@ -193,14 +193,15 @@ module TestReliability
         end
 
         data = JSON.parse(File.read(json))
+        seen = Hash.new(0)
         each_playwright_test(data.fetch('suites', [])) do |title, test|
+          id = "#{test['projectName']} › #{title}"
+          index = repetition_index(test, seen, id)
           attempt = test.fetch('results', []).last
           status = PLAYWRIGHT_STATUS[attempt&.fetch('status', nil)]
-          next unless status
+          next unless status && runs[index]
 
-          id = "#{test['projectName']} › #{title}"
-          runs[test['repeatEachIndex'].to_i].outcomes[id] =
-            { title: id, status:, message: first_line(attempt.dig('error', 'message')) }
+          runs[index].outcomes[id] = { title: id, status:, message: first_line(attempt.dig('error', 'message')) }
         end
         global = data.fetch('errors', []).filter_map { |error| first_line(error['message']) }
         runs.first.error = "errors outside any test: #{global.join('; ')}" if global.any?
@@ -208,6 +209,17 @@ module TestReliability
           runs.first.error = "playwright exited #{exit_status} with no failed test: see the log"
         end
         runs
+      end
+
+      # Playwright's JSON report does not say which repetition a test entry
+      # belongs to (no repeatEachIndex): with --repeat-each N it lists the same
+      # project and title N times, in repetition order. So the Nth entry of a
+      # test is its Nth repetition. An explicit repeatEachIndex, if a future
+      # Playwright writes one, wins.
+      def repetition_index(test, seen, id)
+        index = seen[id]
+        seen[id] += 1
+        test.key?('repeatEachIndex') ? test['repeatEachIndex'].to_i : index
       end
 
       def each_playwright_test(suites, path = [], &)

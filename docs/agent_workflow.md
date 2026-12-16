@@ -71,7 +71,7 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Release fix attempts | 2: a failed release gets a fix card through the whole loop, and that fix's own failed release gets one more; a third failure goes to Scott |
 | Heroku access for agents | `HEROKU_API_KEY` in the cloud environment's secrets and `api.heroku.com` allowed by its network policy (`bin/release-watch check`). Without it the release-watcher cannot confirm the release or roll back, and a failed release becomes `ROLLBACK NEEDED` for Scott |
 | Production app | integration-spot2fish |
-| Max Sentry issues taken in per day | 5 (`bin/sentry-sync intake --limit`); the rest wait for the next day, most frequent first |
+| Max Sentry issues taken in per run | 5 (`bin/sentry-sync intake --limit`); the run is weekly (step 1e), so the rest wait for next week's run, most frequent first |
 | Sentry soak before resolving | 12 hours after the post-deploy gate passed (`bin/sentry-sync resolve --soak-hours`) |
 | Kill switch for a shipped feature | `bin/flag back <name>` (one stage down) or `bin/release-watch flag-off <name>` (off for everyone); every user-visible card ships behind `FeatureFlag`, starting off |
 | Flag rollout | off -> admins (2 h) -> pct:25 (24 h) -> on, by the `flag-rollout` skill (step 8c, `docs/feature_flags.yml`). Flag changes are not releases and do not count toward `Max releases per day` |

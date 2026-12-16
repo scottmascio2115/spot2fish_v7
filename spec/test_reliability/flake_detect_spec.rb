@@ -116,9 +116,24 @@ RSpec.describe TestReliability::FlakeDetect do
       end
     end
 
-    def repetition(index, status)
-      { 'projectName' => 'chromium', 'repeatEachIndex' => index,
-        'results' => [{ 'status' => status, 'error' => { 'message' => 'Timed out' } }] }
+    # Like Playwright's real report: no repeatEachIndex, the repetitions of a
+    # test are listed in order (the index argument only documents which).
+    def repetition(_index, status)
+      { 'projectName' => 'chromium', 'results' => [{ 'status' => status, 'error' => { 'message' => 'Timed out' } }] }
+    end
+
+    it 'tells repetitions apart in a real --repeat-each 2 report, which has no repeatEachIndex' do
+      path = file_fixture('playwright_repeat_each_2.json').to_s
+      expect(File.read(path)).not_to include('repeatEachIndex')
+
+      runs = described_class.playwright_result(path, 2, 'npx playwright test', 1)
+      expect(runs.map { |run| run.outcomes.size }).to eq([4, 4])
+
+      found = described_class.findings(runs)
+      expect(found.map(&:kind).uniq).to eq([:flaky])
+      expect(found.map(&:title)).to contain_exactly('chromium › smoke.spec.ts › as a guest › flaky once',
+                                                    'mobile › smoke.spec.ts › as a guest › flaky once')
+      expect(found.flat_map { |finding| finding.failed_runs.map(&:label) }.uniq).to eq(['repetition 2 of 2'])
     end
 
     it 'treats each repetition as a run of the test, so a mixed result is flaky' do
