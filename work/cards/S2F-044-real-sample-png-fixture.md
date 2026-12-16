@@ -1,7 +1,7 @@
 ---
 id: S2F-044
 title: The photo specs upload a PNG that really decodes, and the broken one is tested on purpose
-status: ready_to_release
+status: in_review
 idea: I-033
 branch: card/S2F-044-real-sample-png-fixture
 depends_on: []
@@ -146,3 +146,13 @@ Verdict: auto_merge
 - Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session: system specs cannot start Chrome): 4701 examples, 0 failures, 63 pending (pre-existing). Line coverage 97.55%.
 - CI: `CI gate` completed success on d79c2a9 (covers `RSpec (system)`, both Azurite storage workflows, Playwright). Only non-success check runs are "Already passed on its pull request?" (skipped, by design).
 - Gaps: none. Script output sanity-checked; nothing raised.
+
+## Conflicts
+- History: round 1 (2026-12-16), merge of origin/main e8d3fac (S2F-046 trophy mailer, S2F-045 email prefs/unsubscribe) into d79c2a9 -> 63c8ea3, resolved without conflicts.
+- Files: none conflicted. `git merge origin/main` auto-merged `docs/app_map.yml`, the only file both sides changed. This card adds `spec/services/photo_fixtures_spec.rb` to the `moderation` feature's specs. Main reworded the `trophies`, `profiles` and `unsubscribe` notes. The hunks are far apart and both sides' text is kept as written.
+- Quick check: `bin/app-map --check` OK; card Verify specs (`photo_fixtures`, `content_moderation_service`, `moderate_photo_job`, `photo_location_scrubber`, `stored_photo_location_scrub`) plus the `photo_uploads`/`trophies`/`catches`/`posts` request specs: 192 examples, 0 failures; `bin/verify --fast` passed (own test DB `spot2fish_test_s2f_044_cc`).
+- CI gate on 63c8ea3: completed success (2026-12-16).
+- Catch-up: not clean. The merge had no conflicts, but `docs/app_map.yml` is both in the card's diff and changed on main since the old base. The card's diff is otherwise identical: `git diff <old base> <old head>` vs `git diff <new main> <new head>` differ only in the app_map hunk header (`@@ -572,6 +572,7 @@` -> `@@ -575,6 +575,7 @@`, the same one-line addition shifted by main's 3 extra lines above it).
+  - Old base 65967552e4d6e0b5246254fb4db4f87d91618cd5 · old head d79c2a9fec621d0d074b2d5d2c56b1de3e986530 · new main e8d3fac898b9ca2018a823bf3166408424e515c1 · new head 63c8ea3122b5cd1695ffac6fa2dff29bcaa29e8e
+
+Verdict: resolved

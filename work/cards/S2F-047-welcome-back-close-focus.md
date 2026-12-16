@@ -1,7 +1,7 @@
 ---
 id: S2F-047
 title: Closing the welcome-back card puts keyboard and screen-reader focus on the feed, and the card is no longer a live region
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-047-welcome-back-close-focus
 depends_on: []          # card ids that must be merged first
@@ -74,7 +74,17 @@ for content that is server-rendered on load and never updates. Raised in the S2F
 - 2026-12-16 refiner: created
 - 2026-12-16 judge: approve (gate 1 round 1); judge added a Judge design note (ui_shell app_map note). Wave 2, in parallel with S2F-044.
 
-<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk
+- History: round 1 (2026-12-16) on 75a4342: auto_merge/medium. Round 2 (this one) on 1ae0344.
+
+Verdict: auto_merge
+
+- Tier: medium, 16 structural points (+10 feed `app/views/feed/_welcome_back.html.erb`, +6 size; 6 files, 215 lines).
+- Changed-line coverage: 100.0% (0/0 measurable Ruby lines; the app changes are ERB and JS), tier needs 90%. The JS lines are covered by Vitest and the "Changed JS lines are tested" check (success).
+- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 4703 examples, 0 failures, 63 pending. System specs rely on CI.
+- CI gate on 1ae0344: success (RSpec system and non-system, Vitest, Playwright, XCUITest, Changed JS lines, Tests accompany code and all other checks success; skipped "Already passed" entries are not failures).
+- Hard stops: none. No schema, ios/, flag or privacy change (card shows counts only, unchanged).
+- Gaps: none. No raise from the sanity check.
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/312 (branch `card/S2F-047-welcome-back-close-focus`, head f38139e)
@@ -117,36 +127,38 @@ Optional:
 - (carried over) Tabbing to the close button in the system spec, rather than focusing it with JS, would also prove the button can be reached by keyboard.
 
 ## QA
-- History: round 1 (2026-12-16) on f38139e; pushed test-only commit 75a4342.
+- History: round 1 (2026-12-16) on f38139e: pass, pushed test-only 75a4342. Round 2 (this one) on 1ae0344.
 
 | # | Criterion | Result | Evidence |
 |---|---|---|---|
-| 1 | Close (mouse or keyboard) focuses `#feed_items`, card gone, no page load, desktop + mobile | pass | `spec/system/feed_welcome_back_spec.rb` "an angler back from a break dismisses the card or taps log a catch" (keyboard path, `across_viewports`) green in CI `RSpec (system)` on f38139e. A manual Playwright run against the app (PORT=3147, FEATURE_WELCOME_BACK=on, returning angler `qa-s2f047@spot2fish.test` with seen_at reset before each run) covered all four combinations: desktop 1280 click, desktop keyboard (Tab x19 to the button, then Enter), mobile 390 tap, mobile keyboard (Tab x12, then Enter). Each ended with activeElement `#feed_items` (tabindex -1), the card detached, the window marker kept, path `/feed`, the list in view, and no console errors. The next Tab goes forward from the list, not back to the top of the page. Screenshots: `/home/user/wt/S2F-047/tmp/qa-s2f047/{desktop,mobile}-{mouse,keyboard}-{before,after}.png` |
-| 2 | Labelled `<section>`, no live region | pass | `spec/requests/feed_welcome_back_spec.rb` "renders the card as a labelled section, not a live region" (11/11 green with no SPEC_CLOCK and under utc-midnight, month-end, year-end and leap-day). In the browser: SECTION, no role or aria-live on the card or inside it, and `getByRole('region', {name: 'Welcome back!'})` finds 1. |
-| 3 | `dismissible` focus target, tabindex -1, existing tabindex kept, no target or missing target only removes and throws nothing | pass (after QA test) | The 5 named Vitest examples pass. In hand mutants, 6 of 7 were killed: drop the null guard, always set tabindex, drop setAttribute, drop focus(), flip hasAttribute, drop the call. **Survivor:** removing the `if (!this.focusTargetValue) return` guard. `querySelector("")` throws, but through a click Stimulus swallows it, so "close without a focus target only removes the element" stayed green. QA added "close without a focus target does not throw" (calls `close()` directly; it fails with the guard removed, which I checked) and "close focuses the first element matching the focus target". |
+| 1 | Close (mouse or keyboard) focuses `#feed_items`, card gone, no page load, desktop + mobile | pass | `spec/system/feed_welcome_back_spec.rb` "an angler back from a break dismisses the card or taps log a catch" (keyboard path, `across_viewports`, now also `scrollY == 0` and first-item clearance >= 0 below `.m3-app-bar`) green in CI `RSpec (system)` on 1ae0344. Without `preventScroll` it fails on `scrollY` (Dev and Visual measured 336-370). Manual Playwright run (own server on PORT 3148, because 3147 was held by a puma I did not start and that did not render the card; FEATURE_WELCOME_BACK=on; returning angler `qa-s2f047@spot2fish.test` with 8 own posts, `welcome_back_seen_at` reset after login): desktop 1280x800, Pixel 7 and 360x640 phone, each with mouse/tap and keyboard (Tab x20/x13/x13, then Enter). All 6 runs: scrollY 0 before and after, activeElement `feed_items` (tabindex -1), card detached, window marker kept, path `/feed`, first item 298/270/304 px below the app bar bottom (fully visible), `:focus-visible` only after the keyboard close, with all four edges of the ring showing. The next Tab goes to the first link inside the feed, with no scroll. No console errors. Screenshots: `/home/user/wt/S2F-047/tmp/qa-s2f047/r2/{desktop,mobile,phone-small}-{mouse,keyboard}-{before,after}.png` |
+| 2 | Labelled `<section>`, no live region | pass | `spec/requests/feed_welcome_back_spec.rb` "renders the card as a labelled section, not a live region": 11/11 with no SPEC_CLOCK and under utc-midnight, month-end, year-end and leap-day. Unchanged since round 1. |
+| 3 | `dismissible` focus target, tabindex -1, existing tabindex kept, no or missing target only removes and throws nothing | pass | `spec/javascript/controllers/dismissible_controller.test.js`: 9/9, including the 5 named examples, QA's 2 from round 1 and the new "close focuses the target without scrolling the page" (spies on the real `focus`; asserts it is called once with `{ preventScroll: true }`, so dropping the option fails it). |
 
-- Flag: the card renders only under `welcome_back`. Flag off is covered by the request example "does not show or record the card ... when the flag is off" (green). The app was driven with the flag on.
-- Unhappy paths: signed-out redirect without a card, the iOS shell variant, and once-per-return are all covered by existing request examples (green). The empty feed (0 children) still takes focus.
-- Gates on f38139e: CI gate, Tests accompany code, Changed JS lines are tested, Vitest, RSpec (system and non-system) all success. `dismissible_controller.js` is not in `config/mutation.yml`.
-- Ran: `bin/verify --fast` (pass), `bin/spec-for --no-system` (205 examples, 0 failures; Vitest 86 passed). Not run: full `bin/verify`, and the system spec locally (chromedriver blocked here; CI ran it).
-- Test-only commit pushed: 75a4342 (Vitest only). The orchestrator should re-score risk on the new head and wait for CI gate on it.
-- Note (not blocking): the system spec now proves only the keyboard path in a browser. The mouse and tap paths were proven manually above.
+- Flag: as in round 1, flag-off behaviour is covered by the request example (green). I drove the app with the flag on.
+- Design note: "default scrolling" was replaced by `preventScroll`, which fixes the Visual round 1 breakage. This is a design decision, not a criterion, so no card change is needed. The app_map notes and the header comment match the code.
+- Unhappy paths: unchanged from round 1 (signed out, iOS shell variant, once per return, empty feed).
+- Time: the new system helper creates posts inside `freeze_time`. The request spec passes under all four SPEC_CLOCK values.
+- Gates on 1ae0344 (REST check-runs): CI gate, RSpec (system and non-system), Vitest, Playwright e2e, Tests accompany code, Changed JS lines are tested all success. `dismissible_controller.js` is not in `config/mutation.yml`.
+- Ran: `bin/verify --fast` (pass), `bin/spec-for --no-system` (205 examples, 0 failures; Vitest 87 passed). Not run: full `bin/verify`, and the system spec locally (chromedriver blocked; CI ran it).
+- No test commits this round. Head is unchanged at 1ae0344.
 
 Verdict: pass
 
 ## Visual
-- History: round 1 (2026-12-16) on 75a4342 vs origin/main 6596755.
-- Coverage: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`) at desktop (Desktop Chrome 1280) and mobile (Pixel 7 412). Also a scratch welcome-back spec (not committed) for a returning angler (`visual-s2f047@spot2fish.test`, created 60 days ago, `FEATURE_WELCOME_BACK=on`, `welcome_back_seen_at` reset before each load). It captured the card, the viewport with the card, the viewport after a mouse close and the viewport after a keyboard close (focus the button, then Enter), in light and dark at both viewports. Scratch DB `spot2fish_visual_s2f-047`, port 3271, comparison run twice.
+- History: round 1 (2026-12-16) on 75a4342 vs main 6596755: fail (focus() scrolled the list under the sticky app bar). Round 2 (this one).
+- Range: origin/main 0dce2da vs head 1ae0344. Scratch DB `spot2fish_visual_s2f-047` (dropped), port 3281, own worktree `/home/user/wt/S2F-047-visual` (removed), `FEATURE_WELCOME_BACK=on`. Comparison run twice.
+- Coverage: the default list (`/`, `/discover`, `/feed?seed=1&at=1767225600`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`), plus a plain `/feed` (`VISUAL_PATHS=/feed`), at desktop (Desktop Chrome 1280) and mobile (Pixel 7 412). Also a scratch welcome-back spec (not committed) on a populated plain `/feed`: a returning angler `visual-s2f047@spot2fish.test` (created and confirmed 60 days ago, following QA Friend, 8 own posts, `welcome_back_seen_at` reset before each load). For each of light/dark x mouse/keyboard close (keyboard: focus the button, then Enter), at both viewports, it captured the card, the viewport with the card and the viewport after close, and measured focus, scroll and app-bar clearance.
 - Differences vs main:
-  - Card (`div` -> `section`): **none**. 0 differing pixels across all 8 card and with-card viewport shots (desktop/mobile x light/dark), and it looks the same in the quiet-crew and counts copy variants. Paths: `/tmp/s2f047-visual/{main-baseline,branch-quiet-feed}/{desktop,mobile}/wb-card-{light,dark}.png`.
-  - `/profiles` mobile, run 2 only: **noise**. The angler order reshuffled (`AnglerRanker` per-login `RankingSeed`; the scratch spec signs a new user in between runs). Run 1 was clean, and the card does not touch profiles. `/tmp/s2f047-visual/compare-run2/visual-angler-angler-profiles-mobile/profiles-{expected,actual,diff}.png`.
-  - Every other default page: identical in both runs.
-- After closing, with a populated feed (`/feed`; the fixed-anchor feed is empty for this angler, so `#feed_items` has 0 height and nothing shows):
-  - **breakage**: on the home feed, at desktop and mobile, light and dark, mouse and keyboard close, the page jumps down (scrollY 0 -> 364 desktop, 0 -> 336 mobile). `focus()` with default scrolling aligns `#feed_items` top with the viewport top (rect.y = 0), which sits under the sticky app bar (about 66px, `_app-bar.scss` `position: sticky`). The first feed item's title and top border are hidden behind the app bar, and the filter chips and composer scroll out of view. Before the close, the first item was fully visible about 440px down. On main the card simply goes, content shifts up about 90px, and nothing is hidden. Paths: `/tmp/s2f047-visual/branch-crew-feed/desktop/wb-viewport-light.png` (before), `/tmp/s2f047-visual/branch-crew-feed/{desktop,mobile}/wb-after-{mouse,keyboard}-{light,dark}.png` (after). Possible fixes, a refiner call because the card chose "default scrolling": `focus({ preventScroll: true })` (the list is already in view where the card was), or `scroll-margin-top` on `#feed_items` equal to the app bar height (the pattern `_public.scss`/`_agentic-flow.scss` already use).
-  - Focus ring on `#feed_items` (keyboard close only; `:focus-visible` true, Chrome's default `outline: auto 1px`, rgb(16,16,16) in light and rgb(238,238,238) in dark): **acceptable on its own**. It is a visible, adequately contrasting indicator, and the card puts focus styling out of scope. It does not show after a mouse close. Because of the scroll above, though, only its two side edges show, as thin full-height lines down the list (its top edge is under the app bar), which reads more like a stray border than a focus ring. It should look right once the scroll is fixed.
-- No horizontal scroll at either viewport (scrollWidth equals clientWidth, or less on desktop because of the scrollbar). No console errors.
+  - Card (`div` -> `section`): **none**. 0 differing pixels in all 4 card shots (`wb-card-{light,dark}`, desktop/mobile).
+  - After close, the round-1 breakage is **fixed**. On main and the branch, for every scheme/close/viewport combination: `scrollY` stays 0, and the first feed item's top is 364px (desktop) or 336px (mobile), well below the app bar's 66px bottom. Filter chips and composer stay in view, no page load, `activeElement` is `#feed_items` (tabindex -1) on the branch (BODY on main), and there is no horizontal scroll.
+  - Keyboard close only: a focus ring around `#feed_items` (`:focus-visible`, Chrome's default `auto 1px`, rgb(16,16,16) light / rgb(238,238,238) dark): **intended** (criterion 1, "ends with focus on the feed list (`#feed_items`)"). It now shows in full (top edge below the app bar, both sides), with clear contrast in both themes. Focus styling is out of scope. Mouse close shows no ring (`:focus-visible` false), so it looks the same as main. Paths: `/tmp/s2f047-visual-r2/branch-run1/{desktop,mobile}/wb-after-keyboard-{light,dark}.png` vs `/tmp/s2f047-visual-r2/main/...`. Saved: `/mnt/project-files/tech-debt-2026-12-16/S2F-047/visual-r2-{phone,desktop}-after-keyboard-close-light.png`.
+  - A small patch (about 8x13px) at the post title's number in the with-card and after-close shots: **noise**. The 8 scratch posts share one timestamp and the plain feed reshuffles on every load ("post 1" vs "post 6"). The same patch differs between the two branch runs.
+  - Plain `/feed` (dev user), desktop and mobile, both runs: **noise**. The per-load random `feed_seed` reorders items, and the page height also differs between the two branch runs (desktop 8594/8614, mobile 12779/12679). The header and chips are unchanged. `/tmp/s2f047-visual-r2/results-run{1,2}/visual-angler-angler-feed-{desktop,mobile}/feed-{expected,actual,diff}.png`.
+  - Every default page: identical in both runs (the round-1 `/profiles` reshuffle did not recur).
+- No console errors in the scratch runs. No horizontal scroll at either viewport.
 
-Verdict: fail
+Verdict: pass
 
 ## Risk
 - History: round 1 (2026-12-16) on 75a4342.

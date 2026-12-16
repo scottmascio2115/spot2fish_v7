@@ -1,7 +1,7 @@
 ---
 id: S2F-045
 title: The "You're unsubscribed" page links to email settings whenever the member has an email switch there
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released                # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-045-unsubscribe-settings-link-any-email-flag
 depends_on: []          # card ids that must be merged first
@@ -101,49 +101,104 @@ for them gets no way back to the switch that turns it on again. Scott approved r
 - For the reviewer: `email_switch_types` is not memoized on the model (the controller memoizes; the result page calls it once). Flags are asked with `self`, so the signed-out page uses the token's member.
 
 ## Review
-History: round 1 (this one).
+History: round 1 approve on 309f035 (range d265ebd..309f035, CI gate success, 0 findings); round 2 (this one) diff identity after catch-up merge.
 
 Verdict: approve
 
-Range: merge base d265ebd2b61318bee975967c9f495d8ec5f56ecf .. head 309f035567c2088aedb2f2be489c30141b2910c6 (origin/main d265ebd). CI gate on 309f035: completed, success.
+Diff identity: same. Old range d265ebd2b61318bee975967c9f495d8ec5f56ecf .. 57d9e7b, new range 0dce2da1763127529b51f1beca72f999c3989c84 .. fc250cad3f58613a1f28be53f26dd8a166505708. With `index` lines dropped, the only differences are two `@@` hunk-header line numbers in `docs/app_map.yml` (-473/-728 became -475/-730, the 2 lines main's S2F-046 trophies note added above them). With hunk headers normalised too, the two diffs are byte-identical. The earlier verdict stands.
 
 Findings: none.
 
 Checked:
-- AC1: `_result.html.erb:5` renders the link when `@member.email_switch_types.any?`; `one_click_unsubscribe_spec.rb` "shows the settings link when only trophy_beaten_notice is on for the member" covers HTML and turbo-stream and failed before the code (commit 32a2d9a, red line in ## Dev).
-- AC2: "links to the email settings" now pins `trophy_beaten_notice` off; assertions tightened (classes), none loosened.
-- AC3: "leaves out the settings link when no email switch flag is on" replaces the winback-only example as the card says, both responses asserted. Token-member example now pins both flags for both users.
-- AC4: `EmailPreferences::SWITCH_FLAGS` + `User#email_switch_types` (asked with `self`), `ProfilesController#email_switches` delegates and stays memoized; no `EMAIL_SWITCH_FLAGS` reference left at head; unit specs cover order, per-member asking, opted-out member, TYPES coverage.
-- Tests before code: 32a2d9a (specs) -> ec4db92 (stub fix in spec only, no assertion change) -> 309f035 (code).
-- Scope: only the files the card names; no route, flag stage, migration, `.github/`/`script/ci/`/`bin/ci-*`, or `config/mutation.yml` change. `skip_analytics`, Referrer-Policy and the `skip_before_action`s untouched.
-- app_map: profiles and unsubscribe notes updated; `spec/models/concerns/email_preferences_spec.rb` listed under the feature.
-- No Playwright change, as the card directs (no new user-visible surface beyond the existing link; journey kept green per ## Dev).
+- app_map merge kept both sides: fc250ca has main's trophies note ("The mailer re-checks Trophy.visible at render (S2F-046)...", docs/app_map.yml:265) and this card's profiles note (EmailPreferences::SWITCH_FLAGS, User#email_switch_types) and unsubscribe note (link when the member has any email switch, checked for the token's member).
+- QA's commit 309f035..57d9e7b changes only spec/requests/one_click_unsubscribe_spec.rb (+47): the real `admins` flag stage with no FeatureFlag stub, the link rendered exactly once, and the unsubscribe link compared with the /me/edit switches across four flag combinations. It adds tests only and loosens none.
+- CI gate on fc250ca: completed, success.
 
-Optional:
-- `docs/app_map.yml` unsubscribe note reads "when the member has any email switch (any email switch flag, ...)": slightly redundant wording.
-
-Review-only principles: 1 ok · 2 n/a (no spot data; page reads the token's member only) · 3 n/a (no disabled checks) · 4 n/a · 5 ok (result already answers the button with a turbo stream; unchanged) · 6 n/a · 7 n/a · 8 n/a · 9 ok (new examples fail without the change; only FeatureFlag is stubbed, not the code under test) · 10 n/a (no new content surface) · 11 n/a (existing link, unchanged markup/classes) · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 ok · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 n/a · 11 n/a · 12 ok (unchanged from round 1; diff identical)
 
 ## QA
-History: round 1 (this one), 2026-12-16, branch head 309f035 -> 57d9e7b (QA added test-only commit).
+History: round 1, 2026-12-16, head 309f035 -> 57d9e7b (QA test-only commit), Verdict: pass. Round 2 (this one), 2026-12-16, merged head fc250ca (catch-up merge of main 0dce2da). No new tests, no push.
 
-Plan (written before reading the code): AC1/AC2/AC3 prove with request specs on both the one-click HTML POST and the turbo-stream POST, per flag combination, flag asked of the token member; AC4 prove with the unit spec plus a same-member cross-check of `/me/edit` switches against the link; run the app with real env flags; break the view (revert, ask the signed-in user) and expect red.
+Merge delta 57d9e7b..fc250ca: only main's S2F-046/S2F-043 files (TrophyBeatenMailer + specs, e2e journeys, docs); none of this card's files changed. The card's diff against main is identical to round 1.
 
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
-| 1 | trophy on, winback off: link to /me/edit on HTML and turbo-stream result | pass | `one_click_unsubscribe_spec.rb` "shows the settings link when only trophy_beaten_notice is on for the member" (fails with the main view); QA "follows the real trophy_beaten_notice=admins stage for the token member, with winback_email off" (no stub, real `FEATURE_*` stages: admin token member gets the link, non-admin token member does not even when an admin is signed in); manual: `FEATURE_WINBACK_EMAIL=off FEATURE_TROPHY_BEATEN_NOTICE=on bin/rails s -p 3145`, curl one-click POST and turbo POST both render `<a class="m3-btn m3-btn--text" href="/me/edit">Manage email settings</a>`, `Referrer-Policy: no-referrer` kept |
-| 2 | winback on, trophy off: link still shows | pass | "links to the email settings" (trophy pinned off); QA consistency example (winback true, trophy false) |
-| 3 | both off: no link | pass | "leaves out the settings link when no email switch flag is on for the member"; manual: both flags off -> 0 links; QA "renders the settings link exactly once when both email switch flags are on" |
-| 4 | one rule shared by the link and /me/edit; SWITCH_FLAGS covers TYPES | pass | `email_preferences_spec.rb` "email_switch_types lists the types whose flag is on for the member", "SWITCH_FLAGS covers every TYPE"; `profile_edit_spec.rb` green (only the constant reference changed); QA "offers the link exactly when /me/edit has an email switch (winback x, trophy y)" x4, same member, both surfaces |
+| 1 | trophy on, winback off: link to /me/edit on HTML and turbo-stream result | pass | `one_click_unsubscribe_spec.rb` "shows the settings link when only trophy_beaten_notice is on for the member" + QA real-stage example, green on fc250ca; manual: `FEATURE_WINBACK_EMAIL=off FEATURE_TROPHY_BEATEN_NOTICE=on bin/rails s -p 3145`, one-click POST and turbo-stream POST for qa-angler (type trophy_beaten) both render `<a class="m3-btn m3-btn--text" href="/me/edit">Manage email settings</a>` |
+| 2 | winback on, trophy off: link still shows | pass | "links to the email settings" (trophy pinned off) + QA consistency matrix, green |
+| 3 | both off: no link | pass | "leaves out the settings link when no email switch flag is on for the member", green; manual: both flags off, one-click POST has 0 `/me/edit` links |
+| 4 | one rule for link and /me/edit; SWITCH_FLAGS covers TYPES | pass | `email_preferences_spec.rb` "email_switch_types lists the types whose flag is on for the member", "SWITCH_FLAGS covers every TYPE"; `profile_edit_spec.rb` green; QA /me/edit consistency examples green |
 
-- Flag: with `trophy_beaten_notice` stubbed off the old behaviour (winback-only) holds (AC2/AC3 examples and the consistency matrix).
-- Unhappy paths: signed out GET /me/edit -> 302 to sign-in; bogus token POST -> 404 invalid page (no `_result`); signed-in other user's flags ignored (dev example + QA admins-stage example). Mobile width / `:app`: markup unchanged; `bin/e2e e2e/journeys.spec.ts -g unsubscribe` 4 passed (desktop + mobile). iOS: n/a.
-- Tests mean something: new QA examples run with `_result.html.erb` reverted to origin/main -> 3 failures (incl. dev's AC1 example); with the view mutated to ask `current_user || @member` -> 2 failures. Restored, green.
-- Clock: card specs (69 examples) and the updated unsubscribe spec (25) green under default, utc-midnight, month-end, year-end, leap-day.
-- Gates on 309f035: CI gate, Tests accompany code, RSpec (system + non-system), changed JS lines all success. No file in `config/mutation.yml`.
-- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over the three app files (278 examples, 0 failures), `bin/test-hygiene` (clean), rubocop on the spec. Not run: full `bin/verify` (CI gate on the new head is the full run).
-- Test-only commit pushed: 57d9e7b (`spec/requests/one_click_unsubscribe_spec.rb`, 7 examples). Orchestrator: re-score risk on 57d9e7b and wait for CI gate there.
-- Dev DB: user 1 was opted out of trophy_beaten by the manual POST and opted back in afterwards.
+- Clock: card specs + profile_edit + main's trophy_beaten mailer/job specs (111 examples) green under default, utc-midnight, month-end, year-end, leap-day. One month-end run first hit a Postgres deadlock in `DatabaseCleaner.clean_with(:truncation)` because another agent's full rspec was using the same worktree test DB at the same time; re-run green. Not a test fault; parallel runs in one worktree share `spot2fish_test_s2f_045`.
+- Invariants: Referrer-Policy no-referrer asserted by spec (lines 43, 113), green; token member, not current_user, pinned by existing examples.
+- Gates on fc250ca: CI gate success, Tests accompany code success. No file in `config/mutation.yml`.
+- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over the three app files (278 examples, 0 failures), both with `TEST_DATABASE_NAME=spot2fish_test_s2f_045_qa` to avoid the concurrent run. Not run: full `bin/verify` (CI gate is the full run).
+- Dev DB: qa-angler opted out of trophy_beaten by the manual POST, opted back in afterwards (`email_opt_outs` = []).
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge
+- Head fc250ca (after catch-up merge of main). Tier low, 6 structural points (size only), 7 files, 192 lines. No hard stops, no schema, no flag stage change.
+- Changed-line coverage 100% (4/4), tier needs 80%. Gaps: none.
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud, no Chrome): 4714 examples, 0 failures, 63 pending. System specs covered by CI gate.
+- CI gate on fc250ca: completed, success.
+- Sanity check: flag read from @member, not current_user; no raise.
+- History: round 1 scored auto_merge/low on 57d9e7b; this round re-scored on fc250ca.
+
+## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/310 (branch `card/S2F-045-unsubscribe-settings-link-any-email-flag`, head 309f035)
+- Quick checks (2026-12-16, all passed): `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code --base origin/main`, `bin/app-map --check`. No `app/javascript/` change (no `yarn test`); no file in `config/mutation.yml`.
+- New and changed specs green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (66 examples, 0 failures each).
+- CI gate on 309f035: green (2026-12-16; 22 checks success, 5 skipped as not applicable).
+- Red first (commit 32a2d9a, before any code):
+  - `bin/rspec spec/requests/one_click_unsubscribe_spec.rb:190` ("shows the settings link when only trophy_beaten_notice is on for the member"): `NoMethodError: undefined method 'text' for nil` (no link rendered)
+  - `bin/rspec spec/models/concerns/email_preferences_spec.rb:77` ("SWITCH_FLAGS covers every TYPE"): `NameError: uninitialized constant EmailPreferences::SWITCH_FLAGS`
+  - `bin/rspec spec/models/concerns/email_preferences_spec.rb:83` ("email_switch_types lists the types whose flag is on for the member"): `NoMethodError: undefined method 'email_switch_types' for an instance of User`
+  - `bin/rspec spec/models/concerns/email_preferences_spec.rb:97` ("asks each flag about this member, not anyone else"): same NoMethodError
+  - `bin/rspec spec/models/concerns/email_preferences_spec.rb:106` ("does not depend on the member still getting email"): same NoMethodError
+  - `bin/rspec spec/requests/profile_edit_spec.rb:225` (constant reference): `NameError: uninitialized constant EmailPreferences::SWITCH_FLAGS`
+  - Criteria 2 and 3 ("links to the email settings", "leaves out the settings link when no email switch flag is on for the member", "checks the flags for the token member") pass before and after: they pin behaviour that must not change.
+  - Commit ec4db92 fixes the unit spec's stub helper (the catch-all `and_call_original` was re-declared per call and shadowed the first member's stubs); no assertion changed.
+- bin/e2e: no Playwright change (card). `bin/e2e e2e/journeys.spec.ts -g unsubscribe`: 4 passed. Note: `E2E_STUB_PORT=4045` fails with Node fetch "bad port" (4045 is on the Fetch spec's blocked-port list); ran with 4145.
+- System specs (`spec/system/profile_edit_spec.rb`) not run locally (no chromedriver in this sandbox); CI runs them.
+- Files: `app/models/concerns/email_preferences.rb` (SWITCH_FLAGS, `#email_switch_types`), `app/controllers/profiles_controller.rb` (constant removed, `email_switches` delegates), `app/views/unsubscribes/_result.html.erb` (`@member.email_switch_types.any?`), `spec/models/concerns/email_preferences_spec.rb`, `spec/requests/one_click_unsubscribe_spec.rb`, `spec/requests/profile_edit_spec.rb` (constant reference only), `docs/app_map.yml` (profiles and email notes).
+- For the reviewer: `email_switch_types` is not memoized on the model (the controller memoizes; the result page calls it once). Flags are asked with `self`, so the signed-out page uses the token's member.
+
+## Review
+History: round 1 approve on 309f035 (range d265ebd..309f035, CI gate success, 0 findings); round 2 (this one) diff identity after catch-up merge.
+
+Verdict: approve
+
+Diff identity: same. Old range d265ebd2b61318bee975967c9f495d8ec5f56ecf .. 57d9e7b, new range 0dce2da1763127529b51f1beca72f999c3989c84 .. fc250cad3f58613a1f28be53f26dd8a166505708. With `index` lines dropped, the only differences are two `@@` hunk-header line numbers in `docs/app_map.yml` (-473/-728 became -475/-730, the 2 lines main's S2F-046 trophies note added above them). With hunk headers normalised too, the two diffs are byte-identical. The earlier verdict stands.
+
+Findings: none.
+
+Checked:
+- app_map merge kept both sides: fc250ca has main's trophies note ("The mailer re-checks Trophy.visible at render (S2F-046)...", docs/app_map.yml:265) and this card's profiles note (EmailPreferences::SWITCH_FLAGS, User#email_switch_types) and unsubscribe note (link when the member has any email switch, checked for the token's member).
+- QA's commit 309f035..57d9e7b changes only spec/requests/one_click_unsubscribe_spec.rb (+47): the real `admins` flag stage with no FeatureFlag stub, the link rendered exactly once, and the unsubscribe link compared with the /me/edit switches across four flag combinations. It adds tests only and loosens none.
+- CI gate on fc250ca: completed, success.
+
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 ok · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 n/a · 11 n/a · 12 ok (unchanged from round 1; diff identical)
+
+## QA
+History: round 1, 2026-12-16, head 309f035 -> 57d9e7b (QA test-only commit), Verdict: pass. Round 2 (this one), 2026-12-16, merged head fc250ca (catch-up merge of main 0dce2da). No new tests, no push.
+
+Merge delta 57d9e7b..fc250ca: only main's S2F-046/S2F-043 files (TrophyBeatenMailer + specs, e2e journeys, docs); none of this card's files changed. The card's diff against main is identical to round 1.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | trophy on, winback off: link to /me/edit on HTML and turbo-stream result | pass | `one_click_unsubscribe_spec.rb` "shows the settings link when only trophy_beaten_notice is on for the member" + QA real-stage example, green on fc250ca; manual: `FEATURE_WINBACK_EMAIL=off FEATURE_TROPHY_BEATEN_NOTICE=on bin/rails s -p 3145`, one-click POST and turbo-stream POST for qa-angler (type trophy_beaten) both render `<a class="m3-btn m3-btn--text" href="/me/edit">Manage email settings</a>` |
+| 2 | winback on, trophy off: link still shows | pass | "links to the email settings" (trophy pinned off) + QA consistency matrix, green |
+| 3 | both off: no link | pass | "leaves out the settings link when no email switch flag is on for the member", green; manual: both flags off, one-click POST has 0 `/me/edit` links |
+| 4 | one rule for link and /me/edit; SWITCH_FLAGS covers TYPES | pass | `email_preferences_spec.rb` "email_switch_types lists the types whose flag is on for the member", "SWITCH_FLAGS covers every TYPE"; `profile_edit_spec.rb` green; QA /me/edit consistency examples green |
+
+- Clock: card specs + profile_edit + main's trophy_beaten mailer/job specs (111 examples) green under default, utc-midnight, month-end, year-end, leap-day. One month-end run first hit a Postgres deadlock in `DatabaseCleaner.clean_with(:truncation)` because another agent's full rspec was using the same worktree test DB at the same time; re-run green. Not a test fault; parallel runs in one worktree share `spot2fish_test_s2f_045`.
+- Invariants: Referrer-Policy no-referrer asserted by spec (lines 43, 113), green; token member, not current_user, pinned by existing examples.
+- Gates on fc250ca: CI gate success, Tests accompany code success. No file in `config/mutation.yml`.
+- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over the three app files (278 examples, 0 failures), both with `TEST_DATABASE_NAME=spot2fish_test_s2f_045_qa` to avoid the concurrent run. Not run: full `bin/verify` (CI gate is the full run).
+- Dev DB: qa-angler opted out of trophy_beaten by the manual POST, opted back in afterwards (`email_opt_outs` = []).
 
 Verdict: pass
 
@@ -181,3 +236,8 @@ merge-conflict-resolver, 2026-12-16, PR 310: merged origin/main 0dce2da into the
 - Catch-up: not clean (docs/app_map.yml is changed on both main and the card). Old base d265ebd, old head 57d9e7b, new main 0dce2da, new head fc250ca. Card diff `git diff d265ebd 57d9e7b` vs `git diff 0dce2da fc250ca`: identical except two app_map.yml hunk-header line offsets (+2 lines from main's trophies note) and `index` lines.
 CI gate on fc250ca: success (2026-12-16).
 Verdict: resolved
+- Re-audit 2026-12-16 at fc250ca vs 0dce2da (catch-up): 0 findings.
+
+## Release
+- 2026-12-16 releaser: PR 310 squash-merged, merge commit e8d3fac898b9ca2018a823bf3166408424e515c1 (head fc250ca, CI gate success, hard_stops [] re-checked). Previous release (rollback target): Heroku v185, commit 0dce2da1763127529b51f1beca72f999c3989c84. Watch: pending (release-watcher).
+- 2026-12-16 release-watcher: Status: released. Heroku v186 (commit e8d3fac, created 06:53:32Z); previous v185 / 0dce2da, not needed. Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49738861749 (Post-deploy gate e8d3fac, success). Sentry watch 06:54:57Z to 07:27:53Z (foreground windows 10 + 10 + ~10 + 2 min, uninterrupted bar a ~20 s hand-over and no poll lost to a 10 s timeout kill at the end of window 3): healthy each time, no regressions. monitor.yml latest run 05:13Z (before release), green. Nothing undone, no fix idea.
