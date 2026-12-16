@@ -297,6 +297,21 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
       bite_anglers: bite_anglers, catches_per_active_angler: none ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
+  # What works here (S2F-062), last 7 days, real non-official anglers (the
+  # bite mode exclusion): anglers shown the panel (users.spot_patterns_seen_at),
+  # catches logged from its link (logged_via) and the anglers who logged them,
+  # and the share of shown anglers who logged one as a whole percent. Counts
+  # only, two aggregate queries.
+  def spot_patterns_stats
+    since = 7.days.ago
+    shown = AnglerActivity.anglers.where(spot_patterns_seen_at: since..).count
+    link_catches, link_anglers =
+      Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: since.., logged_via: 'spot_patterns')
+           .pick(Arel.sql('COUNT(*)'), Arel.sql('COUNT(DISTINCT catches.user_id)'))
+    { shown_anglers: shown, link_catches: link_catches, link_anglers: link_anglers,
+      link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
+  end
+
   # ------------------------------------------------ Activation & retention ----
 
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation

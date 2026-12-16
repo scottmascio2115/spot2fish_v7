@@ -246,10 +246,9 @@ RSpec.describe SpotPatterns do
       expect(user.reload.updated_at).to eq(updated_at)
 
       # Within the hour (up to and including 59:59 later): nothing is written.
-      travel_to(now + 59.minutes + 59.seconds) do
-        expect(count_queries { described_class.mark_shown!(user, spot) }).to eq(0)
-        expect(seen_at).to eq(now)
-      end
+      travel_to(now + 59.minutes + 59.seconds)
+      expect(count_queries { described_class.mark_shown!(user, spot) }).to eq(0)
+      expect(seen_at).to eq(now)
 
       # An hour later exactly: written again.
       later = now + described_class::SEEN_THROTTLE

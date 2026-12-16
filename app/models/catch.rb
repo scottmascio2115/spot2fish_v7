@@ -14,11 +14,13 @@ class Catch < ApplicationRecord
   LENGTH_UNIT = 'in'
   WEIGHT_UNIT = 'lb'
 
-  # How a catch was logged, when not through the normal form (nil). Only
-  # BiteModeController sets it; catch_params never permits it. A plain marker
-  # for the admin Bite mode panel (AdminMetrics#bite_mode_stats), never shown
-  # to members. Catches from before S2F-040 are nil and count as form catches.
-  LOGGED_VIA = %w[bite_mode].freeze
+  # How a catch was logged, when not through the plain form (nil). Set only by
+  # the server: BiteModeController ('bite_mode'), and CatchesController#create
+  # for a catch from the "What works here" link ('spot_patterns', S2F-062);
+  # catch_params never permits it. A plain marker for the admin panels
+  # (AdminMetrics#bite_mode_stats, #spot_patterns_stats), never shown to
+  # members. Catches from before S2F-040 are nil and count as form catches.
+  LOGGED_VIA = %w[bite_mode spot_patterns].freeze
 
   belongs_to :user
   belongs_to :spot, optional: true

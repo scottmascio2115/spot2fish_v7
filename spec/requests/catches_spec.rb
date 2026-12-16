@@ -209,7 +209,9 @@ RSpec.describe 'Catches', type: :request do
 
           post catches_path, params: valid_params.merge(from: from_field.first['value'])
 
-          expect(user.catches.sole.logged_via).to eq('spot_patterns')
+          expect(response).to redirect_to(catches_path)
+          # Not user.catches: the signed-in user object still holds the failed build.
+          expect(Catch.where(user: user).sole.logged_via).to eq('spot_patterns')
         end
 
         it 'a failed save of a plain form catch renders no from field' do

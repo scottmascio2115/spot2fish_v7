@@ -355,26 +355,31 @@ RSpec.describe 'Spot patterns panel', type: :request do
       sign_in user
       get spot_path(spot)
 
-      travel_to(now + 59.minutes) do
-        statements = sql_queries { get spot_path(spot) }
-        expect(statements.grep(/\A\s*UPDATE\b.*spot_patterns_seen_at/i)).to be_empty
-        expect(seen_at).to eq(now)
-      end
+      travel_to(now + 59.minutes)
+      statements = sql_queries { get spot_path(spot) }
+      expect(statements.grep(/\A\s*UPDATE\b.*spot_patterns_seen_at/i)).to be_empty
+      expect(seen_at).to eq(now)
 
-      travel_to(now + 61.minutes) do
-        get spot_path(spot)
-        expect(seen_at).to eq(now + 61.minutes)
-      end
+      travel_to(now + 61.minutes)
+      get spot_path(spot)
+      expect(seen_at).to eq(now + 61.minutes)
     end
 
     it 'adds at most one UPDATE to the spot page' do
       sign_in user
       get spot_path(spot)
-      quiet = travel_to(now + 30.minutes) { sql_queries { get spot_path(spot) } }
-      written = travel_to(now + 2.hours) { sql_queries { get spot_path(spot) } }
+      travel_to(now + 30.minutes)
+      quiet = sql_queries { get spot_path(spot) }
+      travel_to(now + 2.hours)
+      written = sql_queries { get spot_path(spot) }
 
-      expect(written.size - quiet.size).to eq(1)
-      expect((written - quiet).grep(/\A\s*UPDATE "users" SET "spot_patterns_seen_at"/).size).to eq(1)
+      # One UPDATE, and nothing new besides: the write empties the per-request
+      # query cache, so the view's cached ownership check is asked once more.
+      update = 'UPDATE "users" SET "spot_patterns_seen_at" = $1 WHERE "users"."id" = $2'
+      expect(quiet.grep(/\A\s*UPDATE/)).to be_empty
+      expect(written.grep(/\A\s*UPDATE/)).to eq([update])
+      expect(written.uniq - quiet.uniq).to eq([update])
+      expect(written.size - quiet.size).to be <= 2
     end
 
     it 'never records a non-owner of a public or shared spot' do

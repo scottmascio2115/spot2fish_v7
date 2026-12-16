@@ -21,8 +21,12 @@ class CatchesController < ApplicationController
   # "Log a catch here" (spot page) links to ?spot_id=<id>. Only one of your
   # own spots is preselected; any other id silently gives the plain form, so
   # ids cannot be probed.
+  #
+  # Its from=spot_patterns rides in a hidden top-level field (@from), so a
+  # catch saved from the link is marked for the admin What works here panel.
   def new
     @catch = current_user.catches.build(caught_at: Time.current)
+    @from = 'spot_patterns' if from_spot_patterns?
     return unless params[:spot_id].present? && FeatureFlag.enabled?(:spot_patterns, current_user)
 
     @catch.spot = current_user.spots.find_by(id: params[:spot_id])
@@ -32,6 +36,10 @@ class CatchesController < ApplicationController
 
   def create
     @catch = current_user.catches.build(catch_params)
+    if from_spot_patterns?
+      @from = 'spot_patterns'
+      @catch.logged_via = 'spot_patterns'
+    end
 
     if @catch.save
       flag_first_create(:catch) if current_user.catches.count == 1
@@ -76,6 +84,12 @@ class CatchesController < ApplicationController
 
   def hidden_for_review?(catch_record)
     catch_record.under_review? && catch_record.user_id != current_user.id && !current_user.admin?
+  end
+
+  # Came from the "Log a catch here" link on the spot page (S2F-062). Set by
+  # the server from the top-level `from`, never from catch_params.
+  def from_spot_patterns?
+    params[:from] == 'spot_patterns' && FeatureFlag.enabled?(:spot_patterns, current_user)
   end
 
   def load_form_collections
