@@ -334,8 +334,12 @@ features:
       crew. Counts only,
       constant queries (at most 6 with eligible?). No coordinates, names or
       catch details in its output. The card's close button (S2F-024) uses the
-      shared dismissible Stimulus controller (ui_shell): it only removes the
-      element, no route or request, nothing stored.
+      shared dismissible Stimulus controller (ui_shell): it removes the
+      element, then focuses #feed_items (its focus target, S2F-047) without
+      scrolling (the list stays below the sticky app bar), no route
+      or request, nothing stored. The card is a <section> labelled by its
+      title (aria-labelledby welcome-back-title), not a role=status live
+      region.
 
   - id: discover
     name: Discover and Anglers directory
@@ -930,7 +934,9 @@ features:
     summary: >-
       Application layout, nav bar and drawer, theme toggle, flash messages,
       fonts, Material 3 helpers, the Turbo runtime glue and shared Stimulus
-      controllers (dismissible: a close button removes its element).
+      controllers (dismissible: a close button removes its element, then
+      focuses an optional focus-target selector without scrolling, given
+      tabindex=-1 if needed).
     routes: []
     code:
       - app/helpers/application_helper.rb
