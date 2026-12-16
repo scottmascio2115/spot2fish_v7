@@ -109,6 +109,7 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       photo_post = perform_enqueued_jobs { create_post_with_photo('sample.png', 'image/png') }
 
       expect(photo_post.photo.blob.reload).to be_analyzed
+      expect(photo_post.photo.blob.metadata).to include('width' => 16, 'height' => 16)
     end
 
     it 'is deleted from the container when the post is deleted' do

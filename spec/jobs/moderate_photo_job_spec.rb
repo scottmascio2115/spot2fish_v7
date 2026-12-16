@@ -285,6 +285,36 @@ RSpec.describe ModeratePhotoJob, :photo_moderation, type: :job do
       expect(record.reload).not_to be_under_review
     end
 
+    it 'records a safe verdict for a decodable PNG upload (sample.png)' do
+      azure_answers(200, { categoriesAnalysis: [] }.to_json)
+      photo_post = create(:post)
+      photo_post.photo.attach(io: file_fixture('sample.png').open, filename: 'sample.png', content_type: 'image/png')
+
+      moderate(photo_post)
+
+      expect(ContentModerationService).to have_received(:post).once
+      expect(PhotoScreening.find_by(blob_id: photo_post.photo.blob.id)).to have_attributes(status: 'safe')
+      expect(Sentry).not_to have_received(:capture_exception)
+      expect(Sentry).not_to have_received(:capture_message)
+      expect([photo_post.reload.under_review?, Report.count]).to eq([false, 0])
+    end
+
+    it 'records a PNG with a valid header but broken image data (corrupt.png) as one failure without calling Azure' do
+      allow(ContentModerationService).to receive(:post)
+      photo_post = create(:post)
+      photo_post.photo.attach(io: file_fixture('corrupt.png').open, filename: 'corrupt.png', content_type: 'image/png')
+
+      moderate(photo_post)
+
+      expect(ContentModerationService).not_to have_received(:post)
+      expect(enqueued_jobs).to be_empty
+      expect(PhotoScreening.find_by(blob_id: photo_post.photo.blob.id))
+        .to have_attributes(status: 'failed', attempts: 1)
+      expect(Sentry).to have_received(:capture_exception).once
+      expect(photo_post.reload).not_to be_under_review
+      expect(PhotoScreening.where(blob_id: photo_post.photo.blob.id, status: 'safe')).not_to exist
+    end
+
     it 'retries a 429 from Azure' do
       azure_answers(429)
       record
