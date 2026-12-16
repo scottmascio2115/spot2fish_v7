@@ -1331,7 +1331,7 @@ test.describe('angler journeys', () => {
     await expect(panel).toContainText('Best months');
     await expect(panel).toContainText(`Personal best here: 18 in ${species}`);
     // "today" unless the form was filled just before midnight UTC.
-    await expect(panel).toContainText(/Last catch (today|less than a minute ago|1 minute ago)/);
+    await expect(panel).toContainText(/Last catch\s+(today|less than a minute ago|1 minute ago)/);
     await expect(panel).not.toContainText('Log 3 catches here');
   });
 
