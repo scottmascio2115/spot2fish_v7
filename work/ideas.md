@@ -285,3 +285,25 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Slice 1 (S): on `catches#new` only, put the angler's own top 5 species (by catch count) in a "Your usual" group above the rest of the combobox. Preselect the spot of their most recent catch if it was in the last 12 hours (or the `spot_id` param when one is given). Prefill `bait_used` with the last bait at that spot (reuse the `BiteModeSession` query), and update it through a small Stimulus fetch when the spot changes. Everything stays editable, and nothing changes on edit. Flag `smart_catch_form`.
 - Value: high  ·  Effort: S
 - Risks: own data only. Never prefill from other anglers' catches at a shared or public spot. A wrong preselected spot could quietly mis-file a catch, so show the preselection clearly and keep the 12-hour window. `catch_params` keeps refusing unowned spot ids. Mind prosopite on the grouped counts. No migration. Admin metric: median time from form open to save (or catches per active angler per week), and the share of catches saved with the prefilled bait unchanged.
+
+## I-026: Bite mode: snackbars pile up over the Log and Done buttons on phone
+- Kind: health
+- Source: release
+- Status: new
+- Fixes: S2F-039
+- Problem: every tap in bite mode prepends a "Logged X." success snackbar into the fixed `#flash` overlay (`app/views/bite_mode/create.turbo_stream.erb`). Each stays 5 seconds and takes taps, so in a hot bite they stack. On phone (390x844), after 3 quick taps plus one "Other species" log and another tap, 5 snackbars sat on top of the Other-species "Log" button and "Done", so the next fish can't be logged for about 5 seconds. On desktop they covered "Done".
+- Evidence: flag-rollout anglers review of `bite_mode` admins -> pct:25, 2026-12-14 12:55Z (held). Screenshot 04-other-species-phone.png shows the stack. The admins -> off review raised it too.
+- Proposal: replace the single bite-mode snackbar instead of prepending one per tap (or drop it, since the tally already changes in place), and make sure it never covers the Log, Other or Done controls. Add a Playwright check on Pixel 7 that the Log button is clickable right after several fast taps.
+- Value: high  ·  Effort: S
+- Risks: none (UI only). Blocks bite_mode going to 25%.
+
+## I-027: Bite mode: catches silently copy an old bait
+- Kind: health
+- Source: release
+- Status: new
+- Fixes: S2F-039
+- Problem: `BiteModeSession#last_bait` takes the newest bait at the spot with no age limit, and the bite screen never says which bait will be saved. In the review, a single 45-day-old "Crankbait" catch made all 8 bite-mode catches "Crankbait", and the logbook shows it as fact. That writes the wrong "what worked" into the logbook of exactly the repeat angler the strategy targets.
+- Evidence: flag-rollout anglers review of `bite_mode` admins -> pct:25, 2026-12-14 12:55Z (held); 06-logbook-phone.png. Also on the previous review's recheck list.
+- Proposal: show the bait that will be saved on the bite screen with a way to change it for the session (a small chip/select), and only default to a bait from this session or the same day; otherwise leave it blank. Update the card's criterion-3 specs.
+- Value: high  ·  Effort: S
+- Risks: none (own private catches). Blocks bite_mode going to 25%.
