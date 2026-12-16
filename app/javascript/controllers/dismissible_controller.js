@@ -9,6 +9,8 @@ import { Controller } from "@hotwired/stimulus"
 // keyboard or screen-reader user is not dropped back on <body> with the
 // removed button. A target that cannot take focus gets tabindex="-1" (an
 // existing tabindex is kept). No value, or no match: it only removes.
+// Focus does not scroll: the target is where the removed element was, so it is
+// already in view, and scrolling it to the top hid it under the sticky app bar.
 export default class extends Controller {
   static values = { focusTarget: String }
 
@@ -24,6 +26,6 @@ export default class extends Controller {
     if (!target) return
 
     if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1")
-    target.focus()
+    target.focus({ preventScroll: true })
   }
 }
