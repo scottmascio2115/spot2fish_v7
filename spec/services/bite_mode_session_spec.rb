@@ -57,9 +57,11 @@ RSpec.describe BiteModeSession do
   end
 
   describe '#last_bait' do
-    it 'last_bait picks the newest catch at the spot with a bait' do
-      log(bass, caught_at: 3.days.ago, bait_used: 'Old worm')
-      log(bass, caught_at: 1.day.ago, bait_used: 'Chatterbait')
+    # S2F-041: the S2F-039 times (1-3 days back) encoded the stale-bait bug;
+    # they now sit inside the 12-hour window.
+    it 'last_bait picks the newest bait from the last 12 hours' do
+      log(bass, caught_at: 11.hours.ago, bait_used: 'Old worm', created_at: start - 11.hours)
+      log(bass, caught_at: 3.hours.ago, bait_used: 'Chatterbait', created_at: start - 3.hours)
       log(bass, caught_at: 1.hour.ago, bait_used: nil)
       log(bass, caught_at: 30.minutes.ago, bait_used: '')
       create(:catch, user: user, fish: bass, spot: create(:spot, users: [user]), caught_at: 1.minute.ago,
@@ -67,6 +69,35 @@ RSpec.describe BiteModeSession do
       create(:catch, fish: bass, spot: spot, caught_at: 1.minute.ago, bait_used: 'Stranger spoon')
 
       expect(described_class.new(user, spot, start).last_bait).to eq('Chatterbait')
+    end
+
+    it 'last_bait ignores a bait caught more than 12 hours ago' do
+      log(bass, caught_at: 45.days.ago, created_at: 45.days.ago, bait_used: 'Crankbait')
+      log(bass, caught_at: 12.hours.ago - 1.second, created_at: 12.hours.ago - 1.second, bait_used: 'Jig')
+
+      expect(described_class.new(user, spot, start).last_bait).to be_nil
+    end
+
+    it 'keeps a bait caught exactly 12 hours ago' do
+      log(bass, caught_at: 12.hours.ago, created_at: 12.hours.ago, bait_used: 'Edge spoon')
+
+      expect(described_class.new(user, spot, start).last_bait).to eq('Edge spoon')
+    end
+
+    it 'last_bait keeps a bait from this session even when it was caught over 12 hours ago' do
+      since = start - 13.hours
+      log(bass, caught_at: 14.hours.ago, created_at: since + 1.minute, bait_used: 'Back-logged frog')
+      log(bass, caught_at: 13.hours.ago, created_at: since - 1.minute, bait_used: 'Before session')
+
+      expect(described_class.new(user, spot, since).last_bait).to eq('Back-logged frog')
+    end
+
+    it 'last_bait ignores a recent bait of another angler or at another spot' do
+      create(:catch, user: user, fish: bass, spot: create(:spot, users: [user]), caught_at: 1.minute.ago,
+                     bait_used: 'Elsewhere jig')
+      create(:catch, fish: bass, spot: spot, caught_at: 1.minute.ago, bait_used: 'Stranger spoon')
+
+      expect(described_class.new(user, spot, start).last_bait).to be_nil
     end
 
     it 'is nil when no catch at the spot had a bait' do
