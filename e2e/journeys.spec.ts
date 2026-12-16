@@ -1087,6 +1087,9 @@ test.describe('angler journeys', () => {
     const species = (fish as { name: string }).name;
     const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: `Fast Bite ${run}`, lat: 28.4,
       long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    // Three species of this run, each caught here yesterday, become the top
+    // three buttons (the e2e catalog holds one species of the fallback list).
+    const planted = await backdoor<string[]>('bite_history', { run, user_id: anglers.angler.id, spot_id: spot.id, count: 3 });
     const angler = await signedInPage(browser, anglers.angler);
 
     await angler.goto(`/catches/bite?spot_id=${spot.id}`);
@@ -1100,26 +1103,31 @@ test.describe('angler journeys', () => {
     const buttons = angler.locator('.m3-bite-mode__species').getByRole('button');
     await expect(buttons).toHaveCount(3);
     const names = (await buttons.allInnerTexts()).map((name) => name.trim());
-    for (const [index, name] of names.entries()) {
+    expect(names).toEqual(planted);
+    const sorted = [...names].sort();
+    for (const index of names.keys()) {
       await buttons.nth(index).click();
-      await expect(lastAction).toHaveText(`Logged ${name}.`);
+      // Equal counts list by name (BiteModeSession#tally).
+      const counted = sorted.filter((other) => names.slice(0, index + 1).includes(other));
+      await expect(tally).toContainText(`${counted.map((other) => `1 ${other}`).join(', ')} this session`);
     }
-    // Equal counts list by name (BiteModeSession#tally).
-    await expect(tally).toContainText(`${[...names].sort().map((name) => `1 ${name}`).join(', ')} this session`);
 
     // Then one more through "Other species".
     await angler.locator('.m3-bite-mode__other summary').click();
     await angler.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: species });
     const log = angler.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' });
     await log.click();
-    await expect(lastAction).toHaveText(`Logged ${species}.`);
+    await expect(tally).toContainText(`1 ${species}`);
 
-    // No snackbar, one confirmation line, and nothing on top of Log or Done.
-    await expect(angler.locator('#flash .m3-snackbar')).toHaveCount(0);
-    await expect(tally.locator('.m3-bite-mode__last-action')).toHaveCount(1);
+    // No snackbar, nothing on top of Log or Done, and one confirmation line.
+    // Counted once, not retried: a retrying assertion would wait out the
+    // snackbars' five seconds and pass on the old pile-up.
+    expect(await angler.locator('#flash .m3-snackbar').count()).toBe(0);
     await log.click({ trial: true, timeout: 2_000 });
     const done = angler.getByRole('link', { name: /done/i });
     await done.click({ trial: true, timeout: 2_000 });
+    await expect(lastAction).toHaveCount(1);
+    await expect(lastAction).toHaveText(`Logged ${species}.`);
 
     // A real Log right away still lands: the next fish (a species not yet
     // logged, so the double-tap guard has nothing to say) is not blocked.
