@@ -88,6 +88,7 @@ RSpec.describe PhotoLocationScrubber do
     plain = fixture('sample.png')
 
     expect(described_class.scrub(plain)).to equal(plain)
+    expect(MiniMagick::Image.read(described_class.scrub(plain)).dimensions).to eq([16, 16])
     expect(described_class.scrub(fixture('sample.heic')).bytesize).to eq(fixture('sample.heic').bytesize)
   end
 
