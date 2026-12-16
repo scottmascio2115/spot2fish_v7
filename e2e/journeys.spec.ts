@@ -305,12 +305,15 @@ test.describe('angler journeys', () => {
     await owner.getByRole('link', { name: /edit/i }).first().click();
     const visibility = owner.locator('#spot_visibility');
     await chooseOption(visibility, visibility.locator('md-select-option[value="public_spot"]'));
-    // Wait for the choice to land and the menu to finish closing: a click on
-    // Save while the menu is still closing only dismisses it, and the form is
-    // never submitted.
+    // Wait for the choice to land and the menu to be told to close. (`open`
+    // turns false when the close animation starts, not when it ends. A Save
+    // click during that animation was measured to submit all the same, and
+    // while the closing menu still covers Save, Playwright waits it out: the
+    // S2F-043 row in docs/test_reliability.md.) submitForm proves the click
+    // started a submission, and fails right there, saying so, if it did not.
     await expect(visibility).toHaveJSProperty('value', 'public_spot');
     await expect(visibility.locator('md-menu')).toHaveJSProperty('open', false);
-    await owner.locator('form md-filled-button[type="submit"]').click();
+    await submitForm(owner, owner.locator('form md-filled-button[type="submit"]'));
     await expectFlash(owner, 'Spot was successfully updated.');
 
     // Public: the other angler now finds it, with the rounded location only.
