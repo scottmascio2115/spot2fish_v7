@@ -226,11 +226,40 @@ test.describe('angler journeys', () => {
     await expect(submitForm(owner, save, { timeout: 1_000 })
       .catch((error: Error) => { message = error.message; throw error; })).rejects.toThrow(/did not submit the form/);
     expect(message).toContain('the Save click did not submit the form');
+    // The form's own listener stopped the event, yet it did fire: say so.
+    expect(message).toContain('submit event: fired; invalid fields: none');
     expect(message).toContain(`path /spots/${id}/edit;`);
     expect(message).toContain('#flash: none;');
     expect(message).toContain('form errors: none');
     // One click, never a second one to get a submission after all.
     expect(await owner.evaluate(() => (window as Window & { saveClicks?: number }).saveClicks)).toBe(1);
+    await owner.context().close();
+  });
+
+  // A Save the browser refuses (a field fails its constraint) fires no submit
+  // event: the message names the invalid fields, never what is in them.
+  test('submitting helper names the invalid fields of a form the browser refused to submit', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }]);
+    const { id } = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.owner.id, name: `Unsent ${run}`, lat: '27.12345', long: '-82.65432', visibility: 'private_spot',
+      city: 'Stubhaven', state: 'Florida',
+    });
+    const owner = await signedInPage(browser, anglers.owner);
+    await owner.goto(`/spots/${id}/edit`);
+    const secret = `Leaky${run.replace(/\W/g, '')}`;
+    await owner.locator('#spot_name').evaluate((field) => { (field as HTMLInputElement).value = ''; });
+    await owner.locator('#spot_text').evaluate((field, value) => {
+      field.setAttribute('pattern', '[0-9]+');
+      (field as HTMLInputElement).value = value;
+    }, secret);
+    const save = owner.locator('form md-filled-button[type="submit"]');
+
+    let message = '';
+    await expect(submitForm(owner, save, { timeout: 1_000 })
+      .catch((error: Error) => { message = error.message; throw error; })).rejects.toThrow(/did not submit the form/);
+    expect(message).toContain('submit event: not fired; invalid fields: spot[name], spot[text]');
+    expect(message).not.toContain(secret);
     await owner.context().close();
   });
 
