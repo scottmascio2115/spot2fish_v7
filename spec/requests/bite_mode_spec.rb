@@ -26,6 +26,20 @@ RSpec.describe 'Bite mode', type: :request do
                    bait_used: bait_used)
   end
 
+  # The turbo streams of the last response, each as { action:, target:, node: }.
+  def streams
+    Nokogiri::HTML5.fragment(response.body).css('turbo-stream').map do |stream|
+      { action: stream['action'], target: stream['target'], node: stream }
+    end
+  end
+
+  # The one-line confirmations inside the replaced tally (S2F-042).
+  def last_action_lines
+    tallies = streams.select { |stream| stream[:target] == 'bite_tally' }
+    tallies.flat_map { |stream| stream[:node].css('#bite_tally p.m3-bite-mode__last-action').map(&:text) }
+           .map(&:strip)
+  end
+
   def flag_off!
     allow(FeatureFlag).to receive(:enabled?).and_call_original
     allow(FeatureFlag).to receive(:enabled?).with(:bite_mode, anything).and_return(false)
@@ -78,6 +92,7 @@ RSpec.describe 'Bite mode', type: :request do
         expect(page.css("input[name=since][value='#{start.to_i}']")).not_to be_empty
         expect(page.css('.m3-bite-mode__species button[data-turbo-submits-with]')).not_to be_empty
         expect(response.body).not_to include('Undo last')
+        expect(page.css('.m3-bite-mode__last-action')).to be_empty
       end
 
       it 'never prints the spot coordinates' do
@@ -323,22 +338,46 @@ RSpec.describe 'Bite mode', type: :request do
         expect(response.media_type).to eq('text/vnd.turbo-stream.html')
         expect(response.body).to include('<turbo-stream action="replace" target="bite_tally">')
         expect(response.body).to include('2 Largemouth Bass, 1 Bluegill this session')
-        expect(response.body).to include('<turbo-stream action="prepend" target="flash">')
-        expect(response.body).to include('Logged Bluegill.')
+        # S2F-042: the confirmation is one line in the tally, never a snackbar.
+        expect(streams.map { |stream| stream.values_at(:action, :target) }).to eq([%w[replace bite_tally]])
+        expect(response.body).not_to include('target="flash"')
+        expect(last_action_lines).to eq(['Logged Bluegill.'])
         expect(response.body).to include('Undo last')
       end
 
-      it 'redirects an HTML request back to bite mode with a notice' do
-        post bite_catches_path, params: bite_params(bass)
+      it 'a second log replaces the confirmation line instead of adding one' do
+        post bite_catches_path, params: bite_params(bass), headers: turbo
+        expect(last_action_lines).to eq(['Logged Largemouth Bass.'])
 
-        expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i))
-        expect(flash[:notice]).to eq('Logged Largemouth Bass.')
+        post bite_catches_path, params: bite_params(gill), headers: turbo
+
+        expect(streams.map { |stream| stream.values_at(:action, :target) }).to eq([%w[replace bite_tally]])
+        expect(last_action_lines).to eq(['Logged Bluegill.'])
+        expect(response.body).not_to include('Logged Largemouth Bass.')
+        expect(response.body).not_to include('target="flash"')
       end
 
-      it 'redirects the iOS app back to bite mode too' do
-        post bite_catches_path, params: bite_params(bass), headers: turbo.merge('User-Agent' => native_ua)
+      it 'redirects an HTML request back to bite mode without a snackbar' do
+        post bite_catches_path, params: bite_params(bass)
 
+        expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i))
+        expect(flash[:notice]).to be_nil
+        follow_redirect!
+        expect(response.parsed_body.css('.m3-snackbar')).to be_empty
+        expect(response.parsed_body.at_css('#bite_tally').text).to include('1 Largemouth Bass this session')
+      end
+
+      it 'redirects the iOS app back to bite mode without a snackbar' do
+        native = turbo.merge('User-Agent' => native_ua)
+        post bite_catches_path, params: bite_params(bass), headers: native
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i))
+        expect(flash[:notice]).to be_nil
+        follow_redirect!(headers: native)
+        expect(response.parsed_body.css('.m3-snackbar')).to be_empty
+        expect(response.parsed_body.at_css('#bite_tally').text).to include('1 Largemouth Bass this session')
       end
 
       it 'Other logs the chosen species' do
@@ -369,6 +408,7 @@ RSpec.describe 'Bite mode', type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('1 Largemouth Bass this session')
         expect(response.body).not_to include('Logged Largemouth Bass.')
+        expect(last_action_lines).to be_empty
 
         travel 2.seconds
         expect { post bite_catches_path, params: bite_params(bass), headers: turbo }.to change(Catch, :count).by(1)
@@ -389,6 +429,16 @@ RSpec.describe 'Bite mode', type: :request do
         end.not_to change(Catch, :count)
         expect(response).to have_http_status(:not_found)
       end
+
+      # S2F-042: only success moved into the tally; an error still interrupts.
+      it 'a turbo-stream 404 still shows the Record not found alert snackbar' do
+        post bite_catches_path, params: { spot_id: spot.id, since: start.to_i, fish_id: 0 }, headers: turbo
+
+        expect(response).to have_http_status(:not_found)
+        expect(streams.map { |stream| stream.values_at(:action, :target) }).to eq([%w[prepend flash]])
+        expect(response.body).to include('Record not found')
+        expect(response.body).to include('role="alert"')
+      end
     end
 
     describe 'DELETE /catches/bite/last' do
@@ -405,7 +455,9 @@ RSpec.describe 'Bite mode', type: :request do
         expect(Catch.exists?(before_session.id)).to be(true)
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('1 Largemouth Bass this session')
-        expect(response.body).to include('Removed the last catch.')
+        expect(streams.map { |stream| stream.values_at(:action, :target) }).to eq([%w[replace bite_tally]])
+        expect(response.body).not_to include('target="flash"')
+        expect(last_action_lines).to eq(['Removed the last catch.'])
       end
 
       it 'undo with an empty session deletes nothing' do
@@ -417,15 +469,33 @@ RSpec.describe 'Bite mode', type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('No fish yet this session')
         expect(response.body).not_to include('Removed the last catch.')
+        expect(response.body).not_to include('target="flash"')
+        expect(last_action_lines).to be_empty
+        expect(response.body).not_to include('m3-bite-mode__last-action')
       end
 
-      it 'redirects an HTML request back to bite mode' do
+      it 'redirects an HTML request back to bite mode without a snackbar' do
         create(:catch, user: user, spot: spot, fish: bass, created_at: start)
 
         delete bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i }
 
+        expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i))
-        expect(flash[:notice]).to eq('Removed the last catch.')
+        expect(flash[:notice]).to be_nil
+        follow_redirect!
+        expect(response.parsed_body.css('.m3-snackbar')).to be_empty
+        expect(response.parsed_body.at_css('#bite_tally').text).to include('No fish yet this session')
+      end
+
+      it 'redirects the iOS app back to bite mode without a snackbar after undo' do
+        create(:catch, user: user, spot: spot, fish: bass, created_at: start)
+        native = turbo.merge('User-Agent' => native_ua)
+
+        delete bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i }, headers: native
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i))
+        expect(flash[:notice]).to be_nil
       end
     end
   end

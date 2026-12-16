@@ -20,6 +20,7 @@ abort 'e2e/support/backdoor.rb only runs for the E2E journey boot.' unless e2e_b
 require_relative 'backdoor/commands'
 require_relative 'backdoor/anglers'
 require_relative 'backdoor/showcase'
+require_relative 'backdoor/bite_history'
 
 # One long-lived process answers every journey (booting Rails per call would
 # cost seconds each): Playwright starts it as a `webServer`, and journey.ts

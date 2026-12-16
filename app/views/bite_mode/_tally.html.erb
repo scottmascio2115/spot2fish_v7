@@ -1,6 +1,10 @@
 <%# The session tally and, once something was logged, Undo last. Replaced in
     place by create/undo (turbo stream). `bait` ('' for none) rides along so a
-    non-Turbo undo comes back with the same bait (S2F-041). %>
+    non-Turbo undo comes back with the same bait (S2F-041). `last_action`
+    (optional) is the confirmation of the tap that replaced it, one in-flow
+    line that the next replace overwrites, so it never covers a control
+    (S2F-042); the summary's role="status" already announces the change. %>
+<% last_action = local_assigns[:last_action] %>
 <div id="bite_tally" class="m3-bite-mode__tally">
   <p class="md-typescale-title-medium m3-bite-mode__summary" role="status"><%= bite_session.summary %></p>
   <% if bite_session.tally.any? %>
@@ -8,5 +12,8 @@
                   params: { spot_id: spot.id, since: since.to_i, bait: bait.to_s },
                   class: 'm3-btn m3-btn--outlined m3-bite-mode__undo',
                   data: { turbo_submits_with: 'Undoing…' } %>
+  <% end %>
+  <% if last_action %>
+    <p class="md-typescale-body-medium m3-bite-mode__last-action"><%= last_action %></p>
   <% end %>
 </div>

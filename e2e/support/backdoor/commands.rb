@@ -4,7 +4,7 @@
 module E2eBackdoor
   COMMANDS = %w[anglers spot spot_visibility post report ai_usage_to_cap failed_sign_ins sign_in_state link_preview
                 trip_member trip_invites queue catch_reviews showcase email_enrolled
-                unsubscribe_link email_preferences].freeze
+                unsubscribe_link email_preferences bite_history].freeze
 
   module_function
 

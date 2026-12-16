@@ -1171,7 +1171,8 @@ test.describe('angler journeys', () => {
     const bass = angler.locator('.m3-bite-mode__species').getByRole('button', { name: 'Largemouth Bass' });
     await bass.click();
     await expect(tally).toContainText('1 Largemouth Bass this session');
-    await expectFlash(angler, 'Logged Largemouth Bass.');
+    // S2F-042: the confirmation is one line in the tally card, not a snackbar.
+    await expect(tally.locator('.m3-bite-mode__last-action')).toHaveText('Logged Largemouth Bass.');
     const tappedAt = Date.now();
 
     // Any catalog species through "Other".
@@ -1191,7 +1192,7 @@ test.describe('angler journeys', () => {
     // Undo takes back the newest one only.
     await angler.getByRole('button', { name: /undo last/i }).click();
     await expect(tally).toContainText(`1 Largemouth Bass, 1 ${species} this session`);
-    await expectFlash(angler, 'Removed the last catch.');
+    await expect(tally.locator('.m3-bite-mode__last-action')).toHaveText('Removed the last catch.');
 
     // The logbook keeps both, private.
     await angler.getByRole('link', { name: /done/i }).click();
@@ -1212,6 +1213,68 @@ test.describe('angler journeys', () => {
     await crew.goto(catchPath);
     await expect(crew).toHaveURL(/\/spots$/);
     await expectFlash(crew, 'Record not found');
+  });
+
+  // S2F-042: in a hot bite, each tap's "Logged ..." snackbar used to stack in
+  // #flash for five seconds and cover the Other "Log" button and "Done".
+  test('bite mode: fast taps leave the Log and Done buttons clickable', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: `Fast Bite ${run}`, lat: 28.4,
+      long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    // Three species of this run, each caught here yesterday, become the top
+    // three buttons (the e2e catalog holds one species of the fallback list).
+    const planted = await backdoor<string[]>('bite_history', { run, user_id: anglers.angler.id, spot_id: spot.id, count: 3 });
+    const angler = await signedInPage(browser, anglers.angler);
+
+    await angler.goto(`/catches/bite?spot_id=${spot.id}`);
+    const tally = angler.locator('#bite_tally');
+    const lastAction = tally.locator('.m3-bite-mode__last-action');
+    await expect(tally).toContainText('No fish yet this session');
+    await expect(lastAction).toHaveCount(0);
+
+    // Three different species (the top three buttons), so the three-second
+    // double-tap guard swallows none; each waits only for its own tally update.
+    const buttons = angler.locator('.m3-bite-mode__species').getByRole('button');
+    await expect(buttons).toHaveCount(3);
+    const names = (await buttons.allInnerTexts()).map((name) => name.trim());
+    expect(names).toEqual(planted);
+    const sorted = [...names].sort();
+    for (const index of names.keys()) {
+      await buttons.nth(index).click();
+      // Equal counts list by name (BiteModeSession#tally).
+      const counted = sorted.filter((other) => names.slice(0, index + 1).includes(other));
+      await expect(tally).toContainText(`${counted.map((other) => `1 ${other}`).join(', ')} this session`);
+    }
+
+    // Then one more through "Other species".
+    await angler.locator('.m3-bite-mode__other summary').click();
+    await angler.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: species });
+    const log = angler.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' });
+    await log.click();
+    await expect(tally).toContainText(`1 ${species}`);
+
+    // No snackbar, nothing on top of Log or Done, and one confirmation line.
+    // Counted once, not retried: a retrying assertion would wait out the
+    // snackbars' five seconds and pass on the old pile-up.
+    expect(await angler.locator('#flash .m3-snackbar').count()).toBe(0);
+    await log.click({ trial: true, timeout: 2_000 });
+    const done = angler.getByRole('link', { name: /done/i });
+    await done.click({ trial: true, timeout: 2_000 });
+    await expect(lastAction).toHaveCount(1);
+    await expect(lastAction).toHaveText(`Logged ${species}.`);
+
+    // A real Log right away still lands: the next fish (a species not yet
+    // logged, so the double-tap guard has nothing to say) is not blocked.
+    const select = angler.locator('.m3-bite-mode__other select[name="fish_id"]');
+    const next = (await select.locator('option').allInnerTexts()).map((name) => name.trim())
+      .find((name) => name && !names.includes(name) && name !== species) as string;
+    await select.selectOption({ label: next });
+    await log.click({ timeout: 2_000 });
+    await expect(tally).toContainText(`1 ${next}`);
+    await expect(lastAction).toHaveText(`Logged ${next}.`);
+    await expect(angler.locator('#flash .m3-snackbar')).toHaveCount(0);
   });
 
   test('recast: a recast reaches the recaster\'s crew, survives a reload, and undoing it takes it back', async ({ browser }, testInfo) => {
