@@ -175,6 +175,27 @@ RSpec.describe TrophyBeatenMailer, type: :mailer do
       expect_no_message(described_class.record_beaten(previous_holder, length_trophy, previous_catch))
     end
 
+    # QA (S2F-046): the guard must hide only what Trophy.visible hides.
+    it 'still sends once the report on the trophy was dismissed before render' do
+      report = create(:report, reportable: length_trophy, user: create(:user))
+      report.update!(status: :dismissed)
+
+      message = described_class.record_beaten(previous_holder, length_trophy, previous_catch)
+
+      expect(message.message).not_to be_a(ActionMailer::Base::NullMail)
+      message.deliver_now
+      expect(ActionMailer::Base.deliveries.map(&:subject)).to eq(['Your 24-inch walleye record was just beaten'])
+    end
+
+    it "still sends when a different trophy (the species' weight record) went under review" do
+      expect(weight_trophy.catch).to eq(new_catch)
+      create(:report, reportable: weight_trophy, user: create(:user))
+
+      described_class.record_beaten(previous_holder, length_trophy, previous_catch).deliver_now
+
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[previous_holder.email]])
+    end
+
     it 'still sends while the trophy is visible' do
       mail.deliver_now
 
