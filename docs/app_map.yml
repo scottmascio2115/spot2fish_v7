@@ -207,6 +207,8 @@ features:
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
       this session, so an old bait is never copied; shown as "Bait: ..." and
       changed by a GET reload of the bite page; redirects keep since and bait.
+      new preselects an own spot from ?spot_id= behind spot_patterns (S2F-061:
+      current_user.spots.find_by, any other id gives the plain form).
       catches.logged_via (S2F-040) is 'bite_mode' for a bite-mode catch and nil
       otherwise (Catch::LOGGED_VIA, inclusion validation); only
       BiteModeController#create sets it, catch_params never permits it, and it
