@@ -9,9 +9,17 @@
 # coordinates) or the new holder (no name), and links to the Trophy Case
 # index, not the trophy's page, which 404s if the new record goes under review.
 #
+# The email is rendered later, in the mail delivery job, so it re-checks
+# Trophy.visible at render (S2F-046): a record that went under review, or
+# whose catch turned private or was reported since the job queued it, gets no
+# message at all (an action that never calls `mail` yields a NullMail, which
+# Action Mailer does not deliver). Silent: no log line, no error.
+#
 # Typed opt-out: trophy_beaten (EmailPreferences::TYPES), always carried.
 class TrophyBeatenMailer < ApplicationMailer
   def record_beaten(recipient, trophy, previous_catch)
+    return unless Trophy.visible.exists?(trophy.id)
+
     assign_copy(trophy, previous_catch)
     @trophy_case_url = trophy_case_url
 
