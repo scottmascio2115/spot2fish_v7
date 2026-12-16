@@ -1,7 +1,7 @@
 ---
 id: S2F-047
 title: Closing the welcome-back card puts keyboard and screen-reader focus on the feed, and the card is no longer a live region
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-047-welcome-back-close-focus
 depends_on: []          # card ids that must be merged first
@@ -85,6 +85,8 @@ Verdict: auto_merge
 - CI gate on 1ae0344: success (RSpec system and non-system, Vitest, Playwright, XCUITest, Changed JS lines, Tests accompany code and all other checks success; skipped "Already passed" entries are not failures).
 - Hard stops: none. No schema, ios/, flag or privacy change (card shows counts only, unchanged).
 - Gaps: none. No raise from the sanity check.
+- Re-score on 9244d18: medium (16), changed-line coverage 100% (no Ruby app lines), no hard stops. Verdict: auto_merge.
+- 2026-12-16 09:25Z orchestrator: caught up onto 1d2cec3 (9244d18, not clean); full re-review approve, QA pass, visual pass, risk auto_merge, CI gate green -> ready_to_release.
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/312 (branch `card/S2F-047-welcome-back-close-focus`, head f38139e)
@@ -125,6 +127,7 @@ Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9
 
 Optional:
 - (carried over) Tabbing to the close button in the system spec, rather than focusing it with JS, would also prove the button can be reached by keyboard.
+- Round 3 (full re-review after a catch-up that was not clean): range main 1d2cec3, head 9244d18. Verdict: approve. Findings: none. Diff identical apart from two app_map hunk-header offsets; S2F-060 entries kept.
 
 ## QA
 - History: round 1 (2026-12-16) on f38139e: pass, pushed test-only 75a4342. Round 2 (this one) on 1ae0344.
@@ -144,6 +147,7 @@ Optional:
 - No test commits this round. Head is unchanged at 1ae0344.
 
 Verdict: pass
+- Round 3 on 9244d18: pass, all 3 criteria (manual Playwright desktop + Pixel 7, mouse and keyboard close; request 11/11, Vitest 9/9, bin/verify --fast, spec-for --no-system 205/0). CI RSpec (system) green.
 
 ## Visual
 - History: round 1 (2026-12-16) on 75a4342 vs main 6596755: fail (focus() scrolled the list under the sticky app bar). Round 2 (this one).
@@ -159,6 +163,7 @@ Verdict: pass
 - No console errors in the scratch runs. No horizontal scroll at either viewport.
 
 Verdict: pass
+- Round 3 on 9244d18 vs main 1d2cec3: pass. Card pixel-identical; focus ring on #feed_items after keyboard close is intended (criterion 1); /feed differences are seed noise.
 
 ## Risk
 - History: round 1 (2026-12-16) on 75a4342.
@@ -180,3 +185,4 @@ Verdict: auto_merge
 - Catch-up: not clean (no conflicts, but `docs/app_map.yml` is in both main's change since the old base and the card's diff). Old base 0dce2da1763127529b51f1beca72f999c3989c84, old head 1ae03441d22669647aae5ce82d8d1727bbc4c73d, new main 64864d29c5543a1d1918dd207ffec15d6a11389a, new head 346f59a49061d3ef481de11790a781d2ccc84234. The card's diff is identical apart from `index` lines and one hunk-header line offset in `docs/app_map.yml` (@@ -920 to @@ -924).
 
 Verdict: resolved
+- Catch-up 2 (09:0xZ): merged main 1d2cec3 (S2F-060) into the branch, no conflicts, not clean (docs/app_map.yml on both sides, hunk offsets only). Old head 346f59a, new head 9244d1839e8fa3300fcedf2ec1e2e3fe7923445d. Checks: app-map --check, request spec 11/0, Vitest 9/9.
