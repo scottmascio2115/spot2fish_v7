@@ -84,12 +84,10 @@
   margin-top: 0.5rem;
 }
 
-.m3-bite-mode__input {
-  min-height: 56px;
-  width: 100%;
-  padding: 0 0.75rem;
-  border-radius: 4px;
-  font-size: 1rem;
+// The bait field is the app's `.m3-input` (1px outline border, M3 hover and
+// focus); the form's flex gap already spaces it, so drop its bottom margin.
+.m3-input.m3-bite-mode__input {
+  margin-bottom: 0;
 }
 
 .m3-bite-mode__select {

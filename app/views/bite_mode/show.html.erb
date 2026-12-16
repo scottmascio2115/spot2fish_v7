@@ -42,7 +42,7 @@
       <%= hidden_field_tag :spot_id, @spot.id, id: nil %>
       <%= hidden_field_tag :since, @since.to_i, id: nil %>
       <label class="m3-bite-mode__label" for="bite_mode_bait">Bait / lure</label>
-      <%= text_field_tag :bait, @bait, id: 'bite_mode_bait', class: 'm3-bite-mode__input',
+      <%= text_field_tag :bait, @bait, id: 'bite_mode_bait', class: 'm3-input m3-bite-mode__input',
                                        maxlength: 100, autocomplete: 'off' %>
       <button type="submit" class="m3-btn m3-btn--tonal">Use this bait</button>
     <% end %>
