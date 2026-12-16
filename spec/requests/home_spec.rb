@@ -60,6 +60,14 @@ RSpec.describe 'Home', type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    # Uploads are GPS-scrubbed on arrival (UploadedImage, PhotoLocationScrubber),
+    # so the policy says so instead of asking anglers to strip it themselves.
+    it 'says the app removes GPS location from uploaded photos' do
+      get '/privacy-policy'
+      expect(response.body).to include('removes the GPS location from its metadata')
+      expect(response.body).not_to include('You are responsible for removing any metadata')
+    end
+
     it 'renders the unsubscribe page' do
       get '/email_enroll'
       expect(response).to have_http_status(:ok)
