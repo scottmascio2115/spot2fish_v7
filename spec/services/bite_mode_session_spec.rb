@@ -100,6 +100,15 @@ RSpec.describe BiteModeSession do
       expect(described_class.new(user, spot, start).last_bait).to be_nil
     end
 
+    # QA (S2F-041): the card orders by caught_at, then id.
+    it 'last_bait breaks a caught_at tie by the newer catch' do
+      same = 2.hours.ago
+      log(bass, caught_at: same, created_at: same, bait_used: 'First tied')
+      log(bass, caught_at: same, created_at: same, bait_used: 'Second tied')
+
+      expect(described_class.new(user, spot, start).last_bait).to eq('Second tied')
+    end
+
     it 'is nil when no catch at the spot had a bait' do
       log(bass, bait_used: nil)
 
