@@ -9,16 +9,19 @@ RSpec.describe 'Trips', :js, type: :system do
     before { sign_in_as(user) }
 
     describe 'creating a trip' do
-      it 'creates a trip with dates, a spot, and a participant' do
+      it 'creates a trip with dates and a spot, with no participants field' do
         spot = create(:spot, users: [user], name: 'Trip Spot')
 
         visit new_trip_path
+
+        expect(page).to have_no_css('#trip_emails')
+        expect(page).to have_no_content('Participants')
+        expect(page).to have_no_content(/receive an invite/i)
 
         fill_in_md 'trip_name', with: 'Keys Weekend'
         fill_in_md 'trip_start_date', with: '2026-07-01 08:00'
         fill_in_md 'trip_end_date', with: '2026-07-02 17:00'
         select_md 'trip_spots_attributes_0_id', value: spot.id
-        fill_in_md 'trip_emails', with: 'buddy@example.com'
         click_md_button 'Save'
 
         expect(page).to have_content('Trip was successfully created')
@@ -26,7 +29,11 @@ RSpec.describe 'Trips', :js, type: :system do
         trip = user.trips.reload.last
         expect(trip.name).to eq('Keys Weekend')
         expect(trip.spots).to include(spot)
-        expect(trip.trip_emails.pluck(:email)).to include('buddy@example.com')
+        expect(trip.trip_emails).to be_empty
+
+        visit trips_path
+        expect(page).to have_content('Keys Weekend')
+        expect(page).to have_content('Trip Spot')
       end
     end
 
