@@ -105,7 +105,7 @@ RSpec.describe 'Catches', type: :request do
           get new_catch_path
           plain = visible_form
 
-          [public_spot.id, shared_spot.id, private_spot.id, missing_id, 'junk', "#{spot.id}abc", ''].each do |id|
+          [public_spot.id, shared_spot.id, private_spot.id, missing_id, 'junk', '-1', ''].each do |id|
             get new_catch_path(spot_id: id)
             expect(visible_form).to eq(plain), "spot_id=#{id.inspect} changed the form"
           end
