@@ -145,6 +145,9 @@ expect_ready() {
 # the recurring tasks of config/recurring.yml when one falls due mid-run.
 ours="class_name <> 'SolidQueue::RecurringJob'"
 unfinished="select count(*) from solid_queue_jobs where finished_at is null and $ours"
+# ready_executions / claimed_executions <name>: how many of our jobs are in that
+# state. Unscoped, a recurring task falling due mid-step makes it 2 (I-014).
+executions() { echo "select count(*) from solid_queue_$1 e join solid_queue_jobs j on j.id = e.job_id where j.$ours"; }
 
 say "Preparing a database that has no queue tables yet"
 bin/rails db:drop db:create db:schema:load > /dev/null
@@ -221,11 +224,14 @@ say "A job that is running when SIGTERM arrives goes back to the queue"
 export SOLID_QUEUE_SHUTDOWN_TIMEOUT=3
 start_puma
 runner 'QueueSmokeJob.perform_later(20); puts "enqueued a 20s job"'
-wait_for "the job is claimed by the worker" "select count(*) from solid_queue_claimed_executions" "1" 30
+wait_for "the job is claimed by the worker" "$(executions claimed_executions)" "1" 30
 stop_puma 25
+# What a recurring task falling due during the stop leaves behind: it must not
+# be counted as the interrupted job.
+runner 'SolidQueue::RecurringJob.perform_later("nil"); puts "enqueued a recurring-task job"'
 expect_sql "the interrupted job is unfinished" "$unfinished" "1"
-expect_sql "it is ready to be picked up again" "select count(*) from solid_queue_ready_executions" "1"
-expect_sql "it is no longer claimed" "select count(*) from solid_queue_claimed_executions" "0"
+expect_sql "it is ready to be picked up again" "$(executions ready_executions)" "1"
+expect_sql "it is no longer claimed" "$(executions claimed_executions)" "0"
 expect_sql "it is not marked failed" "select count(*) from solid_queue_failed_executions" "0"
 expect_sql "queue processes left registered" "select count(*) from solid_queue_processes" "0"
 
