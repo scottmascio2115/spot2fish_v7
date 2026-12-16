@@ -159,27 +159,122 @@ RSpec.describe 'One-click unsubscribe', type: :request do
       expect(response.media_type).to eq('text/html')
     end
 
+    # Both flags pinned for the token's member in each example, so none
+    # depends on the other flag's env default.
+    def email_flags(winback:, trophy:)
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winback_email, user).and_return(winback)
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, user).and_return(trophy)
+    end
+
+    def turbo_template(path)
+      post path, headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream template')
+    end
+
     it 'links to the email settings' do
+      email_flags(winback: true, trophy: false)
+
       post unsubscribe_path(token: token, type: 'winback'), params: one_click
 
       link = response.parsed_body.at_css('#unsubscribe a[href="/me/edit"]')
       expect(link.text.strip).to eq('Manage email settings')
+      expect(link['class'].to_s.split).to include('m3-btn', 'm3-btn--text')
       expect(link['class'].to_s.split).not_to include('m3-btn--filled')
 
-      turbo = { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
-      post unsubscribe_path(token: token), headers: turbo
-      template = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream template')
+      template = turbo_template(unsubscribe_path(token: token))
       expect(template.inner_html).to include('Manage email settings', 'href="/me/edit"')
     end
 
-    it 'leaves out the settings link when winback_email is off for the member' do
-      allow(FeatureFlag).to receive(:enabled?).and_call_original
-      allow(FeatureFlag).to receive(:enabled?).with(:winback_email, user).and_return(false)
+    it 'shows the settings link when only trophy_beaten_notice is on for the member' do
+      email_flags(winback: false, trophy: true)
+
+      post unsubscribe_path(token: token, type: 'trophy_beaten'), params: one_click
+
+      expect(response).to have_http_status(:ok)
+      link = response.parsed_body.at_css('#unsubscribe a[href="/me/edit"]')
+      expect(link.text.strip).to eq('Manage email settings')
+      expect(link['class'].to_s.split).to include('m3-btn', 'm3-btn--text')
+      expect(link['href']).not_to include(token)
+
+      template = turbo_template(unsubscribe_path(token: token, type: 'trophy_beaten'))
+      expect(template.inner_html).to include("You're unsubscribed", 'Manage email settings', 'href="/me/edit"')
+      expect(user.reload.email_opt_outs).to eq(%w[trophy_beaten])
+    end
+
+    it 'leaves out the settings link when no email switch flag is on for the member' do
+      email_flags(winback: false, trophy: false)
+
+      post unsubscribe_path(token: token, type: 'trophy_beaten'), params: one_click
+
+      expect(response.body).to include("You're unsubscribed")
+      expect(response.body).not_to include('Manage email settings')
+      expect(response.parsed_body.at_css('#unsubscribe a[href="/me/edit"]')).to be_nil
+
+      template = turbo_template(unsubscribe_path(token: token, type: 'winback'))
+      expect(template.inner_html).to include("You're unsubscribed")
+      expect(template.inner_html).not_to include('Manage email settings')
+    end
+
+    it 'checks the flags for the token member, not whoever is signed in' do
+      email_flags(winback: false, trophy: false)
+      signed_in = create(:user)
+      allow(FeatureFlag).to receive(:enabled?).with(:winback_email, signed_in).and_return(true)
+      allow(FeatureFlag).to receive(:enabled?).with(:trophy_beaten_notice, signed_in).and_return(true)
+      sign_in signed_in
 
       post unsubscribe_path(token: token, type: 'winback'), params: one_click
 
       expect(response.body).to include("You're unsubscribed")
       expect(response.body).not_to include('Manage email settings')
+    end
+
+    # QA (S2F-045): the real flag stages, no FeatureFlag stub. Under
+    # FEATURE_TROPHY_BEATEN_NOTICE=admins the link follows the token member's
+    # admin bit, whoever is signed in.
+    it 'follows the real trophy_beaten_notice=admins stage for the token member, with winback_email off' do
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('FEATURE_WINBACK_EMAIL', anything).and_return('off')
+      allow(ENV).to receive(:fetch).with('FEATURE_TROPHY_BEATEN_NOTICE', anything).and_return('admins')
+      admin_member = create(:user, admin: true, email_enrolled: true)
+
+      post unsubscribe_path(token: admin_member.generate_token_for(:unsubscribe), type: 'trophy_beaten'),
+           params: one_click
+      expect(response.parsed_body.at_css('#unsubscribe a[href="/me/edit"]')&.text&.strip).to eq('Manage email settings')
+
+      sign_in admin_member
+      post unsubscribe_path(token: token, type: 'trophy_beaten'), params: one_click
+      expect(response.body).to include("You're unsubscribed")
+      expect(response.body).not_to include('Manage email settings')
+    end
+
+    it 'renders the settings link exactly once when both email switch flags are on' do
+      email_flags(winback: true, trophy: true)
+
+      post unsubscribe_path(token: token), params: one_click
+
+      expect(response.parsed_body.css('a[href="/me/edit"]').size).to eq(1)
+      expect(user.reload.email_enrolled).to be(false)
+    end
+
+    # QA (S2F-045), criterion 4: one rule. For the same member, the
+    # unsubscribe page offers the link exactly when /me/edit has an Emails switch.
+    [[true, true], [true, false], [false, true], [false, false]].each do |winback, trophy|
+      it "offers the link exactly when /me/edit has an email switch (winback #{winback}, trophy #{trophy})" do
+        email_flags(winback: winback, trophy: trophy)
+
+        post unsubscribe_path(token: token, type: 'winback'), params: one_click
+        link_shown = response.parsed_body.at_css('#unsubscribe a[href="/me/edit"]').present?
+
+        sign_in user
+        get edit_my_profile_path
+        switches = response.parsed_body.css('md-checkbox[name^="user[email_preferences]"]')
+                           .map { |box| box['name'][/\[(\w+)\]\z/, 1] }
+
+        expect(switches).to eq(EmailPreferences::TYPES.select.with_index { |_t, i| [winback, trophy][i] })
+        expect(link_shown).to eq(winback || trophy)
+      end
     end
 
     it 'works for a member whose record no longer passes validation' do

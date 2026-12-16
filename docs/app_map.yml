@@ -262,6 +262,8 @@ features:
       for both comes from TrophyBeatenNotice::Copy. Email and push name
       species, category and measurements only: never either spot or the new
       holder; the email links to /trophies. trophy_beaten_notified_at is never rendered or serialized.
+      The mailer re-checks Trophy.visible at render (S2F-046): a trophy hidden
+      after the job queued the email gets no message, silently.
       The job logs one line: trophy id + status word.
 
   - id: feed
@@ -473,10 +475,11 @@ features:
     notes: >-
       Render avatars with avatar_tag. Uploads go through photo moderation.
       The Emails fieldset posts user[email_preferences][<type>] = "0"/"1"
-      (hidden "0" first). ProfilesController::EMAIL_SWITCH_FLAGS maps each type
+      (hidden "0" first). EmailPreferences::SWITCH_FLAGS maps each type
       to the flag that shows its switch (winback -> winback_email,
       trophy_beaten -> trophy_beaten_notice, the same per-member check
-      TrophyBeatenNotice uses); email_switches drives both the view (fieldset
+      TrophyBeatenNotice uses); email_switches (User#email_switch_types,
+      also the unsubscribe page's settings link) drives both the view (fieldset
       only when any switch shows, switches in that order) and profile_params,
       which permits only those keys, and User#email_preferences=
       sets email_opt_outs in memory so the normal update saves it (a save
@@ -729,8 +732,10 @@ features:
       footer keeps /email_enroll. A typed email (EmailPreferences::TYPES) always
       gets its typed link. TripSummaryMailer and IosAnnouncementMailer (several
       recipients / prospects) keep the /email_enroll footer.
-      The result links "Manage email settings" to /me/edit (winback_email flag,
-      checked for the token's member), where the per-type switch lives.
+      The result links "Manage email settings" to /me/edit when the member has any email
+      switch (any email switch flag, EmailPreferences::SWITCH_FLAGS via
+      User#email_switch_types, checked for the token's member, never
+      current_user), where the per-type switch lives.
       Types: winback (S2F-012) and trophy_beaten (S2F-033, the "your record
       was beaten" email, TrophyBeatenMailer in the trophies feature; its
       unsubscribe page names "notices when another angler beats your trophy
