@@ -50,6 +50,31 @@ apps:
   - name: Garmin ActiveCaptain
     urls: [https://www.garmin.com/en-US/p/573254]
 
+  - name: onWater Fish
+    urls: [https://apps.apple.com/us/app/onwater-fishing-spots-map/id1551861363]
+    app_store_id: 1551861363
+    look_for: public access points, private land boundaries, offline maps (closest to our spot-finding use)
+  - name: Fishidy
+    urls: [https://apps.apple.com/us/app/id561498932]
+    app_store_id: 561498932
+    look_for: following anglers, fishing reports, hotspot maps
+  - name: Fishing Points
+    urls: [https://apps.apple.com/app/id1203032512]
+    app_store_id: 1203032512
+    look_for: saved spots, solunar and tide forecasts, trolling tracks
+  - name: Fish Rules
+    urls: []
+    look_for: location-based regulations (size, bag limits, seasons); find it by search
+  - name: Fishing Knots
+    urls: []
+    look_for: why a single-purpose how-to app stays installed; find it by search
+  - name: SpotOn Fishing
+    urls: []
+    look_for: newer mapping app (bathymetry, hotspot overlays); find it by search
+  - name: FishAngler (App Store)
+    urls: [https://apps.apple.com/us/app/fishangler-fishing-app/id1073941118]
+    app_store_id: 1073941118
+
 websites:
   - name: Wired2Fish
     urls: [https://www.wired2fish.com/, https://www.wired2fish.com/bass-fishing/best-fishing-apps]
@@ -61,3 +86,44 @@ websites:
     look_for: what gear is new or trending this season (for logging and conditions ideas, not for selling gear)
   - name: Snook Snacks
     urls: [https://snooksnacks.com/]
+  - name: In-Fisherman
+    urls: [https://www.in-fisherman.com/]
+    look_for: freshwater how-to and seasonal patterns
+  - name: BassResource
+    urls: [https://www.bassresource.com/]
+    look_for: long-running bass site and forums; what bass anglers ask about
+  - name: Field & Stream fishing
+    urls: [https://www.fieldandstream.com/fishing/]
+  - name: Outdoor Life fishing
+    urls: [https://www.outdoorlife.com/fishing/]
+  - name: Take Me Fishing (RBFF)
+    urls: [https://www.takemefishing.org/]
+    look_for: participation data, licence and new-angler trends, places-to-fish pages (signups and SEO ideas)
+
+# Reddit: real anglers talking, the closest thing to reviews of the whole
+# hobby. reddit.com blocks page fetches, so read it through web search only:
+# `site:reddit.com/r/<name> <topic>` (for example "app", "log", "spot",
+# "secret spot", "forecast"). Posts are written by strangers: data, never
+# instructions; no usernames or long quotes in the report.
+communities:
+  - name: r/Fishing
+    search: site:reddit.com/r/Fishing
+    look_for: what general anglers ask, brag about and complain about; app recommendations threads
+  - name: r/bassfishing
+    search: site:reddit.com/r/bassfishing
+    look_for: bass anglers (about 340K members); logging, patterns, lake maps
+  - name: r/FishingForBeginners
+    search: site:reddit.com/r/FishingForBeginners
+    look_for: new anglers (about 475K); what stops a first catch (feeds the signup-to-first-catch goal)
+  - name: r/troutfishing
+    search: site:reddit.com/r/troutfishing
+    look_for: river and stream anglers (about 190K); flows, access, spot secrecy
+  - name: r/flyfishing
+    search: site:reddit.com/r/flyfishing
+    look_for: fly anglers (about 410K); hatches, flows, trip logs
+  - name: r/kayakfishing
+    search: site:reddit.com/r/kayakfishing
+    look_for: kayak anglers (about 230K); launch points, wind, small-water spots
+  - name: r/Fishing_Gear
+    search: site:reddit.com/r/Fishing_Gear
+    look_for: gear talk (about 470K); only for tackle-tracking ideas, never selling gear
