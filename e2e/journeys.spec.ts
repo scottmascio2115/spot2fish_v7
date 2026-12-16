@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
   PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
-  runId, seedAnglers, signIn, signedInPage, stubCalls, submitSignIn, typeInto, waitForMail,
+  runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
 // Complete angler journeys, walked start to finish in a real browser against
@@ -199,6 +199,100 @@ test.describe('angler journeys', () => {
     await context.close();
   });
 
+  // A Save click that starts no submission must fail there, saying so, and
+  // not ten seconds later at a missing flash that could mean anything. Here
+  // the form's submission is cancelled before it starts (S2F-043).
+  test('submitting helper names a click that did not submit the form', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }]);
+    const { id } = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.owner.id, name: `Unsent ${run}`, lat: '27.12345', long: '-82.65432', visibility: 'private_spot',
+      city: 'Stubhaven', state: 'Florida',
+    });
+    const owner = await signedInPage(browser, anglers.owner);
+    await owner.goto(`/spots/${id}/edit`);
+    const save = owner.locator('form md-filled-button[type="submit"]');
+    await save.evaluate((element) => {
+      const page = window as Window & { saveClicks?: number };
+      page.saveClicks = 0;
+      element.addEventListener('click', () => { page.saveClicks = (page.saveClicks ?? 0) + 1; });
+      element.closest('form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, { capture: true });
+    });
+
+    let message = '';
+    await expect(submitForm(owner, save, { timeout: 1_000 })
+      .catch((error: Error) => { message = error.message; throw error; })).rejects.toThrow(/did not submit the form/);
+    expect(message).toContain('the Save click did not submit the form');
+    // The form's own listener stopped the event, yet it did fire: say so.
+    expect(message).toContain('submit event: fired; invalid fields: none');
+    expect(message).toContain(`path /spots/${id}/edit;`);
+    expect(message).toContain('#flash: none;');
+    expect(message).toContain('form errors: none');
+    // One click, never a second one to get a submission after all.
+    expect(await owner.evaluate(() => (window as Window & { saveClicks?: number }).saveClicks)).toBe(1);
+    await owner.context().close();
+  });
+
+  // A Save the browser refuses (a field fails its constraint) fires no submit
+  // event: the message names the invalid fields, never what is in them.
+  test('submitting helper names the invalid fields of a form the browser refused to submit', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }]);
+    const { id } = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.owner.id, name: `Unsent ${run}`, lat: '27.12345', long: '-82.65432', visibility: 'private_spot',
+      city: 'Stubhaven', state: 'Florida',
+    });
+    const owner = await signedInPage(browser, anglers.owner);
+    await owner.goto(`/spots/${id}/edit`);
+    const secret = `Leaky${run.replace(/\W/g, '')}`;
+    await owner.locator('#spot_name').evaluate((field) => { (field as HTMLInputElement).value = ''; });
+    await owner.locator('#spot_text').evaluate((field, value) => {
+      field.setAttribute('pattern', '[0-9]+');
+      (field as HTMLInputElement).value = value;
+    }, secret);
+    const save = owner.locator('form md-filled-button[type="submit"]');
+
+    let message = '';
+    await expect(submitForm(owner, save, { timeout: 1_000 })
+      .catch((error: Error) => { message = error.message; throw error; })).rejects.toThrow(/did not submit the form/);
+    expect(message).toContain('submit event: not fired; invalid fields: spot[name], spot[text]');
+    expect(message).not.toContain(secret);
+    await owner.context().close();
+  });
+
+  // Only the Save button's own form counts (QA, S2F-043): a submission that
+  // another form on the page starts at the same moment must not pass for the
+  // one the click was meant to send.
+  test('submitting helper is not fooled by another form starting a submission', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }]);
+    const { id } = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.owner.id, name: `Unsent ${run}`, lat: '27.12345', long: '-82.65432', visibility: 'private_spot',
+      city: 'Stubhaven', state: 'Florida',
+    });
+    const owner = await signedInPage(browser, anglers.owner);
+    await owner.goto(`/spots/${id}/edit`);
+    const save = owner.locator('form md-filled-button[type="submit"]');
+    await save.evaluate((element) => {
+      const other = document.createElement('form');
+      document.body.append(other);
+      element.closest('form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        other.dispatchEvent(new CustomEvent('turbo:submit-start', { bubbles: true }));
+      }, { capture: true });
+    });
+
+    let message = '';
+    await expect(submitForm(owner, save, { timeout: 1_000 })
+      .catch((error: Error) => { message = error.message; throw error; })).rejects.toThrow(/did not submit the form/);
+    expect(message).toContain('the Save click did not submit the form (no turbo:submit-start; submit event: fired');
+    await owner.context().close();
+  });
+
   test('spots: private stays private, public is fuzzed for everyone else, delete', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'viewer' }]);
@@ -270,12 +364,15 @@ test.describe('angler journeys', () => {
     await owner.getByRole('link', { name: /edit/i }).first().click();
     const visibility = owner.locator('#spot_visibility');
     await chooseOption(visibility, visibility.locator('md-select-option[value="public_spot"]'));
-    // Wait for the choice to land and the menu to finish closing: a click on
-    // Save while the menu is still closing only dismisses it, and the form is
-    // never submitted.
+    // Wait for the choice to land and the menu to be told to close. (`open`
+    // turns false when the close animation starts, not when it ends. A Save
+    // click during that animation was measured to submit all the same, and
+    // while the closing menu still covers Save, Playwright waits it out: the
+    // S2F-043 row in docs/test_reliability.md.) submitForm proves the click
+    // started a submission, and fails right there, saying so, if it did not.
     await expect(visibility).toHaveJSProperty('value', 'public_spot');
     await expect(visibility.locator('md-menu')).toHaveJSProperty('open', false);
-    await owner.locator('form md-filled-button[type="submit"]').click();
+    await submitForm(owner, owner.locator('form md-filled-button[type="submit"]'));
     await expectFlash(owner, 'Spot was successfully updated.');
 
     // Public: the other angler now finds it, with the rounded location only.
@@ -328,6 +425,45 @@ test.describe('angler journeys', () => {
     await expectFlash(viewer, 'Record not found');
     expect((await visitor.request.get(publicUrl)).status()).toBe(404);
   });
+
+  // The spots journey above, made as hard as CI can make it (S2F-043): the
+  // CPU slowed four times, the visibility select at the very bottom of the
+  // viewport (its menu then opens upwards), and Save clicked the moment the
+  // waits allow. On 2026-12-14 that Save click submitted nothing.
+  test('spots: Save straight after choosing a visibility submits the form even when the menu is still closing',
+    async ({ browser }, testInfo) => {
+      const run = runId(testInfo);
+      const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'viewer' }]);
+      const name = `Quick Save ${run}`;
+      const { id } = await backdoor<{ id: number }>('spot', {
+        user_id: anglers.owner.id, name, lat: '27.12345', long: '-82.65432', visibility: 'private_spot',
+        city: 'Stubhaven', state: 'Florida',
+      });
+      const owner = await signedInPage(browser, anglers.owner);
+      await owner.goto(`/spots/${id}/edit`);
+      const visibility = owner.locator('#spot_visibility');
+      await visibility.evaluate(async (element) => {
+        await customElements.whenDefined(element.localName);
+        const { bottom } = element.getBoundingClientRect();
+        window.scrollBy(0, bottom - window.innerHeight + 2);
+      });
+      const cdp = await owner.context().newCDPSession(owner);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+      await chooseOption(visibility, visibility.locator('md-select-option[value="public_spot"]'));
+      await expect(visibility).toHaveJSProperty('value', 'public_spot');
+      await expect(visibility.locator('md-menu')).toHaveJSProperty('open', false);
+      await submitForm(owner, owner.locator('form md-filled-button[type="submit"]'));
+      await expectFlash(owner, 'Spot was successfully updated.');
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+      // Saved for real: another angler now finds it, rounded.
+      const viewer = await signedInPage(browser, anglers.viewer);
+      await viewer.goto(`/spots/${id}`);
+      const seen = viewer.locator('.m3-spot-card').filter({ hasText: name });
+      await expect(seen).toBeVisible();
+      await expect(seen.locator('.m3-spot-card__coords')).toHaveText('27.12, -82.65');
+    });
 
   test('trips: create with spots, only the creator can delete, invites send nothing', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
