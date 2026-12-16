@@ -1,7 +1,7 @@
 ---
 id: S2F-043
 title: When Save in the spot-privacy journey submits nothing, the journey fails at the click and says why (cause still open)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-031             # the work/ideas.md entry this came from
 branch: card/S2F-043-spot-privacy-journey-dropped-save
 depends_on: []          # card ids that must be merged first
@@ -14,8 +14,8 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [test, spot-privacy, frontend]
-attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 2 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 1, refine: 2 }
+risk: auto_merge/low
 pr: 307
 ---
 
@@ -84,6 +84,11 @@ The first version of this card bet on one cause: Save clicked while the `md-sele
 - 2026-12-16T02:55Z orchestrator: review fix pushed (7ff6d0f, CI gate green); back to in_review.
 - 2026-12-16T03:05Z orchestrator: re-review approved at 7ff6d0f; in_qa.
 - 2026-12-16T03:40Z orchestrator: QA pass (head 78c616f, QA test-only commit); in_checks. Only Risk applies (e2e/ and docs only).
+- 2026-12-16T03:50Z orchestrator: Risk auto_merge/low at 78c616f (CI gate success); branch 4 behind main (S2F-041), merge-tree clean: merge-conflict-resolver catch-up before release.
+- 2026-12-16T04:05Z orchestrator: catch-up merged main (02a6b65, CI gate green), not clean (journeys.spec.ts changed on main); back to in_review, then QA and Risk again.
+- 2026-12-16T04:20Z orchestrator: re-review approved (diff identical) and QA pass at 02a6b65; in_checks. Releases after S2F-042 (oldest ready first); will need another catch-up then.
+- 2026-12-16T04:45Z orchestrator: second catch-up to d265ebd (7a448bb, CI gate green), not clean (journeys.spec.ts); in_review, QA and Risk again.
+- 2026-12-16 QA round 2: pass on catch-up merge 02a6b65 (no new commits).
 - 2026-12-16 QA: pass; added test "submitting helper is not fooled by another form starting a submission" (78c616f, test-only).
 
 ## Dev
@@ -128,39 +133,70 @@ The first version of this card bet on one cause: Save clicked while the `md-sele
   - CI gate on 7ff6d0f: green (2026-12-16 02:28Z).
 
 ## Review
-History: round 1 on 91229f7: changes (1 finding: self-test did not pin the submit/invalid parts of the message, and a form-level listener could hide the submit event). Round 2 (this one) on 7ff6d0f.
+History: round 1 on 91229f7: changes (1 finding: self-test did not pin the submit/invalid parts of the message, and a form-level listener could hide the submit event). Round 2 on 7ff6d0f: approve, no findings. Round 3 (this one): diff-identity check after the catch-up merge, on 02a6b65.
 
-Range: merge base dcf8ab8 (main c79abf5) .. head 7ff6d0f2dc3a846e955558327c45b6abf6d816bb. CI gate on the head: success (2026-12-16T02:25Z). Diff: `docs/test_reliability.md`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts` only. No app, config, `.github/` or gate-script change; no gate_integrity.
+Diff identity: same
+- old base dcf8ab898cacbd82deb4b49fed036d75be02dd0d .. old head 78c616f99573439329473e8d835aa4b9141b1b99
+- new main 021085eb768313b69deccd00232bbd582ac9e8ba .. new head 02a6b65093295d7974da5f7726968c94001ff4cb
+- `diff <(git diff old-base old-head | grep -v '^index ') <(git diff new-main new-head | grep -v '^index ')` is empty. merge-base(new main, new head) = 021085e. The merge parents are 78c616f and 021085e. Files: `docs/test_reliability.md`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts` (193+/6-).
+- CI gate on 02a6b65: completed, success.
 
 Verdict: approve
 
 No findings.
 
-Round-1 finding 1 resolved: (a) `e2e/support/journey.ts:155-189` listens for `turbo:submit-start`, `submit` and `invalid` in the capture phase on `window`, filtered to its form (`event.target === form` / `form.contains(field)`). Window capture runs before the form's own capture listeners, so a form-level `stopImmediatePropagation` cannot hide the event. All three listeners are removed in `finally` and the handle is disposed. (b) The self-test (`e2e/journeys.spec.ts:205-237`) keeps its form-level cancel and now asserts `submit event: fired; invalid fields: none`. (c) The new invalid-fields test (`e2e/journeys.spec.ts:239-264`) asserts `submit event: not fired; invalid fields: spot[name], spot[text]` and that the field value is absent. Red first: 7591e61 (tests) comes before 7ff6d0f (helper), and `## Dev` records the red output. Still one click, values never read, no re-click, poll timeout only overridden in the self-tests.
+QA commit 78c616f, which came after the round-2 approval, was also read. It is test-only (`e2e/journeys.spec.ts` +30): "submitting helper is not fooled by another form starting a submission". It dispatches `turbo:submit-start` from a different form, and it asserts the rejection and the exact message (`no turbo:submit-start; submit event: fired`). It weakens nothing and changes no helper. It uses fixture coordinates on a private spot, and only the owner sees them. The rest of the round-2 notes still apply. No new route or file, so the app map and `route_coverage.yml` are unaffected. No `.github/` or gate-script change, so no gate_integrity.
 
-Optional: none. The PR body now uses the re-cut four criteria, claims no fix and gives the measurements. The old-numbering lines in `## Dev` are marked.
+Optional: none.
 
-Checked again and fine: every privacy `expect` in the spots journey is unchanged. No `waitForTimeout`, `toPass`, skip or retries. `chooseOption`, `typeInto`, `expectFlash` and `whatThePageShows` are unchanged. The doc rows match design decision 7. No new route or file, so the app map and `route_coverage.yml` are unaffected.
-
-Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (both self-tests fail without the change: red at be9fea6 and 7591e61; no stub replaces `submitForm`) · 10 n/a · 11 n/a (no new UI; journeys run at both viewports) · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (self-tests red at be9fea6/7591e61; QA's test was red against the filter-removed mutant, per ## QA; no stub replaces `submitForm`) · 10 n/a · 11 n/a (no new UI; journeys run at both viewports) · 12 ok
 
 ## QA
-History: round 1 on 7ff6d0f, then QA pushed test-only 78c616f (this section).
+History: round 1 on 7ff6d0f, pass, with QA's test-only commit 78c616f. Round 2 (this one) on the catch-up merge 02a6b65093295d7974da5f7726968c94001ff4cb.
 
-Worktree /home/user/wt/S2F-043, local `bin/e2e` (ports 3000/4010), `--retries=0`. Flag: none. iOS: false.
+Worktree /home/user/wt/S2F-043, local `bin/e2e` (PORT=3143, stubs 4143, backdoor 4144, smtp 4145, `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw043`), `--retries=0`. Flag: none. iOS: false.
+The merge changed nothing in the card's own lines. The `+`/`-` lines of `git diff origin/main...HEAD -- e2e docs` are identical to the card's delta at 78c616f. `origin/main` (021085e) is an ancestor of the head. The diff is still 3 files and 199 lines.
 
 | # | Criterion | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Spots journey passes with Save through `submitForm` | pass | `bin/e2e e2e/journeys.spec.ts -g "spots: " --retries=0 --repeat-each 20`: 80/80, which includes the journey 20/20 on journeys-desktop and 20/20 on journeys-mobile. Also 5/5 per project in a separate run. Diff: the Save line is `submitForm(...)`, followed by `expectFlash('Spot was successfully updated.')`. |
-| 2 | A click that starts no submission fails at the click with the named message, and clicks once | pass | "submitting helper names a click that did not submit the form" (message text, `submit event: fired`, path/#flash/form errors, `saveClicks === 1`) and "...names the invalid fields..." (`spot[name], spot[text]`, value absent) both green on both projects. **QA added** "submitting helper is not fooled by another form starting a submission": no existing test failed when the helper's `event.target === form` filter was removed. With that mutant my test was red on both projects (`rejects.toThrow()`: promise resolved); with the real helper it is green 5/5 per project. |
-| 3 | Throttled probe: Save still submits, viewer sees `27.12, -82.65` | pass | Probe in the same 80/80 run: 20/20 per project. |
-| 4 | Privacy assertions as strong as before; only `e2e/` and the doc change | pass | `git diff origin/main...HEAD` touches only `e2e/journeys.spec.ts`, `e2e/support/journey.ts` and `docs/test_reliability.md`. In the spots journey only the Save line and its comment changed; every privacy `expect` is intact. No skip, fixme, slow, `waitForTimeout`, `toPass` or retries. `spec/test_reliability/hygiene_spec.rb` 11/11. `bin/test-hygiene` is clean. `bin/tests-accompany-code --base origin/main`: no app change. `bin/risk-score`: `auto_merge (tier low)`, no gate_integrity. |
+| 1 | Spots journey passes with Save through `submitForm` | pass | `bin/e2e e2e/journeys.spec.ts -g "spots: \|submitting helper" --retries=0 --repeat-each 5`: 50/50 passed. That includes "spots: private stays private, public is fuzzed for everyone else, delete" 5/5 on journeys-desktop and 5/5 on journeys-mobile. The card's Notes ask for `--repeat-each 2` after a rebase. CI `Playwright e2e` passed on 02a6b65. |
+| 2 | A click that starts no submission fails at the click with the named message, and clicks once | pass | The same run: "submitting helper names a click that did not submit the form", "...names the invalid fields of a form the browser refused to submit" and "...is not fooled by another form starting a submission" (QA, round 1) each passed 5/5 per project. |
+| 3 | Throttled probe: Save still submits, viewer sees `27.12, -82.65` | pass | "spots: Save straight after choosing a visibility submits the form even when the menu is still closing": 5/5 per project in the same run. |
+| 4 | Privacy assertions as strong as before; only `e2e/` and the doc change | pass | The only `-` lines in the journeys diff are the import line, the Save click and its 3-line comment. Every privacy `expect` is kept. The branch adds no `waitForTimeout`, `toPass`, skip, fixme, slow or retries. The `toPass` at line 339 and the sleeps come from main. `spec/test_reliability/hygiene_spec.rb`: 11/11. `bin/test-hygiene`: clean. `bin/tests-accompany-code --base origin/main`: "No behaviour change in app/ or lib/". `bin/risk-score`: `auto_merge (tier low, 6 structural points, 3 files, 199 lines)`, no gate_integrity. |
 
-Design decision 7 (doc rows): checked. The 2026-12-13 row reads "Superseded by the row below" and keeps the `chooseOption` fix. The 2026-12-14 row gives the symptom with run 49332199945, "Not proven", the lead and why the measurements disproved it, why the trace and log could not be read, and "Open, instrumented". It says "Fixed" nowhere.
-Unhappy paths: none of signed out, another user's record, blocked user or the `:app` variant applies, because nothing in `app/` changed. The mobile viewport is covered by journeys-mobile. SPEC_CLOCK: n/a, since no RSpec spec was added or changed. Mutation config: no file in the diff is listed.
-Gap (not blocking): no test notices if `submitForm` fails to remove its window listeners (the `stop()` in `finally`). Each test opens a fresh page, so leftover listeners have no visible effect.
-Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` (passed), `bin/lint` (passed), and the e2e runs above. The full `bin/verify` was not run; the CI gate covers it.
+Merged file as a whole: `bin/e2e e2e/journeys.spec.ts --retries=0` (one pass): 34 passed and 4 failed. The 4 failures are skipper and logbook on both projects, and the cause is local only. `bin/e2e` hard-codes the Azure and Content Safety stub URLs to port 4010, so with stubs on 4143 Skipper answers "hit a snag" and no moderation call arrives (same as `## Dev`). They are not caused by this card, and CI `Playwright e2e` on the head is green. The S2F-041 bite journey that came in with the merge passed locally.
+CI on 02a6b65: `CI gate` success. `Playwright e2e`, `Tests accompany code`, `ERB lint + migration guard + test hygiene`, `ESLint + tsc` and `Vitest` all succeeded.
+Design decision 7 (doc rows): unchanged by the merge, so the round-1 check stands.
+Unhappy paths: none apply (no `app/` change). Mobile is covered by journeys-mobile. SPEC_CLOCK: n/a (no RSpec spec changed). Mutation: n/a (no listed file).
+Ran: `bin/verify --fast` (passed: 1994 examples, 0 failures, 63 pending) and `bin/spec-for --no-system` (passed), plus the e2e runs and checks above. The full `bin/verify` was not run; the CI gate covers it.
+No new commits from QA in this round. The head is unchanged at 02a6b65.
 Post-merge (release step, from Notes): read the next nightly Flake detection run on main for both repetitions of the spots journey, and record the run id.
-Test-only commit pushed: 78c616f. The orchestrator should re-score risk on that head and wait for `CI gate` on it.
 
 Verdict: pass
+
+## Risk
+History: first scoring, on 78c616f.
+
+Verdict: auto_merge
+Tier: low. Structural points: 6 (size only; 3 files, 199 lines: `e2e/journeys.spec.ts`, `e2e/support/journey.ts`, `docs/test_reliability.md`).
+Hard stops: none (no `gate_integrity`: no `playwright.config.ts`, `.github/` or script change, no test turned off).
+Coverage: changed-line coverage 100.0% (0/0 executable Ruby lines; no `app/` or `lib/` change), tier needs 80%. Full suite on 78c616f without system specs (cloud session, no Chrome): 4655 examples, 0 failures, 63 pending; line coverage 97.54%. The e2e specs this card changes run in the CI `e2e` job.
+CI: `CI gate` on 78c616f: completed, success (27 check runs).
+Branch state: 5 ahead and 4 behind `origin/main` (S2F-041 021085e merged). A trial merge (`git merge-tree`) is clean, with no conflict in `e2e/journeys.spec.ts`. The CI result is for the unrebased head; a merge is fine, and a rebase would need criteria 1 to 3 re-run once (`--repeat-each 2`).
+Gaps: none. (QA's non-blocking note about `submitForm` listener cleanup is not a risk gap.)
+
+## Conflicts
+History: first catch-up, 2026-12-16 (main at S2F-041 merge 021085e; merge 02a6b65, no conflicts, not clean because of shared `e2e/journeys.spec.ts`, CI gate success). Second catch-up, 2026-12-16 (main at S2F-042 merge d265ebd), below.
+
+Merge `origin/main` into the branch (no rebase, no force-push): no conflicts. Merge commit 7a448bb (`Merge origin/main into card/S2F-043-spot-privacy-journey-dropped-save`), pushed.
+- Shared file: `e2e/journeys.spec.ts`. Main (S2F-042) changed the bite mode journey's confirmations from snackbars to the tally card's `.m3-bite-mode__last-action` line and added the "bite mode: fast taps leave the Log and Done buttons clickable" journey (with a new `bite_history` e2e backdoor command). This branch (S2F-043, PR 307) added the `submitForm` self-tests, the probe and the spots journey's Save through `submitForm` (~205-470). These are separate hunks and git merged them on its own. Both sides' tests are kept unchanged. Main's other files (bite mode controller/views/SCSS, backdoor, request specs) are not in this card's diff.
+- Quick checks on 7a448bb: `bin/verify --fast` passed (1994 examples, 0 failures, 63 pending); `bin/lint` passed. Criteria 1 to 3 re-run: `bin/e2e e2e/journeys.spec.ts -g "spots: |submitting helper|bite mode" --repeat-each 2 --retries=0` 28/28 (spots journeys, probe, three submitting-helper self-tests and both bite mode journeys, 2 runs each on journeys-desktop and journeys-mobile).
+- Catch-up: not clean. The merge had no conflicts, and `git diff <old base> <old head>` equals `git diff <new main> <new head>` (apart from `index` lines). It is not clean because `e2e/journeys.spec.ts` is both in the card's diff and among the files main changed since the old base.
+  - old base 021085eb768313b69deccd00232bbd582ac9e8ba
+  - old head 02a6b65093295d7974da5f7726968c94001ff4cb
+  - new main d265ebd2b61318bee975967c9f495d8ec5f56ecf
+  - new head 7a448bb292b3d0dd0816b675319f5c0727c0c90f
+- CI gate on 7a448bb: completed, success (2026-12-16T03:42:06Z)
+
+Verdict: resolved
+

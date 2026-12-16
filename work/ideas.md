@@ -183,7 +183,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-015: Follow-ups from the win-back and trophy-notice reviews
 - Kind: polish
 - Source: reviewers/privacy-auditor, 2026-12-13
-- Status: new
+- Status: carded (S2F-045, S2F-046, S2F-047; judge 2026-12-16 second tech-debt loop, health pick 1 of 2, score 3.8; slice items 1-3 only, item 4 stays open)
 - Items: (1) unsubscribe page "Manage email settings" link is gated only by winback_email, so a trophy_beaten unsubscribe shows no link when only trophy_beaten_notice is on (S2F-035 review); (2) TrophyBeatenMailer renders later via deliver_later without re-checking Trophy.visible (S2F-033 privacy LOW); (3) welcome-back card close leaves focus on BODY and the button sits inside role=status (S2F-024 review); (4) `bin/rails fonts:material_symbols` fails since Google Fonts returns /l/font?kit= URLs (S2F-021 dev).
 - Value: low-medium  ·  Effort: S each
 
@@ -364,7 +364,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-033: The sample.png test fixture is a corrupt PNG
 - Kind: health
 - Source: maintainer
-- Status: new
+- Status: carded (S2F-044; judge 2026-12-16 second tech-debt loop, health pick 2 of 2, score 3.7)
 - Problem: `spec/fixtures/files/sample.png` (70 bytes) has a valid PNG signature and IHDR, so `file`/`identify` say "PNG 1x1". But its IDAT chunk has a bad CRC and a truncated zlib stream (`inflate err -5: incomplete or truncated stream`), and the IEND chunk is malformed. `convert sample.png x.jpg` fails with `IDAT: CRC error ... no images defined`. It is the default "valid photo" in 13 spec files (37 references): photo_uploads_spec "photos it accepts", azure_storage_flow_spec (avatar/post uploads, ModeratePhotoJob screening), stored_photo_location_scrub_spec ("a photo that never had a position"), trophies/posts request specs, and the feed, catches and profile-edit system specs. It also feeds spec/storage/production_round_trip.rb and the legacy-adapter seed.
 - Risk if ignored: these specs check that an image nobody can decode is accepted, stored, screened and left unscrubbed. Content sniffing reads only the header, so they pass. But any spec that resizes, scrubs, re-encodes or makes a variant of "a normal PNG" is testing an error path without anyone knowing, and a regression in real PNG handling (the moderation JPEG pipeline from S2F-030, GPS scrub, thumbnails) could pass CI.
 - Proposal: replace it with a real, small, metadata-free PNG (for example 16x16 RGBA, generated once and checked in). If a corrupt file is wanted somewhere, add it as `corrupt.png` and use it on purpose. Then run the 13 files and fix any that change behaviour.
