@@ -263,6 +263,36 @@ test.describe('angler journeys', () => {
     await owner.context().close();
   });
 
+  // Only the Save button's own form counts (QA, S2F-043): a submission that
+  // another form on the page starts at the same moment must not pass for the
+  // one the click was meant to send.
+  test('submitting helper is not fooled by another form starting a submission', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }]);
+    const { id } = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.owner.id, name: `Unsent ${run}`, lat: '27.12345', long: '-82.65432', visibility: 'private_spot',
+      city: 'Stubhaven', state: 'Florida',
+    });
+    const owner = await signedInPage(browser, anglers.owner);
+    await owner.goto(`/spots/${id}/edit`);
+    const save = owner.locator('form md-filled-button[type="submit"]');
+    await save.evaluate((element) => {
+      const other = document.createElement('form');
+      document.body.append(other);
+      element.closest('form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        other.dispatchEvent(new CustomEvent('turbo:submit-start', { bubbles: true }));
+      }, { capture: true });
+    });
+
+    let message = '';
+    await expect(submitForm(owner, save, { timeout: 1_000 })
+      .catch((error: Error) => { message = error.message; throw error; })).rejects.toThrow(/did not submit the form/);
+    expect(message).toContain('the Save click did not submit the form (no turbo:submit-start; submit event: fired');
+    await owner.context().close();
+  });
+
   test('spots: private stays private, public is fuzzed for everyone else, delete', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'viewer' }]);
