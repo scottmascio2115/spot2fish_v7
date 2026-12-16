@@ -4,7 +4,8 @@ require 'rails_helper'
 
 # The welcome-back card (S2F-021) closes in place (S2F-024): its close button
 # removes it with the reusable `dismissible` Stimulus controller, no request
-# and no page load. Runs at desktop and mobile widths.
+# and no page load. Closing it by keyboard puts focus on the feed list (S2F-047),
+# not back on <body>. Runs at desktop and mobile widths.
 RSpec.describe 'Feed welcome-back card', :js, type: :system do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -29,13 +30,16 @@ RSpec.describe 'Feed welcome-back card', :js, type: :system do
       page.execute_script('window.welcomeBackSamePage = true')
       within('#welcome-back-card') do
         expect(page).to have_text('Welcome back!')
-        find("button[aria-label='Dismiss welcome back']").click
+        close = find("button[aria-label='Dismiss welcome back']")
+        page.execute_script('arguments[0].focus()', close)
+        close.send_keys(:enter)
       end
 
       expect(page).to have_no_css('#welcome-back-card')
       expect(page).to have_no_text('Welcome back!')
       expect(page.evaluate_script('window.welcomeBackSamePage')).to be(true)
       expect(page).to have_current_path(feed_path)
+      expect(page.evaluate_script('document.activeElement.id')).to eq('feed_items')
 
       Capybara.reset_sessions!
       sign_in_as(returning_angler)

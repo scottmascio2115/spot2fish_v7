@@ -1,27 +1,32 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest"
+import { describe, it, expect, afterEach } from "vitest"
 import DismissibleController from "../../../app/javascript/controllers/dismissible_controller.js"
 import { mount, teardown } from "../test_helper.js"
 
-const HTML = `
+// The card, a close button, and the list focus should land on after the close.
+const page = (focusTarget, feedAttrs = "") => `
   <main>
-    <div id="card" data-controller="dismissible">
+    <section id="card" data-controller="dismissible"${
+      focusTarget === undefined ? "" : ` data-dismissible-focus-target-value="${focusTarget}"`
+    }>
       <p>Welcome back!</p>
       <button type="button" aria-label="Dismiss welcome back" data-action="dismissible#close">x</button>
-    </div>
-    <p id="sibling">The rest of the feed</p>
+    </section>
+    <div id="feed_items"${feedAttrs}><p id="sibling">The rest of the feed</p></div>
   </main>
 `
 
+const closeWithButton = (element) => {
+  const button = element.querySelector("button")
+  button.focus()
+  expect(document.activeElement).toBe(button)
+  button.click()
+}
+
 describe("dismissible_controller", () => {
-  let element
-
-  beforeEach(async () => {
-    ;({ element } = await mount("dismissible", DismissibleController, HTML))
-  })
-
   afterEach(teardown)
 
-  it("close removes the controller element", () => {
+  it("close removes the controller element", async () => {
+    const { element } = await mount("dismissible", DismissibleController, page())
     expect(document.getElementById("card")).toBe(element)
 
     element.querySelector("button").click()
@@ -29,5 +34,53 @@ describe("dismissible_controller", () => {
     expect(document.getElementById("card")).toBeNull()
     expect(element.isConnected).toBe(false)
     expect(document.getElementById("sibling")).not.toBeNull()
+  })
+
+  it("close moves focus to the focus target", async () => {
+    const { element } = await mount("dismissible", DismissibleController, page("#feed_items"))
+
+    closeWithButton(element)
+
+    expect(element.isConnected).toBe(false)
+    expect(document.activeElement).toBe(document.getElementById("feed_items"))
+  })
+
+  it("close adds tabindex -1 to a non-focusable target", async () => {
+    const { element } = await mount("dismissible", DismissibleController, page("#feed_items"))
+    expect(document.getElementById("feed_items").hasAttribute("tabindex")).toBe(false)
+
+    closeWithButton(element)
+
+    expect(document.getElementById("feed_items").getAttribute("tabindex")).toBe("-1")
+  })
+
+  it("close keeps an existing tabindex", async () => {
+    const { element } = await mount("dismissible", DismissibleController, page("#feed_items", ' tabindex="0"'))
+
+    closeWithButton(element)
+
+    const feed = document.getElementById("feed_items")
+    expect(feed.getAttribute("tabindex")).toBe("0")
+    expect(document.activeElement).toBe(feed)
+  })
+
+  it("close without a focus target only removes the element", async () => {
+    const { element } = await mount("dismissible", DismissibleController, page())
+
+    closeWithButton(element)
+
+    expect(element.isConnected).toBe(false)
+    expect(document.getElementById("feed_items").hasAttribute("tabindex")).toBe(false)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it("close with a missing target does not throw", async () => {
+    const { element, controller } = await mount("dismissible", DismissibleController, page("#nowhere"))
+
+    expect(() => controller.close()).not.toThrow()
+
+    expect(element.isConnected).toBe(false)
+    expect(document.getElementById("feed_items").hasAttribute("tabindex")).toBe(false)
+    expect(document.activeElement).toBe(document.body)
   })
 })
