@@ -208,6 +208,7 @@ RSpec.describe SpotPatterns do
   end
 
   it 'asks only for the plucked columns when there is nothing to name' do
-    expect(count_queries { patterns.top_species }).to eq(1)
+    empty = patterns
+    expect(count_queries { empty.top_species }).to eq(1)
   end
 end

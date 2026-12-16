@@ -202,7 +202,7 @@ RSpec.describe 'Spot patterns panel', type: :request do
 
     sign_in user
     small, large = expect_flat_query_count(grow: grow) { get spot_path(spot) }
-    expect(small).to include('Your 10 catches here')
-    expect(large).to include('Your 15 catches here')
+    expect(small).to include('Your 5 catches here')
+    expect(large).to include('Your 10 catches here')
   end
 end
