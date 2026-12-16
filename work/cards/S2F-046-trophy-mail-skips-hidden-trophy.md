@@ -1,7 +1,7 @@
 ---
 id: S2F-046
 title: A trophy-beaten email is not sent if the new record went under review or private before it went out
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released               # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-046-trophy-mail-skips-hidden-trophy
 depends_on: []          # card ids that must be merged first
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [spot-privacy, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/low
 pr: 311
 ---
 
@@ -95,7 +95,12 @@ idea I-015 item 2. Real sends were approved 2026-12-15, so it can now happen.
   - The mailer is not in config/mutation.yml (the judge confirmed this), so the mutation check does not run on it. The two examples plus "still sends while the trophy is visible" pin both arms of the guard.
 
 ## Review
-History: round 1 (this one).
+History: round 1 approve (main d265ebd, head c291a0e; later head 26e5eb0); round 2 diff identity after catch-up merge (this one).
+
+Diff identity: same. Old range d265ebd2b61318bee975967c9f495d8ec5f56ecf..26e5eb003cc88ef62a6979dcb8c33adfe6f9060c, new range 65967552e4d6e0b5246254fb4db4f87d91618cd5..d9fcc0bba3804f70e51669ef1a8ba1095ee897c0 (merge base of the new head = new main). The diffs match apart from `index` lines. Earlier verdict stands. CI gate: success on d9fcc0b.
+
+Round 1 review follows unchanged.
+
 
 Range: main d265ebd2b61318bee975967c9f495d8ec5f56ecf (merge base = main), head c291a0ede2e3864d3bfe496ad76d409d20a3beff. CI gate: success on c291a0e.
 
@@ -133,3 +138,38 @@ History: round 1 (this one), 2026-12-16, on c291a0e; test-only commit pushed, ne
 - Ran: `bin/verify --fast` (pass), `bin/spec-for --no-system` over the card's files (169 examples, 0 failures), `bin/rubocop` and `bin/test-hygiene` on the spec files (clean). Full `bin/verify` not run (CI gate on 26e5eb0 is the full run).
 
 Verdict: pass
+
+## Risk
+Verdict: auto_merge
+Tier: low. Structural 11 points (+5 jobs_mail app/mailers/trophy_beaten_mailer.rb, +6 size), 4 files, 131 lines.
+Changed-line coverage 100.0% (1/1); the low tier needs 80%.
+Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 4702 examples, 0 failures, 63 pending. System specs rely on `CI gate`.
+CI gate: success on d9fcc0b (all workflows green, including RSpec (system), Playwright e2e, Brakeman). Branch is caught up with origin/main (merge commit d9fcc0b).
+Gaps: none. Sanity check: the guard is a single `Trophy.visible.exists?` early return and the specs cover both the hidden and the visible case. No schema, no new coordinate or privacy surface.
+Hard stops: none.
+History: round 1 auto_merge/low on 26e5eb0; round 2 re-scored on d9fcc0b after catch-up, unchanged.
+
+## Privacy
+privacy-auditor, 2026-12-16, PR 311 26e5eb0 vs d265ebd: 1 finding (LOW). Closes the earlier LOW (Trophy.visible re-checked at render: under review, private catch, reported catch).
+- LOW app/mailers/trophy_beaten_mailer.rb:20: previous_catch is not re-checked; its measurement goes only to its own owner, so no cross-user leak. Fragile pattern only; revisit if the copy ever names data from a catch the recipient doesn't own.
+
+## Conflicts
+History: round 1 (2026-12-16), catch-up merge of main 6596755 (S2F-043).
+
+- Files: none conflicted. Main changed only `docs/test_reliability.md`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts`. The card changed `app/mailers/trophy_beaten_mailer.rb`, `docs/app_map.yml` and two specs. The two sides share no files.
+- Merge: `git merge --no-edit origin/main` (ort, no conflicts), commit "Merge origin/main into card/S2F-046-trophy-mail-skips-hidden-trophy".
+- Quick checks: `bin/rspec spec/mailers/trophy_beaten_mailer_spec.rb spec/jobs/trophy_beaten_notice_job_spec.rb` (48 examples, 0 failures), `bin/verify --fast` passed. No view or JS file conflicted, so no `bin/lint`.
+- Catch-up: clean. Old base d265ebd2b61318bee975967c9f495d8ec5f56ecf, old head 26e5eb003cc88ef62a6979dcb8c33adfe6f9060c, new main 65967552e4d6e0b5246254fb4db4f87d91618cd5, new head d9fcc0bba3804f70e51669ef1a8ba1095ee897c0. `git diff <old base> <old head>` and `git diff <new main> <new head>` are identical once `index` lines are removed.
+- CI gate on d9fcc0b: success (2026-12-16)
+
+Verdict: resolved
+
+## Release
+- 2026-12-16 releaser: merged PR 311 (squash) as 0dce2da1763127529b51f1beca72f999c3989c84 on head d9fcc0b. Re-checked: QA pass, Risk auto_merge, hard_stops [] from bin/risk-score on d9fcc0b, CI gate success, mergeable, up to date with main, no migration. Previous release (rollback target): Heroku v184, commit 65967552e4d6 (S2F-043), current at merge. Deploy is automatic on main; release-watcher next.
+
+Release watch (2026-12-16, release-watcher):
+- Heroku v185 (commit 0dce2da1763127529b51f1beca72f999c3989c84), released 2026-12-16T05:41:44Z, status succeeded. Previous v184 / 6596755.
+- Post-deploy gate: run 49728591463, success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49728591463).
+- Sentry watch: the 30-minute background `watch` was stopped by the sandbox's background time limit before it printed a verdict. A foreground `watch --since 2026-12-16T05:41:44Z` at 06:38Z (55 minutes after release, 2 checks) returned healthy; no regression reasons. Latest monitor.yml run (05:13Z) green and before release.
+- Undone: nothing. Fix idea: none.
+Status: released

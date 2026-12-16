@@ -1,7 +1,7 @@
 ---
 id: S2F-044
 title: The photo specs upload a PNG that really decodes, and the broken one is tested on purpose
-status: in_review
+status: ready_to_release
 idea: I-033
 branch: card/S2F-044-real-sample-png-fixture
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 313
 ---
 
@@ -91,3 +91,58 @@ No Playwright test applies: nothing a person sees or does changes, and no e2e te
 - bin/e2e: not applicable (card: no Playwright test applies).
 - Files changed: `spec/fixtures/files/sample.png` (new 96-byte 16x16 RGBA PNG, refiner's command), `spec/fixtures/files/corrupt.png` (old bytes, byte-identical to origin/main's sample.png), `spec/services/photo_fixtures_spec.rb` (new, generator command in header), `spec/services/content_moderation_service_spec.rb`, `spec/jobs/moderate_photo_job_spec.rb`, `spec/services/photo_location_scrubber_spec.rb`, `spec/services/stored_photo_location_scrub_spec.rb`, `spec/requests/azure_storage_flow_spec.rb`, `docs/app_map.yml` (photo_fixtures_spec under moderation specs).
 - For the reviewer: (1) The Azurite "is analysed from storage" example now sets `ActiveStorage.variant_processor = :mini_magick` for its duration (restored in `ensure`), the same thing the HEIC block in that file does in an `around` hook. The test environment does not set a processor, so it gets the Rails default `:vips`. ruby-vips is not bundled, so the Vips analyzer records no width/height, and the criterion-6 check could never hold in test. Production sets `:mini_magick` (config/environments/production.rb:35), whose analyzer records them. This is not an app defect and no config was changed. (2) No app finding: every spec that used the old bytes passed unchanged with the new ones. The system specs (`profile_edit`, `catches`, `feed`) could not run locally (this sandbox's chromedriver 147 does not match Chrome 158 and the driver download host is blocked), so CI's system-spec job is their proof. Git shows the fixture as `sample.png` modified + `corrupt.png` added (same content as a `git mv` + new file; git's rename detection pairs it this way). `sample.heic` not touched.
+
+## Review
+- History: round 1 (this one).
+- Reviewed: main 65967552e4d6e0b5246254fb4db4f87d91618cd5, head d79c2a9fec621d0d074b2d5d2c56b1de3e986530 (merge base = main, so no catch-up merge).
+
+Verdict: approve
+
+Findings: none.
+
+Checked:
+- Criterion 1: new `sample.png` is 96 bytes, chunks IHDR(13)/IDAT(39)/IEND(0), all CRCs valid (re-checked independently with zlib); `spec/services/photo_fixtures_spec.rb` asserts decode to 16x16, a non-flat pixel, JPEG conversion, the chunk list and CRCs, IHDR 16x16/8-bit/colour type 6, and size 51..1024. Generator command is in the header as the card asks.
+- Criterion 2: `content_moderation_service_spec.rb` "transcodes the sample.png fixture..." asserts JPEG, 16x16 and a safe Result; `moderate_photo_job_spec.rb` "records a safe verdict..." asserts one Azure post, a `safe` PhotoScreening, no Sentry capture.
+- Criterion 3: `corrupt.png` is byte-identical to main's `sample.png` (same sha1); used only in the three criterion-3 examples; assertions match the card (PermanentError, `unreadable_image`, no Azure call; one `failed` screening with attempts 1, one Sentry capture, never safe).
+- Criterion 4: decode checks added to the scrubber and stored-scrub specs; the `equal` and byte-equality assertions are unchanged.
+- Criterion 5: the diff only adds lines to specs; nothing deleted, skipped, pending, loosened or tagged `allow_n_plus_one`. No change under `app/`, `lib/`, `config/`, `db/`, `bin/`, `.github/`, spec helpers or `spec/support/`.
+- Criterion 6: `azure_storage_flow_spec.rb:108` asserts width/height 16. It switches `ActiveStorage.variant_processor` to `:mini_magick` for that example and restores it in `ensure`. This matches production (`config/environments/production.rb:35`) and the existing HEIC block in the same file; it is spec-only and does not loosen anything.
+- `docs/app_map.yml`: the new spec is listed under `moderation` specs.
+- CI: `CI gate` success on d79c2a9, with `Storage specs (Azurite)`, `Storage production mode (Azurite)`, `RSpec (system)` and `RSpec (non-system)` all succeeding. No gate paths are touched, so no `gate_integrity` stop.
+- Test-driven: 9e2dd21 (specs only) comes before d03c25b (fixtures); `## Dev` has a `Red first:` line for each example, and explains the two that could not be red: the size boundary guard, and the corrupt.png examples, which describe existing behaviour and could only be red on the missing fixture. No Playwright test is needed (card says so: no user-visible change, no new route).
+- Untrusted input: not triager/feedback/release-sourced; no new host, env var, route or surface.
+
+Optional:
+- `azure_storage_flow_spec.rb:112` saves and restores only `variant_processor`, while the HEIC block at :149 also saves `variant_transformer`. That is harmless here because analysis does not use the transformer, but an `around` hook like the HEIC one would keep the file consistent.
+
+Review-only principles: 1 n/a · 2 n/a · 3 ok (no disabled checks added) · 4 n/a (no new AzureService path) · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok (new examples were red on the old bytes or the missing fixture per `## Dev`; Azure is stubbed only at the HTTP boundary, never the service under test) · 10 n/a · 11 n/a · 12 ok
+
+## QA
+- History: round 1 (this one), head d79c2a9fec621d0d074b2d5d2c56b1de3e986530. No tests added, nothing pushed.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | sample.png is a real 16x16 PNG, IHDR/IDAT/IEND with valid CRCs, no metadata, 51..1024 bytes | pass | Independent check (python zlib, not the spec): 96 bytes, IHDR 13 / IDAT 39 / IEND 0, every CRC valid; `convert` gives a 16x16 JPEG; `identify` reports 2 colours. `photo_fixtures_spec.rb` :50, :61, :73 green. With main's bytes put back, :50 and :61 fail (the size example passes on 70 bytes by design, it is a boundary guard). An extra tEXt/eXIf chunk would fail :61's exact chunk list. |
+| 2 | Moderation really runs on it (JPEG to Azure, safe screening, no Sentry) | pass | `content_moderation_service_spec.rb:93` and `moderate_photo_job_spec.rb:288` green. Both fail with the old bytes back in sample.png. They assert JPEG magic + 16x16 + safe Result, and one post + `status: 'safe'` + no Sentry. |
+| 3 | corrupt.png = old bytes, used on purpose | pass | sha1 of corrupt.png == sha1 of origin/main sample.png (b8538dfc...). `convert` refuses it (IDAT CRC error). Used only in content_moderation_service_spec:103, moderate_photo_job_spec:302, photo_fixtures_spec:77. They assert PermanentError `unreadable_image` with no Azure post, and one `failed` screening with attempts 1, one Sentry capture, never safe. If the service stopped raising or the job marked the photo safe, these examples would fail. |
+| 4 | GPS scrub leaves sample.png untouched and decodable | pass | `photo_location_scrubber_spec.rb:87` (`equal` kept, decode added) and `stored_photo_location_scrub_spec.rb:56` (no upload, download == fixture, decodes 16x16) green. Both fail with the old bytes. |
+| 5 | Every old user passes, nothing weakened | pass | `git diff origin/main...HEAD -- spec` has no removed lines and no skip/pending/focus/allow_n_plus_one. The 9 listed non-system spec files: 192 examples, 0 failures under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. `bin/test-hygiene` clean. `bin/risk-score --base origin/main`: auto_merge, tier low, no gate_integrity path. System specs (profile_edit/catches/feed) can't run here: `RSpec (system)` succeeded on the head. |
+| 6 | Azurite storage checks pass, width/height 16 recorded | pass (CI) | Azurite can't run here. On d79c2a9, `Storage specs (Azurite)` and `Storage production mode (Azurite)` succeeded and `CI gate` succeeded. The processor switch is restored in `ensure` and matches production.rb. |
+
+- Gates on the head (check-runs API): CI gate, RSpec (system/non-system), Playwright e2e, Tests accompany code, Changed JS lines are tested: all success. The diff touches no file in `config/mutation.yml` (specs and fixtures only), so there is no mutation run.
+- Unhappy paths (signed out, other user, blocked, mobile, :app): n/a, because there is no app or UI change. Flag: none. iOS: false.
+- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over sample.png/corrupt.png/photo_fixtures_spec (229 examples, 0 failures). Full `bin/verify` not run (CI gate is the full proof).
+
+Verdict: pass
+
+## Risk
+- History: round 1 (this one), head d79c2a9fec621d0d074b2d5d2c56b1de3e986530.
+
+Verdict: auto_merge
+
+- Tier low, 6 structural points (size only: 9 files, 146 lines, all under `spec/` plus one `docs/app_map.yml` line). Exit code 0.
+- Changed-line coverage: 100.0% (0 of 0 executable lines; no app code changed). Tier needs 80%.
+- Hard stops: none. No `gate_integrity` path, no app, lib, config or db change.
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session: system specs cannot start Chrome): 4701 examples, 0 failures, 63 pending (pre-existing). Line coverage 97.55%.
+- CI: `CI gate` completed success on d79c2a9 (covers `RSpec (system)`, both Azurite storage workflows, Playwright). Only non-success check runs are "Already passed on its pull request?" (skipped, by design).
+- Gaps: none. Script output sanity-checked; nothing raised.

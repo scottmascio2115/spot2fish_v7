@@ -1,7 +1,7 @@
 ---
 id: S2F-045
 title: The "You're unsubscribed" page links to email settings whenever the member has an email switch there
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-015             # the work/ideas.md entry this came from
 branch: card/S2F-045-unsubscribe-settings-link-any-email-flag
 depends_on: []          # card ids that must be merged first
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [frontend, test, check]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/low
 pr: 310
 ---
 
@@ -146,3 +146,38 @@ Plan (written before reading the code): AC1/AC2/AC3 prove with request specs on 
 - Dev DB: user 1 was opted out of trophy_beaten by the manual POST and opted back in afterwards.
 
 Verdict: pass
+
+## Risk
+Verdict: auto_merge
+- Head 57d9e7b. Tier low, 6 structural points (size only), 7 files, 192 lines. No hard stops, no schema, no flag stage change.
+- Changed-line coverage 100% (4/4), tier needs 80%. Gaps: none.
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud, no Chrome): 4705 examples, 0 failures. System specs covered by CI gate.
+- CI gate: success on head (all workflows green, incl. RSpec system, Playwright, Brakeman, Production boot).
+- Sanity check: flag read from @member, not current_user; unsubscribe auth skips, skip_analytics and no-referrer untouched. No raise.
+- Branch is 1 commit behind main (6596755); not rebased, no conflict check run here.
+- History: first round.
+
+## Visual
+History: round 1 (this one), 2026-12-16, branch head 57d9e7b vs origin/main 6596755 (main's extra commit is e2e-only).
+
+Setup: own worktree, scratch DB `spot2fish_visual_s2f-045` (seeded), port 3261, both runs with `FEATURE_WINBACK_EMAIL=off FEATURE_TROPHY_BEATEN_NOTICE=on`. Pages: the default list (`/`, `/discover`, `/feed?seed=1&at=…`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`) plus, through an untracked scratch spec, `/unsubscribe?token=<qa-angler>&type=trophy_beaten`: the confirm page, the Turbo Stream result (page button) and the plain HTML POST result (one-click path), each in light and dark (`colorScheme`). Viewports: desktop (Desktop Chrome 1280) and mobile (Pixel 7). 32 captures; comparison run twice, 32/32 within threshold both times. Because a text button is under the 1% pixel threshold, every branch capture was also captured and compared byte-for-byte with main.
+
+Differences (screenshots kept at `/tmp/pw045/keep/visual/S2F-045/baseline/` = main, `/tmp/pw045/keep/visual/S2F-045-branch/baseline/` = branch, `{desktop,mobile}/<name>.png`; diff masks in `/tmp/pw045/diffs/`):
+- `unsubscribe-result-html-{light,dark}`, `unsubscribe-result-turbo-{light,dark}`, desktop and mobile: **intended**. AC1 "With `trophy_beaten_notice` on and `winback_email` off ... shows a 'Manage email settings' link to `/me/edit`." Main shows heading + sentence only; branch adds the `m3-btn--text` link below the sentence, left-aligned with the content (button padding inset as usual), primary-colour label readable in both schemes (blue on light, light blue on dark), no overlap, no horizontal scroll at 412 px. In the Turbo captures the button shows its tonal hover/press state layer because the pointer is still where the Unsubscribe button was clicked: the M3 state layer, correct styling, not a regression.
+- `profiles` (desktop and mobile): **noise**. Card order swaps (Captain Joe / Marina Reyes); `AnglerRanker` is seeded per login (`RankingSeed` from `current_sign_in_at`) and each run signs in afresh; the card does not touch the directory.
+- Everything else, including `/me/edit` (the controller now delegates `email_switches`) and the unsubscribe confirm page: byte-identical to main.
+- New-page judgement: no new page. Pre-existing and not from this card: the "Mark Spot" FAB floats over directory cards on `/profiles` (same on main).
+
+Verdict: pass
+
+## Privacy
+privacy-auditor, 2026-12-16, PR 310 57d9e7b vs d265ebd: 0 findings. Signed-out page unchanged in auth; @member from the signed unsubscribe token, never current_user (spec pins it); link carries no token; no-referrer kept. Note: link visibility depends on FeatureFlag.enabled?(flag, member); re-check if a future flag is keyed on something other than the member.
+
+## Conflicts
+merge-conflict-resolver, 2026-12-16, PR 310: merged origin/main 0dce2da into the branch (merge commit fc250ca, no rebase, no force-push).
+- Conflicted files: none (auto-merge). Overlapping file: `docs/app_map.yml`. Main (S2F-046) added a note to the trophies feature (mailer re-checks Trophy.visible at render); this branch edited the profiles notes (EmailPreferences::SWITCH_FLAGS, User#email_switch_types) and the unsubscribe notes (settings link for any email switch flag). Different hunks, both kept as is.
+- Other main changes (S2F-043 e2e journeys + docs/test_reliability.md, S2F-046 TrophyBeatenMailer + specs) touch no file in this card's diff.
+- Quick check: card Verify specs + profile_edit + main's trophy_beaten mailer/job specs, 111 examples, 0 failures; `bin/app-map --check` OK; `bin/verify --fast` passed.
+- Catch-up: not clean (docs/app_map.yml is changed on both main and the card). Old base d265ebd, old head 57d9e7b, new main 0dce2da, new head fc250ca. Card diff `git diff d265ebd 57d9e7b` vs `git diff 0dce2da fc250ca`: identical except two app_map.yml hunk-header line offsets (+2 lines from main's trophies note) and `index` lines.
+CI gate on fc250ca: success (2026-12-16).
+Verdict: resolved
