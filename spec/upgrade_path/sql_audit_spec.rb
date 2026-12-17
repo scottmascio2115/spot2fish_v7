@@ -200,6 +200,60 @@ RSpec.describe UpgradePath::SqlAudit do
     end
   end
 
+  # QA (S2F-073): the exemption is exactly one statement shape on one table.
+  describe 'the edges of the trip_emails exemption' do
+    let(:live) { %w[users trips trip_emails trip_emails_archive] }
+
+    def guarded(*statements) = audit("SET lock_timeout = '5s'", *statements, 'RESET lock_timeout', live:)
+
+    it 'still calls a CASCADE drop of trip_emails unsafe (it would take dependent objects with it)' do
+      expect(guarded('DROP TABLE "trip_emails" CASCADE').migrations.first.unsafe)
+        .to contain_exactly(a_string_matching(/\Adrop table on a live table: DROP TABLE trip_emails CASCADE/))
+    end
+
+    it 'still calls a multi-table drop that names trip_emails unsafe' do
+      expect(guarded('DROP TABLE "trip_emails", "users"').migrations.first.unsafe)
+        .to contain_exactly(a_string_matching(/\Adrop table on a live table: DROP TABLE trip_emails, users/))
+    end
+
+    it 'still calls a drop of a table whose name only starts with trip_emails unsafe' do
+      expect(guarded('DROP TABLE "trip_emails_archive"').migrations.first.unsafe)
+        .to contain_exactly(a_string_matching(/\Adrop table on a live table: DROP TABLE trip_emails_archive/))
+    end
+
+    it 'allows the drop under SET LOCAL lock_timeout, and notes it again once the transaction ends' do
+      result = audit('BEGIN', "SET LOCAL lock_timeout = '10s'", 'DROP TABLE "trip_emails"', 'COMMIT',
+                     'DROP TABLE IF EXISTS "trip_emails"', live:)
+
+      expect(result.migrations.first.unsafe).to be_empty
+      expect(result.migrations.first.notes)
+        .to contain_exactly(a_string_matching(/no lock_timeout: DROP TABLE IF EXISTS trip_emails\z/))
+      expect(result).to be_unguarded_locks
+    end
+
+    it "notes the drop when lock_timeout was switched off with SET lock_timeout = '0'" do
+      result = audit("SET lock_timeout = '0'", 'DROP TABLE "trip_emails"', live:)
+
+      expect(result.migrations.first.notes).to contain_exactly(a_string_matching(/brief exclusive lock on trip_emails/))
+      expect(result).to be_unguarded_locks
+    end
+
+    it 'reads the guarded drop out of a JSON production log the same way' do
+      lines = ["SET lock_timeout = '5s'", 'DROP TABLE "trip_emails"', 'RESET lock_timeout'].map do |sql|
+        JSON.generate(time: '2026-12-12T00:00:00.000Z', level: 'DEBUG', env: 'production',
+                      message: "  \e[1m\e[35m (0.4ms)\e[0m  \e[1m\e[35m#{sql}\e[0m")
+      end
+      log = ['== 20270101000000 DropTripEmails: migrating ===', *lines,
+             '== 20270101000000 DropTripEmails: migrated (0.01s) ==='].join("\n")
+
+      migration = described_class.new(log, live).run.migrations.first
+
+      expect(migration.statements.map(&:sql)).to eq(['DROP TABLE trip_emails'])
+      expect(migration.unsafe).to be_empty
+      expect(migration.notes).to be_empty
+    end
+  end
+
   it 'reports each migration with its verdict' do
     report = audit('CREATE INDEX "index_users_on_created_at" ON "users" ("created_at")').report
 
