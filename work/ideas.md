@@ -511,3 +511,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: replace the gem and Shepherd with a small in-house tour. A Stimulus `tour` controller shows the existing steps from `config/tours/feed/index.en.yml` in a Material 3 popover anchored to each step's target, skips steps whose target is hidden (today's mobile rule in `_abraham.html.erb`), and records completion in the existing `abraham_histories` table (keep the table and its rows; rename later if wanted). Load it as a deferred, lazily imported module only when `show_onboarding_tour?` is true, and delete `abraham.js`, the `abraham`/`shepherd.js`/`js-cookie` dependencies if nothing else uses them, and the `_tour.scss` Shepherd skin. Keep `config.x.onboarding_tour_enabled` and the `:onboarding` system spec and the first e2e journey as the proof.
 - Value: medium (removes an unmaintained dependency and a render-blocking script from every page)  ·  Effort: M
 - Risks: the tour is the first thing a new angler sees, so the visual diff (`playwright.visual.config.ts`) and both viewports must pass, and the iOS `:app` variant must still skip or show it as today. No data is lost: completion history stays in `abraham_histories`. Check `js-cookie` and the `Cookies` global for other users before removing them. Touches schema: no. iOS: indirectly (web layout inside the shell), run `bin/ios-test` once.
+
+## I-047: Retire flag lapsed_anglers_admin
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `lapsed_anglers_admin` (the lapsed-angler counts on /admin) has been on for everyone since 2026-12-14T01:43:42Z, more than 3 days, and `bin/flag cleanup` (run 2026-12-17 09:56Z) lists it as `retire`. A flag that never changes again is dead code and one more branch to read. (Replaces PR 329, whose I-042 number collided with the Ruby 3.4 idea.)
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 5b85a23: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove the `FeatureFlag.enabled?(:lapsed_anglers_admin, current_user)` check in app/views/admin/dashboard/index.html.erb (always render the win-back section) and the off path, update the comment in app/views/admin/dashboard/_winback.html.erb, delete the flag-off spec in spec/requests/admin_spec.rb and keep the "shown" specs green, delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (admin-only panel already on). Touches schema: no. iOS: no.
