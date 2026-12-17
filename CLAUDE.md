@@ -8,7 +8,7 @@ Rails app for anglers: save fishing spots, group them into trips, and chat with 
 
 ## Stack
 
-- Ruby 3.3.14, Node 24+, Rails 8.1.x, PostgreSQL
+- Ruby 3.4.13, Node 24+, Rails 8.1.x, PostgreSQL
 - Auth: Devise (`User#admin` gates admin features)
 - Frontend: ERB + Material Design 3 SCSS, esbuild + Sass (no Node framework)
 - Background: Active Job on Solid Queue (jobs stored in Postgres, run by a supervisor inside Puma: `config/puma.rb`, no worker dyno; dev runs jobs in-process, specs use the `:test` adapter); Redis for cache + Action Cable · AI: `AzureService` (`app/controllers/ai_controller.rb`)

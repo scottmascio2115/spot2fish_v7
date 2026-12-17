@@ -16,8 +16,9 @@ RSpec.describe 'Pinned Ruby version' do
     gemfile_ruby = Rails.root.join('Gemfile').read[/^ruby ['"]([^'"]+)['"]/, 1]
     expect(gemfile_ruby).to eq(pinned)
 
+    # Bundler appends the patchlevel (`ruby 3.4.13p195`); it names the same release.
     lock_ruby = Rails.root.join('Gemfile.lock').read[/^RUBY VERSION\n\s+ruby (\S+)/, 1]
-    expect(lock_ruby).to eq(pinned)
+    expect(lock_ruby&.sub(/p\d+\z/, '')).to eq(pinned)
   end
 
   it 'runs the suite on the pinned Ruby' do
