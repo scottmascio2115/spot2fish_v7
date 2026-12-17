@@ -58,7 +58,6 @@ RSpec.describe 'db_integrity:preflight rake task' do
       insert('user_spots', user_id: user.id, spot_id: spot.id)
       insert('spot_trips', trip_id: trip.id, spot_id: spot.id)
       insert('trip_users', trip_id: trip.id, user_id: user.id)
-      create(:trip_email, trip: trip)
       create(:email_prospect)
     end
 
