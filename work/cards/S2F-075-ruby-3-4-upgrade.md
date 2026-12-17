@@ -1,7 +1,7 @@
 ---
 id: S2F-075
 title: The app runs on Ruby 3.4.13, so the runtime keeps getting security fixes until 2028
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-042
 branch: card/S2F-075-ruby-3-4-upgrade
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [check, test, run-app]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: hard_stop/medium
 pr: 327
 ---
 
@@ -148,31 +148,19 @@ not yet confirmed: see Design decision 1 and criterion 2.
   - (d) Gem warnings seen on 3.4, not fixed here: activesupport json/encoding.rb "detected duplicate key priority" (job payloads) and the parser gem's "parser/ruby34 … running 3.4.13". Both are listed in the PR body.
 
 ## Review
-History: round 1 (this one), no earlier rounds.
+History: round 1 approve (base 4f357541 .. head 470389f0, CI gate green, 0 findings, 2 optional nits: guard treats non-vendor bundles under Rails.root as ours; anonymous `&` in a block no longer parses on 3.3). Round 2 (this one): diff-identity check after the PR 327 clean catch-up.
 
 Verdict: approve
 
-Range: base 4f3575419b36f56c66db866f6c013f8a1d10b280 (origin/main = merge-base) .. head 470389f085c9d07a1db5455c6d7f665bac04fd84, 19 files. `CI gate` on the head: success (all workflows ran, including RSpec non-system/system, Heroku build, Runtime smoke, all three Queue in Puma jobs, Old release on the new schema, Deployed schema migrates, Storage (Azurite), Playwright e2e, mutation 1-4/4).
+Diff identity: same. Old 4f3575419b36f56c66db866f6c013f8a1d10b280..1dd5ed01f5c49e4bae295b8723546a9ab77acb37, new 1092037b7477f65cc1971ff9033c41e597627b87..944bed7f37f1fa5a60c3240ceeffe5ba2fa6a92c (new main = origin/main = merge-base; old head is an ancestor of the new head; one merge commit 944bed7f). `bin/catch-up-check` says `Catch-up: clean` (registry docs/app_map.yml changed on both sides: allowed). My own `diff` of the two diffs without `index` lines differs in one line only: the docs/app_map.yml hunk header moved from `@@ -1117,6 +1117,11 @@` to `@@ -1139,6 +1139,11 @@` because main added 22 lines above it. The 5 added lines and their context are byte-identical, and all other 18 files match exactly. The old head adds only QA's 40 spec lines (1dd5ed01) on top of the round-1 reviewed 470389f0.
 
-Findings: none blocking.
+Findings: none.
 
-Criteria:
-1. ok. The three pins agree on 3.4.13. Bundler wrote the lock as `ruby 3.4.13p195`, and the spec strips only a trailing `pNNN`, so X.Y.Z must still match exactly. `base64`/`csv` are declared in the Gemfile; both were already resolved in the lock (0.3.0, 3.3.7), so no gem version moved. CLAUDE.md Stack line updated. Outside `work/` and `docs/history/`, `grep 3.3.14` finds only the historical `docs/test_reliability.md:142` row (kept on purpose, decision 9) and `parser (3.3.14.0)`, which is a gem version and not a Ruby pin. The "pins" and "declares csv and base64" examples are recorded red on 3.3.14. The other two are consistency checks that fail if the pin moves without CLAUDE.md or the running Ruby, which is acceptable.
-2. ok for the PR. The Heroku build is green and the Dev line quotes the log installing 3.4.13. Dev Center was unreachable, and the buildpack changelog (v368 makes 3.4.13 the default) is recorded as the substitute, as the judge allowed. QA re-checks Dev Center.
-3. ok. `CI gate` is green on 470389f0.
-4. ok. The guard is loaded through the existing `spec/support` glob (`spec/rails_helper.rb` is untouched). It raises only for `category == :deprecated` at a path under `Rails.root` and not under `/vendor/`; the `start_with?('/')` check stops a sibling directory that only shares the root's name prefix from counting as ours. Everything else goes to `super` with the original keywords. The 6 guard examples cover raise, gem path, vendor, other categories and a real chilled-string mutation; all 6 are recorded red before the guard existed. `config/environments/test.rb` is unchanged, so Rails deprecations still raise as before.
-5. manual. The hook is unedited. Dev ran its fresh-ruby-build branch by hand and then the hook itself (found Ruby already present). A truly fresh session is left to QA, as the criterion says.
+Ruby 3.4 and main's additions: main brought 35 files (S2F-062 spot-patterns admin metric and migration, S2F-070/071 trip form, release/triage notes). None of them overlap the card's files except the app map registry. `CI gate` on 944bed7f is success. The run uses `.ruby-version` 3.4.13 at that sha, and the suite has the deprecation guard loaded, so main's new specs (migration spec, admin/catches/spots/trips/spot_patterns request specs, AdminMetrics, SpotPatterns) all ran green on 3.4 with Ruby `:deprecated` warnings from our code raising. The mutation 1-4/4, Old release on the new schema, Deployed schema migrates, Heroku build and Runtime smoke runs were green too. A grep of main's added Ruby/ERB lines found no 3.4 hazards (no `Hash#inspect` string assertions, no reliance on dropped default gems, frozen-string files only). PR 327 is `mergeable: true`, `mergeable_state: clean`, and its base is 1092037b.
 
-Scope: the 2 app files and 9 spec files are RuboCop autocorrections that the 3.4 target triggers (anonymous `*`/`**`/`&` forwarding, `it`). Decision 8 asks for exactly this ("If new cops fire on 3.4, fix the code"). Every one preserves behaviour, and `.rubocop.yml` is unchanged. Nothing touches `.github/`, `bin/verify`, `script/ci/`, `bin/ci-*`, the session-start hook, `config/mutation.yml`, `spec/config/pinned_values_spec.rb` or `spec/rails_helper.rb`. The gate_integrity part is CLAUDE.md only, which Scott approved. The hard stop stands whatever the verdict.
-App map: `spec/config/**` is already in `platform`'s specs, and the notes now describe the pin and the guard.
-Test-first: 10452837 (specs only) comes before 2fead31a (pin and guard), and `## Dev` has a Red first entry for each example.
-e2e: none needed (no user-visible change, no route).
+Optional: the two round-1 nits still apply.
 
-Optional:
-- `spec/support/ruby_deprecation_guard.rb`: bundles installed under `Rails.root` somewhere other than `vendor/` (for example a local `BUNDLE_PATH=.bundle`) would be treated as ours. That is harmless in CI, and a comment naming the assumption would help.
-- Because of the anonymous `&` inside a block (`app/services/stored_photo_location_scrub.rb:27`), this branch's code no longer parses on 3.3. That is fine as the Dev section explains (a Heroku rollback brings back the old slug and its own Ruby), but any future cherry-pick onto a 3.3 branch would fail to load.
-
-Review-only principles: 1 ok · 2 n/a · 3 n/a (no disables added) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 n/a · 11 n/a · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 n/a (no disables added) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 n/a · 11 n/a · 12 ok (carried over from round 1; the card's diff is unchanged)
 
 ## QA
 History: round 1 (this one), no earlier rounds.
@@ -196,3 +184,39 @@ Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system <card files>` (2553
 CI on 1dd5ed01 (QA head): `CI gate` **red**, but not because of a test. Its only failing input is "Mutants of the critical files are killed (4/4)" (job 153965123378): the mutation run itself passed ("ok: every mutant is killed or listed as equivalent. Score 100.0%", 0 survivors). The job went red at the artifact upload step: `Failed to CreateArtifact: Unable to make request: ECONNRESET`. Every other check on 1dd5ed01 passed (RSpec, Heroku build, Runtime smoke, Queue in Puma, Rollback safety, Upgrade path, Storage, Playwright, XCUITest, mutation 1-3/4). QA cannot re-run jobs (REST rerun-failed-jobs returns 403): the orchestrator must re-run Mutation testing run 49951758188 and then CI gate run 49951758063. 470389f0 had a green gate.
 
 Verdict: pass
+
+## Conflicts
+History: round 1 (this one), 2026-12-17: merged origin/main (PR 318 S2F-062, records #328, PR 324 S2F-070) into the branch.
+
+- Conflicted files: none. `git merge --no-edit origin/main` auto-merged; the only file both sides changed is `docs/app_map.yml` (this branch: platform notes for the Ruby pin and guard; main: spots/trips/catches/admin entries for S2F-062 and S2F-070). Different hunks, and both sides' entries are kept.
+- `db/schema.rb`: main only (S2F-062's `20261216100000_add_spot_patterns_seen_at_to_users`); this branch has no migration, so main's schema is used as is. Test DB migrated cleanly.
+- RuboCop 3.4 target on the merged tree: full `bin/rubocop`, 743 files, no offenses. Main's new Ruby files needed no autocorrection, so there is no extra commit.
+- Quick checks on Ruby 3.4.13: card specs (`spec/config/ruby_version_spec.rb`, `spec/config/ruby_deprecation_guard_spec.rb`, `spec/tasks`) plus every spec file main changed (non-system) ran with `RUBYOPT=-W:deprecated`: 444 examples, 0 failures. `bin/verify --fast` passed.
+- Shas: old base 4f3575419b36, old head 1dd5ed01f5c4, new main 1092037b7477, new head 944bed7f37f1 (merge commit `Merge origin/main into card/S2F-075-ruby-3-4-upgrade`, pushed).
+- `/home/user/wt/agents/bin/catch-up-check`: "Catch-up: clean (registry docs/app_map.yml changed on both sides: allowed)".
+- CI gate on 944bed7f: **success** (2026-12-17; 30 check runs succeeded, the only other one is the skipped "Already passed on its pull request?" step; RSpec, Heroku build, Runtime smoke and mutation 1-4/4 all green).
+
+Catch-up: clean
+Verdict: resolved
+
+## Risk
+Verdict: hard_stop (only hard stop is gate_integrity, approved by Scott 2026-12-17; everything else is clean)
+Tier: medium; 16 structural points (+10 dependencies Gemfile/Gemfile.lock, +6 size), 19 files, 223 lines.
+Changed-line coverage: 100.0% (3/3), tier needs 90%. Whole suite 97.56% lines.
+Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 4857 examples, 0 failures, 63 pending (Azurite specs, no Azurite here; CI ran them green).
+CI: `CI gate` success on 944bed7f (RSpec system, Playwright, Brakeman, production boot, runtime smoke, rollback safety, upgrade path all success).
+Hard stops: 1. gate_integrity: CLAUDE.md (Stack line, Ruby version). Approved by Scott in work/decisions.md.
+Gaps: none (no raise; no coordinates, privacy or schema surface touched).
+History: round 1.
+
+## Release
+- 2026-12-17 releaser: PR 327 squash-merged, merge commit bf0628e428f6ed62e25e96f25412e87a8b8da18a (pinned to head 944bed7f). Re-checked: QA pass, CI gate success on 944bed7f, mergeable/clean, up to date with main, release slot free (v201, 1092037b live). `bin/risk-score` hard_stops: gate_integrity on CLAUDE.md only, approved by Scott (decisions.md 2026-12-17 00:23Z). No schema, no flag.
+- Previous release (rollback target): v201, commit 1092037b7477f65cc1971ff9033c41e597627b87. Deploy: Heroku auto-deploy of main; release-watcher next.
+
+## Release
+- Merge bf0628e428f6ed62e25e96f25412e87a8b8da18a. Heroku release v202 (created 2026-12-17T06:18:27Z, commit bf0628e4); previous v201 (1092037b).
+- Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49990876813 (Post-deploy gate bf0628e4), success.
+- /up/ready: direct curl blocked by the session network policy (403 on integration-spot2fish.herokuapp.com); covered by the post-deploy gate (`bin/post-deploy-check`).
+- Sentry watch: 3 foreground windows of 9 minutes, all `healthy` (6 checks each), covering 06:19 to 06:49Z (30 minutes past SINCE). No new issues. monitor.yml latest run 2026-12-16, green, before SINCE.
+- Undone: nothing. Fix idea: none.
+- Status: released

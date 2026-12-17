@@ -1,7 +1,7 @@
 ---
 id: S2F-071
 title: The switched-off trip-invite jobs and mailer are deleted, so nothing in the app can turn a typed address into an account
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-071-delete-dead-trip-invite-code
 depends_on: [S2F-070]   # must be merged before dev starts (ready_to_release on 2026-12-17): this card edits the flag-off contexts S2F-070 created in the trips specs
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 330
 ---
 
 ## Why
@@ -88,3 +88,21 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-17 judge: approve (round 2): 6 criteria, both round-1 fixes applied, every Verify names a real spec or workflow; gate_integrity covered by Scott 2026-12-17, bin/ci-queue-in-puma diff limited to the three named changes. Dev starts after S2F-070 merges.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/330 (branch `card/S2F-071-delete-dead-trip-invite-code`, from origin/main 1092037 with S2F-070 merged)
+- Quick checks (2026-12-17, all passed): `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code --base origin/main` ("No behaviour change in app/ or lib/": deletions only), `bin/app-map --check`, `bin/mutation-test --subject app/models/trip.rb` ("Trip deletion": 7 mutants, 7 killed, 100%). Affected specs (trip model, retry policy, interrupted job recovery, solid queue end to end, trips controller, trips requests, trips query growth): 154 examples, 0 failures. trip_spec + retry_policy_spec green under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day.
+- CI gate on head 4bc4abf: RED. Every other job is green (RSpec both legs, Playwright e2e, Mutation testing 4/4, Queue in Puma single and cluster mode, lint, app map, Tests accompany code). The one red job is `Queue in Puma` / "Jobs run inside Puma (supervisor off must fail)". It is not a flake.
+- BLOCKER (needs_scott): that negative-control leg in `.github/workflows/queue-in-puma.yml` (lines 155-156) hardcodes the old job count: `grep -q "ok: jobs stored in the queue table (5)"` and `grep -q "FAILED: unfinished jobs: expected 0, still 5"`. With four jobs, the script now prints "(4)" and "still 4" (the log shows `FAILED: unfinished jobs: expected 0, still 4 after 60s`). The script still fails, as the leg expects, but the greps no longer match. The fix is `5` -> `4` on those two lines. The judge approved changes to `bin/ci-queue-in-puma` only and said any change to another gate file not named in the card sends it to `needs_scott`, so I did not edit the workflow. Scott: approve that two-character change (or the judge widens the card) and it is one commit on this branch.
+- Red first:
+  - `bin/rspec spec/models/trip_spec.rb` -> `Trip has no trip-invite switch, jobs or mailer`: "TripSummaryKickoffJob is still defined" (commit bbc09373, before the code was deleted).
+  - `bin/rspec spec/models/trip_spec.rb -e 'creating a trip queues no job'`: passed before the change, as the card says (a guard; invites were already off).
+  - `bin/rspec spec/jobs/retry_policy_spec.rb -e 'never leaves the email'` with `report_dropped` temporarily adding `arguments: arguments` to `extra`: "expected {... :arguments => [{:user_email => \"angler@example.com\"}]} not to include \"angler@example.com\"" (reverted).
+  - The callback assertion with a temporary `after_create :touch` in `Trip`: failed (reverted).
+- bin/e2e: not run here (Playwright cannot run in this cloud session); the journey change is type-checked by `bin/lint` (tsc) and runs in CI's Playwright job.
+- Files: deleted `app/jobs/trip_summary_kickoff_job.rb`, `app/jobs/add_user_to_trip.rb`, `app/mailers/trip_summary_mailer.rb`, `app/views/trip_summary_mailer/summary_email.html.erb`, `spec/jobs/add_user_to_trip_spec.rb`, `spec/jobs/trip_summary_kickoff_job_spec.rb`, `spec/mailers/trip_summary_spec.rb`, `spec/mailers/previews/trip_summary_mailer_preview.rb`, `spec/mailers/previews/trip_summary_preview.rb`; changed `app/models/trip.rb`, `spec/models/trip_spec.rb`, `spec/controllers/trips_controller_spec.rb`, `spec/jobs/retry_policy_spec.rb`, `spec/services/interrupted_job_recovery_spec.rb`, `spec/queue/solid_queue_end_to_end_spec.rb`, `config/mutation.yml`, `bin/ci-queue-in-puma`, `e2e/support/backdoor/commands.rb`, `e2e/journeys.spec.ts`, `docs/operations.md`, `docs/app_map.yml`.
+- For the reviewer:
+  1. Criterion 2's literal check (`Trip._create_callbacks.select { |c| c.kind == :after }` empty) can never pass: Rails adds an `autosave_associated_records_for_<assoc>` after_create callback for each of Trip's five associations. The example drops only callbacks whose filter starts with `autosave_associated_records_for_` and asserts the rest is empty. It was checked to fail with a temporary app-defined `after_create`.
+  2. `bin/ci-queue-in-puma` diff is exactly the three approved changes (enqueue line removed, with the trailing comma moved to `UserWelcomeJob`'s line, count "5" -> "4", finished list).
+  3. The card's closing grep still matches `spec/models/trip_spec.rb` only: criterion 2's own example names the deleted classes and constant. Nothing else in app/spec/lib/config/e2e/bin/script/docs (minus history) names them.
+  4. `docs/operations.md` row kept lowercase ("report and avatar notifications (record gone)") so the rest of the row is exactly as it was.

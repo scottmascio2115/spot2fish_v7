@@ -1,7 +1,7 @@
 ---
 id: S2F-070
 title: The trip form stops promising invites, and stops keeping the email addresses typed into it
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-070-trip-form-no-emails-field
 depends_on: []
@@ -335,3 +335,13 @@ History: round 2 (this one), 2026-12-17: merged origin/main 1abbbe6 (#328, recor
 - Catch-up: clean. old base 7b5335b, old head 64a87d0, new main 1abbbe6, new head 6a667cc. `bin/catch-up-check` (from /home/user/wt/agents): "Catch-up: clean".
 
 Verdict: resolved
+
+## Release
+- 2026-12-17 releaser: squash-merged PR 324 at head 6a667cc, merge commit 1092037b7477f65cc1971ff9033c41e597627b87. Previous release: v200 (config change FEATURE_SPOT_PATTERNS, 04:44Z) running commit 1abbbe6827bebc1304b9d1f3b029b73ededfdd97 (last code release v197 S2F-062). Checks re-run: hard_stops [], CI gate success on 6a667cc (05:13Z), slot free (05:22Z), PR mergeable and up to date, no release freeze. touches_schema false. Flag trip_form_without_emails off in production. Watch: release-watcher next. Note: docs/feature_flags.yml says added "2026-12-16", merged 2026-12-17 (cosmetic).
+
+## Release
+- Merge: 1092037b7477f65cc1971ff9033c41e597627b87 (PR #324). Heroku release v201 (previous v200, 1abbbe68), live 2026-12-17T05:26:20Z.
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49983717238 (Post-deploy gate, started by Heroku's deployment_status): success.
+- Sentry watch (since 05:26:20Z, 05:26 to 05:56Z): healthy (window 1: 6 checks, window 3: 5 checks, both with --since SINCE, no new issues, no regression). One middle window hit the shell timeout without output; the last window covers the full period from SINCE. monitor.yml latest run 2026-12-16, success, before SINCE.
+- Flag trip_form_without_emails is off in production: the deployed code is dark. Nothing undone, no fix idea.
+- Status: released
