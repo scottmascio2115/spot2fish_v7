@@ -33,11 +33,17 @@ RSpec.describe Trip, type: :model do
     end
   end
 
-  # describe 'callbacks' do
-  #   it 'triggers TripSummaryKickoffJob with correct params after create' do
-  #     trip = build(:trip)
-  #     expect(TripSummaryKickoffJob).to receive(:perform_later).with(anything)
-  #     trip.save
-  #   end
-  # end
+  # Trip invites were switched off and their jobs and mailer deleted (S2F-071):
+  # nothing about creating a trip can turn a typed address into an account.
+  it 'creating a trip queues no job' do
+    expect { create(:trip) }.not_to have_enqueued_job
+  end
+
+  it 'has no trip-invite switch, jobs or mailer' do
+    %w[TripSummaryKickoffJob AddUserToTrip TripSummaryMailer].each do |name|
+      expect(Object.const_defined?(name)).to be(false), "#{name} is still defined"
+    end
+    expect(Trip.const_defined?(:INVITES_ENABLED, false)).to be(false)
+    expect(Trip._create_callbacks.select { |callback| callback.kind == :after }).to be_empty
+  end
 end
