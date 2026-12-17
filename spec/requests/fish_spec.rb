@@ -62,4 +62,81 @@ RSpec.describe 'Fish (species pages)', type: :request do
       expect(response.body).not_to include('Flagged Lake')
     end
   end
+
+  # The winter section (S2F-086). The notes come from db/data/fish_winter.yml
+  # through WinterSpeciesNotes; these examples give the loader a fixed file so
+  # they don't move when the hand-written copy is edited. They run under
+  # prosopite with no opt-out: the section must add no query.
+  describe 'GET /fish/:slug winter section' do
+    let(:notice) do
+      'Spot2Fish does not report or judge ice conditions. Before you go out on any ice, check current ' \
+        "conditions and guidance from your state's fish and wildlife agency and local officials."
+    end
+    let(:winter_text) { 'Walleye hold on deep breaks and feed at dusk under the ice.' }
+
+    before do
+      create(:fish, name: 'Walleye', water_type: 'freshwater')
+      create(:fish, name: 'Red Drum', water_type: 'saltwater', fishing_techniques: 'Sight fishing the flats')
+      allow(YAML).to receive(:safe_load_file).and_call_original
+      allow(YAML).to receive(:safe_load_file).with(WinterSpeciesNotes::PATH).and_return(
+        [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => winter_text,
+           'sources' => ['https://www.dnr.state.mn.us/'] }]
+      )
+      WinterSpeciesNotes.reset!
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    def winter_section
+      Nokogiri::HTML(response.body).at_css('section#winter')
+    end
+
+    it 'shows the winter section with its anchor and the ice notice for a species with winter notes' do
+      get fish_page_path('walleye')
+
+      expect(response).to have_http_status(:ok)
+      expect(winter_section).to be_present
+      expect(winter_section.at_css('h2').text.strip).to eq('In winter and through the ice')
+      expect(winter_section.text).to include(winter_text)
+      expect(winter_section.text.squish).to include(notice)
+      expect(winter_section.text).not_to include('dnr.state.mn.us')
+      expect(response.body).not_to include('"text":"Walleye hold') # not in the FAQPage JSON-LD
+    end
+
+    it 'shows no winter section for a species without winter notes' do
+      get fish_page_path('red-drum')
+
+      expect(response).to have_http_status(:ok)
+      expect(winter_section).to be_nil
+      expect(response.body).not_to include('does not report or judge ice conditions')
+      expect(response.body).to include('How to Catch Red Drum', 'Sight fishing the flats')
+    end
+
+    it 'hides the winter section when winter_species_content is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winter_species_content, anything).and_return(false)
+
+      get fish_page_path('walleye')
+
+      expect(response).to have_http_status(:ok)
+      expect(winter_section).to be_nil
+      expect(response.body).not_to include('does not report or judge ice conditions')
+      expect(response.body).to include('How to Catch Walleye')
+    end
+
+    it 'shows the winter section only to admins at the admins stage' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+
+      get fish_page_path('walleye')
+      expect(winter_section).to be_nil
+
+      sign_in create(:user)
+      get fish_page_path('walleye')
+      expect(winter_section).to be_nil
+
+      sign_in create(:user, :admin)
+      get fish_page_path('walleye')
+      expect(winter_section).to be_present
+    end
+  end
 end

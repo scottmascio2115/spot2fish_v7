@@ -251,6 +251,48 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
     end
   end
 
+  # S2F-086: the winter section is not spot data, but it is page content the
+  # validator must cover: a cache holding the page from before the flag went on,
+  # or before the copy was edited, must get the new page at its next revalidation.
+  describe 'the species page winter section' do
+    let(:path) { fish_page_path(walleye.slug) }
+
+    def winter_notes(text)
+      allow(YAML).to receive(:safe_load_file).with(WinterSpeciesNotes::PATH).and_return(
+        [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => text, 'sources' => ['https://www.dnr.state.mn.us/'] }]
+      )
+      WinterSpeciesNotes.reset!
+    end
+
+    before do
+      allow(YAML).to receive(:safe_load_file).and_call_original
+      winter_notes('Walleye hold on deep breaks under the ice.')
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    it 'a species page revalidates to a fresh 200 when its winter section appears or changes' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'off'))
+      get path
+      flag_off_etag = response.headers['ETag']
+      expect(response.body).not_to include('id="winter"')
+
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'on'))
+      conditional_get(path, flag_off_etag)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('id="winter"', 'Walleye hold on deep breaks under the ice.')
+      flag_on_etag = response.headers['ETag']
+
+      conditional_get(path, flag_on_etag)
+      expect(response).to have_http_status(:not_modified)
+
+      winter_notes('Walleye roam the flats at last light late in the season.')
+      conditional_get(path, flag_on_etag)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Walleye roam the flats at last light late in the season.')
+    end
+  end
+
   describe 'pages that list no spots' do
     it 'keep their long public lifetime' do
       get faq_path

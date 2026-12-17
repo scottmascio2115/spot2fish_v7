@@ -1,4 +1,5 @@
 import { test, expect } from './guard';
+import { bootedLocally } from './support/smoke';
 import type { Locator, Page, APIRequestContext } from '@playwright/test';
 
 // Every page the app serves, opened once, read-only. It runs wherever the
@@ -105,6 +106,24 @@ test.describe('every public page, as a guest', () => {
     const href = await page.locator('a[href^="/fish/"]').first().getAttribute('href');
     expect(href, 'the species index links to at least one species').toBeTruthy();
     await expectPage(page, href!, h1(/how to catch/i));
+  });
+
+  // S2F-086. Behind winter_species_content: on in the CI e2e job (test env),
+  // off for guests in production until the flag reaches `on`.
+  test('a species page shows its winter section', async ({ page }) => {
+    await expectPage(page, '/fish/walleye', h1(/how to catch walleye/i));
+    const section = page.locator('section#winter');
+    if ((await section.count()) === 0) {
+      expect(bootedLocally, 'the flag is on in the CI e2e job: no winter section is a failure there').toBe(false);
+      // test-off: flag off in this environment | tracking: never skipped in the CI e2e job
+      test.skip(true, 'winter_species_content is off for guests here.');
+      return;
+    }
+
+    await expect(section.getByRole('heading', { level: 2, name: 'In winter and through the ice' })).toBeVisible();
+    await expect(section.getByText(/does not report or judge ice conditions/)).toBeVisible();
+    await page.goto('/fish/walleye#winter');
+    await expect(section).toBeInViewport();
   });
 
   test.describe('Skipper', () => {
