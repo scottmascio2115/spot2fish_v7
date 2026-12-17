@@ -10,8 +10,8 @@ RSpec.describe FeedRanker do
     instance_double(klass.name, class: klass, id: id, created_at: created_at)
   end
 
-  def ids_in_order(items, **opts)
-    described_class.new(items, now: now, **opts).ranked.map(&:id)
+  def ids_in_order(items, **)
+    described_class.new(items, now: now, **).ranked.map(&:id)
   end
 
   it 'returns an empty array for empty input' do

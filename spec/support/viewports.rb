@@ -36,12 +36,12 @@ module ViewportSizer
 end
 
 module ViewportMacros
-  def across_viewports(&block)
+  def across_viewports(&)
     VIEWPORT_SIZES.each_key do |viewport|
       context "[#{viewport}]", viewport: viewport do
         before { ViewportSizer.resize(page.driver, viewport) }
 
-        class_exec(&block)
+        class_exec(&)
       end
     end
   end

@@ -1139,6 +1139,11 @@ features:
       - e2e/pages.spec.ts
     skills: [migration, check]
     notes: >-
+      Ruby is pinned to one exact 3.4 patch in .ruby-version, the Gemfile ruby
+      line and Gemfile.lock (spec/config/ruby_version_spec.rb); csv and base64 are
+      explicit gems (bundled, not default, since 3.4). spec/support/ruby_deprecation_guard.rb
+      turns on Ruby deprecation warnings in the suite and raises on one located in
+      our code (spec/config/ruby_deprecation_guard_spec.rb).
       Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by

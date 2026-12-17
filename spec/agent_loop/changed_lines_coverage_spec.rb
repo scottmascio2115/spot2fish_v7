@@ -390,10 +390,10 @@ RSpec.describe AgentLoop::ChangedLinesCoverage do
   end
 
   describe '.cli against a real repository' do
-    def git(*args)
+    def git(*)
       _out, err, status = Open3.capture3('git', '-C', root, '-c', 'user.name=spec',
                                          '-c', 'user.email=spec@example.test',
-                                         '-c', 'commit.gpgsign=false', *args)
+                                         '-c', 'commit.gpgsign=false', *)
       raise err unless status.success?
     end
 
