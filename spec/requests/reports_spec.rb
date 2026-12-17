@@ -183,28 +183,32 @@ RSpec.describe 'Reports', type: :request do
       expect(ReportNotificationJob).to have_been_enqueued.with('SpotReport', target.id).once
     end
 
-    it 'emails the author only once, however many members report it' do
-      target = create(:spot_report, user: author, spot:)
-      follower = create(:user).tap { |angler| angler.follow(author) }
-      create(:report, reportable: target, user: follower)
+    it 'does not email an author who reports their own bite report' do
+      own = create(:spot_report, user: user, spot:)
 
-      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: target.id }
+      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: own.id }
 
-      expect(Report.where(reportable: target).count).to eq(2)
+      expect(own.reload).to be_under_review
       expect(ReportNotificationJob).not_to have_been_enqueued
     end
 
     it 'a bite report the member cannot see answers 404' do
       stranger_spot = create(:spot, :public, users: [create(:user)])
       hidden = create(:spot_report, user: author, spot: stranger_spot)
+      missing_id = SpotReport.maximum(:id).to_i + 1
 
-      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: hidden.id }
-      expect(response).to have_http_status(:not_found)
-      unseen = response.body
+      answers = [hidden.id, missing_id].map do |id|
+        post reports_path, params: { reportable_type: 'SpotReport', reportable_id: id }, as: :turbo_stream
+        [response.status, response.body]
+      end
+      expect(answers.first.first).to eq(404)
+      expect(answers.first).to eq(answers.last)
 
-      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: SpotReport.maximum(:id).to_i + 1 }
-      expect(response).to have_http_status(:not_found)
-      expect(response.body).to eq(unseen)
+      html = [hidden.id, missing_id].map do |id|
+        post reports_path, params: { reportable_type: 'SpotReport', reportable_id: id }
+        [response.status, response.location, flash.to_h]
+      end
+      expect(html.first).to eq(html.last)
 
       expect(Report.count).to eq(0)
       expect(hidden.reload).not_to be_under_review

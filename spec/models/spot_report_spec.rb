@@ -5,20 +5,22 @@ require 'rails_helper'
 # A bite report: how a spot fished, in one of four words, with an optional
 # short note and ice thickness. Crew-only for a week (S2F-089).
 RSpec.describe SpotReport, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
   around { |example| travel_to(Time.zone.local(2026, 12, 17, 15, 0, 0)) { example.run } }
 
   let(:author) { create(:user) }
   let(:spot) { create(:spot, :public, users: [author]) }
 
   def report_by(user = author, at: nil, on: spot, **attrs)
-    return create(:spot_report, user:, spot: on, **attrs) unless at
-
-    travel_to(at) { create(:spot_report, user:, spot: on, **attrs) }
+    report = create(:spot_report, user:, spot: on, **attrs)
+    report.update_columns(created_at: at, updated_at: at) if at
+    report
   end
 
   describe 'validations' do
     it 'requires one of the four bites' do
-      expect(SpotReport.bites.keys).to eq(%w[none slow good hot])
+      expect(SpotReport.bites).to eq('none' => 0, 'slow' => 1, 'good' => 2, 'hot' => 3)
       %w[none slow good hot].each do |bite|
         expect(build(:spot_report, user: author, spot:, bite:)).to be_valid
       end
@@ -88,7 +90,14 @@ RSpec.describe SpotReport, type: :model do
 
     it 'requires a spot and an author' do
       expect(build(:spot_report, user: author, spot: nil)).not_to be_valid
-      expect(build(:spot_report, user: nil, spot:)).not_to be_valid
+
+      # With no author there is nobody to check the spot against: the only
+      # complaint is the missing author.
+      private_spot = create(:spot, users: [create(:user)], visibility: :private_spot)
+      authorless = build(:spot_report, user: nil, spot: private_spot)
+      expect(authorless).not_to be_valid
+      expect(authorless.errors[:user]).to be_present
+      expect(authorless.errors[:spot]).to be_empty
     end
 
     it 'refuses a second report on the same spot within 6 hours' do
@@ -221,6 +230,9 @@ RSpec.describe SpotReport, type: :model do
       stale = bite_report(by: create(:user).tap { |u| follower.follow(u) }, at: 7.days.ago - 1.minute)
 
       expect(fresh.viewable_by?(follower)).to be(true)
+      fresh.update_columns(created_at: 7.days.ago)
+      expect(fresh.viewable_by?(follower)).to be(true)
+      expect(described_class.crew_recent(public_spot, owner)).to eq([fresh])
       expect(stale.viewable_by?(follower)).to be(false)
       expect(stale.viewable_by?(owner)).to be(false)
       expect(described_class.crew_recent(public_spot, owner)).to eq([fresh])
@@ -322,6 +334,7 @@ RSpec.describe SpotReport, type: :model do
 
     it 'goes with a deleted spot or angler even when callbacks are skipped (database cascade)' do
       first = report_by
+      UserSpot.where(spot_id: spot.id).delete_all
       Spot.where(id: spot.id).delete_all
       expect(described_class.exists?(first.id)).to be(false)
 

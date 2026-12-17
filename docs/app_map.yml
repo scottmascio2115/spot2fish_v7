@@ -74,6 +74,7 @@ features:
       public. Non-owners only see fuzzed coordinates. Mark Spot creates one from
       GPS in one tap. Spots are reverse-geocoded to city/state for card labels.
       Owners see a What works here panel from their own catches at the spot.
+      Bite reports (SpotReport): how a spot fished, crew-only for 7 days.
     routes: [/spots, /spots/:id, POST /spots/quick]
     code:
       - app/controllers/spots_controller.rb
@@ -96,6 +97,9 @@ features:
       - lib/tasks/spots.rake
       - lib/tasks/us_fishing_spots.rake
       - db/migrate/20261216100000_add_spot_patterns_seen_at_to_users.rb
+      - app/models/spot_report.rb
+      - db/migrate/20261217230000_create_spot_reports.rb
+      - spec/factories/spot_reports.rb
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -112,6 +116,8 @@ features:
       - spec/services/spot_patterns_spec.rb
       - spec/requests/spot_patterns_spec.rb
       - spec/migrations/add_spot_patterns_seen_at_to_users_spec.rb
+      - spec/models/spot_report_spec.rb
+      - spec/migrations/create_spot_reports_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
@@ -134,6 +140,13 @@ features:
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
       state's link carries from=spot_patterns.
+      Bite reports (S2F-089, no screen yet): SpotReport#viewable_by? and
+      SpotReport.crew_recent decide who sees one: the author always; anyone
+      else only if they own the spot or follow the author, within CREW_WINDOW
+      (7 days), not under review, not across a block, not a smoke-test author,
+      and they can view the spot. No public or feed scope ever includes them;
+      they carry no coordinates. Limits are on-create validations
+      (1 per spot per 6 hours, 20 per rolling day).
 
   - id: trips
     name: Trips
@@ -551,8 +564,8 @@ features:
   - id: moderation
     name: Reports, photo moderation and the admin queue
     summary: >-
-      Any feed item can be reported and is hidden until an admin reviews it.
-      Uploaded photos must be images, have their GPS position stripped, and are
+      Any feed item (bite reports included) can be reported and is hidden
+      until an admin reviews it. Uploaded photos must be images, have their GPS position stripped, and are
       screened by Azure Content Safety.
     routes: [POST /reports, /admin/reports]
     code:
@@ -601,6 +614,7 @@ features:
       - spec/requests/reports_spec.rb
       - spec/requests/reports_limit_spec.rb
       - spec/requests/admin_reports_query_growth_spec.rb
+      - spec/helpers/reports_helper_spec.rb
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
