@@ -234,6 +234,15 @@ RSpec.describe NwsForecast, :nws_stub do
       expect(forecast.status).to eq(:unavailable)
     end
 
+    it 'returns unavailable when a period time is unreadable' do
+      stub_nws_points
+      body = JSON.parse(nws_fixture('forecast'))
+      body['properties']['periods'][2]['startTime'] = 'Saturday morning'
+      stub_nws_forecast(body: body.to_json)
+
+      expect(forecast).to have_attributes(status: :unavailable, periods: [])
+    end
+
     it 'refuses a forecast URL on another host or path' do
       [
         'https://evil.example.test/gridpoints/MPX/107,69/forecast',

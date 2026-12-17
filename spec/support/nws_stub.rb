@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'webmock'
+require 'webmock/rspec/matchers'
 
 # The National Weather Service API (api.weather.gov) faked at the HTTP level
 # (WebMock), for specs that run the real NwsForecast client. Tag the example
@@ -16,6 +17,7 @@ require 'webmock'
 # both afterwards.
 module NwsStub
   include WebMock::API
+  include WebMock::Matchers # a_request(...)/have_been_made, without webmock/rspec's global hooks
 
   BASE_URL = 'https://nws.example.test'
   POSITION = '44.99,-93.12'
