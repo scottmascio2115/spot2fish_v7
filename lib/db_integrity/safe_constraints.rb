@@ -94,6 +94,10 @@ module DbIntegrity
     # Postgres never reads an invalid index, so the lookup it was added for
     # stays a full scan with nothing saying so.
     def build_lookup_index(table, columns, name: index_name(table, column: columns))
+      unless table_exists?(table)
+        return say("#{table}: table is gone (dropped by a later migration), no index to build")
+      end
+
       drop_invalid_index(table, name)
       add_index table, columns, name:, algorithm: :concurrently, if_not_exists: true
     end

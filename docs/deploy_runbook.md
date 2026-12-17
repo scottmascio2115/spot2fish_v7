@@ -367,16 +367,18 @@ Nothing is lost from the tables the old release knows. The rest:
 ### Rolling the schema back (last resort, owner only)
 
 Not part of a rollback: the old release runs on the new schema, so there is no
-reason to. If it is ever required, every migration since `954fc19` has a
-working `down` (`irreversible_migrations` in `db/rollback_safety.yml` is
-empty), and `rails db:migrate VERSION=<deployed_schema_version>` returns the
-database to exactly the old `db/schema.rb`. It must be run **after** the code
-rollback, never while the new release is serving. It destroys, for good:
-every stored job (`solid_queue_*` tables), every `trips.creator_id`, every
-`catches.trophy_revoked_at`, and the sign-in lock counters. It does not bring
-back the rows the constraint migrations deleted. Migrating up again recreates
-the schema exactly; `spec/migrations/rollback_roundtrip_spec.rb` pins both
-facts.
+reason to. If it is ever required, every migration newer than
+`deployed_release` in `db/rollback_safety.yml` has a working `down`
+(`irreversible_migrations` in `db/rollback_safety.yml` is empty), and
+`rails db:migrate VERSION=<deployed_schema_version>` returns the database to
+exactly the old `db/schema.rb`. It must be run **after** the code rollback, never
+while the new release is serving. What it destroys for good, and what it
+cannot bring back, is pinned per migration in
+`spec/migrations/rollback_roundtrip_spec.rb` ("loses, and only loses, ...");
+read that example before running it. A dropped table (S2F-074: `trip_emails`)
+comes back empty: its rows were deleted when it was dropped. Migrating up
+again recreates the schema exactly;
+`spec/migrations/rollback_roundtrip_spec.rb` pins both facts.
 
 ## Where each deploy-time step came from
 

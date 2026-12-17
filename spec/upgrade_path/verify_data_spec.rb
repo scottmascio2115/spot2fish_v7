@@ -168,6 +168,128 @@ RSpec.describe UpgradePath::DataCheck do
                                 a_string_matching(/\Ausers: column\(s\) email are gone/))
   end
 
+  # S2F-074 drops trip_emails once no code reads it (I-043, Scott approved
+  # deleting its rows 2026-12-17). That one table may be gone; no other may.
+  describe 'the documented drop of trip_emails' do
+    before do
+      before['trip_emails'] = table(%w[id trip_id email], [[1, 1, 'c@example.test'], [2, 2, 'd@example.test']])
+      after['trip_emails'] = Marshal.load(Marshal.dump(before['trip_emails']))
+    end
+
+    it 'accepts trip_emails dropped by the migrations' do
+      after.delete('trip_emails')
+
+      expect(failures).to be_empty
+    end
+
+    it "still requires trip_emails' rows unchanged when it is kept" do
+      expect(failures).to be_empty
+
+      after['trip_emails']['rows'].first['email'] = 'changed@example.test'
+
+      expect(failures)
+        .to contain_exactly(a_string_matching(/\Atrip_emails: 1 expected row\(s\) missing or changed, 1 /))
+    end
+
+    it 'still requires trip_emails to keep its columns when it is kept' do
+      after['trip_emails']['columns'].delete('email')
+      after['trip_emails']['rows'].each { |row| row.delete('email') }
+
+      expect(failures).to include(a_string_matching(/\Atrip_emails: column\(s\) email are gone/))
+    end
+
+    it 'fails any other table that is gone' do
+      after.delete('trip_emails')
+      after.delete('trips')
+
+      expect(failures).to include(a_string_matching(/\Atrips: table is gone/))
+      expect(failures).not_to include(a_string_matching(/\Atrip_emails/))
+    end
+
+    # The seed's trip_emails rows are counted where they are: after the
+    # migrations while the table is kept, before them once it is dropped (so
+    # the drop still runs over real rows).
+    def row_count_failures
+      check = described_class.new(before, after)
+      check.send(:sentinels)
+      check.failures.grep(/\Atrip_emails row count/)
+    end
+
+    it 'counts the seeded trip_emails rows before the migrations once the table is dropped' do
+      stub_const("#{described_class}::CONTENT_COUNTS", { 'trip_emails' => 2 })
+      after.delete('trip_emails')
+      expect(row_count_failures).to be_empty
+
+      before['trip_emails']['rows'].pop
+      expect(row_count_failures).to contain_exactly('trip_emails row count: expected 2, got 1')
+    end
+
+    it 'counts the trip_emails rows after the migrations while the table is kept' do
+      stub_const("#{described_class}::CONTENT_COUNTS", { 'trip_emails' => 2 })
+      expect(row_count_failures).to be_empty
+
+      after['trip_emails']['rows'].pop
+      expect(row_count_failures).to contain_exactly('trip_emails row count: expected 2, got 1')
+    end
+  end
+
+  # QA (S2F-073): skipping a dropped trip_emails must not hide anything else.
+  describe 'the edges of the trip_emails exemption' do
+    before do
+      before['trip_emails'] = table(%w[id trip_id email], [[1, 1, 'c@example.test']])
+      after['trip_emails'] = Marshal.load(Marshal.dump(before['trip_emails']))
+    end
+
+    it 'still reports a changed row in another table when trip_emails is dropped' do
+      after.delete('trip_emails')
+      after['trips']['rows'].first['name'] = 'Renamed'
+
+      expect(failures).to contain_exactly(a_string_matching(/\Atrips: 1 expected row\(s\) missing or changed/))
+    end
+
+    it 'fails a trip_emails that is still in the AFTER snapshot but empty (rows deleted, table kept)' do
+      after['trip_emails']['rows'].clear
+
+      expect(failures).to contain_exactly(a_string_matching(/\Atrip_emails: 1 expected row\(s\) missing or changed/))
+    end
+
+    it 'still requires seeded trip_emails rows before the migrations when the table is dropped' do
+      stub_const("#{described_class}::MINIMUM_REMOVED", {})
+      stub_const("#{described_class}::MINIMUM_REWRITTEN_SPOTS", -1)
+      stub_const("#{described_class}::CONTENT", %w[trip_emails])
+      after.delete('trip_emails')
+      check = described_class.new(before, after)
+      check.send(:seed_is_dirty_enough, before.transform_values { |data| data['rows'] })
+      expect(check.failures).to be_empty
+
+      before['trip_emails']['rows'].clear
+      check = described_class.new(before, after)
+
+      check.send(:seed_is_dirty_enough, before.transform_values { |data| data['rows'] })
+
+      expect(check.failures).to include('trip_emails: seed.sql holds no rows, so their survival was not tested')
+    end
+
+    it 'does not let trip_emails vanish between the migrated database and a re-run (#unchanged)' do
+      gone = Marshal.load(Marshal.dump(after))
+      gone.delete('trip_emails')
+
+      expect(described_class.new(after, gone).unchanged.failures)
+        .to contain_exactly('trip_emails: table exists in only one snapshot')
+      expect(described_class.new(gone, Marshal.load(Marshal.dump(gone))).unchanged.failures).to be_empty
+    end
+
+    it 'does not let trip_emails vanish across the throttle-log prune (#pruned)' do
+      logs = table(%w[id path], [[4, '/ai/chat'], [5, '/ai/chat'], [6, nil], [7, '/ai/chat']])
+      kept = table(%w[id path], [[7, '/ai/chat']])
+
+      failures = described_class.new({ 'throttle_logs' => logs, 'trip_emails' => before['trip_emails'] },
+                                     { 'throttle_logs' => kept }).pruned.failures
+
+      expect(failures).to contain_exactly('trip_emails: table exists in only one snapshot')
+    end
+  end
+
   it 'fails when a new column is not at its default on existing rows' do
     after['users']['rows'].first['failed_attempts'] = 3
 
