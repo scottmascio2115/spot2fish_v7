@@ -17,8 +17,6 @@ RSpec.describe 'Job retry policy', type: :job do
     AvatarModerationNotificationJob => [1]
   }
   other_delivery_jobs = {
-    AddUserToTrip => [{ user_email: 'angler@example.com' }],
-    TripSummaryKickoffJob => [1],
     # Claims each member before delivery, so a re-run never double-sends, but
     # it emails: a failed run waits for tomorrow's scheduled run, not a retry.
     WinbackEmailJob => [],
@@ -107,9 +105,13 @@ RSpec.describe 'Job retry policy', type: :job do
   end
 
   it 'never leaves the email address in a job argument in the Sentry report' do
-    fail_with(AddUserToTrip, unexpected_failure)
+    # A stand-in for any job handed an email address: it fails, so ApplicationJob
+    # drops it and reports to Sentry, and its arguments must stay out of the report.
+    stub_const('InviteLikeJob', Class.new(ApplicationJob) do
+      define_method(:perform) { |_params| raise unexpected_failure }
+    end)
 
-    AddUserToTrip.perform_now({ user_email: 'angler@example.com' })
+    InviteLikeJob.perform_now({ user_email: 'angler@example.com' })
 
     expect(Sentry).to have_received(:capture_exception) do |_error, extra:|
       expect(extra.to_s).not_to include('angler@example.com')

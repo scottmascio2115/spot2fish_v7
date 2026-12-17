@@ -119,14 +119,11 @@ module E2eBackdoor
   # payload: { name:, emails: [] } -- everything a trip invite would have left behind.
   def trip_invites(payload)
     trip = Trip.find_by(name: payload.fetch('name'))
-    invite_jobs = %w[TripSummaryKickoffJob AddUserToTrip]
     {
       exists: trip.present?,
-      invites_enabled: Trip::INVITES_ENABLED,
       stored_emails: trip ? trip.trip_emails.pluck(:email) : [],
       members: trip ? trip.users.count : 0,
-      accounts_for_invitees: User.where(email: payload.fetch('emails')).count,
-      invite_jobs: SolidQueue::Job.where(class_name: invite_jobs).count
+      accounts_for_invitees: User.where(email: payload.fetch('emails')).count
     }
   end
 

@@ -139,10 +139,9 @@ features:
     name: Trips
     summary: >-
       Group your spots into a trip with dates; members can view it and only
-      the creator can delete it. The Emails field (stored in trip_emails, never
-      sent: Trip::INVITES_ENABLED is false) is hidden and no longer stored
-      behind flag trip_form_without_emails; an AI trip summary email exists but
-      is switched off with invites.
+      the creator can delete it. The trip form's old Emails field (stored in
+      trip_emails, never sent) is hidden and no longer stored behind flag
+      trip_form_without_emails.
     routes: [/trips, /trips/:id]
     code:
       - app/controllers/trips_controller.rb
@@ -150,11 +149,7 @@ features:
       - app/models/spot_trip.rb
       - app/models/trip_user.rb
       - app/models/trip_email.rb
-      - app/jobs/add_user_to_trip.rb
-      - app/jobs/trip_summary_kickoff_job.rb
-      - app/mailers/trip_summary_mailer.rb
       - app/views/trips/**
-      - app/views/trip_summary_mailer/**
       - app/javascript/controllers/flatpickr_controller.js
       - app/javascript/controllers/combobox_controller.js
       - lib/tasks/trips.rake
@@ -163,15 +158,14 @@ features:
       - spec/controllers/trips_controller_spec.rb
       - spec/requests/trips_spec.rb
       - spec/requests/trips_query_growth_spec.rb
-      - spec/jobs/add_user_to_trip_spec.rb
-      - spec/jobs/trip_summary_kickoff_job_spec.rb
-      - spec/mailers/trip_summary_spec.rb
       - spec/system/trips_spec.rb
       - spec/tasks/trips_backfill_creators_spec.rb
       - spec/javascript/controllers/flatpickr_controller.test.js
       - spec/javascript/controllers/combobox_controller.test.js
-    skills: [skipper-ai]
-    notes: Trip summaries call Azure OpenAI, so the AI spend caps apply.
+    skills: []
+    notes: >-
+      No invites and no AI: the switched-off invite jobs and trip summary email
+      were deleted (S2F-071).
 
   - id: catches
     name: Catch logbook and species catalog data
@@ -762,8 +756,8 @@ features:
       footer's link) and List-Unsubscribe/-Post headers; call it before `mail`.
       No type: only when signed_unsubscribe is on for the recipient, else the
       footer keeps /email_enroll. A typed email (EmailPreferences::TYPES) always
-      gets its typed link. TripSummaryMailer and IosAnnouncementMailer (several
-      recipients / prospects) keep the /email_enroll footer.
+      gets its typed link. IosAnnouncementMailer (several recipients / prospects)
+      keeps the /email_enroll footer.
       The result links "Manage email settings" to /me/edit when the member has any email
       switch (any email switch flag, EmailPreferences::SWITCH_FLAGS via
       User#email_switch_types, checked for the token's member, never

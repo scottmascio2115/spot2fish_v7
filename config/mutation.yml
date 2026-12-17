@@ -180,12 +180,10 @@ subjects:
     specs:
       - spec/models/sign_in_lock_spec.rb
 
-  - name: Trip deletion and invites switch
+  - name: Trip deletion
     file: app/models/trip.rb
     only:
-      - INVITES_ENABLED
       - "#deletable_by?"
-      - "#trip_summary_kickoff_worker"
     specs:
       - spec/models/trip_spec.rb
       - spec/requests/trips_spec.rb

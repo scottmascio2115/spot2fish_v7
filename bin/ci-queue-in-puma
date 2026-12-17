@@ -189,20 +189,19 @@ runner '
     QueueSmokeJob.perform_later,
     GeocodeSpotJob.perform_later(0, refresh: true),
     UnfurlLinkJob.perform_later(0),
-    UserWelcomeJob.perform_later(0),
-    TripSummaryKickoffJob.perform_later(0)
+    UserWelcomeJob.perform_later(0)
   ]
   abort "a job was not enqueued" unless jobs.all? { |job| job.respond_to?(:successfully_enqueued?) && job.successfully_enqueued? }
   abort "wrong adapter" unless ActiveJob::Base.queue_adapter_name == "solid_queue"
   puts "enqueued #{jobs.size} jobs"
 '
-expect_sql "jobs stored in the queue table" "select count(*) from solid_queue_jobs where $ours" "5"
+expect_sql "jobs stored in the queue table" "select count(*) from solid_queue_jobs where $ours" "4"
 
 say "The supervisor inside Puma runs them"
 wait_for "unfinished jobs" "$unfinished" "0" 60
 expect_sql "finished jobs" \
   "select string_agg(class_name, ',' order by class_name) from solid_queue_jobs where finished_at is not null and $ours" \
-  "GeocodeSpotJob,QueueSmokeJob,TripSummaryKickoffJob,UnfurlLinkJob,UserWelcomeJob"
+  "GeocodeSpotJob,QueueSmokeJob,UnfurlLinkJob,UserWelcomeJob"
 expect_sql "failed jobs" "select count(*) from solid_queue_failed_executions" "0"
 
 say "The readiness endpoint sees the running queue"

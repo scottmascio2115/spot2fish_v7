@@ -49,8 +49,7 @@ RSpec.describe InterruptedJobRecovery do
     jobs = [
       UserWelcomeJob.new(1), CommentNotificationJob.new(1), FirstFollowerEmailJob.new(1),
       ReportNotificationJob.new('Post', 1), AvatarModerationNotificationJob.new(1),
-      SendPushNotificationJob.new(1, 'Title', 'Body', '/posts/1'),
-      AddUserToTrip.new({ user_email: 'angler@example.com' }), TripSummaryKickoffJob.new(1)
+      SendPushNotificationJob.new(1, 'Title', 'Body', '/posts/1')
     ].map { |active_job| store_and_claim(active_job) }
 
     kill_worker
