@@ -16,4 +16,78 @@
 # Never say anything about ice conditions (no "safe", no thickness or inch
 # figures): the page's fixed notice is the only thing it says about the ice.
 # spec/services/winter_species_notes_spec.rb checks all of this.
-[]
+- name: Yellow Perch
+  setting: ice
+  text: >-
+    In winter, yellow perch move down into the deeper parts of a lake and feed
+    on the bottom, in some lakes at forty to sixty feet, though others hold
+    them on shallow weed beds. They travel in schools of similar-sized fish, so
+    if only small perch bite, move to look for a school of bigger ones, and if
+    a school goes quiet, lift your bait a few feet before relocating. Small,
+    colorful teardrop jigs or ice flies tipped with wax worms, spikes or a
+    small minnow are the usual choice, and the bite is best in early morning
+    and late afternoon.
+  sources:
+    - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Species_yellowperch.pdf
+    - https://www.dnr.state.mn.us/minnaqua/speciesprofile/yellowperch.html
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+- name: Walleye
+  setting: ice
+  text: >-
+    Walleye usually winter on the same structure you find them on in fall,
+    such as points, humps, narrows, drop-offs and flats, and they are most
+    often caught within a foot or two of the bottom. The bite is best around
+    dawn and dusk, with the last hour or two of daylight prime, though a
+    cloudy or turbid lake can give a daytime bite. Jig a minnow-tipped spoon or
+    jig near the bottom, and know that a nearly motionless minnow-shaped jig
+    sometimes outfishes a flashy one. A tip-up with a lively minnow set near
+    the bottom covers more spots, and water ten feet deep or less is worth a
+    try at first and last light.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-walleye.html
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+    - https://dnr.wisconsin.gov/topic/Fishing/icefishing/IcefishTechniques.html
+- name: Black Crappie
+  setting: ice
+  text: >-
+    Black crappie suspend between the surface and the bottom, often a little
+    higher than bluegills, and hold near drop-offs, points, narrows and weed
+    edges or over the deepest holes. They tend to move deeper once ice forms
+    and shallow water cools, so start near the bottom and work your bait up
+    until you find the depth. Fish just over weed tops or along the edges
+    rather than in them. Dawn and dusk are often best on clear lakes, and a
+    small minnow or a small jig works well; set the hook steadily, because
+    crappie have soft mouths.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-crappie.html
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+- name: Bluegill
+  setting: ice
+  text: >-
+    In winter, bluegills can sit shallow or deep depending on the lake, so
+    check weedy flats, humps, narrows, points and deep holes, and favor green
+    weeds such as cabbage and coontail over dead brown growth. Fish just over
+    the tops or along the edges of weedbeds rather than in them, and start a
+    few feet under the ice, working down toward the bottom until you find
+    fish. The bite is often best near dawn and dusk. Bluegills have small
+    mouths, so use small jigs or teardrops tipped with wigglers, mealworms or
+    wax worms, and lift and twitch them gently.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-bluegill.html
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+    - https://dnr.wisconsin.gov/topic/Fishing/icefishing/IcefishTechniques.html
+- name: Northern Pike
+  setting: ice
+  text: >-
+    Northern pike winter around the same places as in fall, such as points,
+    narrows and weedlines, mostly in about five to fifteen feet of water. Early
+    in the season weeds still fill much of the water and pike can be very
+    shallow, so set one tip-up in the shallows. Use a large live sucker or
+    shiner minnow on a tip-up with a wire or fluorocarbon leader, a few feet
+    off the bottom or about halfway down over weeds; pike bite through the day.
+    When a flag goes up, give the fish a moment, because pike often carry the
+    bait sideways before swallowing it.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-northern-pike.html
+    - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Icefish_NPIceFishTips.pdf
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
