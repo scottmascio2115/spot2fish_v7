@@ -1,0 +1,19 @@
+# Cold-water and ice advice for public species pages (/fish/:slug, section
+# "In winter and through the ice" / "In winter and cold water"), read by
+# WinterSpeciesNotes. Hand-written; not loaded by db/seeds.rb or
+# `rake catches:seed_fishes`, and nothing here is stored in the database.
+#
+# One entry per species:
+#   name     exactly as in db/data/fish_species.yml
+#   setting  ice | cold_water (picks the heading)
+#   text     3 or 4 plain sentences, 200 to 700 characters, written from the
+#            pages in `sources`: where the species holds in cold water and
+#            under the ice, early versus late ice, baits and presentations
+#   sources  the state fish and wildlife agency or university extension pages
+#            the text was written from (https, a .gov, .edu or .us host); not
+#            shown on the page
+#
+# Never say anything about ice conditions (no "safe", no thickness or inch
+# figures): the page's fixed notice is the only thing it says about the ice.
+# spec/services/winter_species_notes_spec.rb checks all of this.
+[]
