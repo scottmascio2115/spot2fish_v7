@@ -49,4 +49,59 @@ RSpec.describe Trip, type: :model do
                            .reject { |callback| callback.filter.to_s.start_with?('autosave_associated_records_for_') }
     expect(own_after_create).to be_empty
   end
+
+  # The old Emails field's addresses (S2F-072): no model reads or writes them any
+  # more. Rows are inserted with raw SQL, the way they were left behind.
+  describe 'stored invite emails' do
+    let(:connection) { ActiveRecord::Base.connection }
+
+    def store_invite_email(trip, email)
+      connection.execute(ActiveRecord::Base.sanitize_sql(
+                           ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) VALUES (?, ?, now(), now())',
+                            trip.id, email]
+                         ))
+    end
+
+    def stored_invite_emails
+      connection.select_rows('SELECT trip_id, email FROM trip_emails ORDER BY email')
+    end
+
+    it 'has no trip_emails association or emails accessor' do
+      expect(described_class.reflect_on_association(:trip_emails)).to be_nil
+      expect(described_class.new.respond_to?(:emails)).to be(false)
+      expect(described_class.new.respond_to?(:emails=)).to be(false)
+      expect(Object.const_defined?(:TripEmail)).to be(false)
+    end
+
+    it 'removes only its own stored invite emails when destroyed' do
+      trip = create(:trip)
+      other = create(:trip)
+      store_invite_email(trip, 'a@example.test')
+      store_invite_email(trip, 'b@example.test')
+      store_invite_email(other, 'c@example.test')
+
+      trip.destroy!
+
+      expect(described_class.exists?(trip.id)).to be(false)
+      expect(stored_invite_emails).to eq([[other.id, 'c@example.test']])
+    end
+
+    it 'destroys a trip that has no stored invite emails' do
+      trip = create(:trip)
+      store_invite_email(create(:trip), 'c@example.test')
+
+      expect { trip.destroy! }.to change(described_class, :count).by(-1)
+      expect(stored_invite_emails.size).to eq(1)
+    end
+
+    # What S2F-074 leaves behind, and what a rollback to this release finds.
+    # The DROP runs inside the example's transaction, so it is rolled back.
+    it 'destroys a trip when the trip_emails table is gone' do
+      trip = create(:trip)
+      connection.execute('DROP TABLE trip_emails')
+
+      expect { trip.destroy! }.not_to raise_error
+      expect(described_class.exists?(trip.id)).to be(false)
+    end
+  end
 end
