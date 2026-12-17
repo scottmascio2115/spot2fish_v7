@@ -161,6 +161,45 @@ RSpec.describe UpgradePath::SqlAudit do
     end
   end
 
+  # S2F-074 drops trip_emails once no code reads it (I-043). That one named
+  # drop is allowed, and only under a lock_timeout; every other drop is not.
+  describe 'the documented drop of trip_emails' do
+    let(:live) { %w[users trips trip_emails] }
+    let(:drops) { ['DROP TABLE "trip_emails"', 'DROP TABLE IF EXISTS "trip_emails"'] }
+
+    it 'allows the documented drop of trip_emails under a lock_timeout' do
+      drops.each do |drop|
+        result = audit("SET lock_timeout = '5s'", drop, 'RESET lock_timeout', live:)
+
+        expect(result.migrations.first.unsafe).to be_empty
+        expect(result.migrations.first.notes).to be_empty
+        expect(result).not_to be_unguarded_locks
+      end
+    end
+
+    it 'notes the documented drop when it runs with no lock_timeout' do
+      drops.each do |drop|
+        result = audit(drop, live:)
+
+        expect(result.migrations.first.unsafe).to be_empty
+        expect(result.migrations.first.notes)
+          .to contain_exactly(a_string_matching(/brief exclusive lock on trip_emails taken with no lock_timeout/))
+        expect(result).to be_unguarded_locks
+      end
+    end
+
+    it 'still calls a drop of any other table unsafe' do
+      result = audit("SET lock_timeout = '5s'", 'DROP TABLE "trips"', 'DROP TABLE IF EXISTS "users"',
+                     'TRUNCATE "trip_emails"', 'LOCK TABLE "trip_emails"', 'RESET lock_timeout', live:)
+
+      expect(result.migrations.first.unsafe).to contain_exactly(
+        a_string_matching(/\Adrop table on a live table: DROP TABLE trips/),
+        a_string_matching(/\Adrop table on a live table: DROP TABLE IF EXISTS users/),
+        a_string_matching(/\Atruncate on a live table/), a_string_matching(/\Alock table on a live table/)
+      )
+    end
+  end
+
   it 'reports each migration with its verdict' do
     report = audit('CREATE INDEX "index_users_on_created_at" ON "users" ("created_at")').report
 

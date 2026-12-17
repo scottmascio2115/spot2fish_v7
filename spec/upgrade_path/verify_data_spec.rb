@@ -167,6 +167,71 @@ RSpec.describe UpgradePath::DataCheck do
                                 a_string_matching(/\Ausers: column\(s\) email are gone/))
   end
 
+  # S2F-074 drops trip_emails once no code reads it (I-043, Scott approved
+  # deleting its rows 2026-12-17). That one table may be gone; no other may.
+  describe 'the documented drop of trip_emails' do
+    before do
+      before['trip_emails'] = table(%w[id trip_id email], [[1, 1, 'c@example.test'], [2, 2, 'd@example.test']])
+      after['trip_emails'] = Marshal.load(Marshal.dump(before['trip_emails']))
+    end
+
+    it 'accepts trip_emails dropped by the migrations' do
+      after.delete('trip_emails')
+
+      expect(failures).to be_empty
+    end
+
+    it "still requires trip_emails' rows unchanged when it is kept" do
+      expect(failures).to be_empty
+
+      after['trip_emails']['rows'].first['email'] = 'changed@example.test'
+
+      expect(failures)
+        .to contain_exactly(a_string_matching(/\Atrip_emails: 1 expected row\(s\) missing or changed, 1 /))
+    end
+
+    it 'still requires trip_emails to keep its columns when it is kept' do
+      after['trip_emails']['columns'].delete('email')
+      after['trip_emails']['rows'].each { |row| row.delete('email') }
+
+      expect(failures).to include(a_string_matching(/\Atrip_emails: column\(s\) email are gone/))
+    end
+
+    it 'fails any other table that is gone' do
+      after.delete('trip_emails')
+      after.delete('trips')
+
+      expect(failures).to include(a_string_matching(/\Atrips: table is gone/))
+      expect(failures).not_to include(a_string_matching(/\Atrip_emails/))
+    end
+
+    # The seed's trip_emails rows are counted where they are: after the
+    # migrations while the table is kept, before them once it is dropped (so
+    # the drop still runs over real rows).
+    def row_count_failures
+      check = described_class.new(before, after)
+      check.send(:sentinels)
+      check.failures.grep(/\Atrip_emails row count/)
+    end
+
+    it 'counts the seeded trip_emails rows before the migrations once the table is dropped' do
+      stub_const("#{described_class}::CONTENT_COUNTS", { 'trip_emails' => 2 })
+      after.delete('trip_emails')
+      expect(row_count_failures).to be_empty
+
+      before['trip_emails']['rows'].pop
+      expect(row_count_failures).to contain_exactly('trip_emails row count: expected 2, got 1')
+    end
+
+    it 'counts the trip_emails rows after the migrations while the table is kept' do
+      stub_const("#{described_class}::CONTENT_COUNTS", { 'trip_emails' => 2 })
+      expect(row_count_failures).to be_empty
+
+      after['trip_emails']['rows'].pop
+      expect(row_count_failures).to contain_exactly('trip_emails row count: expected 2, got 1')
+    end
+  end
+
   it 'fails when a new column is not at its default on existing rows' do
     after['users']['rows'].first['failed_attempts'] = 3
 
