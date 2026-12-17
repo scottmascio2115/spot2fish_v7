@@ -393,6 +393,123 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # What works here (S2F-062): admin-only, shown whatever the spot_patterns flag stage.
+    describe 'the what works here section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#spot-patterns')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def shown(**attrs)
+        create(:user, **attrs).tap { |angler| angler.update_column(:spot_patterns_seen_at, now - 1.day) }
+      end
+
+      def log_catches(user, count, via: nil, spot: nil)
+        if spot
+          create_list(:catch, count, user: user, spot: spot, created_at: now - 1.day, logged_via: via)
+        else
+          create_list(:catch, count, :spotless, user: user, created_at: now - 1.day, logged_via: via)
+        end
+      end
+
+      it 'dashboard shows the what works here panel' do
+        logger = shown
+        shown
+        shown
+        log_catches(logger, 2, via: 'spot_patterns')
+        log_catches(logger, 1)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('What works here')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'Anglers shown the panel on their own spot page, and catches logged from its Log a catch here link, ' \
+          'in the last 7 days. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Anglers shown the panel' => '3', 'Catches from its link' => '2',
+          'Anglers who logged from it' => '1', 'Shown anglers who logged' => '33%'
+        )
+        # Rendered right after the bite mode panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('spot-patterns')).to eq(ids.index('bite-mode') + 1)
+      end
+
+      it 'what works here panel shows counts only' do
+        logger = shown(display_name: 'PatternName', email: 'patterns@example.com')
+        spot = create(:spot, users: [logger], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        log_catches(logger, 1, via: 'spot_patterns', spot: spot)
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(html).not_to include(logger.display_name, logger.email, "/profiles/#{logger.id}")
+        expect(html).not_to include(spot.name, '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'what works here panel shows zeros with spot_patterns off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Anglers shown the panel' => '0', 'Catches from its link' => '0',
+          'Anglers who logged from it' => '0', 'Shown anglers who logged' => '0%'
+        )
+      end
+
+      # End to end in Ruby: a member opens their spot, follows the link and
+      # saves, and the panel counts both.
+      it 'counts a member shown the panel who logged a catch from its link' do
+        sign_out admin
+        member = create(:user)
+        spot = create(:spot, users: [member])
+        fish = Fish.find_or_create_by!(name: 'Largemouth Bass')
+        sign_in member
+        get spot_path(spot)
+        link = response.parsed_body.at_css('#spot_patterns a.m3-btn')['href']
+        get link
+        from = response.parsed_body.at_css('input[name="from"]')['value']
+        post catches_path, params: { from: from, catch: { fish_id: fish.id, spot_id: spot.id,
+                                                          caught_at: now.iso8601 } }
+        expect(member.catches.sole.logged_via).to eq('spot_patterns')
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Anglers shown the panel' => '1', 'Catches from its link' => '1',
+          'Anglers who logged from it' => '1', 'Shown anglers who logged' => '100%'
+        )
+      end
+
+      it 'refuses the dashboard, what works here included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('What works here')
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 

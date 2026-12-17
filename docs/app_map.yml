@@ -95,6 +95,7 @@ features:
       - app/javascript/controllers/quick_mark.js
       - lib/tasks/spots.rake
       - lib/tasks/us_fishing_spots.rake
+      - db/migrate/20261216100000_add_spot_patterns_seen_at_to_users.rb
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -110,6 +111,7 @@ features:
       - spec/services/location_geocoder_spec.rb
       - spec/services/spot_patterns_spec.rb
       - spec/requests/spot_patterns_spec.rb
+      - spec/migrations/add_spot_patterns_seen_at_to_users_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
@@ -126,6 +128,12 @@ features:
       Always render Spot#display_lat/display_long (rounded for non-owners).
       Never trust a spot_id from params you don't own. Public listing goes
       through Spot.publicly_listed. Spec: docs/features/quick_spot_mark_requirements.md.
+      What works here (S2F-060/S2F-062): SpotPatterns.visible_to? (owner or
+      co-owner with spot_patterns on) decides both whether spots/show renders
+      the panel and whether SpotsController#show records the viewer as shown
+      (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
+      at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
+      state's link carries from=spot_patterns.
 
   - id: trips
     name: Trips
@@ -216,6 +224,11 @@ features:
       otherwise (Catch::LOGGED_VIA, inclusion validation); only
       BiteModeController#create sets it, catch_params never permits it, and it
       is never shown to members (read only by AdminMetrics#bite_mode_stats).
+      'spot_patterns' (S2F-062): CatchesController#create sets it when the
+      top-level from=spot_patterns came with the request and spot_patterns is
+      on; new/create carry it in a hidden top-level `from` field (@from) so a
+      failed save keeps it; edit/update never read `from`. Read only by
+      AdminMetrics#spot_patterns_stats.
 
   - id: trophies
     name: Trophy Case
@@ -616,7 +629,9 @@ features:
       catch or saved a spot after it; counts only) behind trophy_beaten_notice,
       and a "Bite mode" section (last 7 days: bite-mode catches, all catches,
       share %, anglers who used it, catches per angler who logged; counts only,
-      not flag-gated).
+      not flag-gated), and a "What works here" section (last 7 days: anglers
+      shown the spot patterns panel, catches from its link, anglers who logged
+      from it, share of shown anglers who logged; counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch or saved a spot within 7 days, conversion %)
       behind the welcome_back flag. Behind the winback_email flag: a "Send
@@ -666,6 +681,10 @@ features:
       in the last 7 days, AnglerActivity.anglers only; share_pct a whole
       percent, 0 with no catches) on every dashboard load, whatever the
       bite_mode flag stage.
+      What works here panel: spot_patterns_seen_at + logged_via spot_patterns
+      (S2F-062: admin/dashboard/_spot_patterns renders
+      AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
+      AnglerActivity.anglers only; link_pct a whole percent, 0 with nobody shown).
 
   - id: email_broadcasts
     name: Welcome and announcement emails

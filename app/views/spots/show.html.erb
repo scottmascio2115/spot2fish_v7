@@ -42,7 +42,7 @@
 <%= render 'spots/spot', spot: @spot %>
 
 <%# What works here (S2F-060): the owner's own catches at this spot. %>
-<% if @spot.owned_by?(current_user) && FeatureFlag.enabled?(:spot_patterns, current_user) %>
+<% if SpotPatterns.visible_to?(current_user, @spot) %>
   <%= render 'spots/patterns', spot: @spot, patterns: SpotPatterns.new(current_user, @spot) %>
 <% end %>
 

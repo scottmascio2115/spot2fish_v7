@@ -297,6 +297,18 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
       bite_anglers: bite_anglers, catches_per_active_angler: none ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
+  # What works here (S2F-062), last 7 days, real non-official anglers (the
+  # bite mode exclusion): anglers shown the panel (users.spot_patterns_seen_at),
+  # catches logged from its link (logged_via) and the anglers who logged them,
+  # and the share of shown anglers who logged one as a whole percent. Counts
+  # only, two aggregate queries.
+  def spot_patterns_stats
+    shown = AnglerActivity.anglers.where(spot_patterns_seen_at: 7.days.ago..).count
+    link_catches, link_anglers = spot_patterns_link_counts
+    { shown_anglers: shown, link_catches: link_catches, link_anglers: link_anglers,
+      link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
+  end
+
   # ------------------------------------------------ Activation & retention ----
 
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation
@@ -393,6 +405,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   def bite_mode_counts
     Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
          .pick(*BITE_MODE_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+  end
+
+  # [catches logged from the What works here link, distinct anglers who did]
+  # for spot_patterns_stats, in one aggregate query.
+  def spot_patterns_link_counts
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..,
+                         logged_via: 'spot_patterns')
+         .pick(Arel.sql('COUNT(*)'), Arel.sql('COUNT(DISTINCT catches.user_id)'))
   end
 
   # 0 = active (<30 days), 1 = 30-59, 2 = 60-89, 3 = 90+ days since last event.
