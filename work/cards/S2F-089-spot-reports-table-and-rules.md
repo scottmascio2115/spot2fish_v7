@@ -1,7 +1,7 @@
 ---
 id: S2F-089
 title: Bite reports can be stored, moderated and deleted with their angler (no screen yet)
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-089-spot-reports-table-and-rules
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [migration, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 337
 ---
 
 ## Why
@@ -76,3 +76,50 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-17 refiner: created
 - 2026-12-17 judge: approve (gate 1 round 1); judge filled overlaps (S2F-082, S2F-083 schema cards); one schema card in flight at a time, after S2F-074
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/337 (branch `card/S2F-089-spot-reports-table-and-rules`, head `801c465`), worktree `/home/user/wt/S2F-089`.
+- Quick checks (2026-12-17, all passed): `bin/verify --fast`, `bin/lint` (migration guard: pass), `bin/rubocop` on changed files, `bin/tests-accompany-code --base origin/main` (ok), `bin/changed-lines-coverage --only ruby --base origin/main` (68/68 lines, 19/19 arms), `bin/app-map --check`, `ruby script/ci/workflow_policy.rb`, `bin/mutation-test --subject app/models/spot_report.rb` (114 of 115 killed, 1 equivalent with its reason) and `--subject app/models/spot.rb` (53/54, its existing equivalent). No `app/javascript/` change.
+- `CI gate` on `801c465`: **green** (includes Rollback safety "Old release on the new schema", Upgrade path "Deployed schema migrates to this commit", mutation 1-4/4, RSpec both legs, Playwright).
+- SPEC_CLOCK: the new and changed non-system specs pass under `utc-midnight`, `month-end`, `year-end` and `leap-day` (72/72 each). The model spec freezes time (`travel_to` 2026-12-17 15:00) and backdates with `update_columns`.
+- Red first (commit `5137f07`, before any code existed):
+  - `bin/rspec spec/models/spot_report_spec.rb`: `NameError: uninitialized constant SpotReport` (file fails to load, 0 examples run)
+  - `bin/rspec spec/migrations/create_spot_reports_spec.rb`: 4 of 4 fail, `NameError` at `Object.const_get(:CreateSpotReports)` (no migration)
+  - `bin/rspec spec/requests/reports_spec.rb`: 3 failures (`create(:spot_report)`: `NameError: uninitialized constant SpotReport`): "a visible bite report can be reported and goes under review", "a bite report the member cannot see answers 404" and a third example. That third one was later replaced by "does not email an author who reports their own bite report": once a report is under review it is hidden from the second member, so that member gets the 404, not a second report.
+  - `bin/rspec spec/requests/admin_spec.rb:768` "the reports queue lists, allows and deletes a reported bite report": `uninitialized constant SpotReport`
+  - `bin/rspec spec/mailers/report_mailer_spec.rb:42` "names a bite report": `NameError`
+  - `bin/rspec spec/requests/admin_reports_query_growth_spec.rb:35` "bite reports in the queue add no queries per item": `uninitialized constant SpotReport`
+  - `bin/rspec spec/requests/account_deletion_spec.rb:61` "removes the angler's bite reports": `uninitialized constant SpotReport`
+- bin/e2e: not run. There is no new route, page or member-visible change, so no e2e test applies (the card has no e2e Verify).
+- Files changed: `db/migrate/20261217230000_create_spot_reports.rb`, `db/schema.rb`, `app/models/spot_report.rb` (new), `app/models/spot.rb`, `app/models/user.rb`, `app/controllers/reports_controller.rb`, `app/controllers/admin/reports_controller.rb`, `app/mailers/report_mailer.rb`, `app/helpers/reports_helper.rb`, `app/services/report_queue_preload.rb`, comments in `app/models/concerns/reportable.rb` and `app/models/report.rb`, `config/mutation.yml` + `.github/workflows/mutation.yml` (new subject "Bite report visibility"), `spec/coverage/floor.rb` (`spot_report.rb` 100/100 in CRITICAL_FILES), `script/upgrade_path/verify_data.rb` (`spot_reports` in NEW_TABLE), `docs/app_map.yml`, `spec/factories/spot_reports.rb`, `spec/models/spot_report_spec.rb`, `spec/migrations/create_spot_reports_spec.rb`, `spec/helpers/reports_helper_spec.rb` (new), and additions to `spec/requests/{reports,admin,admin_reports_query_growth,account_deletion}_spec.rb` and `spec/mailers/report_mailer_spec.rb`.
+- For the reviewer:
+  1. **Departs from the card: the migration uses `up`/`down`, not `change`.** `with_lock_retries` calls `execute "SET/RESET lock_timeout"`, so a `change` version raises `IrreversibleMigration` on `db:rollback`. I tried it and it does. `create_table if_not_exists` / `drop_table if_exists` keep re-runs no-ops. Everything else is as the card specifies.
+  2. Ice: the decimal(4,1) column rounds 4.25 to 4.3 on assignment, so the one-decimal check reads `ice_thickness_in_before_type_cast`.
+  3. `Spot`: the three presence validations are merged into one line (same behaviour, `spot_spec` passes) so `Metrics/ClassLength` stays at 100 after the new `has_many`.
+  4. HTML `POST /reports` for a record you can't see redirects with "Record not found" (the app-wide `record_not_found`). Only Turbo Stream answers 404. The spec checks that both answer exactly like a missing id.
+  5. Not done, outside this card: smoke-account purge (`SmokeAccount::CONTENT_ASSOCIATIONS`) does not yet include `spot_reports`. S2F-090 may want it, since smoke anglers will post through the form.
+
+## Review
+History: round 1 (this one).
+
+Verdict: approve
+
+Reviewed `git diff 8c65c2d933c62cc71fd319786d43010369fec2d0 801c465acd0fcffbffd28effbc8636e9e50e2f58` (merge base = current `origin/main`, 26 files). `CI gate` on `801c465`: success (Rollback safety "Old release on the new schema", Upgrade path "Deployed schema migrates to this commit", mutation 1-4/4, RSpec both legs, Playwright, workflow lint all success). `bin/risk-score`: `hard_stop` (gate_integrity, see below).
+
+Findings: none blocking.
+
+Criteria: 1-5 each implemented with the named specs; the specs were committed failing in `5137f07` before the code in `801c465`. Post-red spec edits only tighten (exact enum values, authorless case, exactly-7-days boundary, `update_columns` backdating) or replace an example that could not happen (a second member cannot report a bite report that is already hidden); "emailed once" is still asserted by `have_been_enqueued...once` and the mailer spec. The `up`/`down` migration instead of the card's `change` is a justified departure: `with_lock_retries` runs `execute`, which `change` cannot reverse; `down` restores the pre-migration state and the spec proves up/down/up.
+
+Gate files outside the card's file list (asked by the orchestrator):
+- `config/mutation.yml` (new subject "Bite report visibility" for `app/models/spot_report.rb`, one `equivalent`): needed. The test skill ("Adding to it") requires new visibility/ownership/blocking code to join the mutation subjects in the PR that adds it. Additive; removes no subject, method or existing equivalent. The equivalent is true: `where(user_id: relation)` with no select makes Rails select the relation's primary key (`users.id`), the same column `.select(:id)` names. **gate_integrity hard stop** (`config/mutation.yml` is on the `bin/risk-score` gate list).
+- `.github/workflows/mutation.yml` (one `paths:` line for `app/models/spot_report.rb`): needed, the same skill rule says to add the subject's path to the workflow. It only widens when the check runs; `Workflow lint` passed. **gate_integrity hard stop** (`.github/`).
+- `spec/coverage/floor.rb` (`app/models/spot_report.rb` at line 100 / branch 100 in `CRITICAL_FILES`): needed, test skill: new moderation/blocking rule files join `CRITICAL_FILES` at the coverage they have. Only tightens. Not on the gate_integrity list, so not a hard stop.
+- `script/upgrade_path/verify_data.rb` (`spot_reports` added to `NEW_TABLE`): needed; without it the Upgrade path check fails with "unexpected new table; teach this check about it". The table must still be new and empty, the same pattern used before for `photo_screenings` and `skipper_daily_reports`. It does not loosen the check for any other table. Not on the gate_integrity list, so not a hard stop.
+So the card is a gate_integrity hard stop because of the first two files, whatever this verdict says: Scott has to approve it before it merges.
+
+Optional:
+- `db/migrate/20261217230000_create_spot_reports.rb:31`: `if_not_exists: true` would quietly skip a table that already exists with a different shape. Harmless on a new name, but plain `create_table` would fail loudly.
+- `app/models/spot.rb:63`: merging the three presence validations into one line is a small refactor outside the card. It changes no behaviour and was done to keep `Metrics/ClassLength` within its limit.
+- For S2F-090: add `spot_reports` to `SmokeAccount::CONTENT_ASSOCIATIONS`, and add an e2e test for a bite report in the admin queue once a member can create one. Here no UI path can create a report, so the missing e2e test is acceptable.
+
+Review-only principles: 1 ok (no coordinates; table stores `spot_id` only) · 2 n/a (no signed-out surface) · 3 ok (`allow_n_plus_one` in `spec/requests/account_deletion_spec.rb:61` gives its reason, and the reason is true: dependent-destroy loads each bite report's moderation reports, bounded by the account; the mutation `equivalent` entry is true) · 4 n/a · 5 n/a (no new form; existing `ReportsController` turbo-stream 404 path is unchanged) · 6 n/a · 7 ok (preload only, no aggregation in admin) · 8 ok (no backfill; migration fires no callbacks, mail or geocoding) · 9 ok (red first in `5137f07`; no stub of the subject) · 10 ok (blocks both ways in `viewable_by?`/`crew_recent`; `include Reportable`, hidden at once, in both admin type lists) · 11 n/a (no UI) · 12 ok (no names, emails or account details in commits, PR text, code comments or logs)
