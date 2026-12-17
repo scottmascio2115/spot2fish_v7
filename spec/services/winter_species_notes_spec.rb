@@ -55,11 +55,12 @@ RSpec.describe WinterSpeciesNotes do
   it 'treats safety words and inch measurements as ice claims' do
     forbidden = /\b(safe\w*|safety|thick\w*)\b|\d+(\.\d+)?\s*(-\s*)?(inch(es)?\b|in\.|")/i
 
-    ['Ice is SAFE here.', 'Safely walk out.', 'Thickness varies.', 'It thickens in January.',
-     'Wait for 4 inches.', 'At 5 inch.', 'Drill 8 in. holes.', 'Need 6" of ice.', 'About 4-inch ice.']
-      .each { |text| expect(text).to match(forbidden), text }
-    ['Fish 20 feet down.', 'Use small jigs at dusk.', 'Within reach of weeds.']
-      .each { |text| expect(text).not_to match(forbidden), text }
+    claims = ['Ice is SAFE here.', 'Safely walk out.', 'Thickness varies.', 'It thickens in January.',
+              'Wait for 4 inches.', 'At 5 inch.', 'Drill 8 in. holes.', 'Need 6" of ice.', 'About 4-inch ice.']
+    advice = ['Fish 20 feet down.', 'Use small jigs at dusk.', 'Within reach of weeds.']
+
+    expect(claims.grep(forbidden)).to eq(claims)
+    expect(advice.grep(forbidden)).to be_empty
   end
 
   describe '.for' do

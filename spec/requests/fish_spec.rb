@@ -88,7 +88,7 @@ RSpec.describe 'Fish (species pages)', type: :request do
     after { WinterSpeciesNotes.reset! }
 
     def winter_section
-      Nokogiri::HTML(response.body).at_css('section#winter')
+      response.parsed_body.at_css('section#winter')
     end
 
     it 'shows the winter section with its anchor and the ice notice for a species with winter notes' do

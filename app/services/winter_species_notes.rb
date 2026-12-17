@@ -34,7 +34,9 @@ module WinterSpeciesNotes
   def note_from(entry)
     entry.fetch('sources') # required in the file, never shown
     setting = entry.fetch('setting')
-    raise ArgumentError, "unknown winter setting #{setting.inspect} for #{entry['name']}" unless SETTINGS.include?(setting)
+    unless SETTINGS.include?(setting)
+      raise ArgumentError, "unknown winter setting #{setting.inspect} for #{entry['name']}"
+    end
 
     Note.new(name: entry.fetch('name'), setting: setting, text: entry.fetch('text')).freeze
   end
