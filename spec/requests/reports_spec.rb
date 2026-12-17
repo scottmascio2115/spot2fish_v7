@@ -159,4 +159,56 @@ RSpec.describe 'Reports', type: :request do
       end.to change(Report, :count).by(1)
     end
   end
+
+  # A bite report (S2F-089) is reported like any feed item, but only by a
+  # member who can see it: an owner of its spot or a follower of its author.
+  describe 'bite reports' do
+    let(:author) { create(:user) }
+    let(:spot) { create(:spot, :public, users: [user]) }
+
+    it 'a visible bite report can be reported and goes under review' do
+      target = create(:spot_report, user: author, spot:)
+      expect(target.viewable_by?(user)).to be(true)
+
+      expect do
+        post reports_path, params: { reportable_type: 'SpotReport', reportable_id: target.id, reason: 'Rude' },
+                           as: :turbo_stream
+      end.to change(Report, :count).by(1)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("target=\"#{ActionView::RecordIdentifier.dom_id(target)}\"")
+      expect(target.reload).to be_under_review
+      expect(target.viewable_by?(user)).to be(false)
+      expect(target.viewable_by?(author)).to be(true)
+      expect(ReportNotificationJob).to have_been_enqueued.with('SpotReport', target.id).once
+    end
+
+    it 'emails the author only once, however many members report it' do
+      target = create(:spot_report, user: author, spot:)
+      follower = create(:user).tap { |angler| angler.follow(author) }
+      create(:report, reportable: target, user: follower)
+
+      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: target.id }
+
+      expect(Report.where(reportable: target).count).to eq(2)
+      expect(ReportNotificationJob).not_to have_been_enqueued
+    end
+
+    it 'a bite report the member cannot see answers 404' do
+      stranger_spot = create(:spot, :public, users: [create(:user)])
+      hidden = create(:spot_report, user: author, spot: stranger_spot)
+
+      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: hidden.id }
+      expect(response).to have_http_status(:not_found)
+      unseen = response.body
+
+      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: SpotReport.maximum(:id).to_i + 1 }
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to eq(unseen)
+
+      expect(Report.count).to eq(0)
+      expect(hidden.reload).not_to be_under_review
+      expect(ReportNotificationJob).not_to have_been_enqueued
+    end
+  end
 end
