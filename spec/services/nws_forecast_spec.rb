@@ -494,4 +494,117 @@ RSpec.describe NwsForecast, :nws_stub do
       expect(described_class.base_url).to eq('https://api.weather.gov')
     end
   end
+
+  describe 'QA: edges the examples above do not reach' do
+    it 'rounds across a whole degree and keeps two decimals (44.996,-93.1251 -> 45.00,-93.13)' do
+      stub_nws_points('45.00,-93.13')
+      stub_nws_forecast
+
+      expect(forecast(44.996, -93.1251).status).to eq(:ok)
+      expect(a_request(:get, nws_points_url('45.00,-93.13'))).to have_been_made.once
+      expect(a_request(:get, /44\.99|93\.12/)).not_to have_been_made
+    end
+
+    it 'keeps neighbouring rounded squares apart: their own request, cache entry and forecast' do
+      other = "#{NwsStub::BASE_URL}/gridpoints/MPX/106,69/forecast"
+      stub_success
+      stub_nws_points('44.98,-93.12', body: nws_points_naming(other))
+      body = JSON.parse(nws_fixture('forecast'))
+      body['properties']['periods'].each { |period| period['temperature'] = 40 }
+      stub_nws_forecast(other, body: body.to_json)
+
+      near = forecast(44.987654, -93.123456)
+      next_square = forecast(44.981, -93.123456)
+
+      expect(near.periods.first.temperature_f).to eq(72)
+      expect(next_square.periods.first.temperature_f).to eq(40)
+      expect(a_request(:get, nws_points_url)).to have_been_made.once
+      expect(a_request(:get, nws_points_url('44.98,-93.12'))).to have_been_made.once
+      expect(a_request(:get, nws_forecast_url(other))).to have_been_made.once
+    end
+
+    it 'refuses a forecast URL that only looks like the NWS host' do
+      [
+        'https://nws.example.test@evil.example.test/gridpoints/MPX/107,69/forecast',
+        'https://nws.example.test.evil.example/gridpoints/MPX/107,69/forecast',
+        '//evil.example.test/gridpoints/MPX/107,69/forecast'
+      ].each do |url|
+        Rails.cache.clear
+        stub_nws_points(body: nws_points_naming(url))
+
+        expect(forecast).to have_attributes(status: :unavailable, periods: [])
+      end
+      expect(a_request(:get, /evil/)).not_to have_been_made
+    end
+
+    it 'asks with the 2 s connect and 4 s read timeouts and never follows a redirect' do
+      allow(HTTParty).to receive(:get).and_call_original
+      stub_success
+
+      forecast
+
+      options = { open_timeout: 2, read_timeout: 4, follow_redirects: false }
+      expect(HTTParty).to have_received(:get).with(nws_points_url, hash_including(options)).once
+      expect(HTTParty).to have_received(:get)
+        .with(NwsStub::FORECAST_URL, hash_including(options.merge(query: { units: 'us' }))).once
+    end
+
+    describe 'a forecast whose periods are the wrong shape' do
+      before { allow(Rails.logger).to receive(:info) }
+
+      {
+        'a null period' => [nil], 'a number period' => [1], 'a string period' => ['Saturday'],
+        'a number rain chance' => :number_rain, 'a string rain chance' => :string_rain,
+        'a null start time' => :null_time, 'a number start time' => :number_time
+      }.each do |label, shape|
+        it "returns unavailable for #{label}, never raises, and logs the forecast step once" do
+          stub_nws_points
+          body = JSON.parse(nws_fixture('forecast'))
+          period = body['properties']['periods'].first
+          case shape
+          when :number_rain then period['probabilityOfPrecipitation'] = 20
+          when :string_rain then period['probabilityOfPrecipitation'] = '20%'
+          when :null_time then period['startTime'] = nil
+          when :number_time then period['startTime'] = 1_781_000_000
+          else body['properties']['periods'] = shape
+          end
+          stub_nws_forecast(body: body.to_json)
+
+          expect { forecast }.not_to raise_error
+          expect(forecast).to have_attributes(status: :unavailable, periods: [])
+          expect(Rails.logger).to have_received(:info)
+            .with(hash_including(event: 'nws_forecast', step: 'forecast', outcome: 'unavailable')).once
+        end
+      end
+    end
+
+    it 'reads the gust whatever its case, and leaves it nil when the detailed text is missing or phrased otherwise' do
+      stub_nws_points
+      body = JSON.parse(nws_fixture('forecast'))
+      periods = body['properties']['periods']
+      periods[0]['detailedForecast'] = 'Windy. North wind 20 to 25 mph, With Gusts As High As 40 MPH.'
+      periods[1].delete('detailedForecast')
+      periods[2]['detailedForecast'] = nil
+      periods[3]['detailedForecast'] = 'Breezy, gusts up to 30 mph.'
+      stub_nws_forecast(body: body.to_json)
+
+      expect(forecast.periods.map(&:gust_mph)).to eq([40, nil, nil, nil])
+    end
+
+    it 'logs a points failure once, without the coordinates its exception message carries' do
+      allow(Rails.logger).to receive(:info)
+      stub_request(:get, nws_points_url)
+        .to_raise(SocketError.new('getaddrinfo: nws.example.test/points/44.99,-93.12 44.987654'))
+
+      forecast
+      travel 1.minute
+      forecast
+
+      expect(Rails.logger).to have_received(:info)
+        .with({ event: 'nws_forecast', step: 'points', outcome: 'unavailable', status: 'SocketError' }).once
+      logged = []
+      expect(Rails.logger).to have_received(:info).at_least(:once) { |entry| logged << entry.inspect }
+      expect(logged.join).not_to match(%r{44\.9|93\.1|987654|points/|nws\.example})
+    end
+  end
 end
