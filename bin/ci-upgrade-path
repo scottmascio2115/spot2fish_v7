@@ -17,8 +17,10 @@
 #   5. requires: no pending migration; a schema dumped from the migrated
 #      database identical to the committed db/schema.rb; every row of every
 #      table unchanged except exactly the dirty rows the migrations document
-#      (script/upgrade_path/verify_data.rb); no statement in the migrations'
-#      own SQL that is unsafe on a live table (script/upgrade_path/sql_audit.rb);
+#      (script/upgrade_path/verify_data.rb) (a table a migration is documented
+#      to drop, script/upgrade_path/verify_data.rb DROPPED_TABLES, may be
+#      gone); no statement in the migrations' own SQL that is unsafe on a
+#      live table (script/upgrade_path/sql_audit.rb);
 #   6. runs the release command again (nothing may run), then replays every
 #      migration that runs outside a transaction against the already-migrated
 #      database, as a retry after a half-finished release would; then plants
@@ -212,8 +214,7 @@ say "6c. An index build that was interrupted is dropped and rebuilt"
 # INVALID. `IF NOT EXISTS` would accept it and Postgres would never read it.
 # Each plain lookup index is replaced here by exactly that: a concurrent build
 # under the same name, made to fail on the first row.
-lookup_indexes="index_trip_emails_on_email:trip_emails
-index_spots_on_state_and_city:spots
+lookup_indexes="index_spots_on_state_and_city:spots
 index_users_on_created_at:users
 index_spots_on_created_at:spots
 index_trips_on_creator_id:trips
