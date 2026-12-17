@@ -519,10 +519,9 @@ test.describe('angler journeys', () => {
     // stored for the invitee and nothing else happens.
     // sleep-ok: proving that no invite job runs needs a wait longer than the queue's 1s polling interval
     await creator.waitForTimeout(3_000);
-    const invites = await backdoor<{ invites_enabled: boolean; stored_emails: string[]; members: number;
-      accounts_for_invitees: number; invite_jobs: number }>('trip_invites', { name: tripName, emails: [invitee] });
-    expect(invites).toMatchObject({ invites_enabled: false, stored_emails: [], members: 1,
-      accounts_for_invitees: 0, invite_jobs: 0 });
+    const invites = await backdoor<{ stored_emails: string[]; members: number; accounts_for_invitees: number }>(
+      'trip_invites', { name: tripName, emails: [invitee] });
+    expect(invites).toMatchObject({ stored_emails: [], members: 1, accounts_for_invitees: 0 });
     expect(await mailFor(invitee)).toEqual([]);
     expect(await mailFor(anglers.creator.email)).toEqual([]);
 

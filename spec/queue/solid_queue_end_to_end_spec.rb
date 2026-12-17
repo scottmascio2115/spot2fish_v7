@@ -163,26 +163,6 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       expect(stored(ReportNotificationJob).sole.arguments['arguments']).to eq(['Post', post.id])
     end
 
-    it 'TripSummaryKickoffJob does nothing (trip invites are off)' do
-      trip = create(:trip)
-      create(:trip_email, trip: trip, email: 'invitee@example.com')
-
-      expect_stored_then_run(TripSummaryKickoffJob, trip.id)
-
-      expect(stored(AddUserToTrip)).to be_empty
-      expect(User.where(email: 'invitee@example.com')).to be_empty
-      expect(deliveries).to be_empty
-    end
-
-    it 'AddUserToTrip keeps its hash argument intact through the queue' do
-      received = nil
-      allow_any_instance_of(AddUserToTrip).to receive(:perform) { |_job, params| received = params }
-
-      expect_stored_then_run(AddUserToTrip, { user_email: 'angler@example.com' })
-
-      expect(received).to eq({ user_email: 'angler@example.com' })
-    end
-
     it 'QueueSmokeJob runs, pausing for no longer than its cap' do
       allow_any_instance_of(QueueSmokeJob).to receive(:sleep)
 
@@ -234,7 +214,7 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       covered = %w[
         UserWelcomeJob CommentNotificationJob FirstFollowerEmailJob ReportNotificationJob
         AvatarModerationNotificationJob SendPushNotificationJob GeocodeSpotJob UnfurlLinkJob ModeratePhotoJob
-        TripSummaryKickoffJob AddUserToTrip QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob TrophyBeatenNoticeJob
+        QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob TrophyBeatenNoticeJob
       ]
       defined = Rails.root.glob('app/jobs/*.rb').map { |file| file.basename('.rb').to_s.camelize } - ['ApplicationJob']
 

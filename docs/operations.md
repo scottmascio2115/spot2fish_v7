@@ -174,7 +174,7 @@ with the reason it does not.
 | `config/initializers/solid_queue.rb` | Reported through `Rails.error`, which reaches Sentry. |
 | `GeocodeSpotJob` | Ignored on purpose: the error text can quote the spot's coordinates, and the spot works without a city. Logged as the error class only. |
 | `UnfurlLinkJob` | Ignored on purpose: a dead or slow link is normal, and the error can quote the link. |
-| `AddUserToTrip` job (duplicate), report and avatar notifications (record gone) | Ignored on purpose: the work is already done or no longer needed. |
+| report and avatar notifications (record gone) | Ignored on purpose: the work is already done or no longer needed. |
 | Announcement broadcasts | Ignored on purpose: run from a console by a person, and the error text carries addresses. |
 | `AzureService`, `ContentModerationService` response parsing | Re-raised as a typed error, which the caller above reports. |
 | `PublicSpotSearch` parameter parsing | Ignored on purpose: bad input from a visitor, answered as "no filter". |

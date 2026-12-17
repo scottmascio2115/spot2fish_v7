@@ -44,6 +44,9 @@ RSpec.describe Trip, type: :model do
       expect(Object.const_defined?(name)).to be(false), "#{name} is still defined"
     end
     expect(Trip.const_defined?(:INVITES_ENABLED, false)).to be(false)
-    expect(Trip._create_callbacks.select { |callback| callback.kind == :after }).to be_empty
+    # Rails adds an autosave after_create callback for every association; none is the app's own.
+    own_after_create = Trip._create_callbacks.select { |callback| callback.kind == :after }
+                           .reject { |callback| callback.filter.to_s.start_with?('autosave_associated_records_for_') }
+    expect(own_after_create).to be_empty
   end
 end
