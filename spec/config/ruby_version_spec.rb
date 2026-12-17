@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# The Ruby version is pinned in three places (S2F-075): .ruby-version (rbenv,
+# ruby/setup-ruby in CI, the cloud session-start hook), the Gemfile `ruby` line
+# (Heroku's buildpack and Bundler) and Gemfile.lock RUBY VERSION. If they drift,
+# CI tests one Ruby while Heroku deploys another. Ruby 3.3 loses security fixes
+# on 2027-03-31; 3.4 is supported until 2028-03-31.
+RSpec.describe 'Pinned Ruby version' do
+  let(:pinned) { Rails.root.join('.ruby-version').read.strip }
+
+  it 'pins one exact Ruby 3.4 patch in .ruby-version, Gemfile and Gemfile.lock' do
+    expect(pinned).to match(/\A3\.4\.\d+\z/)
+
+    gemfile_ruby = Rails.root.join('Gemfile').read[/^ruby ['"]([^'"]+)['"]/, 1]
+    expect(gemfile_ruby).to eq(pinned)
+
+    lock_ruby = Rails.root.join('Gemfile.lock').read[/^RUBY VERSION\n\s+ruby (\S+)/, 1]
+    expect(lock_ruby).to eq(pinned)
+  end
+
+  it 'runs the suite on the pinned Ruby' do
+    expect(RUBY_VERSION).to eq(pinned)
+  end
+
+  it 'declares csv and base64 in the Gemfile' do
+    # Neither is a default gem from Ruby 3.4 on; our code requires both directly
+    # (lib/tasks/us_fishing_spots.rake, app/services/content_moderation_service.rb,
+    # spec/support/azurite.rb), so they must not depend on another gem's deps.
+    declared = Bundler.definition.dependencies.map(&:name)
+    expect(declared).to include('csv', 'base64')
+  end
+
+  it 'CLAUDE.md names the pinned Ruby' do
+    expect(Rails.root.join('CLAUDE.md').read).to include("Ruby #{pinned}")
+  end
+end
