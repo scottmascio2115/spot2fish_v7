@@ -234,6 +234,51 @@ RSpec.describe NwsForecast, :nws_stub do
       expect(forecast.status).to eq(:unavailable)
     end
 
+    describe 'a body that is valid JSON but not an object' do
+      before { allow(Rails.logger).to receive(:info) }
+
+      non_objects = {
+        'null' => 'null', 'a number' => '42', 'a string' => '"x"',
+        'null properties' => '{"properties": null}', 'string properties' => '{"properties": "x"}',
+        'number properties' => '{"properties": 7}'
+      }
+
+      non_objects.each do |label, body|
+        it "returns unavailable for #{label} from points and logs the points step once" do
+          stub_nws_points(body: body)
+
+          expect { forecast }.not_to raise_error
+          expect(forecast).to have_attributes(status: :unavailable, periods: [])
+          expect(Rails.logger).to have_received(:info)
+            .with({ event: 'nws_forecast', step: 'points', outcome: 'unavailable',
+                    status: 'NwsForecast::UnexpectedAnswer' }).once
+          expect(a_request(:get, /units=us/)).not_to have_been_made
+        end
+
+        it "returns unavailable for #{label} from the forecast URL and logs the forecast step once" do
+          stub_nws_points
+          stub_nws_forecast(body: body)
+
+          expect { forecast }.not_to raise_error
+          expect(forecast).to have_attributes(status: :unavailable, periods: [])
+          expect(Rails.logger).to have_received(:info)
+            .with({ event: 'nws_forecast', step: 'forecast', outcome: 'unavailable',
+                    status: 'NwsForecast::UnexpectedAnswer' }).once
+        end
+      end
+    end
+
+    [EOFError, Net::HTTPBadResponse].each do |error|
+      it "returns unavailable on #{error} (a dropped or garbled connection) and logs its class" do
+        allow(Rails.logger).to receive(:info)
+        stub_request(:get, nws_points_url).to_raise(error)
+
+        expect(forecast).to have_attributes(status: :unavailable, periods: [])
+        expect(Rails.logger).to have_received(:info)
+          .with({ event: 'nws_forecast', step: 'points', outcome: 'unavailable', status: error.name }).once
+      end
+    end
+
     it 'returns unavailable when a period time is unreadable' do
       stub_nws_points
       body = JSON.parse(nws_fixture('forecast'))
