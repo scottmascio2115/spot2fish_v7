@@ -515,7 +515,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-050: The weekend's weather on the trip page: wind, gusts, temperature and rain at each trip spot
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: an angler planning a trip with their crew opens a separate weather app to check wind, gusts and pressure. Fishing apps either charge for that detail or hide it behind a "bite score" that reviewers say doesn't match the day. A Spot2fish trip already has dates, spots and members, but it says nothing about the weather.
 - Why anglers would use it: the evening before, or midweek, a trip member opens the trip to see whether Saturday blows 20 mph at the lake. Every member has a reason to open the app between trips (behaviour 2, crew and comeback), and they're already in the app where they log the catch the next day (behaviour 1). Theme 4, with theme 2's useful context at a spot. It beats the competition by putting the forecast where the crew plans, free, with plain weather and no made-up score.
 - Evidence: market: The Weather Channel and Google Earth (sources.yml), BoatTEST weather-apps roundup (wind, gusts and pressure checked in separate apps, detail often paid), onX first-ice guide (the wind forecast decides where and when to go), Fishing Points reviews (forecast didn't match the day, see work/market/2026-12-16.md); see work/market/2026-12-17.md. Own data: `trips` has `start_date`/`end_date` and spots through `spot_trips`.
@@ -526,7 +526,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-051: "Want to try" spots: a scouting list you build from home in the off-season
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: in winter most open-water anglers aren't fishing. It's when they scout new water from satellite imagery and mark a short, named list of places to try. In Spot2fish every saved spot looks like a place you've fished, with no way to say "not fished yet". So anglers either don't save scouting pins, or mix them in with proven spots, which also muddies "What works here" and the last-fished view (I-040).
 - Why anglers would use it: on a winter evening at home, an angler drops pins on the web spot form's satellite map (already hybrid) and marks them "Want to try". Each one is a saved spot (behaviour 1's "saves a spot", in the quarter when fewer people are on the water). A new signup who isn't fishing yet gets an easy first spot (behaviour 3). The first catch at a listed spot is a small moment worth having. Themes 2 and 6. No app checked separates "proven" from "to try"; onX's guide asks anglers to keep this list in their heads or in waypoint names.
 - Evidence: market: onX first-ice scouting guide (mark 5 to 8 ranked, named spots per lake from imagery before the season), Google Earth (sources.yml, scouting from imagery), Wired2Fish (late ice in 2026 leaves a gap of weeks between seasons), ASA/OIA participation (fishing is becoming occasional, see work/market/2026-12-16.md); see work/market/2026-12-17.md. Own code: the web spot form's Google map uses `mapTypeId: 'hybrid'` (`app/javascript/application.js`).
@@ -537,7 +537,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-052: Winter and ice fishing sections on the public species pages, then an ice-fishing hub
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: from December to March the most-read fishing stories are about ice and cold water, but our public species pages, best-times page and state hubs say nothing about winter. Among the species in `db/data/fish_species.yml`, only Yellow Perch mentions ice fishing. A northern angler searching for winter perch, walleye or crappie has no reason to land on Spot2fish.
 - Why anglers would use it: brings signups (the second number) from the anglers we want: repeat freshwater anglers in ice states, reading in the season they plan. Each page's call to action leads to saving a first spot (behaviour 3; it pairs with I-051's "want to try"). Theme 5. Our version is short, specific, per-species cold-water advice on pages that already rank for the species, not another gear list.
 - Evidence: market: Wired2Fish ("Where is the ice", winter sections), In-Fisherman (ice lures, Montana ice trout, cold-water catfish), Field & Stream and Outdoor Life ice stories (work/market/2026-12-16.md), onX early, mid and late-ice guides, lake.com ice-app roundup; see work/market/2026-12-17.md. Own data: `db/data/fish_species.yml` (no winter content).
@@ -548,7 +548,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-053: Crew bite reports on a spot: "fished it today: hot, slow or skunked"
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: anglers value fresh, dated word from someone who was just there. Ice and forum report threads are short and vague about place on purpose, and an ice-report app's reviewers asked for "are they biting" notes. In Spot2fish, a trip that ends with no fish leaves no trace, and the crew only sees catches someone chose to make public. Journal keepers mostly don't record blank days (about 1 of 22 in a BassResource thread does on purpose), so their log only remembers the good days.
 - Why anglers would use it: walking off the water, one tap: "Bite: none, slow, good or hot", plus an optional short note, on a spot they can see. Their crew sees "slow bite, 2 days ago" on the spot page and has a reason to come back and to plan (behaviour 2, theme 4). A skunked day still gets recorded, so their own patterns stay honest. It beats crowd-sourced report maps by staying inside the crew: no public map of who was where.
 - Evidence: market: Ice Report app (App Store listing, 4 reviews: wish for bite notes, report later when there's no signal; pins fade after 3 days), fishingminnesota forum thread (fresh local reports valued because bait shops stopped sharing), Lake-Link first-ice thread (short, dated, deliberately vague), BassResource journal thread (blank days rarely logged); see work/market/2026-12-17.md.
