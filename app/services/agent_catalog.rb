@@ -18,7 +18,7 @@ class AgentCatalog
     # agent spawned by a skill ("the flag-rollout skill") is started by that
     # skill's command.
     def command
-      spawned_by.to_s[%r{/[a-z][a-z-]*}] || spawned_by.to_s[/\bthe ([a-z][a-z-]*) skill\b/, 1]&.then { "/#{_1}" }
+      spawned_by.to_s[%r{/[a-z][a-z-]*}] || spawned_by.to_s[/\bthe ([a-z][a-z-]*) skill\b/, 1]&.then { "/#{it}" }
     end
 
     def in_loop? = !loop_order.nil?

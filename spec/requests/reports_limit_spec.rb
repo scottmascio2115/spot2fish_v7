@@ -10,8 +10,8 @@ RSpec.describe 'Report limits', type: :request do
 
   before { sign_in user }
 
-  def report(target, **options)
-    post reports_path, params: { reportable_type: target.class.name, reportable_id: target.id }, **options
+  def report(target, **)
+    post(reports_path, params: { reportable_type: target.class.name, reportable_id: target.id }, **)
   end
 
   def fill_daily_limit
