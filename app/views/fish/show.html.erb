@@ -43,7 +43,7 @@
     <% end %>
   </dl>
 
-  <%= render 'fish/winter', note: @winter_note if @winter_note %>
+  <%= render 'fish/winter', note: @winter_note if @winter_note && winter_species_content? %>
 
   <% if @spots.present? %>
     <section class="m3-public-nearby">

@@ -14,7 +14,7 @@ class FishController < BasePublicController
   def show
     @fish = Fish.find_by_slug!(params[:slug])
     @spots = spots_with_public_catch(@fish).load
-    @winter_note = WinterSpeciesNotes.for(@fish) if winter_species_content?
+    @winter_note = WinterSpeciesNotes.for(@fish)
     # The winter part changes the validator when the flag shows the section to
     # this visitor and when its copy is edited.
     cache_listing(@fish.attributes, listed_rows_digest(@spots), [winter_species_content?, @winter_note&.text])
