@@ -967,6 +967,10 @@ test.describe('angler journeys', () => {
     const biteMode = admin.locator('#bite-mode');
     await expect(biteMode.getByRole('heading', { name: 'Bite mode', exact: true })).toBeVisible();
     await expect(biteMode).toContainText('Catches per angler who logged');
+    // S2F-062: the what works here panel (counts only) shows whatever the flag stage.
+    const spotPatterns = admin.locator('#spot-patterns');
+    await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();
+    await expect(spotPatterns).toContainText('Shown anglers who logged');
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
@@ -1309,7 +1313,7 @@ test.describe('angler journeys', () => {
     await expect(panel).toContainText('Log 3 catches here to see your patterns');
     await expect(panel).toContainText("You've logged 0 here");
     await panel.getByRole('link', { name: /log a catch here/i }).click();
-    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?spot_id=${spot.id}$`));
+    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?from=spot_patterns&spot_id=${spot.id}$`));
     await logCatch({ bait: 'Green Pumpkin Senko' });
 
     await angler.goto(`/spots/${spot.id}`);
@@ -1351,7 +1355,9 @@ test.describe('angler journeys', () => {
     await angler.goto(`/spots/${spot.id}`);
     await expect(panel).toContainText("You've logged 0 here");
     await panel.getByRole('link', { name: /log a catch here/i }).click();
-    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?spot_id=${spot.id}$`));
+    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?from=spot_patterns&spot_id=${spot.id}$`));
+    // S2F-062: the form carries the link's marker, outside catch[...].
+    await expect(angler.locator('form[action="/catches"] input[type="hidden"][name="from"]')).toHaveValue('spot_patterns');
 
     // The spot is already chosen in "Where did you catch it?".
     const select = angler.locator('md-outlined-select[name="catch[spot_id]"]');

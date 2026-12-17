@@ -653,4 +653,77 @@ RSpec.describe AdminMetrics do
       expect(queries).to be <= 2
     end
   end
+
+  # What works here (S2F-062): anglers shown the panel and catches from its link.
+  describe '#spot_patterns_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def shown(at, *traits)
+      create(:user, *traits).tap { |angler| angler.update_column(:spot_patterns_seen_at, at) }
+    end
+
+    def log_catch(user, at:, via: nil)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via)
+    end
+
+    it 'spot_patterns_stats counts shown anglers and link catches over 7 days, excluding test and house accounts' do
+      logger = shown(now - 1.hour)
+      edge = shown(now - 7.days)
+      shown(now - 3.days)
+      shown(now - 7.days - 1.second) # a second past the window
+      create(:user) # never shown
+      log_catch(logger, at: now - 1.hour, via: 'spot_patterns')
+      log_catch(logger, at: now - 2.days, via: 'spot_patterns')
+      log_catch(logger, at: now - 2.days, via: 'bite_mode')
+      log_catch(logger, at: now - 2.days)
+      log_catch(edge, at: now - 7.days, via: 'spot_patterns')
+      log_catch(edge, at: now - 7.days - 1.second, via: 'spot_patterns')
+      %i[smoke_test official founder].each do |trait|
+        log_catch(shown(now - 1.hour, trait), at: now - 1.hour, via: 'spot_patterns')
+      end
+
+      expect(metrics.spot_patterns_stats).to eq(shown_anglers: 3, link_catches: 3, link_anglers: 2, link_pct: 67)
+    end
+
+    it 'spot_patterns_stats with nobody shown reports zero share' do
+      shown(now - 8.days)
+      log_catch(create(:user), at: now - 1.day, via: 'spot_patterns')
+
+      stats = metrics.spot_patterns_stats
+      expect(stats).to eq(shown_anglers: 0, link_catches: 1, link_anglers: 1, link_pct: 0)
+      expect(stats[:link_pct]).to be_an(Integer)
+    end
+
+    it 'spot_patterns_stats rounds the share to a whole percent' do
+      anglers = Array.new(3) { shown(now - 1.day) }
+      log_catch(anglers.first, at: now - 1.day, via: 'spot_patterns')
+
+      stats = metrics.spot_patterns_stats
+      expect(stats[:link_pct]).to eq(33) # 1 of 3 = 33.3...
+      expect(stats[:link_pct]).to be_an(Integer)
+    end
+
+    it 'spot_patterns_stats with nothing at all is all zeros' do
+      expect(metrics.spot_patterns_stats).to eq(shown_anglers: 0, link_catches: 0, link_anglers: 0, link_pct: 0)
+    end
+
+    it 'spot_patterns_stats uses at most 2 queries' do
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      4.times do |i|
+        angler = shown(now - i.days)
+        log_catch(angler, at: now - i.days, via: i.even? ? 'spot_patterns' : nil)
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.spot_patterns_stats }
+
+      expect(queries).to be <= 2
+    end
+  end
 end

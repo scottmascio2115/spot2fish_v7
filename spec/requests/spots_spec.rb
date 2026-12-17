@@ -123,6 +123,123 @@ RSpec.describe 'Spots', type: :request do
       end
     end
 
+    # S2F-062: show now records the owner's "What works here" marker. What each
+    # viewer gets back, and that only an owner is ever marked, stays as before.
+    describe 'GET /spots/:id' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 6, 16, 12, 0, 0) }
+      let(:owner) { create(:user) }
+      let(:exact) { '26.71234' }
+      let(:rounded) { '26.71' }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def make_spot(*traits, **attrs)
+        create(:spot, *traits, users: [owner], name: 'Pelican Flats', lat: 26.71234, long: -82.23456,
+                               city: 'Boca Grande', state: 'FL', **attrs)
+      end
+
+      def seen_at(angler) = angler.reload.spot_patterns_seen_at
+
+      def coords = response.parsed_body.at_css('.m3-spot-card__coords')&.text.to_s
+
+      it 'renders for the owner with exact coords and records them as shown' do
+        spot = make_spot
+        sign_in owner
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Pelican Flats')
+        expect(coords).to include(exact)
+        expect(seen_at(owner)).to eq(now)
+      end
+
+      it 'records a co-owner as shown too' do
+        spot = make_spot
+        spot.users << user
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(seen_at(user)).to eq(now)
+      end
+
+      it 'renders a public spot to a non-owner with rounded coords and records nothing' do
+        spot = make_spot(:public)
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Pelican Flats')
+        expect(coords).to include(rounded)
+        expect(response.body).not_to include(exact)
+        expect(seen_at(user)).to be_nil
+        expect(seen_at(owner)).to be_nil
+      end
+
+      it 'renders a shared spot to its shared viewer with exact coords and records nothing' do
+        spot = make_spot(:shared)
+        create(:spot_share, spot: spot, user: user)
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(coords).to include(exact)
+        expect(seen_at(user)).to be_nil
+        expect(seen_at(owner)).to be_nil
+      end
+
+      it "answers another angler's private spot as not found and records nothing" do
+        spot = make_spot
+
+        get spot_path(spot)
+
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
+        expect(seen_at(user)).to be_nil
+        expect(seen_at(owner)).to be_nil
+      end
+
+      it 'answers a public spot of an angler who blocked the viewer as not found and records nothing' do
+        spot = make_spot(:public)
+        Block.create!(blocker: owner, blocked: user)
+
+        get spot_path(spot)
+
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
+        expect(seen_at(user)).to be_nil
+      end
+
+      it 'refreshes an owner marker older than an hour without bumping updated_at' do
+        spot = make_spot
+        sign_in owner
+        get spots_path # Devise trackable stamps the sign-in (and updated_at) here, not on the spot page
+        owner.update_columns(updated_at: 1.day.ago, spot_patterns_seen_at: 2.hours.ago)
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(owner.reload.updated_at).to eq(1.day.ago)
+        expect(owner.spot_patterns_seen_at).to eq(now)
+      end
+
+      it 'renders and records nothing for the owner with spot_patterns off' do
+        spot = make_spot
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:spot_patterns, anything).and_return(false)
+        sign_in owner
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(coords).to include(exact)
+        expect(seen_at(owner)).to be_nil
+      end
+    end
+
     describe 'GET /spots/new' do
       it 'leaves the pin-catches checkboxes unchecked' do
         angler_catch = create(:catch, :spotless, user: user)
