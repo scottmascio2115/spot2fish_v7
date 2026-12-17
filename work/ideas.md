@@ -456,3 +456,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: in the mobile branch of `navigate`, first wait for the bottom bar to be there (`await expect(page.locator('.m3-bottom-nav')).toBeVisible()`, or `page.waitForLoadState('domcontentloaded')`) and only then count the link and choose between the bottom bar and "More". This tightens a wait and loosens no assertion: a link missing from both the bar and /menu still fails. No other test changes. Check it by running `bin/e2e e2e/journeys.spec.ts --project journeys-mobile` several times (for example `--repeat-each 5`).
 - Value: medium  ·  Effort: S
 - Risks: none for production (test code only). Don't fix this with a longer timeout or a retry around the menu branch, because that hides the race instead of removing it. Touches schema: no. iOS: no.
+
+## I-042: Retire flag lapsed_anglers_admin
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `lapsed_anglers_admin` (the lapsed-angler counts on /admin) has been on for everyone since 2026-12-14T01:43:42Z, more than 3 days, and `bin/flag cleanup` (run 2026-12-17 03:44Z) lists it as `retire`. A flag that never changes again is dead code and one more branch to read.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag status` / `bin/flag cleanup` on origin/main 1abbbe6: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove the `FeatureFlag.enabled?(:lapsed_anglers_admin, current_user)` check in app/views/admin/dashboard/index.html.erb (always render the win-back section) and the off path, update the comment in app/views/admin/dashboard/_winback.html.erb, delete the flag-off spec in spec/requests/admin_spec.rb (around line 225) and keep the "shown" specs green, delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (admin-only panel already on). Touches schema: no. iOS: no.
