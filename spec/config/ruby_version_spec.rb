@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'open3'
 
 # The Ruby version is pinned in three places (S2F-075): .ruby-version (rbenv,
 # ruby/setup-ruby in CI, the cloud session-start hook), the Gemfile `ruby` line
@@ -31,6 +32,25 @@ RSpec.describe 'Pinned Ruby version' do
     # spec/support/azurite.rb), so they must not depend on another gem's deps.
     declared = Bundler.definition.dependencies.map(&:name)
     expect(declared).to include('csv', 'base64')
+  end
+
+  # QA (S2F-075): declaring them is not the same as loading them. A fresh
+  # process under Bundler (no default-gem fallback) must require both and load
+  # the rake file that requires csv.
+  it 'loads csv, base64 and the csv rake task in a fresh process under Bundler' do
+    script = <<~RUBY
+      require 'csv'
+      require 'base64'
+      require 'rake'
+      load 'lib/tasks/us_fishing_spots.rake'
+      print [CSV.generate_line(%w[a b]).strip, Base64.strict_encode64('hi'),
+             Rake::Task.task_defined?('us_fishing_spots:import')].join('|')
+    RUBY
+    env = { 'BUNDLE_GEMFILE' => Rails.root.join('Gemfile').to_s, 'RUBYOPT' => nil }
+    out, status = Open3.capture2e(env, RbConfig.ruby, '-rbundler/setup', '-e', script, chdir: Rails.root.to_s)
+
+    expect(status).to be_success, out
+    expect(out).to eq('a,b|aGk=|true')
   end
 
   it 'CLAUDE.md names the pinned Ruby' do

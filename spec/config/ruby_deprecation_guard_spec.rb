@@ -49,4 +49,24 @@ RSpec.describe 'Ruby deprecation guard' do
       expect { load file }.to raise_error(RubyDeprecationGuard::DeprecatedInOurCode, /chilled\.rb:2/)
     end
   end
+
+  # QA (S2F-075): the boundaries of "our code".
+  it 'raises for our other directories too (spec/, script/, bin/)' do
+    %w[spec/models/spot_spec.rb script/runtime_smoke.rb bin/risk-score].each do |rel|
+      expect { Warning.warn("#{Rails.root.join(rel)}:7: warning: x is deprecated\n", category: :deprecated) }
+        .to raise_error(RubyDeprecationGuard::DeprecatedInOurCode, /#{Regexp.escape(rel)}:7/)
+    end
+  end
+
+  it 'ignores a sibling directory that only shares the root path as a prefix' do
+    sibling = "#{Rails.root}-gems/lib/x.rb"
+
+    expect { Warning.warn("#{sibling}:1: warning: old API\n", category: :deprecated) }
+      .to output(/old API/).to_stderr
+  end
+
+  it 'passes through a deprecated warning that names no file location' do
+    expect { Warning.warn("warning: old API with no location\n", category: :deprecated) }
+      .to output(/no location/).to_stderr
+  end
 end
