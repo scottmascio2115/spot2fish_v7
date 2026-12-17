@@ -54,12 +54,13 @@ class NwsForecast
     end
   end
 
-  # Network errors, then answers that are not the JSON NWS promises (KeyError:
-  # a field missing; TypeError: the wrong shape; ArgumentError: an unreadable
+  # Network errors (EOFError and Net::HTTPBadResponse: a dropped or garbled
+  # connection), then answers that are not the JSON NWS promises (KeyError: a
+  # field missing; TypeError: the wrong shape; ArgumentError: an unreadable
   # time).
   FAILURES = [
-    HTTParty::Error, Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError,
-    OpenSSL::SSL::SSLError, JSON::ParserError, KeyError, TypeError, ArgumentError, UnexpectedAnswer
+    HTTParty::Error, Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError, OpenSSL::SSL::SSLError,
+    EOFError, Net::HTTPBadResponse, JSON::ParserError, KeyError, TypeError, ArgumentError, UnexpectedAnswer
   ].freeze
 
   def self.for(lat:, long:)
@@ -111,8 +112,7 @@ class NwsForecast
     response = get("#{self.class.base_url}/points/#{@position}")
     raise Outcome.new(OUTSIDE_COVERAGE, POINTS_TTL, response.code) if response.code == 404
 
-    check!(response)
-    url = JSON.parse(response.body).fetch('properties').fetch('forecast')
+    url = properties(response).fetch('forecast')
     raise UnexpectedAnswer unless nws_forecast_url?(url)
 
     [url, POINTS_TTL]
@@ -120,8 +120,7 @@ class NwsForecast
 
   def fetch_periods(url)
     response = get(url, query: { units: 'us' })
-    check!(response)
-    periods = JSON.parse(response.body).fetch('properties').fetch('periods')
+    periods = properties(response).fetch('periods')
     raise UnexpectedAnswer unless periods.is_a?(Array) && periods.all?(Hash)
 
     [periods.map { |period| period_values(period) }, FORECAST_TTL]
@@ -132,15 +131,21 @@ class NwsForecast
                       follow_redirects: false, **)
   end
 
-  def check!(response)
+  # The `properties` object of a 2xx answer. Any other status is a failure;
+  # so is valid JSON that is not an object (null, a number, a string), or
+  # whose `properties` is missing or not an object.
+  def properties(response)
     raise Outcome.new(UNAVAILABLE, BACKOFF, response.code) unless response.success?
+
+    body = JSON.parse(response.body)
+    properties = body['properties'] if body.is_a?(Hash)
+    properties.is_a?(Hash) ? properties : raise(UnexpectedAnswer)
   end
 
   # Only a forecast URL on the configured NWS host, under /gridpoints/, is
   # followed: the points answer must not be able to send us anywhere else.
   def nws_forecast_url?(url)
-    uri = URI.parse(url.to_s)
-    base = URI.parse(self.class.base_url)
+    uri, base = [url.to_s, self.class.base_url].map { |value| URI.parse(value) }
     [uri.scheme, uri.host, uri.port] == [base.scheme, base.host, base.port] &&
       uri.path.to_s.start_with?(FORECAST_PATH)
   rescue URI::InvalidURIError
