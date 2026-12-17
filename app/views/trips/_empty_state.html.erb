@@ -3,7 +3,11 @@
     <div class="card-body m3-empty-state">
       <span class="material-symbols-outlined">public</span>
       <h5 class="md-typescale-title-medium mb-1">No trips yet</h5>
-      <p class="text-muted mb-3">Group your spots into a trip and bring your crew along — set the dates, pin the spots, and invite anglers.</p>
+      <% unless FeatureFlag.enabled?(:trip_form_without_emails, current_user) %>
+        <p class="text-muted mb-3">Group your spots into a trip and bring your crew along — set the dates, pin the spots, and invite anglers.</p>
+      <% else %>
+        <p class="text-muted mb-3">Group your spots into a trip: set the dates and pin the spots.</p>
+      <% end %>
       <div class="d-flex justify-content-center gap-2">
         <%= link_to new_trip_path, class: "m3-btn m3-btn--filled" do %>
           <%= m3_icon('add_circle') %> Create Your First Trip

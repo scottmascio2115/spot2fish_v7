@@ -37,9 +37,11 @@
         </button>
       </div>
 
-      <h5 class="card-title mt-4">Participants</h5>
-      <%= f.md_textarea :emails, label: 'Emails',
-                        supporting_text: 'Add email addresses separated by a comma. Each recipient will receive an invite to the trip.' %>
+      <% unless FeatureFlag.enabled?(:trip_form_without_emails, current_user) %>
+        <h5 class="card-title mt-4">Participants</h5>
+        <%= f.md_textarea :emails, label: 'Emails',
+                          supporting_text: 'Add email addresses separated by a comma. Each recipient will receive an invite to the trip.' %>
+      <% end %>
       <div class="m3-form-actions">
         <%= f.md_submit "Save" %>
         <%= link_to "Cancel", trips_path, class: "m3-btn m3-btn--text" %>
