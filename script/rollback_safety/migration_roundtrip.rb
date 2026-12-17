@@ -65,8 +65,11 @@ module MigrationRoundtrip
     Catch.insert!({ user_id: user, fish_id: fish, spot_id: spot, caught_at: now, trophy_revoked_at: now,
                     created_at: now, updated_at: now })
     EmailProspect.insert!({ email: 'prospect@example.test', created_at: now, updated_at: now })
-    connection.execute(ActiveRecord::Base.sanitize_sql(['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
-                                 "VALUES (?, 'guest@example.test', now(), now())", trip]))
+    # trip_emails has no model since S2F-072; S2F-074 drops the table.
+    connection.execute(ActiveRecord::Base.sanitize_sql(
+                         ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
+                          "VALUES (?, 'guest@example.test', now(), now())", trip]
+                       ))
     connection.execute('INSERT INTO solid_queue_jobs (queue_name, class_name, created_at, updated_at) ' \
                        "VALUES ('default', 'WelcomeEmailJob', now(), now())")
   end

@@ -57,8 +57,8 @@ RSpec.describe Trip, type: :model do
 
     def store_invite_email(trip, email)
       connection.execute(ActiveRecord::Base.sanitize_sql(
-                           ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) VALUES (?, ?, now(), now())',
-                            trip.id, email]
+                           ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
+                            'VALUES (?, ?, now(), now())', trip.id, email]
                          ))
     end
 
