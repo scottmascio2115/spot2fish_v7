@@ -158,7 +158,7 @@ RSpec.describe AgentLoop::SentrySync do
       fake_github.gate = { url: 'https://github.com/o/r/actions/runs/9', completed_at: live_since }
     end
 
-    def resolve(**opts) = sync.resolve(soak_hours: 12, dry_run: false, **opts)
+    def resolve(**) = sync.resolve(soak_hours: 12, dry_run: false, **)
 
     it 'resolves once the gate passed, the fix soaked and no event arrived since, and leaves a note' do
       expect(resolve.first).to include('id' => '1', 'action' => 'resolved', 'pr' => 30)

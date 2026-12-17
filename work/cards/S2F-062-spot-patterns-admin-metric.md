@@ -1,7 +1,7 @@
 ---
 id: S2F-062
 title: Admins see how many anglers were shown "What works here" and how many catches came from its link
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-018
 branch: card/S2F-062-spot-patterns-admin-metric
 depends_on: [S2F-060, S2F-061]   # the panel, its SpotPatterns service and link (S2F-060); the catch form's ?spot_id= handling in CatchesController#new (S2F-061)
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, admin, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 1, conflicts: 0, refine: 0 }
-risk: red/high
+risk: auto_merge/high
 pr: 318
 ---
 
@@ -208,18 +208,15 @@ Seen on main as well, not caused by this card (follow-up candidates): on the pho
 Verdict: pass
 
 ## Risk
-History: none (first scoring round).
+History: round 1 (6411aea): more_tests, 1 gap (request spec for spots#show), closed in edfc2f7. Round 2 (edfc2f7): auto_merge/high, 100.0% (25/25).
 
-Verdict: more_tests
-Head: 6411aeaf67b239d1c1f160c828ab353b49057545 (PR 318). Tier: high (65 structural points: spot_privacy +20, schema +15, admin +5, size +25; 23 files, 884 lines).
-Changed-line coverage: 100.0% (25/25), tier needs 95%. Full suite: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome), 4818 examples, 0 failures, 63 pending; system specs rely on CI. Overall line 97.57%, branch 89.49%.
-CI gate on 6411aea: completed/success (Playwright e2e, RSpec, RSpec (system), Old release on the new schema, Deployed schema migrates, mutants 4/4 all success).
-Hard stops: none (additive nullable column only; no feature_flags.yml edit).
-
-Gaps (script, request_spec_not_updated; the script's own rule for a high-risk change):
-1. `app/controllers/spots_controller.rb` (the new `show` action calling `SpotPatterns.mark_shown!`, around line 1-10): `spec/requests/spots_spec.rb` is not changed in this PR. All new coverage sits in `spec/requests/spot_patterns_spec.rb`. Add a request example to `spec/requests/spots_spec.rb` for `GET /spots/:id` proving the page still renders 200 for an owner, a non-owner of a public spot and a shared viewer, and that a non-owner's `spot_patterns_seen_at` stays nil (spot privacy: the show action must not change what a non-owner sees). Request spec only, no production code.
-
-Sanity check by scorer: no further raise. Counts-only admin panel, the marker is written only for owners via `visible_to?`, coordinates are not rendered by the new code.
+Verdict: auto_merge (carried from edfc2f7; see the limit below)
+Head: a0dd36e34ffb0f8f3fdab85d404bda711e7b92ca (PR 318), a catch-up merge of origin/main (1c67ded) into edfc2f7.
+Tier: high (65 structural points: spot_privacy +20, schema +15, admin +5, size +25; 24 files, 1001 lines). `bin/risk-score` on a0dd36e gives the identical structure to edfc2f7.
+Catch-up is mechanical: `git merge-tree edfc2f7 1c67ded` yields tree 51d3358, equal to a0dd36e's tree (no conflict resolution, no hand edits). The only non-`work/` files the merge brought are `app/views/home/privacy_policy.html.erb`, `spec/requests/home_spec.rb` and `e2e/support/journey.ts`, none of them in the card's 24 changed files; every file the card changes is byte-identical to edfc2f7.
+Changed-line coverage: 100.0% (25/25) at edfc2f7, tier needs 95%; unchanged because the card's code and specs are identical.
+LIMIT: this session's Ruby is 3.3.6 and the Gemfile requires 3.3.14, so `bin/rspec` could not run and no fresh `coverage/.resultset.json` exists for a0dd36e (`bin/risk-score` there prints "unknown: no coverage"). The verdict rests on the unchanged card files plus `CI gate` on a0dd36e being success (orchestrator verified: CI gate on a0dd36e completed success, every check green).
+Hard stops: none. Gaps: none. Sanity check: no raise.
 
 ## Tests
 History: 2026-12-16 risk gaps round 1 (head 6411aea -> edfc2f7, test-only commit): gap 1 closed, no bug.
@@ -247,3 +244,5 @@ Runs: `bin/rspec spec/requests/spots_spec.rb` 53/0 under default, utc-midnight, 
 ## Privacy
 privacy-auditor, 2026-12-16, head 6411aea vs main e5b7982: 0 findings (0 HIGH / 0 MEDIUM / 0 LOW). users.spot_patterns_seen_at written only by SpotPatterns.mark_shown! for owners with the flag on, read only by AdminMetrics as an aggregate; `from` compared to a literal, never stored or echoed; logged_via set server-side and still not permitted in catch_params; admin panel shows four counts only behind Admin::BaseController; no coordinates, routes or external services.
 
+## Release
+2026-12-17: merged PR 318 (squash, head a0dd36e) as 7b5335be787e27fd734b0cd2172b71107d12959e. Previous release (rollback target): Heroku v196, commit 4f3575419b36, "Set FEATURE_WINBACK_EMAIL config vars". Heroku v197 released 2026-12-17T02:52:46Z (succeeded). Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49962999344 success. Sentry watch 30 min: healthy (16 checks), monitor.yml green. Status: released.

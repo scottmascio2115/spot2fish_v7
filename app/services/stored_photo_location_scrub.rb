@@ -22,9 +22,9 @@ class StoredPhotoLocationScrub
     new.call(&)
   end
 
-  def call(&report)
+  def call(&)
     result = Result.new(0, 0, 0)
-    blobs.find_each { |blob| tally(result, blob, &report) }
+    blobs.find_each { |blob| tally(result, blob, &) }
     result
   end
 

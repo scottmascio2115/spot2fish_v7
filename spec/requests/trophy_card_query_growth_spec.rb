@@ -28,8 +28,8 @@ RSpec.describe 'Trophy cards on list pages: query growth', type: :request do
     body.scan('<article class="m3-trophy-card').size
   end
 
-  def expect_flat_and_doubled(&request)
-    small, large = expect_flat_query_count(grow: -> { land_trophy_catches }, &request)
+  def expect_flat_and_doubled(&)
+    small, large = expect_flat_query_count(grow: -> { land_trophy_catches }, &)
 
     expect(trophy_cards(small)).to eq(4)
     expect(trophy_cards(large)).to eq(8)

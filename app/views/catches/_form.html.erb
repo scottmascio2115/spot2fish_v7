@@ -5,6 +5,9 @@
                   html: { class: 'm3-form m3-form--catch', data: { controller: 'file-preview',
                           action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } } do |f| %>
       <%= render 'shared/form_errors', record: catch %>
+      <%# From the spot page's "Log a catch here" link (S2F-062): top-level, so
+          it survives a failed save's re-render. %>
+      <%= hidden_field_tag :from, @from, id: nil if @from.present? %>
 
       <%# Core fields — the minimum to log a catch. Size, bait and conditions live
           in the "Add details" expander below to keep the first log light. %>

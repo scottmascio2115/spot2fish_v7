@@ -41,9 +41,9 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
     SolidQueue::Job.where(class_name: job_class.name)
   end
 
-  def expect_stored_then_run(job_class, *arguments, **keywords)
+  def expect_stored_then_run(job_class, *, **keywords)
     SolidQueue::Job.destroy_all
-    job_class.perform_later(*arguments, **keywords)
+    job_class.perform_later(*, **keywords)
 
     job = stored(job_class).sole
     expect(job).to be_ready

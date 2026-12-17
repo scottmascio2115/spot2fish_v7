@@ -3,7 +3,7 @@
 source 'https://rubygems.org'
 git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
-ruby '3.3.14'
+ruby '3.4.13'
 
 gem 'rails', '~> 8.1.4'
 
@@ -121,6 +121,12 @@ gem 'stimulus-rails'
 gem 'cssbundling-rails'
 
 gem 'observer'
+
+# Bundled (not default) gems since Ruby 3.4; required directly by
+# lib/tasks/us_fishing_spots.rake (csv), content_moderation_service.rb and
+# spec/support/azurite.rb (base64).
+gem 'base64'
+gem 'csv'
 
 # Use Redis adapter to run Action Cable in production
 gem 'redis', '~> 5.4'

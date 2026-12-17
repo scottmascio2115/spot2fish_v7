@@ -314,3 +314,7 @@ the bottom. Format:
 - 2026-12-17 releaser: S2F-075 PR 327 merged as bf0628e (head 944bed7), previous release v201 (1092037b). Only hard stop gate_integrity on CLAUDE.md, approved by Scott 00:23Z. Release-watcher next.
 - 2026-12-17 orchestrator: S2F-075 merged bf0628e (rollback target v201 1092037); deploying, release-watcher spawned.
 - 2026-12-17 release-watcher: S2F-075 (Ruby 3.4.13) released as v202, gate run 49990876813 success, 30-min Sentry watch healthy. Status released, no rollback.
+- 2026-12-17 orchestrator (weekly Sentry run): `bin/sentry-sync resolve --soak-hours 12`: still_firing 7896911376 (PR 279; last seen 2026-12-13T17:20Z, already handed back to triage, nothing new since); 7896911416, 7896817350, 7657357571 already resolved. Nothing newly resolved.
+- 2026-12-17 orchestrator (weekly Sentry run): `bin/sentry-sync intake --limit 5`: 0 new issues (5 in flight or skipped), `work/triage/2026-12-17-sentry.json`. No triage, no claims. Resuming the plain loop: S2F-062 (PR 318) at a0dd36e, a clean catch-up merge of main with CI gate green; needs a risk re-score before release.
+- 2026-12-17 releaser: merged S2F-062 (PR 318, head a0dd36e) as 7b5335b; rollback target Heroku v196 (4f35754); status deploying, release-watcher next.
+- 2026-12-17 release-watcher: S2F-062 released as Heroku v197 (7b5335b); gate https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49962999344 success; Sentry watch 30 min healthy; no rollback.
