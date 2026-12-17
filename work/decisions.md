@@ -318,3 +318,7 @@ the bottom. Format:
 - 2026-12-17 orchestrator (weekly Sentry run): `bin/sentry-sync intake --limit 5`: 0 new issues (5 in flight or skipped), `work/triage/2026-12-17-sentry.json`. No triage, no claims. Resuming the plain loop: S2F-062 (PR 318) at a0dd36e, a clean catch-up merge of main with CI gate green; needs a risk re-score before release.
 - 2026-12-17 releaser: merged S2F-062 (PR 318, head a0dd36e) as 7b5335b; rollback target Heroku v196 (4f35754); status deploying, release-watcher next.
 - 2026-12-17 release-watcher: S2F-062 released as Heroku v197 (7b5335b); gate https://github.com/scottmascio2115/spot2fish_v7/actions/runs/49962999344 success; Sentry watch 30 min healthy; no rollback.
+- 2026-12-17 12:50Z Scott (decision card): 'Yes, change 5 to 4' = approves editing .github/workflows/queue-in-puma.yml (two expected counts 5->4) for S2F-071; Scott merges PR 330 (workflow file). S2F-071 to in_dev: fresh developer applies it.
+- 2026-12-17 orchestrator: S2F-071 PR 330 head b719e9a (main merged, workflow 5->4 per Scott), CI gate success; in_review (review and QA concurrently).
+- 2026-12-17 orchestrator: S2F-071 review approve + QA pass at b719e9a (CI gate success); in_checks: risk.
+- 2026-12-17 orchestrator: S2F-071 gate 2 at b719e9a: Risk hard_stop/high (only Scott-approved gate_integrity files; 100% changed lines, 0 gaps; CI gate success), review approve, QA pass. needs_scott = Scott merges PR 330 (workflow file). After it merges, S2F-072 can start development (merge waits for the flag to be retire-ready).

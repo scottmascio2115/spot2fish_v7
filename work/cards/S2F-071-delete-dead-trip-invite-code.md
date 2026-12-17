@@ -106,3 +106,52 @@ Fixed choices the developer must follow. Do not invent alternatives.
   2. `bin/ci-queue-in-puma` diff is exactly the three approved changes (enqueue line removed, with the trailing comma moved to `UserWelcomeJob`'s line, count "5" -> "4", finished list).
   3. The card's closing grep still matches `spec/models/trip_spec.rb` only: criterion 2's own example names the deleted classes and constant. Nothing else in app/spec/lib/config/e2e/bin/script/docs (minus history) names them.
   4. `docs/operations.md` row kept lowercase ("report and avatar notifications (record gone)") so the rest of the row is exactly as it was.
+- Fix (2026-12-17, after Scott's approval at 12:50Z of exactly this gate-file edit):
+  - Merged origin/main (Ruby 3.4.13 from PR 327, records #331) into the branch with a merge commit (a109590b). No conflicts, and the bundle was already satisfied on Ruby 3.4.13. With RuboCop targeting 3.4, the Ruby files this branch touches show no offenses (`bin/rubocop` on app/models/trip.rb, e2e backdoor and the changed specs: 0 offenses). `bin/ci-queue-in-puma` is a bash script: RuboCop only reports Lint/Syntax when the file is passed in directly, and does the same for main's copy. So no RuboCop fix commit was needed.
+  - b719e9a3: `.github/workflows/queue-in-puma.yml` lines 155-156 now expect `(4)` and `still 4` instead of 5. Nothing else in that file or any other gate file changed.
+  - Local negative control (SOLID_QUEUE_IN_PUMA=0 EXPECT_NO_SUPERVISOR=1, scratch DB, dropped afterwards): the script failed as it should, with `FAILED: unfinished jobs: expected 0, still 4 after 60s`. All three greps in that leg matched.
+  - Quick checks (2026-12-17, passed on Ruby 3.4.13): `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code --base origin/main`, `ruby script/ci/workflow_policy.rb` ("Workflow policy: OK.").
+  - CI gate on head b719e9a38d6779c012efe69a4d28fde613a45cd8: GREEN. Every job passed, including "Jobs run inside Puma (supervisor off must fail)", single and cluster mode, Mutation testing and Workflow lint. The blocker above is resolved.
+
+## Review
+History: round 1 (this one) is the first review.
+
+Verdict: approve
+
+Range reviewed: `git diff 5b85a235d9df647016a95bfb7a05f2220f9421e9 b719e9a38d6779c012efe69a4d28fde613a45cd8` (merge-base = origin/main 5b85a235; the catch-up merge a109590b adds nothing outside the card's files to that range). CI gate on b719e9a3: success (every job green, including "Jobs run inside Puma (supervisor off must fail)", Mutation testing 4/4, Playwright e2e, workflow lint).
+
+Gate files (hard stop `gate_integrity`, approved by Scott 2026-12-17): the only `.github/`, `script/ci/`, `bin/ci-*` files changed are
+- `bin/ci-queue-in-puma`: exactly the three judge-listed changes (enqueue line removed with its comma moved to `UserWelcomeJob`, stored count 5 -> 4, finished list without `TripSummaryKickoffJob`). No replacement job.
+- `.github/workflows/queue-in-puma.yml:155-156`: only `(5)` -> `(4)` and `still 5` -> `still 4` in the negative-control greps. The leg still requires the 503 readiness line and the failing run.
+- `config/mutation.yml`: entry renamed to "Trip deletion", `INVITES_ENABLED` and `#trip_summary_kickoff_worker` dropped, `#deletable_by?` and both specs kept. Nothing else in the file.
+- Deleted spec files are exactly the five the card names.
+
+Findings: none.
+
+Checked: criteria 1-2 (`spec/models/trip_spec.rb`, red first in bbc09373; the callback check filters only Rails' `autosave_associated_records_for_*` callbacks, which the card's literal check could never pass, and was shown failing with an app `after_create`); criterion 3 (journey and backdoor keep `stored_emails`, `members`, `accounts_for_invitees`, both `mailFor` checks and the sleep-ok wait); criterion 4 (retry policy stand-in `InviteLikeJob` keeps the `extra.to_s` assertion, red shown with arguments in `extra`; recovery and end-to-end lists trimmed by exactly the two classes, coverage example still compares against `app/jobs`); criteria 5-6 green in CI. `git grep` for the deleted names finds only the criterion-2 spec. `app/models/trip.rb` keeps `trip_emails`, `emails` accessor and `deletable_by?`. No controller, route, view or auth change. App map and operations doc match the card's wording.
+
+Optional: none.
+
+Review-only principles: 1 n/a, 2 n/a, 3 ok (no disabled check added), 4 n/a (removes an Azure-adjacent path, adds none), 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (new examples fail without the change; the stand-in job replaces a deleted subject, not the thing under test, `ApplicationJob#report_dropped`), 10 n/a, 11 n/a, 12 ok.
+
+## QA
+History: 2026-12-17 QA round 1 on b719e9a: pass.
+
+Head b719e9a38d6779c012efe69a4d28fde613a45cd8. Worktree /home/user/wt/S2F-071, test DB spot2fish_test_s2f071qa. QA added no tests and pushed no commits, so the head is unchanged. CI gate on the head: GREEN (every check passed, including Playwright e2e, all three Queue in Puma legs, Mutation 4/4 and Tests accompany code).
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Creating a trip queues no job and invites nobody | pass | `spec/requests/trips_spec.rb` "invites nobody: ..." (flag off, addresses stored, `perform_enqueued_jobs`, no job/account/member/push/mail) and "ignores trip[emails] when trip_form_without_emails is on: ..." pass. `spec/models/trip_spec.rb` "creating a trip queues no job" passes. Mutation: an `after_create_commit { UserWelcomeJob.perform_later(1) }` on Trip makes the unit example and both request examples fail (it also catches commit callbacks, not just after_create). |
+| 2 | Switch, jobs and mailer are gone; no app after_create | pass | "has no trip-invite switch, jobs or mailer" passes. Mutations killed: `after_create { nil }` and re-adding `INVITES_ENABLED = false` to Trip both make it fail. The autosave filter (see Dev note 1) is needed because Rails adds autosave callbacks itself. Proc callbacks are still caught. Leftover grep over app/spec/lib/config/e2e/bin/script/docs/.github only matches trip_spec's own assertion. |
+| 3 | Journey proves nobody is invited without the switch | pass (CI) | `e2e/journeys.spec.ts` "trips: create with spots, only the creator can delete, invites send nothing": `stored_emails: [], members: 1, accounts_for_invitees: 0`, both `mailFor` checks and the sleep-ok wait are kept. The backdoor keeps `exists/stored_emails/members/accounts_for_invitees`. Playwright e2e is green on the head; it cannot run here. |
+| 4 | Job-safety guards cover every job; email never reaches Sentry | pass | retry_policy, interrupted_job_recovery and solid_queue_end_to_end specs pass ("covers every job class in app/jobs" globs app/jobs). Mutation: `report_dropped` putting `arguments:` in `extra` makes "never leaves the email address in a job argument in the Sentry report" fail. The example still requires `capture_exception` to be called, so it cannot pass vacuously. |
+| 5 | Queue-in-Puma proves enqueue-from-another-process + Puma run, 4 jobs | pass (CI) | The `bin/ci-queue-in-puma` diff is exactly the three approved changes. The workflow grep 5 -> 4 was approved by Scott (see Dev). Single, cluster and "supervisor off must fail" are all green on the head. |
+| 6 | Mutation still covers trip deletion | pass | `bin/mutation-test --subject app/models/trip.rb`: "Trip deletion", 7 mutants, 7 killed, 0 survivors, 100%. CI Mutants 1-4/4 are green. The config entry has `only: ["#deletable_by?"]`, and its specs are unchanged. |
+
+Other checks:
+- SPEC_CLOCK utc-midnight, month-end, year-end and leap-day: the card's 6 spec files ran 151 examples with 0 failures under each clock.
+- Unhappy paths: no controller, route or view changed, so `authenticate_user!`/`ensure_eula!` and blocks are untouched. Flag-off and flag-on trip creation are both covered by the request examples above. No UI changed, so I did not launch the app. Not iOS.
+- Ran: `bin/verify --fast` (passed); `bin/spec-for --no-system`: 2072 examples, 2 failures, `spec/sentry/request_reporting_spec.rb:138` and `spec/sentry/error_context_spec.rb:84`. Both pass alone and in their own files (43/43), the diff touches no Sentry code, and CI RSpec is green on the head. This is an order-dependent flake that predates this card, not a finding against S2F-071 (worth an idea for a health card).
+- Not run: full `bin/verify` (CI gate is the proof), system specs and Playwright locally (they cannot run here).
+
+Verdict: pass
