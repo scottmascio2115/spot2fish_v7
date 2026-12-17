@@ -320,6 +320,56 @@ RSpec.describe SpotReport, type: :model do
     end
   end
 
+  # QA (S2F-089): cases the developer's examples did not separate.
+  describe 'who sees a report: QA edge cases' do
+    let(:owner) { create(:user) }
+    let(:public_spot) { create(:spot, :public, users: [owner]) }
+    let(:followed) { create(:user) }
+    let(:unfollowed) { create(:user) }
+    let(:follower) { create(:user).tap { |u| u.follow(followed) } }
+
+    def bite_report(by:, on: public_spot, at: 1.hour.ago)
+      report_by(by, on:, at:)
+    end
+
+    it 'a follower who does not own the spot gets only the anglers they follow' do
+      mine = bite_report(by: followed)
+      others = bite_report(by: unfollowed, at: 10.minutes.ago)
+
+      expect(described_class.crew_recent(public_spot, follower)).to eq([mine])
+      expect(others.viewable_by?(follower)).to be(false)
+      # The owner gets both, newest first.
+      expect(described_class.crew_recent(public_spot, owner)).to eq([others, mine])
+    end
+
+    it 'a follower the reporter has blocked sees nothing, by record or by list' do
+      report = bite_report(by: followed)
+      followed.block(follower)
+      viewer = User.find(follower.id)
+
+      expect(report.viewable_by?(viewer)).to be(false)
+      expect(described_class.crew_recent(public_spot, viewer)).to be_empty
+    end
+
+    it 'the author still sees their own after losing access to the spot' do
+      shared = create(:spot, :shared, users: [owner])
+      create(:spot_share, spot: shared, user: followed)
+      report = bite_report(by: followed, on: shared)
+      shared.spot_shares.destroy_all
+      shared.update!(visibility: :private_spot)
+
+      expect(report.reload.viewable_by?(followed)).to be(true)
+      expect(described_class.crew_recent(shared, followed)).to be_empty
+    end
+
+    it 'reported bite reports do not count toward posting suspension' do
+      spots = create_list(:spot, User::POSTING_SUSPENSION_THRESHOLD, :public, users: [followed])
+      spots.each { |s| create(:report, reportable: bite_report(by: followed, on: s)) }
+
+      expect(followed.reload.posting_suspended?).to be(false)
+    end
+  end
+
   describe 'deletion' do
     it 'is destroyed with its spot and with its author' do
       on_spot = report_by

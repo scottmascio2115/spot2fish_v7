@@ -214,5 +214,39 @@ RSpec.describe 'Reports', type: :request do
       expect(hidden.reload).not_to be_under_review
       expect(ReportNotificationJob).not_to have_been_enqueued
     end
+
+    # QA (S2F-089): the follower route, blocks and signed-out.
+    it 'a follower of the author (not an owner) can report it' do
+      stranger_spot = create(:spot, :public, users: [create(:user)])
+      target = create(:spot_report, user: author, spot: stranger_spot)
+      user.follow(author)
+
+      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: target.id }, as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(target.reload).to be_under_review
+      expect(ReportNotificationJob).to have_been_enqueued.with('SpotReport', target.id).once
+    end
+
+    it 'a spot owner the author has blocked gets 404 and files nothing' do
+      target = create(:spot_report, user: author, spot:)
+      author.block(user)
+
+      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: target.id }, as: :turbo_stream
+
+      expect(response).to have_http_status(:not_found)
+      expect(Report.count).to eq(0)
+      expect(target.reload).not_to be_under_review
+    end
+
+    it 'signed out, nothing is filed' do
+      target = create(:spot_report, user: author, spot:)
+      sign_out user
+
+      post reports_path, params: { reportable_type: 'SpotReport', reportable_id: target.id }
+
+      expect(response).to redirect_to(new_user_session_path)
+      expect(Report.count).to eq(0)
+    end
   end
 end
