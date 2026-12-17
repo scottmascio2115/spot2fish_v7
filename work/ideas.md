@@ -511,3 +511,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: replace the gem and Shepherd with a small in-house tour. A Stimulus `tour` controller shows the existing steps from `config/tours/feed/index.en.yml` in a Material 3 popover anchored to each step's target, skips steps whose target is hidden (today's mobile rule in `_abraham.html.erb`), and records completion in the existing `abraham_histories` table (keep the table and its rows; rename later if wanted). Load it as a deferred, lazily imported module only when `show_onboarding_tour?` is true, and delete `abraham.js`, the `abraham`/`shepherd.js`/`js-cookie` dependencies if nothing else uses them, and the `_tour.scss` Shepherd skin. Keep `config.x.onboarding_tour_enabled` and the `:onboarding` system spec and the first e2e journey as the proof.
 - Value: medium (removes an unmaintained dependency and a render-blocking script from every page)  ·  Effort: M
 - Risks: the tour is the first thing a new angler sees, so the visual diff (`playwright.visual.config.ts`) and both viewports must pass, and the iOS `:app` variant must still skip or show it as today. No data is lost: completion history stays in `abraham_histories`. Check `js-cookie` and the `Cookies` global for other users before removing them. Touches schema: no. iOS: indirectly (web layout inside the shell), run `bin/ios-test` once.
+
+## I-047: Runtime smoke fails when the 10-minute OperationsCheck cron check-in lands in its Sentry window
+- Kind: health
+- Source: orchestrator (tech-debt loop thread, 2026-12-17)
+- Status: new
+- Problem: `script/runtime_smoke/sentry_stage.rb` fails "only events, transactions, sessions and client reports were sent (check_in, event, transaction)" whenever the `OperationsCheck` recurring task (every 10 minutes, Sentry cron `operations-check`) fires during the Sentry stage. Seen three times: S2F-036 (8eafcc7), S2F-038 (3c4a113, 14:40Z) and main 7f84162d (21:30:05Z, 2026-12-17, run 50161497713), which left `CI gate` red on main although the same code passed on 0aaf07f5 a minute earlier.
+- Risk if ignored: about one push in ten gets a red `CI gate` for nothing; on main that blocks the releaser's CI check and invites re-runs.
+- Evidence: the three logs above; `ALLOWED_ITEM_TYPES` in sentry_stage.rb lacks `check_in`; the failures line up with :x0 minutes.
+- Proposal: either allow `check_in` items in that check (cron check-ins carry a monitor slug and status, no user data; the "no secret leaked" check still covers them) or stop the recurring-task scheduler for the smoke run. Prefer allowing check_in, with a spec that a check_in envelope passes and an unknown type still fails.
+- Value: medium · Effort: S
+- Risks: `script/runtime_smoke/` is a CI check, so this may be gate_integrity (Scott merges).

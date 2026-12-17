@@ -322,3 +322,5 @@ the bottom. Format:
 - 2026-12-17 orchestrator: S2F-071 PR 330 head b719e9a (main merged, workflow 5->4 per Scott), CI gate success; in_review (review and QA concurrently).
 - 2026-12-17 orchestrator: S2F-071 review approve + QA pass at b719e9a (CI gate success); in_checks: risk.
 - 2026-12-17 orchestrator: S2F-071 gate 2 at b719e9a: Risk hard_stop/high (only Scott-approved gate_integrity files; 100% changed lines, 0 gaps; CI gate success), review approve, QA pass. needs_scott = Scott merges PR 330 (workflow file). After it merges, S2F-072 can start development (merge waits for the flag to be retire-ready).
+- 2026-12-17 21:25Z Scott merged PR 330 (S2F-071, 8ae194f) and PR 326 (S2F-073, 0aaf07f) seconds apart; Heroku builds the tip 0aaf07f. Both deploying; one release-watcher for 0aaf07f covers both. S2F-072 to in_dev (S2F-071 merged); its merge still waits for the trip_form_without_emails flag to be retire-ready.
+- 2026-12-17 release-watcher: S2F-071 + S2F-073 released in v206 (commit 7f84162d, tip after both merges); gate run 50162030027 success, Sentry watch healthy, no rollback. CI gate/Runtime smoke red on 7f84162d flagged for Scott.
