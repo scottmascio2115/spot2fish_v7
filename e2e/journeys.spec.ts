@@ -465,7 +465,7 @@ test.describe('angler journeys', () => {
       await expect(seen.locator('.m3-spot-card__coords')).toHaveText('27.12, -82.65');
     });
 
-  test('trips: create with spots, only the creator can delete, invites send nothing', async ({ browser }, testInfo) => {
+  test('trips: create with spots, no emails field, only the creator can delete', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);
     const spots = [`Trip Spot One ${run}`, `Trip Spot Two ${run}`];
@@ -473,7 +473,6 @@ test.describe('angler journeys', () => {
       await backdoor('spot', { user_id: anglers.creator.id, name, lat: 28.5 + index / 10, long: -81.4, visibility: 'private_spot',
         city: 'Stubhaven', state: 'Florida' });
     }
-    const invitee = `j-${run}-invitee@example.test`;
     const tripName = `Weekend Run ${run}`;
     const creator = await signedInPage(browser, anglers.creator);
 
@@ -500,7 +499,7 @@ test.describe('angler journeys', () => {
     await chooseSpot(0, spots[0]);
     await creator.getByRole('button', { name: /add spot/i }).click();
     await chooseSpot(1, spots[1]);
-    // The Emails field and its invite promise are gone (trip_form_without_emails).
+    // The Emails field and its invite promise are gone for everyone (S2F-072).
     await expect(creator.locator('#trip_emails')).toHaveCount(0);
     await expect(creator.getByText(/receive an invite/i)).toHaveCount(0);
     await creator.locator('form[action="/trips"] md-filled-button[type="submit"]').click();
@@ -515,14 +514,7 @@ test.describe('angler journeys', () => {
     await expect(creator).toHaveURL(/\/trips\/\d+$/);
     const tripPath = new URL(creator.url()).pathname;
 
-    // Invites are deliberately off and the form no longer takes addresses: nothing is
-    // stored for the invitee and nothing else happens.
-    // sleep-ok: proving that no invite job runs needs a wait longer than the queue's 1s polling interval
-    await creator.waitForTimeout(3_000);
-    const invites = await backdoor<{ stored_emails: string[]; members: number; accounts_for_invitees: number }>(
-      'trip_invites', { name: tripName, emails: [invitee] });
-    expect(invites).toMatchObject({ stored_emails: [], members: 1, accounts_for_invitees: 0 });
-    expect(await mailFor(invitee)).toEqual([]);
+    // Creating a trip sends nobody anything.
     expect(await mailFor(anglers.creator.email)).toEqual([]);
 
     // A member who did not create the trip sees it but cannot delete it.
