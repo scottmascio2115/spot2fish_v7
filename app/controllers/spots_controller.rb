@@ -18,7 +18,11 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
     @comment_preload = CommentPreload.new(@spots, viewer: current_user)
   end
 
-  def show; end
+  # "What works here" (S2F-062): an owner shown the panel is recorded for the
+  # admin count (at most one UPDATE, hourly).
+  def show
+    SpotPatterns.mark_shown!(current_user, @spot)
+  end
 
   def new
     @spot = Spot.new

@@ -25,7 +25,8 @@ class TripsController < ApplicationController
 
     if @trip.save
       add_spots_to_trip(@trip.reload)
-      add_emails_to_trip(@trip.reload)
+      # With trip_form_without_emails on, a stray trip[emails] is silently ignored.
+      add_emails_to_trip(@trip.reload) unless FeatureFlag.enabled?(:trip_form_without_emails, current_user)
       refresh_or_respond_with_success trips_path, 'Trip was successfully created.'
     else
       render :new, status: :unprocessable_content

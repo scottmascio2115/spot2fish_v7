@@ -1,0 +1,21 @@
+<%# What works here (S2F-062). Counts only: no angler names, emails, spots or
+    links (operations rule). Admin only and shown whatever the spot_patterns
+    flag stage: the counts are zero while it is off. %>
+<% stats = metrics.spot_patterns_stats %>
+<section class="admin-section" id="spot-patterns">
+  <h2 class="admin-section__title">What works here</h2>
+  <p class="admin-chart__hint">Anglers shown the panel on their own spot page, and catches logged from its Log a catch here link, in the last 7 days. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Anglers shown the panel', number_with_delimiter(stats[:shown_anglers])],
+         ['Catches from its link', number_with_delimiter(stats[:link_catches])],
+         ['Anglers who logged from it', number_with_delimiter(stats[:link_anglers])],
+         ['Shown anglers who logged', "#{stats[:link_pct]}%"]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

@@ -500,7 +500,9 @@ test.describe('angler journeys', () => {
     await chooseSpot(0, spots[0]);
     await creator.getByRole('button', { name: /add spot/i }).click();
     await chooseSpot(1, spots[1]);
-    await typeInto(creator, '#trip_emails', invitee);
+    // The Emails field and its invite promise are gone (trip_form_without_emails).
+    await expect(creator.locator('#trip_emails')).toHaveCount(0);
+    await expect(creator.getByText(/receive an invite/i)).toHaveCount(0);
     await creator.locator('form[action="/trips"] md-filled-button[type="submit"]').click();
     await expectFlash(creator, 'Trip was successfully created.');
 
@@ -513,12 +515,13 @@ test.describe('angler journeys', () => {
     await expect(creator).toHaveURL(/\/trips\/\d+$/);
     const tripPath = new URL(creator.url()).pathname;
 
-    // Invites are deliberately off: the address is kept, and nothing else happens.
+    // Invites are deliberately off and the form no longer takes addresses: nothing is
+    // stored for the invitee and nothing else happens.
     // sleep-ok: proving that no invite job runs needs a wait longer than the queue's 1s polling interval
     await creator.waitForTimeout(3_000);
     const invites = await backdoor<{ invites_enabled: boolean; stored_emails: string[]; members: number;
       accounts_for_invitees: number; invite_jobs: number }>('trip_invites', { name: tripName, emails: [invitee] });
-    expect(invites).toMatchObject({ invites_enabled: false, stored_emails: [invitee], members: 1,
+    expect(invites).toMatchObject({ invites_enabled: false, stored_emails: [], members: 1,
       accounts_for_invitees: 0, invite_jobs: 0 });
     expect(await mailFor(invitee)).toEqual([]);
     expect(await mailFor(anglers.creator.email)).toEqual([]);
@@ -967,6 +970,10 @@ test.describe('angler journeys', () => {
     const biteMode = admin.locator('#bite-mode');
     await expect(biteMode.getByRole('heading', { name: 'Bite mode', exact: true })).toBeVisible();
     await expect(biteMode).toContainText('Catches per angler who logged');
+    // S2F-062: the what works here panel (counts only) shows whatever the flag stage.
+    const spotPatterns = admin.locator('#spot-patterns');
+    await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();
+    await expect(spotPatterns).toContainText('Shown anglers who logged');
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
@@ -1309,7 +1316,7 @@ test.describe('angler journeys', () => {
     await expect(panel).toContainText('Log 3 catches here to see your patterns');
     await expect(panel).toContainText("You've logged 0 here");
     await panel.getByRole('link', { name: /log a catch here/i }).click();
-    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?spot_id=${spot.id}$`));
+    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?from=spot_patterns&spot_id=${spot.id}$`));
     await logCatch({ bait: 'Green Pumpkin Senko' });
 
     await angler.goto(`/spots/${spot.id}`);
@@ -1351,7 +1358,9 @@ test.describe('angler journeys', () => {
     await angler.goto(`/spots/${spot.id}`);
     await expect(panel).toContainText("You've logged 0 here");
     await panel.getByRole('link', { name: /log a catch here/i }).click();
-    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?spot_id=${spot.id}$`));
+    await expect(angler).toHaveURL(new RegExp(`/catches/new\\?from=spot_patterns&spot_id=${spot.id}$`));
+    // S2F-062: the form carries the link's marker, outside catch[...].
+    await expect(angler.locator('form[action="/catches"] input[type="hidden"][name="from"]')).toHaveValue('spot_patterns');
 
     // The spot is already chosen in "Where did you catch it?".
     const select = angler.locator('md-outlined-select[name="catch[spot_id]"]');

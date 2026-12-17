@@ -13,8 +13,30 @@ class SpotPatterns
   TOP = 3
   TOP_MONTHS = 2
   COLUMNS = %i[id fish_id bait_used caught_at length weight].freeze
+  # How often an angler's "shown" marker may be rewritten (S2F-062).
+  SEEN_THROTTLE = 1.hour
 
   Row = Struct.new(*COLUMNS)
+
+  # Whether the panel (or its empty state) is on this spot page for this
+  # viewer: an owner or co-owner with spot_patterns on. The one place the rule
+  # lives, so what spots/show renders and what mark_shown! records agree.
+  def self.visible_to?(user, spot)
+    spot.owned_by?(user) && FeatureFlag.enabled?(:spot_patterns, user)
+  end
+
+  # Records that `user` was shown the panel, for the admin What works here
+  # panel (S2F-062): users.spot_patterns_seen_at, written at most once per
+  # SEEN_THROTTLE and without bumping updated_at. Nothing for anyone the panel
+  # is not visible to.
+  def self.mark_shown!(user, spot, now: Time.current)
+    return unless visible_to?(user, spot)
+
+    seen_at = user.spot_patterns_seen_at
+    return if seen_at && seen_at > now - SEEN_THROTTLE
+
+    user.update_column(:spot_patterns_seen_at, now)
+  end
 
   def initialize(user, spot)
     @user = user
