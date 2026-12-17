@@ -16,8 +16,8 @@ RSpec.describe 'Comment threads on card lists: query growth', type: :request do
     2.times { create(:comment, commentable: record, user: commenter, body: 'Nice one') }
   end
 
-  def expect_flat_and_doubled(grow, &request)
-    small, large = expect_flat_query_count(grow: grow, &request)
+  def expect_flat_and_doubled(grow, &)
+    small, large = expect_flat_query_count(grow: grow, &)
 
     expect(small.scan('Nice one').size).to eq(6)
     expect(large.scan('Nice one').size).to eq(12)
