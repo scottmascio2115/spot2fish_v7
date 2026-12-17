@@ -1,7 +1,7 @@
 ---
 id: S2F-089
 title: Bite reports can be stored, moderated and deleted with their angler (no screen yet)
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-089-spot-reports-table-and-rules
 depends_on: []
@@ -98,6 +98,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
   3. `Spot`: the three presence validations are merged into one line (same behaviour, `spot_spec` passes) so `Metrics/ClassLength` stays at 100 after the new `has_many`.
   4. HTML `POST /reports` for a record you can't see redirects with "Record not found" (the app-wide `record_not_found`). Only Turbo Stream answers 404. The spec checks that both answer exactly like a missing id.
   5. Not done, outside this card: smoke-account purge (`SmokeAccount::CONTENT_ASSOCIATIONS`) does not yet include `spot_reports`. S2F-090 may want it, since smoke anglers will post through the form.
+- CI gate on e36d44d (2026-12-17): red, only because Playwright `e2e` job [journeys-mobile] `e2e/journeys.spec.ts:468` "trips: create with spots, only the creator can delete, invites send nothing" timed out (run 50182449540, job 154758616413): it stalled waiting for the second `.nested-form-wrapper md-outlined-select` after "Add Spot". Not caused by this card (no trip, form, view or JS change; head commit is spec-only; locally 10 of 10 passed on e36d44d, mobile and desktop). Filed as health idea I-054 in work/ideas.md. Not re-run, nothing pushed.
 
 ## Review
 History: round 1 (this one).
@@ -123,3 +124,44 @@ Optional:
 - For S2F-090: add `spot_reports` to `SmokeAccount::CONTENT_ASSOCIATIONS`, and add an e2e test for a bite report in the admin queue once a member can create one. Here no UI path can create a report, so the missing e2e test is acceptable.
 
 Review-only principles: 1 ok (no coordinates; table stores `spot_id` only) · 2 n/a (no signed-out surface) · 3 ok (`allow_n_plus_one` in `spec/requests/account_deletion_spec.rb:61` gives its reason, and the reason is true: dependent-destroy loads each bite report's moderation reports, bounded by the account; the mutation `equivalent` entry is true) · 4 n/a · 5 n/a (no new form; existing `ReportsController` turbo-stream 404 path is unchanged) · 6 n/a · 7 ok (preload only, no aggregation in admin) · 8 ok (no backfill; migration fires no callbacks, mail or geocoding) · 9 ok (red first in `5137f07`; no stub of the subject) · 10 ok (blocks both ways in `viewable_by?`/`crew_recent`; `include Reportable`, hidden at once, in both admin type lists) · 11 n/a (no UI) · 12 ok (no names, emails or account details in commits, PR text, code comments or logs)
+
+## QA
+History: round 1 (this one), 2026-12-17, worktree `/home/user/wt/S2F-089`, DB `spot2fish_test_s2f089_qa`.
+
+Plan written before reading code: C1 migration spec + schema FK/cascade + CI Rollback safety/Upgrade path; C2 every boundary (140/141, 0/0.5/60/60.5/4.25, 6 h and 20/day both sides, on: :create only); C3 each visibility clause alone (owner, co-owner, follower-only mix, stranger on public spot, 7-day edge, review, blocks both ways incl. crew_recent, smoke, spot access, limit/order/own); C4 request paths incl. follower, blocked member, signed out; C5 destroy and raw-delete cascade.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Table, indexes, cascading FKs, rollback, old release boots | pass | `spec/migrations/create_spot_reports_spec.rb` (4 examples) and `rollback_roundtrip_spec.rb` green; `db/schema.rb` has both indexes and `on_delete: :cascade` FKs; `CI gate` on `801c465` green incl. Rollback safety + Upgrade path. Migration is `up`/`down` not `change` (justified, reviewed). |
+| 2 | Validations and rate limits | pass | `spec/models/spot_report_spec.rb` validation examples cover both sides of every boundary (140/141 after squish, 0.5..60 and 0/60.5/4.25/'60.04'/'0.05', 6 h -1 s allowed, 20th allowed / 21st refused, rolling day, other angler/spot not counted, limits only on create) with the quoted messages. |
+| 3 | Who sees a report / `crew_recent` | pass | Developer's 15 visibility examples plus QA additions: "a follower who does not own the spot gets only the anglers they follow", "a follower the reporter has blocked sees nothing, by record or by list", "the author still sees their own after losing access to the spot", "reported bite reports do not count toward posting suspension" (card invariant). Mutation: `bin/mutation-test --subject app/models/spot_report.rb` 114/115 killed, 0 survivors, 1 equivalent (`.select(:id)` drop: Rails selects the PK for a relation subquery; true). |
+| 4 | Reporting, email once, 404 parity, admin queue | pass | `spec/requests/reports_spec.rb` dev examples (turbo + HTML 404 parity with a missing id, job enqueued once, no self-email) plus QA: "a follower of the author (not an owner) can report it", "a spot owner the author has blocked gets 404 and files nothing", "signed out, nothing is filed"; `admin_spec.rb` list/allow/delete (HTML-escaped note); `report_mailer_spec.rb` "names a bite report"; `admin_reports_query_growth_spec.rb` flat query count. |
+| 5 | Deleted with account and with spot | pass | `account_deletion_spec.rb` "removes the angler's bite reports" (moderation reports go too, co-owner's report stays); model "is destroyed with its spot and with its author" + raw `delete_all` cascade example. |
+
+- Unhappy paths: signed out, stranger, blocked both ways, admin with no extra visibility, private/unshared spot, invalid bite/ice/note all covered. No UI, route, flag or iOS change, so no app run, screenshots or mobile/`:app` check apply (card has `flag: none`, `ios: false`).
+- SPEC_CLOCK: card specs (140 examples) green under `utc-midnight`, `month-end`, `year-end`, `leap-day`; model spec freezes time with `travel_to`.
+- Gates: `Tests accompany code` and mutation green on `801c465`; local `bin/changed-lines-coverage --only ruby` 68/68 lines, 19/19 arms; `bin/tests-accompany-code` ok.
+- Ran: `bin/verify --fast` (passed) and `bin/spec-for --no-system` (2953 examples, 0 failures, 63 pending). Full `bin/verify`, system specs and Playwright not run here; `CI gate` on the new head is the proof.
+- Pushed test-only commit `e36d44d` (`spec/models/spot_report_spec.rb`, `spec/requests/reports_spec.rb`): orchestrator should re-score risk on the new head; `CI gate` on `e36d44d` was in progress at hand-off.
+- Note for S2F-090 (not a finding here): `SmokeAccount::CONTENT_ASSOCIATIONS` lacks `spot_reports` (dev already flagged).
+
+Verdict: pass
+
+## Migrations
+
+Verdict: pass (head e36d44d, 1 migration: `db/migrate/20261217230000_create_spot_reports.rb`)
+
+Script: `bin/migration-guard --base origin/main` exit 0, "pass (1 migration(s))", no findings.
+
+Manual review (0 findings): new empty table, no existing table altered, no default or backfill; old code never reads it (expand-only, safe across the release gap and a code rollback). Both FKs and the two composite indexes are created inside `with_lock_retries` with `disable_ddl_transaction!`, with `if_not_exists:`/`if_exists:`. The indexes are on the new table, so no concurrent build is needed.
+
+Round trip (scratch DB `spot2fish_test_s2f089_mg`, dropped afterwards):
+- schema load of origin/main schema: ok
+- `db:migrate`: ok
+- `git diff --exit-code db/schema.rb`: clean
+- `db:rollback STEP=1`: ok
+- schema dump vs base (minus version): empty diff
+- re-migrate: ok, schema.rb clean
+
+## Privacy
+privacy-auditor, PR 337 at e36d44d vs 8c65c2d (2026-12-17): 0 findings (0 HIGH / 0 MEDIUM / 0 LOW). Raw coordinates clean (table holds spot_id only; admin preview shows bite label, note, ice thickness). Public surfaces clean (no route, view, JSON or sitemap; visibility only through SpotReport#viewable_by? and .crew_recent: author always; others need 7-day window, not under review, no block either way, non-smoke reporter, spot.viewable_by?, and own the spot or follow the author; admins get no extra visibility). Param trust clean (REPORTABLE_TYPES whitelist + viewable_by?, 404 parity). User data clean (under-review mail only to the author with a content label; nothing to Sentry/analytics/Azure). Observations: SmokeAccount::CONTENT_ASSOCIATIONS lacks spot_reports (S2F-090); any viewer can hide a report by reporting it (existing Reportable model, 20/day cap).

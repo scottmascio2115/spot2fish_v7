@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test, spot-privacy, flag-rollout]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 338
 ---
 
 ## Why
@@ -78,3 +78,19 @@ This card builds the data file, the loader and the section, and writes the copy 
 - 2026-12-17 judge: approve (gate 1 round 2): round-1 fixes 1-2 applied
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/338 (branch `card/S2F-086-winter-section-on-species-pages`, head f3541a7)
+- **BLOCKER: the copy.** The card requires the five entries to be written from state agency / extension pages the developer actually read. This session's network policy refused every such host (dnr.state.mn.us, dnr.wisconsin.gov, michigan.gov, dec.ny.gov, in.gov, extension.psu.edu: proxy 403, and the proxy says not to probe further), and no agency text exists in the repo outside `work/market/` (which the card forbids). So no species was written and none was invented: `db/data/fish_winter.yml` ships with its documented format and an empty list. Yellow Perch, Walleye, Black Crappie, Bluegill and Northern Pike are all left out. Needed to finish: a session that can read those hosts (or Scott allowing them), then add the five entries; no code change is needed.
+- Red on purpose until the copy lands (not flakes; do not skip): `spec/services/winter_species_notes_spec.rb:42` "covers exactly the expected species" and `e2e/pages.spec.ts` "a species page shows its winter section" (the CI e2e app has the flag on, so no section on /fish/walleye fails). So `CI gate` will be red on this head.
+- Quick checks (2026-12-17): `bin/lint` pass; `bin/verify --fast` 2217 examples, 1 failure (the copy example above only; Azurite examples pending locally); `bin/tests-accompany-code --base origin/main` ok; `bin/changed-lines-coverage --only ruby` ok (28/28 lines, 8/8 arms); rubocop clean on changed files; `bin/test-hygiene` clean; `spec/agent_loop/flag_registry_spec.rb` 7/7; `bin/app-map --check` OK. No `app/javascript/` change, no `config/mutation.yml` subject touched. SPEC_CLOCK utc-midnight / month-end / year-end / leap-day: same result each (only the copy example fails).
+- CI gate on f3541a7: **red**, only from the two copy-dependent tests: `RSpec (non-system)` 4878 examples, 1 failure (`winter_species_notes_spec.rb:42`), and `Playwright e2e` 1 failed (`pages.spec.ts:113` "a species page shows its winter section"); every other check green (RuboCop, lint, Tests accompany code, Changed JS lines, RSpec (system), runtime smoke, rollback safety, upgrade path, Heroku build, ...).
+- Red first:
+  - `bin/rspec spec/services/winter_species_notes_spec.rb` -> `NameError: uninitialized constant WinterSpeciesNotes` (before the loader); after the loader, `covers exactly the expected species` -> `expected collection contained: ["Black Crappie", "Bluegill", "Northern Pike", "Walleye", "Yellow Perch"]` (still red: copy)
+  - `bin/rspec spec/requests/fish_spec.rb -e winter` -> NameError before the loader; with the loader only: "shows the winter section with its anchor..." and "...only to admins at the admins stage" -> `Failure/Error: expect(winter_section).to be_present`
+  - `bin/rspec spec/requests/public_pages_http_cache_spec.rb -e winter` -> `Failure/Error: expect(response).to have_http_status(:ok)` (304: ETag did not move)
+  - `bin/e2e e2e/pages.spec.ts -g "a species page shows its winter section"` -> first `/fish/walleye Expected: 200 Received: 404` (CI seed had no Walleye; fixed in `e2e/ci_seed.rb`), then `the flag is on in the CI e2e job: no winter section is a failure there`
+  - `spec/helpers/fish_helper_spec.rb` (both headings) was written with the helper, not before it.
+- bin/e2e: with a local-only placeholder Walleye entry (never committed) `bin/e2e e2e/pages.spec.ts -g "species page"` 4 passed (heading, notice, `#winter` in viewport); on the real head 1 failed (copy) 3 passed. Local runs needed `PLAYWRIGHT_BROWSERS_PATH` pointing at a /tmp alias of the installed headless shell (build 1243 vs expected 1255); CI is unaffected.
+- Files: `app/services/winter_species_notes.rb` (new), `db/data/fish_winter.yml` (new, empty), `app/views/fish/_winter.html.erb` (new), `app/views/fish/show.html.erb`, `app/controllers/fish_controller.rb`, `app/controllers/base_public_controller.rb`, `app/helpers/fish_helper.rb`, `docs/feature_flags.yml`, `docs/app_map.yml`, `e2e/ci_seed.rb`, `e2e/pages.spec.ts`, `spec/services/winter_species_notes_spec.rb` (new), `spec/helpers/fish_helper_spec.rb` (new), `spec/requests/fish_spec.rb`, `spec/requests/public_pages_http_cache_spec.rb`.
+- For the reviewer: (1) the card's note "the e2e DB is seeded from fish_species.yml" is wrong: `bin/e2e` and the CI job run only `e2e/ci_seed.rb`, so I seed Walleye there. (2) `FishController#show` always loads the note (file-only, no query) and the view gates on `winter_species_content?`; the ETag carries `[winter_species_content?, note&.text]` as the card says. With the flag gating in the controller instead, `bin/changed-lines-coverage` flags the `helper_method` line as never called. (3) Request specs give the loader fixture notes (stubbing `YAML.safe_load_file` for `WinterSpeciesNotes::PATH` + `reset!`), so they don't depend on the copy. (4) The section uses the existing `m3-public-nearby` class; no new SCSS. (5) No spot, coordinate or user data in the section; spots query untouched.

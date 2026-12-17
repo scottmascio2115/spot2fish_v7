@@ -1,7 +1,7 @@
 ---
 id: S2F-080
 title: The app can fetch a National Weather Service forecast for a spot, sending only rounded coordinates, cached and failing quietly
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-080-nws-forecast-client
 depends_on: []
@@ -76,38 +76,41 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-17 judge: approve (gate 1 round 1)
 
 ## Dev
-- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/336 (branch `card/S2F-080-nws-forecast-client`, head `35961c8`)
-- Quick checks, 2026-12-17, all passed: `bin/verify --fast` (app map OK, rubocop clean, 112 mapped examples 0 failures), `bin/lint` (exit 0), `bin/tests-accompany-code --base origin/main` (ok), `bin/changed-lines-coverage --only ruby --base origin/main` (79/79 lines, 18/18 branch arms). No `app/javascript/` change, so no `yarn test`. `config/mutation.yml` untouched.
-- SPEC_CLOCK: `spec/services/nws_forecast_spec.rb` 44 examples, 0 failures at `utc-midnight`, `month-end`, `year-end`, `leap-day` (every example runs under `travel_to Time.utc(2026, 6, 12, 15)`).
-- CI gate: green on head `35961c8` (2026-12-17; RSpec both legs + aggregate, Playwright e2e, changed-lines and tests-accompany checks all success).
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/336 (branch `card/S2F-080-nws-forecast-client`, head `44c35d8`; review round 1 fixes in `4ca68f1` (red) and `44c35d8` (fix)). `origin/main` is still `8c65c2d`, so no merge was needed.
+- Quick checks, 2026-12-17, all passed on `44c35d8`: `bin/verify --fast` (exit 0), `bin/lint` (exit 0), `bin/tests-accompany-code --base origin/main` (ok), `bin/changed-lines-coverage --only ruby --base origin/main` (79/79 lines, 22/22 branch arms). No `app/javascript/` change. `config/mutation.yml` untouched.
+- SPEC_CLOCK: `spec/services/nws_forecast_spec.rb` 58 examples, 0 failures at `utc-midnight`, `month-end`, `year-end`, `leap-day`.
+- CI gate: completed / success on head `44c35d8` (2026-12-17).
 - Red first:
-  - `bin/rspec spec/services/nws_forecast_spec.rb` (commit 5f9aaf4, before the service and config existed) -> `NameError: uninitialized constant NwsForecast` / `0 examples, 0 failures, 1 error occurred outside of examples`. Every example of criteria 1-6 sits under `RSpec.describe NwsForecast`, so all failed because the client was missing. (The config lines were also absent at that commit, so "uses the .test base URL in the test environment" had nothing to read either.)
-  - After the first implementation run, 13 examples failed because the suite does not load WebMock's RSpec matchers (`have_been_made`); fixed in `spec/support/nws_stub.rb` by including `WebMock::Matchers` (not `webmock/rspec`, which would hook WebMock globally). That was a spec-harness bug, not a behaviour change.
+  - Round 0: `bin/rspec spec/services/nws_forecast_spec.rb` (commit 5f9aaf4, before the service and config existed) -> `NameError: uninitialized constant NwsForecast`. Every example of criteria 1-6 failed for that reason.
+  - Review finding 1, `bin/rspec spec/services/nws_forecast_spec.rb` at commit 4ca68f1 -> `58 examples, 14 failures`:
+    - "a body that is valid JSON but not an object returns unavailable for {null, a number, a string, null properties, string properties, number properties} from points and logs the points step once" (6) and the same six "... from the forecast URL and logs the forecast step once" -> `expected no Exception, got #<NoMethodError: undefined method 'fetch' for nil>` (`for an instance of Integer` / `String` for the other bodies).
+    - "returns unavailable on EOFError (a dropped or garbled connection) and logs its class" -> `Failure/Error: EOFError`.
+    - "returns unavailable on Net::HTTPBadResponse (a dropped or garbled connection) and logs its class" -> `Failure/Error: Net::HTTPBadResponse`.
 - E2E: none added. Nothing in this card is visible in a browser and no route is added (S2F-081 brings the page and its e2e).
-- Files: `app/services/nws_forecast.rb` (new), `config/application.rb` (`config.x.nws_base_url = 'https://api.weather.gov'`), `config/environments/test.rb` (`'https://nws.example.test'`, outside the E2E block), `spec/services/nws_forecast_spec.rb`, `spec/support/nws_stub.rb`, `spec/fixtures/files/nws/{points,forecast}.json`, `docs/app_map.yml` (trips: code, spec, note line).
-- For the reviewer:
-  - Rescue list is the card's plus `ArgumentError` (from `Time.iso8601` on an unreadable time) and `NwsForecast::UnexpectedAnswer` (my own: forecast URL off host/path, non-F temperature, `periods` not an array of objects). Without the `periods` shape check a `null` periods value would have raised `NoMethodError`.
-  - The forecast URL is accepted only if scheme, host and port all equal the base URL's and the path starts with `/gridpoints/` (`'/gridpointsX/...'`, `http://`, another port, relative and unparseable URLs are refused; spec "refuses a forecast URL on another host or path").
-  - When the forecast URL is refused, or the answer has the wrong shape, the log line's `status` is the exception class name (`NwsForecast::UnexpectedAnswer`); HTTP failures log the integer status; network and parse errors their class name (never `e.message`, which for a timeout can carry the URL).
-  - The cache holds the URL string, the `:outside_coverage`/`:unavailable` symbols, and arrays of symbol-keyed hashes of strings/integers/nil (times kept as the ISO strings with their offset); `Period`s are rebuilt on read.
-  - The forecast request uses HTTParty's `query: { units: 'us' }`; redirects are not followed (a 301 is `:unavailable`).
-  - Local env note: the fresh worktree needed `yarn install && yarn build && yarn build:css` before the trips request specs and `bin/lint` could run (missing `node_modules`/built CSS), not a code issue.
+- Files: `app/services/nws_forecast.rb`, `config/application.rb`, `config/environments/test.rb`, `spec/services/nws_forecast_spec.rb`, `spec/support/nws_stub.rb`, `spec/fixtures/files/nws/{points,forecast}.json`, `docs/app_map.yml`. Round 1 changed only the service and its spec.
+- Review round 1:
+  1. Fixed. A new private `properties(response)` is the single reader of both answers: it raises `Outcome(:unavailable, BACKOFF, status)` on a non-2xx (this replaces `check!`), parses the body, and raises `UnexpectedAnswer` unless the body is a Hash and its `properties` is a Hash. No `NoMethodError` rescue was added. The spec has a new group "a body that is valid JSON but not an object" covering `null`, `42`, `"x"`, `{"properties": null}`, `{"properties": "x"}` and `{"properties": 7}` on the points step and on the forecast step. Each asserts that it does not raise, returns `:unavailable` with no periods, and writes one log line `{event: 'nws_forecast', step: 'points'|'forecast', outcome: 'unavailable', status: 'NwsForecast::UnexpectedAnswer'}`. The points cases also assert that no forecast request was made. Side effect: a missing `properties` key now logs `NwsForecast::UnexpectedAnswer` instead of `KeyError`. Both are `:unavailable`, and no spec or caller depends on the class name.
+  - Optional, EOFError / Net::HTTPBadResponse: done. Both are added to `FAILURES`, each with a spec asserting `:unavailable` and a log line naming the class.
+  - Optional, `periods: []` cached as `:ok`: left as is, per the reviewer. S2F-081 should render an empty `:ok` like "unavailable".
+  - Optional, the one aggregated Red first line: this round has one line per test (above).
+  - Optional, the "is immutable" example: kept. Removing a test is outside what I may do, and it is harmless.
+- For the reviewer: to stay under `Metrics/ClassLength` (100) without a disable, the status check moved into `properties` and `nws_forecast_url?` parses both URLs with one `map`. Behaviour is otherwise unchanged, and all 44 earlier examples still pass.
 
 ## Review
-History: round 1 (this one).
+History: round 1 (head 35961c8): changes, 1 finding (non-object JSON raised NoMethodError). Round 2 (this one).
 
-Reviewed PR 336 at head `35961c8097cc8f7a4a9eca6aab64ff1415e3ef8b` against main `8c65c2d933c62cc71fd319786d43010369fec2d0` (merge-base the same sha). `CI gate`: completed / success on the head sha.
+Reviewed PR 336 at head `44c35d8a0c321324c853c7857b96cb1813771ba7` against main `8c65c2d933c62cc71fd319786d43010369fec2d0` (merge-base the same sha, no catch-up merge). Full diff re-read; round 2 changed only `app/services/nws_forecast.rb` and `spec/services/nws_forecast_spec.rb`. `CI gate`: completed / success on the head sha.
 
-Verdict: changes
+Verdict: approve
 
-1. `app/services/nws_forecast.rb:115` and `:124` (`JSON.parse(response.body).fetch('properties').fetch(...)`): a 200 answer whose JSON body is valid but not an object raises `NoMethodError` out of `NwsForecast.for`. That covers a body of `null`, a number or string literal (`JSON.parse('null')` is `nil`, so `nil.fetch` is called), and `{"properties": null}` or `{"properties": "x"}` on either step. `NoMethodError` is not in `FAILURES` and is not a `TypeError` subclass. Criterion 4 says "a body that is not the expected JSON ... never raises", and S2F-081 will call this from a page, so one bad NWS answer would become a 500. The spec "returns unavailable when an expected field is missing" covers `{}` and `[]` only. Done looks like this: the parsed body and `properties` are checked to be Hashes before `fetch` (for example raise `UnexpectedAnswer` unless `is_a?(Hash)`, and do not add a blanket `NoMethodError` rescue). The spec gains cases for `null`, `{"properties": null}` on points and on the forecast step, and asserts `:unavailable` plus one log line naming the step. Commit the failing spec first, as before.
+Round 1 finding 1 is fixed. `properties(response)` (`app/services/nws_forecast.rb:137-143`) is now the single reader of both answers: it raises `Outcome` on a non-2xx, then raises `UnexpectedAnswer` unless the parsed body is a Hash and its `properties` is a Hash. No blanket `NoMethodError` rescue was added. A non-string `forecast` falls to `nws_forecast_url?` (`url.to_s`), which returns false, and a non-Hash `probabilityOfPrecipitation` raises `TypeError` from `dig`, which is in `FAILURES`. The new spec group (`spec/services/nws_forecast_spec.rb:237-268`) covers `null`, `42`, `"x"` and `properties` set to null, a string or a number on both steps. Each case asserts no raise, `:unavailable` with no periods, and exactly one log line naming the step. The points cases also assert that no forecast request was made. The red commit `4ca68f1` (spec only) comes before the fix `44c35d8` (service only), and `## Dev` has a `Red first:` line for each test. The optional `EOFError` / `Net::HTTPBadResponse` item was also done, with a spec for each.
+
+No findings.
 
 Optional:
-- `FAILURES` follows the card's list, but `Net::HTTP` can also raise `EOFError` (an `IOError`, not a `SystemCallError`) and `Net::HTTPBadResponse` on a dropped or garbled connection. Both would escape the "never raises" promise in the same way. Consider adding them, each with a spec.
-- An answer with `periods: []` is cached for an hour as `:ok` with no periods. That is harmless here, but S2F-081 should render it like "unavailable".
-- `## Dev` has one aggregated `Red first:` line (NameError for the whole file) rather than one per test. That is acceptable here because every example was red for that reason, but the fix for finding 1 should get its own line.
-- The "is immutable" example cannot fail for any `Data.define` value. It is harmless but proves nothing.
+- Still carried to S2F-081: render an `:ok` result with `periods: []` like "unavailable".
+- The "is immutable" example still cannot fail. It is harmless.
 
-Review-only principles: 1 ok (only the 2-decimal position the card names leaves the server; the forecast URL and coordinates are never logged, and a spec asserts it); 2 n/a (no signed-out surface); 3 ok (no disabled checks); 4 n/a (no AzureService); 5 n/a (no form); 6 n/a (no feed code); 7 n/a (no admin); 8 n/a (no backfill or migration); 9 finding: the tests do fail without the change (red commit 5f9aaf4 precedes the code) and nothing under test is stubbed (only HTTP via WebMock), but the shape tests miss non-object JSON, see finding 1; 10 n/a (no new way to see or act on content); 11 n/a (no UI); 12 ok (the only address is the generic support address the card names).
+Review-only principles: 1 ok (only the 2-decimal position leaves the server; the forecast URL and coordinates are never logged, and a spec asserts it); 2 n/a (no signed-out surface); 3 ok (no disabled checks; ClassLength was met by restructuring, not a disable); 4 n/a (no AzureService); 5 n/a (no form); 6 n/a (no feed code); 7 n/a (no admin); 8 n/a (no backfill or migration); 9 ok (red commits 5f9aaf4 and 4ca68f1 come before the code; only HTTP is stubbed, via WebMock); 10 n/a (no new way to see or act on content); 11 n/a (no UI); 12 ok (only the generic support address the card names; commit messages carry no personal details).
 
-Other checks: the new outbound host `api.weather.gov` is named by the card (idea I-050, `Source: market`, nothing copied from another app). There is no env var, credential, route, flag or Sentry call. The two config lines match the design. The `docs/app_map.yml` trips entry lists the code, spec and note line. There is no coverage skip and no `config/mutation.yml` change. The tests-first commit order holds. No e2e test is needed because nothing is user-visible and no route is added.
+Other checks (unchanged from round 1): the outbound host `api.weather.gov` is named by the card (I-050, `Source: market`, nothing copied). There is no env var, credential, route, flag or Sentry call. The config lines match the design. The `docs/app_map.yml` trips entry is truthful. There is no coverage skip and no `config/mutation.yml` change. No gate files are touched. No e2e test is needed because nothing is user-visible and no route is added.
