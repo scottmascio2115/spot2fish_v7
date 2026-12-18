@@ -19,17 +19,19 @@
 - name: Yellow Perch
   setting: ice
   text: >-
-    In winter, yellow perch move down into the deeper parts of a lake and feed
-    on the bottom, in some lakes at forty to sixty feet, though others hold
-    them on shallow weed beds. They travel in schools of similar-sized fish, so
-    if only small perch bite, move to look for a school of bigger ones, and if
-    a school goes quiet, lift your bait a few feet before relocating. Small,
-    colorful teardrop jigs or ice flies tipped with wax worms, spikes or a
-    small minnow are the usual choice, and the bite is best in early morning
-    and late afternoon.
+    In early winter, yellow perch can often be found in shallow water around
+    healthy green vegetation, then they move to deeper water, drop-offs and
+    other structure as winter goes on, in some lakes at forty to sixty feet.
+    Late in the season they head back toward shallow water to spawn. They
+    travel in schools of similar-sized fish, so if only small perch bite, move
+    to look for a school of bigger ones, and if a school goes quiet, lift your
+    bait a few feet before relocating. Small, colorful teardrop jigs or ice
+    flies tipped with wax worms, spikes or a small minnow are the usual choice,
+    and the bite is best in early morning and late afternoon.
   sources:
     - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Species_yellowperch.pdf
     - https://www.dnr.state.mn.us/minnaqua/speciesprofile/yellowperch.html
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-perch.html
     - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
 - name: Walleye
   setting: ice
@@ -50,30 +52,31 @@
 - name: Black Crappie
   setting: ice
   text: >-
-    Black crappie suspend between the surface and the bottom, often a little
-    higher than bluegills, and hold near drop-offs, points, narrows and weed
-    edges or over the deepest holes. They tend to move deeper once ice forms
-    and shallow water cools, so start near the bottom and work your bait up
-    until you find the depth. Fish just over weed tops or along the edges
-    rather than in them. Dawn and dusk are often best on clear lakes, and a
-    small minnow or a small jig works well; set the hook steadily, because
-    crappie have soft mouths.
+    Black crappie suspend between the surface and the bottom, often slightly
+    deeper than suspended bluegills, and hold near drop-offs, points, narrows
+    and weed edges or over the deepest holes. Once ice forms, shallow bays run
+    colder than deeper water and crappie tend to move deeper, so start near the
+    bottom and work your bait up until you find the depth. Fish just over weed
+    tops, favor dawn and dusk, and use a small minnow or jig, setting the hook
+    steadily because crappie have soft mouths.
   sources:
     - https://www.dnr.state.mn.us/gofishing/ice-fishing-crappie.html
     - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
 - name: Bluegill
   setting: ice
   text: >-
-    In winter, bluegills can sit shallow or deep depending on the lake, so
+    Bluegills often bite best just after freeze-up and again a few weeks
+    before the ice breaks up, and in the cold months between they tend to drop
+    into deeper water. Depending on the lake they can sit shallow or deep, so
     check weedy flats, humps, narrows, points and deep holes, and favor green
     weeds such as cabbage and coontail over dead brown growth. Fish just over
-    the tops or along the edges of weedbeds rather than in them, and start a
-    few feet under the ice, working down toward the bottom until you find
-    fish. The bite is often best near dawn and dusk. Bluegills have small
-    mouths, so use small jigs or teardrops tipped with wigglers, mealworms or
-    wax worms, and lift and twitch them gently.
+    the tops or along the edges of weedbeds rather than in them, starting a few
+    feet under the ice and working down toward the bottom until you find fish.
+    Use small jigs or teardrops tipped with wigglers, mealworms or wax worms,
+    lift and twitch them gently, and expect the best bite near dawn and dusk.
   sources:
     - https://www.dnr.state.mn.us/gofishing/ice-fishing-bluegill.html
+    - https://repository.library.noaa.gov/view/noaa/44489/noaa_44489_DS1.pdf
     - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
     - https://dnr.wisconsin.gov/topic/Fishing/icefishing/IcefishTechniques.html
 - name: Northern Pike
