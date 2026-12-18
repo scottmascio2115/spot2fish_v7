@@ -1317,7 +1317,8 @@ test.describe('angler journeys', () => {
     await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[note]"]', note);
     await submitForm(reporter, card.locator('[type="submit"]', { hasText: 'Post report' }));
     await expectFlash(reporter, 'Bite report posted.');
-    await expect(reporter).toHaveURL(new RegExp(`/spots/${lake.id}#bite_reports$`));
+    // Turbo follows the redirect by fetch, which drops the #bite_reports fragment.
+    await expect(reporter).toHaveURL(new RegExp(`/spots/${lake.id}(#bite_reports)?$`));
     const own = reporter.locator('#own_bite_reports');
     await expect(own.getByText('Your bite reports here')).toBeVisible();
     const first = own.locator('.m3-bite-report').first();

@@ -103,8 +103,8 @@ RSpec.describe 'PublicSpots', type: :request do
         get public_spot_path(spot.slug)
 
         expect(response).to have_http_status(:ok)
-        expect(response.body).not_to include('How was it?', 'bite_reports', 'BITE-REPORT-NOTE', 'Your bite reports here',
-                                             'angler-reported')
+        expect(response.body).not_to include('How was it?', 'bite_reports', 'BITE-REPORT-NOTE',
+                                             'Your bite reports here', 'angler-reported')
       end
     end
 

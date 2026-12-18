@@ -31,11 +31,10 @@ RSpec.describe SpotReportsHelper, type: :helper do
       expect(helper.bite_report_date(report(created_at: Time.zone.local(2026, 3, 4, 9)))).to eq('Mar 4')
     end
 
-    it 'uses the app time zone (UTC), not the server clock' do
-      travel_to(Time.zone.local(2026, 12, 18, 0, 30)) do
-        expect(helper.bite_report_date(report(created_at: Time.zone.local(2026, 12, 17, 23, 50))))
-          .to eq('Yesterday')
-      end
+    it 'uses the app time zone (UTC), not the zone the time was given in' do
+      # Dec 17, 01:00 at +05:00 is Dec 16, 20:00 UTC.
+      expect(helper.bite_report_date(report(created_at: Time.new(2026, 12, 17, 1, 0, 0, '+05:00'))))
+        .to eq('Yesterday')
     end
   end
 

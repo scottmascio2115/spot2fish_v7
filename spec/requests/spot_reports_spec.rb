@@ -63,14 +63,14 @@ RSpec.describe 'Spot bite reports', type: :request do
       expect(card.text.squish).to include('How was it?')
       labels = card.css('.m3-bite-choice__label').map { |label| label.text.squish }
       expect(labels).to eq(['Skunked (no bites)', 'Slow', 'Good', 'Hot'])
-      expect(card.css('input[type="radio"][name="spot_report[bite]"]').map { |radio| radio['value'] })
+      expect(card.css('input[type="radio"][name="spot_report[bite]"]').pluck('value'))
         .to eq(%w[none slow good hot])
       note = card.at_css('[name="spot_report[note]"]')
       expect(note['maxlength']).to eq('140')
       ice = card.at_css('[name="spot_report[ice_thickness_in]"]')
-      expect(ice.attributes.transform_values(&:value)).to include('label' => 'Ice thickness (inches)', 'type' => 'number',
-                                                                   'step' => '0.5', 'min' => '0.5', 'max' => '60',
-                                                                   'inputmode' => 'decimal')
+      expect(ice.attributes.transform_values(&:value))
+        .to include('label' => 'Ice thickness (inches)', 'type' => 'number', 'step' => '0.5', 'min' => '0.5',
+                    'max' => '60', 'inputmode' => 'decimal')
       expect(card.text.squish).to include("Seen for 7 days by this spot's owners and anglers who follow you.")
       expect(card.at_css('button[type="submit"], md-filled-button[type="submit"]')&.text&.squish).to eq('Post report')
       form = card.at_css('form')
@@ -186,7 +186,7 @@ RSpec.describe 'Spot bite reports', type: :request do
     end
 
     it 'a suspended poster cannot post' do
-      allow_any_instance_of(User).to receive(:posting_suspended?).and_return(true) # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(User).to receive(:posting_suspended?).and_return(true)
 
       sign_in angler
       expect { post_report(public_spot) }.not_to change(SpotReport, :count)
