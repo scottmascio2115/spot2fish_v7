@@ -1,7 +1,7 @@
 ---
 id: S2F-080
 title: The app can fetch a National Weather Service forecast for a spot, sending only rounded coordinates, cached and failing quietly
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-080-nws-forecast-client
 depends_on: []
@@ -74,6 +74,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-17 refiner: created
 - 2026-12-17 judge: approve (gate 1 round 1)
+- 2026-12-18 releaser: merged as af2cd684ce8a0fa8c244ebc0b5195837ce2146e3
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/336 (branch `card/S2F-080-nws-forecast-client`, head `44c35d8`; review round 1 fixes in `4ca68f1` (red) and `44c35d8` (fix)). `origin/main` is still `8c65c2d`, so no merge was needed.
@@ -155,3 +156,6 @@ Verdict: auto_merge
 
 ## Privacy
 privacy-auditor, PR 336 at 2b85e09 vs 8c65c2d (2026-12-17): 1 finding (0 HIGH / 0 MEDIUM / 1 LOW). LOW app/services/nws_forecast.rb:60-62: nil/NaN/Infinity positions become 0.00,0.00/NaN/Inf and are sent; no leak, but the caller (S2F-081) must skip spots without a valid position and fetch only spots the viewer can already see. Info: a private spot's position rounded to 0.01 deg goes to api.weather.gov (same precision display_lat shows strangers; accepted by the card). Clean: rounding in one place, logs carry no URL/position/message, cache keys coarse, generic User-Agent, forecast URL pinned (scheme/host/port + /gridpoints/), no routes/params/Sentry/AI.
+
+## Release
+- 2026-12-18 releaser: merged PR 336 (squash) as af2cd684ce8a0fa8c244ebc0b5195837ce2146e3; previous release v207 (8c65c2d9). Awaiting release-watcher.
