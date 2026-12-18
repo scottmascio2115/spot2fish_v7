@@ -416,6 +416,176 @@ RSpec.describe 'Catches', type: :request do
         expect(form.css('.m3-combobox__group')).to be_empty
       end
 
+      # S2F-101: what the server prefilled rides in top-level prefill[...]
+      # fields, so the saved catch is marked kept or changed for /admin.
+      describe 'the prefill marker' do
+        def prefill_fields
+          form.css('input[type="hidden"][name^="prefill["]').to_h { |input| [input['name'], input['value']] }
+        end
+
+        def save(catch_attrs, prefill: nil, **top)
+          params = { catch: { fish_id: fish.id, caught_at: now.strftime('%Y-%m-%dT%H:%M') }.merge(catch_attrs), **top }
+          params[:prefill] = prefill unless prefill.nil?
+          post catches_path, params: params
+        end
+
+        def saved_markers
+          Catch.where(user: user).where(caught_at: now.beginning_of_minute..).order(:id).pluck(:logged_via)
+        end
+
+        it 'new carries the prefilled spot and bait in hidden prefill fields outside catch[...]' do
+          own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+
+          get new_catch_path
+
+          expect(prefill_fields).to eq('prefill[spot_id]' => spot.id.to_s, 'prefill[bait]' => 'Wacky Senko')
+          field = form.at_css('input[name="prefill[spot_id]"]')
+          expect(field.ancestors('form').first['action']).to eq(catches_path)
+        end
+
+        it 'new carries an empty prefill bait when only the spot was prefilled' do
+          own_catch(fish, at: spot, ago: 1.hour, bait: nil)
+
+          get new_catch_path
+
+          expect(prefill_fields).to eq('prefill[spot_id]' => spot.id.to_s, 'prefill[bait]' => '')
+        end
+
+        it 'new renders no prefill fields when nothing was prefilled, and edit never does' do
+          get new_catch_path
+          expect(response).to have_http_status(:ok)
+          expect(prefill_fields).to be_empty
+
+          # A spot chosen by the link, with no recent bait there: nothing prefilled.
+          get new_catch_path(spot_id: spot.id)
+          expect(prefill_fields).to be_empty
+
+          record = own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+          get edit_catch_path(record, prefill: { spot_id: spot.id, bait: 'Wacky Senko' })
+          expect(response).to have_http_status(:ok)
+          expect(prefill_fields).to be_empty
+        end
+
+        it 'marks a catch saved with the prefill unchanged as smart_form_kept' do
+          own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+          get new_catch_path
+
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: prefill_fields.transform_keys { |k| k[/\[(.+)\]/, 1] })
+          expect(response).to redirect_to(catches_path)
+          # Surrounding spaces in the saved bait do not count as a change.
+          save({ spot_id: spot.id, bait_used: ' Wacky Senko ' }, prefill: { spot_id: spot.id, bait: 'Wacky Senko' })
+          # Only a spot was prefilled, and no bait was typed.
+          save({ spot_id: spot.id, bait_used: '' }, prefill: { spot_id: spot.id, bait: '' })
+
+          expect(saved_markers).to eq(%w[smart_form_kept] * 3)
+        end
+
+        it 'marks a catch with a changed spot or bait as smart_form_changed' do
+          prefilled = { spot_id: spot.id, bait: 'Wacky Senko' }
+          # Another spot, keeping the bait.
+          save({ spot_id: back_creek.id, bait_used: 'Wacky Senko' }, prefill: prefilled)
+          # The spot switch moved the bait to the new spot's (the in-form update).
+          save({ spot_id: back_creek.id, bait_used: 'Chatterbait' }, prefill: prefilled)
+          # Same spot, another bait; the bait cleared; no spot at all.
+          save({ spot_id: spot.id, bait_used: 'Topwater Frog' }, prefill: prefilled)
+          save({ spot_id: spot.id, bait_used: '' }, prefill: prefilled)
+          save({ spot_id: '', bait_used: 'Wacky Senko' }, prefill: prefilled)
+          # A bait typed where only the spot was prefilled.
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: { spot_id: spot.id, bait: '' })
+
+          expect(response).to redirect_to(catches_path)
+          expect(saved_markers).to eq(%w[smart_form_changed] * 6)
+        end
+
+        it 'keeps the prefill marker through a failed save' do
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko', caught_at: '' },
+               prefill: { spot_id: spot.id, bait: 'Wacky Senko' })
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(prefill_fields).to eq('prefill[spot_id]' => spot.id.to_s, 'prefill[bait]' => 'Wacky Senko')
+
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: prefill_fields.transform_keys { |k| k[/\[(.+)\]/, 1] })
+
+          expect(response).to redirect_to(catches_path)
+          expect(saved_markers).to eq(%w[smart_form_kept])
+        end
+
+        it 'a failed save without prefill fields renders none' do
+          own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko', caught_at: '' })
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(prefill_fields).to be_empty
+        end
+
+        it 'leaves logged_via nil when nothing was prefilled' do
+          get new_catch_path
+          expect(prefill_fields).to be_empty
+
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' })
+
+          expect(response).to redirect_to(catches_path)
+          expect(saved_markers).to eq([nil])
+        end
+
+        it 'spot_patterns wins over the prefill marker' do
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' },
+               prefill: { spot_id: spot.id, bait: 'Wacky Senko' }, from: 'spot_patterns')
+
+          expect(saved_markers).to eq(%w[spot_patterns])
+        end
+
+        it 'a logged_via inside catch[...] is still ignored next to prefill fields' do
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko', logged_via: 'bite_mode' },
+               prefill: { spot_id: spot.id, bait: 'Wacky Senko' })
+
+          expect(saved_markers).to eq(%w[smart_form_kept])
+        end
+
+        it 'ignores prefill fields when smart_catch_form is off' do
+          own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+          flag_off
+
+          get new_catch_path
+          expect(prefill_fields).to be_empty
+
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: { spot_id: spot.id, bait: 'Wacky Senko' })
+          expect(response).to redirect_to(catches_path)
+          save({ spot_id: spot.id, caught_at: '' }, prefill: { spot_id: spot.id, bait: 'Wacky Senko' })
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(prefill_fields).to be_empty
+
+          expect(saved_markers).to eq([nil])
+        end
+
+        it 'ignores a malformed prefill param without an error' do
+          ['junk', %w[1 2], { spot_id: spot.id }, { bait: 'Wacky Senko' }, { spot_id: [spot.id], bait: 'x' }].each do |bad|
+            save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: bad)
+            expect(response).to redirect_to(catches_path)
+          end
+          save({ spot_id: spot.id, caught_at: '' }, prefill: 'junk')
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(prefill_fields).to be_empty
+
+          expect(saved_markers).to eq([nil] * 5)
+        end
+
+        it 'update never sets logged_via from prefill fields' do
+          form_catch = own_catch(fish, at: spot, ago: 2.hours)
+          bite_catch = own_catch(fish, at: spot, ago: 3.hours, logged_via: 'bite_mode')
+
+          [form_catch, bite_catch].each do |record|
+            patch catch_path(record), params: { prefill: { spot_id: spot.id, bait: 'Wacky Senko' },
+                                                catch: { notes: 'edited', bait_used: 'Other' } }
+            expect(response).to redirect_to(catches_path)
+          end
+
+          expect(form_catch.reload).to have_attributes(notes: 'edited', logged_via: nil)
+          expect(bite_catch.reload).to have_attributes(notes: 'edited', logged_via: 'bite_mode')
+        end
+      end
+
       it 'new runs a fixed number of queries however many spots and catches you have' do
         count_queries = lambda do
           count = 0

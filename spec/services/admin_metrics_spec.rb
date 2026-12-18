@@ -726,4 +726,85 @@ RSpec.describe AdminMetrics do
       expect(queries).to be <= 2
     end
   end
+
+  # Smart catch form (S2F-101): form catches saved with the prefill kept or changed.
+  describe '#smart_catch_form_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:, via: nil)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via)
+    end
+
+    it 'smart_catch_form_stats counts prefilled and kept form catches over 7 days, excluding test and house accounts' do
+      keeper, changer = create_list(:user, 2)
+      log_catch(keeper, at: now - 1.hour, via: 'smart_form_kept')
+      log_catch(keeper, at: now - 7.days, via: 'smart_form_kept') # on the edge: counted
+      log_catch(keeper, at: now - 2.days, via: 'smart_form_changed')
+      log_catch(keeper, at: now - 2.days, via: 'bite_mode')
+      log_catch(keeper, at: now - 3.days)
+      log_catch(changer, at: now - 4.days, via: 'smart_form_changed')
+      log_catch(changer, at: now - 5.days, via: 'spot_patterns')
+      # A second past the window, and an angler with nothing inside it.
+      log_catch(changer, at: now - 7.days - 1.second, via: 'smart_form_kept')
+      log_catch(create(:user), at: now - 8.days, via: 'smart_form_kept')
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 1.hour, via: 'smart_form_kept')
+        log_catch(excluded, at: now - 1.hour, via: 'smart_form_changed')
+      end
+
+      expect(metrics.smart_catch_form_stats).to eq(
+        form_catches: 6, prefilled: 4, kept: 2, kept_pct: 50, catches_per_active_angler: 3.5
+      )
+    end
+
+    it 'smart_catch_form_stats rounds the share to a whole percent and the rate to one decimal' do
+      first, second, third = create_list(:user, 3)
+      log_catch(first, at: now - 1.day, via: 'smart_form_kept')
+      log_catch(first, at: now - 2.days, via: 'smart_form_changed')
+      log_catch(second, at: now - 1.day, via: 'smart_form_changed')
+      log_catch(second, at: now - 2.days)
+      log_catch(third, at: now - 1.day, via: 'bite_mode')
+      log_catch(third, at: now - 2.days, via: 'bite_mode')
+      log_catch(third, at: now - 3.days)
+
+      stats = metrics.smart_catch_form_stats
+      expect(stats).to eq(form_catches: 5, prefilled: 3, kept: 1, kept_pct: 33, catches_per_active_angler: 2.3)
+      expect(stats[:kept_pct]).to be_an(Integer) # 1 of 3 = 33.3...
+    end
+
+    it 'smart_catch_form_stats with no prefilled catches reports zero share' do
+      angler = create(:user)
+      log_catch(angler, at: now - 1.day)
+      log_catch(angler, at: now - 2.days, via: 'bite_mode')
+      log_catch(angler, at: now - 8.days, via: 'smart_form_kept')
+
+      stats = metrics.smart_catch_form_stats
+      expect(stats).to eq(form_catches: 1, prefilled: 0, kept: 0, kept_pct: 0, catches_per_active_angler: 2.0)
+      expect(stats[:kept_pct]).to be_an(Integer)
+    end
+
+    it 'smart_catch_form_stats with nothing at all is all zeros' do
+      expect(metrics.smart_catch_form_stats).to eq(
+        form_catches: 0, prefilled: 0, kept: 0, kept_pct: 0, catches_per_active_angler: 0.0
+      )
+    end
+
+    it 'smart_catch_form_stats uses one query' do
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      create_list(:user, 4).each_with_index do |angler, i|
+        log_catch(angler, at: now - i.days, via: [nil, 'smart_form_kept', 'smart_form_changed', 'bite_mode'][i])
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.smart_catch_form_stats }
+
+      expect(queries).to eq(1)
+    end
+  end
 end
