@@ -1036,6 +1036,10 @@ test.describe('angler journeys', () => {
     const spotPatterns = admin.locator('#spot-patterns');
     await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();
     await expect(spotPatterns).toContainText('Shown anglers who logged');
+    // S2F-101: the smart catch form panel (counts only) shows whatever the flag stage.
+    const smartForm = admin.locator('#smart-catch-form');
+    await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();
+    await expect(smartForm).toContainText('Prefill kept');
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
@@ -1463,12 +1467,17 @@ test.describe('angler journeys', () => {
     const bait = angler.locator('#catch_bait_used');
     const note = angler.locator('#catch_prefill_note');
     const save = angler.locator('form[action="/catches"] md-filled-button[type="submit"]');
+    // S2F-101: what the server prefilled, in hidden fields outside catch[...].
+    const prefillSpot = angler.locator('form[action="/catches"] input[type="hidden"][name="prefill[spot_id]"]');
+    const prefillBait = angler.locator('form[action="/catches"] input[type="hidden"][name="prefill[bait]"]');
 
     // The first catch: nothing to go on yet, so the plain form.
     await angler.goto('/catches/new');
     await expect(picker.locator('.m3-combobox__group')).toHaveCount(0);
     await expect(select).toHaveJSProperty('value', '');
     await expect(note).toBeHidden();
+    await expect(prefillSpot).toHaveCount(0);
+    await expect(prefillBait).toHaveCount(0);
     await chooseOption(select, option(nameA));
     await picker.locator('md-outlined-text-field').click();
     await picker.locator('md-outlined-text-field').pressSequentially(species);
@@ -1490,6 +1499,8 @@ test.describe('angler journeys', () => {
     await expect(note).toBeVisible();
     await expect(note).toContainText(`Spot from your last catch: ${nameA}.`);
     await expect(note).toContainText('Bait from your last catch there: Wacky Senko.');
+    await expect(prefillSpot).toHaveValue(String(spotA.id));
+    await expect(prefillBait).toHaveValue('Wacky Senko');
     await picker.locator('md-outlined-text-field').click();
     await expect(rows.nth(0)).toHaveText('Your usual');
     await expect(rows.nth(1)).toHaveText(species);
@@ -1513,6 +1524,9 @@ test.describe('angler journeys', () => {
     await expect(bait).toHaveJSProperty('value', 'Chatterbait');
     await expect(note).toContainText('Bait from your last catch there: Chatterbait.');
     await expect(note.locator('[data-catch-prefill-target="spotNote"]')).toBeHidden();
+    // The spot switch leaves the record of what was prefilled alone.
+    await expect(prefillSpot).toHaveValue(String(spotA.id));
+    await expect(prefillBait).toHaveValue('Wacky Senko');
     await angler.locator('.m3-catch-details__summary').click();
     await typeInto(angler, '#catch_bait_used', 'Topwater Frog', { clear: true });
     await chooseOption(select, option(nameA));
