@@ -1,7 +1,7 @@
 ---
 id: S2F-101
 title: Admins see how often anglers keep the catch form's prefilled spot and bait, next to catches per active angler
-status: in_dev          # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-025
 branch: card/S2F-101-smart-catch-form-admin-metric
 depends_on: [S2F-100]   # the prefill (@catch spot/bait, @prefill_spot_from_recent) and the smart_catch_form registry entry whose metric line names this panel
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [admin, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 344
 ---
 
 ## Why
@@ -64,3 +64,22 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-18 judge: approve (gate 1 round 1; after S2F-100 merges; 1 Judge: decision added: serial order, flag held at admins, malformed prefill param ignored)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/344 (branch `card/S2F-101-smart-catch-form-admin-metric`, from origin/main adc57ba)
+- Quick checks (2026-12-18): `bin/verify --fast` pass, `bin/lint` pass, `bin/rubocop app/ spec/` clean, `bin/tests-accompany-code --base origin/main` ok, `bin/changed-lines-coverage --only ruby` 35/35 lines and 18/18 branch arms, `bin/app-map --check` OK. No file from `config/mutation.yml` touched. The new and touched spec files pass under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day (222 examples, 0 failures each).
+- CI gate on head: green on d80adfbb (2026-12-18), Playwright e2e included
+- Red first:
+  - `bin/rspec spec/models/catch_spec.rb:41` -> `expected: ["bite_mode", "spot_patterns", "smart_form_kept", "smart_form_changed"] got: ["bite_mode", "spot_patterns"]`
+  - `bin/rspec spec/requests/catches_spec.rb -e 'prefill marker'` -> kept: `expected: ["smart_form_kept", "smart_form_kept", "smart_form_kept"] got: [nil, nil, nil]`. changed: `expected ["smart_form_changed"]*6 got [nil...]`. failed save: `expect(prefill_fields).to eq('prefill[spot_id]' => ...)` got `{}`. The new-form field examples failed the same way. The regression guards ("leaves logged_via nil", "spot_patterns wins", "flag off", "malformed", "update never") passed before the code, as guards should.
+  - `bin/rspec spec/services/admin_metrics_spec.rb -e smart_catch_form_stats` -> `ActiveRecord::RecordInvalid: Validation failed: Logged via is not included in the list`
+  - `bin/rspec spec/requests/admin_spec.rb -e 'smart catch form'` -> `Validation failed: Logged via is not included in the list`. The end-to-end example failed with `expected: "smart_form_kept" got: nil`.
+  - `bin/rspec spec/services/smart_catch_prefill_spec.rb` -> `NameError: uninitialized constant SmartCatchPrefill`
+  - Commits: c47daddc (failing specs, criteria 1..3), c6793ab1 (failing SmartCatchPrefill unit spec), d80adfbb (code)
+- bin/e2e: not runnable in this cloud session (no browser or server). The extended journeys ("smart catch form: ..." and "admin: dashboard, ...") get their proof from the CI gate's e2e job. `yarn typecheck` passes over e2e/.
+- Files: app/models/catch.rb, app/controllers/catches_controller.rb, app/services/smart_catch_prefill.rb (new), app/views/catches/_form.html.erb, app/services/admin_metrics.rb, app/views/admin/dashboard/_smart_catch_form.html.erb (new), app/views/admin/dashboard/index.html.erb, docs/app_map.yml, spec/models/catch_spec.rb, spec/requests/catches_spec.rb, spec/requests/admin_spec.rb, spec/services/admin_metrics_spec.rb, spec/services/smart_catch_prefill_spec.rb (new), e2e/journeys.spec.ts
+- For the reviewer:
+  - Changed from the design decision: the kept/changed rule lives in `SmartCatchPrefill` (app/services). It does not use `params.fetch(:prefill, {}).permit(:spot_id, :bait)` in the controller, for three reasons. Inline, the controller went over `Metrics/ClassLength` (101/100). `permit(:spot_id, ...)` trips the house cop `Spot2fish/UnverifiedOwnerParam`. And `fetch(...).permit` raises on a string `prefill`. The PORO reads only `[:spot_id]` and `[:bait]`, and only when the value is an `ActionController::Parameters` with both keys as strings. The comparison is the card's (`spot_id.to_s ==`, stripped bait), and the spot id is never looked up.
+  - "Well-formed" means both keys are present as strings. A lone key, a string, an array, or an array or hash value is ignored without a 500 (request spec "ignores a malformed prefill param without an error", plus unit spec).
+  - Hidden fields render when `new` prefilled a recent spot or a bait (`@prefill_spot_from_recent || bait present`), the same condition that makes `#catch_prefill_note` visible. A spot chosen by the link with no recent bait gets none. `#catch_prefill_note` is still always rendered (hidden when empty) on a fresh form with the flag on, per the S2F-100 review. `prefill[spot_id]` is the spot the form opened with, so a link-chosen spot plus a prefilled bait, kept, counts as kept.
+  - `docs/feature_flags.yml` is not edited. Its `smart_catch_form.metric` line was left as S2F-100 wrote it.

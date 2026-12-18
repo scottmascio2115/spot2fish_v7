@@ -1,7 +1,7 @@
 ---
 id: S2F-100
 title: "Log a catch" starts with your usual species on top, the spot you were just at, and the bait you used there
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-025
 branch: card/S2F-100-smart-catch-form
 depends_on: []          # S2F-041 (BAIT_WINDOW) and S2F-061/S2F-062 (spot_id, from) are already released
@@ -198,3 +198,5 @@ History: 2026-12-18 catch-up onto e6f3082, clean.
 
 ## Release
 - 2026-12-18: merged PR 343 as adc57ba6007a9b0041527422c2f3b468a4ca6cb1 (squash, head cc0442d). Previous release v216 e6f308281241e17a3d5a851d2908b77e2491e42b. Deploy method auto; release-watcher next.
+- Release watch (release-watcher, 2026-12-18): Heroku v217 released adc57ba6 at 2026-12-18T09:17:08Z (previous v216 e6f3082, rollback target). Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50264745146 started by itself, success. Sentry watch from 09:17:08Z, windows 9, 7 and 3 min plus a first 9 min window (checks 6, 5, 3): healthy each time, ends 09:50Z. monitor.yml latest run (2026-12-17) is before the release. Flag smart_catch_form was left unset (on). Nothing rolled back.
+- Status: released
