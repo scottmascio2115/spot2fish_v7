@@ -555,3 +555,25 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Slice 1 (M): one additive table `spot_reports` (spot_id, user_id, bite enum none/slow/good/hot, note up to 140 characters, timestamps), `Reportable` so a reported one is hidden until an admin reviews it, and blocks respected both ways. A "How was it?" form on `spots#show` for anyone who can see the spot. The spot page shows the last 3 reports from the last 7 days to the owner and to viewers who follow the reporter (crew), never to strangers, never on public SEO pages, with no coordinates and no map. Older reports drop off the page but stay in the reporter's own list. Slice 2 (S): a crew feed item for a "hot" report, and bite mode's Done offering the report when the session logged no fish. Flag `spot_bite_reports`. An optional ice-thickness field (inches, angler-reported, shown with the date and a plain "not a safety guarantee, check with your state agency" line) is in scope: see work/decisions.md 2026-12-17. Count bite reports in `AnglerActivity` so a report makes the angler active (work/strategy.md definition, 2026-12-17).
 - Value: medium  ·  Effort: M
 - Risks: a new kind of user content, so moderation load (it reuses `Reportable` and the admin queue; the note is short and optional). A report says when someone was at a spot, so it is crew-only and needs a privacy-auditor pass. A bite report counts toward active anglers (work/strategy.md, 2026-12-17), so `AnglerActivity` and the admin active-angler numbers must include `spot_reports`; the card also adds a bite-reports-per-week count on /admin. Ice thickness is angler-reported and must never be presented as safe or verified. One additive table, unused when the flag is off. Touches schema: yes (additive). iOS: no.
+
+## I-054: Retire flag welcome_back
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `welcome_back` (the welcome-back card on the feed for anglers returning after 30+ days) has been on for everyone since 2026-12-15T04:33:42Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-18 06:44Z) lists it as `retire`. A flag that never changes again is dead code and one more branch to read.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main e5dd546: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove the `FeatureFlag.enabled?(:welcome_back, current_user)` check in app/controllers/concerns/welcome_back_card.rb (and its comment) and in app/views/admin/analytics/engagement.html.erb (always render the welcome-back stats), delete the flag-off examples and `FeatureFlag` stubs in spec/controllers/concerns/welcome_back_card_spec.rb and spec/requests/feed_welcome_back_spec.rb and keep the "shown" specs green, delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-055: Trip forecast card: style it and keep it short on phone before it reaches members
+- Kind: health
+- Source: release
+- Status: new
+- Problem: the flag-rollout anglers review of `trip_forecast` (off -> admins, 2026-12-18) found the card unstyled: no stylesheet defines the `trip-forecast__*` classes, so spot names render as small h6 text and periods as plain browser bullets. On a 390px phone, 2 spots over 3 days already make the card about 770px tall and push the trip's spot cards off screen; 5 spots over 7 days would be up to 70 lines. The forecast also lists spots in a different order (by name) from the spot cards below it.
+- Why anglers would use it: the forecast is the thing they check the night before; it has to be scannable at a glance on a phone without burying the spots.
+- Evidence: anglers reviewer screenshots in work/flag-reviews/trip_forecast/ (02-soon-phone.png, 03-soon-dark-phone.png), run against the e2e NWS stub. Break reviewer note: one slow NWS success near the 8s call budget can hold a request about 20s (budget is checked only before each call); check real timings before pct:25.
+- Proposal: add Material 3 styles for the card in a `components/_trip_forecast.scss` partial (light and dark), lay it out as one compact row per day per spot (or the first spot open and the rest collapsed), and order spots the same way as the trip's spot cards. Keep the NWS credit line. Visual diff on phone and desktop.
+- Value: medium (gate for pct:25)  ·  Effort: S
+- Risks: view and CSS only. Touches schema: no. iOS: indirectly (web layout in the shell).
