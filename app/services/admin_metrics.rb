@@ -61,6 +61,15 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     'COUNT(DISTINCT catches.user_id)', "COUNT(DISTINCT catches.user_id) FILTER (WHERE #{BITE_MODE_SQL})"
   ].freeze
 
+  # Smart catch form (S2F-101): the five counts smart_catch_form_stats reads,
+  # in order: all catches, form catches (all but bite mode), prefilled form
+  # catches, those saved with the prefill unchanged, anglers who logged.
+  SMART_CATCH_FORM_COUNTS_SQL = [
+    'COUNT(*)', "COUNT(*) FILTER (WHERE catches.logged_via IS DISTINCT FROM 'bite_mode')",
+    "COUNT(*) FILTER (WHERE catches.logged_via IN ('smart_form_kept', 'smart_form_changed'))",
+    "COUNT(*) FILTER (WHERE catches.logged_via = 'smart_form_kept')", 'COUNT(DISTINCT catches.user_id)'
+  ].freeze
+
   def initialize(days: DEFAULT_DAYS)
     @days = days
     @since = days.days.ago
@@ -309,6 +318,19 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
       link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
   end
 
+  # Smart catch form (S2F-101), last 7 days, real non-official anglers (the
+  # bite mode exclusion): form catches (all but bite mode), those from a
+  # prefilled form (logged_via smart_form_kept/smart_form_changed), those saved
+  # with the prefill unchanged, the unchanged share of prefilled catches as a
+  # whole percent, and all catches per angler who logged one. Counts only, one
+  # aggregate query.
+  def smart_catch_form_stats
+    all, form_catches, prefilled, kept, loggers = smart_catch_form_counts
+    { form_catches: form_catches, prefilled: prefilled, kept: kept,
+      kept_pct: prefilled.zero? ? 0 : (kept * 100.0 / prefilled).round,
+      catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
+  end
+
   # ------------------------------------------------ Activation & retention ----
 
   # Returns [[stage, user_count, pct_of_signups], ...] for the activation
@@ -405,6 +427,13 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   def bite_mode_counts
     Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
          .pick(*BITE_MODE_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+  end
+
+  # SMART_CATCH_FORM_COUNTS_SQL for smart_catch_form_stats, in one aggregate
+  # query over the bite_mode_counts population and window.
+  def smart_catch_form_counts
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
+         .pick(*SMART_CATCH_FORM_COUNTS_SQL.map { |sql| Arel.sql(sql) })
   end
 
   # [catches logged from the What works here link, distinct anglers who did]

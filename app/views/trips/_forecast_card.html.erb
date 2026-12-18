@@ -1,0 +1,17 @@
+<%# The trip's Forecast card (TripForecast). :soon lazy-loads the frame from
+    trips#forecast, which talks to NWS; :later only says when it will. Names
+    only: no position, map or link ever renders here. %>
+<div class="card mb-2 trip-forecast">
+  <div class="card-header trip-forecast__header">
+    <%= m3_icon('partly_cloudy_day') %> <span>Forecast</span>
+  </div>
+  <div class="card-body">
+    <% if forecast.window == :later %>
+      <p class="card-text mb-0">The forecast shows up here from <%= forecast.available_from.strftime('%a, %b %-d') %>.</p>
+    <% else %>
+      <%= turbo_frame_tag 'trip_forecast', src: forecast_trip_path(forecast.trip), loading: :lazy do %>
+        <p class="card-text mb-0">Loading forecast…</p>
+      <% end %>
+    <% end %>
+  </div>
+</div>

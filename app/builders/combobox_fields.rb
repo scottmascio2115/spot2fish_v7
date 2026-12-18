@@ -11,29 +11,44 @@ module ComboboxFields
   # Renders a hidden field that carries the real value, a visible (name-less, so
   # it never submits) md-outlined-text-field as the search box, and a listbox of
   # options. All interaction is driven by the `combobox` Stimulus controller.
+  #
+  # `usual:` (ids, in order) puts those options under a "Your usual" heading on
+  # top and the rest under "All species" (S2F-100); empty gives the plain list.
   def md_combobox(attribute, collection, label: nil, prompt: nil, **options)
+    usual = options.delete(:usual) || []
     current = (options.delete(:selected) || object_value(attribute)).to_s
     options_data = collection.map { |item| option_value_and_text(item) }
     # Surface inline validation on the search box (error/error-text/aria-invalid),
     # the same as md_text_field/md_select, so a missing required pick is obvious.
     field_options = options.merge(label: label, prompt: prompt, **error_attrs(attribute))
-    parts = combobox_parts(attribute, options_data, current, field_options)
+    parts = combobox_parts(attribute, combobox_groups(options_data, usual), current, field_options)
     @template.content_tag(:div, @template.safe_join(parts),
                           class: 'm3-combobox', data: { controller: 'combobox' })
   end
 
   private
 
+  # [[heading or nil, [[value, text], ...]], ...]: one unnamed group (the
+  # plain list) unless some usual id is in the collection.
+  def combobox_groups(options_data, usual)
+    keys = usual.map(&:to_s)
+    top = options_data.select { |value, _| keys.include?(value.to_s) }.sort_by { |value, _| keys.index(value.to_s) }
+    return [[nil, options_data]] if top.empty?
+
+    rest = options_data - top
+    [['Your usual', top], (['All species', rest] if rest.any?)].compact
+  end
+
   # The three children of a combobox: hidden value, search box, option list.
   # `field_options` carries :label/:prompt plus any passthrough html options.
-  def combobox_parts(attribute, options_data, current, field_options)
+  def combobox_parts(attribute, groups, current, field_options)
     list_id = "#{field_id(attribute)}_list"
-    current_label = options_data.find { |value, _| value.to_s == current }&.last
+    current_label = groups.flat_map(&:last).find { |value, _| value.to_s == current }&.last
     [
       @template.hidden_field_tag(field_name(attribute), current.presence,
                                  id: field_id(attribute), data: { combobox_target: 'value' }),
       combobox_search_field(list_id, current_label, field_options),
-      combobox_list(options_data, current, list_id)
+      combobox_list(groups, current, list_id)
     ]
   end
 
@@ -50,11 +65,20 @@ module ComboboxFields
     @template.content_tag('md-outlined-text-field', '', attrs.merge(options))
   end
 
-  def combobox_list(options_data, current, list_id)
-    items = options_data.map { |value, text| combobox_option(value, text, value.to_s == current) }
+  def combobox_list(groups, current, list_id)
+    items = groups.flat_map do |heading, options_data|
+      options = options_data.map { |value, text| combobox_option(value, text, value.to_s == current) }
+      heading ? [combobox_group_heading(heading), *options] : options
+    end
     @template.content_tag(:ul, @template.safe_join(items),
                           id: list_id, class: 'm3-combobox__list', role: 'listbox',
                           hidden: true, data: { combobox_target: 'list' })
+  end
+
+  # Not an option: the controller reads only [role='option'], so arrow keys
+  # and clicks skip it, and filtering hides it once its options are all hidden.
+  def combobox_group_heading(text)
+    @template.content_tag(:li, text, class: 'm3-combobox__group', role: 'presentation')
   end
 
   def combobox_option(value, text, selected)

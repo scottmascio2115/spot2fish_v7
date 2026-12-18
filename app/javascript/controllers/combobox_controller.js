@@ -37,8 +37,21 @@ export default class extends Controller {
     this.options.forEach((o) => {
       o.hidden = query !== "" && !o.dataset.label.toLowerCase().includes(query)
     })
+    this.hideEmptyGroups()
     this.open()
     this.setActive(-1)
+  }
+
+  // A group heading ("Your usual", S2F-100) shows only while one of its
+  // options, up to the next heading, is still shown.
+  hideEmptyGroups() {
+    this.listTarget.querySelectorAll(".m3-combobox__group").forEach((heading) => {
+      let shown = false
+      for (let item = heading.nextElementSibling; item && !item.matches(".m3-combobox__group"); item = item.nextElementSibling) {
+        shown = shown || !item.hidden
+      }
+      heading.hidden = !shown
+    })
   }
 
   open() {

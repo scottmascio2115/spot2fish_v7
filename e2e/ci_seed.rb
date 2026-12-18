@@ -7,7 +7,8 @@
 #
 #   * one ordinary angler exists, so the Anglers directory has a profile to open;
 #   * that angler holds a trophy (a catch with a photo, length and weight);
-#   * one publicly listed spot exists, so /fishing-spots links to a spot page.
+#   * one publicly listed spot exists, so /fishing-spots links to a spot page;
+#   * Walleye exists, so /fish/walleye (and its winter section) renders.
 #
 # The smoke account's onboarding tour is deliberately NOT marked completed here:
 # production's smoke account has no such row either, and the app must not show
@@ -32,6 +33,10 @@ if angler.new_record?
 end
 
 fish = Fish.find_or_create_by!(name: 'Largemouth Bass') { |f| f.water_type = 'freshwater' }
+
+# The species page e2e/pages.spec.ts opens for its winter section (S2F-086);
+# production has it from db/data/fish_species.yml.
+Fish.find_or_create_by!(name: 'Walleye') { |f| f.water_type = 'freshwater' }
 
 unless angler.catches.exists?(fish: fish)
   trophy_catch = angler.catches.new(fish: fish, caught_at: 1.day.ago, weight: 4.2, length: 18.5, public: true)
