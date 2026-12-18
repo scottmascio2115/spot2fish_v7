@@ -5,7 +5,7 @@
 <% came_back = series.find { |line| line[:name] == 'Came back' }[:data].values.last.to_i %>
 <section class="admin-section" id="winback">
   <h2 class="admin-section__title">Active &amp; lapsed anglers</h2>
-  <p class="admin-chart__hint">Active = logged a catch or saved a spot. Excludes test and house accounts.</p>
+  <p class="admin-chart__hint">Active = logged a catch, saved a spot or posted a bite report. Excludes test and house accounts.</p>
   <div class="admin-metric-grid">
     <% lapsed.each do |label, count| %>
       <div class="admin-metric">
