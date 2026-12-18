@@ -129,6 +129,17 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
       expect_record_not_found
       expect(reached).not_to include('trips#destroy')
     end
+
+    rule_for 'trips#forecast', 'a trip the member is not on has no forecast: a plain 404, NWS never asked' do
+      allow(NwsForecast).to receive(:for)
+
+      get forecast_trip_path(owner_trip)
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include('Secretholeprivate')
+      expect(reached).not_to include('trips#forecast')
+      expect(NwsForecast).not_to have_received(:for)
+    end
   end
 
   describe 'posts' do

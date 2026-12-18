@@ -5,7 +5,9 @@
 //     POST /azure/chat                    Azure OpenAI chat completions (Skipper)
 //     POST /contentsafety/image:analyze   Azure AI Content Safety (photo moderation)
 //     GET  /reverse, /search              Nominatim (spot geocoding)
-//     GET  /__calls?kind=azure|moderation|geocode   what the app sent, for assertions
+//     GET  /points/{lat},{lon}            National Weather Service points (404 south of the equator)
+//     GET  /gridpoints/TST/1,1/forecast   National Weather Service forecast (14 periods from today, UTC)
+//     GET  /__calls?kind=azure|moderation|geocode|nws   what the app sent, for assertions
 //     GET  /__mail?to=someone@example.test          mail the SMTP sink received
 //     GET  /health
 //   SMTP  (E2E_SMTP_PORT, default 4025)   accepts every message, keeps it in memory
@@ -26,7 +28,7 @@ const SMTP_PORT = Number(process.env.E2E_SMTP_PORT || 4025);
 // fixture keeps its size): pixel dimensions survive that, bytes and comments do not.
 export const UNSAFE_PHOTO_HEIGHT = 17;
 
-const calls = { azure: [], moderation: [], geocode: [] };
+const calls = { azure: [], moderation: [], geocode: [], nws: [] };
 const mail = [];
 
 function readBody(req) {
@@ -119,6 +121,48 @@ function forwardGeocode(url, res) {
   }]);
 }
 
+// The National Weather Service (NwsForecast). The app's base URL is this
+// server's root (config/environments/test.rb), so the forecast URL named here
+// passes the client's same-host and /gridpoints/ checks. Positions south of
+// the equator are "outside coverage", as anywhere outside the US is for NWS.
+const NWS_FORECAST_PATH = '/gridpoints/TST/1,1/forecast';
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function nwsPoints(req, url, res) {
+  const position = decodeURIComponent(url.pathname.slice('/points/'.length));
+  calls.nws.push({ at: Date.now(), kind: 'points', position });
+  const lat = Number(position.split(',')[0]);
+  if (!(lat >= 0)) return json(res, 404, { title: 'Data Unavailable For Requested Point' });
+  return json(res, 200, { properties: { forecast: `http://${req.headers.host}${NWS_FORECAST_PATH}` } });
+}
+
+// 14 twelve-hour periods from 06:00 UTC today: the first with a gust, the
+// second with no rain chance.
+function nwsForecast(res) {
+  calls.nws.push({ at: Date.now(), kind: 'forecast' });
+  const first = new Date();
+  first.setUTCHours(6, 0, 0, 0);
+  const periods = Array.from({ length: 14 }, (_unused, index) => {
+    const starts = new Date(first.getTime() + index * 12 * 3600 * 1000);
+    const ends = new Date(starts.getTime() + 12 * 3600 * 1000);
+    const day = DAY_NAMES[starts.getUTCDay()];
+    return {
+      number: index + 1,
+      name: index % 2 === 0 ? day : `${day} Night`,
+      startTime: starts.toISOString().replace(/\.\d{3}Z$/, '+00:00'),
+      endTime: ends.toISOString().replace(/\.\d{3}Z$/, '+00:00'),
+      temperature: index % 2 === 0 ? 68 : 51,
+      temperatureUnit: 'F',
+      probabilityOfPrecipitation: { unitCode: 'wmoUnit:percent', value: index === 1 ? null : 10 * (index % 5) },
+      windSpeed: '10 to 15 mph',
+      windDirection: 'NW',
+      shortForecast: index % 2 === 0 ? 'Partly Sunny' : 'Mostly Clear',
+      detailedForecast: index === 0 ? 'Partly sunny. Northwest wind 10 to 15 mph, with gusts as high as 25 mph.' : 'Fair.',
+    };
+  });
+  json(res, 200, { properties: { periods } });
+}
+
 const httpServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const route = `${req.method} ${url.pathname}`;
@@ -128,6 +172,8 @@ const httpServer = http.createServer(async (req, res) => {
   if (route === 'POST /contentsafety/image:analyze') return analyzeImage(req, res);
   if (route === 'GET /reverse') return reverseGeocode(url, res);
   if (route === 'GET /search') return forwardGeocode(url, res);
+  if (route.startsWith('GET /points/')) return nwsPoints(req, url, res);
+  if (route === `GET ${NWS_FORECAST_PATH}`) return nwsForecast(res);
   if (route === 'GET /__calls') return json(res, 200, calls[url.searchParams.get('kind')] ?? []);
   if (route === 'GET /__mail') {
     const to = (url.searchParams.get('to') ?? '').toLowerCase();

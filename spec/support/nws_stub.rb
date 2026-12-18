@@ -56,6 +56,11 @@ RSpec.configure do |config|
   config.include NwsStub, :nws_stub
 
   config.around(:each, :nws_stub) do |example|
+    # Rack::Attack builds its counter store from Rails.cache the first time a
+    # request reaches it, and keeps it for the process. Build it now, from the
+    # test's :null_store, or a request spec that runs first under this tag
+    # leaves it counting in the swapped MemoryStore for the rest of the run.
+    Rack::Attack.cache
     cache = Rails.cache
     Rails.cache = ActiveSupport::Cache::MemoryStore.new
     WebMock.enable!
