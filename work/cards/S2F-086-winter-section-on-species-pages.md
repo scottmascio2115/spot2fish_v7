@@ -1,7 +1,7 @@
 ---
 id: S2F-086
 title: Species pages for perch, walleye, crappie, bluegill and pike get an "In winter and through the ice" section
-status: in_qa
+status: in_dev
 idea: I-052
 branch: card/S2F-086-winter-section-on-species-pages
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test, spot-privacy, flag-rollout]
 attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null
+risk: hard_stop/low
 pr: 338
 ---
 
@@ -128,3 +128,87 @@ Optional:
 - Carried from round 1: `spec/helpers/fish_helper_spec.rb` arrived with the helper (5e9b0c3), not before it; the `cold_water` heading gets end-to-end cover in S2F-088. `e2e/pages.spec.ts` could assert a non-empty species paragraph. Memoization in `app/services/winter_species_notes.rb` is unsynchronized but harmless.
 
 Review-only principles: 1 ok (region-free copy; no coordinates, URLs, distances or street-level text on the page) · 2 n/a (no spot query added; the spots query is unchanged) · 3 n/a (no disabled checks) · 4 n/a (no AzureService) · 5 n/a (no form) · 6 n/a (no feed code) · 7 n/a (no admin aggregation) · 8 n/a (no backfill or migration) · 9 ok (request specs run the real loader, flag and view; unit specs pin the copy rules; the helper-spec order is noted under Optional) · 10 n/a (static editorial copy, no user content) · 11 ok (plain `h2`/`p` in the existing `m3-public-nearby` class; no new layout or SCSS; the public species page has no system spec) · 12 ok (commit 57491f8 and the card text carry no names or emails)
+
+## QA
+History: round 1 (2026-12-18, head da6f487, QA commit 4d91691): pass.
+
+Branch head was da6f487. QA added one commit with tests only: 4d91691 `Add QA specs for S2F-086 winter section`. The orchestrator should re-score risk on 4d91691. Test DB `spot2fish_test_s2f086_qa`. Manual runs used a QA-only dev DB, `spot2fish_s2f086_qa_dev`, on port 3047.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Guest sees "In winter and through the ice" at `#winter`, with the text and the notice | pass | `fish_spec.rb` "shows the winter section with its anchor and the ice notice..." passes. `bin/e2e e2e/pages.spec.ts -g "a species page shows its winter section"` passes (3/3 with setup). Manual: with `FEATURE_WINTER_SPECIES_CONTENT=on`, a guest curl of /fish/walleye, yellow-perch, black-crappie, bluegill and northern-pike each returns 1 `section#winter`. Screenshots: `/tmp/qa086shots/walleye-winter-desktop.png` and `-mobile.png`. At 390px the page has no horizontal overflow (scrollWidth 375). New QA examples: "shows each committed entry on its species page, under its heading, with no source URL" (uses the real YAML, not a stub), "places the section after the facts list and before 'Where to catch'", "shows the section in the iOS app variant too" |
+| 2 | No section and no notice for a species without an entry | pass | `fish_spec.rb` "shows no winter section for a species without winter notes". Manual: red-drum and largemouth-bass have 0 sections |
+| 3 | Off: nobody sees it. `admins`: admin yes, guest no | pass | `fish_spec.rb` "hides ... when off" and "shows ... only to admins at the admins stage" (this one also checks a member). Manual at `admins` with dev login: admin sees 1 section, member 0, guest 0. Manual at `off`: guest 0, admin 0. New QA example: "shows a signed-in member the section when the flag is on" |
+| 4 | Turning the flag on, or editing the text, changes the ETag (200, not 304) | pass | `public_pages_http_cache_spec.rb` "a species page revalidates to a fresh 200...". Manual: the ETag from the `off` server revalidates to 304 on `off`. After a restart with `on`, the same If-None-Match gets 200 with the section. New QA example: "keeps an admin's flagged page private and gives a guest with its ETag the page without the section" (at `admins`, the admin page is `private`, and after sign-out a guest with the admin's ETag gets a public 200 with no section) |
+| 5 | Data file rules; `.for`; read once; no query | pass | `winter_species_notes_spec.rb`: all three named examples pass, plus "reads the file once per process and runs no query" (QueryCounter and `have_received ... .once`). `fish_spec.rb` winter examples run under prosopite with no `allow_n_plus_one` |
+| 6 | No ice-safety or thickness claim | pass | `winter_species_notes_spec.rb` "no winter text makes an ice-safety or thickness claim" and its pattern pin. QA addition: "no winter text mentions safety, thickness or inches in any form, and it is plain text" |
+
+Proven to fail without the change:
+- All five new request examples fail with these four files at `origin/main`: `base_public_controller.rb`, `fish_controller.rb`, `fish_helper.rb`, `fish/show.html.erb` (5 examples, 5 failures).
+- The new copy check is data-driven. I put "unsafe ice" into the Walleye text: only the QA example failed, and the developer's criterion-6 pattern still passed.
+
+Observation (not blocking; the copy passes both checks today): the literal criterion-6 pattern misses "unsafe ice" (no word boundary before `safe`) and spelled-out inches ("four inches"). QA's substring check now covers both for the committed copy.
+
+Unhappy paths: guest, member at `admins`, flag off, an unknown species (red-drum shows no section), the `:app` variant (spec), and mobile width (screenshot). There is no per-user record or blocking surface on this public page.
+
+Time: card specs at SPEC_CLOCK unset, utc-midnight, month-end, year-end and leap-day: 90 examples, 0 failures each. `flag_registry_spec.rb`: 7 examples, 0 failures.
+
+Test quality:
+- No `config/mutation.yml` subject is touched.
+- `bin/tests-accompany-code --base origin/main`: ok.
+- Mutations done by hand:
+  - drop `winter_species_content?` from the ETag: the cache spec fails (304)
+  - drop the note text from the ETag: the cache spec fails at the copy-edit step
+  - render without the flag: the off spec fails
+  - pass `nil` for the user: the admins spec fails
+  - drop `id="winter"` or the notice: the crit-1 spec fails
+
+Ran:
+- `bin/verify --fast`: passed.
+- `bin/spec-for --no-system`:
+  - first run: 2223 examples, 1 failure. I did not capture the example, and `--only-failures` found nothing to rerun.
+  - second run: 2223 examples, 0 failures (seed 11276). This may be an unrelated flake; nothing in this card's specs failed in any run.
+- `bin/e2e` for the card's test: passed.
+
+Not checked by QA: copy against its source pages (deferred by the judge to before `on`).
+
+Verdict: pass
+
+## Risk
+
+Verdict: hard_stop
+Tier: low, 12 structural points (size only), 15 files, 572 lines. Head 4d9169141b26.
+Coverage: changed-line 100.0% (28/28), tier needs 80%. Gaps: none.
+Specs: non-system run locally (system specs excluded, no Chrome): 4955 examples, 0 failures. CI gate: success on the head commit (RSpec, system, Playwright e2e, RuboCop, Brakeman, Tests accompany code all green).
+
+Hard stops:
+1. gate_integrity, e2e/pages.spec.ts (new test 'a species page shows its winter section'): `test.skip(true, 'winter_species_content is off for guests here.')`. It is a conditional, annotated skip (fails instead of skipping when bootedLocally, i.e. in the CI e2e job), but the scorer treats any added test.skip as a disabled test and a human must decide. Not lowered here.
+
+docs/feature_flags.yml: confirmed covered by the new-flag exemption. The scorer reports no gate_integrity stop for it: one new entry `winter_species_content`, class ui, no stage field, no FEATURE_ value in the diff, existing entries untouched. Note its `code:` list names app/controllers/marketing_controller.rb and app/views/marketing/best_times_to_fish.html.erb, which this PR does not change (they belong to the overlapping S2F-087/088).
+
+History: first risk round.
+
+## Visual
+History: round 1 (2026-12-18, head 4d91691 vs main af2cd68): pass.
+
+Verdict: pass
+
+Setup: own worktree `/home/user/wt/S2F-086-visual` (removed), scratch dev DB `spot2fish_visual_s2f086` (seeded on main, migrated on the branch; dropped), port 3186, `FEATURE_WINTER_SPECIES_CONTENT=on` for both runs. Baseline on af2cd68, comparison on 4d91691, run twice: both runs failed exactly the same tests with the same pixel counts, so nothing below is flaky.
+
+Covered:
+- `e2e-visual/visual.spec.ts` defaults (guest `/`, `/discover`; angler feed, spots, catches, trophies, trips, profiles, me/edit; admin `/admin`) plus `VISUAL_PATHS=/fish/walleye,/fish/red-drum` signed in, desktop (Desktop Chrome) and mobile (Pixel 7).
+- Scratch guest spec (not committed): `/fish/walleye`, `/fish/yellow-perch` (winter entries) and `/fish/red-drum` (no entry) as an anonymous visitor in desktop-light, desktop-dark, mobile-light and mobile-dark; `/fish/walleye#winter` on all four; one-off branch captures of `/fish/northern-pike`, `/fish/bluegill`, `/fish/black-crappie` (these have a "Where to catch" list in the seed data) in all four.
+
+Differences:
+1. `/fish/walleye` and `/fish/yellow-perch`, every viewport and scheme, guest and signed in: a new "In winter and through the ice" `h2`, the species paragraph and the italic ice notice between the facts list and the FAQ; everything below moves down (mobile walleye 1555 -> 2112 px tall). **intended**: criterion 1 ("sees a section headed 'In winter and through the ice', with `id="winter"` ... the fixed ice notice") and Design decisions ("after the facts `dl` and before 'Where to catch'"). Spacing, type scale and width match the other public sections ("Frequently asked questions", "Where to catch"); dark mode uses the same on-surface text colours, readable. No horizontal scroll at 412 px (scrollWidth = clientWidth on every species page). `#winter` jumps the heading to the top of the viewport. On pike, bluegill and crappie the section sits above "Where to catch", as specified, with normal spacing.
+2. `/fish/red-drum`: no difference in any viewport or scheme, signed in or guest (criterion 2).
+3. Every default page (`/`, `/discover`, feed, spots, catches, trophies, trips, profiles, me/edit, admin) on desktop and mobile: no difference.
+
+Noise: none.
+
+Material 3 check of the new section: plain `h2` + `p` in the existing `m3-public-nearby` section, same as "Where to catch"; no buttons or new components. The notice is italic body text in the normal on-surface colour, not a callout: matches the card's design (no styling asked for), readable in both schemes.
+
+Screenshots (`/mnt/project-files/feature-loop-2026-12-18/S2F-086/`): `visual-walleye-guest-{desktop,mobile}-{light,dark}.png` (branch), `...-main.png` (baseline), `...-diff.png`; `visual-red-drum-guest-{desktop,mobile}-{light,dark}.png`; `visual-northern-pike-guest-mobile-dark.png`, `visual-bluegill-guest-desktop-light.png` (section above "Where to catch"); `visual-walleye-anchor-mobile-light.png` (`#winter` jump); `visual-walleye-signed-in-mobile.png`.
+
+## Privacy
+privacy-auditor, PR 338 at 4d91691 vs af2cd68 (2026-12-18): 0 findings. No coordinates, routes, params or user data; source URLs never rendered (.gov/.edu/.us only); ETag input is public editorial text; anonymous visitors only see the section at `on`, signed-in flagged views are `private`, signed-in and anonymous validators never match.

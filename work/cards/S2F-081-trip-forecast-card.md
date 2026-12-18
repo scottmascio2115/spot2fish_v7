@@ -1,7 +1,7 @@
 ---
 id: S2F-081
 title: Trip members see the weather forecast (temperature, wind, gusts, rain chance) for each trip spot on the trip page
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-081-trip-forecast-card
 depends_on: [S2F-080]   # NwsForecast and config.x.nws_base_url must be on main
@@ -122,33 +122,35 @@ Fixed choices the developer must follow. Do not invent alternatives.
   4. Rack-attack: the per-angler key is `user:<id>` from `warden.user.user.key`, else `ip:<client_ip>` (prefixed so an id never shares a counter with an address). The session is readable at that point in the stack: "two anglers on one IP each get their own 30" passes. `TripForecast` is not added to `config/mutation.yml` (membership is decided by the existing `set_trip`, not by new code); say so if the reviewer reads it differently.
   6. The gates' showcase trip (`e2e/support/backdoor/showcase.rb`, 3 to 5 days out) now shows the Forecast card and loads its frame from the NWS stand-in; Playwright e2e is green, but the visual-diff baseline for the trip page (if one exists) will change.
   5. The journey's US spot position is unique per run (digits from the run id) so a cached NWS points answer from an earlier local run cannot hide this run's call. The page-wide check is for exact coordinates only, because the spot cards already show members the rounded position; the forecast frame itself is checked for no position at all.
+- QA round 1 fixes (2026-12-18, commits 486715d red, d3c4661 green):
+  - Finding A (HEAD unthrottled): `Rack::Attack.trip_forecast_request?` now matches `(req.get? || req.head?)` (departs from the design's `req.get?` as QA asked). New examples in `spec/requests/trip_forecast_throttle_spec.rb`: "counts HEAD requests against the same per-angler limit" (30 HEADs 200, the 31st HEAD and a following GET 429, `NwsForecast.for` received exactly 30 times) and "counts HEAD requests against the global cap". The other GET-only throttles (`/`, `/feed`, `/up/ready`) are left alone (outside the card).
+  - Note B (direct frame outside the window called NWS): `TripsController#forecast` answers `head :not_found` unless `TripForecast#window == :soon`, before any fetch. New examples in `spec/requests/trip_forecast_spec.rb`: "returns 404 without calling NWS for a trip more than 7 days out", "returns 404 without calling NWS for an ended trip", plus the boundary "still renders the frame for a trip starting 6 days from now". `docs/app_map.yml` trips notes updated.
+  - Note C: not changed (non-blocking, cosmetic; the system example already holds across midnight).
+  - Red first: `bin/rspec spec/requests/trip_forecast_throttle_spec.rb spec/requests/trip_forecast_spec.rb` -> HEAD examples `expected the response to have status code :too_many_requests (429) but it was :ok (200)`; window examples `expected the response to have a not_found status code (404) but it was 200` (35 examples, 4 failures).
+  - Checks (2026-12-18): `bin/verify --fast` green, `bin/lint` green, `bin/tests-accompany-code --base origin/main` ok; the two request specs 35/35 under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day. No e2e change (the journey's trip is today to tomorrow, inside the window).
+  - CI gate on d3c4661: green (completed / success, 2026-12-18).
 
 ## Review
-History: round 1 (this one) is the first review.
+History: round 1 approved e0c47e4 (24 files, no findings). Round 2 (this one) covers QA's test-only f6f60cc and the QA fixes 486715d (red) and d3c4661 (green).
 
 Verdict: approve
 
-Reviewed `git diff af2cd684ce8a0fa8c244ebc0b5195837ce2146e3 e0c47e459efd7f24ae6e576049ecfffbc85349b5` (merge-base = main af2cd68), 24 files. CI gate on head e0c47e4: completed / success.
+Reviewed `git diff af2cd684ce8a0fa8c244ebc0b5195837ce2146e3 d3c46619b6c2fbbb10a191ab316900605f6d9307` (merge-base = main af2cd68), with the new part read as `git diff e0c47e4 d3c4661`: `app/controllers/trips_controller.rb`, `config/initializers/rack_attack.rb`, `docs/app_map.yml` and three spec files. CI gate on head d3c4661: completed / success.
 
 Findings: none blocking.
 
 Checked:
-- Criteria 1-6 are implemented and each Verify test exists under the name the card gives it: service, request, throttle, privacy sweep, the e2e journey on desktop and mobile, and the trips journey's "shows up here from" assertion with no NWS call.
-- Authorization: `set_trip` now covers `forecast` (`current_user.trips.find`). The `record_not_found` override answers `head :not_found` only for `forecast`, and the trip page keeps its redirect to Spots (specced). `authenticate_user!` and `ensure_eula!` are inherited and specced. With the flag off, the action returns 404 before any NWS call (specced), and the ownership sweep has a rule for `trips#forecast`.
-- Privacy: positions are rounded by `NwsForecast`. The frame renders only `capitalize_name(spot.name)` and NWS text, with no link, map or coordinates (asserted in the request spec and in the e2e frame HTML). A spot without a finite position is never sent.
-- Rack-attack: the per-angler key is read from the signed Warden session (it can't be forged), with an IP fallback and prefixed keys. "two anglers on one IP" passes, which proves the session is readable. The global cap of 120/min is in place and the shared responder is unchanged.
-- N+1: the spots come from one ordered query plus one `count`. "uses the same number of queries for 1 and 5 spots" holds, and the frame doesn't touch any associations.
-- Scope: everything in the diff is in the card's file list, apart from test-infra fixes the change needed (`spec/support/nws_stub.rb` pins Rack::Attack's store, `spec/system/trips_spec.rb` fakes NWS, `e2e/support/journey.ts` gets a type). No new outbound host: the stub is local, and api.weather.gov comes from S2F-080 and is named in the card. No env var or credential is read. The new route is the one the card names.
-- Flags and maps: the `docs/feature_flags.yml` entry is appended as the card specifies (class `ui`, per the judge). The `docs/app_map.yml` summary, routes, code, specs, skills and notes are updated, and `app/views/trips/**` already covers the new views. `e2e/route_coverage.yml` has the new route.
-- Tests first: 1e2a5f8 (failing specs and e2e) comes before 6f8d01d (code). The spec edits in the code commit tighten tests rather than loosen them: the NaN and Infinity examples became one example covering NaN, Infinity and nil, and a new example pins the trip page's redirect. No coverage skips and no `config/mutation.yml` change.
+- QA finding A is fixed. `trip_forecast_request?` now matches `get? || head?`, so both throttles count HEAD. "counts HEAD requests against the same per-angler limit" has 30 HEADs answered 200, then the 31st HEAD and a following GET answered 429, with `NwsForecast.for` called exactly 30 times. "counts HEAD requests against the global cap" has 5 x 24 HEADs, then a 429. Both fail on e0c47e4 (red recorded in `## Dev`). The other GET-only throttles are left alone, which is correct for scope.
+- QA note B is fixed. `TripsController#forecast` answers `head :not_found` unless `window == :soon`, after the flag check and `set_trip` and before `entries`, so no NWS call is made. `window` reads only the trip dates. The trip page uses the same `TripForecast.new(@trip)` and `Date.current`, so the page and the frame agree on the window. The examples are right at the boundary: today is frozen at 2026-06-12, so 06-19 is today + 7 (404) and 06-18 is today + 6 (200), and an ended trip is a 404. Each asserts that no NWS request was made.
+- QA's added specs (f6f60cc) tighten the tests and loosen nothing. They cover the local-date lower bound, periods past today + 6, the budget just under 8 s, a member who has left (404, no NWS), another member's private spot (no coordinate digits in the body) and the trailing-slash throttle. No test was deleted, skipped or loosened.
+- `docs/app_map.yml` notes now describe the 404 outside the window and the GET/HEAD throttling truthfully. No new files, routes, hosts, env reads or flags.
+- Test-first: 486715d (failing specs) comes before d3c4661 (code), and `## Dev` has the Red first line for this round. No coverage skips and no `config/mutation.yml` change. Neither fix is visible to a user (the trip page never links an out-of-window frame), so no new e2e test is needed. The existing journey's trip is inside the window and stays green.
 
 Optional:
-- `spec/system/trips_spec.rb` "fills the Forecast card in from its lazy frame for a trip under way" was added after the code, in e0c47e4. It came with the CI fix and repeats what the red-first e2e journey already proves, so it doesn't block.
-- `spec/services/trip_forecast_spec.rb` "skips a spot without a valid position" stubs `forecast.spots` on the object under test. That's justified, because the DB refuses NaN, Infinity and NULL, and `entries`/`position_of` (the code under test) still runs for real.
-- The 8 s budget is checked before each call, so the worst case is the time already spent (just under 8 s) plus one NWS call timeout. That matches the card's wording.
-- The showcase trip (3-5 days out) now shows the Forecast card, so a trip-page visual baseline may need refreshing.
+- A trip page left open across midnight past a trip's last day would lazy-load a 404 frame, and Turbo shows its default "Content missing". This is rare, and the card accepts Turbo's default on 404/429.
+- Earlier round-1 optional notes still stand: the trips system example was added after the code, and the showcase trip may need a visual baseline refresh.
 
-Review-only principles: 1 ok (frame shows names only; NWS gets 2-decimal positions only, asserted in e2e and request specs) · 2 n/a (no signed-out surface) · 3 ok (no disabled checks added) · 4 n/a (no AzureService) · 5 n/a (lazy GET frame, no form; card says to leave Turbo's default on 404/429) · 6 n/a (no feed code) · 7 n/a (no admin aggregation) · 8 n/a (no backfill or migration) · 9 ok (each new test fails without the change; the partial stub of `spots` does not replace `entries`) · 10 n/a (members-only view of the trip's own spots, already on the page; no new content type) · 11 ok (trips system spec runs inside `across_viewports`; journey runs on desktop and Pixel 7) · 12 ok (no names, emails or account details in commits, comments or logs)
+Review-only principles: 1 ok (no new output; new spec asserts no coordinate digits for another member's private spot) · 2 n/a (no signed-out surface) · 3 ok (no disabled checks added; the existing ClassAndModuleChildren disable in rack_attack.rb is untouched) · 4 n/a (no AzureService) · 5 n/a (lazy GET frame, no form) · 6 n/a (no feed code) · 7 n/a (no admin aggregation) · 8 n/a (no backfill or migration) · 9 ok (HEAD and window examples fail on e0c47e4; the throttle spec stubs NwsForecast, not the throttle under test) · 10 n/a (no new way to see or act on content) · 11 n/a (no UI change this round) · 12 ok (no names, emails or account details in commits, comments or logs)
 
 ## QA
 History: round 1 (this one) is the first QA pass. Tested head e0c47e4, then pushed test-only commit f6f60cc.
