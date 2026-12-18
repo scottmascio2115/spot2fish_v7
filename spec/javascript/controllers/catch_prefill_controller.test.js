@@ -17,7 +17,7 @@ const html = ({ bait = "Wacky Senko", spotNote = true, baitNote = true } = {}) =
       <option value="9">Back Bay</option>
     </select>
     <p data-catch-prefill-target="note" ${spotNote || baitNote ? "" : "hidden"}>
-      <span data-catch-prefill-target="spotNote" ${spotNote ? "" : "hidden"}>Spot from your last catch: Home Pond.</span>
+      ${spotNote ? '<span data-catch-prefill-target="spotNote">Spot from your last catch: Home Pond.</span>' : ""}
       <span data-catch-prefill-target="baitNote" ${baitNote ? "" : "hidden"}>Bait from your last catch there: ${bait}.</span>
     </p>
     <input id="catch_bait_used" data-catch-prefill-target="bait" value="${bait}">
@@ -123,9 +123,11 @@ describe("catch_prefill_controller", () => {
   it("works without a spot sentence (spot from the spot page link)", async () => {
     await setup({ spotNote: false })
 
+    expect(spotNote).toBeNull() // the server renders it only for a spot from the last catch
+
     choose("9")
 
     expect(bait.value).toBe('Chatter "bait" <b>')
-    expect(spotNote.hidden).toBe(true)
+    expect(note.hidden).toBe(false)
   })
 })
