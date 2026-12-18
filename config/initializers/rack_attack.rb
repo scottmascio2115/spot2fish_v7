@@ -172,7 +172,8 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   # National Weather Service for up to 5 spots. Counted per signed-in angler
   # (the Warden session key, so anglers sharing an address each get their
   # own), falling back to the address for a request without a session.
-  def self.trip_forecast_request?(req) = req.get? && route_path(req).match?(%r{\A/trips/\d+/forecast\z})
+  # HEAD counts too: Rails answers it with the GET action, NWS calls included.
+  def self.trip_forecast_request?(req) = (req.get? || req.head?) && route_path(req).match?(%r{\A/trips/\d+/forecast\z})
 
   throttle('trip_forecast/user', limit: 30, period: 10.minutes) do |req|
     next unless trip_forecast_request?(req)

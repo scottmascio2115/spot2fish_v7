@@ -17,10 +17,14 @@ class TripsController < ApplicationController
 
   # The trip page's lazy Forecast frame (trips/_forecast_card). Members only:
   # set_trip finds the trip among the viewer's own, so anyone else gets a 404.
+  # The trip page only links it for a trip under way or within 7 days; asked
+  # for outside that window it is a 404 too, without a call to NWS.
   def forecast
     return head :not_found unless FeatureFlag.enabled?(:trip_forecast, current_user)
 
     @forecast = TripForecast.new(@trip)
+    return head :not_found unless @forecast.window == :soon
+
     render :forecast, layout: false
   end
 
