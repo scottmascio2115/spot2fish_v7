@@ -805,8 +805,10 @@ features:
     name: Public SEO pages
     summary: >-
       Crawlable, no-login pages: public spot directory by state and city with a
-      map, species pages, spot finder, best times to fish (solunar), FAQ,
-      sitemap, and the anonymous landing page.
+      map, species pages (with a hand-written "In winter and through the ice"
+      section and fixed ice notice for species listed in db/data/fish_winter.yml,
+      behind winter_species_content), spot finder, best times to fish
+      (solunar), FAQ, sitemap, and the anonymous landing page.
     routes: [/, /fishing-spots, /fishing-spots/map, /fishing-spots/state/:state, /fishing-spots/:slug, /fish, /fish/:slug, /fishing-spot-finder, /best-times-to-fish, /faq, /sitemap.xml, /terms-and-conditions, /privacy-policy]
     code:
       - app/controllers/base_public_controller.rb
@@ -819,6 +821,8 @@ features:
       - app/services/public_spot_search.rb
       - app/services/landing_stats.rb
       - app/services/moon_phase.rb
+      - app/services/winter_species_notes.rb
+      - db/data/fish_winter.yml
       - app/helpers/fish_helper.rb
       - app/helpers/home_helper.rb
       - app/helpers/seo_helper.rb
@@ -840,6 +844,8 @@ features:
       - spec/models/spot_seo_spec.rb
       - spec/services/public_spot_search_spec.rb
       - spec/services/moon_phase_spec.rb
+      - spec/services/winter_species_notes_spec.rb
+      - spec/helpers/fish_helper_spec.rb
       - spec/helpers/seo_helper_spec.rb
       - spec/requests/home_spec.rb
       - spec/requests/public_spots_spec.rb

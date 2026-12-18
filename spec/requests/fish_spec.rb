@@ -62,4 +62,139 @@ RSpec.describe 'Fish (species pages)', type: :request do
       expect(response.body).not_to include('Flagged Lake')
     end
   end
+
+  # The winter section (S2F-086). The notes come from db/data/fish_winter.yml
+  # through WinterSpeciesNotes; these examples give the loader a fixed file so
+  # they don't move when the hand-written copy is edited. They run under
+  # prosopite with no opt-out: the section must add no query.
+  describe 'GET /fish/:slug winter section' do
+    let(:notice) do
+      'Spot2Fish does not report or judge ice conditions. Before you go out on any ice, check current ' \
+        "conditions and guidance from your state's fish and wildlife agency and local officials."
+    end
+    let(:winter_text) { 'Walleye hold on deep breaks and feed at dusk under the ice.' }
+
+    before do
+      create(:fish, name: 'Walleye', water_type: 'freshwater')
+      create(:fish, name: 'Red Drum', water_type: 'saltwater', fishing_techniques: 'Sight fishing the flats')
+      allow(YAML).to receive(:safe_load_file).and_call_original
+      allow(YAML).to receive(:safe_load_file).with(WinterSpeciesNotes::PATH).and_return(
+        [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => winter_text,
+           'sources' => ['https://www.dnr.state.mn.us/'] }]
+      )
+      WinterSpeciesNotes.reset!
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    def winter_section
+      response.parsed_body.at_css('section#winter')
+    end
+
+    it 'shows the winter section with its anchor and the ice notice for a species with winter notes' do
+      get fish_page_path('walleye')
+
+      expect(response).to have_http_status(:ok)
+      expect(winter_section).to be_present
+      expect(winter_section.at_css('h2').text.strip).to eq('In winter and through the ice')
+      expect(winter_section.text).to include(winter_text)
+      expect(winter_section.text.squish).to include(notice)
+      expect(winter_section.text).not_to include('dnr.state.mn.us')
+      expect(response.body).not_to include('"text":"Walleye hold') # not in the FAQPage JSON-LD
+    end
+
+    it 'shows no winter section for a species without winter notes' do
+      get fish_page_path('red-drum')
+
+      expect(response).to have_http_status(:ok)
+      expect(winter_section).to be_nil
+      expect(response.body).not_to include('does not report or judge ice conditions')
+      expect(response.body).to include('How to Catch Red Drum', 'Sight fishing the flats')
+    end
+
+    it 'hides the winter section when winter_species_content is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winter_species_content, anything).and_return(false)
+
+      get fish_page_path('walleye')
+
+      expect(response).to have_http_status(:ok)
+      expect(winter_section).to be_nil
+      expect(response.body).not_to include('does not report or judge ice conditions')
+      expect(response.body).to include('How to Catch Walleye')
+    end
+
+    it 'shows the winter section only to admins at the admins stage' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+
+      get fish_page_path('walleye')
+      expect(winter_section).to be_nil
+
+      sign_in create(:user)
+      get fish_page_path('walleye')
+      expect(winter_section).to be_nil
+
+      sign_in create(:user, :admin)
+      get fish_page_path('walleye')
+      expect(winter_section).to be_present
+    end
+  end
+
+  # QA (S2F-086): the examples above run on a fixed file. These render the
+  # committed db/data/fish_winter.yml itself, so a real entry that breaks the
+  # page (markup in the copy, a source URL leaking, a missing heading) fails here.
+  describe 'GET /fish/:slug winter section with the committed copy' do
+    before { WinterSpeciesNotes.reset! }
+    after { WinterSpeciesNotes.reset! }
+
+    it 'shows each committed entry on its species page, under its heading, with no source URL' do
+      expect(WinterSpeciesNotes.all).not_to be_empty
+
+      WinterSpeciesNotes.all.to_a.each do |note|
+        fish = create(:fish, name: note.name, water_type: 'freshwater')
+        get fish_page_path(fish.slug)
+
+        section = response.parsed_body.at_css('section#winter')
+        expect(section).to be_present, note.name
+        expect(section.at_css('h2').text.strip).to eq(FishHelper::WINTER_HEADING.fetch(note.setting))
+        expect(section.css('p').first.text).to eq(note.text)
+        expect(section.text).to include('does not report or judge ice conditions')
+        expect(response.parsed_body.css('section#winter').size).to eq(1)
+
+        sources = YAML.safe_load_file(WinterSpeciesNotes::PATH).find { |e| e['name'] == note.name }['sources']
+        sources.each { |url| expect(response.body).not_to include(URI.parse(url).host), "#{note.name}: #{url}" }
+      end
+    end
+
+    it 'places the section after the facts list and before "Where to catch"' do
+      angler = create(:user)
+      walleye = create(:fish, name: 'Walleye', water_type: 'freshwater')
+      create(:catch, :public, user: angler, fish: walleye, spot: create(:spot, :public, name: 'Ice Bay'))
+
+      get fish_page_path('walleye')
+
+      body = response.body
+      expect(body.index('id="winter"')).to be > body.index('</dl>')
+      expect(body.index('id="winter"')).to be < body.index('Where to catch Walleye')
+    end
+
+    it 'shows the section in the iOS app variant too' do
+      native_ua = 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone'
+      create(:fish, name: 'Walleye', water_type: 'freshwater')
+
+      get fish_page_path('walleye'), headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.at_css('section#winter h2').text).to eq('In winter and through the ice')
+    end
+
+    it 'shows a signed-in member the section when the flag is on' do
+      create(:fish, name: 'Walleye', water_type: 'freshwater')
+      sign_in create(:user)
+
+      get fish_page_path('walleye')
+
+      expect(response.parsed_body.at_css('section#winter')).to be_present
+    end
+  end
 end
