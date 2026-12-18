@@ -1,7 +1,7 @@
 ---
 id: S2F-088
 title: Winter and cold-water sections for pumpkinseed, the trouts, the basses and channel catfish
-status: ready_to_release
+status: released
 idea: I-052
 branch: card/S2F-088-winter-notes-more-species
 depends_on: [S2F-086]
@@ -204,3 +204,11 @@ History: round 1 (2026-12-18, 7b47ac4 + main e5dd546 -> 9c52786): resolved, 1 fi
 - Catch-up: not clean (old base 4c8d215, old head 7b47ac4, new main e5dd546, new head 9c52786). `bin/catch-up-check` reasons: merging the old head with the new main conflicts; main changed e2e/pages.spec.ts, which the card's diff touches; the card's diff of e2e/pages.spec.ts differs after the catch-up.
 
 Verdict: resolved
+
+## Release
+- Status: released
+- Merge sha: e6f308281241e17a3d5a851d2908b77e2491e42b; Heroku v216 (created 2026-12-18T08:00:39Z), previous v215 (e5dd5467)
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50252954673 success
+- Sentry watch: healthy in 3 windows (9 + 9 + 8 min, same --since 08:00:39Z), covering to 08:32Z; no new issues. monitor.yml's last run (2026-12-17) predates the release.
+- Rollback: none needed.
+

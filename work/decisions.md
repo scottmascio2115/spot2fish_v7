@@ -381,3 +381,5 @@ the bottom. Format:
 - 2026-12-18 orchestrator: S2F-087 released (v213, gate 50236748765 success, watch healthy). S2F-088 caught up onto e5dd546 (9c52786, CI gate success), not clean (e2e/pages.spec.ts conflict, both tests kept): attempts.conflicts 1, review, QA, risk, privacy again.
 - 2026-12-18 S2F-088: after catch-up 9c52786, re-review approve (0 findings), re-QA pass (test-only fd3c9f5, marketing_spec 12 best-times links), privacy 0 findings; CI gate green on fd3c9f5. in_checks, risk-scorer next.
 - 2026-12-18 S2F-088: risk auto_merge/low at fd3c9f5 (100% changed-line coverage, no hard stops). ready_to_release.
+- 2026-12-18 releaser: S2F-088 merged, PR 341, merge e6f3082, rollback target v215 (e5dd546). Handed to release-watcher.
+- 2026-12-18 S2F-088 released v216 (e6f3082) 08:00Z, gate 50252954673 green, 30-min watch healthy. Remaining cards queued behind S2F-089 (needs_scott).
