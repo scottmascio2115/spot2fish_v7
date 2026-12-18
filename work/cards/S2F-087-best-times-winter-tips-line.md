@@ -1,7 +1,7 @@
 ---
 id: S2F-087
 title: The best-times-to-fish page links to each species' winter tips
-status: ready_to_release
+status: deploying
 idea: I-052
 branch: card/S2F-087-best-times-winter-tips-line
 depends_on: [S2F-086]
@@ -103,6 +103,8 @@ Optional:
 
 Review-only principles: 1 ok (no coordinates, only species slugs) · 2 n/a (no non-controller code feeds the page; no spots) · 3 n/a (no disabled checks) · 4 n/a (no AzureService) · 5 n/a (no forms) · 6 n/a (no feed code) · 7 n/a (no admin aggregation) · 8 n/a (no backfill or migration) · 9 ok (each new example failed or guarded as recorded; the YAML stub swaps the data file, not the code under test) · 10 n/a (no user content; species catalog only) · 11 ok (an inline paragraph in an existing responsive section; no new system spec) · 12 ok (no names, emails or account details in commits, comments or logs)
 
+Catch-up check (2026-12-18, PR 340): Diff identity: same. Old base 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e, old head 16d0a853401c3d6529e220fd1550ae06f002fa74, new main c4cb0e46cdb5e3d752ffc7cfb3132e12a234b728, new head 3f00f9300e6b973fbbdc2fcb402e16195ac50845. `bin/catch-up-check` reports clean (`docs/app_map.yml` changed on both sides; the card's own added/removed lines are identical). Manual compare of the six changed files (marketing_controller.rb, best_times_to_fish.html.erb, docs/app_map.yml, e2e/pages.spec.ts, spec/requests/marketing_spec.rb, spec/requests/public_pages_http_cache_spec.rb) ignoring `index` lines also matches. Earlier verdict stands: Verdict: approve.
+
 ## QA
 History: round 1 (2026-12-18) on eb3cbd7, QA test-only commit 16d0a85 pushed; CI gate on 16d0a85: completed success.
 
@@ -141,13 +143,13 @@ History: round 1 (2026-12-18) main 4c8d215 vs head 16d0a85: pass.
 Verdict: pass
 
 ## Risk
-Round 1 (2026-12-18), head 16d0a85.
+History: round 1 (2026-12-18), head 16d0a85: auto_merge/low, 100% coverage, no gaps.
+Round 2 (2026-12-18), head 3f00f93 (catch-up merge of main c4cb0e4).
 Verdict: auto_merge
-- Tier low; 6 structural points (size only), 6 files, 259 lines. No hard stops (hard_stop: []; no migration, flag registry, workflow, AI, or skip changes).
-- Changed-line coverage 100% (5/5 lines, 4/4 arms) vs 80% needed for low.
-- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (Chrome unavailable in cloud session): 4968 examples, 0 failures, 63 pending. System specs rely on CI gate. (An earlier first run produced truncated coverage and scored 0%; rerun clean, exit 0.)
-- CI gate on 16d0a85: completed success; no failed checks.
-- Sanity check: no raise. Public page, species slugs only, no coordinates, no AI, one Fish query (asserted under prosopite), private caching when the line is visitor-specific.
+- Tier low; 6 structural points (size only), 6 files, 259 lines. No hard stops (none from bin/risk-score; no migration, flag registry, workflow, AI, or skip changes).
+- Changed-line coverage 100% (5/5) vs 80% needed for low. Coverage regenerated after the head commit (coverage/coverage.json, 05:22): not 0%.
+- CI gate on 3f00f93: completed success; all check runs success (RSpec, RSpec (system), Playwright e2e, Brakeman, RuboCop, Tests accompany code, etc.).
+- Sanity check: no raise (public page, species slugs only, no coordinates, no AI).
 - Gaps: none.
 
 ## Privacy
@@ -164,3 +166,6 @@ History: round 1 (2026-12-18) merge of main c4cb0e4 (S2F-081, PR 339): no confli
 - CI gate on 3f00f93: completed success (2026-12-18).
 
 Verdict: resolved
+
+## Release
+- 2026-12-18: merged PR 340 as e5dd5467cb619928732696286fa16a2bca14377a (squash); previous release Heroku v212 (c4cb0e46); handed to release-watcher.

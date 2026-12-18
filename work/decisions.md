@@ -374,3 +374,6 @@ the bottom. Format:
 - 2026-12-18 orchestrator: S2F-081 merged c4cb0e4 (rollback target v211 4c8d215); deploying, release-watcher spawned. S2F-087 catch-up meanwhile.
 - 2026-12-18 release-watcher: S2F-081 released (Heroku v212, c4cb0e46), gate run 50231914699 success, Sentry watch healthy 30+ min (3 windows). Flag trip_forecast off.
 - 2026-12-18 orchestrator: S2F-081 released (v212, gate 50231914699 success, Sentry watch healthy; trip_forecast off). S2F-087 clean catch-up onto c4cb0e4 (3f00f93, CI gate success): diff identity + risk re-score.
+- 2026-12-18 orchestrator: S2F-087 clean catch-up checks at 3f00f93: diff identity same, Risk auto_merge/low. ready_to_release.
+- 2026-12-18 releaser: S2F-087 merged (PR 340) as e5dd5467cb619928732696286fa16a2bca14377a; rollback target v212 (c4cb0e46); handed to release-watcher.
+- 2026-12-18 orchestrator: S2F-087 merged e5dd546 (rollback target v212 c4cb0e4); deploying, release-watcher spawned. S2F-088 catch-up meanwhile.
