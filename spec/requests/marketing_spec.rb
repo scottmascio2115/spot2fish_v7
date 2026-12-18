@@ -75,10 +75,12 @@ RSpec.describe 'Marketing', type: :request do
                                    ['Northern Pike', '/fish/northern-pike#winter'],
                                    ['Walleye', '/fish/walleye#winter']
                                  ])
-      # At the end of the solunar section, before the FAQ list.
+      # At the end of the solunar section, before the FAQ list (the visible
+      # accordion, which comes after the FAQPage JSON-LD: hence rindex).
       body = response.body
-      expect(body.index('Fishing this winter?')).to be > body.index('Understanding solunar fishing')
-      expect(body.index('Fishing this winter?')).to be < body.index(MarketingController::SOLUNAR_FAQS.first[:question])
+      line_at = body.index('Fishing this winter?')
+      expect(line_at).to be > body.index('Understanding solunar fishing')
+      expect(line_at).to be < body.rindex(MarketingController::SOLUNAR_FAQS.first[:question])
     end
 
     it 'best-times page builds the winter links with one query for the linked species' do

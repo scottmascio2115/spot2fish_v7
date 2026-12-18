@@ -49,6 +49,12 @@
     weather, water temperature, and season, then <%= link_to 'find a fishing spot', public_spots_path %>
     and check <%= link_to 'what species are biting', fish_index_path %>.
   </p>
+  <% if @winter_fish.present? %>
+    <p>
+      Fishing this winter? Read our cold-water and ice tips for
+      <%= to_sentence(@winter_fish.map { |fish| link_to(fish.name, fish_page_path(fish.slug, anchor: 'winter')) }) %>.
+    </p>
+  <% end %>
   <%= render 'marketing/faq_list', faqs: @faqs %>
 </section>
 
