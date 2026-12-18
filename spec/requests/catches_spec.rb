@@ -174,7 +174,7 @@ RSpec.describe 'Catches', type: :request do
 
       it 'new lists your top 5 species under Your usual, then the rest' do
         names = %w[Walleye Bluegill Crappie Perch Pike Sunfish Zander]
-        catalog = names.to_h { |name| [name, create(:fish, name: "Usual #{name}")] }
+        catalog = names.index_with { |name| create(:fish, name: "Usual #{name}") }
         3.times { own_catch(catalog['Walleye'], at: spot, ago: 3.days) }
         2.times { own_catch(catalog['Pike'], at: spot, ago: 3.days, public: true) }
         own_catch(catalog['Crappie'], ago: 3.days, logged_via: 'bite_mode')
@@ -282,7 +282,7 @@ RSpec.describe 'Catches', type: :request do
       end
 
       it 'new leaves the bait empty when the spot\'s bait is over 12 hours old' do
-        own_catch(fish, at: spot, ago: 13.hours, bait: 'Stale spoon')
+        own_catch(fish, at: spot, ago: 13.hours, bait: 'Stale spoon', created_at: now - 13.hours)
         own_catch(fish, at: spot, ago: 1.hour, bait: '')
 
         get new_catch_path

@@ -195,12 +195,14 @@ features:
       - app/controllers/bite_mode_controller.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
+      - app/services/smart_catch_defaults.rb
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
+      - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
     specs:
@@ -211,9 +213,11 @@ features:
       - spec/requests/bite_mode_qa_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
+      - spec/services/smart_catch_defaults_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
+      - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
       catch_params never trusts a spot_id the user doesn't own. Species list is
@@ -236,6 +240,10 @@ features:
       on; new/create carry it in a hidden top-level `from` field (@from) so a
       failed save keeps it; edit/update never read `from`. Read only by
       AdminMetrics#spot_patterns_stats.
+      smart_catch_form (S2F-100): new puts the angler's top 5 own species
+      under Your usual, preselects the spot of their own catch from the last
+      12 hours, and prefills that spot's recent own bait
+      (BiteModeSession.recent_baits); edit is unchanged.
 
   - id: trophies
     name: Trophy Case
@@ -978,6 +986,7 @@ features:
     code:
       - app/helpers/application_helper.rb
       - app/helpers/material_helper.rb
+      - app/builders/combobox_fields.rb
       - app/helpers/time_helper.rb
       - app/views/layouts/application.html.erb
       - app/views/layouts/_flash_messages.html.erb
@@ -1002,6 +1011,7 @@ features:
     specs:
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
+      - spec/builders/combobox_fields_spec.rb
       - spec/helpers/time_helper_spec.rb
       - spec/requests/font_loading_spec.rb
       - spec/lib/material_symbols_spec.rb

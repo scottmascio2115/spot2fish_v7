@@ -111,7 +111,8 @@ RSpec.describe SmartCatchDefaults do
                      bait_used: 'Stale spoon')
       create(:catch, fish: fish, spot: create(:spot, :public), caught_at: 1.minute.ago, bait_used: 'Stranger jig')
 
-      expect(described_class.new(user, now: now).recent_baits).to eq(spot.id => 'Wacky Senko', other.id => 'Chatterbait')
+      expect(described_class.new(user,
+                                 now: now).recent_baits).to eq(spot.id => 'Wacky Senko', other.id => 'Chatterbait')
     end
   end
 end

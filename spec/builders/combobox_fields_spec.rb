@@ -45,6 +45,12 @@ RSpec.describe ComboboxFields, type: :helper do
     expect(rows(html).map(&:second)).to eq(['Your usual', 'Pike', 'All species', 'Bass', 'Walleye'])
   end
 
+  it 'leaves out the All species heading when every species is usual' do
+    html = combobox(usual: [pike.id, walleye.id, bass.id])
+
+    expect(rows(html).map(&:second)).to eq(['Your usual', 'Pike', 'Walleye', 'Bass'])
+  end
+
   it 'renders the plain list when usual is empty' do
     expect(combobox(usual: []).to_html).to eq(combobox.to_html)
     expect(rows(combobox(usual: []))).to eq([%w[option Bass 1], %w[option Pike 2], %w[option Walleye 3]])
