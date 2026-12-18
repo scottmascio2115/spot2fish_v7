@@ -418,5 +418,55 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       expect(response).to have_http_status(:not_found)
       expect(seen_at(member)).to be_nil
     end
+
+    # QA (S2F-082): the flag's real admins stage, the one the card says
+    # trip_forecast stays at until this panel ships. Only the admin member sees
+    # the frame, so only they are recorded.
+    it 'records only the admin member at the admins stage of trip_forecast' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_TRIP_FORECAST' => 'admins'))
+      stub_success
+      admin = create(:user, :admin)
+      trip = trip_with([lake], users: [member, admin])
+
+      sign_in member
+      get forecast_trip_path(trip)
+      expect(response).to have_http_status(:not_found)
+      sign_out member
+
+      sign_in admin
+      get forecast_trip_path(trip)
+      expect(response).to have_http_status(:ok)
+
+      expect(seen_at(member)).to be_nil
+      expect(seen_at(admin)).to eq(Time.current)
+    end
+
+    it 'records nothing for a member who has not agreed to the terms' do
+      stub_success
+      member.update_column(:agreed_to_terms, false)
+      trip = trip_with([lake])
+      sign_in member
+
+      get forecast_trip_path(trip)
+
+      expect(response).to have_http_status(:redirect)
+      expect(seen_at(member)).to be_nil
+    end
+
+    it 'records nothing for a signed-out request and leaves other members alone' do
+      stub_success
+      other = create(:user)
+      trip = trip_with([lake], users: [member, other])
+
+      get forecast_trip_path(trip)
+      expect(response).to redirect_to(new_user_session_path)
+
+      sign_in member
+      get forecast_trip_path(trip)
+      expect(response).to have_http_status(:ok)
+
+      expect(seen_at(member)).to eq(Time.current)
+      expect(seen_at(other)).to be_nil
+    end
   end
 end

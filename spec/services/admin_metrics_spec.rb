@@ -786,6 +786,25 @@ RSpec.describe AdminMetrics do
       expect(stats[:active_pct]).to be_an(Integer)
     end
 
+    # QA (S2F-082): at the flag's admins stage only admins are shown the card,
+    # so an admin is a real angler here, not a house account.
+    it 'trip_forecast_stats counts an admin shown the forecast' do
+      admin = shown(now - 1.hour, :admin)
+      save_spot(admin, at: now - 1.hour)
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 1, active_shown_anglers: 1, active_pct: 100)
+    end
+
+    # QA (S2F-082): active means active in the window, whether before or after
+    # the showing, and only shown anglers' events count towards it.
+    it 'trip_forecast_stats counts activity earlier in the window than the showing' do
+      angler = shown(now - 1.hour)
+      log_catch(angler, at: now - 6.days)
+      log_catch(create(:user, :official), at: now - 1.day)
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 1, active_shown_anglers: 1, active_pct: 100)
+    end
+
     it 'trip_forecast_stats with nothing at all is all zeros' do
       expect(metrics.trip_forecast_stats).to eq(shown_anglers: 0, active_shown_anglers: 0, active_pct: 0)
     end
