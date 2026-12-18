@@ -168,6 +168,67 @@ RSpec.describe 'Marketing', type: :request do
     end
   end
 
+  # QA (S2F-088): with the whole seeded catalog and the committed notes, the
+  # best-times winter line lists the five S2F-086 species and the seven added
+  # by S2F-088 (pinned here, not read back from the YAML), alphabetically, and
+  # every link lands on a species page whose #winter section has the right heading.
+  describe 'GET /best-times-to-fish winter line with the S2F-088 species (seeded catalog)' do
+    before do
+      WinterSpeciesNotes.reset!
+      YAML.safe_load_file(Rails.root.join('db/data/fish_species.yml')).each do |attrs|
+        Fish.find_or_initialize_by(name: attrs['name']).update!(attrs.except('name'))
+      end
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    let(:expected_links) do
+      {
+        'Black Crappie' => ['/fish/black-crappie#winter', 'In winter and through the ice'],
+        'Bluegill' => ['/fish/bluegill#winter', 'In winter and through the ice'],
+        'Brook Trout' => ['/fish/brook-trout#winter', 'In winter and through the ice'],
+        'Channel Catfish' => ['/fish/channel-catfish#winter', 'In winter and cold water'],
+        'Lake Trout' => ['/fish/lake-trout#winter', 'In winter and through the ice'],
+        'Largemouth Bass' => ['/fish/largemouth-bass#winter', 'In winter and cold water'],
+        'Northern Pike' => ['/fish/northern-pike#winter', 'In winter and through the ice'],
+        'Pumpkinseed' => ['/fish/pumpkinseed#winter', 'In winter and through the ice'],
+        'Rainbow Trout' => ['/fish/rainbow-trout#winter', 'In winter and through the ice'],
+        'Smallmouth Bass' => ['/fish/smallmouth-bass#winter', 'In winter and cold water'],
+        'Walleye' => ['/fish/walleye#winter', 'In winter and through the ice'],
+        'Yellow Perch' => ['/fish/yellow-perch#winter', 'In winter and through the ice']
+      }
+    end
+
+    def best_times_winter_links
+      line = response.parsed_body.css('section.m3-public-faq > p').find { |p| p.text.include?('Fishing this winter?') }
+      expect(line).to be_present
+      [line, line.css('a').map { |a| [a.text, a['href']] }]
+    end
+
+    it 'links exactly the twelve winter species in name order, ending the sentence with "and Yellow Perch."' do
+      get best_times_to_fish_path
+
+      line, links = best_times_winter_links
+      expect(links).to eq(expected_links.map { |name, (href, _)| [name, href] })
+      expect(line.text.squish).to end_with('Smallmouth Bass, Walleye, and Yellow Perch.')
+      expect(links.map(&:first)).not_to include('Brown Trout', 'Blue Catfish', 'Striped Bass', 'White Bass')
+    end
+
+    it 'every link opens a species page with one #winter section under the setting heading' do
+      get best_times_to_fish_path
+      _, links = best_times_winter_links
+
+      links.each do |name, href|
+        path = href.delete_suffix('#winter')
+        get path
+        expect(response).to have_http_status(:ok), path
+        sections = response.parsed_body.css('section#winter')
+        expect(sections.size).to eq(1), "#{path}: #{sections.size} winter sections"
+        expect(sections.first.at_css('h2').text.squish).to eq(expected_links.fetch(name).last), path
+      end
+    end
+  end
+
   describe 'GET /faq' do
     it 'renders publicly and keeps schema text in sync with the visible accordion' do
       get faq_path

@@ -162,6 +162,30 @@ test.describe('every public page, as a guest', () => {
     await expect(page.locator('section#winter')).toBeInViewport();
   });
 
+  // S2F-088. Same flag and same rule as above, for a cold_water species: the
+  // open-water heading, never the ice one, and the same fixed ice notice.
+  test('a cold-water species page shows its winter section', async ({ page }) => {
+    await expectPage(page, '/fish/largemouth-bass', h1(/how to catch largemouth bass/i));
+    const section = page.locator('section#winter');
+    const iceNotice = page.getByText(/does not report or judge ice conditions/);
+    const present = (await section.count()) > 0;
+
+    expect(present || !bootedLocally, 'the flag is on in the CI e2e job: no winter section is a failure there').toBe(true);
+
+    if (!present) {
+      await expect(page.locator('#winter')).toHaveCount(0);
+      await expect(iceNotice).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'In winter and cold water' })).toHaveCount(0);
+      return;
+    }
+
+    await expect(section).toHaveCount(1);
+    await expect(section.getByRole('heading', { level: 2, name: 'In winter and cold water' })).toBeVisible();
+    await expect(section.getByRole('heading', { name: 'In winter and through the ice' })).toHaveCount(0);
+    await expect(section.locator('p').first()).toHaveText(/largemouth/i);
+    await expect(section.getByText(/does not report or judge ice conditions/)).toBeVisible();
+  });
+
   test.describe('Skipper', () => {
     test.use({ guard: { allowSkipperPage: true } });
 
