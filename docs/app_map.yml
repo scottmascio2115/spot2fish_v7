@@ -808,7 +808,9 @@ features:
       map, species pages (with a hand-written "In winter and through the ice"
       section and fixed ice notice for species listed in db/data/fish_winter.yml,
       behind winter_species_content), spot finder, best times to fish
-      (solunar), FAQ, sitemap, and the anonymous landing page.
+      (solunar, with a "Fishing this winter?" line linking each catalog
+      species in that file to its #winter section, behind the same flag), FAQ,
+      sitemap, and the anonymous landing page.
     routes: [/, /fishing-spots, /fishing-spots/map, /fishing-spots/state/:state, /fishing-spots/:slug, /fish, /fish/:slug, /fishing-spot-finder, /best-times-to-fish, /faq, /sitemap.xml, /terms-and-conditions, /privacy-policy]
     code:
       - app/controllers/base_public_controller.rb

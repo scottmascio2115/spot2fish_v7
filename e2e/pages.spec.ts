@@ -136,6 +136,32 @@ test.describe('every public page, as a guest', () => {
     await expect(section).toBeInViewport();
   });
 
+  // S2F-087. The best-times page's "Fishing this winter?" line, behind the same
+  // flag: present in the CI e2e job, where it must link Walleye to the winter
+  // section of its species page; against a deployed app with the flag off for
+  // guests it must be absent, with no #winter link left behind.
+  test("the best-times page links to a species' winter tips", async ({ page }) => {
+    await expectPage(page, '/best-times-to-fish', h1(/best times to fish/i));
+    const line = page.locator('p', { hasText: 'Fishing this winter?' });
+    const present = (await line.count()) > 0;
+
+    expect(present || !bootedLocally, 'the flag is on in the CI e2e job: no winter line is a failure there').toBe(true);
+
+    if (!present) {
+      await expect(page.locator('a[href*="#winter"]')).toHaveCount(0);
+      return;
+    }
+
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText('Read our cold-water and ice tips for');
+    const walleye = line.getByRole('link', { name: 'Walleye', exact: true });
+    await expect(walleye).toHaveAttribute('href', '/fish/walleye#winter');
+    await walleye.click();
+    await expect(page).toHaveURL(/\/fish\/walleye#winter$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'In winter and through the ice' })).toBeVisible();
+    await expect(page.locator('section#winter')).toBeInViewport();
+  });
+
   test.describe('Skipper', () => {
     test.use({ guard: { allowSkipperPage: true } });
 

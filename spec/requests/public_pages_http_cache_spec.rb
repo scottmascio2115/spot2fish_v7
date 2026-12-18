@@ -315,6 +315,82 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
     end
   end
 
+  # S2F-087: the best-times page's winter line. While anonymous visitors don't
+  # see it (admins or pct:25 stage), a response that shows it is one member's
+  # view and must not go into a shared cache; anonymous responses keep 3 hours.
+  describe 'the best-times page winter line' do
+    let(:best_times_cache_control) { 'max-age=10800, public' }
+
+    before do
+      allow(YAML).to receive(:safe_load_file).and_call_original
+      allow(YAML).to receive(:safe_load_file).with(WinterSpeciesNotes::PATH).and_return(
+        [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => 'Walleye under the ice.',
+           'sources' => ['https://www.dnr.state.mn.us/'] }]
+      )
+      WinterSpeciesNotes.reset!
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    it 'best-times page is not shared-cached when it shows the winter line to an admin only' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+
+      sign_in create(:user)
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+
+      sign_in create(:user, :admin)
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).not_to include('public')
+      expect(response.headers['Cache-Control']).not_to include('max-age=10800')
+    end
+
+    it 'best-times page keeps its three-hour public cache when anonymous visitors see the winter line' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'on'))
+
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+    end
+
+    it 'best-times page is not shared-cached for a member in the percentage bucket (QA)' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'pct:100'))
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+
+      sign_in create(:user)
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).not_to include('public')
+    end
+
+    it 'best-times page keeps its public cache for an admin once every visitor sees the line (QA)' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'on'))
+      sign_in create(:user, :admin)
+
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+    end
+
+    it 'best-times page keeps its three-hour public cache when the flag is off' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'off'))
+      sign_in create(:user, :admin)
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+    end
+  end
+
   describe 'pages that list no spots' do
     it 'keep their long public lifetime' do
       get faq_path

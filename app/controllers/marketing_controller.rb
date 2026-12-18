@@ -74,9 +74,19 @@ class MarketingController < BasePublicController
   end
 
   def best_times_to_fish
-    cache_public 3.hours
+    @winter_fish = Fish.where(name: WinterSpeciesNotes.names).ordered.to_a if winter_species_content?
+    cache_public 3.hours unless winter_line_for_this_visitor_only?
     @faqs = SOLUNAR_FAQS
     @today = Date.current
     @outlook = (0..6).map { |offset| MoonPhase.for(@today + offset) }
+  end
+
+  private
+
+  # The winter line (S2F-087) shown to a visitor anonymous visitors would not
+  # see it for (an admin at the admins stage, a member at pct:25): that page is
+  # one visitor's view, so leave Rails' default private caching in place.
+  def winter_line_for_this_visitor_only?
+    @winter_fish.present? && !FeatureFlag.enabled?(:winter_species_content, nil)
   end
 end
