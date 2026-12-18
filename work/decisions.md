@@ -383,3 +383,11 @@ the bottom. Format:
 - 2026-12-18 S2F-088: risk auto_merge/low at fd3c9f5 (100% changed-line coverage, no hard stops). ready_to_release.
 - 2026-12-18 releaser: S2F-088 merged, PR 341, merge e6f3082, rollback target v215 (e5dd546). Handed to release-watcher.
 - 2026-12-18 S2F-088 released v216 (e6f3082) 08:00Z, gate 50252954673 green, 30-min watch healthy. Remaining cards queued behind S2F-089 (needs_scott).
+- 2026-12-18 10:55Z S2F-089: Scott approved PR 337 mutation gate lines. Catching up to main 27797bb (6 commits behind since af2cd68).
+- 2026-12-18 S2F-089 catch-up b871d14 (main 27797bb) not clean (admin_spec.rb both sides); re-review + re-QA.
+- 2026-12-18 S2F-089 b871d14: re-review approve (card diff identical to pre-catch-up, only hunk offsets), privacy 0, CI gate green. QA not re-run (card lines identical; reviewer ran 145 card specs, 0 failures). in_checks, risk-scorer.
+- 2026-12-18 S2F-089 d64ea27 clean catch-up (main c7bdf88). Risk: only hard stop = Scott-approved mutation lines. ready_to_release pending CI gate + v221 watch.
+- 2026-12-18 S2F-089 merged PR 337 as f6a877d (rollback target v221 c7bdf88); Scott-approved gate_integrity pair was the only hard stop. Awaiting release-watcher.
+- 2026-12-18 S2F-089 merged f6a877d (rollback v221). Started S2F-090 and S2F-092 developers from main f6a877d (release tomorrow; cap 6/6 today).
+- 2026-12-18 S2F-089 released as v222 (gate 50289492780 success, Sentry watch healthy 30 min). No rollback.
+- 2026-12-18 S2F-089 released v222 healthy. S2F-092 PR 347 (e6b28d6) and S2F-090 PR 348 (e31b84a) built, CI green -> review. S2F-082 (schema) dev started; S2F-083 still waits on S2F-074 per its depends_on.

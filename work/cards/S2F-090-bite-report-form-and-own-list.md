@@ -1,7 +1,7 @@
 ---
 id: S2F-090
 title: '"How was it?" on a spot page: post a bite report (with optional ice thickness) and see your own'
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-090-bite-report-form-and-own-list
 depends_on: [S2F-089]   # table, model, rules
@@ -88,3 +88,35 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-17 refiner: created
 - 2026-12-17 judge: approve (gate 1 round 1), hard_stop [gate_integrity] for the privacy-class registry entry (Scott at merge); judge filled overlaps (S2F-081 routes, S2F-083 spots/show)
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/348 (branch `card/S2F-090-bite-report-form-and-own-list`, head e31b84a, base main f6a877d). Assigned to scottmascio2115.
+- Quick checks (2026-12-18, all passed): `bin/verify --fast`, `bin/lint`, `bin/rubocop` on changed files, `bin/app-map --check`, `bin/tests-accompany-code --base origin/main` (ok), `bin/changed-lines-coverage --only ruby --base origin/main` (45/45 lines, 16/16 arms), `bin/spec-for --no-system` (2623 examples, 0 failures). No JS changed, so no `yarn test` change (Vitest ran in verify --fast: 75 passed).
+- CI gate on e31b84a: green (completed success).
+- `bin/risk-score --base origin/main`: hard_stop, only `gate_integrity: docs/feature_flags.yml` (the expected one entry; no other gate path).
+- SPEC_CLOCK: new/changed spec files pass under utc-midnight, month-end, year-end, leap-day (91 examples each).
+
+Red first (commit dffe96a, before any app code):
+- `bin/rspec spec/requests/spot_reports_spec.rb` -> 26 examples failing with `NoMethodError: undefined method 'spot_bite_reports_path'` / `'spot_bite_report_path'` (no route), and "shows the four choices..." / "never renders coordinates..." with `expected nil.present? to be truthy` (no card).
+- `bin/rspec spec/helpers/spot_reports_helper_spec.rb` -> `NameError: uninitialized constant SpotReportsHelper`.
+- `bin/rspec spec/routing/ownership_sweep_spec.rb` -> rules for spot_reports#create/#destroy: `NoMethodError ... spot_bite_reports_path`; "has a rule for every signed-in route": `expected ["spot_reports#create", "spot_reports#destroy"].empty? to be truthy`.
+- `bin/rspec spec/models/user_smoke_test_spec.rb:33` -> `expected {catches: 0, comments: 0, likes: 0, posts: 0, spots: 0} to include {spot_reports: 1}`.
+- `spec/requests/public_spots_spec.rb` "never shows bite reports or the bite report form" passed before the code (a guard: the public page never had it) and still passes.
+- `bin/e2e --no-build e2e/journeys.spec.ts -g "bite reports" --project journeys-desktop` -> `expect(locator).toBeVisible() failed ... element(s) not found` at `card.getByText('How was it?')`.
+- `bin/e2e --no-build e2e/features.spec.ts -g "How was it"` -> `Error: the flag is on in the CI e2e job: no How was it? card is a failure there`.
+
+bin/e2e after the code: journey "bite reports: ..." passed on journeys-desktop and journeys-mobile; features "a public spot page offers How was it? when bite reports are on" passed; pages "a state hub, a city hub and a spot page render from the directory links" (assertion added) passed.
+
+Files changed:
+- New: `app/controllers/spot_reports_controller.rb`, `app/helpers/spot_reports_helper.rb`, `app/views/spot_reports/_form.html.erb`, `app/views/spot_reports/_own_list.html.erb`, `app/assets/stylesheets/components/_bite-reports.scss`, `spec/requests/spot_reports_spec.rb`, `spec/helpers/spot_reports_helper_spec.rb`.
+- Changed: `config/routes.rb`, `app/views/spots/show.html.erb`, `app/assets/stylesheets/application.scss`, `app/models/concerns/smoke_account.rb` (S2F-089 follow-up: `spot_reports` purged for smoke accounts), `docs/feature_flags.yml` (one appended entry), `docs/app_map.yml` (spots feature: code, specs, routes, summary, notes), `spec/coverage/floor.rb` (controller added to CRITICAL_FILES at 100/100), `spec/routing/ownership_sweep_spec.rb`, `spec/requests/public_spots_spec.rb`, `spec/models/user_smoke_test_spec.rb`, `e2e/journeys.spec.ts`, `e2e/pages.spec.ts`, `e2e/features.spec.ts`.
+
+For the reviewer:
+- `docs/feature_flags.yml` entry `added: "2026-12-18"`: the card says "<merge date>"; change it if the merge lands on another day.
+- `Spot.find(params[:spot_id])` carries an inline `rubocop:disable Spot2fish/UnscopedParamsFinder` with its reason (viewable_by? on the next line refuses it), the same pattern as `CommentsController`.
+- After a Turbo form submit the browser URL loses the `#bite_reports` fragment (Turbo follows the redirect by fetch); the redirect itself carries the anchor (request spec), and the journey accepts either URL.
+- `destroy` runs `set_viewable_spot` too (per the design), so an author whose spot became invisible to them (unshared, blocked) cannot delete their old report there.
+- Ice field uses `step: 0.5` per the design, so the browser refuses e.g. 4.3 client-side even though the model allows one decimal.
+- Not done: no `config/mutation.yml` subject for the controller (it is a gate path, and touching it would add a second gate_integrity stop); worth a follow-up idea if wanted.
+- Extra e2e: `e2e/features.spec.ts` read-safe check (S2F-089 follow-up "add an e2e test once members can create bite reports"), using `present || !bootedLocally`, no `test.skip`.
+- Local env only (not in the repo): Playwright 1.65.2 wants chromium_headless_shell-1255, the image has 1243 and cdn.playwright.dev is blocked, so I symlinked `/opt/pw-browsers/chromium_headless_shell-1255` -> `-1243` to run `bin/e2e`.

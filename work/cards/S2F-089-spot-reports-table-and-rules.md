@@ -1,7 +1,7 @@
 ---
 id: S2F-089
 title: Bite reports can be stored, moderated and deleted with their angler (no screen yet)
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-089-spot-reports-table-and-rules
 depends_on: []
@@ -101,31 +101,26 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - CI gate on e36d44d (2026-12-17): red, only because Playwright `e2e` job [journeys-mobile] `e2e/journeys.spec.ts:468` "trips: create with spots, only the creator can delete, invites send nothing" timed out (run 50182449540, job 154758616413): it stalled waiting for the second `.nested-form-wrapper md-outlined-select` after "Add Spot". Not caused by this card (no trip, form, view or JS change; head commit is spec-only; locally 10 of 10 passed on e36d44d, mobile and desktop). Filed as health idea I-054 in work/ideas.md. Not re-run, nothing pushed.
 
 ## Review
-History: round 1 approve (full review at 801c465); 2026-12-18 diff-identity check after the clean catch-up (this entry).
-
-Diff identity: same. Old base 8c65c2d933c62cc71fd319786d43010369fec2d0, old head e36d44d536904ff1276c0154d1da2fed23c29625, new main af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, new head 17901968448c3383fa46ecc54c48cad26f15291b. `bin/catch-up-check` exit 0 ("Catch-up: clean"; `docs/app_map.yml` changed on both sides: allowed). Checked by hand too: the same 26 files with the same stats on both ranges; the diffs outside `docs/app_map.yml` match line for line once `index` lines are dropped, and the card's own added/removed lines in `docs/app_map.yml` match. The earlier verdict stands. The gate_integrity hard stop (`config/mutation.yml`, `.github/workflows/mutation.yml`) still applies. `CI gate` on 1790196 is reported as success under `## Conflicts`. I could not query it from here (`gh` returned no check runs), so the orchestrator should confirm it before merging.
+History: round 1 approve (full review at 801c465); 2026-12-18 diff identity same after the clean catch-up (1790196, approve); 2026-12-18 re-review after the second catch-up (this entry).
 
 Verdict: approve
 
-Reviewed `git diff 8c65c2d933c62cc71fd319786d43010369fec2d0 801c465acd0fcffbffd28effbc8636e9e50e2f58` (merge base = current `origin/main`, 26 files). `CI gate` on `801c465`: success (Rollback safety "Old release on the new schema", Upgrade path "Deployed schema migrates to this commit", mutation 1-4/4, RSpec both legs, Playwright, workflow lint all success). `bin/risk-score`: `hard_stop` (gate_integrity, see below).
+Second catch-up re-review: old base af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, old head 17901968448c3383fa46ecc54c48cad26f15291b, new main 27797bba37bcddefe205eee946062d2025d94e3a, new head b871d1451536b7871a1b7eff70274f80896965c3. `bin/catch-up-check` reports not clean because main (S2F-101) also edited `spec/requests/admin_spec.rb`. Reviewed `git diff 27797bb b871d14` (26 files, the same list and stats as before).
+- What actually differs: for each of the 26 files, I compared the card's added and removed lines on the old range with those on the new range, and they match exactly, including in `spec/requests/admin_spec.rb` and `docs/app_map.yml`. In `admin_spec.rb` the only change is the hunk header: it moved from line 765 to line 880 because S2F-101 added examples above it.
+- `spec/requests/admin_spec.rb`: the merge kept both sides. Main's "smart catch form section on the dashboard" examples are intact (lines 513-624). The card's example "the reports queue lists, allows and deletes a reported bite report" is unchanged under the reports queue block. The two do not overlap.
+- `docs/app_map.yml`: the card's lines (spots summary/code/specs/notes, moderation summary, `reports_helper_spec.rb`) are unchanged, and main's S2F-100/101 entries are intact. `bin/app-map --check` OK.
+- Interactions with main: none. Main changes `Catch::LOGGED_VIA`, `AdminMetrics#smart_catch_form_stats` (aggregates catches only), the catch form, trips forecast and fish pages. It touches nothing in `Reportable`, `Report`, `ReportsController`, `Admin::ReportsController`, `ReportQueuePreload`, the `User` associations or account deletion, and it adds no migration or `db/schema.rb` change, so `20261217230000_create_spot_reports.rb` is still the newest migration.
+- Ran on b871d14 (DB `spot2fish_test_s2f089_review`): admin_spec, spot_report_spec, reports_spec, account_deletion_spec, admin_reports_query_growth_spec, reports_helper_spec, report_mailer_spec, create_spot_reports_spec: 145 examples, 0 failures.
+- `CI gate` on b871d14 (gh api REST): completed, success.
+- gate_integrity (`config/mutation.yml`, `.github/workflows/mutation.yml`): Scott approved these lines (recorded under `## Conflicts`), so they are not a finding.
 
 Findings: none blocking.
 
-Criteria: 1-5 each implemented with the named specs; the specs were committed failing in `5137f07` before the code in `801c465`. Post-red spec edits only tighten (exact enum values, authorless case, exactly-7-days boundary, `update_columns` backdating) or replace an example that could not happen (a second member cannot report a bite report that is already hidden); "emailed once" is still asserted by `have_been_enqueued...once` and the mailer spec. The `up`/`down` migration instead of the card's `change` is a justified departure: `with_lock_retries` runs `execute`, which `change` cannot reverse; `down` restores the pre-migration state and the spec proves up/down/up.
+Optional (carried over from round 1):
+- `db/migrate/20261217230000_create_spot_reports.rb:31`: `if_not_exists: true` would quietly skip a table that already exists with a different shape. Plain `create_table` would fail loudly instead.
+- For S2F-090: add `spot_reports` to `SmokeAccount::CONTENT_ASSOCIATIONS`, and add an e2e test once a member can create a bite report.
 
-Gate files outside the card's file list (asked by the orchestrator):
-- `config/mutation.yml` (new subject "Bite report visibility" for `app/models/spot_report.rb`, one `equivalent`): needed. The test skill ("Adding to it") requires new visibility/ownership/blocking code to join the mutation subjects in the PR that adds it. Additive; removes no subject, method or existing equivalent. The equivalent is true: `where(user_id: relation)` with no select makes Rails select the relation's primary key (`users.id`), the same column `.select(:id)` names. **gate_integrity hard stop** (`config/mutation.yml` is on the `bin/risk-score` gate list).
-- `.github/workflows/mutation.yml` (one `paths:` line for `app/models/spot_report.rb`): needed, the same skill rule says to add the subject's path to the workflow. It only widens when the check runs; `Workflow lint` passed. **gate_integrity hard stop** (`.github/`).
-- `spec/coverage/floor.rb` (`app/models/spot_report.rb` at line 100 / branch 100 in `CRITICAL_FILES`): needed, test skill: new moderation/blocking rule files join `CRITICAL_FILES` at the coverage they have. Only tightens. Not on the gate_integrity list, so not a hard stop.
-- `script/upgrade_path/verify_data.rb` (`spot_reports` added to `NEW_TABLE`): needed; without it the Upgrade path check fails with "unexpected new table; teach this check about it". The table must still be new and empty, the same pattern used before for `photo_screenings` and `skipper_daily_reports`. It does not loosen the check for any other table. Not on the gate_integrity list, so not a hard stop.
-So the card is a gate_integrity hard stop because of the first two files, whatever this verdict says: Scott has to approve it before it merges.
-
-Optional:
-- `db/migrate/20261217230000_create_spot_reports.rb:31`: `if_not_exists: true` would quietly skip a table that already exists with a different shape. Harmless on a new name, but plain `create_table` would fail loudly.
-- `app/models/spot.rb:63`: merging the three presence validations into one line is a small refactor outside the card. It changes no behaviour and was done to keep `Metrics/ClassLength` within its limit.
-- For S2F-090: add `spot_reports` to `SmokeAccount::CONTENT_ASSOCIATIONS`, and add an e2e test for a bite report in the admin queue once a member can create one. Here no UI path can create a report, so the missing e2e test is acceptable.
-
-Review-only principles: 1 ok (no coordinates; table stores `spot_id` only) · 2 n/a (no signed-out surface) · 3 ok (`allow_n_plus_one` in `spec/requests/account_deletion_spec.rb:61` gives its reason, and the reason is true: dependent-destroy loads each bite report's moderation reports, bounded by the account; the mutation `equivalent` entry is true) · 4 n/a · 5 n/a (no new form; existing `ReportsController` turbo-stream 404 path is unchanged) · 6 n/a · 7 ok (preload only, no aggregation in admin) · 8 ok (no backfill; migration fires no callbacks, mail or geocoding) · 9 ok (red first in `5137f07`; no stub of the subject) · 10 ok (blocks both ways in `viewable_by?`/`crew_recent`; `include Reportable`, hidden at once, in both admin type lists) · 11 n/a (no UI) · 12 ok (no names, emails or account details in commits, PR text, code comments or logs)
+Review-only principles: 1 ok · 2 n/a · 3 ok (the `allow_n_plus_one` reason in account_deletion_spec is true; the mutation equivalent is true) · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 ok · 9 ok · 10 ok · 11 n/a · 12 ok
 
 ## QA
 History: round 1 (this one), 2026-12-17, worktree `/home/user/wt/S2F-089`, DB `spot2fish_test_s2f089_qa`.
@@ -151,18 +146,19 @@ Verdict: pass
 
 ## Risk
 
-Verdict: hard_stop (tier high)
+Verdict: hard_stop (tier high). The only hard stop is the gate_integrity pair Scott approved in his own words (see `## Conflicts` / `## Log`, 2026-12-18 10:55Z). Verdict that would apply otherwise: auto_merge (tier high, changed-line coverage 100.0% against the 95% needed, no gaps).
 
-- Head 1790196 (clean catch-up onto main af2cd68). Ran `bin/rspec` without system specs (cloud session, no Chrome): 4984 examples, 0 failures, 63 pending (Azurite not reachable). System specs rely on `CI gate`.
-- `CI gate`: completed, success. No failed workflow, including RSpec (system), Playwright, Rollback safety and mutation 3/4 and 4/4.
-- `bin/risk-score`: tier high, 115 structural points (auth 20 `app/models/user.rb`, spot_privacy 20 `app/models/spot.rb`, schema 15, config 15, moderation_blocks 10, jobs_mail 5, admin 5, size 25), 26 files, 1005 lines.
-- Changed-line coverage 100.0% (68/68); the tier needs 95%. No coverage gaps.
-- Hard stops (2, one category): gate_integrity `.github/workflows/mutation.yml` (adds `app/models/spot_report.rb` to the critical files) and gate_integrity `config/mutation.yml` (adds the "Bite report visibility" mutation target, with one documented equivalent mutant). This is the only hard stop. Both changes only add coverage to the mutation gate. Scott's approval is still pending (asked 2026-12-17).
-- My own checks: no gap to raise. The new model is mutation-gated and covered by specs for visibility, block and report behaviour.
+- Head b871d14 (catch-up onto main 27797bb, card diff identical). Ran `bin/rspec` without system specs (cloud session, no Chrome): 5192 examples, 0 failures, 63 pending (Azurite not reachable). System specs rely on `CI gate`.
+- `CI gate`: completed, success on b871d14. Every check green, including RSpec (system), Playwright, Rollback safety (Old release on the new schema), Deployed schema migrates, and mutation 1/4 to 4/4.
+- `bin/risk-score` (exit 2): tier high, 115 structural points (auth 20 `app/models/user.rb`, spot_privacy 20 `app/models/spot.rb`, schema 15, config 15, moderation_blocks 10, jobs_mail 5, admin 5, size 25), 26 files, 1005 lines.
+- Changed-line coverage 100.0% (68/68); the tier needs 95%.
+- Hard stops (2, one category): gate_integrity `.github/workflows/mutation.yml` (adds `app/models/spot_report.rb` to the critical files) and gate_integrity `config/mutation.yml` (adds the "Bite report visibility" target with one documented equivalent mutant). Both only widen the mutation gate; Scott approved exactly these lines.
+- Other gate paths: nothing else touches them. `spec/coverage/floor.rb` adds a 100/100 floor for `app/models/spot_report.rb` (a ratchet up, not a loosening; the script does not flag it). No `.github` change other than `mutation.yml`, no `bin/`, `script/ci`, `.claude` or rubocop change.
+- My own checks: no gap to raise.
 
 Gaps: none.
 
-History: round 1 only.
+History: round 1 hard_stop/high (gate_integrity pending Scott, head 1790196); round 2 hard_stop/high (same pair, now approved by Scott; head b871d14, would be auto_merge).
 
 ## Migrations
 
@@ -182,6 +178,7 @@ Round trip (scratch DB `spot2fish_test_s2f089_mg`, dropped afterwards):
 
 ## Privacy
 privacy-auditor, PR 337 at e36d44d vs 8c65c2d (2026-12-17): 0 findings (0 HIGH / 0 MEDIUM / 0 LOW). Raw coordinates clean (table holds spot_id only; admin preview shows bite label, note, ice thickness). Public surfaces clean (no route, view, JSON or sitemap; visibility only through SpotReport#viewable_by? and .crew_recent: author always; others need 7-day window, not under review, no block either way, non-smoke reporter, spot.viewable_by?, and own the spot or follow the author; admins get no extra visibility). Param trust clean (REPORTABLE_TYPES whitelist + viewable_by?, 404 parity). User data clean (under-review mail only to the author with a content label; nothing to Sentry/analytics/Azure). Observations: SmokeAccount::CONTENT_ASSOCIATIONS lacks spot_reports (S2F-090); any viewer can hide a report by reporting it (existing Reportable model, 20/day cap).
+privacy-auditor re-audit after second catch-up, 27797bb...b871d14 (2026-12-18): 0 findings. S2F-090/091 surfaces need their own audit (rounded coords, crew_recent use).
 
 ## Conflicts
 - History: 2026-12-18 first catch-up (main af2cd68, adds NwsForecast service).
@@ -189,3 +186,16 @@ privacy-auditor, PR 337 at e36d44d vs 8c65c2d (2026-12-17): 0 findings (0 HIGH /
 - Quick checks: card Verify specs + `spec/services/nws_forecast_spec.rb` (216 examples, 0 failures), `bin/verify --fast` passed. Pushed merge 1790196 (no force-push). `CI gate` on 1790196: success.
 - Verdict: resolved
 - Catch-up: clean (old base 8c65c2d933c62cc71fd319786d43010369fec2d0, old head e36d44d536904ff1276c0154d1da2fed23c29625, new main af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, new head 17901968448c3383fa46ecc54c48cad26f15291b). bin/catch-up-check exit 0: "registry docs/app_map.yml changed on both sides: allowed".
+
+- 2026-12-18 10:55Z Scott approved the gate_integrity lines (config/mutation.yml entry + .github/workflows/mutation.yml path) in his own words ("I say yes to the bite-report table", cmsg_01ErdCEEGtSodn3Y1de8JAXjXwocp7181JZQyenRjGJdWS). Catch-up to main 27797bb next.
+- 2026-12-18 second catch-up (orchestrator record): merged main 27797bb, head b871d14, no conflicted files. Both sides changed docs/app_map.yml and spec/requests/admin_spec.rb (non-overlapping examples, both kept). No new migration on main. Card verify specs 150/0, bin/verify --fast passed. bin/catch-up-check: not clean (admin_spec.rb touched on both sides), so back through review and QA.
+- 2026-12-18 third catch-up: merged main c7bdf88 (records-only PR) -> head d64ea27, no conflicts, bin/catch-up-check clean; earlier verdicts carry. Risk (b871d14): hard_stop only for the Scott-approved gate_integrity pair, else auto_merge; 100% changed-line coverage. ready_to_release once CI gate is green on d64ea27.
+
+## Release
+- 2026-12-18 merged PR 337 (squash, head d64ea27 pinned) as f6a877d51a5696ebd67dbad46282deb8d1087e10. Previous release (rollback target): Heroku v221, commit c7bdf88788a5f9db2c9d603dc8fa217921b44a75.
+- Hard stop re-check at d64ea27: `bin/risk-score --json` hard_stops = gate_integrity for `.github/workflows/mutation.yml` and `config/mutation.yml` only, exactly the pair Scott approved (2026-12-18 10:55Z). Slot free, CI gate success.
+- Rollback: the migration `20261217230000_create_spot_reports.rb` only adds an empty table the old code never reads, so a code rollback to v221 is safe without touching the schema; to drop the table, `db:rollback STEP=1` (down is tested, see `## Migrations`). Waiting for the release-watcher.
+- Release watch 2026-12-18: Heroku v222 (status succeeded, release phase incl. migration ok) at 11:51:17Z, commit f6a877d; previous v221 c7bdf88.
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50289492780 success.
+- Sentry watch since 11:51:17Z: 3 windows of 9 min (to 12:01:55Z, 12:12:46Z, 12:22:54Z), each healthy, 6 checks. Monitor.yml latest run (2026-12-17) predates the release. Nothing undone.
+- Status: released

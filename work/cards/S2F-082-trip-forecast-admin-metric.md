@@ -1,7 +1,7 @@
 ---
 id: S2F-082
 title: Admins see how many anglers opened a trip forecast this week, and how many of them were active
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-082-trip-forecast-admin-metric
 depends_on: [S2F-081]   # TripsController#forecast, TripForecast and the trip_forecast flag must be on main

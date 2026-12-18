@@ -1,7 +1,7 @@
 ---
 id: S2F-092
 title: A bite report makes an angler active, and admins see bite reports per week
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-092-bite-reports-count-as-active
 depends_on: [S2F-089]   # the spot_reports table and model
@@ -66,3 +66,27 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-17 refiner: created
 - 2026-12-17 judge: approve (gate 1 round 1); narrower win-back reading confirmed; judge filled overlaps (S2F-082, S2F-085)
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/347 (branch `card/S2F-092-bite-reports-count-as-active`, head e6b28d6, from main f6a877d)
+- Quick checks (2026-12-18): `bin/verify --fast` pass, `bin/lint` pass, `bin/tests-accompany-code --base origin/main` ok (5 behaviour files, 7 test files), `bin/changed-lines-coverage --only ruby` 19/19 lines, `bin/app-map --check` OK, touched specs green under `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day (180 examples each). No `app/javascript/` change, so no `yarn test` beyond the one `--fast` runs.
+- CI gate on e6b28d6: green (2026-12-18; RSpec both legs, Playwright e2e, RuboCop, Tests accompany code, Changed JS lines all success)
+- Red first (commit b53013e, before any app code):
+  - `bin/rspec spec/services/angler_activity_spec.rb` "counts a bite report as an event at its created_at": `expected collection contained: [[127, 2026-12-06 12:00], [128, 2026-12-05 12:00]]` (reporter missing)
+  - same file "last_active_at is the latest catch, save or bite report": `expected: 2026-12-07 12:00:00` (got the save, 8 days ago)
+  - same file "leaves out smoke-test and official anglers' bite reports": green before and after (exclusion guard; there was no bite report arm to leak through)
+  - `bin/rspec spec/services/admin_metrics_spec.rb` "weekly_active_anglers counts a bite-report-only angler": `expected: 2` (got 1); "lapsed_anglers puts a recent bite reporter in the active bucket": `expected: {"Active (<30 days)" => 1, "Quiet 30–59 days" => 1, ...}`
+  - same file "bite_report_stats ..." (3 examples) and "bite_reports_per_week ..." (3 examples): `NoMethodError` (methods did not exist)
+  - `bin/rspec spec/services/welcome_back_spec.rb` "a recent bite report means not lapsed": `expect(service.since).to eq(3.days.ago)` `expected: 2026-12-10 12:00:00` (got the 90-day-old catch)
+  - `bin/rspec spec/services/winback_audience_spec.rb` "a bite report in the last 30 days keeps an angler out": `expected collection contained: [#<User id: 297 ...>]` (both anglers returned); "a bite report alone does not put an angler in the audience": green before and after (guard against widening)
+  - `bin/rspec spec/requests/admin/dashboard_spec.rb` "the active anglers hint names bite reports": `expected: "Active = logged a catch, saved a spot or posted a bite report. ..."`; "shows the Bite reports counts" and "... with zeros while spot_bite_reports is off": `NoMethodError` on the missing `#bite-reports` section; "runs the same number of queries with 1 and with 20 bite reports" and "a member is refused /admin": green before and after (guards)
+  - `bin/rspec spec/requests/admin_spec.rb` win-back, trophy notices and welcome-back hint assertions (updated copy): `expected ... to include "... saved a spot or posted a bite report ..."`
+  - `bin/e2e e2e/journeys.spec.ts -g "admin: dashboard, analytics, reports queue" --project journeys-desktop` with the old `index.html.erb`: `Locator: locator('#bite-reports').getByRole('heading', { name: 'Bite reports', exact: true }) Error: element(s) not found`
+- bin/e2e: `e2e/journeys.spec.ts -g "admin: dashboard, analytics, reports queue"` 2 passed (desktop + mobile). No new routes, no `pages.spec.ts` change.
+- Files: `app/services/angler_activity.rb`, `app/services/winback_audience.rb`, `app/services/welcome_back.rb` (comment), `app/services/admin_metrics.rb`, `app/views/admin/dashboard/_bite_reports.html.erb` (new), `app/views/admin/dashboard/index.html.erb`, `app/views/admin/dashboard/_winback.html.erb`, `app/views/admin/dashboard/_trophy_notices.html.erb`, `app/views/admin/analytics/engagement.html.erb`, `docs/app_map.yml`, `spec/services/{angler_activity,admin_metrics,welcome_back,winback_audience}_spec.rb`, `spec/requests/admin/dashboard_spec.rb`, `spec/requests/admin_spec.rb`, `e2e/journeys.spec.ts`.
+- For the reviewer:
+  1. Placement: the card says "rendered after `_spot_patterns`". Main now has S2F-101's `_smart_catch_form` right after `_spot_patterns`, and `spec/requests/admin_spec.rb` pins it there (`ids.index('smart-catch-form') == ids.index('spot-patterns') + 1`), so `_bite_reports` renders after `_smart_catch_form` (still after `_spot_patterns`); the request spec asserts it comes after spot-patterns.
+  2. Copy beyond `_winback`: the trophy notices hint and the /admin/engagement welcome-back card hint said "logged a catch or saved a spot", but both count `AnglerActivity.events`, which now includes bite reports, so they say "logged a catch, saved a spot or posted a bite report" (design decision "any admin copy that defines active as ..."). The win-back email card on /admin/engagement is unchanged: `WINBACK_CAME_BACK_SQL` is its own catches/saves SQL, which the card leaves alone.
+  3. `WinbackAudience.lapsed`: rubocop's AbcSize failed with a third `where.not`, so the three recent-activity checks became one `where.not(active_since(...))` (an OR of the three EXISTS; NOT (a OR b OR c) is the same filter). The "did something once" OR is still catches and saves only.
+  4. `AnglerActivity` now names its arms in `SOURCES = [Catch, UserSpot, SpotReport]`; the union is a left fold of `UnionAll`, the `UserSpot` table alias is unchanged. A bite report under review still counts as activity (as a reported catch does).
+  5. `bite_report_stats` under_review: `COUNT(*) FILTER (WHERE EXISTS (<pending Report for this SpotReport>))`, built from `Report.pending` with `to_sql` (an Arel `exists.to_sql` kept its `$n` bind and clashed with the outer query's binds).
