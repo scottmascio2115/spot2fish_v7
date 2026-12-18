@@ -333,4 +333,89 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       expect(response.body).not_to include('The forecast shows up here')
     end
   end
+
+  # The admin Trip forecast panel counts members the frame rendered for
+  # (TripForecast.mark_shown!, S2F-082).
+  describe 'recording who was shown the forecast' do
+    def seen_at(user) = user.reload.trip_forecast_seen_at
+
+    it 'records the member as shown when the forecast frame renders' do
+      stub_success
+      trip = trip_with([lake])
+      member.update_column(:updated_at, 2.days.ago)
+      sign_in member
+
+      expect { get forecast_trip_path(trip) }.not_to(change { member.reload.updated_at })
+
+      expect(response).to have_http_status(:ok)
+      expect(frame.text).to include('Lake Harriet', saturday)
+      expect(seen_at(member)).to eq(Time.current)
+    end
+
+    it 'records a member shown only Forecast unavailable' do
+      stub_nws_points(status: 500, body: '{}')
+      sign_in member
+
+      get forecast_trip_path(trip_with([lake]))
+
+      expect(frame.text).to include('Forecast unavailable')
+      expect(seen_at(member)).to eq(Time.current)
+    end
+
+    it 'does not write again within the hour' do
+      stub_success
+      trip = trip_with([lake])
+      sign_in member
+      get forecast_trip_path(trip)
+      first = seen_at(member)
+
+      travel 59.minutes
+      get forecast_trip_path(trip)
+      expect(response).to have_http_status(:ok)
+      expect(seen_at(member)).to eq(first)
+
+      travel 1.minute
+      get forecast_trip_path(trip)
+      expect(seen_at(member)).to eq(Time.current)
+    end
+
+    it 'records nothing for a non-member or with trip_forecast off' do
+      stub_success
+      trip = trip_with([lake])
+      stranger = create(:user)
+      sign_in stranger
+      get forecast_trip_path(trip)
+      expect(response).to have_http_status(:not_found)
+      expect(seen_at(stranger)).to be_nil
+
+      sign_out stranger
+      stub_flag(false)
+      sign_in member
+      get forecast_trip_path(trip)
+      expect(response).to have_http_status(:not_found)
+      expect(seen_at(member)).to be_nil
+    end
+
+    it 'records nothing for a trip more than 7 days out' do
+      sign_in member
+      trip = trip_with([lake], first_day: Date.new(2026, 6, 22))
+
+      get trip_path(trip)
+      expect(response.body).to include('The forecast shows up here from')
+      get forecast_trip_path(trip)
+
+      expect(response).to have_http_status(:not_found)
+      expect(seen_at(member)).to be_nil
+    end
+
+    it 'records nothing from the trip page itself or for an ended trip' do
+      sign_in member
+
+      get trip_path(trip_with([lake]))
+      get forecast_trip_path(trip_with([lake], first_day: Date.new(2026, 6, 10), last_day: Date.new(2026, 6, 11)))
+
+      expect(response).to have_http_status(:not_found)
+      expect(seen_at(member)).to be_nil
+    end
+  end
 end
