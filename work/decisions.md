@@ -348,3 +348,8 @@ the bottom. Format:
 2026-12-18 release-watcher: S2F-100 released (v217, gate 50264745146 success, Sentry watch healthy); no rollback.
 - 2026-12-18 orchestrator: S2F-100 released (v217 adc57ba, gate run 50264745146 success, Sentry watch 09:17-09:50Z healthy). Correction to the watcher's note: FEATURE_SMART_CATCH_FORM unset means OFF in production (lib/feature_flag.rb default '' outside test); the flag-rollout skill takes it to admins.
 - 2026-12-18 orchestrator: S2F-101 PR 344 (head d80adfb, CI gate success); in_review. Developer moved the kept/changed rule into SmartCatchPrefill (ClassLength + UnverifiedOwnerParam cop), noted in ## Dev for review.
+- 2026-12-18 orchestrator: S2F-101 review approved at d80adfb (CI gate success); in_qa.
+- 2026-12-18 orchestrator: S2F-101 QA pass (head 0ceaa2d, QA test-only commit, CI gate success); in_checks: risk, visual, privacy.
+- 2026-12-18 orchestrator: S2F-101 gate 2 at 0ceaa2d: Risk auto_merge/medium (25 pts, 100% changed lines, CI gate success), Visual pass, Privacy 0 findings. ready_to_release.
+- 2026-12-18 releaser: S2F-101 (PR 344) squash merged as 27797bba; rollback target v218/adc57ba6; handed to release-watcher.
+- 2026-12-18 orchestrator: S2F-101 merged 27797bb (rollback target v218 adc57ba); deploying, release-watcher spawned.
