@@ -158,3 +158,13 @@ flags:
       - app/views/trips/_forecast_card.html.erb
       - app/views/trips/forecast.html.erb
     metric: none yet; /admin Trip forecast panel (S2F-082) is required before trip_forecast goes past admins
+  smart_catch_form:
+    added: "2026-12-18"
+    summary: Catch form opens with your usual species on top, the spot of your catch from the last 12 hours and its recent bait (S2F-100).
+    class: ui
+    code:
+      - app/controllers/catches_controller.rb
+      - app/services/smart_catch_defaults.rb
+      - app/views/catches/_form.html.erb
+      - app/javascript/controllers/catch_prefill_controller.js
+    metric: /admin Smart catch form panel (share of prefilled form catches saved unchanged, catches per active angler), S2F-101; required before smart_catch_form goes past admins

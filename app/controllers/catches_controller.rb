@@ -24,12 +24,15 @@ class CatchesController < ApplicationController
   #
   # Its from=spot_patterns rides in a hidden top-level field (@from), so a
   # catch saved from the link is marked for the admin What works here panel.
+  #
+  # With smart_catch_form (S2F-100) it also opens on the spot of the angler's
+  # own catch from the last 12 hours (when the link chose none) and that
+  # spot's recent own bait.
   def new
     @catch = current_user.catches.build(caught_at: Time.current)
     @from = 'spot_patterns' if from_spot_patterns?
-    return unless params[:spot_id].present? && FeatureFlag.enabled?(:spot_patterns, current_user)
-
-    @catch.spot = current_user.spots.find_by(id: params[:spot_id])
+    preselect_linked_spot
+    prefill_from_recent_catches if smart_catch_form?
   end
 
   def edit; end
@@ -96,9 +99,38 @@ class CatchesController < ApplicationController
     @catch.logged_via = 'spot_patterns'
   end
 
+  # Your usual species on top (S2F-100) on a new catch, including a failed
+  # save's re-render; never on edit.
   def load_form_collections
     @spots  = current_user.spots.ordered
     @fishes = Fish.ordered
+    @usual_fish_ids = action_name.in?(%w[new create]) && smart_catch_form? ? smart_defaults.usual_fish_ids : []
+  end
+
+  def preselect_linked_spot
+    return unless params[:spot_id].present? && FeatureFlag.enabled?(:spot_patterns, current_user)
+
+    @catch.spot = current_user.spots.find_by(id: params[:spot_id])
+  end
+
+  def smart_catch_form?
+    FeatureFlag.enabled?(:smart_catch_form, current_user)
+  end
+
+  def smart_defaults
+    @smart_defaults ||= SmartCatchDefaults.new(current_user)
+  end
+
+  # The spot from the angler's catch in the last 12 hours, unless the spot
+  # page link chose one, then that spot's recent own bait. @prefill_baits
+  # (every own spot's) lets the form move an untouched bait with the spot.
+  def prefill_from_recent_catches
+    unless @catch.spot
+      @catch.spot = smart_defaults.recent_spot
+      @prefill_spot_from_recent = @catch.spot.present?
+    end
+    @prefill_baits = smart_defaults.recent_baits
+    @catch.bait_used = @prefill_baits[@catch.spot_id]
   end
 
   def catch_params

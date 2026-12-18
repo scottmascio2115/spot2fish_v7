@@ -21,6 +21,18 @@ class BiteModeSession
     time.between?(now - MAX_AGE, now) ? time : fallback
   end
 
+  # { spot_id => bait } for the given spots: the newest own bait at each (by
+  # caught_at, then id) that is recent, i.e. caught in the last BAIT_WINDOW or
+  # logged since `since`. One query; only the user's own catches, so another
+  # angler's bait at a shared, co-owned or public spot is never used. Also
+  # read by the catch form (SmartCatchDefaults, S2F-100).
+  def self.recent_baits(user, spot_ids, since:)
+    user.catches.where(spot_id: spot_ids).where.not(bait_used: [nil, ''])
+        .where('catches.caught_at >= ? OR catches.created_at >= ?', BAIT_WINDOW.ago, since)
+        .order(:spot_id, caught_at: :desc, id: :desc)
+        .pluck(Arel.sql('DISTINCT ON (catches.spot_id) catches.spot_id'), :bait_used).to_h
+  end
+
   def initialize(user, spot, since)
     @user = user
     @spot = spot
@@ -43,9 +55,7 @@ class BiteModeSession
   # had one and is recent: caught in the last BAIT_WINDOW or logged during
   # this session. An older bait is never copied (S2F-041).
   def last_bait
-    spot_catches.where.not(bait_used: [nil, ''])
-                .where('catches.caught_at >= ? OR catches.created_at >= ?', BAIT_WINDOW.ago, @since)
-                .order(caught_at: :desc, id: :desc).pick(:bait_used)
+    self.class.recent_baits(@user, [@spot.id], since: @since)[@spot.id]
   end
 
   # A second log of the same species at this spot within 3 seconds is a

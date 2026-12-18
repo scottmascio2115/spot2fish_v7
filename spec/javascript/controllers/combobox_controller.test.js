@@ -257,3 +257,73 @@ describe("combobox_controller with a stale preset value", () => {
     expect(element.querySelector("[data-combobox-target='value']").value).toBe("99")
   })
 })
+
+// S2F-100: "Your usual" on top, then "All species". Headings are not options.
+describe("combobox_controller with group headings", () => {
+  const grouped = `
+    <div data-controller="combobox">
+      <input type="hidden" data-combobox-target="value" value="">
+      <input type="text" role="combobox" aria-expanded="false" value=""
+             data-combobox-target="input"
+             data-action="input->combobox#filter focus->combobox#open keydown->combobox#navigate">
+      <ul data-combobox-target="list" hidden role="listbox">
+        <li role="presentation" class="m3-combobox__group">Your usual</li>
+        <li id="opt-3" role="option" data-value="3" data-label="Walleye">Walleye</li>
+        <li id="opt-2" role="option" data-value="2" data-label="Smallmouth Bass">Smallmouth Bass</li>
+        <li role="presentation" class="m3-combobox__group">All species</li>
+        <li id="opt-1" role="option" data-value="1" data-label="Largemouth Bass">Largemouth Bass</li>
+        <li id="opt-4" role="option" data-value="4" data-label="Yellow Perch">Yellow Perch</li>
+      </ul>
+    </div>
+  `
+  let element, input, hidden, list
+
+  beforeEach(async () => {
+    ;({ element } = await mount("combobox", ComboboxController, grouped))
+    input = element.querySelector("[data-combobox-target='input']")
+    hidden = element.querySelector("[data-combobox-target='value']")
+    list = element.querySelector("[data-combobox-target='list']")
+  })
+  afterEach(() => teardown())
+
+  const headings = () => Array.from(list.querySelectorAll(".m3-combobox__group"))
+  const shownHeadings = () => headings().filter((h) => !h.hidden).map((h) => h.textContent)
+  const active = () => Array.from(list.querySelectorAll(".is-active")).map((o) => o.dataset.label)
+  const type = (value) => {
+    input.value = value
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+  const press = (key) => input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+
+  it("filter hides a group heading with no visible options", () => {
+    type("walleye")
+    expect(shownHeadings()).toEqual(["Your usual"])
+
+    type("largemouth")
+    expect(shownHeadings()).toEqual(["All species"])
+
+    type("bass")
+    expect(shownHeadings()).toEqual(["Your usual", "All species"])
+
+    type("zzz")
+    expect(shownHeadings()).toEqual([])
+
+    type("")
+    expect(shownHeadings()).toEqual(["Your usual", "All species"])
+  })
+
+  it("arrow keys skip group headings", () => {
+    press("ArrowDown")
+    expect(active()).toEqual(["Walleye"])
+    press("ArrowDown")
+    press("ArrowDown")
+    expect(active()).toEqual(["Largemouth Bass"])
+    press("ArrowUp")
+    press("ArrowUp")
+    press("ArrowUp")
+    expect(active()).toEqual(["Yellow Perch"])
+    press("Enter")
+    expect(hidden.value).toBe("4")
+    expect(headings().every((h) => !h.classList.contains("is-active"))).toBe(true)
+  })
+})

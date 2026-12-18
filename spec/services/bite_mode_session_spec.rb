@@ -116,6 +116,55 @@ RSpec.describe BiteModeSession do
     end
   end
 
+  # S2F-100: the one bait rule, for many spots in one query.
+  describe '.recent_baits' do
+    let(:creek) { create(:spot, users: [user]) }
+
+    it 'recent_baits returns the newest recent own bait per spot' do
+      log(bass, caught_at: 3.hours.ago, bait_used: 'Older jig')
+      log(bass, caught_at: 1.hour.ago, bait_used: 'Wacky Senko')
+      log(bass, caught_at: 30.minutes.ago, bait_used: '')
+      log(bass, caught_at: 20.minutes.ago, bait_used: nil)
+      create(:catch, user: user, fish: bass, spot: creek, caught_at: 2.hours.ago, bait_used: 'Tie first')
+      create(:catch, user: user, fish: bass, spot: creek, caught_at: 2.hours.ago, bait_used: 'Tie second')
+      stale = create(:spot, users: [user])
+      create(:catch, user: user, fish: bass, spot: stale, caught_at: 12.hours.ago - 1.second,
+                     created_at: 12.hours.ago - 1.second, bait_used: 'Too old')
+      edge = create(:spot, users: [user])
+      create(:catch, user: user, fish: bass, spot: edge, caught_at: 12.hours.ago, created_at: 12.hours.ago,
+                     bait_used: 'Edge spoon')
+      not_asked = create(:spot, users: [user])
+      create(:catch, user: user, fish: bass, spot: not_asked, caught_at: 1.minute.ago, bait_used: 'Not asked')
+
+      baits = described_class.recent_baits(user, [spot.id, creek.id, stale.id, edge.id], since: start)
+
+      expect(baits).to eq(spot.id => 'Wacky Senko', creek.id => 'Tie second', edge.id => 'Edge spoon')
+    end
+
+    it 'keeps a bait logged since `since` even when it was caught over 12 hours ago' do
+      since = start - 13.hours
+      log(bass, caught_at: 14.hours.ago, created_at: since + 1.minute, bait_used: 'Back-logged frog')
+
+      expect(described_class.recent_baits(user, [spot.id], since: since)).to eq(spot.id => 'Back-logged frog')
+      expect(described_class.recent_baits(user, [spot.id], since: start)).to eq({})
+    end
+
+    it 'recent_baits ignores other anglers\' catches at a co-owned spot' do
+      partner = create(:user)
+      shared = create(:spot, users: [user, partner])
+      create(:catch, user: partner, fish: bass, spot: shared, caught_at: 1.minute.ago, bait_used: 'Partner spoon')
+      create(:catch, user: partner, fish: bass, spot: spot, caught_at: 1.minute.ago, bait_used: 'Stranger jig')
+
+      expect(described_class.recent_baits(user, [shared.id, spot.id], since: start)).to eq({})
+    end
+
+    it 'is empty for no spots' do
+      log(bass, caught_at: 1.hour.ago, bait_used: 'Wacky Senko')
+
+      expect(described_class.recent_baits(user, [], since: start)).to eq({})
+    end
+  end
+
   describe '#duplicate?' do
     it 'duplicate? is true within 3 seconds for the same spot and species, false after or for another species' do
       log(bass, created_at: 2.seconds.ago)
