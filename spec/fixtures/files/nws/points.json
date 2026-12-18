@@ -1,0 +1,10 @@
+{
+  "type": "Feature",
+  "properties": {
+    "gridId": "MPX",
+    "gridX": 107,
+    "gridY": 69,
+    "forecast": "https://nws.example.test/gridpoints/MPX/107,69/forecast",
+    "forecastHourly": "https://nws.example.test/gridpoints/MPX/107,69/forecast/hourly"
+  }
+}
