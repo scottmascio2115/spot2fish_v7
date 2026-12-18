@@ -1,7 +1,7 @@
 ---
 id: S2F-081
 title: Trip members see the weather forecast (temperature, wind, gusts, rain chance) for each trip spot on the trip page
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-081-trip-forecast-card
 depends_on: [S2F-080]   # NwsForecast and config.x.nws_base_url must be on main
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 0, qa: 1, tests: 1, conflicts: 0, refine: 1 }
+attempts: { review: 0, qa: 1, tests: 1, conflicts: 1, refine: 1 }
 risk: more_tests/high
 pr: 339
 ---
@@ -186,6 +186,31 @@ Gaps:
 1. app/controllers/trips_controller.rb (new `forecast` action, `record_not_found` override, set_trip `only:` change; lines ~18-30 and ~113-119): script rule `request_spec_not_updated` wants spec/requests/trips_spec.rb updated or added in this PR (high-risk change). Add request-spec examples in spec/requests/trips_spec.rb: `GET /trips/:id/forecast` as a member (200), as a non-member (404, not the Spots redirect), flag off (404), trip outside the window (404), and a regression that `show`/`destroy` not-found still redirect to Spots. (Existing coverage lives in spec/requests/trip_forecast_spec.rb, which does not satisfy the rule.)
 
 History: round 1 (this one).
+
+## Tests
+History: round 1 (this one), risk gaps on d3c4661 -> test-only commit aa24b82.
+
+Gaps closed: 1 of 1 (gap 1 `request_spec_not_updated`, app/controllers/trips_controller.rb). Remaining: none.
+
+Added to `spec/requests/trips_spec.rb` (new `describe 'GET /trips/:id/forecast'`, clock frozen at 2026-06-12 15:00 UTC, `NwsForecast.for` faked with one Saturday period):
+- "renders the frame to a member, without the application layout" (200, spot name + full period line + source line, no `<html`, no exact coordinates, one NWS call)
+- "renders the frame to a member who did not create the trip"
+- "answers a non-member with a plain 404, not the Spots redirect, and calls nobody" (no Location, empty body, no flash, no NWS call)
+- "answers a trip id that does not exist with a plain 404"
+- "404s without calling NWS when trip_forecast is off for the viewer"
+- "keeps the trip page as before when trip_forecast is off: no card, no frame"
+- window boundaries: "404s ... trip starting 7 days from now (just past the window)", "renders the frame for a trip starting 6 days from now", "404s ... trip that ended yesterday", "renders the frame for a trip that ends today"
+- "redirects a signed-out visitor to sign in without calling NWS", "sends a member without terms to the EULA page without calling NWS"
+- regression: "leaves show and destroy redirecting a non-member to Spots" and, under `GET /trips/:id`, "still redirects a non-member to Spots with Record not found"
+
+Proven to fail without the change (`git checkout origin/main -- app/controllers/trips_controller.rb`): 9 of the new examples fail (member 200 x2, non-member/unknown-id 404, flag-off 404, both window 404s, both in-window 200s). Signed-out/EULA/flag-off-page/show-destroy-redirect pass on main too: they are invariant guards, as intended. Targeted mutants of the controller, each killed: drop the window check (2 fail), drop the `record_not_found` forecast override (2 fail), drop the flag check (1 fail), render with layout (1 fail), drop `forecast` from set_trip's `only:` (8 fail).
+
+Bugs found: none.
+
+Runs: `bin/rspec spec/requests/trips_spec.rb` 48/48 under SPEC_CLOCK unset, utc-midnight, month-end, year-end, leap-day; `bin/spec-for --no-system` 2260 examples 0 failures; `bin/verify --fast` passed; rubocop clean.
+Risk: `bin/risk-score` -> `Risk: auto_merge  (tier high, 80 structural points, 25 files, 1368 lines)`, changed-line coverage 100.0% (67/67), no gaps.
+
+CI gate on aa24b82: NOT RUN. PR 339 is `mergeable_state: dirty`: main moved to 4c8d215 (S2F-086, #338) and `docs/feature_flags.yml` conflicts (both append a flag entry), so GitHub starts no pull_request workflows for the head. Needs a catch-up merge (developer/orchestrator, `bin/catch-up-check`) before CI gate can go green; not done here (tests-only).
 
 ## Visual
 History: round 1 (this one), head d3c4661 vs main af2cd68.

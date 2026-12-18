@@ -1,7 +1,7 @@
 ---
 id: S2F-088
 title: Winter and cold-water sections for pumpkinseed, the trouts, the basses and channel catfish
-status: approved
+status: in_dev
 idea: I-052
 branch: card/S2F-088-winter-notes-more-species
 depends_on: [S2F-086]

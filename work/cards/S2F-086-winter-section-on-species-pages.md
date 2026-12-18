@@ -1,7 +1,7 @@
 ---
 id: S2F-086
 title: Species pages for perch, walleye, crappie, bluegill and pike get an "In winter and through the ice" section
-status: ready_to_release
+status: deploying
 idea: I-052
 branch: card/S2F-086-winter-section-on-species-pages
 depends_on: []
@@ -334,3 +334,6 @@ Screenshots (`/mnt/project-files/feature-loop-2026-12-18/S2F-086/`): `visual-wal
 
 ## Privacy
 privacy-auditor, PR 338 at 4d91691 vs af2cd68 (2026-12-18): 0 findings. No coordinates, routes, params or user data; source URLs never rendered (.gov/.edu/.us only); ETag input is public editorial text; anonymous visitors only see the section at `on`, signed-in flagged views are `private`, signed-in and anonymous validators never match.
+
+## Release
+- 2026-12-18 releaser: merged PR 338 (squash) at head 147c361, merge commit 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e. Previous release: v208, commit af2cd684ce8a0fa8c244ebc0b5195837ce2146e3 (rollback target). Flag `winter_species_content` unset in production (off for guests until rollout). Raw-page source check still required before the flag reaches `on`. Hand-off to release-watcher.
