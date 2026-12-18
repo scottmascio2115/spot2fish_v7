@@ -222,4 +222,71 @@ RSpec.describe 'Fish (species pages)', type: :request do
       expect(response.parsed_body.at_css('section#winter')).to be_present
     end
   end
+
+  # QA (S2F-088): independent of FishHelper::WINTER_HEADING and of the setting
+  # in the file, each new species is pinned to the heading the card names, so
+  # flipping a setting or the heading map fails here. Also checks the copy is
+  # never the other heading and never reaches the FAQPage JSON-LD.
+  describe 'GET /fish/:slug winter section for the S2F-088 species (committed copy)' do
+    expected_headings = {
+      'pumpkinseed' => ['Pumpkinseed', 'In winter and through the ice'],
+      'lake-trout' => ['Lake Trout', 'In winter and through the ice'],
+      'rainbow-trout' => ['Rainbow Trout', 'In winter and through the ice'],
+      'brook-trout' => ['Brook Trout', 'In winter and through the ice'],
+      'largemouth-bass' => ['Largemouth Bass', 'In winter and cold water'],
+      'smallmouth-bass' => ['Smallmouth Bass', 'In winter and cold water'],
+      'channel-catfish' => ['Channel Catfish', 'In winter and cold water']
+    }.freeze
+    headings = ['In winter and through the ice', 'In winter and cold water'].freeze
+
+    before do
+      WinterSpeciesNotes.reset!
+      expected_headings.each_value { |(name, _)| create(:fish, name: name, water_type: 'freshwater') }
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    it 'shows each one under its own heading only, with the notice, and keeps the copy out of JSON-LD' do
+      expected_headings.each do |slug, (name, heading)|
+        get fish_page_path(slug)
+
+        expect(response).to have_http_status(:ok)
+        page = response.parsed_body
+        section = page.at_css('section#winter')
+        expect(section).to be_present, slug
+        expect(section.at_css('h2').text.strip).to eq(heading), slug
+        (headings - [heading]).each { |other| expect(response.body).not_to include(other), "#{slug}: #{other}" }
+        expect(section.css('p').first.text).to start_with(WinterSpeciesNotes.for(Fish.find_by!(name: name)).text[0, 20])
+        expect(section.text).to include('does not report or judge ice conditions')
+        json_ld = page.css('script[type="application/ld+json"]').map(&:text).join
+        expect(json_ld).not_to include(section.css('p').first.text[0, 40]), slug
+      end
+    end
+
+    it 'shows none of them, and no ice notice, when winter_species_content is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winter_species_content, anything).and_return(false)
+
+      expected_headings.each do |slug, (name, _)|
+        get fish_page_path(slug)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body.at_css('section#winter')).to be_nil, slug
+        expect(response.body).not_to include('does not report or judge ice conditions')
+        headings.each { |heading| expect(response.body).not_to include(heading), slug }
+        expect(response.body).to include("How to Catch #{name}")
+      end
+    end
+
+    it 'shows a guest none of them at the admins stage, and shows an admin the cold-water section' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+
+      get fish_page_path('channel-catfish')
+      expect(response.parsed_body.at_css('section#winter')).to be_nil
+
+      sign_in create(:user, :admin)
+      get fish_page_path('channel-catfish')
+      expect(response.parsed_body.at_css('section#winter h2').text.strip).to eq('In winter and cold water')
+    end
+  end
 end

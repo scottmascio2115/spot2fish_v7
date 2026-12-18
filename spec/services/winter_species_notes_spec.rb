@@ -87,6 +87,34 @@ RSpec.describe WinterSpeciesNotes do
     end
   end
 
+  # QA (S2F-088): the card says the basses and channel catfish get open-water
+  # winter notes and must not be framed as ice targets. Channel catfish may
+  # mention ice-out (when fish move to the flats); nothing may send the reader
+  # onto the ice for them.
+  it 'frames no cold-water entry as an ice target' do
+    ice_fishing = Regexp.union(['through the ice', 'under the ice', 'on the ice', 'ice fish', 'ice-fish', 'ice angl',
+                                'tip-up', 'tip up', 'tipup', 'auger', 'first ice', 'late ice', 'hard water',
+                                'hardwater', 'drill'].map { |phrase| /#{phrase}/i })
+    cold_water = entries.select { |entry| entry.fetch('setting') == 'cold_water' }
+
+    expect(cold_water.map { |entry| entry.fetch('name') })
+      .to contain_exactly('Largemouth Bass', 'Smallmouth Bass', 'Channel Catfish')
+    cold_water.each do |entry|
+      expect(entry.fetch('text')).not_to match(ice_fishing), entry.fetch('name')
+    end
+  end
+
+  # QA (S2F-088): copy only; no spot, coordinate or user data in the text
+  # (card invariant). Numbers are written as words, so any digit is suspect.
+  it 'carries no digits, coordinates or links to spots or users in any entry' do
+    entries.each do |entry|
+      text = entry.fetch('text')
+
+      expect(text).not_to match(/\d|°|\b(lat|lng|latitude|longitude|gps|coordinates?)\b/i), entry.fetch('name')
+      expect(text).not_to match(%r{/spots|/fishing-spots|/users|/profiles|@}i), entry.fetch('name')
+    end
+  end
+
   describe '.for' do
     let(:data) do
       [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => 'Walleye text.',
