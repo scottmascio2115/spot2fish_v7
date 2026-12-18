@@ -372,3 +372,5 @@ the bottom. Format:
 - 2026-12-18 orchestrator: note for flag-rollout: v210 set FEATURE_WINTER_SPECIES_CONTENT (scheduled rollout). Per the judge (S2F-086 Design decisions), the winter copy needs a person's sentence-by-sentence check against the raw source pages before the flag reaches `on` (anonymous visitors); admins and pct:25 don't need it.
 - 2026-12-18 releaser: S2F-081 merged (PR 339) as c4cb0e46cdb5e3d752ffc7cfb3132e12a234b728; rollback target v211 (4c8d215f); handed to release-watcher.
 - 2026-12-18 orchestrator: S2F-081 merged c4cb0e4 (rollback target v211 4c8d215); deploying, release-watcher spawned. S2F-087 catch-up meanwhile.
+- 2026-12-18 release-watcher: S2F-081 released (Heroku v212, c4cb0e46), gate run 50231914699 success, Sentry watch healthy 30+ min (3 windows). Flag trip_forecast off.
+- 2026-12-18 orchestrator: S2F-081 released (v212, gate 50231914699 success, Sentry watch healthy; trip_forecast off). S2F-087 clean catch-up onto c4cb0e4 (3f00f93, CI gate success): diff identity + risk re-score.

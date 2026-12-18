@@ -152,3 +152,15 @@ Verdict: auto_merge
 
 ## Privacy
 privacy-auditor, PR 340 at 16d0a85 vs 4c8d215 (2026-12-18): 0 findings. Catalog-only query, escaped output, no params/coordinates/user data; the flagged line is never shared-cached for visitors anonymous users wouldn't see it for. Side note: after turning the flag off, anonymous copies may live up to 3 h in shared caches.
+
+## Conflicts
+History: round 1 (2026-12-18) merge of main c4cb0e4 (S2F-081, PR 339): no conflicts.
+
+- Conflicted files: none. Only overlap was the shared registry `docs/app_map.yml` (main: `trips` feature gains TripForecast code/specs/route/notes; this card: `public_seo` summary). Git auto-merged both hunks; both sides' entries kept.
+- Merge commit: `Merge origin/main into card/S2F-087-best-times-winter-tips-line` 3f00f93, pushed (no rebase, no force-push).
+- Quick check: `bin/rspec spec/requests/marketing_spec.rb spec/requests/public_pages_http_cache_spec.rb` 88 examples, 0 failures; `bin/verify --fast` pass. No view/JS conflicted, so no `bin/lint`.
+- Catch-up: clean (old base 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e, old head 16d0a853401c3d6529e220fd1550ae06f002fa74, new main c4cb0e46cdb5e3d752ffc7cfb3132e12a234b728, new head 3f00f9300e6b973fbbdc2fcb402e16195ac50845). `bin/catch-up-check` exit 0: "registry docs/app_map.yml changed on both sides: allowed".
+
+- CI gate on 3f00f93: completed success (2026-12-18).
+
+Verdict: resolved

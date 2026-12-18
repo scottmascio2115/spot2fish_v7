@@ -1,7 +1,7 @@
 ---
 id: S2F-081
 title: Trip members see the weather forecast (temperature, wind, gusts, rain chance) for each trip spot on the trip page
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-081-trip-forecast-card
 depends_on: [S2F-080]   # NwsForecast and config.x.nws_base_url must be on main
@@ -247,3 +247,5 @@ privacy-auditor round 2, PR 339 at 031b012 vs 4c8d215 (2026-12-18): 0 findings. 
 
 ## Release
 - 2026-12-18: merged PR 339 as c4cb0e46cdb5e3d752ffc7cfb3132e12a234b728; previous release Heroku v211 (4c8d215f). Awaiting release-watcher.
+- 2026-12-18 release-watcher: Heroku v212 released c4cb0e46 at 05:23:26Z (previous v211, 4c8d215). Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50231914699 (Post-deploy gate c4cb0e46, completed success). Sentry watch: 3 foreground windows of 9 min from SINCE 05:23:26Z (last at 05:56Z, past the 30 min), each healthy (6 checks). monitor.yml latest run is 2026-12-17, before SINCE, not counted. Flag trip_forecast is off in production, nothing undone.
+- Status: released
