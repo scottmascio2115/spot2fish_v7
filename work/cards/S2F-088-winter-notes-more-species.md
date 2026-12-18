@@ -1,7 +1,7 @@
 ---
 id: S2F-088
 title: Winter and cold-water sections for pumpkinseed, the trouts, the basses and channel catfish
-status: in_dev
+status: in_review
 idea: I-052
 branch: card/S2F-088-winter-notes-more-species
 depends_on: [S2F-086]
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 341
 ---
 
 ## Why
@@ -54,3 +54,76 @@ S2F-086 adds the winter section and the copy for the five core ice species. Idea
 - 2026-12-17 judge: approve (gate 1 round 1); dev after S2F-086 merges
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/341 (head 4372ec5)
+- Quick checks (2026-12-18): `bin/verify --fast` pass, `bin/lint` pass, `bin/tests-accompany-code --base origin/main` pass (no app/lib change). Specs run green under SPEC_CLOCK default, utc-midnight, month-end, year-end and leap-day (26 examples, 0 failures). No dated records are created.
+- CI gate: green on 4372ec5 (2026-12-18)
+- Red first (commit `test(S2F-088): failing specs for criteria 1 and 4`, run before the data commit):
+  - `bin/rspec spec/services/winter_species_notes_spec.rb:44` "covers exactly the expected species": `expected collection contained: [... "Brook Trout", "Channel Catfish", "Lake Trout", "Largemouth Bass", ...]` (missing the seven)
+  - `bin/rspec spec/services/winter_species_notes_spec.rb:49` "files the trouts and pumpkinseed under ice ...": `expected: ["ice", "ice", "ice", "ice"] got: [nil, nil, nil, nil]`
+  - `bin/rspec spec/requests/fish_spec.rb:192` "a cold-water species gets the cold-water heading": `expected nil.present? to be truthy, got false`
+  - `bin/rspec spec/requests/fish_spec.rb:204` "an ice species gets the ice heading": `expected nil.present? to be truthy, got false`
+- e2e: none added. This card is copy only, with no new route and no browser behaviour; the section renders server-side and the request specs check it against the committed file.
+- Files: `db/data/fish_winter.yml`, `spec/services/winter_species_notes_spec.rb`, `spec/requests/fish_spec.rb`. `docs/app_map.yml` needed no change because no files were added.
+- Species left out: none. All seven have entries.
+- For the reviewer:
+  - Oklahoma ODWC (`wildlifedepartment.com/fishing/winter-fishing-tips`) is a state fish and wildlife agency on a .com host. Under the design decision it is an allowed source. Criterion 2 needs at least one https .gov/.edu/.us host per entry, and both entries that cite ODWC have one: Largemouth Bass (maine.gov, virginia.gov) and Channel Catfish (iowadnr.gov). So ODWC stays as an extra citation.
+  - Largemouth Bass sentence 1 (near-shore part) rests on Maine's generic "bass" wording, and Pumpkinseed sentences 1, 2 and 4 rest partly on Maine's generic "sunfish" wording. WI DNR's pumpkinseed PDF backs the species-specific habitat and the "grubs early, less active mid to late winter" line.
+  - Smallmouth Bass is river-only ("In rivers, ...") because no agency source on lake wintering was found.
+  - Channel Catfish mentions ice-out (fish moving to mudflats), but it does not frame catfish as an ice target. Warm-water discharges were left out of every cold_water entry because no species-specific agency source supported them.
+  - The seo-writer read the pages through WebFetch summaries. Per S2F-086's Judge line, a person must check each sentence against the raw pages before `winter_species_content` goes to `on`.
+- Sentence-to-source map (from the seo-writer, tmp/winter_sources_map_088.md, not committed):
+  All pages were read through WebFetch (summaries of the page, not raw HTML). Per S2F-086's Judge line, a person must match each sentence to the raw pages before the flag goes to `on`.
+  Short names: MN-LT = dnr.state.mn.us/gofishing/ice-fishing-lake-trout.html; ME-SP = maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species; ME-WT = .../winter-fishing-tips; ME-BK = .../ice-fishing-brook-trout-central-and-southern-maine; MT = fwp.mt.gov/fish/ice-fishing; WI-PS = dnr.wisconsin.gov Species_pumpkinseed.pdf; OK = wildlifedepartment.com/fishing/winter-fishing-tips (state agency, but .com host); VA-1 = dwr.virginia.gov/blog/fishing-for-smallmouth-bass-during-the-coldest-months-of-the-year; VA-2 = .../tips-for-wintertime-river-smallmouths; VA-3 = .../top-lures-for-shallow-water-winter-fishing; WV = wvdnr.gov/winter-fishing-guide; IA = iowadnr.gov/Fishing/Catfish-Fishing-Tips.
+  
+  ### Pumpkinseed (ice)
+  1. Cover, weed beds/brush/wood/rocks, adults in slightly deeper water near vegetation: WI-PS (habitat: cover, "adults move to slightly deeper water but stay near submerged vegetation"); ME-SP (woody debris, weed beds, rocks).
+  2. Any depth, jig 5-20 ft, find bottom with sinker, bait 2-10 ft off bottom: ME-SP.
+  3. Hit grubs early winter, less active mid to late winter: WI-PS (quote).
+  4. Garden worms, small minnows, small jigs: WI-PS (garden worm, small artificial lures), ME-SP (live minnows or worms; jigging).
+  Caveat: ME-SP says "sunfish" in its warmwater section and does not name pumpkinseed. WI-PS does not mention ice fishing.
+  
+  ### Lake Trout (ice)
+  1. Open basins, suspended ciscoes/smelt; points, reefs, islands, bay entrances, slow-dropping shorelines next to deep water: MN-LT.
+  2. Start 30-40 ft, out to 90-100 ft or deeper on very deep lakes: MN-LT.
+  3. Silver/white spoons, blade baits, tubes tipped with sucker/chub/minnow; whole water column; bites on the drop: MN-LT.
+  4. Tip-up with live sucker/shiner on drop-off; hard mouths, set firmly: MN-LT.
+  Early vs late ice: not covered by any source read; left out.
+  
+  ### Rainbow Trout (ice)
+  1. Large flats/shorelines, soft sandy bottoms, 4-8 ft; target water under 15 ft near/on bottom: ME-SP.
+  2. Jigging far more effective than traps; jigs/Swedish pimples tipped with wax worms/maggots/mealworms: ME-SP (jigging, wax worms, mealworms); MT (Swedish pimples, maggots, wax worms; Browns Lake/Holter).
+  3. Live minnows and worms: ME-SP, ME-WT.
+  4. Near shore or out in the middle: ME-WT.
+  Early vs late ice: only MT's single-lake remark (Browns Lake), not generalised; left out.
+  
+  ### Brook Trout (ice)
+  1. Close to shore, pebbly floors with some cover, 4-12 ft, sometimes shallower: ME-WT (4-12 ft, pebbly floors); ME-SP (4-12 ft, some under 5 ft); ME-BK (1-4 ft).
+  2. Worms, nightcrawlers, small minnows on tip-up or jig; keep bait small, big shiners get picked at: ME-BK (worms, nightcrawlers, small minnows); ME-SP (small bait, big shiners picked at).
+  3. Small jigs on light line, tipped with worm or maggots, bare lure also works: ME-BK (small jigs, light line, bait optional, bare lure); MT (jigs tipped with maggots/earthworm).
+  4. Cut more holes, try other spots along shoreline/structure: ME-BK; ME-SP (shoreline or structure).
+  Early vs late ice: not covered; left out.
+  
+  ### Largemouth Bass (cold_water)
+  1. Deeper structure: ledges around main creek channels, humps in main lake; also near shore around rocks/holes/debris: OK (ledges, humps); ME-WT (humps in deeper water, or near shore with big rocks, holes, natural debris; page says "bass", not specifically largemouth).
+  2. Large natural-colored soft plastics (worms, tubes, creatures), worked slowly, hold on: OK.
+  3. After a few warm days baitfish move into shallow coves/flats; slow-twitched swimbaits or jerkbaits: OK ("on a few warm days, bait may move into shallow coves and flats"); WV (warm days after warm spell, wintering largemouth).
+  4. Small jerkbaits and jig and pigs in shallow water: VA-3.
+  Warm discharges: no bass-specific agency support found; left out.
+  
+  ### Smallmouth Bass (cold_water)
+  1. Rivers; deep slow pools, below ledges/shelves, bends, middle to tail-out of long pool, boulders: VA-1 (shelves, bends, middle to tail-out); VA-2 (ledges in deeper pools); WV ("deep, slow-moving pools near moderate to large boulders").
+  2. Lethargic, tight to bottom, fish low and slow, bait close to their face: VA-1.
+  3. Swimbait on light jig head, tube/Ned rig, jig and pig, suspended jerkbait at ledge: VA-1 (swimbait on 1/8 oz jig head, Ned/tube, jig and pig); VA-2 (jig and pigs, tubes, suspended jerk baits at ledges).
+  4. Warmest part of afternoon after three or four days of warming: VA-1.
+  Caveat: all river advice, from Virginia (WV for pools). No lake wintering source found, so the entry says "In rivers".
+  
+  ### Channel Catfish (cold_water)
+  1. Deepest river holes in late fall to overwinter; reservoirs: slow deep wintering holes on big flats and sharp turns in channel: IA (rivers); OK (wintering holes).
+  2. Feeding picks up at about 40 F; around ice-out, shallow warmer mudflats, windblown shorelines, winter-killed shad: IA.
+  3. Cut bait, dead minnows, fish pieces; slip sinker near bottom, lightest sinker; stronger smell better: IA (cut bait/dead minnows, slip sinker rig, lightest sinker, odor "the stronger the better" is for half-rotten fish under 60 F).
+  4. Circle hook, don't set, reel slowly: IA.
+  
+  ### Species left out
+  None.

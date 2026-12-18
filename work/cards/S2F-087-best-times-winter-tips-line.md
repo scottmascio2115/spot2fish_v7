@@ -1,7 +1,7 @@
 ---
 id: S2F-087
 title: The best-times-to-fish page links to each species' winter tips
-status: in_review
+status: in_qa
 idea: I-052
 branch: card/S2F-087-best-times-winter-tips-line
 depends_on: [S2F-086]
@@ -78,3 +78,27 @@ pr: 340
   - The links are joined with the ActionView `to_sentence` helper (OutputSafetyHelper), so there is no `html_safe`.
   - `winter_line_for_this_visitor_only?` keeps Rails' private caching when `@winter_fish` is present and `FeatureFlag.enabled?(:winter_species_content, nil)` is false. That covers an admin at the admins stage and a member in the pct:25 bucket. A signed-in member who does not see the line still gets `public, max-age=10800`, which is today's behaviour for this page.
   - The e2e test uses S2F-086's no-skip pattern instead of the `test-off:` skip in the card Notes, because an added `test.skip` is a risk-score hard stop (orchestrator instruction). When deployed with the flag off for guests, it checks that the page has no `#winter` link.
+
+## Review
+Round 1 (2026-12-18), reviewed main 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e..head eb3cbd7fed26f790c29d6dba7c1db1ef51870ed5 (merge-base = main).
+
+Verdict: approve
+
+Findings: none blocking.
+
+Checked:
+- AC1: `app/controllers/marketing_controller.rb:77` loads `Fish.where(name: WinterSpeciesNotes.names).ordered.to_a` only when `winter_species_content?`; `app/views/marketing/best_times_to_fish.html.erb:52-57` renders the `<p>` at the end of the solunar section, before the FAQ list, with the card's copy, `to_sentence` of `link_to(fish.name, fish_page_path(fish.slug, anchor: 'winter'))` and a final period. `marketing_spec.rb` asserts exact text, link order, hrefs and placement; `e2e/pages.spec.ts` follows the Walleye link to the visible "In winter and through the ice" heading.
+- AC2: the catalog join drops Muskellunge; spec asserts no `/fish/muskellunge`.
+- AC3: flag-off spec stubs `enabled?(:winter_species_content, anything)` and checks the page is otherwise intact (H1, section heading, FAQPage JSON-LD); admins-stage spec covers anonymous, member and admin.
+- AC4: `winter_line_for_this_visitor_only?` (`marketing_controller.rb:89-91`) skips `cache_public` only when the line is shown and the flag is off for a nil user; `public_pages_http_cache_spec.rb` covers admin (not public), anonymous and member (`max-age=10800, public`), flag on and flag off.
+- AC5: one `fishes` query asserted; examples run under prosopite with no opt-out.
+- Red first: c3ca958 (specs + e2e only) precedes eb3cbd7 (code); `## Dev` has a Red-first line per new example. CI gate on eb3cbd7: completed/success (checked via the REST check-runs API).
+- e2e departure from the Notes: the test uses S2F-086's no-skip pattern (hard-fails in CI when the line is missing, and against a deployed app with the flag off asserts no `#winter` link). That is stricter than the `test-off` skip the Notes asked for and adds no skip, so I accept it.
+- Scope: no route, no `/fish` index change, `docs/feature_flags.yml` untouched (the S2F-086 entry already lists both code files). `docs/app_map.yml` public_seo summary updated truthfully; no new files. Idea I-052 is `Source: market`: no outbound host or call (the DNR URL appears only in spec fixture data), nothing copied from another app.
+- Security: link text escaped by `link_to`, joined with ActionView's safe `to_sentence`; no `html_safe`, no params read.
+
+Optional:
+- `marketing_controller.rb:86-88` comment reads awkwardly ("shown to a visitor anonymous visitors would not see it for"); something like "shown to this visitor but not to anonymous ones" would be clearer.
+- Kill-switch latency: once the flag is `on`, anonymous copies with the line can sit in a shared cache for up to 3 hours after it is turned off. That is harmless (the links still land on live species pages, only the `#winter` anchor goes), but worth noting in the flag-rollout step.
+
+Review-only principles: 1 ok (no coordinates, only species slugs) · 2 n/a (no non-controller code feeds the page; no spots) · 3 n/a (no disabled checks) · 4 n/a (no AzureService) · 5 n/a (no forms) · 6 n/a (no feed code) · 7 n/a (no admin aggregation) · 8 n/a (no backfill or migration) · 9 ok (each new example failed or guarded as recorded; the YAML stub swaps the data file, not the code under test) · 10 n/a (no user content; species catalog only) · 11 ok (an inline paragraph in an existing responsive section; no new system spec) · 12 ok (no names, emails or account details in commits, comments or logs)
