@@ -153,6 +153,7 @@ features:
       - app/javascript/controllers/flatpickr_controller.js
       - app/javascript/controllers/combobox_controller.js
       - lib/tasks/trips.rake
+      - app/services/nws_forecast.rb
     specs:
       - spec/models/trip_spec.rb
       - spec/controllers/trips_controller_spec.rb
@@ -162,10 +163,12 @@ features:
       - spec/tasks/trips_backfill_creators_spec.rb
       - spec/javascript/controllers/flatpickr_controller.test.js
       - spec/javascript/controllers/combobox_controller.test.js
+      - spec/services/nws_forecast_spec.rb
     skills: []
     notes: >-
       No invites and no AI: the switched-off invite jobs and trip summary email
       were deleted (S2F-071).
+      NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
 
   - id: catches
     name: Catch logbook and species catalog data
