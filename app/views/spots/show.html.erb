@@ -46,9 +46,13 @@
   <%= render 'spots/patterns', spot: @spot, patterns: SpotPatterns.new(current_user, @spot) %>
 <% end %>
 
-<%# Bite reports (S2F-090): "How was it?" and the viewer's own reports here. %>
+<%# Bite reports (S2F-090): "How was it?", the crew's recent reports
+    (S2F-091, SpotReport.crew_recent is the only reader for other anglers)
+    and the viewer's own reports here. %>
 <% if FeatureFlag.enabled?(:spot_bite_reports, current_user) %>
   <%= render 'spot_reports/form', spot: @spot, spot_report: @spot_report || SpotReport.new %>
+  <%= render 'spot_reports/crew', reports: SpotReport.crew_recent(@spot, current_user)
+                                                     .includes(user: { avatar_attachment: :blob }) %>
   <%= render 'spot_reports/own_list', spot: @spot %>
 <% end %>
 

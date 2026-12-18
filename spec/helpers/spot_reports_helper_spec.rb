@@ -52,8 +52,10 @@ RSpec.describe SpotReportsHelper, type: :helper do
       expect(helper.bite_report_age(report(created_at: 7.days.ago))).to eq('7 days ago')
     end
 
-    it 'says hours ago for late yesterday, not today' do
-      travel_to(Time.zone.local(2026, 12, 17, 1, 0, 0)) do
+    context 'just after midnight' do
+      let(:now) { Time.zone.local(2026, 12, 17, 1, 0, 0) }
+
+      it 'says hours ago for late yesterday, not today' do
         expect(helper.bite_report_age(report(created_at: Time.zone.local(2026, 12, 16, 23, 0, 0))))
           .to eq('about 2 hours ago')
       end

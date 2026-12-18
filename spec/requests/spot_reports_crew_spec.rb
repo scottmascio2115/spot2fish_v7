@@ -78,7 +78,7 @@ RSpec.describe 'Crew bite reports on a spot page', type: :request do
       expect(row.text.squish).to include('Reporter Rita', 'Hot', '2 days ago', 'Walleye at dusk')
       expect(row.text).not_to include('today')
       link = row.at_css("a[href='#{profile_path(reporter)}']")
-      expect(link.text.squish).to eq('Reporter Rita')
+      expect(link.element_children.last.text.squish).to eq('Reporter Rita') # after the avatar
       expect(link.at_css('.m3-avatar')).to be_present
     end
 
@@ -93,9 +93,9 @@ RSpec.describe 'Crew bite reports on a spot page', type: :request do
 
       expect(crew_rows.map { |row| row.at_css('.m3-bite-report__note').text }).to eq(['Note 0', 'Note 1', 'Note 2'])
       expect(crew_rows.first.at_css("a[href='#{profile_path(reporters.first)}']")).to be_present
-      ice = crew_rows.first.at_css('.m3-bite-report__ice').text.squish
-      expect(ice).to eq('Ice: 6.5 in (angler-reported, Dec 16) ' \
-                        'Not a safety guarantee. Check ice conditions with your state agency before going out.')
+      ice = crew_rows.first.css('.m3-bite-report__ice p').map { |line| line.text.squish }
+      expect(ice).to eq(['Ice: 6.5 in (angler-reported, Dec 16)',
+                         'Not a safety guarantee. Check ice conditions with your state agency before going out.'])
       expect(crew_rows.drop(1).map { |row| row.at_css('.m3-bite-report__ice') }).to all(be_nil)
       expect(crew.text).not_to match(/\b(safe|verified|confirmed)\b/i)
     end
