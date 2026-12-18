@@ -137,6 +137,37 @@ RSpec.describe 'Marketing', type: :request do
     end
   end
 
+  # QA (S2F-087): the same line against the real db/data/fish_winter.yml, so a
+  # note whose name does not match the catalog spelling shows up here.
+  describe 'GET /best-times-to-fish winter line with the real winter notes' do
+    before { WinterSpeciesNotes.reset! }
+    after { WinterSpeciesNotes.reset! }
+
+    it 'links every catalog species that has a real winter note, by name, and nothing else' do
+      WinterSpeciesNotes.names.each { |name| create(:fish, name: name) }
+      create(:fish, name: 'Aaa No Winter Notes')
+
+      get best_times_to_fish_path
+
+      line = response.parsed_body.css('section.m3-public-faq > p').find { |p| p.text.include?('Fishing this winter?') }
+      expected = WinterSpeciesNotes.names.sort.map { |name| [name, "/fish/#{name.parameterize}#winter"] }
+      expect(expected.size).to be >= 2
+      expect(line.css('a').map { |a| [a.text, a['href']] }).to eq(expected)
+      expect(line.text.squish).to end_with("#{WinterSpeciesNotes.names.max}.")
+      expect(response.body).not_to include('aaa-no-winter-notes#winter')
+    end
+
+    it 'escapes a species name in the link text' do
+      allow(WinterSpeciesNotes).to receive(:names).and_return(['Bass <b>& Co</b>'])
+      create(:fish, name: 'Bass <b>& Co</b>')
+
+      get best_times_to_fish_path
+
+      expect(response.body).to include('Bass &lt;b&gt;&amp; Co&lt;/b&gt;')
+      expect(response.body).not_to include('<b>& Co</b>')
+    end
+  end
+
   describe 'GET /faq' do
     it 'renders publicly and keeps schema text in sync with the visible accordion' do
       get faq_path

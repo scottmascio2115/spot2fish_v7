@@ -359,6 +359,28 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
       expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
     end
 
+    it 'best-times page is not shared-cached for a member in the percentage bucket (QA)' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'pct:100'))
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+
+      sign_in create(:user)
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).not_to include('public')
+    end
+
+    it 'best-times page keeps its public cache for an admin once every visitor sees the line (QA)' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'on'))
+      sign_in create(:user, :admin)
+
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+    end
+
     it 'best-times page keeps its three-hour public cache when the flag is off' do
       stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'off'))
       sign_in create(:user, :admin)
