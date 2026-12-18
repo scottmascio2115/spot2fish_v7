@@ -139,4 +139,62 @@ RSpec.describe 'Fish (species pages)', type: :request do
       expect(winter_section).to be_present
     end
   end
+
+  # QA (S2F-086): the examples above run on a fixed file. These render the
+  # committed db/data/fish_winter.yml itself, so a real entry that breaks the
+  # page (markup in the copy, a source URL leaking, a missing heading) fails here.
+  describe 'GET /fish/:slug winter section with the committed copy' do
+    before { WinterSpeciesNotes.reset! }
+    after { WinterSpeciesNotes.reset! }
+
+    it 'shows each committed entry on its species page, under its heading, with no source URL' do
+      expect(WinterSpeciesNotes.all).not_to be_empty
+
+      WinterSpeciesNotes.all.to_a.each do |note|
+        fish = create(:fish, name: note.name, water_type: 'freshwater')
+        get fish_page_path(fish.slug)
+
+        section = response.parsed_body.at_css('section#winter')
+        expect(section).to be_present, note.name
+        expect(section.at_css('h2').text.strip).to eq(FishHelper::WINTER_HEADING.fetch(note.setting))
+        expect(section.css('p').first.text).to eq(note.text)
+        expect(section.text).to include('does not report or judge ice conditions')
+        expect(response.parsed_body.css('section#winter').size).to eq(1)
+
+        sources = YAML.safe_load_file(WinterSpeciesNotes::PATH).find { |e| e['name'] == note.name }['sources']
+        sources.each { |url| expect(response.body).not_to include(URI.parse(url).host), "#{note.name}: #{url}" }
+      end
+    end
+
+    it 'places the section after the facts list and before "Where to catch"' do
+      angler = create(:user)
+      walleye = create(:fish, name: 'Walleye', water_type: 'freshwater')
+      create(:catch, :public, user: angler, fish: walleye, spot: create(:spot, :public, name: 'Ice Bay'))
+
+      get fish_page_path('walleye')
+
+      body = response.body
+      expect(body.index('id="winter"')).to be > body.index('</dl>')
+      expect(body.index('id="winter"')).to be < body.index('Where to catch Walleye')
+    end
+
+    it 'shows the section in the iOS app variant too' do
+      native_ua = 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone'
+      create(:fish, name: 'Walleye', water_type: 'freshwater')
+
+      get fish_page_path('walleye'), headers: { 'User-Agent' => native_ua }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.at_css('section#winter h2').text).to eq('In winter and through the ice')
+    end
+
+    it 'shows a signed-in member the section when the flag is on' do
+      create(:fish, name: 'Walleye', water_type: 'freshwater')
+      sign_in create(:user)
+
+      get fish_page_path('walleye')
+
+      expect(response.parsed_body.at_css('section#winter')).to be_present
+    end
+  end
 end

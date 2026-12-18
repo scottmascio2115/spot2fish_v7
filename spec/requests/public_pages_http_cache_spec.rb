@@ -291,6 +291,28 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Walleye roam the flats at last light late in the season.')
     end
+
+    # QA (S2F-086): at the admins stage the flagged page is one admin's view.
+    # It must never be shared-cached, and a guest revalidating with the admin's
+    # validator (same browser, after sign-out) must get the guest page.
+    it "keeps an admin's flagged page private and gives a guest with its ETag the page without the section" do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+      admin = create(:user, :admin)
+
+      sign_in admin
+      get path
+      expect(response.body).to include('id="winter"')
+      expect(response.headers['Cache-Control']).to include('private')
+      expect(response.headers['Cache-Control']).not_to include('public')
+      admin_etag = response.headers['ETag']
+
+      sign_out admin
+      conditional_get(path, admin_etag)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('id="winter"')
+      expect(response.headers['Cache-Control']).to include('public')
+      expect(response.headers['ETag']).not_to eq(admin_etag)
+    end
   end
 
   describe 'pages that list no spots' do

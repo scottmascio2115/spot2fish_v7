@@ -63,6 +63,20 @@ RSpec.describe WinterSpeciesNotes do
     expect(advice.grep(forbidden)).to be_empty
   end
 
+  # QA (S2F-086): the pattern above needs a digit before an inch unit and a word
+  # boundary before "safe". Ice-safety copy can dodge both ("unsafe ice",
+  # "four inches of clear ice"), so the committed copy is also held to a plain
+  # substring check, and to plain text (the partial prints it as one paragraph).
+  it 'no winter text mentions safety, thickness or inches in any form, and it is plain text' do
+    entries.each do |entry|
+      text = entry.fetch('text')
+
+      expect(text).not_to match(/safe|thick|inch|thin ice/i), entry.fetch('name')
+      expect(text).not_to match(%r{[<>*_#\[\]]|https?://}), entry.fetch('name')
+      expect(text.strip).not_to include("\n"), entry.fetch('name')
+    end
+  end
+
   describe '.for' do
     let(:data) do
       [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => 'Walleye text.',
