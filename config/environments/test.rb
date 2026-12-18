@@ -110,6 +110,10 @@ Rails.application.configure do
     }
     config.action_mailer.default_url_options = { host: '127.0.0.1', port: ENV.fetch('PORT', 3000).to_i }
 
+    # NWS (NwsForecast) at the stub server's root, so the forecast URL its
+    # points answer names passes the client's same-host and /gridpoints/ checks.
+    config.x.nws_base_url = "http://127.0.0.1:#{ENV.fetch('E2E_STUB_PORT', 4010)}"
+
     # Query count per request, as a response header, for the performance gate
     # (e2e/gates/performance.spec.ts).
     require_relative '../../e2e/support/request_stats'

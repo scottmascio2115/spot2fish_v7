@@ -51,8 +51,11 @@ Rails.application.routes.draw do
     resources :comments, only: %i[index create destroy]
   end
 
-  # A trip is created, shown and deleted; there is no edit form.
-  resources :trips, except: %i[edit update]
+  # A trip is created, shown and deleted; there is no edit form. Its page
+  # lazy-loads the members-only Forecast card from GET /trips/:id/forecast.
+  resources :trips, except: %i[edit update] do
+    get :forecast, on: :member
+  end
 
   get 'feed', to: 'feed#index'
   resources :posts, only: %i[show create destroy] do
