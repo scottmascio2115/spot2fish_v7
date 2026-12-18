@@ -1,6 +1,6 @@
 <%# Smart catch form (S2F-100): only a fresh "Log a catch" (GET new, flag on)
     carries the prefill controller and the own recent baits per spot; a failed
-    save's re-render never moves a submitted bait. %>
+    save (shown again with what was sent) keeps the submitted bait. %>
 <% prefill = action_name == 'new' && @prefill_baits %>
 <% form_data = { controller: 'file-preview',
                  action: 'turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd' } %>
