@@ -391,3 +391,8 @@ the bottom. Format:
 - 2026-12-18 S2F-089 merged f6a877d (rollback v221). Started S2F-090 and S2F-092 developers from main f6a877d (release tomorrow; cap 6/6 today).
 - 2026-12-18 S2F-089 released as v222 (gate 50289492780 success, Sentry watch healthy 30 min). No rollback.
 - 2026-12-18 S2F-089 released v222 healthy. S2F-092 PR 347 (e6b28d6) and S2F-090 PR 348 (e31b84a) built, CI green -> review. S2F-082 (schema) dev started; S2F-083 still waits on S2F-074 per its depends_on.
+- 2026-12-18 S2F-090 review approve (e31b84a), S2F-092 review approve (e6b28d6) -> QA. S2F-082 PR 349 (34e16a3) -> review.
+- 2026-12-18 S2F-090 QA pass (tests-only 3b93d9b; F1 -> I-057). S2F-092 QA pass (tests-only cb47543). Both in_checks. S2F-082 review approve -> QA. S2F-091 dev started from S2F-090 branch head 3b93d9b (catch up after 090 merges). Follow-ups I-055, I-056 filed.
+- 2026-12-18 S2F-092 risk auto_merge/medium (cb47543) -> ready_to_release. S2F-090 risk hard_stop only for Scott-approved spot_bite_reports entry (3b93d9b, 100% cov) -> ready_to_release. S2F-082 QA pass (tests-only 542b6ae) -> in_checks. S2F-091 PR 350 (8006941, on top of 090) -> review. I-057 (Mark Spot overlap), I-058 (spot_patterns spec flake) filed.
+- 2026-12-18 S2F-082 risk auto_merge/medium (542b6ae), migration-guard pass -> ready_to_release. S2F-091 review approve (8006941; reported item disappears via shared flow, accepted) -> QA.
+- 2026-12-18 S2F-091 QA pass (tests-only 281063e). Risk deferred until S2F-090 merges and 091 is caught up (its diff vs main still carries 090's flag entry). Release order from 05:00Z 12-19: 090, 092, 082, then 091 (catch-ups between).

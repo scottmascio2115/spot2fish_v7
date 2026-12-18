@@ -1,7 +1,7 @@
 ---
 id: S2F-090
 title: '"How was it?" on a spot page: post a bite report (with optional ice thickness) and see your own'
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-090-bite-report-form-and-own-list
 depends_on: [S2F-089]   # table, model, rules
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, flag-rollout, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: hard_stop/high
 pr: null
 ---
 
@@ -120,3 +120,67 @@ For the reviewer:
 - Not done: no `config/mutation.yml` subject for the controller (it is a gate path, and touching it would add a second gate_integrity stop); worth a follow-up idea if wanted.
 - Extra e2e: `e2e/features.spec.ts` read-safe check (S2F-089 follow-up "add an e2e test once members can create bite reports"), using `present || !bootedLocally`, no `test.skip`.
 - Local env only (not in the repo): Playwright 1.65.2 wants chromium_headless_shell-1255, the image has 1243 and cdn.playwright.dev is blocked, so I symlinked `/opt/pw-browsers/chromium_headless_shell-1255` -> `-1243` to run `bin/e2e`.
+
+## Review
+History: round 1 (2026-12-18), this one.
+
+Verdict: approve
+
+Reviewed PR 348 at head e31b84a460f074f21e742012b813915a88c9625f against main f6a877d (merge-base f6a877d), full diff read. `CI gate` on e31b84a: completed success. Ran locally (TEST_DATABASE_NAME=spot2fish_test_s2f090_review): spot_reports request + helper specs, ownership, native CSRF and location-privacy sweeps, public_spots, user_smoke_test: 303 examples, 0 failures.
+
+Findings: none blocking.
+
+Privacy audit (privacy-auditor checklist, run by the reviewer on the diff): 0 findings (0 HIGH / 0 MED / 0 LOW).
+- Raw coordinates: `_form` and `_own_list` render no coordinate, map or other angler's name (request spec "never renders coordinates or a map" with a 45.123456/-93.654321 spot). The 422 re-render reuses `spots/show` -> `spots/_spot`, which goes through `display_lat/display_long(current_user)`, so non-owners still get rounded coordinates; the POST URL carries only ids.
+- Public surfaces: no GET route, nothing skips `authenticate_user!`/`ensure_eula!`; public spot page, sitemap, feed and discover untouched (`public_spots_spec` guest and signed-in, `e2e/pages.spec.ts` assertion).
+- Param trust: spot from the route + `Spot#viewable_by?` + `hide_from_blocked!` both ways + under-review 404; report only from `current_user.spot_reports.where(spot: @spot)`; strong params permit bite/note/ice only (spec posts a foreign `spot_id`/`user_id` and checks they are ignored).
+- `SpotReport.crew_recent` is correctly not used here: this card shows only the viewer's own reports, a strict subset of `SpotReport#viewable_by?` (author always). The crew panel and its `crew_recent` use are S2F-091's audit.
+- Ice copy: "Ice: 6.5 in (angler-reported, Dec 17)" plus `ICE_DISCLAIMER`; helper spec and journey assert no safe/verified/confirmed; no ice -> no line, no disclaimer.
+
+Flag: `spot_bite_reports` entry appended at the end of `flags:`, only `NewFlagEntries::FIELDS` keys, `class: privacy` (correct: S2F-091 shows one member's dated presence to others), no other registry line touched, no `FEATURE_SPOT_BITE_REPORTS` set anywhere in the repo, so it is off in production. Scott approved the entry; `bin/risk-score` reports only this gate_integrity path, as the card expects.
+
+Scope: `app/models/concerns/smoke_account.rb` (+ `spec/models/user_smoke_test_spec.rb`) and the `e2e/features.spec.ts` read-only check are outside the card's file list but are the two hand-overs S2F-089's review/QA addressed to this card; `spec/coverage/floor.rb` only tightens (new controller at 100/100). Accepted.
+
+Test-driven: dffe96a (tests only) precedes e31b84a (code); `## Dev` has Red first lines. Test edits in the code commit checked: the journey URL regex now accepts a missing `#bite_reports` (Turbo drops the fragment; the redirect's anchor is asserted in the request spec), the helper time-zone example was replaced by one that still fails without `in_time_zone`, and the destroy ownership rule dropped `expect(reached)...` because the card's design has the action run and look the report up among the member's own. None loosens a pre-existing test.
+
+Optional:
+- `spec/requests/spot_reports_spec.rb` (DELETE block): no request spec for destroy on a spot the author can no longer view (unshared, blocked either way, under review). Today that is a 404 by design (card: `set_viewable_spot` on both actions), so an author who loses access cannot delete their own report, which the spot's owners may still see for 7 days. Suggest a follow-up idea: let an author always delete their own bite report (`current_user.spot_reports.find`), with request specs for those cases.
+- Mutation: no `config/mutation.yml` subject for `SpotReportsController` (a gate path; adding it here would widen the hard stop). Worth a follow-up idea: a subject on `#set_viewable_spot`, `#spot_report_params` and `#destroy` with `spot_reports_spec` + `ownership_sweep_spec`, since a wrong line there is an authorization hole. The 100/100 coverage floor covers it meanwhile.
+- `docs/feature_flags.yml` `added: "2026-12-18"`: correct it if the merge lands on another day.
+
+Review-only principles: 1 ok · 2 n/a · 3 ok (`rubocop:disable Spot2fish/UnscopedParamsFinder` at spot_reports_controller.rb:40, reason true: `viewable_by?` on the next line) · 4 n/a · 5 ok (form not in a turbo-frame; 422 render, redirects; `block_suspended_poster` already answers turbo_stream) · 6 n/a · 7 n/a · 8 n/a · 9 ok (suspension stub is the input, not the controller under test) · 10 ok (Block both ways enforced; own reports show the "Under review" chip, Reportable unchanged) · 11 ok (journey runs desktop and Pixel 7; no system spec added) · 12 ok
+
+## QA
+History: round 1 (2026-12-18), this one.
+
+Tested PR 348 at e31b84a in /home/user/wt/S2F-090 (TEST_DATABASE_NAME=spot2fish_test_s2f090_qa). Pushed tests only: **3b93d9b** "Add QA tests for S2F-090 bite reports" (`spec/requests/spot_reports_spec.rb` describe "QA: boundaries, Turbo submits, escaping and other surfaces", 10 examples; `e2e/journeys.spec.ts` "bite reports: no bite chosen and a repeat are refused on the page, and a dismissed confirm deletes nothing"). Re-score risk on the new head.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | "How was it?" card for owner / share recipient / public-spot member; post -> "Bite report posted." -> top of own list | pass | `spot_reports_spec` "an owner, a share recipient and a member on a public spot can post", "shows the new report at the top..."; journey (desktop + Pixel 7) passed via `bin/e2e`; manual on :3090 as QA Friend (Public Pier, Shared Creek) and QA Admin: `/tmp/s2f090qa_shots/desktop-1-card.png`, `desktop-4-posted.png`, `pixel7-4-posted.png`; Turbo Native UA: card renders (`app-variant-owner.png`) |
+| 2 | Refusals: signed out, no terms, not viewable / blocked either way = 404, suspended, invalid 422 with field error, 6 h repeat, 21st/day | pass | developer's named examples + ownership sweep pass; QA added: Turbo submits (422 returns HTML, suspended gets turbo-stream message, hidden/missing spot 404 with "Record not found"), edges accepted (note 140, ice 0.5, ice 60), non-owner 422 page keeps coordinates fuzzed; browser: no bite -> "Choose how the bite was." (`pixel7-2-no-bite-error.png`), repeat -> "You reported this spot in the last 6 hours" (`*-5-repeat.png`), QA Friend on the honey hole -> /spots "Record not found"; ice 61 is refused client-side by `max` (server 422 covered by spec) |
+| 3 | Own list: own only, newest first, max 10, Today/Yesterday/"Dec 14", Under review chip, Delete after confirm; others' report 404; no section without reports | pass | developer's named examples; QA: note markup escaped, suspended member can still delete, blocked member's delete 404 (by design); browser: confirm "Delete this bite report?", dismiss keeps the row, accept removes it and the section (new journey + manual, both widths) |
+| 4 | Ice line "Ice: 6.5 in (angler-reported, Dec 17)" + state-agency line; never safe/verified/confirmed; no ice -> nothing | pass (with finding F1) | helper spec 4 named examples; journey regex + no `\b(safe|verified|confirmed)\b`; manual: "Ice: 6.5 in (angler-reported, Dec 18)" + disclaimer, word check false on both widths |
+| 5 | Flag off: page as before, POST/DELETE 404; public pages, sitemap, feed, discover never show form/report | pass | "flag off: no card, no list, both routes 404"; QA: `FEATURE_SPOT_BITE_REPORTS=admins` -> member gets no card + 404, admin gets both; feed, discover, sitemap.xml, /fishing-spots never contain a report note, the form or "angler-reported"; `public_spots_spec` guard; `e2e/pages.spec.ts` and `features.spec.ts` checks passed via `bin/e2e` |
+
+Findings
+- F1 (non-blocking, UI, fix before widening the flag): on Pixel 7 at the bottom of the spot page the fixed "Mark Spot" FAB overlaps the last own-list row, covering the end of the disclaimer ("...agency before going out."); measured disclaimer 683-722px vs FAB 715-763px in an 839px viewport. Screenshot `/tmp/s2f090qa_shots/pixel7-6-bottom-viewport.png`. Repro: phone width, own spot with one ice report, scroll to the bottom. Suggest bottom margin on the bite-reports section (or page) clearing the FAB.
+- Note: a signed-out POST without a CSRF token gets 422 (forgery protection) before the sign-in redirect; with a token (spec) it redirects to sign-in. Expected.
+
+Time: card specs + `spec/models/spot_report_spec.rb` (136 examples) pass under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day; all dated records created under `travel_to`.
+Test worth: each criterion has an asserting example that fails if the guard/limit/label flips (checked against the controller, helper and partials); no mutation subject is touched (`config/mutation.yml` not in the diff). Tests accompany code and changed-lines coverage reported ok by the developer at e31b84a; CI gate green there.
+Ran: `bin/verify --fast` (pass), `bin/spec-for --no-system` (2633 examples, 0 failures), `bin/lint`, `bin/test-hygiene`, `bin/e2e` for the two bite-report journeys (desktop + mobile), the pages and features bite checks. Not run: full `bin/verify` (CI gate on 3b93d9b is the full run).
+iOS: card is `ios: false`; Turbo Native UA renders the card in the `:app` layout.
+
+Verdict: pass
+
+## Risk
+Verdict: hard_stop
+- Head 3b93d9b vs origin/main: tier high, 45 structural points (spot_privacy +20 app/views/spots/show.html.erb, routes +5 config/routes.rb, size +20; 20 files, 1065 lines).
+- Changed-line coverage 100.0% (45/45); tier high needs 95%. Full suite (system specs excluded, no Chrome in this session): 5252 examples, 0 failures, 63 pending; line 97.73%, branch 90.50%. System specs and the rest ran in CI.
+- CI gate on 3b93d9b: completed, success. No failed check among the check runs.
+- Hard stop: gate_integrity, docs/feature_flags.yml. The diff to that file is only the appended entry spot_bite_reports (class privacy, added 2026-12-18, 11 lines, no existing entry changed). Nothing in the diff sets the flag on (no FEATURE_SPOT_BITE_REPORTS anywhere), so it starts off. No other gate path (workflows, loop scripts, lint or security config) is touched; docs/app_map.yml and spec/coverage/floor.rb (adds a 100/100 floor for the new controller) are not hard-stop paths.
+- Scott's approval of exactly this entry is recorded in work/decisions.md line 352 (decision card, 2026-12-18 00:45Z, "Yes, build it"). The script cannot read that, and the scorer does not lower a verdict, so the verdict stays hard_stop. The releaser applies the recorded approval (needs_scott, answered) at merge.
+- Gaps: 0. Raises: none.
+- Note: app/models/concerns/smoke_account.rb adds spot_reports to CONTENT_ASSOCIATIONS (spec in spec/models/user_smoke_test_spec.rb); reviewed, no concern.
+- History: first scoring round.

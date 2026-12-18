@@ -566,3 +566,37 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: reproduce with `--repeat-each 20 --retries=0` on journeys-mobile under CPU throttling (as done for I-031); if confirmed, make `chooseOption` also wait for the select's `closed` event before returning, and have the test wait for the row count to reach 2 right after "Add Spot" with a short expect timeout so a lost click fails fast and names itself. If the click is lost for real users too (a tap on "Add Spot" while the menu closes does nothing), fix the form and say so. Add a row to docs/test_reliability.md.
 - Value: medium  ·  Effort: S
 - Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
+
+## I-055: An angler can always delete their own bite report
+- Kind: health
+- Source: reviewer (S2F-090, PR 348)
+- Status: new
+- Problem: `SpotReportsController#destroy` first loads the spot through `viewable_by?`, the block check and the under-review check, so an author who has lost sight of the spot (share removed, blocked either way, spot under review) gets 404 and cannot delete their own report, while the spot's owners may still see it for 7 days.
+- Proposal: let destroy find the report from `current_user.spot_reports` alone (author always may delete), keep create's checks as they are; request specs for each lost-access case.
+- Value: medium (privacy: the author controls their own words)  ·  Effort: S
+- Risks: must not let anyone but the author delete; the ownership sweep spec rule for destroy changes with it.
+
+## I-056: Mutation testing for SpotReportsController
+- Kind: health
+- Source: reviewer (S2F-090, PR 348)
+- Status: new
+- Problem: the new controller decides who may post or delete a bite report, but has no `config/mutation.yml` subject (left out of S2F-090 so that PR had only one gate_integrity stop). A 100/100 coverage floor holds it meanwhile.
+- Proposal: add a subject for `SpotReportsController#set_viewable_spot`, `#spot_report_params`, `#destroy`, checked by spot_reports_spec and ownership_sweep_spec, plus the path in .github/workflows/mutation.yml.
+- Value: medium  ·  Effort: S
+- Risks: gate_integrity paths: needs Scott's OK to merge.
+
+## I-057: Fixed "Mark Spot" button covers the end of the bite-report ice disclaimer on phones
+- Kind: polish
+- Source: qa (S2F-090, PR 348)
+- Status: new
+- Problem: on Pixel 7 at the bottom of a spot page, the fixed "Mark Spot" button (715-763px) covers the end of the state-agency ice line (683-722px). Same family as the /trophies "Mark Spot" overlap noted in flag rollout.
+- Proposal: bottom padding on pages with the fixed button (or on the bite-reports section) equal to the button's height; e2e check that the disclaimer's last line is not under the button at 390px.
+- Value: medium (safety copy must be readable)  ·  Effort: S. Fix before spot_bite_reports widens past admins.
+
+## I-058: spot_patterns "renders no coordinates in the panel" spec flakes on random coordinates
+- Kind: health
+- Source: developer (S2F-091)
+- Status: new
+- Problem: `spec/requests/spot_patterns_spec.rb` "renders no coordinates in the panel" failed once locally (seed 44066): the factory's random coordinates rounded to "2.5", which matched a "12.5" catch length in the panel. Passes on rerun.
+- Proposal: give the spec fixed coordinates with digits that can't appear elsewhere in the panel, or match coordinates as whole tokens (word boundaries / full lat,long pair).
+- Value: medium (unrelated PRs go red)  ·  Effort: S. Must not loosen the privacy check.

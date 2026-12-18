@@ -1,7 +1,7 @@
 ---
 id: S2F-092
 title: A bite report makes an angler active, and admins see bite reports per week
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-092-bite-reports-count-as-active
 depends_on: [S2F-089]   # the spot_reports table and model
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: null
 ---
 
@@ -90,3 +90,67 @@ Fixed choices the developer must follow. Do not invent alternatives.
   3. `WinbackAudience.lapsed`: rubocop's AbcSize failed with a third `where.not`, so the three recent-activity checks became one `where.not(active_since(...))` (an OR of the three EXISTS; NOT (a OR b OR c) is the same filter). The "did something once" OR is still catches and saves only.
   4. `AnglerActivity` now names its arms in `SOURCES = [Catch, UserSpot, SpotReport]`; the union is a left fold of `UnionAll`, the `UserSpot` table alias is unchanged. A bite report under review still counts as activity (as a reported catch does).
   5. `bite_report_stats` under_review: `COUNT(*) FILTER (WHERE EXISTS (<pending Report for this SpotReport>))`, built from `Report.pending` with `to_sql` (an Arel `exists.to_sql` kept its `$n` bind and clashed with the outer query's binds).
+
+## Review
+- History: round 1 (this one).
+
+Verdict: approve
+
+Reviewed PR 347 at head e6b28d6e1db5e1680e01af61d422d7874dee6ea6 against main f6a877d51a5696ebd67dbad46282deb8d1087e10 (merge-base, current origin/main). `CI gate` on e6b28d6: completed / success. Touched specs run locally: 180 examples, 0 failures.
+
+Findings: none.
+
+Checked:
+- Criteria 1-5 are implemented, and each has the test the card names. The Red-first lines match commit b53013e (specs only), which comes before e6b28d6 (code). Three tests are guards that were already green before the code ("leaves out smoke-test and official anglers' bite reports", "a bite report alone does not put an angler in the audience", the 1-vs-20 query count). The card names all three, and each pins behaviour a wrong change would break. No test was deleted, skipped or loosened: the three `admin_spec.rb` edits make the copy assertions stricter.
+- `WinbackAudience.lapsed` restructure: I printed the SQL both ways. The new form is `... AND NOT ((EXISTS c OR EXISTS s) OR EXISTS r)`. The card's form is `... AND NOT EXISTS c AND NOT EXISTS s AND NOT EXISTS r`, with the same 30-day bound (`created_at > now - QUIET`) and the same `catches`/`user_spots`-only "did something once" OR. EXISTS is never NULL, so De Morgan holds exactly: the same rows are filtered, plus anglers with a recent bite report. The audience can only shrink. `activity(SpotReport)` reads the raw arel table (no default scope), so reports under review still count, as catches do. `WinbackMailer`, its caps and the flag are untouched.
+- Departure 1 (placement after `_smart_catch_form`): fine. The section still comes after `_spot_patterns`, S2F-101's ordering pin is kept, and the request spec asserts the order.
+- Departure 2 (trophy notices and welcome-back card hints): fine. `trophy_notice_stats` (`events_after_trophy_notice`) and `welcome_back_counts` (`WELCOME_BACK_CONVERTED_SQL` over `AnglerActivity.events`) both now count bite reports, so the old copy would be false. The design decision covers "any admin copy that defines active". The win-back email card (`WINBACK_CAME_BACK_SQL`) is correctly left alone.
+- `bite_report_stats`: one `pick` query. The interpolated `to_sql` holds only constants (enum value, class name), with no input from params. `bite_reports_per_week` uses the same population and weeks and is zero-filled.
+- Authorization: `Admin::BaseController` gate unchanged. The member-refused spec checks it.
+- Privacy audit (privacy-auditor checklist run in this review): No findings. The new section shows four counts and a weekly count chart: no names, emails, notes, spot names, coordinates or links (the request spec asserts these are absent). No new route, public surface, param read or third-party send.
+- app_map: `admin`, `feed` and `email` notes are updated and truthful. The new partial is covered by the `app/views/admin/**` glob.
+- Scope: within the card. No `docs/feature_flags.yml` change, no `RankingSeed`/`AnglerRanker` change, no member-facing copy change.
+- Untrusted input: the idea is I-053, `Source: market`. The diff adds no outbound host and no text copied from another app.
+- Gates: no coverage skips added, `config/mutation.yml` untouched, no new GET route, `e2e/journeys.spec.ts` asserts the section (the card names this file).
+
+Optional (non-blocking):
+- `app/services/admin_metrics.rb:46` comment "with a catch or saved spot" above `WELCOME_BACK_CONVERTED_SQL` is now stale (it reads `AnglerActivity.events`).
+- `app/services/admin_metrics.rb:232` and `:289` comment lines were edited in place but not re-wrapped; they are now much longer than the lines around them.
+- The welcome-back tile label "Logged within 7 days" could read "Active within 7 days" now that bite reports count. That is copy outside the card's scope, so leave it for a later card.
+
+Review-only principles: 1 ok · 2 n/a (admin-only) · 3 ok (no new disables; the `Metrics/ClassLength` disable on AdminMetrics was already there) · 4 n/a · 5 n/a · 6 n/a (WelcomeBack comment only, no feed code) · 7 ok (all in AdminMetrics) · 8 n/a · 9 ok (three guard tests named by the card, no stub of the thing under test; the flag-off stub is not the subject) · 10 ok (counts only, no new way to see or act on content) · 11 ok (existing admin-metric-grid markup; Playwright journey runs desktop and mobile; sibling admin sections have no system spec) · 12 ok
+
+## QA
+- History: round 1 (this one), 2026-12-18, head e6b28d6 -> cb47543 (QA tests only).
+
+Tested PR 347 in /home/user/wt/S2F-092 (test DB `spot2fish_test_s2f092_qa`, private dev DB `spot2fish_s2f092_qa_dev`, server on :3092). Flag note: the card's `spot_bite_reports` flag does not gate any of this card's code; the dev spec stubs it off and the section shows zeros.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | `AnglerActivity.events` has bite reports (real non-official anglers), `last_active_at` takes the latest of three | pass | `spec/services/angler_activity_spec.rb` 3 named examples green; QA added "counts a bite report under review (QA)" (fails on main) |
+| 2 | /admin Active and "active (<30 days)" count a bite-report-only angler; hint names bite reports | pass | `spec/services/admin_metrics_spec.rb` 2 named examples + `spec/requests/admin/dashboard_spec.rb` "the active anglers hint names bite reports" green; QA added "weekly_active_anglers counts an angler with a catch and a bite report once (QA)" (guard, green on main too); live: Active (<30 days) went 21 -> 22 after QA Friend's bite report; hint seen at 1280 and 390 px (`/home/user/wt/S2F-092/tmp/qa-s2f092/winback-{desktop,phone}.png`) |
+| 3 | No welcome-back card with only a bite report in the last 30 days; no win-back recap; bite-report-only angler never in the audience | pass | named `welcome_back_spec` / `winback_audience_spec` examples green; QA added `spec/requests/feed_welcome_back_spec.rb` "bite reports (QA S2F-092)" (GET /feed: no card when the only recent activity is a bite report under review, which fails on main; card still shown for a bite report older than 30 days) and `spec/jobs/winback_email_job_spec.rb` "bite reports (QA S2F-092)" (flag on: recent and under-review reporters are not sent, a 45-day-old report is sent, a bite-report-only angler is not; fails on main); live runner on the dev DB: audience = only the plain lapsed angler; welcome-back eligibility false for a recent reporter |
+| 4 | "Bite reports" section: 7-day counts, anglers, ice, under review, weekly chart on the same weeks; counts only; real anglers; any flag stage | pass | dev request + unit specs green; QA added "bite_report_stats counts a twice-reported bite report once (QA)" (fails on main: no method); `bin/e2e e2e/journeys.spec.ts -g "admin: dashboard, analytics, reports queue"` 2 passed (desktop + mobile); live /admin as QA Admin shows 2 / 2 / 1 / 1 (a 9-day-old report is left out of the tiles and shown in the previous week's bar), 12 weeks; no note, spot name, angler names or links in the section; no horizontal overflow at 390 px (`/home/user/wt/S2F-092/tmp/qa-s2f092/bite-reports-{desktop,phone}.png`); a member is sent to / and a signed-out visitor to sign-in |
+| 5 | Fixed number of aggregate queries | pass | "bite_report_stats is one query", "bite_reports_per_week is one query", dashboard 1-vs-20 query count green; a 1-to-20 change would fail them |
+
+Other checks:
+- Proven against main app files (`git checkout origin/main -- app/services/{admin_metrics,angler_activity,winback_audience}.rb app/views/admin/dashboard/index.html.erb`): 4 of 6 QA examples fail; the 30-day boundary feed example and the distinct-angler example are guards and pass on both.
+- SPEC_CLOCK utc-midnight, month-end, year-end, leap-day: the card's specs plus `winback_email_job_spec` and `feed_welcome_back_spec` give 214 examples, 0 failures for each value. Every new example freezes the clock.
+- Mutation in my head: flip the QUIET bound, drop the SpotReport arm, use JOIN instead of EXISTS for under review, or drop the anglers filter, and a named example fails for each. `config/mutation.yml` lists no file this card touches.
+- PR checks on e6b28d6: `CI gate`, `Tests accompany code` and `Changed JS lines` green; `bin/changed-lines-coverage --only ruby` 19/19.
+- Ran: `bin/verify --fast` pass; `bin/spec-for --no-system <card files>` 2542 examples, 0 failures. The full `bin/spec-for` ran `spec/system`, which fails locally on every example because ChromeDriver does not match the installed Chrome (an environment problem). CI's RSpec runs them and is green on e6b28d6.
+- Pushed test-only commit cb47543 (4 spec files). Re-score risk on the new head.
+
+Verdict: pass
+
+## Risk
+- History: round 1 (this one), head cb47543.
+
+Verdict: auto_merge
+
+- Tier medium; 25 structural points (+5 admin: `app/services/admin_metrics.rb`, `app/views/admin/analytics/engagement.html.erb`, `app/views/admin/dashboard/_bite_reports.html.erb`; +20 size, 19 files, 616 lines). No hard stops. Script exit 0.
+- Changed-line coverage 100.0% (19/19), tier needs 90%.
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5217 examples, 0 failures, 63 pending (Azurite not reachable, environment only). System specs rely on CI.
+- CI gate on cb47543: completed / success (RSpec incl. system leg, Playwright e2e, RuboCop, Brakeman, Vitest, Tests accompany code, Changed JS lines all success).
+- Sanity check (raise only): no gaps. WinbackAudience can only shrink (reviewer printed the SQL both ways); /admin section shows counts only; no new route, public page, coordinates or email send.
+- Gaps: none (0).
