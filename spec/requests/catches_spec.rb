@@ -808,3 +808,127 @@ RSpec.describe 'Catches', type: :request do
     expect(response).to redirect_to(new_user_session_path)
   end
 end
+
+# S2F-100 QA: unhappy paths for the smart catch form the developer's examples
+# above do not reach (stranger's spot link, a spot only shared with you, a
+# failed save that sent nothing, update, the iOS shell, signed out).
+RSpec.describe 'Catches smart catch form (QA)', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:user) { create(:user) }
+  let(:fish) { create(:fish, name: 'Largemouth Bass') }
+  let(:spot) { create(:spot, users: [user], name: 'Secret Lake') }
+  let(:now) { Time.zone.local(2026, 6, 1, 18, 0, 0) }
+
+  around { |example| travel_to(now) { example.run } }
+
+  def form
+    response.parsed_body
+  end
+
+  def chosen_spot_ids
+    form.at_css('md-outlined-select[name="catch[spot_id]"]').css('md-select-option')
+        .select { |option| option['selected'] }.pluck('value')
+  end
+
+  def bait_value
+    form.at_css('md-outlined-text-field#catch_bait_used')['value']
+  end
+
+  def baits_json
+    JSON.parse(form.at_css('form[data-controller~="catch-prefill"]')['data-catch-prefill-baits-value'])
+  end
+
+  def own_catch(at:, ago: 1.hour, bait: nil, fish_record: fish)
+    create(:catch, user: user, fish: fish_record, spot: at, caught_at: now - ago, bait_used: bait)
+  end
+
+  it 'new for a signed-out visitor redirects to sign in' do
+    get new_catch_path
+
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
+  context 'when signed in' do
+    before { sign_in user }
+
+    it 'a stranger\'s spot_id in the link never preselects their spot or shows their bait' do
+      stranger = create(:user)
+      their_spot = create(:spot, :public, users: [stranger], name: 'Stranger Cove')
+      create(:catch, user: stranger, fish: fish, spot: their_spot, caught_at: now - 1.minute, bait_used: 'Stranger jig')
+      own_catch(at: spot, bait: 'Wacky Senko')
+
+      get new_catch_path(spot_id: their_spot.id)
+
+      expect(response).to have_http_status(:ok)
+      expect(chosen_spot_ids).to eq([spot.id.to_s])
+      expect(bait_value).to eq('Wacky Senko')
+      expect(response.body).not_to include('Stranger Cove', 'Stranger jig')
+      expect(baits_json).to eq(spot.id.to_s => 'Wacky Senko')
+    end
+
+    it 'a spot only shared with you is never preselected and its bait never rides on the form' do
+      owner = create(:user)
+      shared = create(:spot, users: [owner], name: 'Shared Only Creek')
+      create(:spot_share, spot: shared, user: user)
+      own_catch(at: shared, ago: 30.minutes, bait: 'Shared spinner')
+      create(:catch, user: owner, fish: fish, spot: shared, caught_at: now - 1.minute, bait_used: 'Owner crank')
+
+      get new_catch_path
+
+      expect(chosen_spot_ids).to eq([''])
+      expect(bait_value).to be_nil
+      expect(baits_json).to eq({})
+      expect(response.body).not_to include('Shared spinner', 'Owner crank')
+    end
+
+    it 'saves a species picked from Your usual' do
+      usual = create(:fish, name: 'Usual Walleye')
+      2.times { own_catch(at: spot, ago: 3.days, fish_record: usual) }
+
+      get new_catch_path
+      expect(form.css('#catch_fish_id_list > li').map(&:text).first(2)).to eq(['Your usual', 'Usual Walleye'])
+
+      expect do
+        post catches_path, params: { catch: { fish_id: usual.id, spot_id: spot.id, bait_used: '',
+                                              caught_at: now.strftime('%Y-%m-%dT%H:%M') } }
+      end.to change(user.catches, :count).by(1)
+      expect(user.catches.order(:id).last.fish).to eq(usual)
+    end
+
+    it 'a failed create that sent no spot and no bait is not filled in again' do
+      own_catch(at: spot, bait: 'Wacky Senko')
+
+      post catches_path, params: { catch: { fish_id: fish.id, spot_id: '', bait_used: '', caught_at: '' } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(chosen_spot_ids).to eq([''])
+      expect(bait_value).to be_blank
+      expect(response.body).not_to include('Wacky Senko', 'data-catch-prefill')
+    end
+
+    it 'a failed update shows no Your usual group and no prefill' do
+      own_catch(at: spot, bait: 'Wacky Senko')
+      old = own_catch(at: spot, ago: 3.days, bait: 'Its own bait')
+
+      patch catch_path(old), params: { catch: { caught_at: '' } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(form.css('.m3-combobox__group')).to be_empty
+      expect(form.at_css('#catch_prefill_note')).to be_nil
+      expect(response.body).not_to include('data-catch-prefill')
+    end
+
+    it 'the iOS shell (:app variant) gets the same prefill' do
+      own_catch(at: spot, bait: 'Wacky Senko')
+
+      get new_catch_path, headers: { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+      expect(response).to have_http_status(:ok)
+      expect(chosen_spot_ids).to eq([spot.id.to_s])
+      expect(bait_value).to eq('Wacky Senko')
+      expect(form.at_css('#catch_prefill_note').text.squish)
+        .to eq('Spot from your last catch: Secret Lake. Bait from your last catch there: Wacky Senko.')
+    end
+  end
+end
