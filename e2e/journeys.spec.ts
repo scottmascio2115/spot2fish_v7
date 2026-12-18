@@ -1288,6 +1288,67 @@ test.describe('angler journeys', () => {
     await expectFlash(crew, 'Record not found');
   });
 
+  // S2F-090: the "How was it?" card on a spot page (flag spot_bite_reports,
+  // on in the test environment the e2e job boots). A report is one per spot
+  // per 6 hours, so the second one goes on a second public spot.
+  test('bite reports: post a skunked day and an ice report on a public spot, see them in your own list, delete one', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'reporter' }]);
+    const lake = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Skunk Lake ${run}`, lat: 46.1, long: -94.2,
+      visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const bay = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Ice Bay ${run}`, lat: 46.3, long: -94.4,
+      visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const reporter = await signedInPage(browser, anglers.reporter);
+
+    // The card: four choices, the optional fields, and who will see the report.
+    await reporter.goto(`/spots/${lake.id}`);
+    const card = reporter.locator('#bite_reports');
+    await expect(card.getByText('How was it?')).toBeVisible();
+    for (const label of ['Skunked (no bites)', 'Slow', 'Good', 'Hot']) {
+      await expect(card.locator('.m3-bite-choice__label', { hasText: label })).toBeVisible();
+    }
+    await expect(card.getByText("Seen for 7 days by this spot's owners and anglers who follow you.")).toBeVisible();
+    await expect(reporter.locator('#own_bite_reports')).toHaveCount(0);
+
+    // A skunked day is a real result.
+    await card.locator('label.m3-bite-choice', { hasText: 'Skunked (no bites)' }).click();
+    await expect(card.getByRole('radio', { name: 'Skunked (no bites)' })).toBeChecked();
+    const note = `Nothing on jigs ${run}`;
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[note]"]', note);
+    await submitForm(reporter, card.locator('[type="submit"]', { hasText: 'Post report' }));
+    await expectFlash(reporter, 'Bite report posted.');
+    await expect(reporter).toHaveURL(new RegExp(`/spots/${lake.id}#bite_reports$`));
+    const own = reporter.locator('#own_bite_reports');
+    await expect(own.getByText('Your bite reports here')).toBeVisible();
+    const first = own.locator('.m3-bite-report').first();
+    await expect(first).toContainText('Skunked (no bites)');
+    await expect(first).toContainText('Today');
+    await expect(first).toContainText(note);
+    await expect(first).not.toContainText('Ice:');
+
+    // An ice report on the second spot: the ice line always carries the
+    // state-agency line, and never calls the ice safe.
+    await reporter.goto(`/spots/${bay.id}`);
+    await card.locator('label.m3-bite-choice', { hasText: 'Slow' }).click();
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[ice_thickness_in]"]', '6.5');
+    await submitForm(reporter, card.locator('[type="submit"]', { hasText: 'Post report' }));
+    await expectFlash(reporter, 'Bite report posted.');
+    const iceReport = own.locator('.m3-bite-report').first();
+    await expect(iceReport).toContainText('Slow');
+    await expect(iceReport).toContainText(/Ice: 6\.5 in \(angler-reported, [A-Z][a-z]{2} \d{1,2}\)/);
+    await expect(iceReport).toContainText('Not a safety guarantee. Check ice conditions with your state agency before going out.');
+    expect(await iceReport.innerText()).not.toMatch(/\b(safe|verified|confirmed)\b/i);
+
+    // Delete the first one, after the confirm; its list goes with it.
+    await reporter.goto(`/spots/${lake.id}`);
+    reporter.once('dialog', (dialog) => dialog.accept());
+    await own.locator('.m3-bite-report').first().getByRole('button', { name: 'Delete' }).click();
+    await expectFlash(reporter, 'Bite report deleted.');
+    await expect(reporter.locator('#own_bite_reports')).toHaveCount(0);
+    await expect(reporter.getByText(note)).toHaveCount(0);
+    await expect(card).toBeVisible();
+  });
+
   // S2F-042: in a hot bite, each tap's "Logged ..." snackbar used to stack in
   // #flash for five seconds and cover the Other "Log" button and "Done".
   test('bite mode: fast taps leave the Log and Done buttons clickable', async ({ browser }, testInfo) => {

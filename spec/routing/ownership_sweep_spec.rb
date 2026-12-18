@@ -80,6 +80,24 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
     end
   end
 
+  describe 'bite reports' do
+    rule_for 'spot_reports#create', "nobody can post a bite report on a spot they may not see" do
+      expect do
+        post spot_bite_reports_path(private_spot), params: { spot_report: { bite: 'slow' } }
+      end.not_to change(SpotReport, :count)
+      expect_record_not_found
+      expect(reached).not_to include('spot_reports#create')
+    end
+
+    rule_for 'spot_reports#destroy', "another angler's bite report is not deleted, even on a public spot" do
+      theirs = create(:spot_report, user: owner, spot: public_spot)
+
+      expect { delete spot_bite_report_path(public_spot, theirs) }.not_to change(SpotReport, :count)
+      expect_record_not_found
+      expect(reached).not_to include('spot_reports#destroy')
+    end
+  end
+
   describe 'catches' do
     rule_for 'catches#show', "another angler's private catch is not shown" do
       get catch_path(private_catch)

@@ -94,6 +94,20 @@ RSpec.describe 'PublicSpots', type: :request do
       expect(response.body).not_to include('-118.4988')
     end
 
+    it 'never shows bite reports or the bite report form' do
+      angler = create(:user)
+      create(:spot_report, user: angler, spot:, bite: :hot, note: 'BITE-REPORT-NOTE', ice_thickness_in: 6.5)
+
+      [nil, angler].each do |viewer|
+        sign_in viewer if viewer
+        get public_spot_path(spot.slug)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('How was it?', 'bite_reports', 'BITE-REPORT-NOTE', 'Your bite reports here',
+                                             'angler-reported')
+      end
+    end
+
     it 'renders exact coordinates and a plain Location label for a verified house spot' do
       spot.update!(verified: true)
 
