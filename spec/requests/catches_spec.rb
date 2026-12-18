@@ -1108,4 +1108,68 @@ RSpec.describe 'Catches smart catch form (QA)', type: :request do
         .to eq('Spot from your last catch: Secret Lake. Bait from your last catch there: Wacky Senko.')
     end
   end
+
+  # S2F-101 QA: the prefill marker on paths the developer's examples did not take.
+  # The clock is frozen by the enclosing describe's around hook.
+  describe 'smart catch form prefill marker (QA)' do
+    let(:kept_prefill) { { spot_id: spot.id.to_s, bait: 'Wacky Senko' } }
+
+    def catch_params(**attrs)
+      { fish_id: fish.id, caught_at: now.strftime('%Y-%m-%dT%H:%M') }.merge(attrs)
+    end
+
+    def hidden_prefill
+      response.parsed_body.css('input[type="hidden"][name^="prefill["]').to_h do |input|
+        [input['name'][/\[(.+)\]/, 1], input['value']]
+      end
+    end
+
+    it 'a signed-out create with prefill fields saves nothing and asks for sign in' do
+      expect do
+        post catches_path, params: { prefill: kept_prefill, catch: catch_params(spot_id: spot.id) }
+      end.not_to change(Catch, :count)
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    context 'when signed in' do
+      before { sign_in user }
+
+      it 'a failed save fixed with another bait is marked changed, not kept' do
+        post catches_path, params: { prefill: kept_prefill,
+                                     catch: catch_params(spot_id: spot.id, bait_used: 'Wacky Senko', caught_at: '') }
+        expect(response).to have_http_status(:unprocessable_content)
+
+        post catches_path, params: { prefill: hidden_prefill,
+                                     catch: catch_params(spot_id: spot.id, bait_used: 'Topwater Frog') }
+
+        expect(response).to redirect_to(catches_path)
+        expect(Catch.where(user: user).pluck(:logged_via)).to eq(%w[smart_form_changed])
+      end
+
+      it "a prefill naming someone else's spot cannot mark a catch kept or attach that spot" do
+        stranger_spot = create(:spot, users: [create(:user)], name: 'Not Yours')
+
+        post catches_path, params: { prefill: { spot_id: stranger_spot.id.to_s, bait: 'Wacky Senko' },
+                                     catch: catch_params(spot_id: stranger_spot.id, bait_used: 'Wacky Senko') }
+
+        record = Catch.find_by(user: user)
+        expect(record).to have_attributes(spot_id: nil, logged_via: 'smart_form_changed')
+        expect(response.body).not_to include('Not Yours')
+      end
+
+      it 'a bait differing only in case counts as changed' do
+        post catches_path, params: { prefill: kept_prefill,
+                                     catch: catch_params(spot_id: spot.id, bait_used: 'wacky senko') }
+
+        expect(Catch.where(user: user).pluck(:logged_via)).to eq(%w[smart_form_changed])
+      end
+
+      it 'a bite mode catch stays bite_mode even with prefill fields in the request' do
+        post bite_catches_path, params: { spot_id: spot.id, since: now.to_i, fish_id: fish.id, prefill: kept_prefill },
+                                headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+
+        expect(Catch.where(user: user).pluck(:logged_via)).to eq(%w[bite_mode])
+      end
+    end
+  end
 end

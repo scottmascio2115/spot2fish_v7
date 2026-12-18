@@ -808,4 +808,25 @@ RSpec.describe AdminMetrics do
       expect(queries).to eq(1)
     end
   end
+
+  # S2F-101 QA: rounding half up, not truncation, for both figures.
+  describe '#smart_catch_form_stats rounding (QA)' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    it 'rounds 2 of 3 kept up to 67 and 5 catches over 3 anglers up to 1.7' do
+      first, second, third = create_list(:user, 3)
+      [[first, 'smart_form_kept'], [first, 'smart_form_kept'], [second, 'smart_form_changed'],
+       [second, 'bite_mode'], [third, nil]].each_with_index do |(angler, via), i|
+        create(:catch, :spotless, user: angler, created_at: now - (i + 1).hours, logged_via: via)
+      end
+
+      expect(metrics.smart_catch_form_stats).to eq(
+        form_catches: 4, prefilled: 3, kept: 2, kept_pct: 67, catches_per_active_angler: 1.7
+      )
+    end
+  end
 end
