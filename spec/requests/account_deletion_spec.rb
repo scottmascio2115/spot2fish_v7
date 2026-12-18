@@ -56,6 +56,25 @@ RSpec.describe 'Account deletion', type: :request do
     expect(shared_spot.reload.users).to contain_exactly(co_owner)
   end
 
+  # allow_n_plus_one: as above, dependent-destroy loads each report's own
+  # moderation reports; bounded by the account and run once.
+  it "removes the angler's bite reports", :allow_n_plus_one do
+    co_owner = create(:user)
+    co_owned = create(:spot, :public, users: [user, co_owner])
+    elsewhere = create(:spot, :public, users: [create(:user)])
+    on_co_owned = create(:spot_report, user: user, spot: co_owned)
+    on_elsewhere = create(:spot_report, user: user, spot: elsewhere)
+    create(:report, reportable: on_elsewhere)
+    on_own_spot = create(:spot_report, user: user)
+    crew_report = create(:spot_report, user: co_owner, spot: co_owned)
+
+    expect { delete user_registration_path }.to change(SpotReport, :count).by(-3)
+
+    expect(SpotReport.where(id: [on_co_owned.id, on_elsewhere.id, on_own_spot.id])).to be_empty
+    expect(Report.where(reportable_type: 'SpotReport', reportable_id: on_elsewhere.id)).to be_empty
+    expect(SpotReport.exists?(crew_report.id)).to be(true)
+  end
+
   it 'cascades blocks in both directions' do
     user.block(create(:user))
     create(:user).block(user)

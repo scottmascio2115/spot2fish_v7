@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 # Report offensive/inappropriate feed content. Reports are polymorphic over
-# Post, Spot, Catch, Comment and Trophy and are reviewed by admins.
+# Post, Spot, Catch, Comment, Trophy and SpotReport (bite reports) and are
+# reviewed by admins.
 class ReportsController < ApplicationController
-  REPORTABLE_TYPES = %w[Post Spot Catch Comment Trophy].freeze
+  REPORTABLE_TYPES = %w[Post Spot Catch Comment Trophy SpotReport].freeze
   # Author-owned content we email the creator about (Trophies are auto-awarded,
   # not authored, so they're excluded).
-  NOTIFIABLE_TYPES = %w[Post Spot Catch Comment].freeze
+  NOTIFIABLE_TYPES = %w[Post Spot Catch Comment SpotReport].freeze
   # New reports one account may file in a rolling day. A report hides its
   # target at once and, a few items later, stops the author posting until an
   # admin has looked, so an account that could file without limit could empty

@@ -69,6 +69,7 @@ module CoverageFloor
     'app/models/concerns/photo_moderatable.rb' => { line: 100, branch: 100 },
     'app/models/concerns/reportable.rb' => { line: 100, branch: 100 },
     'app/models/report.rb' => { line: 100 },
+    'app/models/spot_report.rb' => { line: 100, branch: 100 },
     'app/jobs/moderate_photo_job.rb' => { line: 100, branch: 88 },
     'app/controllers/discover_controller.rb' => { line: 97, branch: 100 },
     'app/mailers/report_mailer.rb' => { line: 100, branch: 100 },

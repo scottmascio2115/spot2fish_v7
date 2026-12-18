@@ -35,6 +35,9 @@ class Spot < ApplicationRecord
   has_many :likes, as: :likeable, dependent: :destroy
   has_many :comments, as: :commentable, dependent: :destroy
   has_many :catches, dependent: :nullify
+  # Bite reports (SpotReport) go with the spot; destroy, not the FK cascade
+  # alone, so their pending moderation reports go too.
+  has_many :spot_reports, dependent: :destroy
   acts_as_geolocated lat: 'lat', lng: 'long'
 
   # Fill the human-readable location columns from the coordinates. Region-level
@@ -57,9 +60,7 @@ class Spot < ApplicationRecord
   # (`rake spots:normalize_states` does the same by hand).
   normalizes :state, with: ->(value) { UsStates.expand(value) }
 
-  validates :name, presence: true
-  validates :lat, presence: true
-  validates :long, presence: true
+  validates :name, :lat, :long, presence: true
 
   scope :ordered, -> { order(id: :desc) } # newest first (default)
   scope :oldest_first, -> { order(id: :asc) }

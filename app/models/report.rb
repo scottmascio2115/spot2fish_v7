@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# A user's report of offensive/inappropriate content (Post, Spot, Catch or Comment).
+# A user's report of offensive/inappropriate content (Post, Spot, Catch, Comment,
+# Trophy or SpotReport).
 class Report < ApplicationRecord
   belongs_to :user
   belongs_to :reportable, polymorphic: true

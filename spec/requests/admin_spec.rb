@@ -880,6 +880,31 @@ RSpec.describe 'Admin', type: :request do
         end.to change(Spot, :count).by(-1)
       end
 
+      it 'the reports queue lists, allows and deletes a reported bite report' do
+        author = create(:user, display_name: 'Bite Reporter')
+        bite = create(:spot_report, user: author, bite: :hot, note: 'Perch <b>stacked</b> on the drop-off',
+                                    ice_thickness_in: 6.5)
+        report = create(:report, reportable: bite)
+
+        get admin_reports_path
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('SpotReport', 'Bite Reporter',
+                                         'Hot — Perch &lt;b&gt;stacked&lt;/b&gt; on the drop-off — Ice 6.5 in')
+        expect(response.body).to include(%(name="reportable_type" value="SpotReport"))
+
+        post allow_admin_reports_path, params: { reportable_type: 'SpotReport', reportable_id: bite.id }
+        expect(report.reload).to be_dismissed
+        expect(SpotReport.not_under_review).to include(bite)
+        expect(response).to redirect_to(admin_reports_path)
+
+        create(:report, reportable: bite)
+        expect do
+          post remove_admin_reports_path, params: { reportable_type: 'SpotReport', reportable_id: bite.id }
+        end.to change(SpotReport, :count).by(-1)
+        expect(Report.where(reportable_type: 'SpotReport', reportable_id: bite.id)).to be_empty
+        expect(response).to redirect_to(admin_reports_path)
+      end
+
       it 'renders the queue with reported catches and comments without erroring' do
         create(:report, reportable: create(:catch))
         create(:report, reportable: create(:comment))
