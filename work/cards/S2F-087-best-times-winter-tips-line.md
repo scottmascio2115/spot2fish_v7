@@ -169,3 +169,8 @@ Verdict: resolved
 
 ## Release
 - 2026-12-18: merged PR 340 as e5dd5467cb619928732696286fa16a2bca14377a (squash); previous release Heroku v212 (c4cb0e46); handed to release-watcher.
+- Merge sha e5dd5467cb619928732696286fa16a2bca14377a; release Heroku v213 (previous v212, c4cb0e46), live 2026-12-18T06:01:49Z.
+- Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50236748765 completed success.
+- Sentry watch (foreground windows of 9 min, same --since 06:01:49Z): window 1 healthy (6 checks, to 06:12), window 2 healthy (6 checks, to 06:23), window 3 healthy (6 checks, to 06:34). No new issues, no uptime issue. monitor.yml latest run (2026-12-17) predates the release.
+- Nothing undone, no fix idea.
+- Status: released

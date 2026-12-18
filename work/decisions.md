@@ -377,3 +377,5 @@ the bottom. Format:
 - 2026-12-18 orchestrator: S2F-087 clean catch-up checks at 3f00f93: diff identity same, Risk auto_merge/low. ready_to_release.
 - 2026-12-18 releaser: S2F-087 merged (PR 340) as e5dd5467cb619928732696286fa16a2bca14377a; rollback target v212 (c4cb0e46); handed to release-watcher.
 - 2026-12-18 orchestrator: S2F-087 merged e5dd546 (rollback target v212 c4cb0e4); deploying, release-watcher spawned. S2F-088 catch-up meanwhile.
+- 2026-12-18 release-watcher: S2F-087 released as Heroku v213 (e5dd5467); gate run 50236748765 success; Sentry watch healthy (30+ min); no rollback.
+- 2026-12-18 orchestrator: S2F-087 released (v213, gate 50236748765 success, watch healthy). S2F-088 caught up onto e5dd546 (9c52786, CI gate success), not clean (e2e/pages.spec.ts conflict, both tests kept): attempts.conflicts 1, review, QA, risk, privacy again.

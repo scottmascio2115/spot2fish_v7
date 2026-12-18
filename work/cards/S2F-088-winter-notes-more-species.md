@@ -1,7 +1,7 @@
 ---
 id: S2F-088
 title: Winter and cold-water sections for pumpkinseed, the trouts, the basses and channel catfish
-status: ready_to_release
+status: in_review
 idea: I-052
 branch: card/S2F-088-winter-notes-more-species
 depends_on: [S2F-086]
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [test]
-attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: auto_merge/low
 pr: 341
 ---
@@ -185,3 +185,15 @@ Verdict: auto_merge
 
 ## Privacy
 privacy-auditor, PR 341 at 7b47ac4 vs 4c8d215 (2026-12-18): 0 findings. Copy and tests only; no coordinates, digits, user/spot links, routes, params or user data.
+
+## Conflicts
+History: round 1 (2026-12-18, 7b47ac4 + main e5dd546 -> 9c52786): resolved, 1 file.
+
+- Merged origin/main (e5dd546, S2F-087 #340 best-times winter line, plus trip forecast work) into the branch with `git merge`; no rebase or force-push. Merge commit 9c52786, pushed.
+- `e2e/pages.spec.ts`: both sides added a test right after the walleye winter-section test. Main (S2F-087) wanted "the best-times page links to a species' winter tips"; this card wanted "a cold-water species page shows its winter section" (largemouth). Kept both unchanged, main's first, then this card's. No other file conflicted.
+- Semantic check: S2F-087's best-times line lists `WinterSpeciesNotes.names`, so it now also links the seven new species. Its specs either stub the YAML or read the real file generically (`spec/requests/marketing_spec.rb` "links every catalog species that has a real winter note"), and its e2e only asserts the Walleye link, so no change was needed.
+- Quick checks on 9c52786: `bin/rspec spec/services/winter_species_notes_spec.rb spec/requests/fish_spec.rb spec/requests/marketing_spec.rb` 43 examples, 0 failures; `bin/e2e e2e/pages.spec.ts -g winter` 3 passed (walleye, best-times, largemouth); `bin/verify --fast` pass; `bin/lint` pass (ESLint, tsc over e2e, migration guard).
+- CI gate: completed / success on 9c52786 (Playwright e2e, RSpec, RSpec system all success).
+- Catch-up: not clean (old base 4c8d215, old head 7b47ac4, new main e5dd546, new head 9c52786). `bin/catch-up-check` reasons: merging the old head with the new main conflicts; main changed e2e/pages.spec.ts, which the card's diff touches; the card's diff of e2e/pages.spec.ts differs after the catch-up.
+
+Verdict: resolved
