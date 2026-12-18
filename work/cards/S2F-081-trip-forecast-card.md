@@ -1,7 +1,7 @@
 ---
 id: S2F-081
 title: Trip members see the weather forecast (temperature, wind, gusts, rain chance) for each trip spot on the trip page
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-081-trip-forecast-card
 depends_on: [S2F-080]   # NwsForecast and config.x.nws_base_url must be on main
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 0, qa: 1, tests: 1, conflicts: 1, refine: 1 }
-risk: more_tests/high
+risk: auto_merge/high
 pr: 339
 ---
 
@@ -175,18 +175,17 @@ Verdict: pass
 
 ## Risk
 
-Verdict: more_tests
-Tier: high (80 structural points: auth +20 rack_attack.rb, config +15 test.rb/rack_attack.rb, routes +5, raw_coordinates +15 trip_forecast.rb, size +25; 24 files, 1208 lines)
-Coverage: changed-line 100.0% (67/67), tier needs 95%. Full non-system `bin/rspec` green (5003 examples, 0 failures, 63 pending, all Azurite-not-reachable); system specs not run locally (cloud session, no Chrome), relied on CI.
-CI gate: success on d3c4661 (all checks green, incl. RSpec system, Playwright, Brakeman, Rollback safety).
+Verdict: auto_merge
+Tier: high (80 structural points: auth +20 rack_attack.rb, config +15 test.rb/rack_attack.rb, routes +5, raw_coordinates +15 trip_forecast.rb, size +25; 25 files, 1367 lines)
+Coverage: changed-line 100.0% (67/67), tier needs 95%. Non-system `bin/rspec` green (5039 examples, 0 failures, 63 pending, all Azurite-not-reachable); system specs not run locally (cloud session, no Chrome), covered by CI.
+CI gate: workflow `CI gate` completed/success on 031b012 (all 12 workflows and 30 check runs green, incl. RSpec system, Playwright, Brakeman, Rollback safety, Upgrade path). No check run literally named `CI gate` appears in the check-runs API (the workflow run does), so the verdict is read from the workflow run.
 Hard stops: none.
-Flag: docs/feature_flags.yml adds exactly one entry, `trip_forecast`, class ui (exempt), off by default. Confirmed.
-Sanity check: coordinates sent to NWS are rounded to Spot::APPROX_LOCATION_PRECISION (trip_forecast.rb position_of); forecast action is member-only (404 otherwise), flag-gated, 404 outside the 7-day window. No raise.
+Flag: docs/feature_flags.yml diff vs origin/main is exactly one new entry, `trip_forecast`, class ui (exempt), off by default. Confirmed.
+Sanity check: coordinates sent to NWS are rounded to Spot::APPROX_LOCATION_PRECISION; forecast action is member-only, flag-gated, 404 outside the window. No raise.
 
-Gaps:
-1. app/controllers/trips_controller.rb (new `forecast` action, `record_not_found` override, set_trip `only:` change; lines ~18-30 and ~113-119): script rule `request_spec_not_updated` wants spec/requests/trips_spec.rb updated or added in this PR (high-risk change). Add request-spec examples in spec/requests/trips_spec.rb: `GET /trips/:id/forecast` as a member (200), as a non-member (404, not the Spots redirect), flag off (404), trip outside the window (404), and a regression that `show`/`destroy` not-found still redirect to Spots. (Existing coverage lives in spec/requests/trip_forecast_spec.rb, which does not satisfy the rule.)
+Gaps: none (round 1 gap, request_spec_not_updated, closed by aa24b82).
 
-History: round 1 (this one).
+History: round 1 more_tests/high at d3c4661 (1 gap); round 2 (this one) auto_merge/high at 031b012 after catch-up merge.
 
 ## Tests
 History: round 1 (this one), risk gaps on d3c4661 -> test-only commit aa24b82.
@@ -214,19 +213,21 @@ Risk: `bin/risk-score` -> `Risk: auto_merge  (tier high, 80 structural points, 2
 CI gate on aa24b82: NOT RUN. PR 339 is `mergeable_state: dirty`: main moved to 4c8d215 (S2F-086, #338) and `docs/feature_flags.yml` conflicts (both append a flag entry), so GitHub starts no pull_request workflows for the head. Needs a catch-up merge (developer/orchestrator, `bin/catch-up-check`) before CI gate can go green; not done here (tests-only).
 
 ## Visual
-History: round 1 (this one), head d3c4661 vs main af2cd68.
+History: round 1 d3c4661 vs main af2cd68: pass. Round 2 (this one), head 031b012 vs main 4c8d215 (after the test-only commit aa24b82 and the catch-up merge of S2F-086).
 
-Setup: own worktree, scratch dev DB `spot2fish_visual_s2f-081` (seeded, plus a dev-login angler's "Visual Soon Trip" today..+1 with 2 Florida spots and one at -33.86,151.21; "Visual Later Trip" +10..+12; "Visual Long Trip" +3..+9 with 7 spots), `FEATURE_TRIP_FORECAST=on`, NWS served by the branch's `e2e/support/stubs.mjs` on 127.0.0.1 (nothing reached api.weather.gov; stub saw only 2-decimal positions). Base visual pages + `/trips/3,/trips/4,/trips/5`, projects desktop, mobile (Pixel 7), desktop-dark, mobile-dark (colorScheme dark), 52 shots per run; comparison run twice.
+Setup: own worktree from origin/main, scratch dev DB `spot2fish_visual_s2f-081-r2` (seeded, then a dev-login angler's "Visual Soon Trip" (id 3) today..+1 with Tampa and Marathon FL spots and one at -33.86,151.21; "Visual Later Trip" (id 4) +10..+12; "Visual Long Trip" (id 5) +3..+9 with 7 Florida spots; spots created with city set so nothing geocoded). `FEATURE_TRIP_FORECAST=on`, NWS pointed by an untracked scratch initializer at the branch's `e2e/support/stubs.mjs` on 127.0.0.1:3182 (nothing reached api.weather.gov; the stub saw only 2-decimal positions). App on 3181. Default visual pages + `/trips/3,/trips/4,/trips/5`, projects desktop, mobile (Pixel 7), desktop-dark, mobile-dark (colorScheme dark), 52 shots per run. Baseline on main: 52 written. Comparison run twice: both runs 40 passed, the same 12 failed.
 
 Differences:
-- `/trips/3`, `/trips/4`, `/trips/5`, all 4 projects, both runs: **intended**. Criterion 1 (Forecast card with period lines per spot, gusts only where present, source line), criterion 3 (Sydney spot "Forecast unavailable" beside US spots), criterion 4 ("The forecast shows up here from Tue, Dec 22." for the trip 10 days out, no frame), criterion 2 ("Later trip days appear…" and "Forecast shown for the first 5 spots." on the 7-spot trip, periods stop at Thursday = today+6). No horizontal scroll on mobile (scrollWidth 412 = clientWidth), dark mode readable, header icon renders.
-- `/profiles` mobile, run 2 only: **noise**. Angler suggestion order changes per login (`RankingSeed` from `current_sign_in_at`); not in run 1, page untouched by the diff.
-- Everything else (`/`, `/discover`, feed, spots, catches, trophies, `/trips` index, `/me/edit`, `/admin`): no difference.
-- The "Mark Spot" FAB and the mobile bottom nav sit over forecast text in full-page shots: fixed elements drawn at the viewport position, the same as on main over spot cards; not this card.
+- `/trips/3`, `/trips/4`, `/trips/5`, all 4 projects, both runs: **intended**. Same render as round 1. Criterion 1: the Forecast card shows period lines for each spot, gusts only where the forecast has them, and the source line. Criterion 3: the Sydney spot shows "Forecast unavailable" next to the US spots. Criterion 4: the trip 10 days out says "The forecast shows up here from Tue, Dec 22." with no frame. Criterion 2: the 7-spot trip shows "Later trip days appear as the forecast reaches them." and "Forecast shown for the first 5 spots.", and its periods stop at Thursday (today+6). The diff is the inserted card pushing the spot cards down; the spot cards themselves are unchanged. Mobile full-page width is 412 (the viewport width), so there is no horizontal scroll. Dark mode is readable, and the header icon renders.
+- Everything else (`/`, `/discover`, feed, `/spots`, `/catches`, `/trophies`, `/trips` index, `/profiles`, `/me/edit`, `/admin`; all 4 projects): no difference in either run. The `/profiles` order-per-login noise from round 1 did not appear this time.
+- In full-page shots, the "Mark Spot" FAB and the mobile bottom nav sit over forecast text. They are fixed elements drawn at the viewport position, the same as on main over spot cards, so this is not caused by this card.
 
-Non-blocking polish (not breakage): spot-name headings in the frame (`h6.trip-forecast__spot-name`) render at 10.7px/500 while the period lines are 16px, so the hierarchy reads inverted; the Forecast card starts flush under the "End Date" line (0px gap, where the spot cards below have a gap). Both are a small SCSS rule if wanted.
+Non-blocking polish, still open from round 1 (not breakage):
+- Spot-name headings (`h6.trip-forecast__spot-name`) are smaller than the 16px period lines.
+- The Forecast card sits flush under "End Date".
+- New this round: "Forecast unavailable" runs straight into the next spot's heading with no gap (trip 3, every project).
 
-Screenshots: /mnt/project-files/feature-loop-2026-12-18/S2F-081/visual/ (branch full pages and card crops per project and trip, main vs branch and diff for trip 3 desktop).
+Screenshots: /mnt/project-files/feature-loop-2026-12-18/S2F-081/visual-r2/ (branch full pages per project and trip, top and foot crops, main vs branch and diff for trip 3 desktop).
 
 Verdict: pass
 
@@ -242,3 +243,4 @@ History: 2026-12-18 catch-up with main 4c8d215 (S2F-086 #338), resolved.
 - Quick checks: `spec/agent_loop/flag_registry_spec.rb` + the card's specs (`spec/services/trip_forecast_spec.rb`, `spec/requests/trip_forecast_spec.rb`, `spec/requests/trip_forecast_throttle_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb`, `spec/requests/trips_spec.rb`): 218 examples, 0 failures. `bin/verify --fast` passed. CI gate on 031b012: success (run 50211746489).
 - Catch-up: not clean (old base af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, old head aa24b822c26cced569e8d9dede8fd75d1251e216, new main 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e, new head 031b012825c7a0f32bacbe12113b7a7cb842b717). Reasons from `bin/catch-up-check`: merging the old head with the new main conflicts; main changed docs/feature_flags.yml, which the card's diff touches; the card's diff of docs/feature_flags.yml differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
 - Verdict: resolved
+privacy-auditor round 2, PR 339 at 031b012 vs 4c8d215 (2026-12-18): 0 findings. Delta since round 1 is spec-only (trips_spec.rb) plus the catch-up merge; raw coordinates, public surfaces, param trust, user data and tests re-checked clean.

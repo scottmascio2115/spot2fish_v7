@@ -1,7 +1,7 @@
 ---
 id: S2F-087
 title: The best-times-to-fish page links to each species' winter tips
-status: in_qa
+status: in_checks
 idea: I-052
 branch: card/S2F-087-best-times-winter-tips-line
 depends_on: [S2F-086]
@@ -102,3 +102,27 @@ Optional:
 - Kill-switch latency: once the flag is `on`, anonymous copies with the line can sit in a shared cache for up to 3 hours after it is turned off. That is harmless (the links still land on live species pages, only the `#winter` anchor goes), but worth noting in the flag-rollout step.
 
 Review-only principles: 1 ok (no coordinates, only species slugs) · 2 n/a (no non-controller code feeds the page; no spots) · 3 n/a (no disabled checks) · 4 n/a (no AzureService) · 5 n/a (no forms) · 6 n/a (no feed code) · 7 n/a (no admin aggregation) · 8 n/a (no backfill or migration) · 9 ok (each new example failed or guarded as recorded; the YAML stub swaps the data file, not the code under test) · 10 n/a (no user content; species catalog only) · 11 ok (an inline paragraph in an existing responsive section; no new system spec) · 12 ok (no names, emails or account details in commits, comments or logs)
+
+## QA
+History: round 1 (2026-12-18) on eb3cbd7, QA test-only commit 16d0a85 pushed; CI gate on 16d0a85: completed success.
+
+Proof plan (written before reading the code): AC1 text/order/hrefs from a fixed file plus the real `db/data/fish_winter.yml`, and a browser follow of Walleye; AC2 a note whose species is not in `fishes`; AC3 flag stubbed off and the admins stage for guest/member/admin; AC4 `Cache-Control` per visitor at admins, pct and on stages; AC5 query count under prosopite.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Line links each catalog species with a winter note, by name, ordered; Walleye lands on winter section | pass | `marketing_spec.rb` "best-times page links each species with winter notes to its #winter section" (fixed file in non-alphabetical order, so dropping `.ordered` fails it); QA added "links every catalog species that has a real winter note, by name, and nothing else" (real yml, 5 species) and "escapes a species name in the link text"; `bin/e2e e2e/pages.spec.ts -g winter` 4 passed; manual browser as admin, desktop 1280 and mobile 390: `/tmp/qa-s2f087/best-times-admin-{desktop,mobile}.png`, `/tmp/qa-s2f087/walleye-winter-{desktop,mobile}.png` (Walleye click lands on `/fish/walleye#winter`, heading visible) |
+| 2 | Winter note for a species missing from the catalog gets no link | pass | `marketing_spec.rb` "best-times page skips winter notes for species missing from the catalog" (Muskellunge); "...shows no winter line when no winter species is in the catalog" (no dangling "for ." line) |
+| 3 | Flag off: line absent, page otherwise unchanged; admins stage: admin only | pass | `marketing_spec.rb` "hides the winter line when winter_species_content is off", "shows the winter line only to admins at the admins stage"; manual: dev server with flag unset, 0 `#winter` links; `FEATURE_..=admins`, guest curl has no line |
+| 4 | Admin-only view not `public`; anonymous keeps `public, max-age=10800` | pass | `public_pages_http_cache_spec.rb` "best-times page is not shared-cached when it shows the winter line to an admin only" (+ anonymous-on and flag-off examples); QA added "is not shared-cached for a member in the percentage bucket (QA)" (pct:100 member: private; guest: public) and "keeps its public cache for an admin once every visitor sees the line (QA)"; manual: admin got `max-age=0, private, must-revalidate`, guest `max-age=10800, public` |
+| 5 | One query for the linked species, no N+1 | pass | `marketing_spec.rb` "builds the winter links with one query for the linked species" (exactly 1 `fishes` query); all examples run under prosopite with no `allow_n_plus_one` |
+
+- Flag: on (test default) all criteria pass; stubbed off/`off`/unset, the line and every `#winter` link are absent and cache stays public.
+- Unhappy paths: guest, signed-in non-admin member, admin, pct-bucket member, `:app` variant (Turbo Native UA, flag on: same 5 links, public cache), mobile width (line wraps inside the section, 303px at 390). No spots printed, no AI, no form input.
+- Proven to fail without the change (app files reverted to origin/main): all 4 QA examples fail. Mutation in head: removing `unless winter_line_for_this_visitor_only?` fails the pct QA example (and the developer's admin example). `marketing_controller.rb` is not in `config/mutation.yml`.
+- Clocks: `marketing_spec.rb` + `public_pages_http_cache_spec.rb` 88 examples, 0 failures at now, utc-midnight, month-end, year-end, leap-day.
+- Gates: changed-lines 5/5 lines, 4/4 arms; tests-accompany-code ok; rubocop and `bin/test-hygiene` clean on the edited specs.
+- Ran: `bin/verify --fast` (pass), `bin/spec-for --no-system` (2236 examples, 0 failures, 63 pending pre-existing). The card changes no system spec or JS. Did not run full `bin/verify` (CI gate green on 16d0a85).
+- Test-only commit pushed: 16d0a85 (`spec/requests/marketing_spec.rb`, `spec/requests/public_pages_http_cache_spec.rb`). Re-score risk on the new head.
+- Note (not this card): the Turbo Native `:app` variant of this page is shared-cached `public` like the web one, with no `Vary` on User-Agent. That was already true before this card and is unchanged by it.
+
+Verdict: pass
