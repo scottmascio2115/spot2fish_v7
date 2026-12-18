@@ -10,8 +10,10 @@ require 'rails_helper'
 RSpec.describe WinterSpeciesNotes do
   include QueryCounter
 
-  # Grows as S2F-088 adds species.
-  expected_names = ['Yellow Perch', 'Walleye', 'Black Crappie', 'Bluegill', 'Northern Pike'].freeze
+  # The five S2F-086 ice species, then S2F-088's four ice and three cold-water species.
+  expected_names = ['Yellow Perch', 'Walleye', 'Black Crappie', 'Bluegill', 'Northern Pike',
+                    'Pumpkinseed', 'Lake Trout', 'Rainbow Trout', 'Brook Trout',
+                    'Largemouth Bass', 'Smallmouth Bass', 'Channel Catfish'].freeze
 
   let(:entries) { YAML.safe_load_file(described_class::PATH) }
   let(:catalog_names) { YAML.safe_load_file(Rails.root.join('db/data/fish_species.yml')).pluck('name') }
@@ -41,6 +43,14 @@ RSpec.describe WinterSpeciesNotes do
 
   it 'covers exactly the expected species' do
     expect(entries.map { |entry| entry.fetch('name') }).to match_array(expected_names)
+  end
+
+  # S2F-088: the bass and catfish are open-water winter notes, never ice targets.
+  it 'files the trouts and pumpkinseed under ice and the basses and channel catfish under cold water' do
+    settings = entries.to_h { |entry| [entry.fetch('name'), entry.fetch('setting')] }
+
+    expect(settings.values_at('Pumpkinseed', 'Lake Trout', 'Rainbow Trout', 'Brook Trout')).to eq(%w[ice] * 4)
+    expect(settings.values_at('Largemouth Bass', 'Smallmouth Bass', 'Channel Catfish')).to eq(%w[cold_water] * 3)
   end
 
   it 'no winter text makes an ice-safety or thickness claim' do

@@ -188,6 +188,31 @@ RSpec.describe 'Fish (species pages)', type: :request do
       expect(response.parsed_body.at_css('section#winter h2').text).to eq('In winter and through the ice')
     end
 
+    # S2F-088: the committed copy gives these two species their own headings.
+    it 'a cold-water species gets the cold-water heading' do
+      create(:fish, name: 'Largemouth Bass', water_type: 'freshwater')
+
+      get fish_page_path('largemouth-bass')
+
+      section = response.parsed_body.at_css('section#winter')
+      expect(response).to have_http_status(:ok)
+      expect(section).to be_present
+      expect(section.at_css('h2').text.strip).to eq('In winter and cold water')
+      expect(section.text).to include('does not report or judge ice conditions')
+    end
+
+    it 'an ice species gets the ice heading' do
+      create(:fish, name: 'Lake Trout', water_type: 'freshwater')
+
+      get fish_page_path('lake-trout')
+
+      section = response.parsed_body.at_css('section#winter')
+      expect(response).to have_http_status(:ok)
+      expect(section).to be_present
+      expect(section.at_css('h2').text.strip).to eq('In winter and through the ice')
+      expect(section.text).to include('does not report or judge ice conditions')
+    end
+
     it 'shows a signed-in member the section when the flag is on' do
       create(:fish, name: 'Walleye', water_type: 'freshwater')
       sign_in create(:user)
