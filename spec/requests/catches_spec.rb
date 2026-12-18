@@ -429,6 +429,11 @@ RSpec.describe 'Catches', type: :request do
           post catches_path, params: params
         end
 
+        # The hidden fields as the browser sends them back: prefill[...] keys.
+        def submitted_prefill
+          prefill_fields.transform_keys { |name| name[/\[(.+)\]/, 1] }
+        end
+
         def saved_markers
           Catch.where(user: user).where(caught_at: now.beginning_of_minute..).order(:id).pluck(:logged_via)
         end
@@ -470,7 +475,7 @@ RSpec.describe 'Catches', type: :request do
           own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
           get new_catch_path
 
-          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: prefill_fields.transform_keys { |k| k[/\[(.+)\]/, 1] })
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: submitted_prefill)
           expect(response).to redirect_to(catches_path)
           # Surrounding spaces in the saved bait do not count as a change.
           save({ spot_id: spot.id, bait_used: ' Wacky Senko ' }, prefill: { spot_id: spot.id, bait: 'Wacky Senko' })
@@ -504,7 +509,7 @@ RSpec.describe 'Catches', type: :request do
           expect(response).to have_http_status(:unprocessable_content)
           expect(prefill_fields).to eq('prefill[spot_id]' => spot.id.to_s, 'prefill[bait]' => 'Wacky Senko')
 
-          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: prefill_fields.transform_keys { |k| k[/\[(.+)\]/, 1] })
+          save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: submitted_prefill)
 
           expect(response).to redirect_to(catches_path)
           expect(saved_markers).to eq(%w[smart_form_kept])
@@ -560,7 +565,9 @@ RSpec.describe 'Catches', type: :request do
         end
 
         it 'ignores a malformed prefill param without an error' do
-          ['junk', %w[1 2], { spot_id: spot.id }, { bait: 'Wacky Senko' }, { spot_id: [spot.id], bait: 'x' }].each do |bad|
+          malformed = ['junk', %w[1 2], { spot_id: spot.id }, { bait: 'Wacky Senko' },
+                       { spot_id: [spot.id], bait: 'x' }]
+          malformed.each do |bad|
             save({ spot_id: spot.id, bait_used: 'Wacky Senko' }, prefill: bad)
             expect(response).to redirect_to(catches_path)
           end

@@ -18,6 +18,13 @@
       <%# From the spot page's "Log a catch here" link (S2F-062): top-level, so
           it survives a failed save's re-render. %>
       <%= hidden_field_tag :from, @from, id: nil if @from.present? %>
+      <%# What the smart catch form prefilled (S2F-101), kept through a failed
+          save; the spot-change update leaves these alone, so a switch counts as
+          changed for the admin panel. %>
+      <% if @prefill %>
+        <%= hidden_field_tag 'prefill[spot_id]', @prefill.spot_id, id: nil %>
+        <%= hidden_field_tag 'prefill[bait]', @prefill.bait, id: nil %>
+      <% end %>
 
       <%# Core fields — the minimum to log a catch. Size, bait and conditions live
           in the "Add details" expander below to keep the first log light. %>

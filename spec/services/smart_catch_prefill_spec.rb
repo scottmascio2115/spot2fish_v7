@@ -4,30 +4,31 @@ require 'rails_helper'
 
 # S2F-101: what the smart catch form prefilled, and whether a saved catch kept it.
 RSpec.describe SmartCatchPrefill do
-  def raw(hash)
+  def prefill_params(hash)
     ActionController::Parameters.new(prefill: hash)[:prefill]
   end
 
   describe '.from_params' do
     it 'reads the prefilled spot id and bait from a well-formed prefill hash' do
-      prefill = described_class.from_params(raw(spot_id: '12', bait: 'Wacky Senko', other: 'ignored'))
+      prefill = described_class.from_params(prefill_params(spot_id: '12', bait: 'Wacky Senko', other: 'ignored'))
 
       expect(prefill).to have_attributes(spot_id: '12', bait: 'Wacky Senko')
       expect(prefill.to_h).to eq(spot_id: '12', bait: 'Wacky Senko')
     end
 
     it 'accepts empty strings for a spot or bait that was not prefilled' do
-      expect(described_class.from_params(raw(spot_id: '', bait: ''))).to have_attributes(spot_id: '', bait: '')
+      expect(described_class.from_params(prefill_params(spot_id: '', bait: '')))
+        .to have_attributes(spot_id: '', bait: '')
     end
 
     it 'ignores a missing, non-hash, lone-key or non-string prefill' do
       expect(described_class.from_params(nil)).to be_nil
       expect(described_class.from_params('junk')).to be_nil
       expect(described_class.from_params(%w[1 2])).to be_nil
-      expect(described_class.from_params(raw(spot_id: '12'))).to be_nil
-      expect(described_class.from_params(raw(bait: 'Wacky Senko'))).to be_nil
-      expect(described_class.from_params(raw(spot_id: ['12'], bait: 'x'))).to be_nil
-      expect(described_class.from_params(raw(spot_id: '12', bait: { a: 'x' }))).to be_nil
+      expect(described_class.from_params(prefill_params(spot_id: '12'))).to be_nil
+      expect(described_class.from_params(prefill_params(bait: 'Wacky Senko'))).to be_nil
+      expect(described_class.from_params(prefill_params(spot_id: ['12'], bait: 'x'))).to be_nil
+      expect(described_class.from_params(prefill_params(spot_id: '12', bait: { a: 'x' }))).to be_nil
     end
   end
 

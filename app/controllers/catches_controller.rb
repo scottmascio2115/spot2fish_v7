@@ -27,7 +27,8 @@ class CatchesController < ApplicationController
   #
   # With smart_catch_form (S2F-100) it also opens on the spot of the angler's
   # own catch from the last 12 hours (when the link chose none) and that
-  # spot's recent own bait.
+  # spot's recent own bait. What it prefilled rides in hidden top-level
+  # prefill[...] fields (@prefill, S2F-101).
   def new
     @catch = current_user.catches.build(caught_at: Time.current)
     @from = 'spot_patterns' if from_spot_patterns?
@@ -39,7 +40,7 @@ class CatchesController < ApplicationController
 
   def create
     @catch = current_user.catches.build(catch_params)
-    mark_from_spot_patterns if from_spot_patterns?
+    mark_logged_via
 
     if @catch.save
       flag_first_create(:catch) if current_user.catches.count == 1
@@ -99,6 +100,22 @@ class CatchesController < ApplicationController
     @catch.logged_via = 'spot_patterns'
   end
 
+  # How the catch being created was logged, for the admin panels: the spot
+  # page link first, then the smart catch form's prefill marker.
+  def mark_logged_via
+    mark_from_spot_patterns if from_spot_patterns?
+    mark_from_prefill if smart_catch_form?
+  end
+
+  # A catch from a form the smart catch form prefilled (S2F-101): kept when
+  # the saved spot and bait equal what was prefilled, changed otherwise
+  # (SmartCatchPrefill). The link's spot_patterns marker wins. A failed save's
+  # re-render keeps the hidden fields (@prefill).
+  def mark_from_prefill
+    @prefill = SmartCatchPrefill.from_params(params[:prefill])
+    @catch.logged_via ||= @prefill&.logged_via_for(@catch)
+  end
+
   # Your usual species on top (S2F-100) on a new catch, including a failed
   # save's re-render; never on edit.
   def load_form_collections
@@ -131,6 +148,8 @@ class CatchesController < ApplicationController
     end
     @prefill_baits = smart_defaults.recent_baits
     @catch.bait_used = @prefill_baits[@catch.spot_id]
+    # What the form opened with, for the hidden prefill[...] fields (S2F-101).
+    @prefill = SmartCatchPrefill.from_catch(@catch) if @prefill_spot_from_recent || @catch.bait_used.present?
   end
 
   def catch_params

@@ -798,8 +798,9 @@ RSpec.describe AdminMetrics do
       counter = lambda do |*, payload|
         queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
       end
-      create_list(:user, 4).each_with_index do |angler, i|
-        log_catch(angler, at: now - i.days, via: [nil, 'smart_form_kept', 'smart_form_changed', 'bite_mode'][i])
+      markers = [nil, 'smart_form_kept', 'smart_form_changed', 'bite_mode']
+      create_list(:user, 4).zip(markers).each_with_index do |(angler, via), i|
+        log_catch(angler, at: now - i.days, via: via)
       end
 
       ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.smart_catch_form_stats }
