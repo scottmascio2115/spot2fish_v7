@@ -1385,6 +1385,76 @@ test.describe('angler journeys', () => {
     await expect(rows).toHaveCount(1);
   });
 
+  // S2F-091: "Recent bite reports" on a spot page, crew only (flag
+  // spot_bite_reports). B reports on C's public spot; A follows B and sees it,
+  // C owns the spot and sees it, D (follows nobody) sees no section. A reports
+  // it and C no longer sees it.
+  test('bite reports: a follower and the spot owner see a crew report, a stranger does not, reporting hides it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'follower', follows: ['reporter'] }, { key: 'reporter' }, { key: 'owner' },
+      { key: 'stranger' }]);
+    const pier = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Crew Pier ${run}`, lat: 45.123456,
+      long: -93.654321, visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const spotPath = `/spots/${pier.id}`;
+
+    // B posts a hot bite with an ice thickness on C's spot.
+    const reporter = await signedInPage(browser, anglers.reporter);
+    await reporter.goto(spotPath);
+    const form = reporter.locator('#bite_reports');
+    await form.locator('label.m3-bite-choice', { hasText: 'Hot' }).click();
+    const note = `Perch on waxies ${run}`;
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[note]"]', note);
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[ice_thickness_in]"]', '7');
+    await submitForm(reporter, form.locator('[type="submit"]', { hasText: 'Post report' }));
+    await expectFlash(reporter, 'Bite report posted.');
+    // Their own report is in their own list, not repeated as crew news.
+    await expect(reporter.locator('#own_bite_reports')).toContainText(note);
+    await expect(reporter.locator('#crew_bite_reports')).toHaveCount(0);
+
+    // A follows B: the crew panel, with B's name linking to B's profile.
+    const follower = await signedInPage(browser, anglers.follower);
+    await follower.goto(spotPath);
+    const crew = follower.locator('#crew_bite_reports');
+    await expect(crew.getByText('Recent bite reports')).toBeVisible();
+    await expect(crew.getByText('Bite reports from anglers you follow, and from anyone on a spot you own, in the last 7 days.'))
+      .toBeVisible();
+    const item = crew.locator('.m3-bite-report');
+    await expect(item).toHaveCount(1);
+    await expect(item).toContainText('Hot');
+    await expect(item).toContainText('today');
+    await expect(item).toContainText(note);
+    await expect(item).toContainText(/Ice: 7 in \(angler-reported, [A-Z][a-z]{2} \d{1,2}\)/);
+    await expect(item).toContainText('Not a safety guarantee. Check ice conditions with your state agency before going out.');
+    expect(await crew.innerText()).not.toMatch(/\b(safe|verified|confirmed)\b/i);
+    await expect(item.locator(`a[href="/profiles/${anglers.reporter.id}"]`)).toContainText(/reporter/i);
+    // No coordinates, map or spot link in the panel.
+    const panel = await crew.innerHTML();
+    expect(panel).not.toMatch(/45\.12|93\.65|Stubhaven|leaflet|data-controller="map"/i);
+    await expect(crew.locator('a')).toHaveCount(1);
+
+    // C owns the spot and sees it too.
+    const owner = await signedInPage(browser, anglers.owner);
+    await owner.goto(spotPath);
+    await expect(owner.locator('#crew_bite_reports .m3-bite-report')).toContainText(note);
+
+    // D follows nobody and owns nothing here: no section at all.
+    const stranger = await signedInPage(browser, anglers.stranger);
+    await stranger.goto(spotPath);
+    await expect(stranger.locator('#bite_reports')).toBeVisible();
+    await expect(stranger.locator('#crew_bite_reports')).toHaveCount(0);
+    expect(await stranger.content()).not.toContain(note);
+
+    // A reports it: it leaves A's page at once, and C no longer sees it.
+    await item.locator('summary.m3-report-btn').click();
+    await item.locator('select.m3-report__select').selectOption('Spam');
+    await item.getByRole('button', { name: /submit report/i }).click();
+    await expect(item).toHaveCount(0);
+    await expectFlash(follower, /reported and hidden while we review it/i);
+    await owner.reload();
+    await expect(owner.locator('#crew_bite_reports')).toHaveCount(0);
+    expect(await owner.content()).not.toContain(note);
+  });
+
   // S2F-042: in a hot bite, each tap's "Logged ..." snackbar used to stack in
   // #flash for five seconds and cover the Other "Log" button and "Done".
   test('bite mode: fast taps leave the Log and Done buttons clickable', async ({ browser }, testInfo) => {
