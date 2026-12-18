@@ -33,6 +33,108 @@ RSpec.describe 'Marketing', type: :request do
     end
   end
 
+  # S2F-087: the "Fishing this winter?" line. The notes come from a fixed file
+  # (not the hand-written db/data/fish_winter.yml) so these examples don't move
+  # when the copy is edited. They run under prosopite with no opt-out.
+  describe 'GET /best-times-to-fish winter line' do
+    before do
+      create(:fish, name: 'Walleye')
+      create(:fish, name: 'Bluegill')
+      create(:fish, name: 'Northern Pike')
+      create(:fish, name: 'Red Drum') # in the catalog, no winter notes
+      allow(YAML).to receive(:safe_load_file).and_call_original
+      allow(YAML).to receive(:safe_load_file).with(WinterSpeciesNotes::PATH).and_return(
+        ['Walleye', 'Northern Pike', 'Bluegill', 'Muskellunge'].map do |name|
+          { 'name' => name, 'setting' => 'ice', 'text' => "#{name} under the ice.",
+            'sources' => ['https://www.dnr.state.mn.us/'] }
+        end
+      )
+      WinterSpeciesNotes.reset!
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    def winter_line
+      response.parsed_body.css('section.m3-public-faq > p').find { |p| p.text.include?('Fishing this winter?') }
+    end
+
+    def winter_links
+      winter_line.css('a').map { |a| [a.text, a['href']] }
+    end
+
+    it 'best-times page links each species with winter notes to its #winter section' do
+      get best_times_to_fish_path
+
+      expect(response).to have_http_status(:ok)
+      expect(winter_line).to be_present
+      expect(winter_line.text.squish).to eq(
+        'Fishing this winter? Read our cold-water and ice tips for Bluegill, Northern Pike, and Walleye.'
+      )
+      expect(winter_links).to eq([
+                                   ['Bluegill', '/fish/bluegill#winter'],
+                                   ['Northern Pike', '/fish/northern-pike#winter'],
+                                   ['Walleye', '/fish/walleye#winter']
+                                 ])
+      # At the end of the solunar section, before the FAQ list.
+      body = response.body
+      expect(body.index('Fishing this winter?')).to be > body.index('Understanding solunar fishing')
+      expect(body.index('Fishing this winter?')).to be < body.index(MarketingController::SOLUNAR_FAQS.first[:question])
+    end
+
+    it 'best-times page builds the winter links with one query for the linked species' do
+      fish_queries = []
+      callback = lambda do |*, payload|
+        fish_queries << payload[:sql] if payload[:sql].include?('"fishes"')
+      end
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { get best_times_to_fish_path }
+
+      expect(fish_queries.size).to eq(1)
+    end
+
+    it 'best-times page skips winter notes for species missing from the catalog' do
+      get best_times_to_fish_path
+
+      expect(winter_links.map(&:first)).not_to include('Muskellunge')
+      expect(response.body).not_to include('/fish/muskellunge')
+      expect(winter_links.map(&:first)).not_to include('Red Drum')
+    end
+
+    it 'best-times page shows no winter line when no winter species is in the catalog' do
+      Fish.where(name: ['Walleye', 'Bluegill', 'Northern Pike']).delete_all
+
+      get best_times_to_fish_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('Fishing this winter?')
+    end
+
+    it 'best-times page hides the winter line when winter_species_content is off' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:winter_species_content, anything).and_return(false)
+
+      get best_times_to_fish_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('Fishing this winter?', '#winter')
+      expect(response.body).to include('Best Times to Fish Today', 'Understanding solunar fishing', '"@type":"FAQPage"')
+    end
+
+    it 'shows the winter line only to admins at the admins stage' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+
+      sign_in create(:user)
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+
+      sign_in create(:user, :admin)
+      get best_times_to_fish_path
+      expect(winter_line).to be_present
+    end
+  end
+
   describe 'GET /faq' do
     it 'renders publicly and keeps schema text in sync with the visible accordion' do
       get faq_path
