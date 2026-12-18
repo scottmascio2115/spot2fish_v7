@@ -1350,6 +1350,41 @@ test.describe('angler journeys', () => {
     await expect(card).toBeVisible();
   });
 
+  // S2F-090 QA: the refusals a member meets in the browser. No bite chosen
+  // re-renders with the chips' error; a second report within 6 hours is
+  // refused with the model's message; dismissing the delete confirm keeps it.
+  test('bite reports: no bite chosen and a repeat are refused on the page, and a dismissed confirm deletes nothing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'reporter' }]);
+    const pond = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Refusal Pond ${run}`, lat: 44.9,
+      long: -93.1, visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const reporter = await signedInPage(browser, anglers.reporter);
+    await reporter.goto(`/spots/${pond.id}`);
+    const card = reporter.locator('#bite_reports');
+    const post = card.locator('[type="submit"]', { hasText: 'Post report' });
+
+    await submitForm(reporter, post);
+    await expect(card.getByText('Choose how the bite was.')).toBeVisible();
+    await expect(reporter.locator('#own_bite_reports')).toHaveCount(0);
+
+    await card.locator('label.m3-bite-choice', { hasText: 'Good' }).click();
+    await submitForm(reporter, post);
+    await expectFlash(reporter, 'Bite report posted.');
+    const rows = reporter.locator('#own_bite_reports .m3-bite-report');
+    await expect(rows).toHaveCount(1);
+
+    await card.locator('label.m3-bite-choice', { hasText: 'Hot' }).click();
+    await submitForm(reporter, post);
+    await expect(card.getByText('You reported this spot in the last 6 hours')).toBeVisible();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Good');
+
+    reporter.once('dialog', (dialog) => dialog.dismiss());
+    await rows.first().getByRole('button', { name: 'Delete' }).click();
+    await reporter.reload();
+    await expect(rows).toHaveCount(1);
+  });
+
   // S2F-042: in a hot bite, each tap's "Logged ..." snackbar used to stack in
   // #flash for five seconds and cover the Other "Log" button and "Done".
   test('bite mode: fast taps leave the Log and Done buttons clickable', async ({ browser }, testInfo) => {

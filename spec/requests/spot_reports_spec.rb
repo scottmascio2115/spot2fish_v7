@@ -362,4 +362,130 @@ RSpec.describe 'Spot bite reports', type: :request do
       expect_record_not_found
     end
   end
+
+  # QA (S2F-090): the independent checks, boundaries and paths the examples
+  # above do not name.
+  describe 'QA: boundaries, Turbo submits, escaping and other surfaces' do
+    let(:turbo) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' } }
+
+    it 'accepts the edges: a 140-character note, ice 0.5 and ice 60' do
+      sign_in angler
+
+      [{ note: 'n' * 140 }, { ice_thickness_in: '0.5' }, { ice_thickness_in: '60' }].each do |attrs|
+        spot = create(:spot, :public, users: [owner])
+        expect { post_report(spot, **attrs) }.to change(SpotReport, :count).by(1)
+        expect(response).to redirect_to(spot_path(spot, anchor: 'bite_reports'))
+      end
+      expect(SpotReport.order(:id).last(3).map { |r| [r.note&.length, r.ice_thickness_in] })
+        .to eq([[140, nil], [nil, BigDecimal('0.5')], [nil, BigDecimal('60')]])
+    end
+
+    it 'a 422 re-render for a non-owner keeps the spot coordinates fuzzed' do
+      sign_in angler
+      post_report(public_spot, bite: '')
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).not_to include('45.123456', '-93.654321', '45.1234', '-93.6543')
+      expect(response.body).to include('Openpier')
+    end
+
+    it 'a Turbo submit that is invalid gets the HTML page with 422, not an empty stream' do
+      sign_in angler
+      post spot_bite_reports_path(public_spot), params: { spot_report: { bite: '', note: 'x' * 141 } }, headers: turbo
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).to eq('text/html')
+      expect(card).to be_present
+      expect(invalid_fields).to contain_exactly('spot_report[bite]', 'spot_report[note]')
+    end
+
+    it 'a suspended poster submitting with Turbo sees the under-review message and nothing is saved' do
+      allow_any_instance_of(User).to receive(:posting_suspended?).and_return(true)
+
+      sign_in angler
+      expect do
+        post spot_bite_reports_path(public_spot), params: { spot_report: { bite: 'hot' } }, headers: turbo
+      end.not_to change(SpotReport, :count)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include('Your account is under review while reported content is checked.')
+    end
+
+    it 'a suspended poster may still delete their own report' do
+      report = create(:spot_report, user: angler, spot: public_spot)
+      allow_any_instance_of(User).to receive(:posting_suspended?).and_return(true)
+
+      sign_in angler
+      expect { delete spot_bite_report_path(public_spot, report) }.to change(SpotReport, :count).by(-1)
+    end
+
+    it 'a Turbo submit to a spot the member cannot see answers 404 like a missing id' do
+      sign_in angler
+      [private_spot.id, 0].each do |spot_id|
+        expect do
+          post spot_bite_reports_path(spot_id:), params: { spot_report: { bite: 'slow' } }, headers: turbo
+        end.not_to change(SpotReport, :count)
+        expect(response).to have_http_status(:not_found)
+        expect(response.body).to include('Record not found')
+      end
+    end
+
+    it 'escapes a note: markup reads as text, never as HTML' do
+      create(:spot_report, user: angler, spot: public_spot, note: '<b>bold</b><script>alert(1)</script>',
+                           created_at: 1.day.ago)
+
+      sign_in angler
+      get spot_path(public_spot)
+
+      note = own_rows.first.at_css('.m3-bite-report__note')
+      expect(note.css('b, script')).to be_empty
+      expect(note.text).to include('<b>bold</b>')
+    end
+
+    it 'a blocked member cannot delete a report through a spot they no longer see' do
+      mine = create(:spot_report, user: angler, spot: public_spot)
+      Block.create!(blocker: owner, blocked: angler)
+
+      sign_in angler
+      expect { delete spot_bite_report_path(public_spot, mine) }.not_to change(SpotReport, :count)
+      expect_record_not_found
+    end
+
+    it 'at the admins stage only an admin gets the card and the routes' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_SPOT_BITE_REPORTS' => 'admins'))
+      admin = create(:user, :admin)
+
+      sign_in angler
+      get spot_path(public_spot)
+      expect(card).to be_nil
+      expect { post_report(public_spot) }.not_to change(SpotReport, :count)
+      expect_record_not_found
+      sign_out angler
+
+      sign_in admin
+      get spot_path(public_spot)
+      expect(card).to be_present
+      expect { post_report(public_spot) }.to change(SpotReport, :count).by(1)
+    end
+
+    it 'feed, discover, the sitemap and the public spot pages never show a report or the form' do
+      create(:follow, follower: angler, followed: owner)
+      create(:spot_report, user: owner, spot: public_spot, bite: :hot, note: 'Qacrewnote',
+                           ice_thickness_in: 7.5, created_at: 1.hour.ago)
+      create(:spot_report, user: angler, spot: public_spot, bite: :good, note: 'Qaownnote', created_at: 1.hour.ago)
+
+      sign_in angler
+      [feed_path, discover_path].each do |path|
+        get path
+        expect(response).to have_http_status(:ok), path
+        expect(response.body).not_to include('Qacrewnote', 'Qaownnote', 'How was it?', 'angler-reported',
+                                             'bite_reports')
+      end
+      sign_out angler
+
+      get '/sitemap.xml'
+      expect(response.body).not_to include('bite_reports', 'Qacrewnote')
+      get public_spots_path
+      expect(response.body).not_to include('Qacrewnote', 'Qaownnote', 'How was it?')
+    end
+  end
 end
