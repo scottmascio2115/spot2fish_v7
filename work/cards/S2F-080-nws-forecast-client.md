@@ -1,7 +1,7 @@
 ---
 id: S2F-080
 title: The app can fetch a National Weather Service forecast for a spot, sending only rounded coordinates, cached and failing quietly
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-080-nws-forecast-client
 depends_on: []
@@ -159,3 +159,10 @@ privacy-auditor, PR 336 at 2b85e09 vs 8c65c2d (2026-12-17): 1 finding (0 HIGH / 
 
 ## Release
 - 2026-12-18 releaser: merged PR 336 (squash) as af2cd684ce8a0fa8c244ebc0b5195837ce2146e3; previous release v207 (8c65c2d9). Awaiting release-watcher.
+
+## Release
+- Merge: af2cd684ce8a0fa8c244ebc0b5195837ce2146e3 (not records-only)
+- Heroku: v208 released 2026-12-18T00:07:26Z (previous v207, 8c65c2d); release phase succeeded
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50189486577 (Post-deploy gate, success)
+- Sentry watch (SINCE 00:07:26Z, 30 min covered in windows): window 1 healthy (6 checks, 9 min); window 2 killed by my own shell timeout, no verdict; window 3 healthy (5 checks, 8 min, ended 00:38:35Z). No regression.
+- Undone: nothing. Status: released

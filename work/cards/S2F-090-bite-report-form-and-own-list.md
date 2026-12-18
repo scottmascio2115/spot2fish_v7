@@ -1,7 +1,7 @@
 ---
 id: S2F-090
 title: '"How was it?" on a spot page: post a bite report (with optional ice thickness) and see your own'
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-090-bite-report-form-and-own-list
 depends_on: [S2F-089]   # table, model, rules

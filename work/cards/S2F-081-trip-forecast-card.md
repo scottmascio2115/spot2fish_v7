@@ -1,7 +1,7 @@
 ---
 id: S2F-081
 title: Trip members see the weather forecast (temperature, wind, gusts, rain chance) for each trip spot on the trip page
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-081-trip-forecast-card
 depends_on: [S2F-080]   # NwsForecast and config.x.nws_base_url must be on main
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 339
 ---
 
 ## Why
@@ -99,3 +99,26 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-17 refiner: applied judge round 1: flag-off folded into criterion 5 (6 criteria); E2E stub served at the stub root with base URL http://127.0.0.1:<port>; 1-second slow-failure cut-off added to criterion 3 and TripForecast; S2F-080 and S2F-082 added to overlaps.
 - 2026-12-17 judge: approve (gate 1 round 2): round-1 fixes 1-4 applied; dev note: e2e/support/stubs.mjs dispatches on exact `METHOD path`, so match GET /points/{lat},{lon} by prefix before the 404 fallthrough
 - 2026-12-18 orchestrator: carried from S2F-080 privacy LOW + QA/review notes: skip spots with no valid position (nil/NaN), fetch only spots the viewer can already see, and show an :ok result with no periods as "Forecast unavailable".
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/339 (branch `card/S2F-081-trip-forecast-card`, from origin/main af2cd68)
+- Quick checks (2026-12-18): `bin/verify --fast` green (app map OK, rubocop clean, 2235 examples 0 failures); `bin/lint` green; `bin/tests-accompany-code --base origin/main` ok; `bin/changed-lines-coverage --only ruby` 66/66 lines, 26/26 arms; new specs green under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day. No `app/javascript/` change (no `yarn test` needed).
+- CI gate: green on head e0c47e4 (2026-12-18, every workflow success). Earlier heads: dd54a44 red (RSpec non-system: a `:nws_stub` request spec that ran first made Rack::Attack build its counter store from the swapped MemoryStore, so later specs got 429s; fixed in 9d1b847, `spec/support/nws_stub.rb` builds `Rack::Attack.cache` before the swap; CI seed 13050 rerun locally: 4992 examples, 0 failures). 9d1b847 red (RSpec system: `spec/system/trips_spec.rb` "viewing a trip" uses the factory's random dates, so a trip under way loaded the frame and WebMock refused the NWS call; fixed in e0c47e4 by faking `NwsForecast.for` there, plus a new example that the lazy frame fills the card. The same head's Runtime smoke failed once on a Sentry `check_in` envelope sent at 00:50:00, the OperationsCheck 10-minute boundary; unrelated to this diff, passed on the next push, no health idea exists for it yet).
+- Red first (commit 1e2a5f8, before any app code):
+  - `bin/rspec spec/services/trip_forecast_spec.rb` -> `NameError: uninitialized constant TripForecast`
+  - `bin/rspec spec/requests/trip_forecast_spec.rb` -> frame examples `NoMethodError: undefined method 'forecast_trip_path'`; "trip page renders a lazy forecast frame without calling NWS" -> `expected "<!DOCTYPE html>..." to include "Forecast" and "Loading forecast…"`; "shows when the forecast will appear ..." -> same, missing "The forecast shows up here from Tue, Jun 16"
+  - `bin/rspec spec/requests/trip_forecast_throttle_spec.rb` -> `NoMethodError: undefined method 'forecast_trip_path'` (all 5)
+  - `bin/rspec spec/routing/location_privacy_sweep_spec.rb` -> `expected ["trips#forecast"].empty? to be truthy` (sweep covers a route that does not exist)
+  - `bin/rspec spec/routing/e2e_route_coverage_spec.rb` -> `expected ["trips#forecast"].empty? to be truthy` (manifest names an unrouted action)
+  - `bin/e2e e2e/journeys.spec.ts -g "trip forecast" --project journeys-desktop` -> `expect(locator).toBeVisible() failed  Locator: locator('.trip-forecast').getByText('Forecast', { exact: true })  element(s) not found`
+  - `spec/system/trips_spec.rb` "fills the Forecast card in from its lazy frame for a trip under way" was added after the code (e0c47e4), when CI showed the system spec needed NWS faked; system specs do not run locally here (chromedriver 147 vs Chrome 158), CI runs it green.
+  - `spec/routing/ownership_sweep_spec.rb` "has a rule for every signed-in route that takes a record id" went red once the route existed; the `trips#forecast` rule was added in dd54a44.
+- bin/e2e (local, PLAYWRIGHT_BROWSERS_PATH symlinked 1243 -> 1255): "trip forecast: members see wind, gusts and rain for each trip spot" and "trips: create with spots, only the creator can delete, invites send nothing" pass on journeys-desktop and journeys-mobile (4 passed).
+- Files: `app/services/trip_forecast.rb` (new), `app/controllers/trips_controller.rb`, `app/views/trips/{_forecast_card,forecast}.html.erb` (new), `app/views/trips/show.html.erb`, `config/routes.rb`, `config/initializers/rack_attack.rb`, `config/environments/test.rb`, `docs/feature_flags.yml`, `docs/app_map.yml`, `e2e/journeys.spec.ts`, `e2e/route_coverage.yml`, `e2e/support/stubs.mjs`, `e2e/support/journey.ts` (`stubCalls('nws')`), `e2e/support/backdoor.rb`, `e2e/support/backdoor/trip.rb` (new `trip` command; a separate file because commands.rb would pass Metrics/ModuleLength), `spec/services/trip_forecast_spec.rb`, `spec/requests/trip_forecast_spec.rb`, `spec/requests/trip_forecast_throttle_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb`, `spec/routing/ownership_sweep_spec.rb`, `spec/system/trips_spec.rb`, `spec/support/nws_stub.rb`. No SCSS partial (no rule needed).
+- For the reviewer:
+  1. 404 for non-members: the design said `current_user.trips.find` gives the 404, but `ApplicationController#record_not_found` redirects HTML to Spots (302). `TripsController#record_not_found` now answers `head :not_found` for the `forecast` action only and calls `super` otherwise; the trip page's redirect is unchanged and specced.
+  2. Budget is the sum of the NWS call durations (monotonic clock), stopping at >= 8 s; the slow-failure cut-off is `:unavailable` with a duration > 1 s (exactly 1 s does not stop; specced).
+  3. Carried S2F-080 notes: a spot without a finite numeric lat/long is never sent and shows "Forecast unavailable" (the DB columns refuse NaN/Infinity/NULL, so the unit spec builds those in memory); only trip spots, which members already see on the same page, are fetched; an `:ok` result with no periods on the trip days shows "Forecast unavailable".
+  4. Rack-attack: the per-angler key is `user:<id>` from `warden.user.user.key`, else `ip:<client_ip>` (prefixed so an id never shares a counter with an address). The session is readable at that point in the stack: "two anglers on one IP each get their own 30" passes. `TripForecast` is not added to `config/mutation.yml` (membership is decided by the existing `set_trip`, not by new code); say so if the reviewer reads it differently.
+  6. The gates' showcase trip (`e2e/support/backdoor/showcase.rb`, 3 to 5 days out) now shows the Forecast card and loads its frame from the NWS stand-in; Playwright e2e is green, but the visual-diff baseline for the trip page (if one exists) will change.
+  5. The journey's US spot position is unique per run (digits from the run id) so a cached NWS points answer from an earlier local run cannot hide this run's call. The page-wide check is for exact coordinates only, because the spot cards already show members the rounded position; the forecast frame itself is checked for no position at all.

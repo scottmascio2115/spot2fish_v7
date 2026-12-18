@@ -165,3 +165,10 @@ Round trip (scratch DB `spot2fish_test_s2f089_mg`, dropped afterwards):
 
 ## Privacy
 privacy-auditor, PR 337 at e36d44d vs 8c65c2d (2026-12-17): 0 findings (0 HIGH / 0 MEDIUM / 0 LOW). Raw coordinates clean (table holds spot_id only; admin preview shows bite label, note, ice thickness). Public surfaces clean (no route, view, JSON or sitemap; visibility only through SpotReport#viewable_by? and .crew_recent: author always; others need 7-day window, not under review, no block either way, non-smoke reporter, spot.viewable_by?, and own the spot or follow the author; admins get no extra visibility). Param trust clean (REPORTABLE_TYPES whitelist + viewable_by?, 404 parity). User data clean (under-review mail only to the author with a content label; nothing to Sentry/analytics/Azure). Observations: SmokeAccount::CONTENT_ASSOCIATIONS lacks spot_reports (S2F-090); any viewer can hide a report by reporting it (existing Reportable model, 20/day cap).
+
+## Conflicts
+- History: 2026-12-18 first catch-up (main af2cd68, adds NwsForecast service).
+- 2026-12-18, merged origin/main af2cd68 into card/S2F-089-spot-reports-table-and-rules: no conflicted files. Main added `app/services/nws_forecast.rb`, its specs/fixtures/stub, `config/application.rb` + `config/environments/test.rb` lines and `docs/app_map.yml` entries; none overlap this card's files apart from the shared registry, merged automatically. Main added no migration, so `20261217230000_create_spot_reports.rb` stays the newest; `db/schema.rb` untouched by main.
+- Quick checks: card Verify specs + `spec/services/nws_forecast_spec.rb` (216 examples, 0 failures), `bin/verify --fast` passed. Pushed merge 1790196 (no force-push). `CI gate` on 1790196: success.
+- Verdict: resolved
+- Catch-up: clean (old base 8c65c2d933c62cc71fd319786d43010369fec2d0, old head e36d44d536904ff1276c0154d1da2fed23c29625, new main af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, new head 17901968448c3383fa46ecc54c48cad26f15291b). bin/catch-up-check exit 0: "registry docs/app_map.yml changed on both sides: allowed".
