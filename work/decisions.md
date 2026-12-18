@@ -353,3 +353,5 @@ the bottom. Format:
 - 2026-12-18 orchestrator: S2F-101 gate 2 at 0ceaa2d: Risk auto_merge/medium (25 pts, 100% changed lines, CI gate success), Visual pass, Privacy 0 findings. ready_to_release.
 - 2026-12-18 releaser: S2F-101 (PR 344) squash merged as 27797bba; rollback target v218/adc57ba6; handed to release-watcher.
 - 2026-12-18 orchestrator: S2F-101 merged 27797bb (rollback target v218 adc57ba); deploying, release-watcher spawned.
+- 2026-12-18 release-watcher: S2F-101 released as Heroku v220, gate run 50276824201 success, Sentry watch 33 min healthy. No rollback.
+- 2026-12-18 orchestrator: S2F-101 released (v220 27797bb, gate run 50276824201 success, Sentry watch 10:31-11:05Z healthy). Feature I-025 slice 1 complete; smart_catch_form off in production, ready for the flag-rollout run (admins first). Records PR next.

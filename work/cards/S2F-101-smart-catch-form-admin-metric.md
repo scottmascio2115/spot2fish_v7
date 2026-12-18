@@ -1,7 +1,7 @@
 ---
 id: S2F-101
 title: Admins see how often anglers keep the catch form's prefilled spot and bait, next to catches per active angler
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-025
 branch: card/S2F-101-smart-catch-form-admin-metric
 depends_on: [S2F-100]   # the prefill (@catch spot/bait, @prefill_spot_from_recent) and the smart_catch_form registry entry whose metric line names this panel
@@ -166,3 +166,4 @@ privacy-auditor, 2026-12-18, head 0ceaa2d vs adc57ba: 0 findings (0/0/0). prefil
 
 ## Release
 - 2026-12-18: merged PR 344, merge commit 27797bba37bcddefe205eee946062d2025d94e3a; rollback target Heroku v218 / adc57ba6007a9b0041527422c2f3b468a4ca6cb1. Awaiting release-watcher.
+- 2026-12-18 release-watcher: Heroku v220 (commit 27797bba) released 2026-12-18T10:31:34Z; previous v219 (same code as v218/adc57ba6, config release). Gate run 50276824201 (auto-started): success. Sentry watch since 10:31:34Z, 4 foreground windows of 8 min (to 11:04:50Z, 33 min): all healthy (5 checks each). Standing signals: no uptime issue; latest monitor.yml run (2026-12-17) predates the release. Flag untouched (unset = off). Status: released
