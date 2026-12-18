@@ -133,6 +133,39 @@ RSpec.describe TripForecast do
       expect(forecast.entries.sole.lines).to eq([forecast.line_for(early)])
     end
 
+    it 'drops a period that starts the day before the trip at the spot, though it is a trip day in UTC' do
+      # 2026-06-13T20:00-05:00 is the 14th (the trip day) in UTC, but still the 13th at the spot.
+      eve = period('2026-06-13T20:00:00-05:00', name: 'Saturday Night')
+      allow(NwsForecast).to receive(:for).and_return(ok(saturday, eve, sunday))
+      forecast = described_class.new(trip_on(today + 1, today + 1, spots: [spot_named('Lake')]), today: today)
+
+      expect(forecast.entries.sole.lines).to eq([forecast.line_for(sunday)])
+    end
+
+    it 'drops periods past today + 6 on a long trip' do
+      week_out = period('2026-06-19T06:00:00-05:00', name: 'Friday')
+      too_far = period('2026-06-20T06:00:00-05:00', name: 'Saturday Week')
+      allow(NwsForecast).to receive(:for).and_return(ok(week_out, too_far))
+      forecast = described_class.new(trip_on(today, today + 10, spots: [spot_named('Lake')]), today: today)
+
+      expect(forecast.entries.sole.lines).to eq([forecast.line_for(week_out)])
+    end
+
+    it 'still makes a call when just under 8 seconds have been spent' do
+      clock, advance = fake_clock
+      spots = (1..3).map { |n| spot_named("Spot #{n}", lat: 40 + n) }
+      answers = [[3.99, ok(saturday)], [3.99, ok(saturday)], [0.1, ok(saturday)]]
+      allow(NwsForecast).to receive(:for) do
+        seconds, answer = answers.shift
+        advance.call(seconds)
+        answer
+      end
+      forecast = described_class.new(trip_on(today, today, spots: spots), today: today, clock: clock)
+
+      expect(forecast.entries.map(&:status)).to eq(%i[ok ok ok])
+      expect(NwsForecast).to have_received(:for).exactly(3).times
+    end
+
     it 'asks NWS with the spot position and keeps the spot with its entry' do
       spot = spot_named('Lake', lat: 28.512345, long: -81.412345)
       allow(NwsForecast).to receive(:for).and_return(ok(saturday))

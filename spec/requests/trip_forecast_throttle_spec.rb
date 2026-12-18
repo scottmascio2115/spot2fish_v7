@@ -60,6 +60,17 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
     expect(response).to have_http_status(:too_many_requests)
   end
 
+  it 'counts a forecast path with a trailing slash against the same limit' do
+    angler = create(:user)
+    trip = trip_for(angler)
+    sign_in angler
+
+    30.times { get "#{forecast_trip_path(trip)}/" }
+    get forecast_trip_path(trip)
+
+    expect(response).to have_http_status(:too_many_requests)
+  end
+
   it 'two anglers on one IP each get their own 30' do
     first = create(:user)
     second = create(:user)

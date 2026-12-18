@@ -233,6 +233,32 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       expect(frame.text).to include(saturday)
     end
 
+    it 'returns 404 to an angler who has left the trip' do
+      buddy = create(:user)
+      trip = trip_with([lake], users: [member, buddy])
+      TripUser.where(trip: trip, user: buddy).delete_all
+      sign_in buddy
+
+      get forecast_trip_path(trip)
+
+      expect(response).to have_http_status(:not_found)
+      expect(a_request(:any, /nws\.example\.test/)).not_to have_been_made
+    end
+
+    it "does not show another member's private spot coordinates in the frame" do
+      stub_success
+      buddy = create(:user)
+      honey_hole = create(:spot, users: [buddy], name: 'Honey Hole', lat: 44.987611, long: -93.123499,
+                                 visibility: 'private_spot')
+      trip = trip_with([honey_hole], users: [member, buddy])
+      sign_in member
+
+      get forecast_trip_path(trip)
+
+      expect(frame.text).to include('Honey Hole', saturday)
+      expect(response.body).not_to include('44.98', '93.12', '987611', '123499')
+    end
+
     it 'redirects a signed-out visitor to sign in' do
       get forecast_trip_path(trip_with([lake]))
 
