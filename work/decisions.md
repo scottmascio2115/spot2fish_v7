@@ -370,3 +370,5 @@ the bottom. Format:
 - 2026-12-18 orchestrator: S2F-088 QA pass (7b47ac4, test-only, CI gate success), in_checks: risk, privacy (no view/JS/style change: no visual).
 - 2026-12-18 orchestrator: S2F-088 gate 2 at 7b47ac4: Risk auto_merge/low, Privacy 0 findings (no visual: copy only). ready_to_release. Release queue after midnight ET: S2F-081, S2F-087, S2F-088 (one at a time, each after the previous watch; S2F-087/088 need catch-ups).
 - 2026-12-18 orchestrator: note for flag-rollout: v210 set FEATURE_WINTER_SPECIES_CONTENT (scheduled rollout). Per the judge (S2F-086 Design decisions), the winter copy needs a person's sentence-by-sentence check against the raw source pages before the flag reaches `on` (anonymous visitors); admins and pct:25 don't need it.
+- 2026-12-18 releaser: S2F-081 merged (PR 339) as c4cb0e46cdb5e3d752ffc7cfb3132e12a234b728; rollback target v211 (4c8d215f); handed to release-watcher.
+- 2026-12-18 orchestrator: S2F-081 merged c4cb0e4 (rollback target v211 4c8d215); deploying, release-watcher spawned. S2F-087 catch-up meanwhile.

@@ -1,7 +1,7 @@
 ---
 id: S2F-081
 title: Trip members see the weather forecast (temperature, wind, gusts, rain chance) for each trip spot on the trip page
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-081-trip-forecast-card
 depends_on: [S2F-080]   # NwsForecast and config.x.nws_base_url must be on main
@@ -244,3 +244,6 @@ History: 2026-12-18 catch-up with main 4c8d215 (S2F-086 #338), resolved.
 - Catch-up: not clean (old base af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, old head aa24b822c26cced569e8d9dede8fd75d1251e216, new main 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e, new head 031b012825c7a0f32bacbe12113b7a7cb842b717). Reasons from `bin/catch-up-check`: merging the old head with the new main conflicts; main changed docs/feature_flags.yml, which the card's diff touches; the card's diff of docs/feature_flags.yml differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
 - Verdict: resolved
 privacy-auditor round 2, PR 339 at 031b012 vs 4c8d215 (2026-12-18): 0 findings. Delta since round 1 is spec-only (trips_spec.rb) plus the catch-up merge; raw coordinates, public surfaces, param trust, user data and tests re-checked clean.
+
+## Release
+- 2026-12-18: merged PR 339 as c4cb0e46cdb5e3d752ffc7cfb3132e12a234b728; previous release Heroku v211 (4c8d215f). Awaiting release-watcher.
