@@ -22,6 +22,9 @@ application.register("bridge--push-token", Bridge__PushTokenController)
 import Bridge__SessionController from "./bridge/session_controller"
 application.register("bridge--session", Bridge__SessionController)
 
+import CatchPrefillController from "./catch_prefill_controller"
+application.register("catch-prefill", CatchPrefillController)
+
 import ComboboxController from "./combobox_controller"
 application.register("combobox", ComboboxController)
 

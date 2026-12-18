@@ -195,12 +195,15 @@ features:
       - app/controllers/bite_mode_controller.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
+      - app/services/smart_catch_defaults.rb
+      - app/services/smart_catch_prefill.rb
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
+      - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
     specs:
@@ -211,9 +214,12 @@ features:
       - spec/requests/bite_mode_qa_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
+      - spec/services/smart_catch_defaults_spec.rb
+      - spec/services/smart_catch_prefill_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
+      - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
       catch_params never trusts a spot_id the user doesn't own. Species list is
@@ -236,6 +242,17 @@ features:
       on; new/create carry it in a hidden top-level `from` field (@from) so a
       failed save keeps it; edit/update never read `from`. Read only by
       AdminMetrics#spot_patterns_stats.
+      smart_catch_form (S2F-100): new puts the angler's top 5 own species
+      under Your usual, preselects the spot of their own catch from the last
+      12 hours, and prefills that spot's recent own bait
+      (BiteModeSession.recent_baits); edit is unchanged.
+      Prefill marker (S2F-101): when new prefilled a spot or bait it renders
+      top-level hidden prefill[spot_id] and prefill[bait] fields (@prefill, a
+      SmartCatchPrefill, outside catch[...]; the Stimulus spot change never touches them);
+      create, with smart_catch_form on, sets logged_via 'smart_form_kept' when
+      the saved spot and stripped bait equal them, else 'smart_form_changed',
+      unless spot_patterns already marked it; a failed save re-renders them; a
+      missing, lone-key or non-hash prefill is ignored; update never reads it.
 
   - id: trophies
     name: Trophy Case
@@ -638,7 +655,10 @@ features:
       share %, anglers who used it, catches per angler who logged; counts only,
       not flag-gated), and a "What works here" section (last 7 days: anglers
       shown the spot patterns panel, catches from its link, anglers who logged
-      from it, share of shown anglers who logged; counts only, not flag-gated).
+      from it, share of shown anglers who logged; counts only, not flag-gated),
+      and a "Smart catch form" section (last 7 days: form catches, prefilled
+      form catches, saved with the prefill unchanged, prefill kept %, catches
+      per angler who logged; counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch or saved a spot within 7 days, conversion %)
       behind the welcome_back flag. Behind the winback_email flag: a "Send
@@ -692,6 +712,11 @@ features:
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
       AnglerActivity.anglers only; link_pct a whole percent, 0 with nobody shown).
+      Smart catch form panel: logged_via smart_form_kept/smart_form_changed,
+      S2F-101 (admin/dashboard/_smart_catch_form renders
+      AdminMetrics#smart_catch_form_stats, one aggregate query, last 7 days,
+      AnglerActivity.anglers only; kept_pct a whole percent of prefilled form
+      catches, 0 with none).
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -978,6 +1003,7 @@ features:
     code:
       - app/helpers/application_helper.rb
       - app/helpers/material_helper.rb
+      - app/builders/combobox_fields.rb
       - app/helpers/time_helper.rb
       - app/views/layouts/application.html.erb
       - app/views/layouts/_flash_messages.html.erb
@@ -1002,6 +1028,7 @@ features:
     specs:
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
+      - spec/builders/combobox_fields_spec.rb
       - spec/helpers/time_helper_spec.rb
       - spec/requests/font_loading_spec.rb
       - spec/lib/material_symbols_spec.rb

@@ -10,8 +10,10 @@ require 'rails_helper'
 RSpec.describe WinterSpeciesNotes do
   include QueryCounter
 
-  # Grows as S2F-088 adds species.
-  expected_names = ['Yellow Perch', 'Walleye', 'Black Crappie', 'Bluegill', 'Northern Pike'].freeze
+  # The five S2F-086 ice species, then S2F-088's four ice and three cold-water species.
+  expected_names = ['Yellow Perch', 'Walleye', 'Black Crappie', 'Bluegill', 'Northern Pike',
+                    'Pumpkinseed', 'Lake Trout', 'Rainbow Trout', 'Brook Trout',
+                    'Largemouth Bass', 'Smallmouth Bass', 'Channel Catfish'].freeze
 
   let(:entries) { YAML.safe_load_file(described_class::PATH) }
   let(:catalog_names) { YAML.safe_load_file(Rails.root.join('db/data/fish_species.yml')).pluck('name') }
@@ -41,6 +43,14 @@ RSpec.describe WinterSpeciesNotes do
 
   it 'covers exactly the expected species' do
     expect(entries.map { |entry| entry.fetch('name') }).to match_array(expected_names)
+  end
+
+  # S2F-088: the bass and catfish are open-water winter notes, never ice targets.
+  it 'files the trouts and pumpkinseed under ice and the basses and channel catfish under cold water' do
+    settings = entries.to_h { |entry| [entry.fetch('name'), entry.fetch('setting')] }
+
+    expect(settings.values_at('Pumpkinseed', 'Lake Trout', 'Rainbow Trout', 'Brook Trout')).to eq(%w[ice] * 4)
+    expect(settings.values_at('Largemouth Bass', 'Smallmouth Bass', 'Channel Catfish')).to eq(%w[cold_water] * 3)
   end
 
   it 'no winter text makes an ice-safety or thickness claim' do
@@ -74,6 +84,34 @@ RSpec.describe WinterSpeciesNotes do
       expect(text).not_to match(/safe|thick|inch|thin ice/i), entry.fetch('name')
       expect(text).not_to match(%r{[<>*_#\[\]]|https?://}), entry.fetch('name')
       expect(text.strip).not_to include("\n"), entry.fetch('name')
+    end
+  end
+
+  # QA (S2F-088): the card says the basses and channel catfish get open-water
+  # winter notes and must not be framed as ice targets. Channel catfish may
+  # mention ice-out (when fish move to the flats); nothing may send the reader
+  # onto the ice for them.
+  it 'frames no cold-water entry as an ice target' do
+    ice_fishing = Regexp.union(['through the ice', 'under the ice', 'on the ice', 'ice fish', 'ice-fish', 'ice angl',
+                                'tip-up', 'tip up', 'tipup', 'auger', 'first ice', 'late ice', 'hard water',
+                                'hardwater', 'drill'].map { |phrase| /#{phrase}/i })
+    cold_water = entries.select { |entry| entry.fetch('setting') == 'cold_water' }
+
+    expect(cold_water.map { |entry| entry.fetch('name') })
+      .to contain_exactly('Largemouth Bass', 'Smallmouth Bass', 'Channel Catfish')
+    cold_water.each do |entry|
+      expect(entry.fetch('text')).not_to match(ice_fishing), entry.fetch('name')
+    end
+  end
+
+  # QA (S2F-088): copy only; no spot, coordinate or user data in the text
+  # (card invariant). Numbers are written as words, so any digit is suspect.
+  it 'carries no digits, coordinates or links to spots or users in any entry' do
+    entries.each do |entry|
+      text = entry.fetch('text')
+
+      expect(text).not_to match(/\d|°|\b(lat|lng|latitude|longitude|gps|coordinates?)\b/i), entry.fetch('name')
+      expect(text).not_to match(%r{/spots|/fishing-spots|/users|/profiles|@}i), entry.fetch('name')
     end
   end
 

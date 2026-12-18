@@ -94,3 +94,107 @@
     - https://www.dnr.state.mn.us/gofishing/ice-fishing-northern-pike.html
     - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Icefish_NPIceFishTips.pdf
     - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+- name: Pumpkinseed
+  setting: ice
+  text: >-
+    Pumpkinseeds stay around cover through the cold months, so look at weed
+    beds, submerged brush, woody debris and rocks, where adults hold in
+    slightly deeper water close to vegetation. They can sit at any depth, but
+    jigging in about five to twenty feet is a good place to start: find the
+    bottom with a sinker, then hold your bait two to ten feet above it. They
+    will hit grubs early in winter and are less active from mid to late
+    winter. Garden worms, small live minnows and small jigs are the usual
+    baits.
+  sources:
+    - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Species_pumpkinseed.pdf
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species
+- name: Lake Trout
+  setting: ice
+  text: >-
+    Lake trout roam open basins hunting suspended forage such as ciscoes or
+    smelt, so look for structure next to deep water, like points, reefs,
+    islands, bay entrances and slow-dropping shorelines. Many anglers start
+    around thirty to forty feet and work out toward ninety or a hundred feet,
+    or deeper on very deep lakes. Jig silver or white spoons, blade baits or
+    tubes, tipped with a piece of sucker or minnow, and cover the whole water
+    column because the trout chase bait up and down, with many bites coming as
+    the lure falls. A tip-up with a live sucker or shiner along a drop-off
+    also works, and since lake trout have hard mouths, set the hook firmly.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-lake-trout.html
+- name: Rainbow Trout
+  setting: ice
+  text: >-
+    Rainbow trout often cruise shallow in winter, over large flats and
+    shorelines with soft, sandy bottoms in roughly four to eight feet of water,
+    and anglers generally target water under fifteen feet, close to or on the
+    bottom. Jigging is far more effective than a trap for them, so work small
+    jigs or Swedish pimples tipped with wax worms, maggots or mealworms. Live
+    minnows and worms are also standard baits. Check both near shore and out in
+    the middle of the lake, because rainbows are found in each.
+  sources:
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-fishing-tips
+    - https://fwp.mt.gov/fish/ice-fishing
+- name: Brook Trout
+  setting: ice
+  text: >-
+    Brook trout hunt close to shore in winter, over pebbly bottoms with some
+    cover, usually in about four to twelve feet of water and sometimes in even
+    shallower water. Worms, nightcrawlers and small minnows on a tip-up or a
+    small jig are standard, and keep the bait small because large shiners often
+    get picked at without a hookup. Small jigs on light line work well, tipped
+    with a piece of worm or maggots, though trout will also hit a bare lure. If
+    nothing bites, cut more holes and try other spots along the shoreline or
+    structure.
+  sources:
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/ice-fishing-brook-trout-central-and-southern-maine
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-fishing-tips
+    - https://fwp.mt.gov/fish/ice-fishing
+- name: Largemouth Bass
+  setting: cold_water
+  text: >-
+    In winter, largemouth bass generally hold on structure in deeper water,
+    such as ledges along main creek channels and humps in the main lake, and
+    bass are also found near shore around big rocks, holes and natural debris.
+    Work large, naturally colored soft plastics such as worms, tubes and
+    creature baits slowly around deep structure, and be ready to hold on when a
+    fish picks one up. After a few warm days, baitfish can move into shallow
+    coves and flats, which is the time for slow-twitched swimbaits or
+    jerkbaits. Small jerkbaits and jig-and-pigs also draw bites in shallow
+    water.
+  sources:
+    - https://www.wildlifedepartment.com/fishing/winter-fishing-tips
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-fishing-tips
+    - https://dwr.virginia.gov/blog/top-lures-for-shallow-water-winter-fishing/
+- name: Smallmouth Bass
+  setting: cold_water
+  text: >-
+    In rivers, smallmouth bass retreat to deep, slow pools in cold water, often
+    below ledges and shelves, in river bends or in the middle to tail-out of a
+    long pool, near big boulders. They are fairly lethargic and sit tight to
+    the bottom, so fish low and slow and put the bait as close to their face as
+    you can. A small swimbait on a light jig head, a tube or Ned rig, or a jig
+    and pig crawled along the bottom are the usual choices, and a suspended
+    jerkbait can work along a ledge. The best window is the warmest part of the
+    afternoon, after three or four days of warming weather.
+  sources:
+    - https://dwr.virginia.gov/blog/fishing-for-smallmouth-bass-during-the-coldest-months-of-the-year/
+    - https://dwr.virginia.gov/blog/tips-for-wintertime-river-smallmouths/
+    - https://wvdnr.gov/winter-fishing-guide/
+- name: Channel Catfish
+  setting: cold_water
+  text: >-
+    Channel catfish move into the deepest holes of a river in late fall to
+    spend the winter, and in reservoirs they use slow, deep wintering holes on
+    big flats and sharp turns in the main channel. Feeding picks up once water
+    reaches about forty degrees, and around ice-out they check shallow, warmer
+    mudflats and windblown shorelines where winter-killed shad collect. Fish
+    cut bait, dead minnows or other fish pieces on a slip sinker rig near the
+    bottom, using the lightest sinker that works, and the stronger the smell,
+    the better in cold water. With a circle hook, don't set the hook; reel
+    slowly once the rod bends over.
+  sources:
+    - https://www.iowadnr.gov/Fishing/Catfish-Fishing-Tips
+    - https://www.wildlifedepartment.com/fishing/winter-fishing-tips

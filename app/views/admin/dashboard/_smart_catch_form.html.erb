@@ -1,0 +1,22 @@
+<%# Smart catch form (S2F-101). Counts only: no angler names, emails, spots,
+    baits or links (operations rule). Admin only and shown whatever the
+    smart_catch_form flag stage: the counts are zero while it is off. %>
+<% stats = metrics.smart_catch_form_stats %>
+<section class="admin-section" id="smart-catch-form">
+  <h2 class="admin-section__title">Smart catch form</h2>
+  <p class="admin-chart__hint">Form catches in the last 7 days, how many opened with a prefilled spot or bait, and how many kept it unchanged. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Form catches', number_with_delimiter(stats[:form_catches])],
+         ['Prefilled form catches', number_with_delimiter(stats[:prefilled])],
+         ['Saved with prefill unchanged', number_with_delimiter(stats[:kept])],
+         ['Prefill kept', "#{stats[:kept_pct]}%"],
+         ['Catches per angler who logged', stats[:catches_per_active_angler]]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

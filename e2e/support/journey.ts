@@ -91,8 +91,11 @@ export async function newVisitor(browser: Browser, options: VisitorOptions = {})
 //
 // `expected` is what the field must hold when that differs from the keys
 // typed: a date field typed as 01151990 holds 1990-01-15.
+//
+// `clear` empties the field first (a form that arrives pre-filled, such as the
+// catch form's bait from the last catch, S2F-100).
 export async function typeInto(page: Page, selector: string, text: string,
-  options: { expected?: string } = {}): Promise<void> {
+  options: { expected?: string; clear?: boolean } = {}): Promise<void> {
   const field = page.locator(selector);
   await field.evaluate(async (element) => {
     const name = element.localName;
@@ -101,6 +104,13 @@ export async function typeInto(page: Page, selector: string, text: string,
     await (element as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
   });
   await field.click();
+  if (options.clear) {
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await expect.poll(() => field.evaluate((element) => String((element as HTMLInputElement).value ?? '')), {
+      message: `${selector} was not emptied before typing`,
+    }).toBe('');
+  }
   await field.pressSequentially(text);
   const label = (await field.getAttribute('name')) ?? selector;
   const { expected } = options;
