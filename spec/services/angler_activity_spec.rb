@@ -97,4 +97,18 @@ RSpec.describe AnglerActivity do
       end
     end
   end
+
+  # QA (S2F-092): a bite report hidden for review is still activity, as a reported catch is.
+  it 'counts a bite report under review (QA)' do
+    travel_to Time.zone.local(2026, 12, 9, 12) do
+      reporter = create(:user)
+      log_catch(reporter, at: 40.days.ago)
+      report = post_bite_report(reporter, at: 2.days.ago)
+      create(:report, reportable: report, user: create(:user))
+
+      expect(described_class.events.where(user_id: reporter.id).pluck(:created_at))
+        .to contain_exactly(40.days.ago, 2.days.ago)
+      expect(described_class.last_active_at(reporter)).to eq(2.days.ago)
+    end
+  end
 end

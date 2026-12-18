@@ -924,6 +924,27 @@ RSpec.describe AdminMetrics do
 
       expect(count_queries { metrics.bite_reports_per_week }).to eq(1)
     end
+
+    # QA (S2F-092): a bite report reported twice is one report under review, not two,
+    # and the other counts do not double either.
+    it 'bite_report_stats counts a twice-reported bite report once (QA)' do
+      reported = post_bite_report(create(:user), at: now - 1.hour, ice: 3)
+      create_list(:report, 2, reportable: reported) { |report| report.user = create(:user) }
+      kept = post_bite_report(create(:user), at: now - 2.hours)
+      create(:report, reportable: kept, user: create(:user), status: :dismissed)
+
+      expect(metrics.bite_report_stats).to eq(reports: 2, anglers: 2, with_ice: 1, under_review: 1)
+    end
+
+    # QA (S2F-092): a catch and a bite report in the same week are one active angler.
+    it 'weekly_active_anglers counts an angler with a catch and a bite report once (QA)' do
+      angler = create(:user)
+      post_bite_report(angler, at: now - 1.hour)
+      create(:catch, :spotless, user: angler, created_at: now - 2.hours, caught_at: now - 2.hours)
+
+      expect(metrics.weekly_active_anglers[this_week]).to eq(1)
+      expect(metrics.lapsed_anglers['Active (<30 days)']).to eq(1)
+    end
   end
 
   # S2F-101 QA: rounding half up, not truncation, for both figures.
