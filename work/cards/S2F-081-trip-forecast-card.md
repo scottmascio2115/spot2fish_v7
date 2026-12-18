@@ -1,7 +1,7 @@
 ---
 id: S2F-081
 title: Trip members see the weather forecast (temperature, wind, gusts, rain chance) for each trip spot on the trip page
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-081-trip-forecast-card
 depends_on: [S2F-080]   # NwsForecast and config.x.nws_base_url must be on main
@@ -14,8 +14,8 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 0, qa: 1, tests: 0, conflicts: 0, refine: 1 }
-risk: null
+attempts: { review: 0, qa: 1, tests: 1, conflicts: 0, refine: 1 }
+risk: more_tests/high
 pr: 339
 ---
 
@@ -153,23 +153,56 @@ Optional:
 Review-only principles: 1 ok (no new output; new spec asserts no coordinate digits for another member's private spot) · 2 n/a (no signed-out surface) · 3 ok (no disabled checks added; the existing ClassAndModuleChildren disable in rack_attack.rb is untouched) · 4 n/a (no AzureService) · 5 n/a (lazy GET frame, no form) · 6 n/a (no feed code) · 7 n/a (no admin aggregation) · 8 n/a (no backfill or migration) · 9 ok (HEAD and window examples fail on e0c47e4; the throttle spec stubs NwsForecast, not the throttle under test) · 10 n/a (no new way to see or act on content) · 11 n/a (no UI change this round) · 12 ok (no names, emails or account details in commits, comments or logs)
 
 ## QA
-History: round 1 (this one) is the first QA pass. Tested head e0c47e4, then pushed test-only commit f6f60cc.
+History: round 1 failed e0c47e4 on criterion 6 (finding A: HEAD unthrottled; note B: out-of-window frame called NWS), pushed test-only f6f60cc. Round 2 (this one) tested head d3c4661; no new commits pushed.
 
 | # | Criterion | Result | Evidence |
 |---|---|---|---|
-| 1 | Forecast card, period lines, gust/rain omission, source line, lazy frame | pass | `spec/requests/trip_forecast_spec.rb` "renders the periods…", "trip page renders a lazy forecast frame without calling NWS"; `spec/services/trip_forecast_spec.rb` "formats a period line…"; `bin/e2e` journey "trip forecast: members see wind, gusts and rain…" green on desktop + Pixel 7; QA scratch Playwright (not committed) held the frame request: page and spot cards render with "Loading forecast…", then the frame fills. Screenshots `/tmp/qa-s2f081/journeys-{desktop,mobile}-{loading,soon,card,later}.png` |
-| 2 | Periods by local start date, beyond-forecast note, first 5 by name then id | pass | the named unit/request examples; QA added "drops a period that starts the day before the trip at the spot, though it is a trip day in UTC" and "drops periods past today + 6 on a long trip" (the first fails with `.utc.to_date` and with the lower bound removed, checked by temporarily mutating the code) |
-| 3 | Unavailable / outside coverage per spot; 8 s budget; 1 s slow-failure cut-off | pass | the named unit/request/e2e examples; QA added "still makes a call when just under 8 seconds have been spent" (fails if the budget check is off by 0.1 s) |
-| 4 | Later trip: date sentence, no NWS; ended / no spots: no card | pass (with note B) | named request/unit examples; QA e2e: a 10-day-out trip shows "The forecast shows up here from …", has no frame and makes no `nws` stub call |
-| 5 | Members only, 404 / sign-in / EULA, no coordinates, rounded positions, flag off | pass | named request examples + privacy sweep; QA added "returns 404 to an angler who has left the trip" and "does not show another member's private spot coordinates in the frame"; QA e2e: a stranger gets 404 on the frame, the frame HTML has no position/link/weather.gov, and the stub saw `28.53,-81.42` but never `28.531…` |
-| 6 | 30 per angler per 10 min, 120 global per minute, 429; no N+1 | **fail** (finding A) | GET is capped (named throttle examples + QA "counts a forecast path with a trailing slash against the same limit"); HEAD is not capped (below) |
+| 1 | Forecast card, period lines, gust/rain omission, source line, lazy frame | pass | `spec/requests/trip_forecast_spec.rb` "renders the periods on the trip days for each spot", "trip page renders a lazy forecast frame without calling NWS"; `spec/services/trip_forecast_spec.rb` "formats a period line…"; `bin/e2e e2e/journeys.spec.ts -g trip` on d3c4661: "trip forecast: members see wind, gusts and rain for each trip spot" green on journeys-desktop and journeys-mobile (round 1 screenshots `/tmp/qa-s2f081/` still apply; no view change since) |
+| 2 | Periods by local start date, beyond-forecast note, first 5 by name then id | pass | named unit/request examples + QA's round 1 "drops a period that starts the day before the trip at the spot…", "drops periods past today + 6 on a long trip" |
+| 3 | Unavailable / outside coverage per spot; 8 s budget; 1 s slow-failure cut-off | pass | named unit/request/e2e examples + QA "still makes a call when just under 8 seconds have been spent" |
+| 4 | Later trip: date sentence, no NWS; ended / no spots: no card | pass (note B fixed) | named examples; new "returns 404 without calling NWS for a trip more than 7 days out" (06-19 = today+7), "returns 404 without calling NWS for an ended trip", boundary "still renders the frame for a trip starting 6 days from now" (06-18 = today+6, 200); the window check runs after `set_trip` and the flag check, so non-members still 404 and flag-off still 404s without NWS |
+| 5 | Members only, 404 / sign-in / EULA, no coordinates, rounded positions, flag off | pass | named request examples, privacy sweep, ownership sweep; QA round 1 "returns 404 to an angler who has left the trip", "does not show another member's private spot coordinates in the frame"; e2e journey asserts only 2-decimal positions reach the `nws` stub |
+| 6 | 30 per angler per 10 min, 120 global per minute, 429; no N+1 | pass (finding A fixed) | `spec/requests/trip_forecast_throttle_spec.rb` named GET examples + new "counts HEAD requests against the same per-angler limit" (31st HEAD and a following GET 429, `NwsForecast.for` exactly 30 times: HEAD and GET share one counter) and "counts HEAD requests against the global cap"; QA trailing-slash example; "uses the same number of queries for 1 and 5 spots" |
 
-Finding A (criterion 6, blocking). `Rack::Attack.trip_forecast_request?` matches `req.get?` only, but Rails routes HEAD to GET actions, so `HEAD /trips/:id/forecast` runs `TripsController#forecast` in full, calls NWS, and is counted by neither throttle. Repro (request spec, signed-in member, MemoryStore counter as in the throttle spec, `NwsForecast.for` stubbed): `40.times { head forecast_trip_path(trip) }`. Expected: a 429 from the 31st. Actual: every response is 200 and `NwsForecast.for` was received 40 times. The card's design text prescribes `req.get?`, so the fix departs from that one line: `(req.get? || req.head?)`, plus a HEAD example in `spec/requests/trip_forecast_throttle_spec.rb`. The failing test is not committed. The existing `/` + `/feed` and `/up/ready` throttles use the same `req.get?` pattern; that is outside this card and may be worth a health idea.
+Proven to fail without the fix: with `app/controllers/trips_controller.rb` and `config/initializers/rack_attack.rb` reverted to e0c47e4, the two request specs gave 35 examples, 4 failures, exactly the two HEAD throttle examples and the two out-of-window 404 examples; restored to HEAD, all green.
 
-Note B (non-blocking). Requested directly, `GET /trips/:id/forecast` for a `:later` or `:ended` trip still calls NWS once per spot and renders "Forecast unavailable" (the trip page never links to it then, and the throttles bound it). Suggest `head :not_found` or skipping the fetch unless `window == :soon`.
+Also checked: SPEC_CLOCK utc-midnight, month-end, year-end, leap-day over the service, request, throttle, trips, ownership-sweep, privacy-sweep and route-coverage specs: 531/531 each. No `config/mutation.yml` subject touched. On d3c4661: CI gate, Tests accompany code and Changed JS lines are tested all completed/success. Flag off: the named request example (no card, frame 404, no NWS call). `ios: false`. Nothing reached api.weather.gov (WebMock in specs, the local stub in e2e; the agent proxy log showed only tile.openstreetmap.org and www.youtube.com refusals during the spec runs). Ran: `bin/verify --fast` (green) and `bin/spec-for --no-system` twice: first run 2246 examples, 1 failure in `spec/sentry/request_reporting_spec.rb:138` "a failing form post sends neither the posted password nor the posted email" (passes alone, 26/26; second full run seed 16617 2246 examples, 0 failures). The diff touches no Sentry, session or sign-in code, so this looks like an order-dependent flake outside this card: worth a health idea, not a finding here. Local e2e needed `PLAYWRIGHT_BROWSERS_PATH` pointed at a private dir with a 1255 -> 1243 symlink (environment, not the card).
 
-Note C (non-blocking). The new system example in `spec/system/trips_spec.rb` creates dated records on the live clock (not frozen). It is written to hold across midnight (it asserts the end day's period). Cosmetic: the spot names in the frame are small `h6` text, and "Forecast unavailable" sits tight against the next spot's name (see the screenshots).
+Remaining non-blocking: note C from round 1 (the system example runs on the live clock; small spot-name headings) and the reviewer's optional note (a trip page left open past the last day lazy-loads a 404 frame and Turbo shows "Content missing", which the card accepts).
 
-Also checked: SPEC_CLOCK utc-midnight, month-end, year-end, leap-day over the service, request, throttle, trips and ownership-sweep specs: 119/119 each. No `config/mutation.yml` subject is touched. On head e0c47e4, CI gate, Tests accompany code and Changed JS lines are green, and the aggregate RSpec check (which includes the changed-lines step) passed. Flag off was checked by the named request examples (no card, frame 404, no NWS call). `ios: false`. Nothing reached api.weather.gov (WebMock in specs, the local stub in e2e). Ran: `bin/verify --fast` (green) and `bin/spec-for --no-system` (2241 examples, 0 failures, 63 pending: the Azurite storage specs). Pushed test-only commit f6f60cc (re-score risk); CI gate on f6f60cc: success.
+Verdict: pass
 
-Verdict: fail
+## Risk
+
+Verdict: more_tests
+Tier: high (80 structural points: auth +20 rack_attack.rb, config +15 test.rb/rack_attack.rb, routes +5, raw_coordinates +15 trip_forecast.rb, size +25; 24 files, 1208 lines)
+Coverage: changed-line 100.0% (67/67), tier needs 95%. Full non-system `bin/rspec` green (5003 examples, 0 failures, 63 pending, all Azurite-not-reachable); system specs not run locally (cloud session, no Chrome), relied on CI.
+CI gate: success on d3c4661 (all checks green, incl. RSpec system, Playwright, Brakeman, Rollback safety).
+Hard stops: none.
+Flag: docs/feature_flags.yml adds exactly one entry, `trip_forecast`, class ui (exempt), off by default. Confirmed.
+Sanity check: coordinates sent to NWS are rounded to Spot::APPROX_LOCATION_PRECISION (trip_forecast.rb position_of); forecast action is member-only (404 otherwise), flag-gated, 404 outside the 7-day window. No raise.
+
+Gaps:
+1. app/controllers/trips_controller.rb (new `forecast` action, `record_not_found` override, set_trip `only:` change; lines ~18-30 and ~113-119): script rule `request_spec_not_updated` wants spec/requests/trips_spec.rb updated or added in this PR (high-risk change). Add request-spec examples in spec/requests/trips_spec.rb: `GET /trips/:id/forecast` as a member (200), as a non-member (404, not the Spots redirect), flag off (404), trip outside the window (404), and a regression that `show`/`destroy` not-found still redirect to Spots. (Existing coverage lives in spec/requests/trip_forecast_spec.rb, which does not satisfy the rule.)
+
+History: round 1 (this one).
+
+## Visual
+History: round 1 (this one), head d3c4661 vs main af2cd68.
+
+Setup: own worktree, scratch dev DB `spot2fish_visual_s2f-081` (seeded, plus a dev-login angler's "Visual Soon Trip" today..+1 with 2 Florida spots and one at -33.86,151.21; "Visual Later Trip" +10..+12; "Visual Long Trip" +3..+9 with 7 spots), `FEATURE_TRIP_FORECAST=on`, NWS served by the branch's `e2e/support/stubs.mjs` on 127.0.0.1 (nothing reached api.weather.gov; stub saw only 2-decimal positions). Base visual pages + `/trips/3,/trips/4,/trips/5`, projects desktop, mobile (Pixel 7), desktop-dark, mobile-dark (colorScheme dark), 52 shots per run; comparison run twice.
+
+Differences:
+- `/trips/3`, `/trips/4`, `/trips/5`, all 4 projects, both runs: **intended**. Criterion 1 (Forecast card with period lines per spot, gusts only where present, source line), criterion 3 (Sydney spot "Forecast unavailable" beside US spots), criterion 4 ("The forecast shows up here from Tue, Dec 22." for the trip 10 days out, no frame), criterion 2 ("Later trip days appear…" and "Forecast shown for the first 5 spots." on the 7-spot trip, periods stop at Thursday = today+6). No horizontal scroll on mobile (scrollWidth 412 = clientWidth), dark mode readable, header icon renders.
+- `/profiles` mobile, run 2 only: **noise**. Angler suggestion order changes per login (`RankingSeed` from `current_sign_in_at`); not in run 1, page untouched by the diff.
+- Everything else (`/`, `/discover`, feed, spots, catches, trophies, `/trips` index, `/me/edit`, `/admin`): no difference.
+- The "Mark Spot" FAB and the mobile bottom nav sit over forecast text in full-page shots: fixed elements drawn at the viewport position, the same as on main over spot cards; not this card.
+
+Non-blocking polish (not breakage): spot-name headings in the frame (`h6.trip-forecast__spot-name`) render at 10.7px/500 while the period lines are 16px, so the hierarchy reads inverted; the Forecast card starts flush under the "End Date" line (0px gap, where the spot cards below have a gap). Both are a small SCSS rule if wanted.
+
+Screenshots: /mnt/project-files/feature-loop-2026-12-18/S2F-081/visual/ (branch full pages and card crops per project and trip, main vs branch and diff for trip 3 desktop).
+
+Verdict: pass
+
+## Privacy
+privacy-auditor, PR 339 at d3c4661 vs af2cd68 (2026-12-18): 2 findings (0 HIGH / 0 MEDIUM / 2 LOW). LOW app/services/trip_forecast.rb ~95: rounding lives only in NwsForecast and TripForecast#fetch passes raw spot.lat/long; suggest passing position_of(spot) so the caller doesn't depend on the callee (the "sends only rounded positions to NWS" spec guards it today); class ui agreed. LOW: no explicit spec that another member's private spot name stays out of the frame (names are ERB-escaped; coordinates covered by QA). Clean: no coordinates/map/links in card or frame, member-only 404 via set_trip, auth+EULA inherited, flag/window 404 before any NWS call, no user data, throttle keys user:<id>/ip.
