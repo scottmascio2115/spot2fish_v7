@@ -179,6 +179,38 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       expect(response.body).not_to include('44.98', '44.99', '93.12', 'weather.gov')
     end
 
+    # The trip page only links the frame in the :soon window; asked for
+    # directly outside it, the frame answers 404 and asks NWS for nothing.
+    it 'returns 404 without calling NWS for a trip more than 7 days out' do
+      stub_success
+      trip = trip_with([lake], first_day: Date.new(2026, 6, 19))
+
+      get forecast_trip_path(trip)
+
+      expect(response).to have_http_status(:not_found)
+      expect(a_request(:any, /nws\.example\.test/)).not_to have_been_made
+    end
+
+    it 'returns 404 without calling NWS for an ended trip' do
+      stub_success
+      trip = trip_with([lake], first_day: Date.new(2026, 6, 10), last_day: Date.new(2026, 6, 11))
+
+      get forecast_trip_path(trip)
+
+      expect(response).to have_http_status(:not_found)
+      expect(a_request(:any, /nws\.example\.test/)).not_to have_been_made
+    end
+
+    it 'still renders the frame for a trip starting 6 days from now' do
+      stub_success
+      trip = trip_with([lake], first_day: Date.new(2026, 6, 18))
+
+      get forecast_trip_path(trip)
+
+      expect(response).to have_http_status(:ok)
+      expect(frame).to be_present
+    end
+
     it 'renders without the application layout' do
       stub_success
 

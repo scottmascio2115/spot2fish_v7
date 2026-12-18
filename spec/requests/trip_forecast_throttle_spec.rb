@@ -71,6 +71,40 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
     expect(response).to have_http_status(:too_many_requests)
   end
 
+  # Rails answers HEAD with the GET action, so a HEAD runs the frame (and NWS) too.
+  it 'counts HEAD requests against the same per-angler limit' do
+    angler = create(:user)
+    trip = trip_for(angler)
+    sign_in angler
+
+    30.times do
+      head forecast_trip_path(trip)
+      expect(response).to have_http_status(:ok)
+    end
+
+    head forecast_trip_path(trip)
+    expect(response).to have_http_status(:too_many_requests)
+    get forecast_trip_path(trip)
+    expect(response).to have_http_status(:too_many_requests)
+    expect(NwsForecast).to have_received(:for).exactly(30).times
+  end
+
+  it 'counts HEAD requests against the global cap' do
+    anglers = create_list(:user, 5)
+    trips = anglers.map { |angler| trip_for(angler) }
+
+    anglers.zip(trips).each do |angler, trip|
+      sign_in angler
+      24.times { head forecast_trip_path(trip) }
+      sign_out angler
+    end
+    sixth = create(:user)
+    sign_in sixth
+
+    head forecast_trip_path(trip_for(sixth))
+    expect(response).to have_http_status(:too_many_requests)
+  end
+
   it 'two anglers on one IP each get their own 30' do
     first = create(:user)
     second = create(:user)
