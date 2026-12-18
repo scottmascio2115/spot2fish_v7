@@ -73,6 +73,11 @@ Rails.application.configure do
   config.x.engagement_mail = real_backends
   config.x.public_http_caching = real_backends
 
+  # NwsForecast talks to a host nothing answers: its specs stub it with WebMock
+  # (spec/support/nws_stub.rb), and an unstubbed call fails fast instead of
+  # reaching api.weather.gov.
+  config.x.nws_base_url = 'https://nws.example.test'
+
   # --- End-to-end boot (Playwright journeys, e2e/journeys.spec.ts) -----------
   # The CI `e2e` job starts this environment with E2E_REAL_BACKENDS=1 so the
   # browser suite exercises the same moving parts as a deploy, not the test
