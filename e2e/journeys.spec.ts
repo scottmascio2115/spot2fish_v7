@@ -542,6 +542,11 @@ test.describe('angler journeys', () => {
     expect(forged.body).toContain('Only the angler who created this trip can delete it.');
     await member.reload();
     await expect(member.getByText(tripName).first()).toBeVisible();
+    // The trip starts 7 days out: its Forecast card only says when the forecast
+    // appears, and nothing asked NWS about its spots.
+    await expect(member.getByText(/The forecast shows up here from/)).toBeVisible();
+    const tripPositions = (await stubCalls('nws')).map((call) => String(call.position ?? ''));
+    expect(tripPositions.filter((position) => ['28.50,-81.40', '28.60,-81.40'].includes(position))).toEqual([]);
 
     // The creator can.
     await creator.reload();
@@ -551,6 +556,64 @@ test.describe('angler journeys', () => {
     await expect(creator.getByText(tripName)).toHaveCount(0);
     await member.goto(tripPath);
     await expectFlash(member, 'Record not found');
+  });
+
+  test('trip forecast: members see wind, gusts and rain for each trip spot', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);
+    // A US spot at an exact position unique to this run (so no earlier run's
+    // cached NWS answer hides this run's call), and one south of the equator,
+    // which the NWS stand-in answers "outside coverage". Digits 1-4 in the
+    // third and fourth places only, so rounding to two decimals never carries.
+    const digits = [...run.slice(-4)].map((digit) => (Number(digit) % 4) + 1);
+    const exact = { lat: `28.${digits[0]}${digits[1]}2345`, long: `-81.${digits[2]}${digits[3]}2345` };
+    const rounded = `${exact.lat.slice(0, 5)},${exact.long.slice(0, 6)}`;
+    const us = `Forecast Lake ${run}`;
+    const abroad = `Harbour Mouth ${run}`;
+    await backdoor('spot', { user_id: anglers.creator.id, name: us, lat: exact.lat, long: exact.long,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    await backdoor('spot', { user_id: anglers.creator.id, name: abroad, lat: -33.86, long: 151.21,
+      visibility: 'private_spot', city: 'Sydney', state: 'New South Wales' });
+    const tripName = `Forecast Weekend ${run}`;
+    const trip = await backdoor<{ id: number }>('trip', { name: tripName, creator_id: anglers.creator.id,
+      spots: [us, abroad], start_in_days: 0, end_in_days: 1 });
+    await backdoor('trip_member', { name: tripName, member_id: anglers.member.id });
+
+    const member = await signedInPage(browser, anglers.member);
+    await member.goto(`/trips/${trip.id}`);
+    const card = member.locator('.trip-forecast');
+    await expect(card.getByText('Forecast', { exact: true })).toBeVisible();
+    // The lazy frame fills in once the card is on screen.
+    await card.scrollIntoViewIfNeeded();
+    const frame = card.locator('turbo-frame#trip_forecast');
+    const lake = frame.locator('.trip-forecast__spot').filter({ hasText: us });
+    const harbour = frame.locator('.trip-forecast__spot').filter({ hasText: abroad });
+    await expect(lake.locator('li').first()).toContainText('68°F · NW 10 to 15 mph, gusts to 25 mph');
+    // Today and tomorrow: two periods each.
+    await expect(lake.locator('li')).toHaveCount(4);
+    // The second period has no rain chance, so no "% rain" part.
+    await expect(lake.locator('li').nth(1)).toContainText(': 51°F · NW 10 to 15 mph · Mostly Clear');
+    await expect(lake.locator('li').nth(2)).toContainText('% rain');
+    await expect(harbour).toContainText('Forecast unavailable');
+    await expect(harbour.locator('li')).toHaveCount(0);
+    await expect(frame).toContainText('Forecast from the National Weather Service');
+    await expectNoBrokenFrame(member);
+
+    // Only the two-decimal position went to NWS. The page holds no exact
+    // position (the spot cards show the member the rounded one, as before), and
+    // the forecast frame holds none at all.
+    const positions = (await stubCalls('nws')).map((call) => String(call.position ?? ''));
+    expect(positions).toContain(rounded);
+    expect(positions.join(' ')).not.toContain(exact.lat.slice(0, 7));
+    expect(positions.join(' ')).not.toContain(exact.long.slice(0, 8));
+    const html = await member.content();
+    for (const trace of [exact.lat.slice(0, 7), exact.long.slice(0, 8)]) {
+      expect(html, 'the trip page must not carry the exact spot position').not.toContain(trace);
+    }
+    const frameHtml = await frame.innerHTML();
+    for (const trace of [exact.lat.slice(0, 5), exact.long.slice(1, 6)]) {
+      expect(frameHtml, 'the forecast must not carry a spot position').not.toContain(trace);
+    }
   });
 
   test('logbook: a private catch stays private, a public one reaches the feed and Trophy Case, photos are moderated', async ({ browser }, testInfo) => {

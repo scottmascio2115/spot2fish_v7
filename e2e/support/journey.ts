@@ -278,7 +278,7 @@ export async function expectNoBrokenFrame(page: Page): Promise<void> {
 
 type StubCall = Record<string, string | number | boolean>;
 
-export async function stubCalls(kind: 'azure' | 'moderation' | 'geocode'): Promise<StubCall[]> {
+export async function stubCalls(kind: 'azure' | 'moderation' | 'geocode' | 'nws'): Promise<StubCall[]> {
   const response = await fetch(`${STUBS}/__calls?kind=${kind}`);
   return (await response.json()) as StubCall[];
 }

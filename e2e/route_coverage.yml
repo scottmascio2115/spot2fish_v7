@@ -109,6 +109,9 @@ trips#new:
 trips#show:
   public: false
   ci: [e2e/journeys.spec.ts]
+trips#forecast:
+  public: false
+  ci: [e2e/journeys.spec.ts]
 comments#index:
   public: false
   ci: [e2e/journeys.spec.ts]
