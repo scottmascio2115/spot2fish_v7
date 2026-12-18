@@ -1,7 +1,7 @@
 ---
 id: S2F-101
 title: Admins see how often anglers keep the catch form's prefilled spot and bait, next to catches per active angler
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev          # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-025
 branch: card/S2F-101-smart-catch-form-admin-metric
 depends_on: [S2F-100]   # the prefill (@catch spot/bait, @prefill_spot_from_recent) and the smart_catch_form registry entry whose metric line names this panel
