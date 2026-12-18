@@ -109,18 +109,28 @@ test.describe('every public page, as a guest', () => {
   });
 
   // S2F-086. Behind winter_species_content: on in the CI e2e job (test env),
-  // off for guests in production until the flag reaches `on`.
+  // off for guests in production until the flag reaches `on`. Booted locally
+  // the section must be there and complete; against a deployed app it may be
+  // absent, but then nothing of it may leak (no #winter anchor, no ice notice),
+  // and if present it must be complete.
   test('a species page shows its winter section', async ({ page }) => {
     await expectPage(page, '/fish/walleye', h1(/how to catch walleye/i));
     const section = page.locator('section#winter');
-    if ((await section.count()) === 0) {
-      expect(bootedLocally, 'the flag is on in the CI e2e job: no winter section is a failure there').toBe(false);
-      // test-off: flag off in this environment | tracking: never skipped in the CI e2e job
-      test.skip(true, 'winter_species_content is off for guests here.');
+    const iceNotice = page.getByText(/does not report or judge ice conditions/);
+    const present = (await section.count()) > 0;
+
+    expect(present || !bootedLocally, 'the flag is on in the CI e2e job: no winter section is a failure there').toBe(true);
+
+    if (!present) {
+      await expect(page.locator('#winter')).toHaveCount(0);
+      await expect(iceNotice).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'In winter and through the ice' })).toHaveCount(0);
       return;
     }
 
+    await expect(section).toHaveCount(1);
     await expect(section.getByRole('heading', { level: 2, name: 'In winter and through the ice' })).toBeVisible();
+    await expect(section.locator('p').first()).toHaveText(/walleye/i);
     await expect(section.getByText(/does not report or judge ice conditions/)).toBeVisible();
     await page.goto('/fish/walleye#winter');
     await expect(section).toBeInViewport();
