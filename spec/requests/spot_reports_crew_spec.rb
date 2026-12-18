@@ -261,4 +261,111 @@ RSpec.describe 'Crew bite reports on a spot page', type: :request do
       expect(three).to eq(one)
     end
   end
+
+  # QA (S2F-091): cases the criteria imply but the examples above do not name.
+  describe 'QA: who else never sees a report' do
+    it 'the follow must go from viewer to reporter: a reporter following the viewer is not enough' do
+      reporter.follow(stranger)
+      report_by(reporter, note: 'Wrong-way note')
+
+      view_spot_as(stranger)
+
+      expect(crew).to be_nil
+      expect(response.body).not_to include('Wrong-way note')
+    end
+
+    it "a followed angler's report on another spot stays on that spot" do
+      other = create(:spot, :public, users: [create(:user)])
+      create(:spot_report, user: reporter, spot: other, note: 'Elsewhere note')
+
+      view_spot_as(follower)
+
+      expect(crew).to be_nil
+      expect(response.body).not_to include('Elsewhere note')
+    end
+
+    it 'an admin who neither owns the spot nor follows the reporter sees none' do
+      report_by(reporter, note: 'Admin-blind note')
+
+      view_spot_as(create(:user, admin: true))
+
+      expect(crew).to be_nil
+      expect(response.body).not_to include('Admin-blind note')
+    end
+
+    it "a follower is turned away from the owner's private spot and never gets the note" do
+      private_spot = create(:spot, users: [owner, reporter], visibility: :private_spot)
+      create(:spot_report, user: reporter, spot: private_spot, note: 'Private-spot note')
+      sign_in follower
+
+      get spot_path(private_spot)
+
+      expect(response).to redirect_to(spots_path) # record_not_found: same as an id that does not exist
+      expect(response.body).not_to include('Private-spot note')
+    end
+
+    it 'a follower the spot was shared with sees the report there' do
+      shared = create(:spot, users: [owner], visibility: :shared)
+      create(:spot_share, spot: shared, user: follower)
+      create(:spot_share, spot: shared, user: reporter)
+      create(:spot_report, user: reporter, spot: shared, note: 'Shared-spot note')
+      sign_in follower
+
+      get spot_path(shared)
+
+      expect(crew_rows.sole.text).to include('Shared-spot note')
+    end
+
+    it 'a report exactly inside the 7-day window still shows' do
+      report_by(reporter, note: 'Six days 23 hours', at: 7.days.ago + 1.minute)
+
+      view_spot_as(owner)
+
+      expect(crew_rows.sole.text).to include('Six days 23 hours', '7 days ago')
+    end
+
+    it 'a follow edge that survives a block (either way) still shows nothing' do
+      report_by(reporter, note: 'Lingering-follow note')
+      Block.insert_all([{ blocker_id: reporter.id, blocked_id: follower.id, created_at: now, updated_at: now }])
+      expect(follower.following?(reporter)).to be(true) # bypassed the severing callback on purpose
+
+      view_spot_as(follower)
+      expect(crew).to be_nil
+      expect(response.body).not_to include('Lingering-follow note')
+
+      Block.delete_all
+      Block.insert_all([{ blocker_id: follower.id, blocked_id: reporter.id, created_at: now, updated_at: now }])
+      get spot_path(spot)
+      expect(crew).to be_nil
+      expect(response.body).not_to include('Lingering-follow note')
+    end
+
+    it 'a co-owner who also follows the reporter sees the report once' do
+      spot.users << follower
+      report_by(reporter, note: 'Once only')
+
+      view_spot_as(follower)
+
+      expect(crew_rows.size).to eq(1)
+      expect(response.body.scan('Once only').size).to eq(1)
+    end
+
+    it 'signed out: no spot page, no note' do
+      report_by(reporter, note: 'Signed-out note')
+
+      get spot_path(spot)
+
+      expect(response.body).not_to include('Signed-out note', 'Recent bite reports')
+    end
+
+    it 'the reporter, once their report is under review, sees it only in their own list' do
+      report = report_by(reporter, note: 'Mine under review')
+      create(:report, reportable: report, user: stranger)
+
+      view_spot_as(reporter)
+
+      expect(crew).to be_nil
+      expect(response.parsed_body.at_css('#own_bite_reports').text).to include('Mine under review')
+    end
+  end
 end
