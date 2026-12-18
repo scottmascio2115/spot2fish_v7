@@ -1,7 +1,7 @@
 ---
 id: S2F-089
 title: Bite reports can be stored, moderated and deleted with their angler (no screen yet)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-089-spot-reports-table-and-rules
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: hard_stop/high
 pr: 337
 ---
 
@@ -101,7 +101,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - CI gate on e36d44d (2026-12-17): red, only because Playwright `e2e` job [journeys-mobile] `e2e/journeys.spec.ts:468` "trips: create with spots, only the creator can delete, invites send nothing" timed out (run 50182449540, job 154758616413): it stalled waiting for the second `.nested-form-wrapper md-outlined-select` after "Add Spot". Not caused by this card (no trip, form, view or JS change; head commit is spec-only; locally 10 of 10 passed on e36d44d, mobile and desktop). Filed as health idea I-054 in work/ideas.md. Not re-run, nothing pushed.
 
 ## Review
-History: round 1 (this one).
+History: round 1 approve (full review at 801c465); 2026-12-18 diff-identity check after the clean catch-up (this entry).
+
+Diff identity: same. Old base 8c65c2d933c62cc71fd319786d43010369fec2d0, old head e36d44d536904ff1276c0154d1da2fed23c29625, new main af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, new head 17901968448c3383fa46ecc54c48cad26f15291b. `bin/catch-up-check` exit 0 ("Catch-up: clean"; `docs/app_map.yml` changed on both sides: allowed). Checked by hand too: the same 26 files with the same stats on both ranges; the diffs outside `docs/app_map.yml` match line for line once `index` lines are dropped, and the card's own added/removed lines in `docs/app_map.yml` match. The earlier verdict stands. The gate_integrity hard stop (`config/mutation.yml`, `.github/workflows/mutation.yml`) still applies. `CI gate` on 1790196 is reported as success under `## Conflicts`. I could not query it from here (`gh` returned no check runs), so the orchestrator should confirm it before merging.
 
 Verdict: approve
 
@@ -146,6 +148,21 @@ Plan written before reading code: C1 migration spec + schema FK/cascade + CI Rol
 - Note for S2F-090 (not a finding here): `SmokeAccount::CONTENT_ASSOCIATIONS` lacks `spot_reports` (dev already flagged).
 
 Verdict: pass
+
+## Risk
+
+Verdict: hard_stop (tier high)
+
+- Head 1790196 (clean catch-up onto main af2cd68). Ran `bin/rspec` without system specs (cloud session, no Chrome): 4984 examples, 0 failures, 63 pending (Azurite not reachable). System specs rely on `CI gate`.
+- `CI gate`: completed, success. No failed workflow, including RSpec (system), Playwright, Rollback safety and mutation 3/4 and 4/4.
+- `bin/risk-score`: tier high, 115 structural points (auth 20 `app/models/user.rb`, spot_privacy 20 `app/models/spot.rb`, schema 15, config 15, moderation_blocks 10, jobs_mail 5, admin 5, size 25), 26 files, 1005 lines.
+- Changed-line coverage 100.0% (68/68); the tier needs 95%. No coverage gaps.
+- Hard stops (2, one category): gate_integrity `.github/workflows/mutation.yml` (adds `app/models/spot_report.rb` to the critical files) and gate_integrity `config/mutation.yml` (adds the "Bite report visibility" mutation target, with one documented equivalent mutant). This is the only hard stop. Both changes only add coverage to the mutation gate. Scott's approval is still pending (asked 2026-12-17).
+- My own checks: no gap to raise. The new model is mutation-gated and covered by specs for visibility, block and report behaviour.
+
+Gaps: none.
+
+History: round 1 only.
 
 ## Migrations
 
