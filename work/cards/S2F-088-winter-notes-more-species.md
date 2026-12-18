@@ -1,7 +1,7 @@
 ---
 id: S2F-088
 title: Winter and cold-water sections for pumpkinseed, the trouts, the basses and channel catfish
-status: in_review
+status: ready_to_release
 idea: I-052
 branch: card/S2F-088-winter-notes-more-species
 depends_on: [S2F-086]
@@ -53,7 +53,9 @@ S2F-086 adds the winter section and the copy for the five core ice species. Idea
 - 2026-12-17 refiner: created from I-052 Slice 1
 - 2026-12-17 judge: approve (gate 1 round 1); dev after S2F-086 merges
 
-<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, privacy-auditor re-audit after catch-up, 9c52786 vs e5dd546 (2026-12-18): 0 findings. Same 4 files; copy and tests only.
+
+## Conflicts, ## Release -->
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/341 (head d731ee5; round 1 was 4372ec5)
@@ -135,53 +137,58 @@ S2F-086 adds the winter section and the copy for the five core ice species. Idea
   None.
 
 ## Review
-History: round 1 (2026-12-18, head 4372ec5): changes, 1 finding (no e2e for criterion 4's cold-water heading). Round 2 (2026-12-18, head d731ee5): approve, 0 findings.
+History: round 1 (2026-12-18, head 4372ec5): changes, 1 finding (no e2e for criterion 4's cold-water heading). Round 2 (2026-12-18, head d731ee5): approve, 0 findings. Round 3 (2026-12-18, head 9c52786, after QA commit 7b47ac4 and a conflicted catch-up merge): approve, 0 findings.
 
 Verdict: approve
 
-Reviewed `git diff 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e d731ee573d54bccbd3b3b73fb619f1c03908bc3d` (merge-base = main 4c8d215; no catch-up merge, so no diff-identity check), and the round-2 delta `git diff 4372ec5 d731ee5`. Four files: `db/data/fish_winter.yml`, `spec/services/winter_species_notes_spec.rb`, `spec/requests/fish_spec.rb`, `e2e/pages.spec.ts`. No app, lib, config, flag, app map, `.github/`, `script/ci/` or `bin/ci-*` change. `CI gate` on d731ee5: completed / success (check-runs API), with "Playwright e2e" success. History: 0794144 (specs) -> 4372ec5 (YAML) -> d731ee5 (e2e), and the e2e's `Red first:` line records it failing against 0794144's data.
+Diff identity: differs (old base 4c8d215, old head 7b47ac4, new main e5dd546, new head 9c52786). `bin/catch-up-check` reports not clean: the merge conflicted in `e2e/pages.spec.ts`. So this round is a full review of `git diff e5dd546 9c52786` (four files: `db/data/fish_winter.yml`, `spec/services/winter_species_notes_spec.rb`, `spec/requests/fish_spec.rb`, `e2e/pages.spec.ts`), plus QA's commit 7b47ac4 (`git diff d731ee5 7b47ac4`).
 
-Round 1 finding 1, resolved: `e2e/pages.spec.ts:138-161` "a cold-water species page shows its winter section" opens `/fish/largemouth-bass` (slug = `name.parameterize`; Largemouth Bass is in `e2e/ci_seed.rb:35`). Strict in CI: the Playwright job in `.github/workflows/ci.yml` sets `SMOKE_BASE_URL: http://127.0.0.1:3000`, so `bootedLocally` (`e2e/support/smoke.ts:17`) is true, and it runs `RAILS_ENV: test` with no `FEATURE_WINTER_SPECIES_CONTENT` override, so the flag is on (`lib/feature_flag.rb:58`). The `present || !bootedLocally` assertion therefore fails if the section is missing; the absent branch is reachable only against a deployed app, and even there it asserts nothing leaks (no `#winter`, no notice, no heading). No `test.skip`/`fixme`/`only` anywhere in the file. When present it asserts exactly one `section#winter`, the level-2 "In winter and cold water" heading, no ice heading, a first paragraph mentioning largemouth, and the ice notice. Read-only, in `pages.spec.ts`, as check 11 asks; no new route, so `e2e/route_coverage.yml` is unchanged correctly.
-
-Optional from round 1, taken: Lake Trout's unused Maine URL dropped; its remaining source (`dnr.state.mn.us`, https, .us) still satisfies criterion 2, and the S2F-086 rule examples still cover it.
-
-Earlier conclusions still hold for criteria 1 to 4 (see round 1: seven entries, expected list = 5 + 7 with none left out, existing rule examples run over every entry, request specs use the real loader, flag and view).
+- Per-file comparison of `git diff 4c8d215 7b47ac4` with `git diff e5dd546 9c52786`, ignoring `index`/`@@` lines: `db/data/fish_winter.yml`, `spec/requests/fish_spec.rb` and `spec/services/winter_species_notes_spec.rb` are identical. `e2e/pages.spec.ts` differs only in position: the card's added hunk ("a cold-water species page shows its winter section") is the same 24 lines, now after main's S2F-087 test "the best-times page links to a species' winter tips" (`e2e/pages.spec.ts:165-187`). Main's test is unchanged and present. The resolution keeps both tests as described in `## Conflicts` and loses nothing.
+- Semantic interaction with S2F-087: `MarketingController` (line 77) builds the best-times line from `Fish.where(name: WinterSpeciesNotes.names)`, so it now links the seven new species too. Names are filtered through the catalog, so no link to a missing species page. Its e2e asserts only the Walleye link, and `spec/requests/marketing_spec.rb` reads the real file generically. No change needed. That behaviour is what S2F-087's own summary says ("every catalog species with notes"), so it is not out of scope here.
+- QA commit 7b47ac4 (test-only, adds 95 lines in two spec files; nothing deleted or loosened): `spec/requests/fish_spec.rb` "GET /fish/:slug winter section for the S2F-088 species (committed copy)" pins all seven slugs to the card's headings (a hardcoded map, not `FishHelper`), checks that the other heading is absent, that the notice is present and that the copy stays out of JSON-LD. Flag-off and `admins`-stage examples stub only `FeatureFlag`/ENV, not the loader or view under test. `spec/services/winter_species_notes_spec.rb` "frames no cold-water entry as an ice target" enforces the card's design decision (bass/catfish not ice targets). "carries no digits, coordinates or links to spots or users" enforces the card's no-spot/user-data invariant. Every example asserts on results, and each fails with main's YAML (QA's evidence; the data-dependent ones necessarily do). Both are in scope as tests of the card's criteria and invariants.
+- Criteria 1-4: still met as in rounds 1-2. The expected list is the 5 + 7 named in the card, and `## Dev` says no species was left out.
+- CI: `CI gate` completed / success on 9c52786 (check-runs API), with Playwright e2e, RSpec, RSpec (system), Tests accompany code and ESLint + tsc all success. No `.github/`, `script/ci/` or `bin/ci-*` change. No app, lib, config, flag or app-map change. `docs/app_map.yml` needs no change because no files were added.
+- Test-first order still holds: 0794144 (failing specs) -> 4372ec5 (YAML) -> d731ee5 (e2e, red recorded against 0794144's data) -> 7b47ac4 (QA) -> 9c52786 (merge).
+- Untrusted input: the card is from idea I-052, not a triager/feedback/release source. There is no new outbound host, route, env read or surface. The source URLs are data in YAML and are not rendered.
 
 Findings: none.
 
-Review-only principles: 1 ok (copy has no coordinates, places or user data; source URLs are not rendered) · 2 n/a (no new code feeding a signed-out surface) · 3 n/a (no disabled checks) · 4 n/a (no AzureService call) · 5 n/a (no form) · 6 n/a (no feed code) · 7 n/a (no admin query) · 8 n/a (no backfill or migration) · 9 ok (each new test, the e2e included, fails without the YAML; no stub of the loader, flag or view) · 10 n/a (static species copy, not user content) · 11 n/a (no new UI; the section's layout is S2F-086's) · 12 ok (commit messages and code name no person or account)
+Review-only principles: 1 ok (copy has no coordinates, places or user data, and QA's digit/coordinate spec now guards it) · 2 n/a (no new code feeding a signed-out surface; the S2F-087 line reads the static catalog) · 3 n/a (no disabled checks) · 4 n/a (no AzureService call) · 5 n/a (no form) · 6 n/a (no feed code) · 7 n/a (no admin query) · 8 n/a (no backfill or migration) · 9 ok (new and QA tests fail without the YAML; flag stubs are not the thing under test) · 10 n/a (static species copy, not user content) · 11 n/a (no new UI; QA checked 390 px) · 12 ok (commit messages and code comments name no person or account)
 
 Optional (carry to the raw-page check before `winter_species_content` reaches `on`, not blocking):
-- Channel Catfish "the stronger the smell, the better in cold water": IA's line is about half-rotten fish in water under 60 F; "under about 60 degrees" would match the source more closely.
+- Channel Catfish "the stronger the smell, the better in cold water": Iowa's line is about half-rotten fish in water under 60 F. "Under about sixty degrees" would match the source more closely; it must be in words, because QA's spec now forbids digits.
 - Pumpkinseed sentences 1, 2 and 4 and Largemouth's near-shore clause rest partly on Maine's generic "sunfish"/"bass" wording (disclosed in `## Dev`).
 
 ## QA
-History: round 1 (2026-12-18, heads d731ee5 -> 7b47ac4): pass, test-only commit 7b47ac4 added.
+History: round 1 (2026-12-18, heads d731ee5 -> 7b47ac4): pass, test-only commit 7b47ac4 added. Round 2 (2026-12-18, heads 9c52786 -> fd3c9f5, after the S2F-087 catch-up): pass, test-only commit fd3c9f5 added.
 
 | # | Criterion | Result | Evidence |
 |---|---|---|---|
-| 1 | Seven entries, right settings, expected list = 5 + 7 | pass | `winter_species_notes_spec.rb` "covers exactly the expected species" and "files the trouts and pumpkinseed under ice ..." green; both fail with main's YAML. QA: "frames no cold-water entry as an ice target" (bass/catfish text has no through-the-ice/tip-up/auger/hard-water wording; fails if largemouth copy says "Through the ice"). |
-| 2 | Catalog name, 3-4 sentences, 200-700 chars, https .gov/.edu/.us source | pass | "every entry names a catalog species ..." iterates every loaded entry (not a fixed list), so the seven are covered. QA: "carries no digits, coordinates or links to spots or users" (card invariant; fails if "forty degrees" becomes "40 degrees"). |
-| 3 | No ice-safety or thickness claim | pass | "no winter text makes an ice-safety or thickness claim" plus S2F-086 QA's substring check, both iterate every entry. |
-| 4 | Flag on: largemouth "In winter and cold water" + notice; lake trout "In winter and through the ice" | pass | `fish_spec.rb` named examples green. QA `fish_spec.rb` "GET /fish/:slug winter section for the S2F-088 species (committed copy)": all seven slugs pinned to the card's heading (hardcoded, not the helper map), other heading absent, notice present, copy not in JSON-LD; flag off shows none and no notice; `admins` stage hides it from a guest, shows an admin. Flipping Smallmouth to `ice` fails it; removing the flag check from `fish/show` fails the flag-off examples. `bin/e2e e2e/pages.spec.ts -g "winter section"`: 2 passed. Live on PORT=3088 (private dev DB): all seven headings correct with flag on; flag `off` and `admins` (guest) give no section/notice; unknown slug 404. Screenshots: /tmp/qa-s2f088/{largemouth-bass,lake-trout}-{desktop,mobile}.png (390 px: no horizontal overflow). |
+| 1 | Seven entries, right settings, expected list = 5 + 7 | pass | `winter_species_notes_spec.rb` "covers exactly the expected species" and "files the trouts and pumpkinseed under ice ..." green on 9c52786; round 1's QA "frames no cold-water entry as an ice target" still green. `git diff e5dd546 9c52786` = the card's 4 files only (YAML, 2 specs, e2e). |
+| 2 | Catalog name, 3-4 sentences, 200-700 chars, https .gov/.edu/.us source | pass | "every entry names a catalog species ..." (iterates every entry) green; QA "carries no digits ..." green. |
+| 3 | No ice-safety or thickness claim | pass | "no winter text makes an ice-safety or thickness claim" green. |
+| 4 | Flag on: largemouth "In winter and cold water" + notice; lake trout "In winter and through the ice" | pass | `fish_spec.rb` named examples and round 1's QA all-seven-slugs block green. `bin/e2e e2e/pages.spec.ts -g winter`: 3 passed (walleye, best-times, largemouth). |
+| S2F-087 interaction | Best-times line lists the new species | pass | New QA `marketing_spec.rb` "GET /best-times-to-fish winter line with the S2F-088 species (seeded catalog)": loads the full `fish_species.yml` catalog as `db/seeds.rb` does; pins the 12 link texts and hrefs in name order (hardcoded, not read from the YAML), sentence ends "Smallmouth Bass, Walleye, and Yellow Perch.", no non-winter species (Brown Trout, Blue Catfish, Striped Bass, White Bass); then follows each link and asserts exactly one `section#winter` under the setting's heading. Proven: fails with main's YAML (link list) and with Channel Catfish flipped to `ice` (heading). Live on PORT=3088 (private dev DB `spot2fish_dev_s2f088_qa`, flag on): line shows all 12 in order, each `/fish/<slug>` has the right heading; PORT=3089 flag off: no line, no `#winter`. Screenshots /tmp/qa-s2f088/best-times-{desktop,mobile}.png (390 px: wraps cleanly, no overflow; clicking Pumpkinseed lands on `#winter`). |
 
-- Flag: on (test default) and stubbed off both checked, in specs and live.
-- Clock: card specs 31 examples, 0 failures under default, utc-midnight, month-end, year-end, leap-day (no dated records).
-- Proven to fail without the change (YAML reverted to origin/main): both QA request examples' happy path, "frames no cold-water entry", plus the dev's named examples. Flag-off examples proven by removing `winter_species_content?` from `fish/show` (a QA probe, reverted).
-- Mutation: diff touches nothing in `config/mutation.yml`. Tests accompany code: n/a (no app/lib change).
-- iOS: n/a (`ios: false`); `:app` variant already covered by S2F-086's example.
-- Ran: `bin/verify --fast` pass; `bin/spec-for --no-system` over the card's files 194 examples, 0 failures; `bin/test-hygiene` clean. Full `bin/verify` not run (CI gate is the full run).
+- Flag: on and off both checked (specs and live).
+- Clock: card specs + marketing spec 45 examples, 0 failures under default, utc-midnight, month-end, year-end, leap-day (no dated records).
+- Mutation: nothing in `config/mutation.yml` touched. Tests accompany code: n/a (no app/lib change).
+- iOS: n/a (`ios: false`).
+- Ran: `bin/verify --fast` pass; `bin/spec-for --no-system` over the card's files 2256 examples, 0 failures, 63 pending; `bin/test-hygiene` clean; rubocop clean on the new spec. Full `bin/verify` not run (CI gate is the full run).
 - Not checked (deferred per orchestrator): copy against raw source pages before `winter_species_content` reaches `on`.
-- Test-only commit pushed: 7b47ac4 (re-score risk on the new head).
+- Test-only commit pushed: fd3c9f5 (re-score risk on the new head). CI gate: completed / success on fd3c9f5.
 
 Verdict: pass
 
 ## Risk
+History: round 1 (7b47ac4): auto_merge/low, 6 points. Round 2 (fd3c9f5, after catch-up 9c52786 and QA commit fd3c9f5): auto_merge/low.
+
 Verdict: auto_merge
-- Tier low, 6 structural points (size only), 4 files, 262 lines (data YAML + specs + e2e; no app/lib change). Changed-line coverage 100% (0/0 executable lines), tier needs 80%. Script exit 0.
-- Head 7b47ac4. Local `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 4963 examples, 0 failures, 63 pending (Azurite not running); line coverage 97.63%. System specs rely on CI.
-- CI gate: completed / success on 7b47ac4 (RSpec, RSpec system, Playwright e2e, Brakeman, RuboCop, runtime smoke, upgrade path all success).
-- Hard stops: none. Gaps: none. The flag `winter_species_content` stays gated; raw-source check of copy is still required before it goes `on` (see Dev/Review).
+- Tier low, 12 structural points (size only), 5 files, 323 lines (data YAML, specs, e2e; no app/lib change). Changed-line coverage 100% (0/0 executable lines), tier needs 80%. Script exit 0.
+- Head fd3c9f5. Local `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5062 examples, 0 failures, 63 pending; line coverage 97.67%. System specs rely on CI.
+- CI gate: completed / success on fd3c9f5 (RSpec, RSpec system, Playwright e2e, Brakeman, RuboCop, Vitest, runtime smoke, upgrade path all success; the "Already passed" checks are skipped, not failed).
+- Hard stops: none. Gaps: none. The flag `winter_species_content` stays gated; the raw-source check of the copy is still required before it goes `on` (see Dev/Review).
+
 
 ## Privacy
 privacy-auditor, PR 341 at 7b47ac4 vs 4c8d215 (2026-12-18): 0 findings. Copy and tests only; no coordinates, digits, user/spot links, routes, params or user data.
