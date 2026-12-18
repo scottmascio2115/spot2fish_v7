@@ -31,7 +31,15 @@ class BasePublicController < ApplicationController
   # soft redirect as a live page.
   rescue_from ActiveRecord::RecordNotFound, with: :render_public_not_found
 
+  helper_method :winter_species_content?
+
   private
+
+  # Species pages' winter section (S2F-086). Anonymous visitors see it only at
+  # `on`: the admins and pct:25 stages reach signed-in members only.
+  def winter_species_content?
+    FeatureFlag.enabled?(:winter_species_content, current_user)
+  end
 
   def render_public_not_found
     render 'errors/not_found', status: :not_found, layout: 'public'
