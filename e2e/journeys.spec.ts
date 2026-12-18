@@ -1040,6 +1040,11 @@ test.describe('angler journeys', () => {
     const smartForm = admin.locator('#smart-catch-form');
     await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();
     await expect(smartForm).toContainText('Prefill kept');
+    // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
+    const biteReports = admin.locator('#bite-reports');
+    await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
+    await expect(biteReports).toContainText('Anglers who posted one');
+    await expect(biteReports.getByRole('heading', { name: 'Bite reports per week', exact: true })).toBeVisible();
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
