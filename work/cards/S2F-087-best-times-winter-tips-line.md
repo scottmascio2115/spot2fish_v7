@@ -1,7 +1,7 @@
 ---
 id: S2F-087
 title: The best-times-to-fish page links to each species' winter tips
-status: in_dev
+status: in_review
 idea: I-052
 branch: card/S2F-087-best-times-winter-tips-line
 depends_on: [S2F-086]
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test, flag-rollout]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 340
 ---
 
 ## Why
@@ -58,3 +58,23 @@ pr: null
 - 2026-12-17 judge: approve (gate 1 round 1); judge replaced the Notes instruction to edit the flag entry (would be gate_integrity) with the S2F-086 entry carrying these files; dev after S2F-086 merges
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/340 (branch `card/S2F-087-best-times-winter-tips-line`, from origin/main 4c8d215)
+- Quick checks (2026-12-18): `bin/verify --fast` pass, `bin/lint` pass, `bin/tests-accompany-code --base origin/main` ok, `bin/changed-lines-coverage --only ruby` 5/5 lines and 4/4 branch arms. The specs I added also pass with SPEC_CLOCK=utc-midnight, month-end, year-end and leap-day (84 examples, 0 failures each). I did not run `yarn test`: `app/javascript/` is unchanged.
+- CI gate on eb3cbd7: green (completed success, 2026-12-18)
+- Red first (commit c3ca958, before any app code):
+  - `bin/rspec spec/requests/marketing_spec.rb:65` failed with `expect(winter_line).to be_present` / expected `nil.present?` to be truthy
+  - `bin/rspec spec/requests/marketing_spec.rb:84` failed with `expect(fish_queries.size).to eq(1)` / expected: 1 (got 0: no species loaded)
+  - `bin/rspec spec/requests/marketing_spec.rb:94` failed with `winter_line.css('a')` NoMethodError on nil (no line)
+  - `bin/rspec spec/requests/marketing_spec.rb:122` failed with `expect(winter_line).to be_present` (admin at the admins stage)
+  - `bin/rspec spec/requests/public_pages_http_cache_spec.rb:335` failed with `expect(response.body).to include('Fishing this winter?')` (the admin response)
+  - `bin/rspec spec/requests/public_pages_http_cache_spec.rb:354` failed the same way (anonymous visitor, flag on)
+  - The flag-off examples (marketing "hides the winter line…", "no winter line when no winter species…", cache "…when the flag is off") passed before the change, as expected: they guard the old behaviour.
+  - `bin/e2e e2e/pages.spec.ts -g "winter tips"` failed with `the flag is on in the CI e2e job: no winter line is a failure there` (Expected: true, Received: false)
+- bin/e2e (local, PORT=3087): `bin/e2e --no-build e2e/pages.spec.ts -g winter` gave 4 passed (the new test plus S2F-086's).
+- Files: `app/controllers/marketing_controller.rb`, `app/views/marketing/best_times_to_fish.html.erb`, `docs/app_map.yml` (public_seo summary), `spec/requests/marketing_spec.rb`, `spec/requests/public_pages_http_cache_spec.rb`, `e2e/pages.spec.ts`. `docs/feature_flags.yml` is untouched; S2F-086's entry already lists both code files.
+- For the reviewer:
+  - The links are joined with the ActionView `to_sentence` helper (OutputSafetyHelper), so there is no `html_safe`.
+  - `winter_line_for_this_visitor_only?` keeps Rails' private caching when `@winter_fish` is present and `FeatureFlag.enabled?(:winter_species_content, nil)` is false. That covers an admin at the admins stage and a member in the pct:25 bucket. A signed-in member who does not see the line still gets `public, max-age=10800`, which is today's behaviour for this page.
+  - The e2e test uses S2F-086's no-skip pattern instead of the `test-off:` skip in the card Notes, because an added `test.skip` is a risk-score hard stop (orchestrator instruction). When deployed with the flag off for guests, it checks that the page has no `#winter` link.

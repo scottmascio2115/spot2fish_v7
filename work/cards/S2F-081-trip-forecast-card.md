@@ -231,3 +231,13 @@ Verdict: pass
 
 ## Privacy
 privacy-auditor, PR 339 at d3c4661 vs af2cd68 (2026-12-18): 2 findings (0 HIGH / 0 MEDIUM / 2 LOW). LOW app/services/trip_forecast.rb ~95: rounding lives only in NwsForecast and TripForecast#fetch passes raw spot.lat/long; suggest passing position_of(spot) so the caller doesn't depend on the callee (the "sends only rounded positions to NWS" spec guards it today); class ui agreed. LOW: no explicit spec that another member's private spot name stays out of the frame (names are ERB-escaped; coordinates covered by QA). Clean: no coordinates/map/links in card or frame, member-only 404 via set_trip, auth+EULA inherited, flag/window 404 before any NWS call, no user data, throttle keys user:<id>/ip.
+
+## Conflicts
+History: 2026-12-18 catch-up with main 4c8d215 (S2F-086 #338), resolved.
+- Files: `docs/feature_flags.yml` only (`docs/app_map.yml` auto-merged).
+- Branch wanted: add the `trip_forecast` flag entry at the end of `flags:`. Main (S2F-086, PR 338) wanted: add the `winter_species_content` entry at the end of `flags:`.
+- Combined: kept both entries exactly as written. Main's `winter_species_content` comes first, in main's order, and `trip_forecast` follows it. The diff against main is the branch's `trip_forecast` block and nothing else.
+- Merge commit 031b012 (`Merge origin/main into card/S2F-081-trip-forecast-card`), pushed.
+- Quick checks: `spec/agent_loop/flag_registry_spec.rb` + the card's specs (`spec/services/trip_forecast_spec.rb`, `spec/requests/trip_forecast_spec.rb`, `spec/requests/trip_forecast_throttle_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb`, `spec/requests/trips_spec.rb`): 218 examples, 0 failures. `bin/verify --fast` passed. CI gate on 031b012: success (run 50211746489).
+- Catch-up: not clean (old base af2cd684ce8a0fa8c244ebc0b5195837ce2146e3, old head aa24b822c26cced569e8d9dede8fd75d1251e216, new main 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e, new head 031b012825c7a0f32bacbe12113b7a7cb842b717). Reasons from `bin/catch-up-check`: merging the old head with the new main conflicts; main changed docs/feature_flags.yml, which the card's diff touches; the card's diff of docs/feature_flags.yml differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
+- Verdict: resolved

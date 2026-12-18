@@ -1,7 +1,7 @@
 ---
 id: S2F-086
 title: Species pages for perch, walleye, crappie, bluegill and pike get an "In winter and through the ice" section
-status: deploying
+status: released
 idea: I-052
 branch: card/S2F-086-winter-section-on-species-pages
 depends_on: []
@@ -337,3 +337,5 @@ privacy-auditor, PR 338 at 4d91691 vs af2cd68 (2026-12-18): 0 findings. No coord
 
 ## Release
 - 2026-12-18 releaser: merged PR 338 (squash) at head 147c361, merge commit 4c8d215fd1b2c93400e98dbb2bc52a7fa73d314e. Previous release: v208, commit af2cd684ce8a0fa8c244ebc0b5195837ce2146e3 (rollback target). Flag `winter_species_content` unset in production (off for guests until rollout). Raw-page source check still required before the flag reaches `on`. Hand-off to release-watcher.
+- 2026-12-18 release-watcher: Heroku v209 released commit 4c8d215f (created_at 2026-12-18T02:28:17Z = SINCE; previous v208 af2cd68). Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50209692130 (success). Sentry watch from SINCE: window 1 (9 min) healthy, 6 checks, to 02:52Z; two later windows were cut off by the sandbox timeout (no verdict, not a regression); window 3 (2 min, re-reads since SINCE) healthy, 2 checks, at 03:16Z, 48 min past SINCE. Latest monitor.yml run (2026-12-17T17:19Z, failure) is before SINCE, so not counted. Flag winter_species_content unset in production; raw-page source check still required before `on`.
+- Status: released
