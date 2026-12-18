@@ -342,8 +342,9 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
     it 'records the member as shown when the forecast frame renders' do
       stub_success
       trip = trip_with([lake])
-      member.update_column(:updated_at, 2.days.ago)
       sign_in member
+      get trip_path(trip) # sign-in tracking writes the user on the first request
+      member.update_column(:updated_at, 2.days.ago)
 
       expect { get forecast_trip_path(trip) }.not_to(change { member.reload.updated_at })
 
