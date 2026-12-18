@@ -108,20 +108,6 @@ module E2eBackdoor
     { id: post.id }
   end
 
-  # payload: { name:, creator_id:, spots: [names], start_in_days:, end_in_days: }
-  # -- a trip of the creator's own spots, days counted from today (UTC). The
-  # trips journey makes one through the form; this is for journeys about a
-  # trip that already exists.
-  def trip(payload)
-    creator = User.find(payload.fetch('creator_id'))
-    today = Time.current.utc.beginning_of_day
-    trip = Trip.create!(name: payload.fetch('name'), creator: creator, user_ids: [creator.id],
-                        start_date: today + payload.fetch('start_in_days').days + 9.hours,
-                        end_date: today + payload.fetch('end_in_days').days + 17.hours)
-    trip.spots << creator.spots.where(name: payload.fetch('spots'))
-    { id: trip.id }
-  end
-
   # payload: { name:, member_id: } -- puts an angler on a trip the way an
   # accepted invite once did. Invites are off, so no page can do it.
   def trip_member(payload)

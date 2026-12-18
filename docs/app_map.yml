@@ -141,8 +141,9 @@ features:
       Group your spots into a trip with dates; members can view it and only
       the creator can delete it. The trip form's old Emails field (stored in
       trip_emails, never sent) is hidden and no longer stored behind flag
-      trip_form_without_emails.
-    routes: [/trips, /trips/:id]
+      trip_form_without_emails. Members see an NWS forecast card for trips
+      under way or starting within 7 days (flag trip_forecast).
+    routes: [/trips, /trips/:id, /trips/:id/forecast]
     code:
       - app/controllers/trips_controller.rb
       - app/models/trip.rb
@@ -154,6 +155,7 @@ features:
       - app/javascript/controllers/combobox_controller.js
       - lib/tasks/trips.rake
       - app/services/nws_forecast.rb
+      - app/services/trip_forecast.rb
     specs:
       - spec/models/trip_spec.rb
       - spec/controllers/trips_controller_spec.rb
@@ -164,11 +166,18 @@ features:
       - spec/javascript/controllers/flatpickr_controller.test.js
       - spec/javascript/controllers/combobox_controller.test.js
       - spec/services/nws_forecast_spec.rb
-    skills: []
+      - spec/services/trip_forecast_spec.rb
+      - spec/requests/trip_forecast_spec.rb
+      - spec/requests/trip_forecast_throttle_spec.rb
+    skills: [spot-privacy, frontend]
     notes: >-
       No invites and no AI: the switched-off invite jobs and trip summary email
       were deleted (S2F-071).
       NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
+      TripForecast (S2F-081): first 5 spots by name, periods on trip days in
+      the spot's local time, an 8 s NWS budget per frame and a stop after one
+      slow unavailable answer; the frame shows spot names only. Throttled per
+      angler (30/10 min) and app-wide (120/min) in rack_attack.rb.
 
   - id: catches
     name: Catch logbook and species catalog data

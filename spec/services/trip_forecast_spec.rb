@@ -169,24 +169,19 @@ RSpec.describe TripForecast do
       expect(NwsForecast).to have_received(:for).twice
     end
 
+    # The spots table's numeric columns refuse NaN, Infinity and NULL, so the
+    # rows are built in memory: the guard is for a position that ever slips by.
     it 'skips a spot without a valid position, without a call' do
-      spots = [spot_named('A'), spot_named('B')]
-      spots[0].update_column(:lat, BigDecimal('NaN'))
+      invalid = [build_stubbed(:spot, name: 'NaN', lat: BigDecimal('NaN')),
+                 build_stubbed(:spot, name: 'Inf', long: BigDecimal('-Infinity')),
+                 build_stubbed(:spot, name: 'Nil', lat: nil)]
+      valid = build_stubbed(:spot, name: 'Lake', lat: 44.99, long: -93.12)
       allow(NwsForecast).to receive(:for).and_return(ok(saturday))
-      forecast = described_class.new(trip_on(today, today, spots: spots), today: today)
+      forecast = described_class.new(trip_on(today, today), today: today)
+      allow(forecast).to receive(:spots).and_return(invalid + [valid])
 
-      expect(forecast.entries.map(&:status)).to eq(%i[unavailable ok])
-      expect(NwsForecast).to have_received(:for).once
-    end
-
-    it 'skips a spot whose position is infinite, without a call' do
-      spots = [spot_named('A'), spot_named('B')]
-      spots[1].update_column(:long, BigDecimal('-Infinity'))
-      allow(NwsForecast).to receive(:for).and_return(ok(saturday))
-      forecast = described_class.new(trip_on(today, today, spots: spots), today: today)
-
-      expect(forecast.entries.map(&:status)).to eq(%i[ok unavailable])
-      expect(NwsForecast).to have_received(:for).once
+      expect(forecast.entries.map(&:status)).to eq(%i[unavailable unavailable unavailable ok])
+      expect(NwsForecast).to have_received(:for).once.with(lat: valid.lat, long: valid.long)
     end
 
     it 'stops calling NWS after the 8-second budget and marks the rest unavailable' do

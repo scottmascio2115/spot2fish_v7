@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class TripsController < ApplicationController
-  before_action :set_trip, only: %i[show destroy]
+  before_action :set_trip, only: %i[show destroy forecast]
   before_action :require_deletable, only: :destroy
 
   # Each trip renders its spots as full spot cards (owners, likes, comment
@@ -14,6 +14,15 @@ class TripsController < ApplicationController
   end
 
   def show; end
+
+  # The trip page's lazy Forecast frame (trips/_forecast_card). Members only:
+  # set_trip finds the trip among the viewer's own, so anyone else gets a 404.
+  def forecast
+    return head :not_found unless FeatureFlag.enabled?(:trip_forecast, current_user)
+
+    @forecast = TripForecast.new(@trip)
+    render :forecast, layout: false
+  end
 
   def new
     @trip = Trip.new
@@ -95,6 +104,14 @@ class TripsController < ApplicationController
 
   def set_trip
     @trip = current_user.trips.find(params[:id])
+  end
+
+  # The forecast frame answers a trip that isn't the viewer's with a plain 404
+  # (the frame shows Turbo's default), not the app's redirect to Spots.
+  def record_not_found
+    return head :not_found if action_name == 'forecast'
+
+    super
   end
 
   # Members who didn't create the trip can view it but not delete it. The

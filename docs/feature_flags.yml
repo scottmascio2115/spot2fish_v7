@@ -131,3 +131,15 @@ flags:
       - app/controllers/trips_controller.rb
       - app/views/trips/_empty_state.html.erb
     metric: none (health; removes a false promise and stops collecting non-members' email addresses)
+
+  trip_forecast:
+    added: "2026-12-18"
+    summary: Forecast card on the trip page, NWS periods per trip spot for members, 7 days out (S2F-080, S2F-081).
+    class: ui
+    code:
+      - app/services/trip_forecast.rb
+      - app/services/nws_forecast.rb
+      - app/controllers/trips_controller.rb
+      - app/views/trips/_forecast_card.html.erb
+      - app/views/trips/forecast.html.erb
+    metric: none yet; /admin Trip forecast panel (S2F-082) is required before trip_forecast goes past admins

@@ -168,6 +168,23 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
     account_email(req) if confirmation_resend_request?(req)
   end
 
+  # The trip page's Forecast frame (TripsController#forecast) can call the
+  # National Weather Service for up to 5 spots. Counted per signed-in angler
+  # (the Warden session key, so anglers sharing an address each get their
+  # own), falling back to the address for a request without a session.
+  def self.trip_forecast_request?(req) = req.get? && route_path(req).match?(%r{\A/trips/\d+/forecast\z})
+
+  throttle('trip_forecast/user', limit: 30, period: 10.minutes) do |req|
+    next unless trip_forecast_request?(req)
+
+    user_id = Array(req.session['warden.user.user.key']&.first).first
+    user_id ? "user:#{user_id}" : "ip:#{client_ip(req)}"
+  end
+
+  throttle('trip_forecast/global', limit: 120, period: 1.minute) do |req|
+    'trip-forecast-global' if trip_forecast_request?(req)
+  end
+
   self.throttled_responder = lambda do |_req|
     [429, { 'Content-Type' => 'text/plain' },
      ["Whoa, easy there — Skipper needs a breather. Please try again shortly.\n"]]

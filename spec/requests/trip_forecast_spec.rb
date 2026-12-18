@@ -35,7 +35,7 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
   end
 
   def frame
-    Nokogiri::HTML(response.body).at_css('turbo-frame#trip_forecast')
+    response.parsed_body.at_css('turbo-frame#trip_forecast')
   end
 
   describe 'the trip page' do
@@ -210,6 +210,15 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
 
       expect(response).to have_http_status(:not_found)
       expect(a_request(:any, /nws\.example\.test/)).not_to have_been_made
+    end
+
+    it "keeps the trip page's not-found answer for a non-member (redirect to Spots)" do
+      sign_in create(:user)
+
+      get trip_path(trip_with([lake]))
+
+      expect(response).to redirect_to(spots_path)
+      expect(flash[:alert]).to eq('Record not found')
     end
 
     it 'lets a member who did not create the trip see it' do
