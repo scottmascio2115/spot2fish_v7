@@ -1,7 +1,7 @@
 ---
 id: S2F-087
 title: The best-times-to-fish page links to each species' winter tips
-status: in_checks
+status: ready_to_release
 idea: I-052
 branch: card/S2F-087-best-times-winter-tips-line
 depends_on: [S2F-086]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test, flag-rollout]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 340
 ---
 
@@ -126,3 +126,29 @@ Proof plan (written before reading the code): AC1 text/order/hrefs from a fixed 
 - Note (not this card): the Turbo Native `:app` variant of this page is shared-cached `public` like the web one, with no `Vary` on User-Agent. That was already true before this card and is unchanged by it.
 
 Verdict: pass
+
+## Visual
+History: round 1 (2026-12-18) main 4c8d215 vs head 16d0a85: pass.
+
+- Setup: own worktree `/home/user/wt/S2F-087-visual`, scratch DB `spot2fish_visual_s2f_087` (db:prepare + db:seed), one port (3191) for both runs, `FEATURE_WINTER_SPECIES_CONTENT=on` on both servers. Branch run: `db:migrate` (no migrations), assets rebuilt.
+- Covered: the default visual pages (guest `/`, `/discover`; angler `/feed?seed=1&at=…`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`; admin `/admin`) plus `VISUAL_PATHS=/best-times-to-fish`. Viewports: desktop (Desktop Chrome 1280) and mobile (Pixel 7, 412), each in light and dark (`colorScheme: 'dark'` through a reviewer-only wrapper config in the worktree's `tmp/`; the app follows `prefers-color-scheme` when no theme is stored). 44 captures per run.
+- Comparison run twice: in both runs, all 4 viewport/theme captures of `/best-times-to-fish` differed and nothing else did. The run 1 and run 2 actual images are byte-identical, so the diffs are not flaky.
+- Differences:
+  - `/best-times-to-fish`, all 4 (desktop light/dark, mobile light/dark): **intended**. AC1 / Design decisions: "a `<p>` at the end of the 'Understanding solunar fishing' section, before the FAQ list … 'Fishing this winter? Read our cold-water and ice tips for ' followed by the species links, joined with `to_sentence`". The new line shows "Black Crappie, Bluegill, Northern Pike, Walleye, and Yellow Perch." (Muskellunge is in the winter data but not in the catalog, so it has no link, as AC2 requires). Content below the line moves down by the line's height: 40px on desktop (1555→1595) and 88px on mobile (2260→2348, two wrapped lines). Nothing above the line changed. Width is unchanged (mobile 412, no horizontal scroll). The links use the same underlined link style as "find a fishing spot" in the paragraph above, and in dark mode they use the same light-blue link colour, so contrast is fine. The FAQ disclosures, the "Plan your next trip" card and its m3 buttons, and the footer look the same, just shifted.
+  - Screenshots (expected/actual/diff): `/mnt/project-files/feature-loop-2026-12-18/S2F-087/visual-best-times-to-fish-{desktop,mobile}-{light,dark}-{expected,actual,diff}.png`
+- No breakage, no noise.
+
+Verdict: pass
+
+## Risk
+Round 1 (2026-12-18), head 16d0a85.
+Verdict: auto_merge
+- Tier low; 6 structural points (size only), 6 files, 259 lines. No hard stops (hard_stop: []; no migration, flag registry, workflow, AI, or skip changes).
+- Changed-line coverage 100% (5/5 lines, 4/4 arms) vs 80% needed for low.
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (Chrome unavailable in cloud session): 4968 examples, 0 failures, 63 pending. System specs rely on CI gate. (An earlier first run produced truncated coverage and scored 0%; rerun clean, exit 0.)
+- CI gate on 16d0a85: completed success; no failed checks.
+- Sanity check: no raise. Public page, species slugs only, no coordinates, no AI, one Fish query (asserted under prosopite), private caching when the line is visitor-specific.
+- Gaps: none.
+
+## Privacy
+privacy-auditor, PR 340 at 16d0a85 vs 4c8d215 (2026-12-18): 0 findings. Catalog-only query, escaped output, no params/coordinates/user data; the flagged line is never shared-cached for visitors anonymous users wouldn't see it for. Side note: after turning the flag off, anonymous copies may live up to 3 h in shared caches.

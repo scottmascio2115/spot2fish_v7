@@ -1,7 +1,7 @@
 ---
 id: S2F-088
 title: Winter and cold-water sections for pumpkinseed, the trouts, the basses and channel catfish
-status: in_dev
+status: in_review
 idea: I-052
 branch: card/S2F-088-winter-notes-more-species
 depends_on: [S2F-086]
@@ -44,7 +44,7 @@ S2F-086 adds the winter section and the copy for the five core ice species. Idea
 - `/seo-refresh` (Scott-run, optional, later).
 
 ## Notes for the developer
-- Files: `db/data/fish_winter.yml`, `spec/services/winter_species_notes_spec.rb`, `spec/requests/fish_spec.rb`.
+- Files: `db/data/fish_winter.yml`, `spec/services/winter_species_notes_spec.rb`, `spec/requests/fish_spec.rb`, `e2e/pages.spec.ts`.
 - Bass and catfish species pages: their existing `description` in `fish_species.yml` describes warm-water habits. The winter text should complement it, not contradict it.
 - The best-times line (S2F-087) picks up new species automatically. Nothing needs to change there.
 - Invariants: no spot, coordinate or user data in copy. No AI use.
@@ -56,16 +56,18 @@ S2F-086 adds the winter section and the copy for the five core ice species. Idea
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
-- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/341 (head 4372ec5)
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/341 (head d731ee5; round 1 was 4372ec5)
 - Quick checks (2026-12-18): `bin/verify --fast` pass, `bin/lint` pass, `bin/tests-accompany-code --base origin/main` pass (no app/lib change). Specs run green under SPEC_CLOCK default, utc-midnight, month-end, year-end and leap-day (26 examples, 0 failures). No dated records are created.
-- CI gate: green on 4372ec5 (2026-12-18)
+- Quick checks after review fixes (2026-12-18): `bin/verify --fast` pass (2226 examples, 0 failures), `bin/lint` pass, `bin/tests-accompany-code --base origin/main` pass. Winter specs 26 examples, 0 failures under default, utc-midnight, month-end, year-end and leap-day.
+- CI gate: green on 4372ec5 (2026-12-18); green on d731ee5 (2026-12-18)
 - Red first (commit `test(S2F-088): failing specs for criteria 1 and 4`, run before the data commit):
   - `bin/rspec spec/services/winter_species_notes_spec.rb:44` "covers exactly the expected species": `expected collection contained: [... "Brook Trout", "Channel Catfish", "Lake Trout", "Largemouth Bass", ...]` (missing the seven)
   - `bin/rspec spec/services/winter_species_notes_spec.rb:49` "files the trouts and pumpkinseed under ice ...": `expected: ["ice", "ice", "ice", "ice"] got: [nil, nil, nil, nil]`
   - `bin/rspec spec/requests/fish_spec.rb:192` "a cold-water species gets the cold-water heading": `expected nil.present? to be truthy, got false`
   - `bin/rspec spec/requests/fish_spec.rb:204` "an ice species gets the ice heading": `expected nil.present? to be truthy, got false`
-- e2e: none added. This card is copy only, with no new route and no browser behaviour; the section renders server-side and the request specs check it against the committed file.
-- Files: `db/data/fish_winter.yml`, `spec/services/winter_species_notes_spec.rb`, `spec/requests/fish_spec.rb`. `docs/app_map.yml` needed no change because no files were added.
+  - `bin/e2e e2e/pages.spec.ts -g "a cold-water species page shows its winter section"` with `db/data/fish_winter.yml` from 0794144 (data absent): `Error: the flag is on in the CI e2e job: no winter section is a failure there` / `Expected: true Received: false` at pages.spec.ts:147
+- e2e: `e2e/pages.spec.ts` "a cold-water species page shows its winter section" (read-only, `/fish/largemouth-bass`, same `bootedLocally` pattern as the walleye test, no skip). `bin/e2e e2e/pages.spec.ts -g "winter section"`: 2 passed (walleye + largemouth) on d731ee5.
+- Files: `db/data/fish_winter.yml`, `spec/services/winter_species_notes_spec.rb`, `spec/requests/fish_spec.rb`, `e2e/pages.spec.ts`. `docs/app_map.yml` needed no change because no files were added.
 - Species left out: none. All seven have entries.
 - For the reviewer:
   - Oklahoma ODWC (`wildlifedepartment.com/fishing/winter-fishing-tips`) is a state fish and wildlife agency on a .com host. Under the design decision it is an allowed source. Criterion 2 needs at least one https .gov/.edu/.us host per entry, and both entries that cite ODWC have one: Largemouth Bass (maine.gov, virginia.gov) and Channel Catfish (iowadnr.gov). So ODWC stays as an extra citation.
@@ -73,6 +75,10 @@ S2F-086 adds the winter section and the copy for the five core ice species. Idea
   - Smallmouth Bass is river-only ("In rivers, ...") because no agency source on lake wintering was found.
   - Channel Catfish mentions ice-out (fish moving to mudflats), but it does not frame catfish as an ice target. Warm-water discharges were left out of every cold_water entry because no species-specific agency source supported them.
   - The seo-writer read the pages through WebFetch summaries. Per S2F-086's Judge line, a person must check each sentence against the raw pages before `winter_species_content` goes to `on`.
+- Review round 1 answers:
+  1. Finding 1 (no e2e for criterion 4): added `e2e/pages.spec.ts` "a cold-water species page shows its winter section". Opens `/fish/largemouth-bass`; when booted locally it requires the section; when present it asserts exactly one `section#winter`, the level-2 heading "In winter and cold water", no "In winter and through the ice" heading, a first paragraph mentioning largemouth, and the ice notice; when absent (flag off for guests in production) it asserts no `#winter`, no notice and no heading. Red on 0794144 data, green on head (above). No seed or route change needed (Largemouth Bass is in `e2e/ci_seed.rb`; `/fish/:slug` already covered).
+  - Optional (Lake Trout Maine URL): dropped `maine.gov/.../winter-ice-fishing-tips-targeting-specific-species` from Lake Trout `sources`; MN DNR backs every sentence. No sentence changed.
+  - Optional (catfish "under 60 F" wording, Maine generic "sunfish"/"bass" sentences): not changed in copy; left for the raw-page check before `winter_species_content` goes `on`.
 - Sentence-to-source map (from the seo-writer, tmp/winter_sources_map_088.md, not committed):
   All pages were read through WebFetch (summaries of the page, not raw HTML). Per S2F-086's Judge line, a person must match each sentence to the raw pages before the flag goes to `on`.
   Short names: MN-LT = dnr.state.mn.us/gofishing/ice-fishing-lake-trout.html; ME-SP = maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species; ME-WT = .../winter-fishing-tips; ME-BK = .../ice-fishing-brook-trout-central-and-southern-maine; MT = fwp.mt.gov/fish/ice-fishing; WI-PS = dnr.wisconsin.gov Species_pumpkinseed.pdf; OK = wildlifedepartment.com/fishing/winter-fishing-tips (state agency, but .com host); VA-1 = dwr.virginia.gov/blog/fishing-for-smallmouth-bass-during-the-coldest-months-of-the-year; VA-2 = .../tips-for-wintertime-river-smallmouths; VA-3 = .../top-lures-for-shallow-water-winter-fishing; WV = wvdnr.gov/winter-fishing-guide; IA = iowadnr.gov/Fishing/Catfish-Fishing-Tips.
