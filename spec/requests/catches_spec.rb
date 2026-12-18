@@ -124,6 +124,322 @@ RSpec.describe 'Catches', type: :request do
       end
     end
 
+    # S2F-100 (flag smart_catch_form): the form opens with the angler's usual
+    # species on top, the spot of their catch from the last 12 hours and that
+    # spot's recent bait, all from their own catches only.
+    describe 'smart catch form' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 6, 1, 18, 0, 0) }
+      let(:back_creek) { create(:spot, users: [user], name: 'Back Creek') }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def form
+        response.parsed_body
+      end
+
+      def chosen_spot_ids
+        form.at_css('md-outlined-select[name="catch[spot_id]"]').css('md-select-option')
+            .select { |option| option['selected'] }.pluck('value')
+      end
+
+      def bait_value
+        form.at_css('md-outlined-text-field#catch_bait_used')['value']
+      end
+
+      # The species list as the angler reads it: headings and options in order.
+      def species_rows
+        form.css('#catch_fish_id_list > li').map do |li|
+          li['role'] == 'presentation' ? "## #{li.text}" : li.text
+        end
+      end
+
+      # The visible prefill sentences (a hidden line or sentence is not read).
+      def prefill_line
+        note = form.at_css('#catch_prefill_note')
+        return nil if note.nil? || note['hidden']
+
+        note.css('span').reject { |span| span['hidden'] }.map { |span| span.text.squish }
+      end
+
+      def own_catch(fish_record, at: nil, ago: 1.hour, bait: nil, **attrs)
+        create(:catch, user: user, fish: fish_record, spot: at, caught_at: now - ago, bait_used: bait, **attrs)
+      end
+
+      def flag_off
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:smart_catch_form, anything).and_return(false)
+      end
+
+      it 'new lists your top 5 species under Your usual, then the rest' do
+        names = %w[Walleye Bluegill Crappie Perch Pike Sunfish Zander]
+        catalog = names.to_h { |name| [name, create(:fish, name: "Usual #{name}")] }
+        3.times { own_catch(catalog['Walleye'], at: spot, ago: 3.days) }
+        2.times { own_catch(catalog['Pike'], at: spot, ago: 3.days, public: true) }
+        own_catch(catalog['Crappie'], ago: 3.days, logged_via: 'bite_mode')
+        %w[Perch Bluegill Sunfish].each { |name| own_catch(catalog[name], at: spot, ago: 3.days) }
+        3.times { create(:catch, fish: catalog['Zander']) } # another angler's
+
+        get new_catch_path
+
+        usual = %w[Walleye Pike Bluegill Crappie Perch].map { |name| "Usual #{name}" }
+        rest = species_rows.drop(usual.size + 2)
+        expect(species_rows.first(usual.size + 2)).to eq(['## Your usual', *usual, '## All species'])
+        expect(rest).to include('Usual Sunfish', 'Usual Zander')
+        expect(rest).not_to include(*usual)
+        expect(rest).to eq(Fish.ordered.map(&:name) - usual)
+        expect(species_rows.count('Usual Walleye')).to eq(1)
+      end
+
+      it 'new shows no Your usual group when you have no catches' do
+        fish
+        create(:catch, fish: fish) # another angler's
+
+        get new_catch_path
+
+        expect(form.css('.m3-combobox__group')).to be_empty
+        expect(species_rows).to eq(Fish.ordered.map(&:name))
+      end
+
+      it 'new preselects the spot of your catch from the last 12 hours' do
+        back_creek
+        own_catch(fish, at: spot, ago: 3.hours)
+        own_catch(fish, at: back_creek, ago: 1.hour)
+
+        get new_catch_path
+
+        expect(response).to have_http_status(:ok)
+        expect(chosen_spot_ids).to eq([back_creek.id.to_s])
+        expect(prefill_line).to eq(['Spot from your last catch: Back Creek.'])
+        expect(bait_value).to be_nil
+      end
+
+      it 'new preselects nothing when your newest catch is over 12 hours old' do
+        own_catch(fish, at: spot, ago: 12.hours + 1.second, bait: 'Old worm')
+
+        get new_catch_path
+
+        expect(chosen_spot_ids).to eq([''])
+        expect(prefill_line).to be_nil
+        expect(bait_value).to be_nil
+      end
+
+      it 'new preselects nothing when your newest catch has no spot' do
+        own_catch(fish, at: spot, ago: 3.hours, bait: 'Wacky Senko')
+        own_catch(fish, at: nil, ago: 1.hour)
+
+        get new_catch_path
+
+        expect(chosen_spot_ids).to eq([''])
+        expect(prefill_line).to be_nil
+        expect(bait_value).to be_nil
+      end
+
+      it 'new preselects nothing for a spot you no longer own' do
+        spot
+        sold = create(:spot, users: [user, create(:user)], name: 'Sold Lease')
+        own_catch(fish, at: sold, ago: 1.hour, bait: 'Lease jig')
+        UserSpot.where(user: user, spot: sold).delete_all
+
+        get new_catch_path
+
+        expect(chosen_spot_ids).to eq([''])
+        expect(prefill_line).to be_nil
+        expect(response.body).not_to include('Sold Lease', 'Lease jig')
+      end
+
+      it 'an own spot_id wins over the recent spot' do
+        own_catch(fish, at: back_creek, ago: 1.hour, bait: 'Creek crank')
+        own_catch(fish, at: spot, ago: 5.hours, bait: 'Lake spoon')
+
+        get new_catch_path(spot_id: spot.id)
+
+        expect(chosen_spot_ids).to eq([spot.id.to_s])
+        expect(bait_value).to eq('Lake spoon')
+        expect(prefill_line).to eq(['Bait from your last catch there: Lake spoon.'])
+      end
+
+      it 'new prefills the last bait at the preselected spot' do
+        own_catch(fish, at: spot, ago: 4.hours, bait: 'Older jig')
+        own_catch(fish, at: spot, ago: 2.hours, bait: 'Wacky Senko')
+        own_catch(fish, at: spot, ago: 1.hour, bait: nil)
+
+        get new_catch_path
+
+        expect(chosen_spot_ids).to eq([spot.id.to_s])
+        expect(bait_value).to eq('Wacky Senko')
+        expect(prefill_line).to eq(['Spot from your last catch: Secret Lake.',
+                                    'Bait from your last catch there: Wacky Senko.'])
+        # Every own spot's recent bait rides on the form for a spot change.
+        prefill = form.at_css('form[data-controller~="catch-prefill"]')
+        expect(JSON.parse(prefill['data-catch-prefill-baits-value'])).to eq(spot.id.to_s => 'Wacky Senko')
+        expect(prefill['data-catch-prefill-bait-value']).to eq('Wacky Senko')
+        expect(form.at_css('md-outlined-select[name="catch[spot_id]"]')['data-action'])
+          .to eq('change->catch-prefill#spotChanged')
+        # The "Add details" expander stays collapsed: the line is how the bait shows.
+        expect(form.at_css('details.m3-catch-details')['open']).to be_nil
+      end
+
+      it 'new leaves the bait empty when the spot\'s bait is over 12 hours old' do
+        own_catch(fish, at: spot, ago: 13.hours, bait: 'Stale spoon')
+        own_catch(fish, at: spot, ago: 1.hour, bait: '')
+
+        get new_catch_path
+
+        expect(chosen_spot_ids).to eq([spot.id.to_s])
+        expect(bait_value).to be_nil
+        expect(prefill_line).to eq(['Spot from your last catch: Secret Lake.'])
+        expect(response.body).not_to include('Stale spoon')
+      end
+
+      it 'new never prefills a bait from another angler\'s catch at a co-owned or public spot' do
+        partner = create(:user)
+        co_owned = create(:spot, users: [user, partner], name: 'Shared Bank')
+        public_spot = create(:spot, :public, users: [partner], name: 'Town Pier')
+        own_catch(fish, at: co_owned, ago: 2.hours)
+        create(:catch, user: partner, fish: fish, spot: co_owned, caught_at: now - 1.minute, bait_used: 'Partner spoon')
+        create(:catch, user: partner, fish: fish, spot: public_spot, caught_at: now - 1.minute, bait_used: 'Pier jig')
+
+        get new_catch_path
+
+        expect(chosen_spot_ids).to eq([co_owned.id.to_s])
+        expect(bait_value).to be_nil
+        expect(response.body).not_to include('Partner spoon', 'Pier jig', 'Town Pier')
+        prefill = form.at_css('form[data-controller~="catch-prefill"]')
+        expect(JSON.parse(prefill['data-catch-prefill-baits-value'])).to eq({})
+      end
+
+      it 'new escapes the prefilled spot name and bait' do
+        nasty = create(:spot, users: [user], name: '<script>alert("spot")</script> & Co')
+        bait = %(<img src=x onerror="alert(1)"> 'Shad' & "Rap")
+        own_catch(fish, at: nasty, ago: 1.hour, bait: bait)
+
+        get new_catch_path
+
+        expect(response.body).not_to include('<script>alert("spot")</script>', '<img src=x')
+        expect(prefill_line).to eq(["Spot from your last catch: #{nasty.name}.",
+                                    "Bait from your last catch there: #{bait}."])
+        expect(bait_value).to eq(bait)
+        prefill = form.at_css('form[data-controller~="catch-prefill"]')
+        expect(JSON.parse(prefill['data-catch-prefill-baits-value'])).to eq(nasty.id.to_s => bait)
+      end
+
+      it 'create saves a changed spot and bait as submitted' do
+        back_creek
+        own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+
+        post catches_path, params: { catch: { fish_id: fish.id, spot_id: back_creek.id, bait_used: 'Topwater Frog',
+                                              caught_at: now.strftime('%Y-%m-%dT%H:%M') } }
+
+        saved = user.catches.order(:id).last
+        expect(saved.spot).to eq(back_creek)
+        expect(saved.bait_used).to eq('Topwater Frog')
+      end
+
+      it 'create saves an emptied bait and no spot as submitted' do
+        own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+
+        post catches_path, params: { catch: { fish_id: fish.id, spot_id: '', bait_used: '',
+                                              caught_at: now.strftime('%Y-%m-%dT%H:%M') } }
+
+        saved = user.catches.order(:id).last
+        expect(saved.spot).to be_nil
+        expect(saved.bait_used).to be_blank
+      end
+
+      it 'a failed create keeps the submitted spot and bait' do
+        back_creek
+        own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+
+        post catches_path, params: { catch: { fish_id: fish.id, spot_id: back_creek.id, bait_used: 'Typed bait',
+                                              caught_at: '' } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(chosen_spot_ids).to eq([back_creek.id.to_s])
+        expect(bait_value).to eq('Typed bait')
+        expect(species_rows.first(2)).to eq(['## Your usual', fish.name])
+        expect(form.at_css('[data-controller~="catch-prefill"]')).to be_nil
+        expect(form.at_css('#catch_prefill_note')).to be_nil
+      end
+
+      it 'edit shows no Your usual group and no prefill line' do
+        back_creek
+        own_catch(fish, at: back_creek, ago: 1.hour, bait: 'Fresh bait')
+        old = own_catch(fish, at: spot, ago: 3.days, bait: 'Its own bait')
+
+        get edit_catch_path(old)
+
+        expect(response).to have_http_status(:ok)
+        expect(form.css('.m3-combobox__group')).to be_empty
+        expect(species_rows).to eq(Fish.ordered.map(&:name))
+        expect(chosen_spot_ids).to eq([spot.id.to_s])
+        expect(bait_value).to eq('Its own bait')
+        expect(form.at_css('#catch_prefill_note')).to be_nil
+        expect(form.at_css('[data-controller~="catch-prefill"]')).to be_nil
+      end
+
+      it 'new is unchanged when smart_catch_form is off' do
+        own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+        flag_off
+
+        get new_catch_path
+
+        expect(response).to have_http_status(:ok)
+        expect(chosen_spot_ids).to eq([''])
+        expect(bait_value).to be_nil
+        expect(form.css('.m3-combobox__group')).to be_empty
+        expect(species_rows).to eq(Fish.ordered.map(&:name))
+        expect(form.at_css('#catch_prefill_note')).to be_nil
+        expect(form.at_css('[data-controller~="catch-prefill"]')).to be_nil
+        expect(response.body).not_to include('data-catch-prefill', 'Wacky Senko')
+      end
+
+      it 'new with spot_id is unchanged when smart_catch_form is off' do
+        own_catch(fish, at: spot, ago: 1.hour, bait: 'Wacky Senko')
+        flag_off
+
+        get new_catch_path(spot_id: spot.id)
+
+        expect(chosen_spot_ids).to eq([spot.id.to_s])
+        expect(bait_value).to be_nil
+        expect(response.body).not_to include('data-catch-prefill')
+      end
+
+      it 'a failed create is unchanged when smart_catch_form is off' do
+        own_catch(fish, at: spot, ago: 1.hour)
+        flag_off
+
+        post catches_path, params: { catch: { fish_id: fish.id, caught_at: '' } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(form.css('.m3-combobox__group')).to be_empty
+      end
+
+      it 'new runs a fixed number of queries however many spots and catches you have' do
+        count_queries = lambda do
+          count = 0
+          counter = lambda do |_name, _start, _finish, _id, payload|
+            count += 1 unless payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name])
+          end
+          ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { get new_catch_path }
+          expect(response).to have_http_status(:ok)
+          count
+        end
+
+        own_catch(fish, at: spot, ago: 1.hour, bait: 'Bait 0')
+        one = count_queries.call
+
+        29.times do |index|
+          place = create(:spot, users: [user], name: "Spot #{index}")
+          own_catch(create(:fish, name: "Species #{index}"), at: place, ago: (index + 2).hours, bait: "Bait #{index}")
+        end
+        thirty = count_queries.call
+
+        expect(thirty).to eq(one)
+      end
+    end
+
     describe 'GET /catches/:id/edit' do
       it 'renders the edit form for an owned catch' do
         catch = create(:catch, user: user, fish: fish, spot: spot)

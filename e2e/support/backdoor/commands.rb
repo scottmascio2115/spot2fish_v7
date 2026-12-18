@@ -4,7 +4,7 @@
 module E2eBackdoor
   COMMANDS = %w[anglers spot spot_visibility post report ai_usage_to_cap failed_sign_ins sign_in_state link_preview
                 trip trip_member trip_invites queue catch_reviews showcase email_enrolled
-                unsubscribe_link email_preferences bite_history].freeze
+                unsubscribe_link email_preferences bite_history recent_catch].freeze
 
   module_function
 
@@ -135,6 +135,17 @@ module E2eBackdoor
       finished: SolidQueue::Job.where.not(finished_at: nil).group(:class_name).count,
       failed: SolidQueue::FailedExecution.count
     }
+  end
+
+  # payload: { user_id:, spot_id:, fish_id:, bait:, minutes_ago: } -- an own
+  # private catch at one of the angler's spots, caught minutes_ago (the smart
+  # catch form journey's second spot with its own recent bait, S2F-100).
+  def recent_catch(payload)
+    user = User.find(payload.fetch('user_id'))
+    at = payload.fetch('minutes_ago').to_i.minutes.ago
+    record = user.catches.create!(spot: user.spots.find(payload.fetch('spot_id')), fish: Fish.find(payload.fetch('fish_id')),
+                                  bait_used: payload.fetch('bait'), caught_at: at, created_at: at, public: false)
+    { id: record.id }
   end
 
   # payload: { user_id: } -- what the moderation job did with an angler's catches.
