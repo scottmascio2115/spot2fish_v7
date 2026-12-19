@@ -168,3 +168,14 @@ flags:
       - app/views/catches/_form.html.erb
       - app/javascript/controllers/catch_prefill_controller.js
     metric: /admin Smart catch form panel (share of prefilled form catches saved unchanged, catches per active angler), S2F-101; required before smart_catch_form goes past admins
+  spot_bite_reports:
+    added: "2026-12-18"
+    summary: Bite reports on a spot page (bite, short note, optional angler-reported ice thickness), the reporter's own list, and the crew panel seen by the spot's owners and the reporter's followers for 7 days (S2F-090, S2F-091).
+    class: privacy
+    code:
+      - app/controllers/spot_reports_controller.rb
+      - app/models/spot_report.rb
+      - app/helpers/spot_reports_helper.rb
+      - app/views/spot_reports/**
+      - app/views/spots/show.html.erb
+    metric: /admin Bite reports section (S2F-092); weekly active anglers include bite reports

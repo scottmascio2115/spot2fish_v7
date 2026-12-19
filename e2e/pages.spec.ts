@@ -99,6 +99,9 @@ test.describe('every public page, as a guest', () => {
       .getAttribute('href');
     expect(spotHref, 'the hub links to at least one spot').toBeTruthy();
     await expectPage(page, spotHref!, h1(/fishing$/i));
+    // S2F-090: bite reports are crew news, never on the public spot page.
+    await expect(page.getByText('How was it?')).toHaveCount(0);
+    await expect(page.locator('#bite_reports, #own_bite_reports')).toHaveCount(0);
   });
 
   test('a species page renders from the species index', async ({ page }) => {
