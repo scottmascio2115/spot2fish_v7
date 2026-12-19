@@ -84,10 +84,10 @@ RSpec.describe WantToTry do
 
     around { |example| travel_to(Time.zone.local(2026, 12, 10, 12, 0, 0)) { example.run } }
 
-    def sql_during
+    def sql_during(&)
       queries = []
       callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
-      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { yield }
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record', &)
       queries
     end
 
@@ -113,10 +113,9 @@ RSpec.describe WantToTry do
     end
 
     it 'does not bump the spot updated_at' do
-      stamped = spot.updated_at
-      travel 1.hour do
-        described_class.clear_for_catch!(catch_at(spot))
-      end
+      stamped = spot.reload.updated_at
+      travel 1.hour
+      described_class.clear_for_catch!(catch_at(spot))
 
       expect(spot.reload).to have_attributes(want_to_try: false, updated_at: stamped)
     end
