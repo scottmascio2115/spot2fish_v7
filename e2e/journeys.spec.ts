@@ -1108,6 +1108,10 @@ test.describe('angler journeys', () => {
     const spotPatterns = admin.locator('#spot-patterns');
     await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();
     await expect(spotPatterns).toContainText('Shown anglers who logged');
+    // S2F-085: the want to try panel (counts only) shows whatever the want_to_try_spots flag stage.
+    const wantToTry = admin.locator('#want-to-try');
+    await expect(wantToTry.getByRole('heading', { name: 'Want to try', exact: true })).toBeVisible();
+    await expect(wantToTry).toContainText('Marked share of 7-day saves');
     // S2F-082: the trip forecast panel (counts only) shows whatever the flag stage.
     const tripForecast = admin.locator('#trip-forecast');
     await expect(tripForecast.getByRole('heading', { name: 'Trip forecast', exact: true })).toBeVisible();

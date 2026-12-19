@@ -512,6 +512,125 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Want to try (S2F-085): admin-only, shown whatever the want_to_try_spots flag stage.
+    describe 'the want to try section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#want-to-try')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def save_spot(owners, at:, marked: false, **attrs)
+        create(:spot, users: Array(owners), created_at: at, want_to_try: marked, **attrs)
+      end
+
+      it 'dashboard shows the want to try panel' do
+        scout, other_scout = create_list(:user, 2)
+        save_spot([scout, other_scout], at: now - 1.day, marked: true)
+        save_spot(scout, at: now - 20.days, marked: true)
+        save_spot(scout, at: now - 2.days)
+        save_spot(other_scout, at: now - 3.days)
+        save_spot(create(:user, :smoke_test), at: now - 1.hour, marked: true)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Want to try')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          "Spots anglers saved as places they haven't fished yet. Marked now is today's count; a spot leaves it " \
+          'at its first catch. The 7-day figures are spots saved in the last 7 days. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '2', 'Anglers with a marked spot' => '2', 'Spots saved in the last 7 days' => '3',
+          'Of them, marked' => '1', 'Marked share of 7-day saves' => '33%'
+        )
+        # Rendered right after the what works here panel, before the trip forecast.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('want-to-try')).to eq(ids.index('spot-patterns') + 1)
+        expect(ids.index('trip-forecast')).to eq(ids.index('want-to-try') + 1)
+      end
+
+      it 'want to try panel shows zeros with no marked spots' do
+        save_spot(create(:user), at: now - 30.days)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '0', 'Anglers with a marked spot' => '0', 'Spots saved in the last 7 days' => '0',
+          'Of them, marked' => '0', 'Marked share of 7-day saves' => '0%'
+        )
+      end
+
+      it 'want to try panel shows counts only' do
+        scout = create(:user, display_name: 'ScoutName', email: 'scout@example.com')
+        spot = save_spot(scout, at: now - 1.day, marked: true, name: 'Hidden Honey Hole',
+                                lat: 28.123456, long: -81.654321)
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['Spots marked now']).to eq('1')
+        expect(html).not_to include(scout.display_name, scout.email, "/profiles/#{scout.id}")
+        expect(html).not_to include(spot.name, '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'shows the want to try panel with its counts while want_to_try_spots is off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:want_to_try_spots, anything).and_return(false)
+        save_spot(create(:user), at: now - 1.day, marked: true)
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '1', 'Anglers with a marked spot' => '1', 'Spots saved in the last 7 days' => '1',
+          'Of them, marked' => '1', 'Marked share of 7-day saves' => '100%'
+        )
+      end
+
+      # End to end in Ruby: a member marks their spot on edit, and the panel
+      # counts it as marked now.
+      it 'counts a spot a member marks on edit' do
+        sign_out admin
+        member = create(:user)
+        spot = save_spot(member, at: now - 1.day)
+        sign_in member
+        patch spot_path(spot), params: { spot: { want_to_try: '1' } }
+        expect(spot.reload.want_to_try).to be(true)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '1', 'Anglers with a marked spot' => '1', 'Spots saved in the last 7 days' => '1',
+          'Of them, marked' => '1', 'Marked share of 7-day saves' => '100%'
+        )
+      end
+
+      it 'refuses the dashboard, want to try included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Want to try')
+      end
+    end
+
     # Trip forecast (S2F-082): admin-only, shown whatever the trip_forecast flag stage.
     describe 'the trip forecast section on the dashboard' do
       include ActiveSupport::Testing::TimeHelpers
@@ -552,9 +671,9 @@ RSpec.describe 'Admin', type: :request do
         expect(tiles(section)).to eq(
           'Anglers shown a forecast' => '3', 'Of them, active' => '1', 'Shown anglers who were active' => '33%'
         )
-        # Rendered right after the what works here panel.
+        # Rendered right after the what works here panel and its want to try neighbour (S2F-085).
         ids = response.parsed_body.css('section.admin-section').pluck('id')
-        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 1)
+        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 2)
       end
 
       it 'trip forecast panel shows counts only' do
@@ -661,10 +780,11 @@ RSpec.describe 'Admin', type: :request do
           'Form catches' => '4', 'Prefilled form catches' => '3', 'Saved with prefill unchanged' => '2',
           'Prefill kept' => '67%', 'Catches per angler who logged' => '2.5'
         )
-        # Rendered right after the what works here panel and its trip forecast neighbour (S2F-082).
+        # Rendered right after the what works here panel and its want to try (S2F-085) and trip
+        # forecast (S2F-082) neighbours.
         ids = response.parsed_body.css('section.admin-section').pluck('id')
-        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 2)
-        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 1)
+        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 3)
+        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 2)
       end
 
       it 'smart catch form panel shows counts only' do

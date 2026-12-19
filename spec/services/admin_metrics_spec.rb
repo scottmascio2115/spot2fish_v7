@@ -1065,4 +1065,91 @@ RSpec.describe AdminMetrics do
       )
     end
   end
+
+  # Want to try (S2F-085): spots saved as places to try, now and over the last 7 days.
+  describe '#want_to_try_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def save_spot(owners, at:, marked: false, **attrs)
+      create(:spot, users: Array(owners), created_at: at, want_to_try: marked, **attrs)
+    end
+
+    def count_queries(&)
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      queries
+    end
+
+    it 'want_to_try_stats counts marked spots, their anglers and the 7-day share, excluding test and house accounts' do
+      scout, other_scout, prover = create_list(:user, 3)
+      save_spot(scout, at: now - 1.hour, marked: true)
+      save_spot(scout, at: now - 7.days, marked: true) # on the edge: in the 7 days
+      save_spot(scout, at: now - 20.days, marked: true) # marked now, saved before the window
+      save_spot(other_scout, at: now - 7.days - 1.second, marked: true) # a second past the edge
+      save_spot(prover, at: now - 2.days)
+      save_spot(prover, at: now - 3.days)
+      save_spot(prover, at: now - 30.days)
+      # Soft-deleted spots are not counted, marked or not.
+      save_spot(prover, at: now - 1.hour, marked: true, deleted_at: now - 1.minute)
+      save_spot(prover, at: now - 1.hour, deleted_at: now - 1.minute)
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        save_spot(excluded, at: now - 1.hour, marked: true)
+        save_spot(excluded, at: now - 1.hour)
+      end
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 4, marked_anglers: 2, saved_7d: 4, marked_7d: 2, marked_pct_7d: 50
+      )
+    end
+
+    it 'want_to_try_stats counts a co-owned spot once' do
+      first, second = create_list(:user, 2)
+      save_spot([first, second], at: now - 1.day, marked: true)
+      save_spot([first, second], at: now - 1.day)
+      save_spot(first, at: now - 2.days)
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 2, saved_7d: 3, marked_7d: 1, marked_pct_7d: 33
+      )
+    end
+
+    it 'want_to_try_stats rounds the share to a whole percent' do
+      angler = create(:user)
+      2.times { save_spot(angler, at: now - 1.day, marked: true) }
+      save_spot(angler, at: now - 1.day)
+
+      stats = metrics.want_to_try_stats
+      expect(stats[:marked_pct_7d]).to eq(67) # 2 of 3 = 66.66...
+      expect(stats[:marked_pct_7d]).to be_an(Integer)
+    end
+
+    it 'want_to_try_stats with no saves reports zero share' do
+      save_spot(create(:user), at: now - 8.days, marked: true)
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 0, marked_7d: 0, marked_pct_7d: 0
+      )
+    end
+
+    it 'want_to_try_stats with no spots at all is all zeros' do
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 0, marked_anglers: 0, saved_7d: 0, marked_7d: 0, marked_pct_7d: 0
+      )
+    end
+
+    it 'want_to_try_stats uses one query' do
+      create_list(:user, 4).each_with_index do |angler, i|
+        save_spot(angler, at: now - i.days, marked: i.even?)
+      end
+
+      expect(count_queries { metrics.want_to_try_stats }).to eq(1)
+    end
+  end
 end
