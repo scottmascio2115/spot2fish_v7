@@ -609,3 +609,11 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: Runtime smoke run 50447198141 on PR 347 head ae58b8c failed only on the "no error logged while serving" rule: right after the SIGUSR2 hot restart in single mode, the OperationsCheck recurring job logged `[operations] queue unhealthy: no Scheduler process is registered`. Every Puma assertion passed; same workflow green on main 17a6323 and the card's earlier heads. The diff touches no job, Puma or queue code. Agents cannot re-run a failed job here (rerun-failed-jobs answers 403), so one flake costs a whole catch-up cycle.
 - Proposal: reproduce with script/runtime_smoke.rb in a loop; most likely OperationsCheck runs before the restarted Solid Queue supervisor registers its scheduler. Either give OperationsCheck a short grace period after boot/restart before it calls the queue unhealthy, or have the smoke wait for the scheduler's registration before the serving window. Do not loosen the "no error logged" rule.
 - Value: high (unrelated PRs go red, no re-run)  ·  Effort: S
+
+## I-066: "New Spot" button on the empty Want to try filter looks broken
+- Kind: polish
+- Source: qa (S2F-084, PR 354)
+- Status: new
+- Problem: on /spots?filter=want_to_try with no marked spots (S2F-083 empty state), the "New Spot" button renders as a large faded icon inside a tonal pill. Screenshot taken in QA at desktop width.
+- Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
+- Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.

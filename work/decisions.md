@@ -424,3 +424,10 @@ the bottom. Format:
 
 - 2026-12-19 09:53Z release-watcher: S2F-083 released (v232, gate 50470214764 success, 31-min Sentry watch healthy); no rollback.
 - 2026-12-19 S2F-083 released v232 09:21Z, gate green, watch healthy to 09:52Z. S2F-084 caught up 6927fb0 (identical diff) -> QA.
+- 2026-12-19 S2F-084 QA pass (tests-only dfb7d1d, CI green) -> risk. I-066 filed (empty-state New Spot button).
+- 2026-12-19 S2F-084 risk auto_merge/low at dfb7d1d -> ready_to_release.
+- 2026-12-19 S2F-084 merged PR 354 as 09c5b88 (6th code release today); rollback target v233 f891d62; release-watcher next.
+- 2026-12-19 S2F-084 merged 09c5b88 10:26Z (rollback v233/f891d62). 6/6 code releases today ET.
+- 2026-12-19 release-watcher: S2F-084 released as v234 (09c5b88), gate 50476495516 success, Sentry watch healthy; no rollback.
+- 2026-12-19 S2F-084 released v234 10:30Z, gate green, watch healthy to 11:01Z. S2F-085 caught up 5da2d53 (identical diff) -> risk; release after 05:00Z 12-20.
+- 2026-12-19 S2F-085 risk auto_merge/medium at 5da2d53 -> ready_to_release; releases 12-20 after 05:00Z (cap).

@@ -1,7 +1,7 @@
 ---
 id: S2F-084
 title: Logging the first catch at a want-to-try spot takes it off the list and says so
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-051
 branch: card/S2F-084-want-to-try-first-catch
 depends_on: [S2F-083]   # the spots.want_to_try column, WantToTry module and the flag's registry entry (which already lists catches_controller.rb and bite_mode_controller.rb)
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 354
 ---
 
@@ -113,3 +113,42 @@ Review-only principles: 1 ok (the test seeds fixed test coordinates through the 
 
 ## Conflicts
 - 2026-12-19 (orchestrator record): merged main f891d62 (S2F-083 squash, tree == 9607511) -> head 6927fb0. 4 add/add/content conflicts (S2F-083 on both sides) resolved with 3-way merge base 9607511; diff vs main identical to 9607511..0bf8da1. 71/0, verify --fast, lint pass. Catch-up: not clean (merge conflicts only).
+
+## QA
+History: round 1 (2026-12-19, head `6927fb0` -> `dfb7d1d`): pass.
+
+Head tested: `6927fb0`; QA pushed the test-only commit `dfb7d1d` (8 examples in `spec/requests/want_to_try_catch_spec.rb`, `describe 'QA: who never clears a mark'`). CI gate on `dfb7d1d`: success (RSpec incl. changed-lines coverage, Tests accompany code, Changed JS lines: success). No mutation subject touched.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | First catch at an own marked spot clears it and says so (turbo stream, plain HTML, `:app`) | pass | `want_to_try_catch_spec` "catch at a marked own spot clears it and says so (turbo stream)", "same over html and the app variant"; QA "a catch clears only the spot it names, never the angler's other marked spots"; e2e "want to try: the first catch at a listed spot clears it" (desktop + mobile, `bin/e2e`). Running app on :3084 as qa-angler, desktop 1280 and phone 390: the flash reads "Catch was successfully logged. First catch at a spot from your list!", the card loses its chip, the filter is empty (`/tmp/qa084shots/{desktop,phone}-{1-filter-before,2-catch-flash,3-filter-after}.png`) |
+| 2 | Unmarked / spot-less / failed / second catch: usual message, no spot changed | pass | dev examples "catch at an unmarked spot...", "spot-less...", "failed save...", "second catch..."; QA "a spot_id that does not exist is saved spot-less and touches no mark"; running app: the second catch at the cleared spot shows only "Catch was successfully logged." (both widths) |
+| 3 | Another angler's spot never cleared; co-owner clears | pass | dev examples + unit `clear_for_catch!`; QA "a friend the spot is shared with (not an owner) never clears it, on the form or in bite mode" (SpotShare recipient: catch saved spot-less, bite mode 404, mark stays) |
+| 4 | Bite mode: the first fish clears and says so; Undo does not re-mark | pass | `bite_mode_spec` examples; e2e "the first bite-mode fish at a listed spot clears it" (desktop + mobile); QA "bite mode over plain html and the app variant also clears the mark"; running app: the line reads "Logged Largemouth Bass. / Logged Bluegill. First catch at a spot from your list!", the filter stays empty after Undo (`/tmp/qa084shots/*-4-bite-first.png`, `*-5-filter-after-bite-undo.png`) |
+| 5 | Flag off leaves the mark; catch edit and spot-form pinning leave it | pass | dev "flag off..." (form + bite), "catch update...", "pinning..."; QA "flag at admins: a member keeps the mark, an admin owner clears it" (the only example that kills the mutant `enabled?(nil)`: the stubbed flag-off examples match `anything`) |
+
+Unhappy paths (QA examples): suspended poster refused with the mark kept; signed out and terms not agreed with the mark kept; deleting the clearing catch does not re-mark.
+Proven to fail with `catches_controller.rb` + `bite_mode_controller.rb` reverted to main: "clears only the spot it names", "flag at admins", "deleting the clearing catch", "bite mode over plain html and the app variant". The other 4 are guards that passed before and after. Manual mutants of `want_to_try.rb` (drop the spot-id filter, `== 1` -> `>= 0`, flag read without the user): all killed.
+SPEC_CLOCK utc-midnight / month-end / year-end / leap-day: 79/0 each (service, catch and bite-mode specs). `bin/test-hygiene` clean.
+Ran: `bin/verify --fast` (pass); `bin/spec-for --no-system` (2775 examples, 0 failures); `bin/e2e e2e/journeys.spec.ts -g "want to try"` (6 passed). Full `bin/verify` not run (CI gate is the full run).
+Observation, not this card: bite mode over plain HTML or the app variant redirects without a notice (S2F-042 design), so the "First catch" line shows only on the web turbo stream; the card asks only for the bite page's line. The want-to-try empty-state "New Spot" button (S2F-083) looks off: a large faded icon inside a tonal pill.
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge
+Tier: low. Structural points: 12 (size only; 8 files, 508 lines). No hard stops, no migration.
+Changed-line coverage: 100.0% (9/9), the tier needs 80%.
+Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5414 examples, 0 failures, 63 pending. System specs are covered by `CI gate`.
+CI gate on dfb7d1d: completed, success.
+Sanity check: the change only touches owner-scoped `WantToTry.clear_for_catch!` (own spots via `current_user.spots`); no coordinates rendered, no public page added, flag-gated. No raise.
+Gaps: none.
+History: round 1 (this one).
+
+## Release
+- 2026-12-19: merged PR 354 as 09c5b88e3c6b7bf46eeb55a70bab37e63ae35e01 (pinned to dfb7d1d). Previous release v233, commit f891d62e8987a025a05e649195e76b6cdca21df3. Awaiting release-watcher.
+- Release v234 (new), previous v233 (f891d62), live 2026-12-19T10:29:57Z, merge sha 09c5b88e3c6b7bf46eeb55a70bab37e63ae35e01.
+- Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50476495516 success.
+- Sentry watch: healthy in 4 windows (8, 8, 8, 6 min) covering 10:29:57Z to 11:01:10Z; no new issues, no uptime issue. monitor.yml latest run (2026-12-18) predates release.
+- Undone: nothing. Fix idea: none.
+- Status: released

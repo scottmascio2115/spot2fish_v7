@@ -1,7 +1,7 @@
 ---
 id: S2F-085
 title: Admins see how many spots are saved as "Want to try" on /admin
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-051
 branch: card/S2F-085-want-to-try-admin-count
 depends_on: [S2F-083]   # the spots.want_to_try column
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: 353
 ---
 
@@ -114,3 +114,15 @@ Round 1 (2026-12-19), worktree /home/user/wt/S2F-085, tested `5ebe24f`; pushed t
 - Not testable on this branch: "a spot leaves it at its first catch" depends on S2F-084 (not in this stack); covered here only as "unmarking removes it from marked now".
 
 Verdict: pass
+
+## Conflicts
+- 2026-12-19 (orchestrator record): merged main 09c5b88 (S2F-083 squash + S2F-084) -> head 5da2d53. 4 conflicts (S2F-083 add/add, app_map, journeys) resolved by 3-way merge base 9607511, no hand edits; diff vs main identical to 9607511..c894a52 apart from a hunk offset. 229/0, verify --fast, lint pass. Catch-up: not clean (conflicts, journeys offset).
+
+## Risk
+Verdict: auto_merge
+- Head `5da2d53` vs main `09c5b88`. Tier medium, 17 structural points (+5 admin: `app/services/admin_metrics.rb`, `app/views/admin/dashboard/_want_to_try.html.erb`, `app/views/admin/dashboard/index.html.erb`; +12 size, 7 files, 351 lines). `bin/risk-score` exit 0.
+- Changed-line coverage 100.0% (6/6), tier needs 90%. Full-suite line coverage 97.75%.
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5430 examples, 0 failures, 63 pending (Azurite not reachable). System specs rely on `CI gate`.
+- `CI gate` on `5da2d53`: completed success. RSpec (system), RSpec (non-system), Playwright e2e, Brakeman, RuboCop, Rollback safety-type checks all success.
+- Gaps: none. Hard stops: none. No migration. Panel shows counts only (admin-gated, no names/coordinates), so no privacy gap found.
+- History: first scoring round.
