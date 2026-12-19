@@ -3,7 +3,7 @@ slug: roll-back-first-debug-second
 title: Roll back first, debug second
 date: 2026-12-19
 summary: A post-deploy check failed overnight on a small release. Production was rolled back before anyone knew why, and the bug turned out to be in the test, not the feature.
-cover: /blog/roll-back-first-debug-second/01-failed-release-rolled-back.png
+cover: /blog/roll-back-first-debug-second/01-failed-release-rolled-back.jpg
 cover_alt: The agentic flow page's card about a failed release that was rolled back automatically overnight
 published: true
 ---
@@ -16,7 +16,7 @@ A small release went out overnight: a new chart on an admin-only page. Minutes l
 
 The release-watcher did what its rule says: it rolled production back to the previous release and froze other merges until a fix shipped. Nobody knew the cause yet.
 
-![The agentic flow page's card describing the failed release, the rollback and the fix](/blog/roll-back-first-debug-second/01-failed-release-rolled-back.png)
+![The agentic flow page's card describing the failed release, the rollback and the fix](/blog/roll-back-first-debug-second/01-failed-release-rolled-back.jpg)
 
 ## Solution
 
@@ -31,7 +31,7 @@ The fix had two parts:
 
 The fixed test passed 40 runs in a row. The fix shipped about two hours after the bad release, the admin chart went back out with it, and the merge freeze lifted.
 
-![Diagram: merge is deploy, then a gate and a Sentry watch; a failure rolls back, freezes merges and sends a fix through the same loop](/blog/roll-back-first-debug-second/02-merge-is-deploy.png)
+![Diagram: merge is deploy, then a gate and a Sentry watch; a failure rolls back, freezes merges and sends a fix through the same loop](/blog/roll-back-first-debug-second/02-merge-is-deploy.jpg)
 
 ## Product lesson learned
 

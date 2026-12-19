@@ -22,6 +22,8 @@ module RouteAccess
     'marketing#fishing_spot_finder' => 'SEO landing page',
     'marketing#faq' => 'SEO page',
     'agentic_flows#show' => 'public engineering page',
+    'blog#index' => 'public engineering blog',
+    'blog#show' => 'one engineering blog post (Markdown from content/blog)',
     'marketing#best_times_to_fish' => 'SEO page',
 
     # Crawlable directory. Every query derives from Spot.publicly_listed and
