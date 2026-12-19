@@ -1,7 +1,7 @@
 ---
 id: S2F-110
 title: CI goes green again: crass 1.0.9 -> 1.0.10 (CSS sanitizer advisory)
-status: in_review
+status: ready_to_release
 idea: I-070
 branch: card/S2F-110-crass-advisory
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [test]
 attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 351
 ---
 
@@ -112,3 +112,14 @@ Ran: `bin/verify --fast` (passed; spec-for says "No mapped tests" for Gemfile.lo
 No test commits pushed.
 
 Verdict: pass
+
+## Risk
+
+Verdict: auto_merge
+Tier: low. Structural points: 10 (dependencies: Gemfile.lock). 1 file, 2 lines (crass 1.0.9 -> 1.0.10, patch bump, lockfile only).
+Changed-line coverage: 100.0% (0/0 executable Ruby lines changed); tier needs 80%.
+CI gate on dcec5cbb: completed, success.
+Local specs were not re-run for this scoring: no Ruby or test code changed, and CI gate (every applicable workflow, system specs included) is green. The risk-score ran against the existing coverage directory.
+Gaps: none.
+Hard stops: none.
+History: round 1 (this is the first risk round).
