@@ -3,7 +3,8 @@ source: flag:winter_species_content
 link: https://www.spot2fish.com/fish/yellow-perch#winter
 link_title: Yellow perch in winter and through the ice | Spot2Fish
 link_description: Where yellow perch hold in cold water, early versus late ice, and the baits that usually work.
-status: draft
+status: approved
+approved_by: scott
 ---
 
 # Winter and ice notes on public species pages
