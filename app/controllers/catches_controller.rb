@@ -44,7 +44,10 @@ class CatchesController < ApplicationController
 
     if @catch.save
       flag_first_create(:catch) if current_user.catches.count == 1
-      refresh_or_respond_with_success catches_path, 'Catch was successfully logged.'
+      notice = 'Catch was successfully logged.'
+      # S2F-084: the first catch at a spot from the "Want to try" list says so.
+      notice += ' First catch at a spot from your list!' if WantToTry.clear_for_catch!(@catch)
+      refresh_or_respond_with_success catches_path, notice
     else
       render :new, status: :unprocessable_content
     end

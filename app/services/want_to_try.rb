@@ -18,4 +18,17 @@ module WantToTry
   def chip?(user, spot) = enabled?(user) && spot.want_to_try? && spot.owned_by?(user)
 
   def filter(scope, param) = param == FILTER ? scope.where(want_to_try: true) : scope
+
+  # S2F-084: a newly logged catch at one of the angler's own marked spots
+  # takes the spot off the list. One conditional UPDATE: the ownership
+  # subquery repeats catch_params' rule (defence in depth), and the
+  # want_to_try condition makes two simultaneous catches report "first" only
+  # once. No updated_at bump: the mark is owner-only state, not content.
+  # Returns whether this catch cleared the mark.
+  def clear_for_catch!(catch) # rubocop:disable Naming/PredicateMethod -- the card fixes this name: the bang says it writes, the boolean says whether it did
+    return false unless catch.spot_id.present? && enabled?(catch.user)
+
+    owned = catch.user.spots.where(id: catch.spot_id).select(:id)
+    Spot.where(id: owned, want_to_try: true).update_all(want_to_try: false) == 1
+  end
 end

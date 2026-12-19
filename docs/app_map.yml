@@ -80,7 +80,8 @@ features:
       bite reports" (flag spot_bite_reports).
       Owners can mark a spot "Want to try" (not fished yet) on the spot form,
       see a chip on their own card and spot page, and filter My Spots to their
-      scouting list (flag want_to_try_spots).
+      scouting list (flag want_to_try_spots); the first catch they log there
+      takes it off the list and says so.
     routes: [/spots, /spots?filter=want_to_try, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
@@ -136,6 +137,7 @@ features:
       - spec/helpers/spots_helper_spec.rb
       - spec/services/want_to_try_spec.rb
       - spec/requests/want_to_try_spec.rb
+      - spec/requests/want_to_try_catch_spec.rb
       - spec/migrations/add_want_to_try_to_spots_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
@@ -306,6 +308,10 @@ features:
       the saved spot and stripped bait equal them, else 'smart_form_changed',
       unless spot_patterns already marked it; a failed save re-renders them; a
       missing, lone-key or non-hash prefill is ignored; update never reads it.
+      create and bite-mode create clear an own spot's want_to_try via
+      WantToTry.clear_for_catch! (S2F-084: one conditional UPDATE, no
+      updated_at bump; the notice adds "First catch at a spot from your
+      list!"); update, undo and the spot form's catch pinning never do.
 
   - id: trophies
     name: Trophy Case
