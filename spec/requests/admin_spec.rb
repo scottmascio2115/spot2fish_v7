@@ -172,7 +172,8 @@ RSpec.describe 'Admin', type: :request do
         section = winback_section
         expect(section).to be_present
         expect(section.at_css('.admin-section__title').text.strip).to eq('Active & lapsed anglers')
-        expect(section.text).to include('Active = logged a catch or saved a spot. Excludes test and house accounts.')
+        expect(section.text).to include('Active = logged a catch, saved a spot or posted a bite report. ' \
+                                        'Excludes test and house accounts.')
         expect(lapsed.values).to eq([2, 1, 1, 1])
         expect(came_back).to eq(1)
         lapsed.each { |label, count| expect(tile_value(section, label)).to eq(count.to_s), label }
@@ -268,7 +269,8 @@ RSpec.describe 'Admin', type: :request do
         section = trophy_section
         expect(section).to be_present
         expect(section.at_css('.admin-section__title').text.strip).to eq('Trophy notices')
-        expect(section.text).to include('Excludes test and house accounts.')
+        expect(section.text.squish).to include('how many logged a catch, saved a spot or posted a bite report ' \
+                                               'after the notice. Excludes test and house accounts.')
         expect(tiles(section)).to eq(
           'Notified (last 7 days)' => '3', 'Came back after notice' => '1', 'Came back %' => '33.3%'
         )
@@ -545,7 +547,7 @@ RSpec.describe 'Admin', type: :request do
         expect(section.at_css('.admin-section__title').text.strip).to eq('Trip forecast')
         expect(section.at_css('.admin-chart__hint').text.squish).to eq(
           'Anglers shown the forecast card on a trip page in the last 7 days, and how many of them logged a ' \
-          'catch or saved a spot in the same 7 days. Excludes test and house accounts.'
+          'catch, saved a spot or posted a bite report in the same 7 days. Excludes test and house accounts.'
         )
         expect(tiles(section)).to eq(
           'Anglers shown a forecast' => '3', 'Of them, active' => '1', 'Shown anglers who were active' => '33%'
@@ -767,7 +769,8 @@ RSpec.describe 'Admin', type: :request do
           expect(section).to be_present
           expect(section.at_css('.admin-section__title').text.strip).to eq('Welcome-back card')
           expect(section.text.squish).to include('Anglers back after 30+ quiet days who saw the feed card, and how ' \
-                                                 'many logged a catch or saved a spot within a week.')
+                                                 'many logged a catch, saved a spot or posted a bite report within ' \
+                                                 'a week.')
           tiles = section.css('.admin-metric').to_h do |tile|
             [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
           end

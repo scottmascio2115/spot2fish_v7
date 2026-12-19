@@ -4,7 +4,7 @@
 <% stats = metrics.trip_forecast_stats %>
 <section class="admin-section" id="trip-forecast">
   <h2 class="admin-section__title">Trip forecast</h2>
-  <p class="admin-chart__hint">Anglers shown the forecast card on a trip page in the last 7 days, and how many of them logged a catch or saved a spot in the same 7 days. Excludes test and house accounts.</p>
+  <p class="admin-chart__hint">Anglers shown the forecast card on a trip page in the last 7 days, and how many of them logged a catch, saved a spot or posted a bite report in the same 7 days. Excludes test and house accounts.</p>
   <div class="admin-metric-grid">
     <% [
          ['Anglers shown a forecast', number_with_delimiter(stats[:shown_anglers])],

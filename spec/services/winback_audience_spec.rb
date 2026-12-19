@@ -68,6 +68,27 @@ RSpec.describe WinbackAudience do
     expect(audience).to be_empty
   end
 
+  # S2F-092: a bite report (on someone else's public spot, so no save comes
+  # with it) only ever takes an angler out of the audience.
+  def post_bite_report(user, at:)
+    create(:spot_report, user: user, spot: create(:spot, :public), created_at: at)
+  end
+
+  it 'a bite report in the last 30 days keeps an angler out' do
+    angler = lapsed_angler
+    post_bite_report(angler, at: now - 29.days)
+    still_lapsed = lapsed_angler
+    post_bite_report(still_lapsed, at: now - 30.days)
+
+    expect(audience).to contain_exactly(still_lapsed)
+  end
+
+  it 'a bite report alone does not put an angler in the audience' do
+    create(:user, created_at: now - 1.year).tap { |u| post_bite_report(u, at: now - 45.days) }
+
+    expect(audience).to be_empty
+  end
+
   it 'treats activity exactly 30 days ago as lapsed' do
     angler = create(:user).tap { |u| log_catch(u, at: now - 30.days) }
 
