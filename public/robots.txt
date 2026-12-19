@@ -23,4 +23,4 @@ Disallow: /users
 # Health-check endpoint for uptime monitors: not content.
 Disallow: /up
 
-Sitemap: https://spot2fish.com/sitemap.xml
+Sitemap: https://www.spot2fish.com/sitemap.xml
