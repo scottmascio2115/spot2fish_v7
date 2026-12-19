@@ -20,10 +20,23 @@ class TripForecast
   FORECAST_DAYS = 7
   BUDGET_SECONDS = 8
   SLOW_FAILURE_SECONDS = 1
+  # How often an angler's "shown" marker may be rewritten (S2F-082).
+  SEEN_THROTTLE = 1.hour
 
   Entry = Data.define(:spot, :status, :lines)
 
   attr_reader :trip
+
+  # Records that `user` was shown the forecast frame, for the admin Trip
+  # forecast panel (S2F-082): users.trip_forecast_seen_at, written at most once
+  # per SEEN_THROTTLE and without bumping updated_at. Only
+  # TripsController#forecast calls it, once the frame is going to render.
+  def self.mark_shown!(user, now: Time.current)
+    seen_at = user.trip_forecast_seen_at
+    return if seen_at && seen_at > now - SEEN_THROTTLE
+
+    user.update_column(:trip_forecast_seen_at, now)
+  end
 
   def initialize(trip, today: Date.current, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
     @trip = trip

@@ -727,6 +727,104 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  # Trip forecast (S2F-082): anglers shown the forecast frame and the active ones among them.
+  describe '#trip_forecast_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def shown(at, *traits)
+      create(:user, *traits).tap { |angler| angler.update_column(:trip_forecast_seen_at, at) }
+    end
+
+    def log_catch(user, at:)
+      create(:catch, :spotless, user: user, created_at: at)
+    end
+
+    def save_spot(user, at:)
+      create(:spot, users: [user])
+      UserSpot.where(user: user).update_all(created_at: at)
+    end
+
+    it 'trip_forecast_stats counts shown anglers and the active ones among them over 7 days, ' \
+       'excluding test and house accounts' do
+      catcher = shown(now - 1.hour)
+      log_catch(catcher, at: now - 2.days)
+      log_catch(catcher, at: now - 1.day) # two events, one angler
+      saver = shown(now - 7.days) # on the edge: shown
+      save_spot(saver, at: now - 7.days) # on the edge: active
+      idle = shown(now - 3.days)
+      log_catch(idle, at: now - 7.days - 1.second) # a second before the window
+      save_spot(idle, at: now - 8.days)
+      log_catch(shown(now - 7.days - 1.second), at: now - 1.day) # shown a second before the window
+      log_catch(create(:user), at: now - 1.day) # active, never shown
+      %i[smoke_test official founder].each do |trait|
+        log_catch(shown(now - 1.hour, trait), at: now - 1.hour)
+      end
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 3, active_shown_anglers: 2, active_pct: 67)
+    end
+
+    it 'trip_forecast_stats with nobody shown reports zero share' do
+      log_catch(shown(now - 8.days), at: now - 1.day)
+      log_catch(create(:user), at: now - 1.day)
+
+      stats = metrics.trip_forecast_stats
+      expect(stats).to eq(shown_anglers: 0, active_shown_anglers: 0, active_pct: 0)
+      expect(stats[:active_pct]).to be_an(Integer)
+    end
+
+    it 'trip_forecast_stats rounds the share to a whole percent' do
+      anglers = Array.new(3) { shown(now - 1.day) }
+      log_catch(anglers.first, at: now - 1.day)
+      save_spot(anglers.second, at: now - 1.day)
+
+      stats = metrics.trip_forecast_stats
+      expect(stats).to eq(shown_anglers: 3, active_shown_anglers: 2, active_pct: 67) # 2 of 3 = 66.6...
+      expect(stats[:active_pct]).to be_an(Integer)
+    end
+
+    # QA (S2F-082): at the flag's admins stage only admins are shown the card,
+    # so an admin is a real angler here, not a house account.
+    it 'trip_forecast_stats counts an admin shown the forecast' do
+      admin = shown(now - 1.hour, :admin)
+      save_spot(admin, at: now - 1.hour)
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 1, active_shown_anglers: 1, active_pct: 100)
+    end
+
+    # QA (S2F-082): active means active in the window, whether before or after
+    # the showing, and only shown anglers' events count towards it.
+    it 'trip_forecast_stats counts activity earlier in the window than the showing' do
+      angler = shown(now - 1.hour)
+      log_catch(angler, at: now - 6.days)
+      log_catch(create(:user, :official), at: now - 1.day)
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 1, active_shown_anglers: 1, active_pct: 100)
+    end
+
+    it 'trip_forecast_stats with nothing at all is all zeros' do
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 0, active_shown_anglers: 0, active_pct: 0)
+    end
+
+    it 'trip_forecast_stats uses at most 2 queries' do
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      4.times do |i|
+        angler = shown(now - i.days)
+        i.even? ? log_catch(angler, at: now - i.days) : save_spot(angler, at: now - i.days)
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.trip_forecast_stats }
+
+      expect(queries).to be <= 2
+    end
+  end
+
   # Smart catch form (S2F-101): form catches saved with the prefill kept or changed.
   describe '#smart_catch_form_stats' do
     include ActiveSupport::Testing::TimeHelpers
