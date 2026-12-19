@@ -683,3 +683,69 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: high  ·  Effort: S
 - Risks: additive migration only. Don't keep third-party referrer URLs (privacy); cap the stored path length.
 
+
+## I-076: Bite mode: species buttons jump down after the first tap on phone
+- Kind: health
+- Source: release
+- Status: new
+- Fixes: S2F-039
+- Problem: on a phone, the first tap adds the Undo button and the "Logged ..." line above the species buttons, pushing them down about 100px, more than one button's height (Largemouth went from y=290 to y=390 at 390px wide). A quick second tap in the same place logs the species above the one meant. The tally and Undo let the angler see and fix it, but on the water with wet hands this is exactly the mis-tap bite mode is meant to avoid.
+- Evidence: flag-rollout anglers review of `bite_mode` admins -> pct:25, 2026-12-16 ~03:55Z (approved, follow-up not a hold); 02-bite-open-phone.png vs 03-after-taps-phone.png.
+- Proposal: reserve the space for the tally line, the "Logged ..." line and Undo from the first render (fixed-height area, Undo shown disabled before the first catch), so the species buttons never move. Add a system/visual spec that the first species button's position is the same before and after a tap. Minor, same card if cheap: the floating "Mark Spot" button overlaps "Change bait"/"Done" on phone until you scroll.
+- Value: medium  ·  Effort: S
+- Risks: none (layout only).
+
+## I-077: What works here panel: give it Material 3 styles before it reaches members
+- Kind: health
+- Source: release
+- Status: new
+- Problem: the `spot_patterns` flag review (off -> admins, 2026-12-16, flag-reviewer-anglers) found that `.m3-spot-patterns` has no styles in any stylesheet. The panel's list shows the browser's default indented layout instead of the Material 3 card style used elsewhere, and on phones it wraps into a long column. The "Last catch" label has no colon while the others do. In the empty state, the tonal "Log a catch here" button inherits the large empty-state icon size, so it shows a big plus inside an oversized pill.
+- Why anglers would use it: the panel is meant to be glanced at on the water; a tidy, compact layout on a phone is the point of it.
+- Evidence: screenshots in /mnt/project-files/flag-reviews/spot_patterns/admins-2026-12-16/ (01-patterns-ready-phone.png, 02-patterns-empty-phone.png and their desktop/dark versions); `app/views/spots/_patterns.html.erb`; no `spot-patterns` selector under `app/assets/stylesheets`.
+- Proposal: add a `components/_spot_patterns.scss` (or extend the spot card styles) with an M3 list layout that stays compact at 390 px, light and dark; make the labels consistent ("Last catch:"); size the empty-state button's icon like other tonal buttons. Visual diff of spots#show on phone and desktop. Must ship before `spot_patterns` goes past admins (with S2F-061 and the I-018 admin metric card).
+- Value: medium  ·  Effort: S
+- Risks: view/CSS only; no data, privacy or flag-registry change.
+
+## I-047: Retire flag lapsed_anglers_admin
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `lapsed_anglers_admin` (the lapsed-angler counts on /admin) has been on for everyone since 2026-12-14T01:43:42Z, more than 3 days, and `bin/flag cleanup` (run 2026-12-17 09:56Z) lists it as `retire`. A flag that never changes again is dead code and one more branch to read. (Replaces PR 329, whose I-042 number collided with the Ruby 3.4 idea.)
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 5b85a23: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove the `FeatureFlag.enabled?(:lapsed_anglers_admin, current_user)` check in app/views/admin/dashboard/index.html.erb (always render the win-back section) and the off path, update the comment in app/views/admin/dashboard/_winback.html.erb, delete the flag-off spec in spec/requests/admin_spec.rb and keep the "shown" specs green, delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (admin-only panel already on). Touches schema: no. iOS: no.
+
+## I-054: Retire flag welcome_back
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `welcome_back` (the welcome-back card on the feed for anglers returning after 30+ days) has been on for everyone since 2026-12-15T04:33:42Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-18 06:44Z) lists it as `retire`. A flag that never changes again is dead code and one more branch to read.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main e5dd546: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove the `FeatureFlag.enabled?(:welcome_back, current_user)` check in app/controllers/concerns/welcome_back_card.rb (and its comment) and in app/views/admin/analytics/engagement.html.erb (always render the welcome-back stats), delete the flag-off examples and `FeatureFlag` stubs in spec/controllers/concerns/welcome_back_card_spec.rb and spec/requests/feed_welcome_back_spec.rb and keep the "shown" specs green, delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-055: Trip forecast card: style it and keep it short on phone before it reaches members
+- Kind: health
+- Source: release
+- Status: new
+- Problem: the flag-rollout anglers review of `trip_forecast` (off -> admins, 2026-12-18) found the card unstyled: no stylesheet defines the `trip-forecast__*` classes, so spot names render as small h6 text and periods as plain browser bullets. On a 390px phone, 2 spots over 3 days already make the card about 770px tall and push the trip's spot cards off screen; 5 spots over 7 days would be up to 70 lines. The forecast also lists spots in a different order (by name) from the spot cards below it.
+- Why anglers would use it: the forecast is the thing they check the night before; it has to be scannable at a glance on a phone without burying the spots.
+- Evidence: anglers reviewer screenshots in work/flag-reviews/trip_forecast/ (02-soon-phone.png, 03-soon-dark-phone.png), run against the e2e NWS stub. Break reviewer note: one slow NWS success near the 8s call budget can hold a request about 20s (budget is checked only before each call); check real timings before pct:25.
+- Proposal: add Material 3 styles for the card in a `components/_trip_forecast.scss` partial (light and dark), lay it out as one compact row per day per spot (or the first spot open and the rest collapsed), and order spots the same way as the trip's spot cards. Keep the NWS credit line. Visual diff on phone and desktop.
+- Value: medium (gate for pct:25)  ·  Effort: S
+- Risks: view and CSS only. Touches schema: no. iOS: indirectly (web layout in the shell).
+
+## I-056: Retire flag signed_unsubscribe
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `signed_unsubscribe` (the signed one-click /unsubscribe link in every email footer) has been on for everyone since 2026-12-15T07:58:32Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-18 09:44Z) lists it as `retire`. A flag that never changes again is dead code, and here it keeps the old /email_enroll footer path alive in every mailer.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main adc57ba: stage on, cleanup "on for everyone for 3 days".
+- Proposal: in app/mailers/application_mailer.rb drop the `FeatureFlag.enabled?(:signed_unsubscribe, user)` check (and its comment) so the footer always carries the signed /unsubscribe link; remove the flag-off ("/email_enroll form") examples and the `FeatureFlag` stubs for it in the mailer specs (ai, engagement, feature_announcement, photo_moderation, report, trophy_beaten, unsubscribe_headers, welcome_emailer, winback) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
