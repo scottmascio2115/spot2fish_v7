@@ -1,7 +1,7 @@
 ---
 id: S2F-072
 title: The trip form has no Emails field for anyone, and no code reads or writes trip_emails any more
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-072-stop-using-trip-emails
 depends_on: [S2F-070, S2F-071]   # both must be merged before dev starts (neither is on 2026-12-17). Merge gate as well: trip_form_without_emails is `on` and `bin/flag cleanup` lists it as `retire` (on for everyone 3+ days, docs/feature_flags.yml retire_after_days)
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test, flag-rollout]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 334
 ---
 
 ## Why
@@ -109,3 +109,21 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-17 judge: approve (round 2): 6 criteria, both round-1 fixes applied; docs/feature_flags.yml diff limited to removing the trip_form_without_emails entry; merge gate (flag on, listed retire) stays. Dev starts after S2F-070 and S2F-071 merge.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/334 (branch `card/S2F-072-stop-using-trip-emails`, from origin/main 7f84162d). Must not merge until `bin/flag cleanup` lists `trip_form_without_emails` as `retire` (said in the PR body).
+- Quick checks (2026-12-17, all pass): `bin/verify --fast`, `bin/lint`, `bin/rubocop` on changed Ruby, `bin/app-map --check`, `bin/tests-accompany-code --base origin/main`, `bin/changed-lines-coverage --only ruby` (5/5 lines, 2/2 arms), `bin/mutation-test --subject app/models/trip.rb` (7/7 killed), `spec/migrations/rollback_roundtrip_spec.rb` (7 examples green), trips model/request/controller/preflight specs under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day (63 examples, 0 failures each).
+- CI gate: green on head d6b8c4fc (2026-12-17), incl. Playwright e2e, RSpec (system + non-system), Old release on the new schema, Deployed schema migrates to this commit, Mutants, Tests accompany code.
+- Red first (commit 7856ccf1, before any code change; `bin/rspec spec/models/trip_spec.rb spec/requests/trips_spec.rb spec/controllers/trips_controller_spec.rb` -> 53 examples, 3 failures):
+  - `spec/models/trip_spec.rb:69` "has no trip_emails association or emails accessor": `expected: nil got: #<ActiveRecord::Reflection::HasManyReflection ... @class_name="TripEmail"`
+  - `spec/models/trip_spec.rb:99` "destroys a trip when the trip_emails table is gone": `expected no Exception, got #<ActiveRecord::StatementInvalid:"PG::UndefinedTable: ERROR:  relation \"trip_emails\" does not exist`
+  - `spec/requests/trips_spec.rb:174` "deletes a trip when the trip_emails table is gone": `PG::UndefinedTable: ERROR:  relation "trip_emails" does not exist` (from `@trip.destroy`)
+  - Guards that already passed (as the card says): criteria 1, 2, 3 (own-rows-only), 5.
+- bin/e2e: not runnable in this cloud session (no browser/server); the renamed journey runs in CI's Playwright journeys job. System spec also CI only.
+- Files: app/controllers/trips_controller.rb, app/models/trip.rb, app/models/trip_email.rb (deleted), app/views/trips/_form.html.erb, app/views/trips/_empty_state.html.erb, db/seeds.rb, docs/app_map.yml, docs/feature_flags.yml (only the trip_form_without_emails entry removed), e2e/journeys.spec.ts, e2e/support/backdoor/commands.rb, script/rollback_safety/migration_roundtrip.rb, spec/factories/trip_email.rb (deleted), spec/models/trip_spec.rb, spec/requests/trips_spec.rb, spec/controllers/trips_controller_spec.rb, spec/system/trips_spec.rb, spec/tasks/db_integrity_preflight_spec.rb.
+- For the reviewer:
+  - `spec/system/trips_spec.rb` needed one line beyond "no change": it asserted `trip.trip_emails` empty; now counts with `SELECT COUNT(*) FROM trip_emails`.
+  - Removed request examples: the "with trip_form_without_emails off" context (5) and "at the admins stage" describe (3), per the card. The "edge cases" describe is renamed "the trip form without emails: edge cases".
+  - `Trip#delete_stored_invite_emails` is verbatim from the card (`to_regclass`, no rescue, one statement per trip). The table-gone examples `DROP TABLE trip_emails` inside the example transaction (rolled back).
+  - `migration_roundtrip.rb` uses `ActiveRecord::Base.sanitize_sql` for the raw insert (the script has no sanitize helper); `trip_emails` kept in `COUNTED`.
+  - Heroku `FEATURE_TRIP_FORM_WITHOUT_EMAILS` untouched (orchestrator, after the release watch).
