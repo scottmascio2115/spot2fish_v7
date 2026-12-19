@@ -75,4 +75,66 @@ RSpec.describe WantToTry do
       end
     end
   end
+
+  # S2F-084: the first catch at a listed spot takes it off the list.
+  describe '.clear_for_catch!' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:fish) { Fish.find_or_create_by!(name: 'Largemouth Bass') }
+
+    around { |example| travel_to(Time.zone.local(2026, 12, 10, 12, 0, 0)) { example.run } }
+
+    def sql_during(&)
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record', &)
+      queries
+    end
+
+    def catch_at(target, user: owner) = create(:catch, user: user, spot: target, fish: fish)
+
+    it 'clear_for_catch! clears only an own marked spot and returns whether it did' do
+      co_owner = create(:user)
+      spot.users << co_owner
+      unmarked = create(:spot, users: [owner], want_to_try: false)
+      stranger = create(:user)
+      theirs = create(:spot, users: [stranger], want_to_try: true)
+      foreign = build(:catch, user: owner, spot: theirs, fish: fish)
+
+      expect(described_class.clear_for_catch!(foreign)).to be(false)
+      expect(theirs.reload.want_to_try).to be(true)
+      expect(described_class.clear_for_catch!(catch_at(unmarked))).to be(false)
+      expect(unmarked.reload.want_to_try).to be(false)
+      expect(described_class.clear_for_catch!(catch_at(nil))).to be(false)
+
+      expect(described_class.clear_for_catch!(catch_at(spot, user: co_owner))).to be(true)
+      expect(spot.reload.want_to_try).to be(false)
+      expect(described_class.clear_for_catch!(catch_at(spot))).to be(false)
+    end
+
+    it 'does not bump the spot updated_at' do
+      stamped = spot.reload.updated_at
+      travel 1.hour
+      described_class.clear_for_catch!(catch_at(spot))
+
+      expect(spot.reload).to have_attributes(want_to_try: false, updated_at: stamped)
+    end
+
+    it 'runs no query for a spot-less catch and one UPDATE for a spot' do
+      spotless = build(:catch, user: owner, spot: nil, fish: fish)
+      marked = build(:catch, user: owner, spot: spot, fish: fish)
+
+      expect(sql_during { described_class.clear_for_catch!(spotless) }).to be_empty
+      queries = sql_during { described_class.clear_for_catch!(marked) }
+      expect(queries.grep(/\A\s*UPDATE/i).size).to eq(1)
+      expect(queries.grep(/\A\s*SELECT/i)).to be_empty
+    end
+
+    it 'is false and leaves the mark when the flag is off for the angler' do
+      flag(false)
+
+      expect(described_class.clear_for_catch!(catch_at(spot))).to be(false)
+      expect(spot.reload.want_to_try).to be(true)
+    end
+  end
 end

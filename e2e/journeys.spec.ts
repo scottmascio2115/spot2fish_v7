@@ -537,6 +537,101 @@ test.describe('angler journeys', () => {
     await expect(owner.locator('#want_to_try_empty').getByRole('link', { name: /new spot/i })).toBeVisible();
   });
 
+  // S2F-084: the first catch logged at a spot from the "Want to try" list
+  // takes it off the list and the confirmation says so.
+  test('want to try: the first catch at a listed spot clears it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const name = `Scout Flat ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name, lat: 28.2, long: -81.2,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const chip = (card: Locator) => card.locator('.m3-chip', { hasText: 'Want to try' });
+
+    // Mark it on the spot form.
+    await navigate(angler, testInfo, '/spots');
+    await angler.goto(`/spots/${spot.id}/edit`);
+    const box = angler.locator('md-checkbox[name="spot[want_to_try]"]');
+    await angler.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await submitForm(angler, angler.locator('form md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Spot was successfully updated.');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(chip(angler.locator('.m3-spot-card').filter({ hasText: name }))).toBeVisible();
+
+    // Log a catch there.
+    await angler.goto('/catches/new');
+    const select = angler.locator('md-outlined-select[name="catch[spot_id]"]');
+    await chooseOption(select, select.locator('md-select-option').filter({ hasText: name }));
+    await expect(select).toHaveJSProperty('value', String(spot.id));
+    const picker = angler.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(species);
+    await picker.locator('[role="option"]').filter({ hasText: species }).click();
+    await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Catch was successfully logged. First catch at a spot from your list!');
+
+    // Off the list: no chip on the card, nothing under the filter.
+    await angler.goto('/spots');
+    const card = angler.locator('.m3-spot-card').filter({ hasText: name });
+    await expect(card).toBeVisible();
+    await expect(chip(card)).toHaveCount(0);
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card')).toHaveCount(0);
+    await expect(angler.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
+  });
+
+  // S2F-084 criterion 4: in bite mode the first fish at a listed spot clears
+  // the mark and the last-action line says so; later fish and Undo do not
+  // touch the list again.
+  test('want to try: the first bite-mode fish at a listed spot clears it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const name = `Scout Bend ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name, lat: 28.3, long: -81.4,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+
+    // Mark it on the spot form.
+    await navigate(angler, testInfo, '/spots');
+    await angler.goto(`/spots/${spot.id}/edit`);
+    const box = angler.locator('md-checkbox[name="spot[want_to_try]"]');
+    await angler.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await submitForm(angler, angler.locator('form md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Spot was successfully updated.');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+
+    // Bite mode from the spot page; the first fish takes it off the list.
+    await angler.goto(`/spots/${spot.id}`);
+    await angler.getByRole('link', { name: /bite mode/i }).click();
+    await expect(angler).toHaveURL(new RegExp(`/catches/bite\\?spot_id=${spot.id}`));
+    const tally = angler.locator('#bite_tally');
+    const lastAction = tally.locator('.m3-bite-mode__last-action');
+    await angler.locator('.m3-bite-mode__species').getByRole('button', { name: 'Largemouth Bass' }).click();
+    await expect(tally).toContainText('1 Largemouth Bass this session');
+    await expect(lastAction).toHaveText('Logged Largemouth Bass. First catch at a spot from your list!');
+
+    // A later fish says only what it logged.
+    await angler.locator('.m3-bite-mode__other summary').click();
+    await angler.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: species });
+    await angler.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' }).click();
+    await expect(tally).toContainText(`1 Largemouth Bass, 1 ${species} this session`);
+    await expect(lastAction).toHaveText(`Logged ${species}.`);
+
+    // Undo both: the catches go, the mark does not come back.
+    await angler.getByRole('button', { name: /undo last/i }).click();
+    await expect(tally).toContainText('1 Largemouth Bass this session');
+    await angler.getByRole('button', { name: /undo last/i }).click();
+    await expect(tally).toContainText('No fish yet this session');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card')).toHaveCount(0);
+    await expect(angler.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
+  });
+
   test('trips: create with spots, only the creator can delete, invites send nothing', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);
