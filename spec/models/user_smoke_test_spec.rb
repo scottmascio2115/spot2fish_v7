@@ -30,6 +30,17 @@ RSpec.describe User, 'smoke-test accounts', type: :model do
       expect(User.exists?(smoke.id)).to be(true)
     end
 
+    it 'removes the bite reports the smoke account posted (S2F-090)' do
+      smoke = create(:user, :smoke_test)
+      create(:spot_report, user: smoke, spot: create(:spot, :public, users: [create(:user)]))
+      real_report = create(:spot_report)
+
+      counts = smoke.purge_smoke_content!
+
+      expect(counts).to include(spot_reports: 1)
+      expect(SpotReport.all).to contain_exactly(real_report)
+    end
+
     it 'is a no-op for a non-smoke account' do
       real = create(:user)
       create(:post, user: real)

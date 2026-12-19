@@ -74,8 +74,10 @@ features:
       public. Non-owners only see fuzzed coordinates. Mark Spot creates one from
       GPS in one tap. Spots are reverse-geocoded to city/state for card labels.
       Owners see a What works here panel from their own catches at the spot.
-      Bite reports (SpotReport): how a spot fished, crew-only for 7 days.
-    routes: [/spots, /spots/:id, POST /spots/quick]
+      Bite reports (SpotReport): how a spot fished, crew-only for 7 days;
+      members post one from the spot page's "How was it?" card and see their
+      own under it (flag spot_bite_reports).
+    routes: [/spots, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
       - app/models/spot.rb
@@ -100,6 +102,10 @@ features:
       - app/models/spot_report.rb
       - db/migrate/20261217230000_create_spot_reports.rb
       - spec/factories/spot_reports.rb
+      - app/controllers/spot_reports_controller.rb
+      - app/helpers/spot_reports_helper.rb
+      - app/views/spot_reports/**
+      - app/assets/stylesheets/components/_bite-reports.scss
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -118,6 +124,8 @@ features:
       - spec/migrations/add_spot_patterns_seen_at_to_users_spec.rb
       - spec/models/spot_report_spec.rb
       - spec/migrations/create_spot_reports_spec.rb
+      - spec/requests/spot_reports_spec.rb
+      - spec/helpers/spot_reports_helper_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
@@ -147,6 +155,14 @@ features:
       and they can view the spot. No public or feed scope ever includes them;
       they carry no coordinates. Limits are on-create validations
       (1 per spot per 6 hours, 20 per rolling day).
+      Bite report screen (S2F-090): SpotReportsController (create/destroy only,
+      no GET) takes the spot from the route (viewable_by?, blocks both ways,
+      under review = 404 for non-owners) and a report only from
+      current_user.spot_reports at that spot. spots/show renders
+      spot_reports/_form and _own_list behind spot_bite_reports; the own list
+      is two queries (reports + pending Report ids). SpotReportsHelper
+      (bite_label, bite_report_date, ice_line with ICE_DISCLAIMER) is reused
+      by the crew panel (S2F-091). Smoke accounts' reports are purged.
 
   - id: trips
     name: Trips

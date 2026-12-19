@@ -45,6 +45,7 @@ module CoverageFloor
     'app/controllers/posts_controller.rb' => { line: 100, branch: 100 },
     'app/controllers/profiles_controller.rb' => { line: 100, branch: 100 },
     'app/controllers/recasts_controller.rb' => { line: 100, branch: 90 },
+    'app/controllers/spot_reports_controller.rb' => { line: 100, branch: 100 },
     'app/controllers/trips_controller.rb' => { line: 100, branch: 75 },
     'app/controllers/trophies_controller.rb' => { line: 100, branch: 100 },
     'app/models/catch.rb' => { line: 100, branch: 66 },
