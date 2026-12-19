@@ -94,17 +94,27 @@ RSpec.describe 'PublicSpots', type: :request do
       expect(response.body).not_to include('-118.4988')
     end
 
+    # S2F-090/S2F-091: bite reports are crew news on the members' spot page
+    # only. Not even the spot's owner or a follower of the reporter, who both
+    # see it there, sees it on a public or crawlable page.
     it 'never shows bite reports or the bite report form' do
       angler = create(:user)
+      follower = create(:user).tap { |user| user.follow(angler) }
+      owner = create(:user).tap { |user| spot.users << user }
+      spot.update!(city: 'Malibu', state: 'California')
       create(:spot_report, user: angler, spot:, bite: :hot, note: 'BITE-REPORT-NOTE', ice_thickness_in: 6.5)
+      pages = [public_spot_path(spot.slug), public_spots_path, public_spots_state_path('california'),
+               public_spots_city_path('california', 'malibu'), '/sitemap.xml']
 
-      [nil, angler].each do |viewer|
+      [nil, angler, owner, follower].each do |viewer|
         sign_in viewer if viewer
-        get public_spot_path(spot.slug)
+        pages.each do |path|
+          get path
 
-        expect(response).to have_http_status(:ok)
-        expect(response.body).not_to include('How was it?', 'bite_reports', 'BITE-REPORT-NOTE',
-                                             'Your bite reports here', 'angler-reported')
+          expect(response).to have_http_status(:ok), "GET #{path} answered #{response.status}"
+          expect(response.body).not_to include('How was it?', 'bite_reports', 'BITE-REPORT-NOTE',
+                                               'Your bite reports here', 'Recent bite reports', 'angler-reported')
+        end
       end
     end
 

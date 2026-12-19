@@ -107,3 +107,22 @@
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.8125rem;
 }
+
+// "Recent bite reports" (S2F-091): the crew's reports, each with the
+// reporter's avatar and name linking to their profile.
+.m3-bite-reports__hint {
+  padding: 0.5rem 1rem 0;
+}
+
+.m3-bite-report__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--md-sys-color-on-surface);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover span {
+    text-decoration: underline;
+  }
+}

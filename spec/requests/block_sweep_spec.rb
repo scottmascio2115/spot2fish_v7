@@ -23,6 +23,7 @@ RSpec.describe 'Blocked anglers on every listing page', type: :request do
     spot = create(:spot, :public, users: [user], name: "#{tag.capitalize}spot", city: 'Tampa', state: 'Florida')
     create(:post, user: user, body: "#{tag}-POST")
     create(:catch, :public, :with_photo, user: user, fish: species, spot: spot, notes: "#{tag}-CATCH")
+    create(:spot_report, user: user, spot: spot, note: "#{tag}-BITE")
     create(:comment, commentable: create(:post, user: create(:user), body: 'Neutral post'), user: user,
                      body: "#{tag}-COMMENT")
   end
@@ -38,7 +39,7 @@ RSpec.describe 'Blocked anglers on every listing page', type: :request do
 
   def markers_in(body, tag, name)
     # Case-insensitive: spot cards titleize the name.
-    ["#{tag}spot", "#{tag}-POST", "#{tag}-CATCH", "#{tag}-COMMENT", name]
+    ["#{tag}spot", "#{tag}-POST", "#{tag}-CATCH", "#{tag}-COMMENT", "#{tag}-BITE", name]
       .select { |marker| body.downcase.include?(marker.downcase) }
   end
 
@@ -103,5 +104,23 @@ RSpec.describe 'Blocked anglers on every listing page', type: :request do
     expect(response.body.downcase).to include('beaspot', 'bobspot')
     get trophies_path
     expect(response.body).to include('Blocker Bea', 'Blocked Bob', 'Beafish', 'Bobfish')
+  end
+
+  # Bite reports (S2F-091) are crew news on a spot page only: no listing page
+  # shows one, not even to an angler who follows both reporters.
+  it 'shows no bite report on any listing page' do
+    bystander = create(:user)
+    bystander.follow(blocker)
+    bystander.follow(blocked)
+    sign_in bystander
+
+    pages.each do |path|
+      get path
+
+      expect(response).to have_http_status(:ok), "GET #{path} answered #{response.status}"
+      markers = ['BEA-BITE', 'BOB-BITE', 'Recent bite reports', 'crew_bite_reports']
+      shown = markers.select { |marker| response.body.include?(marker) }
+      expect(shown).to be_empty, "GET #{path} shows a bite report: #{shown}"
+    end
   end
 end

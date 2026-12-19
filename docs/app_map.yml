@@ -76,7 +76,8 @@ features:
       Owners see a What works here panel from their own catches at the spot.
       Bite reports (SpotReport): how a spot fished, crew-only for 7 days;
       members post one from the spot page's "How was it?" card and see their
-      own under it (flag spot_bite_reports).
+      own under it; owners and the reporter's followers see it in "Recent
+      bite reports" (flag spot_bite_reports).
     routes: [/spots, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
@@ -125,6 +126,7 @@ features:
       - spec/models/spot_report_spec.rb
       - spec/migrations/create_spot_reports_spec.rb
       - spec/requests/spot_reports_spec.rb
+      - spec/requests/spot_reports_crew_spec.rb
       - spec/helpers/spot_reports_helper_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/system/spots_spec.rb
@@ -163,6 +165,10 @@ features:
       is two queries (reports + pending Report ids). SpotReportsHelper
       (bite_label, bite_report_date, ice_line with ICE_DISCLAIMER) is reused
       by the crew panel (S2F-091). Smoke accounts' reports are purged.
+      Bite reports: crew_recent (owners and the reporter's followers, 7 days,
+      3, not under review, no blocks) is the only reader for other anglers.
+      spots/show renders spot_reports/_crew from it (avatars preloaded; no
+      coordinates, map, address or spot link; SpotsController#show unchanged).
 
   - id: trips
     name: Trips
