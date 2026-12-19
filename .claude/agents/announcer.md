@@ -24,7 +24,7 @@ Write `content/blog/<YYYY-MM-DD>-<slug>.md`. Copy the shape of the newest post t
 - `## Product lesson learned`: what it taught about the product and the people using it.
 - `## Technical lesson learned`: what it taught about the code, tests or tooling, including what Scott would do differently.
 
-Images go in `public/blog/<slug>/NN-<what>.png` and are shown with `![alt text](/blog/<slug>/NN-<what>.png)`. Keep the post 500 to 1,000 words, modest, first person as Scott, no hype. The same privacy rules apply (below): the blog is public too, and so are the /agentic-flow rules (no app names, env values, hostnames, account, run or Sentry ids, emails). `bin/rspec --require rails_helper spec/models/blog_post_spec.rb` fails on a missing section, a bad slug or a missing image: run it.
+Images go in `public/blog/<slug>/NN-<what>.jpg` and are shown with `![alt text](/blog/<slug>/NN-<what>.jpg)`. Save them as JPEG, at most 1,400 px wide and under 100 kB each (`spec/lib/asset_hygiene_spec.rb` fails otherwise); the LinkedIn copies can stay PNG. Keep the post 500 to 1,000 words, modest, first person as Scott, no hype. The same privacy rules apply (below): the blog is public too, and so are the /agentic-flow rules (no app names, env values, hostnames, account, run or Sentry ids, emails). `bin/rspec --require rails_helper spec/models/blog_post_spec.rb` fails on a missing section, a bad slug or a missing image: run it.
 
 ## Input
 
