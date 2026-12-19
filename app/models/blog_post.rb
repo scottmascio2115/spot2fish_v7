@@ -25,7 +25,7 @@ class BlogPost
   def self.all(dir = DIR)
     return load_all(dir) unless Rails.env.production?
 
-    @all ||= load_all(dir)
+    (@all ||= {})[dir.to_s] ||= load_all(dir)
   end
 
   def self.published(dir = DIR) = all(dir).select(&:published?)

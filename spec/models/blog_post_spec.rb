@@ -43,12 +43,30 @@ RSpec.describe BlogPost do
       expect(described_class.find_published!('older', dir).title).to eq('Older')
     end
 
-    it 'reports a missing section, a bad slug and a missing image' do
-      write('a.md', { 'slug' => 'Bad Slug', 'title' => 'T', 'date' => '2026-12-01', 'summary' => 's',
-                      'cover' => '/blog/Bad Slug/nope.png', 'published' => true },
+    it 'reports a missing section, a bad slug, blank fields and misplaced or missing images' do
+      write('a.md', { 'slug' => 'Bad Slug', 'title' => '', 'date' => '2026-12-01', 'summary' => '',
+                      'cover' => '/blog/other-post/nope.jpg', 'published' => true },
             "## Problem\n\nx\n\n## Solution\n\ny\n")
       problems = described_class.all(dir).sole.problems.join("\n")
-      expect(problems).to include('slug must be', 'sections must be exactly', 'missing from public/')
+      expect(problems).to include('slug must be', 'title is missing', 'summary is missing',
+                                  'sections must be exactly', 'is not under /blog/Bad Slug/', 'missing from public/')
+    end
+
+    it 'finds no problems in a complete post without images' do
+      write('a.md', meta('fine', '2026-12-01'), body)
+      expect(described_class.all(dir).sole.problems).to eq([])
+    end
+
+    it 'reads the posts once per process in production' do
+      write('a.md', meta('first', '2026-12-01'), body)
+      allow(Rails.env).to receive(:production?).and_return(true)
+      described_class.instance_variable_set(:@all, nil)
+
+      expect(described_class.all(dir).map(&:slug)).to eq(%w[first])
+      write('b.md', meta('second', '2026-12-02'), body)
+      expect(described_class.all(dir).map(&:slug)).to eq(%w[first])
+    ensure
+      described_class.instance_variable_set(:@all, nil)
     end
   end
 end
