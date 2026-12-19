@@ -74,8 +74,15 @@ features:
       public. Non-owners only see fuzzed coordinates. Mark Spot creates one from
       GPS in one tap. Spots are reverse-geocoded to city/state for card labels.
       Owners see a What works here panel from their own catches at the spot.
-      Bite reports (SpotReport): how a spot fished, crew-only for 7 days.
-    routes: [/spots, /spots/:id, POST /spots/quick]
+      Bite reports (SpotReport): how a spot fished, crew-only for 7 days;
+      members post one from the spot page's "How was it?" card and see their
+      own under it; owners and the reporter's followers see it in "Recent
+      bite reports" (flag spot_bite_reports).
+      Owners can mark a spot "Want to try" (not fished yet) on the spot form,
+      see a chip on their own card and spot page, and filter My Spots to their
+      scouting list (flag want_to_try_spots); the first catch they log there
+      takes it off the list and says so.
+    routes: [/spots, /spots?filter=want_to_try, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
       - app/models/spot.rb
@@ -100,6 +107,12 @@ features:
       - app/models/spot_report.rb
       - db/migrate/20261217230000_create_spot_reports.rb
       - spec/factories/spot_reports.rb
+      - app/controllers/spot_reports_controller.rb
+      - app/helpers/spot_reports_helper.rb
+      - app/views/spot_reports/**
+      - app/assets/stylesheets/components/_bite-reports.scss
+      - app/services/want_to_try.rb
+      - db/migrate/20261219100000_add_want_to_try_to_spots.rb
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -118,7 +131,14 @@ features:
       - spec/migrations/add_spot_patterns_seen_at_to_users_spec.rb
       - spec/models/spot_report_spec.rb
       - spec/migrations/create_spot_reports_spec.rb
+      - spec/requests/spot_reports_spec.rb
+      - spec/requests/spot_reports_crew_spec.rb
+      - spec/helpers/spot_reports_helper_spec.rb
       - spec/helpers/spots_helper_spec.rb
+      - spec/services/want_to_try_spec.rb
+      - spec/requests/want_to_try_spec.rb
+      - spec/requests/want_to_try_catch_spec.rb
+      - spec/migrations/add_want_to_try_to_spots_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
       - spec/tasks/normalize_states_spec.rb
@@ -140,6 +160,11 @@ features:
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
       state's link carries from=spot_patterns.
+      want_to_try (S2F-083): owner-only mark, all flag reads in WantToTry;
+      chip only where callers pass want_to_try_chip: true (My Spots, spot page,
+      create/update streams; never the feed, trips or public pages). The form
+      sends a hidden 0 before the md-checkbox so an edit can clear it; a form
+      without the key (quick rename) leaves it alone.
       Bite reports (S2F-089, no screen yet): SpotReport#viewable_by? and
       SpotReport.crew_recent decide who sees one: the author always; anyone
       else only if they own the spot or follow the author, within CREW_WINDOW
@@ -147,6 +172,18 @@ features:
       and they can view the spot. No public or feed scope ever includes them;
       they carry no coordinates. Limits are on-create validations
       (1 per spot per 6 hours, 20 per rolling day).
+      Bite report screen (S2F-090): SpotReportsController (create/destroy only,
+      no GET) takes the spot from the route (viewable_by?, blocks both ways,
+      under review = 404 for non-owners) and a report only from
+      current_user.spot_reports at that spot. spots/show renders
+      spot_reports/_form and _own_list behind spot_bite_reports; the own list
+      is two queries (reports + pending Report ids). SpotReportsHelper
+      (bite_label, bite_report_date, ice_line with ICE_DISCLAIMER) is reused
+      by the crew panel (S2F-091). Smoke accounts' reports are purged.
+      Bite reports: crew_recent (owners and the reporter's followers, 7 days,
+      3, not under review, no blocks) is the only reader for other anglers.
+      spots/show renders spot_reports/_crew from it (avatars preloaded; no
+      coordinates, map, address or spot link; SpotsController#show unchanged).
 
   - id: trips
     name: Trips
@@ -169,6 +206,7 @@ features:
       - lib/tasks/trips.rake
       - app/services/nws_forecast.rb
       - app/services/trip_forecast.rb
+      - db/migrate/20261218100000_add_trip_forecast_seen_at_to_users.rb
     specs:
       - spec/models/trip_spec.rb
       - spec/controllers/trips_controller_spec.rb
@@ -182,6 +220,7 @@ features:
       - spec/services/trip_forecast_spec.rb
       - spec/requests/trip_forecast_spec.rb
       - spec/requests/trip_forecast_throttle_spec.rb
+      - spec/migrations/add_trip_forecast_seen_at_to_users_spec.rb
     skills: [spot-privacy, frontend]
     notes: >-
       No invites and no AI: the switched-off invite jobs and trip summary email
@@ -192,6 +231,9 @@ features:
       slow unavailable answer; the frame shows spot names only, and 404s
       without calling NWS outside the 7-day window. GET and HEAD are throttled
       per angler (30/10 min) and app-wide (120/min) in rack_attack.rb.
+      A frame that renders marks the member as shown (S2F-082:
+      TripForecast.mark_shown!, users.trip_forecast_seen_at via update_column,
+      at most hourly); the trip page, a 404 and a 429 record nothing.
 
   - id: catches
     name: Catch logbook and species catalog data
@@ -266,6 +308,10 @@ features:
       the saved spot and stripped bait equal them, else 'smart_form_changed',
       unless spot_patterns already marked it; a failed save re-renders them; a
       missing, lone-key or non-hash prefill is ignored; update never reads it.
+      create and bite-mode create clear an own spot's want_to_try via
+      WantToTry.clear_for_catch! (S2F-084: one conditional UPDATE, no
+      updated_at bump; the notice adds "First catch at a spot from your
+      list!"); update, undo and the spot form's catch pinning never do.
 
   - id: trophies
     name: Trophy Case
@@ -376,7 +422,7 @@ features:
       card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
       ?type= or paged requests, and it never touches seed/at/sources/items;
       rendering it calls mark_seen!, so this GET writes a row) says whether an angler
-      is back after 30+ days without a catch or saved spot
+      is back after 30+ days without a catch, saved spot or bite report
       (AnglerActivity.last_active_at, else sign-up time) and has not been
       welcomed for this return (users.welcome_back_seen_at, set by
       mark_seen!). Smoke-test accounts are never eligible; page views never
@@ -662,9 +708,11 @@ features:
       Admin-only KPIs and charts (AI usage, engagement, funnel/retention,
       growth), user lists, email prospects and email previews. The dashboard
       has an "Active & lapsed anglers" section (weekly active / came-back chart,
-      lapsed buckets) behind the lapsed_anglers_admin flag, and a "Trophy
+      lapsed buckets; active = logged a catch, saved a spot or posted a bite
+      report) behind the lapsed_anglers_admin flag, and a "Trophy
       notices" section (members notified in the last 7 days, how many logged a
-      catch or saved a spot after it; counts only) behind trophy_beaten_notice,
+      catch, saved a spot or posted a bite report after it; counts only) behind
+      trophy_beaten_notice,
       and a "Bite mode" section (last 7 days: bite-mode catches, all catches,
       share %, anglers who used it, catches per angler who logged; counts only,
       not flag-gated), and a "What works here" section (last 7 days: anglers
@@ -672,9 +720,17 @@ features:
       from it, share of shown anglers who logged; counts only, not flag-gated),
       and a "Smart catch form" section (last 7 days: form catches, prefilled
       form catches, saved with the prefill unchanged, prefill kept %, catches
-      per angler who logged; counts only, not flag-gated).
+      per angler who logged; counts only, not flag-gated), and a "Trip
+      forecast" section (last 7 days: anglers shown a trip forecast, how many
+      of them logged a catch, saved a spot or posted a bite report in the same
+      7 days, that share %; counts only, not flag-gated), and a "Bite
+      reports" section (last 7 days: bite reports posted, anglers who posted
+      one, reports with an ice thickness, reports under review, plus a weekly
+      bite-reports chart over the weekly-active-anglers weeks; counts only, not
+      flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
-      30 days, logged a catch or saved a spot within 7 days, conversion %)
+      30 days, logged a catch, saved a spot or posted a bite report within 7
+      days, conversion %)
       behind the welcome_back flag. Behind the winback_email flag: a "Send
       win-back email" preview button on the dashboard and a "Win-back email
       (last 30 days)" card (sent, came back, %) on /admin/engagement.
@@ -702,12 +758,17 @@ features:
       Gate with Admin::BaseController. All aggregations live in AdminMetrics.
       Win-back metrics (weekly_active_anglers, lapsed_anglers, returned_anglers,
       winback_series) count anglers active by AnglerActivity's definition
-      (logged a catch or saved a spot; real, non-official anglers only); counts
+      (logged a catch, saved a spot or posted a bite report, S2F-092: a union
+      of catches, user_spots and spot_reports by created_at; real,
+      non-official anglers only); counts
       only, a fixed number of aggregate queries. Rendered only by
       admin/dashboard/_winback (counts only, never per-angler rows), inside the
       lapsed_anglers_admin flag check so flag-off runs none of them. The
       /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
-      "active" means the catch-or-spot definition only.
+      "active" means the catch, spot or bite report definition only.
+      WinbackAudience follows it only to take anglers out: a bite report in
+      the last 30 days keeps an angler out of the recap, but a bite report
+      alone never puts one in (the recap is about their own spots and catches).
       AnglerActivity.last_active_at(user) is the single-user form (one query,
       not limited to the win-back population) used by WelcomeBack; it is
       specced in spec/services/welcome_back_spec.rb.
@@ -731,6 +792,17 @@ features:
       AdminMetrics#smart_catch_form_stats, one aggregate query, last 7 days,
       AnglerActivity.anglers only; kept_pct a whole percent of prefilled form
       catches, 0 with none).
+      Trip forecast panel: users.trip_forecast_seen_at (S2F-082).
+      admin/dashboard/_trip_forecast renders AdminMetrics#trip_forecast_stats
+      (two aggregate queries, last 7 days, AnglerActivity.anglers and events;
+      active_pct a whole percent, 0 with nobody shown).
+      Bite reports panel (S2F-092): admin/dashboard/_bite_reports, after the
+      smart catch form panel, renders AdminMetrics#bite_report_stats (one
+      aggregate query over spot_reports.created_at in the last 7 days,
+      AnglerActivity.anglers only, review state ignored; under_review counts
+      reports with a pending Report) and #bite_reports_per_week (one
+      group_by_week query, the weekly_active_anglers weeks, zero-filled) on
+      every dashboard load, whatever the spot_bite_reports flag stage.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -820,7 +892,8 @@ features:
       record").
       Win-back (S2F-012): WinbackAudience.call(now:) is the SQL relation of
       confirmed marketing recipients not opted out of winback, active once
-      (catch or saved spot, by created_at) but not in the last 30 days, and not
+      (catch or saved spot, by created_at) but with no catch, saved spot or
+      bite report (S2F-092: it only takes anglers out) in the last 30 days, and not
       sent it in 90 days (winback_email_sent_at). WinbackRecap is the member's
       own logbook (saved spots, best catch with NULLS LAST, last started trip
       they created, never one they were only invited to); WinbackMailer.recap

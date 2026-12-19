@@ -255,4 +255,32 @@ RSpec.describe 'Block visibility', type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Blockercove')
   end
+
+  # Bite reports (S2F-091): a spot owner sees every crew report on their spot,
+  # except one from across a block, in either direction.
+  describe 'bite reports on a spot page' do
+    let(:blocked_spot) { create(:spot, :public, users: [blocked], name: 'Blockedbay') }
+
+    # Posted before the block (a report needs a spot its author can see).
+    before do
+      blocker.unblock(blocked)
+      create(:spot_report, user: blocked, spot: their_spot, note: 'BLOCKED-BITE-NOTE')
+      create(:spot_report, user: blocker, spot: blocked_spot, note: 'BLOCKER-BITE-NOTE')
+      create(:spot_report, user: bystander, spot: their_spot, note: 'BYSTANDER-ON-BLOCKER-SPOT')
+      create(:spot_report, user: bystander, spot: blocked_spot, note: 'BYSTANDER-ON-BLOCKED-SPOT')
+      blocker.block(blocked)
+    end
+
+    it "a blocked or blocking angler's bite report never shows on a spot page" do
+      sign_in blocker
+      get spot_path(their_spot)
+      expect(response.parsed_body.at_css('#crew_bite_reports').text).to include('BYSTANDER-ON-BLOCKER-SPOT')
+      expect(response.body).not_to include('BLOCKED-BITE-NOTE', 'Blocked Bo')
+
+      sign_in blocked
+      get spot_path(blocked_spot)
+      expect(response.parsed_body.at_css('#crew_bite_reports').text).to include('BYSTANDER-ON-BLOCKED-SPOT')
+      expect(response.body).not_to include('BLOCKER-BITE-NOTE', 'Blocker Bea')
+    end
+  end
 end

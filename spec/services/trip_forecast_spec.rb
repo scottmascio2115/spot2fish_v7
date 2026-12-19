@@ -287,4 +287,52 @@ RSpec.describe TripForecast do
       expect(NwsForecast).to have_received(:for).once
     end
   end
+
+  # The admin Trip forecast panel's marker (S2F-082).
+  describe '.mark_shown!' do
+    let(:now) { Time.zone.local(2026, 6, 13, 10) }
+    let(:angler) { create(:user, updated_at: now - 3.days) }
+
+    def seen_at = angler.reload.trip_forecast_seen_at
+
+    it 'mark_shown! writes seen_at at most hourly without touching updated_at' do
+      updated_at = angler.updated_at
+
+      described_class.mark_shown!(angler, now: now)
+      expect(seen_at).to eq(now)
+
+      described_class.mark_shown!(angler, now: now + 59.minutes)
+      expect(seen_at).to eq(now)
+
+      described_class.mark_shown!(angler, now: now + 1.hour)
+      expect(seen_at).to eq(now + 1.hour)
+
+      described_class.mark_shown!(angler, now: now + 2.hours + 1.second)
+      expect(seen_at).to eq(now + 2.hours + 1.second)
+      expect(angler.reload.updated_at).to eq(updated_at)
+    end
+
+    it 'mark_shown! writes nothing within the hour, to the database or the record' do
+      angler.update_column(:trip_forecast_seen_at, now - 59.minutes)
+
+      statements = []
+      collect = ->(*, payload) { statements << payload[:sql] }
+      ActiveSupport::Notifications.subscribed(collect, 'sql.active_record') do
+        described_class.mark_shown!(angler, now: now)
+      end
+
+      expect(statements.grep(/UPDATE/i)).to be_empty
+      expect(seen_at).to eq(now - 59.minutes)
+    end
+
+    it 'mark_shown! defaults to the current time' do
+      described_class.mark_shown!(angler)
+
+      expect(seen_at).to eq(Time.current)
+    end
+
+    it 'mark_shown! has an hourly throttle' do
+      expect(described_class::SEEN_THROTTLE).to eq(1.hour)
+    end
+  end
 end

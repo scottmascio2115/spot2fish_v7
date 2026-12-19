@@ -1,0 +1,34 @@
+<%# "Recent bite reports" (S2F-091): the crew's reports at this spot, as
+    SpotReport.crew_recent decides (owners and the reporter's followers, last
+    7 days, at most 3, not under review, no blocks, never the viewer's own).
+    Rendered from spots/show only with spot_bite_reports on, and not at all
+    without a report. Never renders coordinates, a map, the spot's address or
+    a link other than the reporter's profile and the Report button. %>
+<% if reports.any? %>
+  <section id="crew_bite_reports" class="card mb-2 m3-bite-reports">
+    <div class="card-header">
+      <h2 class="m3-bite-reports__title"><%= m3_icon('groups') %> Recent bite reports</h2>
+    </div>
+    <p class="m3-bite-reports__who m3-bite-reports__hint">
+      Bite reports from anglers you follow, and from anyone on a spot you own, in the last 7 days.
+    </p>
+    <ul class="m3-bite-reports__list">
+      <% reports.each do |report| %>
+        <li id="<%= dom_id(report) %>" class="m3-bite-report m3-bite-report--crew">
+          <div class="m3-bite-report__head">
+            <%= link_to profile_path(report.user), class: 'm3-bite-report__author' do %>
+              <%= avatar_tag(report.user, size: 24) %><span><%= capitalize_name(report.user.name) %></span>
+            <% end %>
+            <strong class="m3-bite-report__bite"><%= bite_label(report) %></strong>
+            <span class="m3-bite-report__date"><%= bite_report_age(report) %></span>
+          </div>
+          <% if report.note.present? %>
+            <p class="m3-bite-report__note"><%= report.note %></p>
+          <% end %>
+          <%= ice_line(report) %>
+          <%= render 'shared/report_button', reportable: report %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

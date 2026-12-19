@@ -7,7 +7,7 @@
 module SmokeAccount
   extend ActiveSupport::Concern
 
-  CONTENT_ASSOCIATIONS = %i[posts catches comments likes].freeze
+  CONTENT_ASSOCIATIONS = %i[posts catches comments likes spot_reports].freeze
 
   included do
     scope :smoke_accounts, -> { where(smoke_test: true) }

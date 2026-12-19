@@ -75,6 +75,25 @@ RSpec.describe WelcomeBack do
     end
   end
 
+  # S2F-092: a bite report counts as activity. The spot is someone else's
+  # public one, so the report brings no save with it.
+  it 'a recent bite report means not lapsed' do
+    travel_to now do
+      user = angler
+      log_catch(user, at: 90.days.ago)
+      create(:spot_report, user: user, spot: create(:spot, :public), created_at: 3.days.ago)
+
+      service = welcome_back(user)
+      expect(service.since).to eq(3.days.ago)
+      expect(service.eligible?).to be(false)
+
+      reporter_only = angler
+      create(:spot_report, user: reporter_only, spot: create(:spot, :public), created_at: 29.days.ago)
+      expect(welcome_back(reporter_only).eligible?).to be(false)
+      expect(welcome_back(reporter_only, at: now + 1.day).eligible?).to be(true)
+    end
+  end
+
   it 'is shown once per return and becomes eligible again after a new lapse' do
     # Created under the frozen clock: a wall-clock updated_at would be later than `now`.
     user = travel_to(now) { angler }
