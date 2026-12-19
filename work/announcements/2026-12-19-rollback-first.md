@@ -1,6 +1,7 @@
 ---
 source: weekly
 status: draft
+blog: content/blog/2026-12-19-roll-back-first-debug-second.md
 images:
   - path: work/announcements/images/2026-12-19-rollback-first/01-failed-release-rolled-back.png
     alt: Card on the Spot2Fish agentic-flow page describing a failed release, rolled back first and fixed second
@@ -14,21 +15,22 @@ images:
 
 A post-deploy check went red overnight after a small release. The rule I had set for my AI agents: roll back first, find out whose fault it is second.
 
-On Spot2Fish, a merge to main is a production deploy. After each deploy a gate runs real browser journeys against production, including a sign-up. One night a new admin chart went out and the sign-up check failed twice. The release-watcher rolled production back to the previous release and froze other merges.
+On Spot2Fish, a merge to main is a production deploy, and a gate then runs real browser journeys against production, including a sign-up. One night a new admin chart went out and the sign-up check failed twice. The release-watcher agent rolled production back and froze other merges.
 
-The chart turned out to be innocent. The diff never touched the sign-up path. The cause was in the test: it typed into the form's fields before the page's scripts had defined the custom input elements, so the keystrokes were lost and the browser's required-field check blocked the submit.
+The chart was innocent. The bug was in the test: it typed into the sign-up form before the page's scripts had defined the custom input elements, so the keystrokes were lost. The fix waits for the elements and checks that the text arrived. It passed 40 runs in a row and shipped about two hours after the bad release.
 
-The fix was a helper that waits for the elements to be defined and checks that the typed text arrived, with an error that names the field. The fixed test passed 40 runs in a row, and the fix shipped about two hours after the bad release, together with the chart.
+Product lesson: "red means roll back" is a cheap rule, and it protects the people using the app more than the code.
+Technical lesson: I'd already seen this flake in an earlier test and only made a note. A flaky test with an unexplained symptom is a bug report.
 
-What I learned: a rule that says "red means rollback" is cheap, and it stops me from debugging against live users. What I'd do differently: that flake was already in my reliability notes from an earlier journey test, and I should have fixed the helper the first time.
-
-Spot2Fish is a fishing app, and the whole agent workflow is written up here: https://www.spot2fish.com/agentic-flow
+I wrote up the full story, with the diagrams, on the new Spot2Fish engineering blog: https://www.spot2fish.com/blog/roll-back-first-debug-second
 
 Do you roll back on a red gate before you know the cause, or investigate on live?
 
 #softwareengineering #aiagents #devops #testing #buildinpublic
 
 ## Notes for Scott
+
+- 2026-12-19: rewritten to link the first engineering blog post. Held until that post answers 200 on www.spot2fish.com, then shown to Scott again for "post it".
 
 - Why: a real problem -> fix -> result about the agent workflow (alternates with last week's product story, winter species pages). Not yet posted elsewhere.
 - Sources: work/decisions.md 2026-12-13 (release-watcher S2F-004 rolled_back, v136 failed gate to v135; S2F-005 released v138), work/cards/S2F-005-signup-smoke-rerendered-form-race.md (cause: typeInto before Material elements defined; failed twice; same symptom in an existing flake in docs/test_reliability.md), work/releases/2026-12-13.md, and the public /agentic-flow "A failed release" card.

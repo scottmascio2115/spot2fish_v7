@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe BlogPost do
+  describe 'the posts in content/blog' do
+    it 'has at least one published post' do
+      expect(described_class.published).not_to be_empty
+    end
+
+    it 'gives every post the four sections, complete front matter and images that exist' do
+      problems = described_class.all.to_h { |post| [File.basename(post.path), post.problems] }
+      expect(problems.reject { |_, list| list.empty? }).to eq({})
+    end
+
+    it 'never reuses a slug' do
+      slugs = described_class.all.map(&:slug)
+      expect(slugs).to eq(slugs.uniq)
+    end
+  end
+
+  describe 'loading' do
+    let(:dir) { Dir.mktmpdir }
+    let(:body) { BlogPost::SECTIONS.map { |s| "## #{s}\n\ntext\n" }.join("\n") }
+
+    after { FileUtils.remove_entry(dir) }
+
+    def write(name, meta, body)
+      File.write(File.join(dir, name), "#{YAML.dump(meta)}---\n\n#{body}\n")
+    end
+
+    def meta(slug, date, published: true)
+      { 'slug' => slug, 'title' => slug.capitalize, 'date' => date, 'summary' => 's', 'published' => published }
+    end
+
+    it 'lists published posts newest first and hides drafts' do
+      write('a.md', meta('older', '2026-12-01'), body)
+      write('b.md', meta('newer', '2026-12-10'), body)
+      write('c.md', meta('draft', '2026-12-12', published: false), body)
+
+      expect(described_class.published(dir).map(&:slug)).to eq(%w[newer older])
+      expect { described_class.find_published!('draft', dir) }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(described_class.find_published!('older', dir).title).to eq('Older')
+    end
+
+    it 'reports a missing section, a bad slug and a missing image' do
+      write('a.md', { 'slug' => 'Bad Slug', 'title' => 'T', 'date' => '2026-12-01', 'summary' => 's',
+                      'cover' => '/blog/Bad Slug/nope.png', 'published' => true },
+            "## Problem\n\nx\n\n## Solution\n\ny\n")
+      problems = described_class.all(dir).sole.problems.join("\n")
+      expect(problems).to include('slug must be', 'sections must be exactly', 'missing from public/')
+    end
+  end
+end

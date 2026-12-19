@@ -1008,6 +1008,34 @@ features:
       case study and copy describe the workflow in docs/agent_workflow.md: keep
       them in step when the loop changes.
 
+  - id: blog
+    name: Engineering blog
+    summary: >-
+      Public technical blog at /blog: short posts by Scott on building Spot2Fish
+      with an AI agent workflow, each in four sections (Problem, Solution,
+      Product lesson learned, Technical lesson learned) with screenshots.
+      Posts are Markdown files in content/blog/; the weekly LinkedIn post links
+      the newest one.
+    routes: [/blog, /blog/:slug]
+    code:
+      - app/controllers/blog_controller.rb
+      - app/helpers/blog_helper.rb
+      - app/models/blog_post.rb
+      - app/views/blog/**
+      - app/assets/stylesheets/components/_blog.scss
+      - content/blog/**
+    specs:
+      - spec/models/blog_post_spec.rb
+      - spec/requests/blog_spec.rb
+    skills: [frontend]
+    notes: >-
+      Public, so the /agentic-flow rules apply: no app names, env values,
+      hostnames, account or Sentry ids, emails, coordinates or user data, in
+      text or screenshots. Images live in public/blog/<slug>/. A post goes live
+      when its PR merges (published: true); BlogPost#problems lists format
+      problems and the spec fails on any. Markdown is rendered with HTML
+      filtered and sanitized.
+
   - id: starter_feed
     name: Starter feed (house personas and seeded content)
     summary: >-
