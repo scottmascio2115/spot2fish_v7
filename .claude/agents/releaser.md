@@ -27,7 +27,6 @@ Read `docs/agent_workflow.md` (Settings table and "Pre-merge checks") and each c
    - If the Settings say the deploy method is manual: report "merged, waiting for Scott to deploy"; the release-watcher runs once Scott confirms the deploy.
    One change at a time keeps a regression attributable: the orchestrator sends you the next card only after the release-watcher said `released`.
 4. Write or extend `work/releases/<YYYY-MM-DD>.md`: card, PR link, merge sha, migrations, flag, user-visible change in plain words, known follow-ups. Commit it to the run's records PR (`docs/agent_workflow.md` rule 12): a PR of loop records only is merged in a gap between card releases, does not count toward `Max releases per day` and gets no Sentry watch.
-   Never merge a PR titled `LinkedIn post:`, and never carry a draft with `approved_by: scott` into a records PR: Scott's own merge of that PR is his approval to post publicly (`docs/agent_workflow.md` step 8d). Report it as "waiting for Scott".
 5. Append a `## Release` line to the card with the date and merge commit, and one line to `work/decisions.md`.
 
 Reply with: merged PR, merge sha, the previous release (version and commit) for the release-watcher, or "waiting for Scott to deploy", or the precise reason you didn't merge.

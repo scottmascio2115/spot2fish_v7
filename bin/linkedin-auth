@@ -2,19 +2,17 @@
 # frozen_string_literal: true
 
 # Scott runs this on his own computer, once every 60 days, to get the LinkedIn
-# access token the feature loop posts with (docs/agent_workflow.md, step 8d).
+# access token his weekly post goes out with (linkedin-weekly skill).
 # It opens LinkedIn's consent page, catches the redirect on localhost and
 # prints the token, the member URN and the expiry date. Nothing is saved:
-# paste the token into the cloud environment's network secret for
-# api.linkedin.com (never into a chat), and the date into the Settings row
-# `LinkedIn token expires`.
+# put the token in the cloud environment as LINKEDIN_ACCESS_TOKEN (never into
+# a chat), and the date into work/announcements/settings.yml.
 #
 #   LINKEDIN_CLIENT_ID=... bin/linkedin-auth      (asks for the client secret)
 #
-# Posts go out as the Spot2Fish company page, so the LinkedIn app needs the
-# "Community Management API" product (LinkedIn approves it per app; Scott must
-# be an admin of the page) and the redirect URL below. LINKEDIN_SCOPES
-# overrides the scopes asked for.
+# Posts go out on Scott's personal profile, so the LinkedIn app needs the
+# products "Share on LinkedIn" and "Sign In with LinkedIn using OpenID
+# Connect", and the redirect URL below. LINKEDIN_SCOPES overrides the scopes.
 require 'io/console'
 require 'json'
 require 'net/http'
@@ -24,7 +22,7 @@ require 'uri'
 
 PORT = 3999
 REDIRECT = "http://localhost:#{PORT}/callback".freeze
-SCOPES = ENV.fetch('LINKEDIN_SCOPES', 'w_organization_social r_organization_admin')
+SCOPES = ENV.fetch('LINKEDIN_SCOPES', 'openid profile w_member_social')
 
 client_id = ENV['LINKEDIN_CLIENT_ID'].to_s
 if client_id.empty?
@@ -76,14 +74,9 @@ abort "Token exchange failed (#{res.code}): #{res.body}" unless res.code == '200
 token = JSON.parse(res.body)
 expires = (Time.now + token.fetch('expires_in').to_i).utc.strftime('%Y-%m-%d')
 
-acl = URI('https://api.linkedin.com/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED')
-res = Net::HTTP.get_response(acl, 'Authorization' => "Bearer #{token.fetch('access_token')}",
-                                  'LinkedIn-Version' => '202611', 'X-Restli-Protocol-Version' => '2.0.0')
-pages = if res.code == '200'
-          JSON.parse(res.body).fetch('elements', []).map { |e| e['organization'] }.join(', ')
-        else
-          "(could not read: #{res.code})"
-        end
+me = Net::HTTP.get_response(URI('https://api.linkedin.com/v2/userinfo'),
+                            'Authorization' => "Bearer #{token.fetch('access_token')}")
+author = me.code == '200' ? "urn:li:person:#{JSON.parse(me.body).fetch('sub')}" : "(could not read: #{me.code})"
 
 puts <<~TEXT
 
@@ -91,7 +84,7 @@ puts <<~TEXT
   "Authorization: Bearer <token>"; never paste it into a chat):
     #{token.fetch('access_token')}
 
-  Pages you administer (put the Spot2Fish one in the `LinkedIn author` row): #{pages}
-  Expires: #{expires}  -> put this date in the `LinkedIn token expires` row of
-  docs/agent_workflow.md (or tell Claude the date).
+  Author URN (safe to share; optional env var LINKEDIN_AUTHOR_URN): #{author}
+  Expires: #{expires}  -> put this date in work/announcements/settings.yml
+  (token_expires), or tell Claude the date.
 TEXT

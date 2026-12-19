@@ -10,44 +10,38 @@ require 'yaml'
 require_relative 'untrusted_text'
 
 module AgentLoop
-  # The last stage of the feature loop (docs/agent_workflow.md, step 8d): post
-  # the announcer's draft about a feature that is now live for everyone to
-  # Scott's LinkedIn profile, through LinkedIn's Posts API.
+  # Posts an announcer draft, with its screenshots, to Scott's personal
+  # LinkedIn profile through LinkedIn's Posts and Images APIs, only after
+  # Scott said "post it" in the conversation. It is NOT part of the feature
+  # loop (Scott, 2026-12-19: nothing autonomous may post from his account); it
+  # lives here for the shared tripwire code. Callers: the /announce skill and
+  # the weekly LinkedIn draft session (work/announcements/README.md).
   #
-  #   bin/linkedin-post status            mode, approvals left, pacing, token expiry
+  #   bin/linkedin-post status            pacing and token expiry
   #   bin/linkedin-post check <draft>     the mechanical checks a draft must pass
-  #   bin/linkedin-post publish <draft> [--dry-run] [--scott-approved]
-  #                                       post it (once), record it in posted.yml;
-  #                                       --scott-approved only when Scott said
-  #                                       "post it" in the conversation (/announce)
-  #   bin/linkedin-post whoami            the member the token belongs to
-  #   bin/linkedin-post pages             the company pages that member administers
+  #   bin/linkedin-post publish <draft> --scott-approved [--dry-run]
+  #                                       upload the images, post once, record it
+  #   bin/linkedin-post whoami            the member the token posts as
   #
-  # Posts go out as the Spot2Fish company page (Scott, 2026-12-19), never as a
-  # person: the author is the `LinkedIn author` Settings row, an
-  # urn:li:organization, and posting needs the Community Management API's
-  # w_organization_social scope on the token. `bin/linkedin-post pages` lists
-  # the pages the token's member administers.
-  #
-  # Scott's rule (2026-12-19): he approves the first posts (`LinkedIn approvals
-  # first` in the Settings table) by merging a `LinkedIn post:` PR that holds
-  # the draft with `status: approved`; after that the loop posts by itself.
   # Nothing here ever deletes or edits a post: LinkedIn has no unsend, so the
-  # checks run before the one POST, and a source is never posted twice.
+  # checks run before the one POST, and a draft source is never posted twice.
   class LinkedIn
     API = 'https://api.linkedin.com'
     # Marketing API version (YYYYMM). LinkedIn keeps each about a year;
     # LINKEDIN_VERSION overrides it when this one sunsets.
     DEFAULT_VERSION = '202611'
-    SITE = %r{\Ahttps://www\.spot2fish\.com(/[^\s]*)?\z}
+    SITE = %r{https://www\.spot2fish\.com(/[^\s)]*)?}
     MAX_CHARS = 2_800 # LinkedIn allows 3,000; leave room for escaping
+    MAX_IMAGES = 9
+    IMAGE_TYPES = { '.png' => 'image/png', '.jpg' => 'image/jpeg', '.jpeg' => 'image/jpeg' }.freeze
+    MAX_IMAGE_BYTES = 8 * 1024 * 1024
     EXIT = { ok: 0, bad: 1, wait: 2, blind: 3, usage: 64 }.freeze
-    MODES = %w[off approve-first auto].freeze
     STATUSES = %w[draft approved skip posted].freeze
 
-    # Words that make a post read like an ad, and text that must never be
-    # public (docs: .claude/agents/announcer.md privacy rules).
-    HYPE = /\b(revolutionary|game[- ]?changer|excited to announce|thrilled to announce|disrupt\w*)\b/i
+    # Words that make a post read like an ad (Scott wants professional and
+    # modest), and text that must never be public (announcer privacy rules).
+    HYPE = /\b(revolutionary|game[- ]?changer|excited to announce|thrilled to announce|disrupt\w*|
+               cutting[- ]edge|world[- ]class|10x|crushing it|insane(ly)?|mind[- ]blowing)\b/xi
     LEAKS = {
       'coordinates' => /-?\b\d{1,3}\.\d{4,}\b/,
       'email address' => /[\w.+-]+@[\w-]+\.[\w.-]+/,
@@ -64,11 +58,12 @@ module AgentLoop
 
     class Error < StandardError; end
 
-    # Like ReleaseWatch::Http, plus response headers (the new post's id comes
-    # back in x-restli-id). Specs inject a fake with the same #call.
+    # JSON-or-bytes over HTTPS that honours https_proxy, returning response
+    # headers too (the new post's id comes back in x-restli-id). Specs inject
+    # a fake with the same #call.
     class Http
       NETWORK_ERRORS = [SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError].freeze
-      VERBS = { get: Net::HTTP::Get, post: Net::HTTP::Post }.freeze
+      VERBS = { get: Net::HTTP::Get, post: Net::HTTP::Post, put: Net::HTTP::Put }.freeze
 
       def call(method, url, headers: {}, body: nil)
         uri = URI(url)
@@ -77,7 +72,7 @@ module AgentLoop
         req.body = body if body
         proxy = uri.find_proxy
         res = Net::HTTP.start(uri.host, uri.port, proxy&.host, proxy&.port, proxy&.user, proxy&.password,
-                              use_ssl: true, open_timeout: 10, read_timeout: 30) { |h| h.request(req) }
+                              use_ssl: true, open_timeout: 10, read_timeout: 60) { |h| h.request(req) }
         [res.code.to_i, res.body.to_s, res.each_header.to_h]
       rescue *NETWORK_ERRORS => e
         [0, "cannot reach #{uri.host} (#{e.class}); is it allowed by the session's network policy?", {}]
@@ -85,6 +80,7 @@ module AgentLoop
     end
 
     # A draft file: YAML front matter plus `## Post` (the text that goes out).
+    # `images:` lists screenshots (paths from the repo root, with alt text).
     Draft = Struct.new(:path, :meta, :post) do
       def self.read(path)
         text = File.read(path, encoding: Encoding::UTF_8)
@@ -97,31 +93,31 @@ module AgentLoop
       def status = meta['status'].to_s
       def source = meta['source'].to_s
       def link = meta['link'].to_s
+
+      def images
+        Array(meta['images']).map do |i|
+          i.is_a?(Hash) ? { 'path' => i['path'].to_s, 'alt' => i['alt'].to_s } : { 'path' => i.to_s, 'alt' => '' }
+        end
+      end
     end
 
     attr_reader :env, :root
 
-    def initialize(env: ENV, http: Http.new, clock: -> { Time.now.utc }, root: Dir.pwd,
-                   on_main: ->(path) { on_main?(path) })
+    def initialize(env: ENV, http: Http.new, clock: -> { Time.now.utc }, root: Dir.pwd)
       @env = env
       @http = http
       @clock = clock
       @root = root
-      @on_main = on_main
     end
 
-    # --- Settings (docs/agent_workflow.md, Scott edits them) ---------------
-
+    # work/announcements/settings.yml (Scott edits it).
     def settings
-      table = File.read(File.join(root, 'docs/agent_workflow.md'))
-      row = ->(name) { table[/^\|\s*#{Regexp.escape(name)}\s*\|\s*([^|\n]+?)\s*\|/, 1].to_s }
+      path = File.join(root, 'work/announcements/settings.yml')
+      raw = File.exist?(path) ? (YAML.safe_load_file(path, permitted_classes: [Date]) || {}) : {}
       {
-        'mode' => row.call('LinkedIn posting')[/\A[\w-]+/].to_s,
-        'approvals_first' => row.call('LinkedIn approvals first')[/\d+/].to_i,
-        'per_day' => row.call('LinkedIn posts per day')[/\d+/].to_i,
-        'per_week' => row.call('LinkedIn posts per week')[/\d+/].to_i,
-        'token_expires' => row.call('LinkedIn token expires')[/\d{4}-\d{2}-\d{2}/],
-        'author' => row.call('LinkedIn author')[/urn:li:organization:\d+/].to_s
+        'per_day' => raw.fetch('posts_per_day', 1).to_i,
+        'per_week' => raw.fetch('posts_per_week', 1).to_i,
+        'token_expires' => raw['token_expires']&.to_s
       }
     end
 
@@ -130,20 +126,12 @@ module AgentLoop
       File.exist?(path) ? Array(YAML.safe_load_file(path, permitted_classes: [Date, Time])) : []
     end
 
-    # Posts by the configured page only: approvals, pacing and "posted before"
-    # are per page (the first post went to Scott's profile by mistake and
-    # still counts for nothing here).
-    def page_posts(author = settings['author']) = posted.select { |p| p['author'] == author }
-
     def status
       s = settings
-      log = page_posts(s['author'])
+      log = posted
       now = @clock.call
       days_left = s['token_expires'] && (Date.parse(s['token_expires']) - now.to_date).to_i
       {
-        'mode' => s['mode'],
-        'author' => s['author'].empty? ? nil : s['author'],
-        'approvals_left' => [s['approvals_first'] - log.size, 0].max,
         'posted' => log.size,
         'posted_today' => recent(log, now, 1),
         'posted_this_week' => recent(log, now, 7),
@@ -158,64 +146,54 @@ module AgentLoop
     def problems(draft, require_approved: true)
       text = draft.post
       out = []
-      out << 'status must be approved' if require_approved && draft.status != 'approved'
+      if require_approved && !(draft.status == 'approved' && draft.meta['approved_by'] == 'scott')
+        out << 'needs status: approved and approved_by: scott'
+      end
       out << "status #{draft.status.inspect} unknown" unless STATUSES.include?(draft.status)
       out << 'no source in front matter' if draft.source.empty?
       out << '## Post is empty' if text.empty?
       out << "post is #{text.size} characters (max #{MAX_CHARS})" if text.size > MAX_CHARS
-      out << 'link must be an https://www.spot2fish.com page' unless SITE.match?(draft.link)
+      out << 'post must link a https://www.spot2fish.com page' unless SITE.match?(text)
       out << 'post must mention spot2fish' unless text.match?(/spot2fish/i)
-      out << "hype words: #{text.scan(HYPE).flatten.uniq.join(', ')}" if text.match?(HYPE)
+      out << "hype words: #{text.scan(HYPE).map { |m| Array(m).first }.uniq.join(', ')}" if text.match?(HYPE)
       LEAKS.each { |name, re| out << "looks like it contains #{name}" if text.match?(re) }
       suspects = UntrustedText.suspects(text)
       out << "untrusted-text tripwire: #{suspects.join(', ')}" if suspects.any?
       hashtags = text.scan(/(?<![[:alnum:]])#[[:alnum:]]+/).size
       out << "#{hashtags} hashtags (max 5)" if hashtags > 5
-      out
+      out.concat(image_problems(draft))
     end
 
     # --- Publish --------------------------------------------------------------
 
-    # scott_approved: Scott said "post it" in the conversation (the /announce
-    # skill only); otherwise his approval is merging the draft to main.
+    # scott_approved: Scott said "post it" about this draft in the
+    # conversation. Without it nothing is posted, whoever runs this.
     def publish(path, dry_run: false, scott_approved: false)
+      unless scott_approved
+        return verdict('needs_scott', 'note' => 'only Scott\'s "post it" in the conversation posts: ' \
+                                                'show him the draft, then run with --scott-approved')
+      end
+
       draft = Draft.read(path)
       bad = problems(draft)
       return verdict('refused', 'problems' => bad) if bad.any?
-
-      s = status
-      return verdict('refused', 'problems' => ['LinkedIn posting is off']) if s['mode'] == 'off'
-      unless MODES.include?(s['mode'])
-        return verdict('refused', 'problems' => ["unknown LinkedIn posting mode #{s['mode'].inspect}"])
-      end
-      if s['author'].nil?
-        return verdict('refused', 'problems' => ['set `LinkedIn author` to the Spot2Fish page ' \
-                                                 '(urn:li:organization:<id>, from bin/linkedin-post pages)'])
-      end
       return verdict('posted', 'note' => 'already posted', 'source' => draft.source) if posted_source?(draft.source)
 
-      needs_scott = s['mode'] == 'approve-first' && s['approvals_left'].positive?
-      if needs_scott && !(draft.meta['approved_by'] == 'scott' && (scott_approved || @on_main.call(path)))
-        return verdict('needs_scott', 'note' => "Scott approves the first posts (#{s['approvals_left']} left): " \
-                                                'open a `LinkedIn post:` PR with this draft for him to merge')
+      wait = pacing
+      return wait if wait
+
+      author = author_urn
+      if dry_run
+        return verdict('dry_run', 'payload' => payload(draft, author: author, image_ids: draft.images.map do
+          'urn:li:image:dry-run'
+        end))
       end
 
-      settings_limits = settings
-      if settings_limits['per_day'].positive? && s['posted_today'] >= settings_limits['per_day']
-        return verdict('wait', 'note' => 'daily post limit reached; try tomorrow')
-      end
-      if settings_limits['per_week'].positive? && s['posted_this_week'] >= settings_limits['per_week']
-        return verdict('wait', 'note' => 'weekly post limit reached')
-      end
-      return verdict('blind', 'note' => 'LinkedIn token expired: Scott runs bin/linkedin-auth') if token_expired?(s)
-
-      body = payload(draft, author: s['author'])
-      return verdict('dry_run', 'payload' => body) if dry_run
-
+      body = payload(draft, author: author, image_ids: draft.images.map { |i| upload(i['path'], author) })
       code, resp, headers = request(:post, '/rest/posts', JSON.generate(body))
       raise Error, "LinkedIn answered #{code}: #{resp[0, 300]}" unless code == 201
 
-      urn = headers['x-restli-id'] || headers['X-RestLi-Id']
+      urn = headers['x-restli-id']
       record(draft, urn)
       verdict('posted', 'urn' => urn, 'url' => urn && "https://www.linkedin.com/feed/update/#{urn}/")
     end
@@ -224,34 +202,25 @@ module AgentLoop
       code, body, = request(:get, '/v2/userinfo')
       raise Error, "LinkedIn answered #{code}: #{body[0, 200]}" unless code == 200
 
-      { 'member' => "urn:li:person:#{JSON.parse(body).fetch('sub')}" }
+      { 'author' => "urn:li:person:#{JSON.parse(body).fetch('sub')}" }
     end
 
-    def pages
-      code, body, = request(:get, '/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED')
-      unless code == 200
-        raise Error, "LinkedIn answered #{code}: #{body[0, 200]} (the token needs r_organization_admin, " \
-                     'from the Community Management API)'
-      end
-
-      { 'pages' => JSON.parse(body).fetch('elements', []).map { |e| e['organization'] || e['organizationTarget'] } }
-    end
-
-    def payload(draft, author:)
-      {
+    # One image: content.media; two or more: content.multiImage (LinkedIn's
+    # minimum for that is 2). Links live in the text, since a post holds
+    # either images or a link card, not both.
+    def payload(draft, author:, image_ids:)
+      body = {
         'author' => author,
         'commentary' => escape(draft.post),
         'visibility' => 'PUBLIC',
         'distribution' => { 'feedDistribution' => 'MAIN_FEED', 'targetEntities' => [],
                             'thirdPartyDistributionChannels' => [] },
-        'content' => { 'article' => {
-          'source' => draft.link,
-          'title' => draft.meta['link_title'].to_s.strip.then { |t| t.empty? ? 'Spot2Fish' : t[0, 200] },
-          'description' => draft.meta['link_description'].to_s.strip[0, 250]
-        }.reject { |_, v| v.empty? } },
         'lifecycleState' => 'PUBLISHED',
         'isReshareDisabledByAuthor' => false
       }
+      images = image_ids.zip(draft.images).map { |id, img| { 'id' => id, 'altText' => img['alt'][0, 300] } }
+      body['content'] = images.size == 1 ? { 'media' => images.first } : { 'multiImage' => { 'images' => images } }
+      body
     end
 
     def escape(text) = text.gsub(RESERVED) { |c| "\\#{c}" }
@@ -266,15 +235,13 @@ module AgentLoop
         case command
         when 'status' then poster.status
         when 'check'
-          draft = Draft.read(argv.fetch(0))
-          bad = poster.problems(draft, require_approved: false)
+          bad = poster.problems(Draft.read(argv.fetch(0)), require_approved: false)
           { 'verdict' => bad.empty? ? 'ok' : 'refused', 'problems' => bad }
         when 'publish' then poster.publish(argv.fetch(0), dry_run: dry_run, scott_approved: scott_approved)
         when 'whoami' then poster.whoami
-        when 'pages' then poster.pages
         else
           out.puts 'usage: bin/linkedin-post status | check <draft> | ' \
-                   'publish <draft> [--dry-run] [--scott-approved] | whoami | pages'
+                   'publish <draft> --scott-approved [--dry-run] | whoami'
           return EXIT[:usage]
         end
       out.puts JSON.pretty_generate(result)
@@ -297,27 +264,77 @@ module AgentLoop
 
     def posted_path = File.join(root, 'work/announcements/posted.yml')
 
-    def posted_source?(source) = page_posts.any? { |p| p['source'] == source }
+    def posted_source?(source) = posted.any? { |p| p['source'] == source }
+
+    def image_problems(draft)
+      imgs = draft.images
+      return ['needs at least one screenshot under images:'] if imgs.empty?
+      return ["#{imgs.size} images (max #{MAX_IMAGES})"] if imgs.size > MAX_IMAGES
+
+      imgs.flat_map do |img|
+        file = File.join(root, img['path'])
+        next ["image #{img['path']} not found"] unless File.file?(file)
+        next ["image #{img['path']} must be PNG or JPG"] unless IMAGE_TYPES.key?(File.extname(file).downcase)
+        next ["image #{img['path']} is over 8 MB"] if File.size(file) > MAX_IMAGE_BYTES
+
+        img['alt'].strip.empty? ? ["image #{img['path']} needs alt text"] : []
+      end
+    end
+
+    # Images API: initializeUpload gives an upload URL and the image URN; the
+    # bytes go to that URL with a PUT.
+    def upload(rel, author)
+      init = JSON.generate('initializeUploadRequest' => { 'owner' => author })
+      code, body, = request(:post, '/rest/images?action=initializeUpload', init)
+      raise Error, "LinkedIn image init answered #{code}: #{body[0, 200]}" unless code == 200
+
+      value = JSON.parse(body).fetch('value')
+      file = File.join(root, rel)
+      code, body, = @http.call(:put, value.fetch('uploadUrl'),
+                               headers: { 'Authorization' => "Bearer #{token}",
+                                          'Content-Type' => IMAGE_TYPES.fetch(File.extname(file).downcase) },
+                               body: File.binread(file))
+      raise Error, "LinkedIn image upload answered #{code}: #{body.to_s[0, 200]}" unless (200..299).cover?(code)
+
+      value.fetch('image')
+    end
+
+    def pacing
+      s = settings
+      st = status
+      if s['per_day'].positive? && st['posted_today'] >= s['per_day']
+        return verdict('wait',
+                       'note' => 'daily post limit reached')
+      end
+      if s['per_week'].positive? && st['posted_this_week'] >= s['per_week']
+        return verdict('wait',
+                       'note' => 'weekly post limit reached')
+      end
+
+      return unless st['token_days_left']&.negative?
+
+      verdict('blind',
+              'note' => 'LinkedIn token expired: Scott runs bin/linkedin-auth')
+    end
 
     def recent(log, now, days)
       log.count { |p| (now - Time.parse(p['posted_at'].to_s)) < days * 86_400 }
     end
 
     def token_warning(days_left)
-      return 'set `LinkedIn token expires` in the Settings table' if days_left.nil?
+      return 'set token_expires in work/announcements/settings.yml' if days_left.nil?
       return 'expired: Scott runs bin/linkedin-auth' if days_left.negative?
 
       'expires within 7 days: ask Scott to run bin/linkedin-auth' if days_left <= 7
     end
 
-    def token_expired?(status) = status['token_days_left']&.negative?
+    def author_urn = env['LINKEDIN_AUTHOR_URN'].to_s.empty? ? whoami['author'] : env['LINKEDIN_AUTHOR_URN']
 
-    # The token is normally a network secret the sandbox proxy adds to
-    # requests for api.linkedin.com; LINKEDIN_ACCESS_TOKEN is the fallback
-    # for a machine without that proxy. The placeholder is replaced by it.
+    # LINKEDIN_ACCESS_TOKEN in the cloud environment, or a network secret the
+    # sandbox proxy adds for LinkedIn's hosts (then this placeholder is replaced).
+    def token = env['LINKEDIN_ACCESS_TOKEN'].to_s.then { |t| t.empty? ? 'proxy-supplied' : t }
+
     def request(method, path, body = nil)
-      token = env['LINKEDIN_ACCESS_TOKEN'].to_s
-      token = 'proxy-supplied' if token.empty?
       headers = { 'Authorization' => "Bearer #{token}",
                   'LinkedIn-Version' => env.fetch('LINKEDIN_VERSION', DEFAULT_VERSION),
                   'X-Restli-Protocol-Version' => '2.0.0', 'Content-Type' => 'application/json' }
@@ -326,8 +343,8 @@ module AgentLoop
     end
 
     def record(draft, urn)
-      log = posted << { 'source' => draft.source, 'draft' => relative(draft.path), 'author' => settings['author'],
-                        'urn' => urn, 'posted_at' => @clock.call.iso8601 }
+      log = posted << { 'source' => draft.source, 'draft' => relative(draft.path), 'urn' => urn,
+                        'posted_at' => @clock.call.iso8601 }
       File.write(posted_path, YAML.dump(log))
       text = File.read(draft.path)
       File.write(draft.path, text.sub(/^status:\s*approved\b.*$/, "status: posted\nurn: #{urn}"))
@@ -336,13 +353,5 @@ module AgentLoop
     def relative(path) = File.expand_path(path).delete_prefix("#{File.expand_path(root)}/")
 
     def verdict(state, details = {}) = { 'verdict' => state }.merge(details).merge('at' => @clock.call.iso8601)
-
-    # Scott's approval is his merge: the draft, byte for byte, is on main.
-    def on_main?(path)
-      rel = relative(path)
-      system('git', '-C', root, 'fetch', '--quiet', 'origin', 'main', out: File::NULL, err: File::NULL)
-      shown = IO.popen(['git', '-C', root, 'show', "origin/main:#{rel}"], err: File::NULL, &:read)
-      $?.success? && shown == File.read(path) # rubocop:disable Style/SpecialGlobalVars
-    end
   end
 end
