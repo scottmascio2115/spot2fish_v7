@@ -1,7 +1,7 @@
 ---
 id: S2F-110
 title: CI goes green again: crass 1.0.9 -> 1.0.10 (CSS sanitizer advisory)
-status: ready_to_release
+status: released
 idea: I-070
 branch: card/S2F-110-crass-advisory
 depends_on: []
@@ -123,3 +123,11 @@ Local specs were not re-run for this scoring: no Ruby or test code changed, and 
 Gaps: none.
 Hard stops: none.
 History: round 1 (this is the first risk round).
+
+## Release
+Merge sha: a37e2362aab4fd30cfd53d26b817525aad0e0499 (PR 351, merged by Scott 2026-12-19T02:46:14Z)
+Heroku: v225 released 2026-12-19T03:07:57Z (previous / rollback target: v224, commit f6a877d5). Heroku waited for CI on main, then deployed.
+Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50435775733 success
+Sentry watch: 30 min after SINCE 03:07:57Z, three windows (8 min, 8 min, 4 min plus the first one that timed out), all healthy (5 + 5 + 3 checks). No new issues, no uptime issue. monitor.yml latest run (2026-12-18) predates the release.
+Undone: nothing. No fix idea.
+Status: released
