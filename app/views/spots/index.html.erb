@@ -73,7 +73,11 @@
     <%= turbo_frame_tag "new_spot" do %>
 
       <% if @tab == 'mine' && @spots.none? && params[:q].blank? %>
-        <%= render @filter ? "spots/want_to_try_empty" : "spots/empty_state" %>
+        <% if @filter %>
+          <%= render "spots/want_to_try_empty" %>
+        <% else %>
+          <%= render "spots/empty_state" %>
+        <% end %>
       <% else %>
         <div></div>
       <% end %>
