@@ -75,3 +75,40 @@ f6a877d5, which `## Dev` already records. Write it as `Red first: bin/bundle-aud
 
 Review-only principles: 1 n/a, 2 n/a, 3 n/a (no disabled checks, no ignore entry added to bundle-audit), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (bundle-audit fails on main and passes on the branch; no stub), 10 n/a, 11 n/a, 12 ok (commit message has no personal details).
 - 2026-12-19 orchestrator: finding 1 fixed. PR 351 is now Gemfile.lock only (dcec5cbb); the card, ideas I-070..I-074 and the judge decisions live on the records branch claude/project-thread-6jjmf2 (PR 335). attempts.review: 1.
+
+## Review (round 2)
+History: round 1 changes (card and ideas in the PR diff); round 2 this one.
+Shas: main f6a877d51a5696ebd67dbad46282deb8d1087e10, head dcec5cbb952cd42dbb21cd0a86a5524f028327b9 (merge-base = main).
+
+Verdict: approve
+
+Round-1 finding 1 is fixed: `git diff f6a877d5 dcec5cbb` is Gemfile.lock only, one line (Gemfile.lock:132 crass 1.0.9 -> 1.0.10).
+Re-checked on the head: `bin/bundle-audit check --update` (advisory db 2026-12-18) says "No vulnerabilities found";
+spec/helpers/ai_helper_spec.rb 6 examples, 0 failures. `Brakeman + bundle-audit`, `Tests accompany code`, ERB lint and ESLint
+are green on dcec5cbb.
+
+No findings.
+
+Condition, not a finding: `CI gate` on dcec5cbb was in_progress when this review was written (RSpec, e2e, mutants and others queued or running).
+A pending gate is not a pass; the merge needs `CI gate` green on dcec5cbb (or whatever head gets merged).
+
+Optional: add the `Red first:` line to `## Dev` as suggested in round 1.
+
+Review-only principles: 1 n/a, 2 n/a, 3 n/a (no disabled checks, no bundle-audit ignore), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (bundle-audit fails on main, passes on the branch; no stub), 10 n/a, 11 n/a, 12 ok (commit messages have no personal details).
+
+## QA
+History: round 1 (this one), head dcec5cbb952cd42dbb21cd0a86a5524f028327b9.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | bundle-audit with a fresh advisory db reports no vulnerabilities | pass | `bin/bundle-audit check --update` on head (advisory db 2026-12-18, commit 2e52e617): "No vulnerabilities found". Red on main confirmed: same db against origin/main's Gemfile.lock flags crass 1.0.9, GHSA-r354-rvfx-wqvc, "update to >= 1.0.10". `Gem.loaded_specs["crass"]` = 1.0.10. Diff vs main is Gemfile.lock:132 only. CI "Brakeman + bundle-audit" green on head. |
+| 2 | Skipper replies sanitized the same way (no attributes, allowed tags only) | pass | spec/helpers/ai_helper_spec.rb 6/0. `sanitize` has one caller (app/helpers/ai_helper.rb:12; posts_helper uses `simple_format(..., sanitize: false)` on safe_join output, so it does not depend on loofah). Mapped specs (`bin/app-map specs app/helpers/ai_helper.rb`, non-system): 84 examples, 0 failures once assets were built. Ad hoc on crass 1.0.10: fenced block ```` ```ruby ```` renders `<pre><code>` (Redcarpet emits `class="ruby"`, stripped); `<p style class>` -> `<p>`, `<div>` dropped; default sanitize drops `style="background:url(javascript:...)"`. SPEC_CLOCK utc-midnight/month-end/year-end/leap-day: ai_helper + ai request specs 20/0 each. |
+
+Gap, not blocking (lockfile-only card, so no app code to mutate): nothing in ai_helper_spec checks the `attributes: []` half of criterion 2. If that argument were removed, all 6 examples would still pass. A Redcarpet fenced block with a language (`class="ruby"`) would catch it: `expect(helper.skipper_markdown("```ruby\nx\n```")).not_to include('class=')`. Not committed (this QA run was told not to commit); worth a tech-debt card.
+
+Environment note: the first spec-for run failed 6 examples in landing_and_chat_query_count_spec / send_email_spec with `LoadError: sassc`. The worktree had no node_modules and an empty app/assets/builds. After `yarn install && yarn build:css && yarn build`: 10/0. This was the environment, not the change.
+
+Ran: `bin/verify --fast` (passed; spec-for says "No mapped tests" for Gemfile.lock and asks for the full run, which CI does), `bin/spec-for --no-system app/helpers/ai_helper.rb`, the mapped specs listed above. No browser/e2e (lockfile only). CI on head at QA time: Brakeman + bundle-audit, Tests accompany code, RuboCop, Vitest and the others completed are green; RSpec, Playwright, mutation and `CI gate` were still in_progress. Gate 2 needs `CI gate` green on dcec5cbb.
+No test commits pushed.
+
+Verdict: pass
