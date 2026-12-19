@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import {
   PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
@@ -464,6 +464,78 @@ test.describe('angler journeys', () => {
       await expect(seen).toBeVisible();
       await expect(seen.locator('.m3-spot-card__coords')).toHaveText('27.12, -82.65');
     });
+
+  // S2F-083: a scouting pin is marked "Want to try" on the spot form, wears a
+  // chip on the owner's own card and page, and is the only spot the "Want to
+  // try" filter lists; unticking it on edit takes it off the list. Nobody
+  // else sees the mark. (The CI e2e app runs RAILS_ENV=test, where the
+  // want_to_try_spots flag is on.)
+  test('want to try: mark a spot from home and filter my list', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'viewer' }]);
+    const proven = `Proven Pier ${run}`;
+    await backdoor('spot', { user_id: anglers.owner.id, name: proven, lat: '27.2', long: '-82.7',
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const owner = await signedInPage(browser, anglers.owner);
+    const name = `Satellite Cove ${run}`;
+
+    await navigate(owner, testInfo, '/spots');
+    await owner.getByRole('link', { name: /new spot/i }).first().click();
+    await typeInto(owner, '#spot_name', name);
+    await owner.locator('#spot_lat').evaluate((field: HTMLInputElement) => { field.value = '27.31'; });
+    await owner.locator('#spot_long').evaluate((field: HTMLInputElement) => { field.value = '-82.41'; });
+    // Public, so the other angler can look for the mark too.
+    const visibility = owner.locator('#spot_visibility');
+    await chooseOption(visibility, visibility.locator('md-select-option[value="public_spot"]'));
+    await expect(visibility).toHaveJSProperty('value', 'public_spot');
+    await expect(visibility.locator('md-menu')).toHaveJSProperty('open', false);
+    const box = owner.locator('md-checkbox[name="spot[want_to_try]"]');
+    await owner.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await submitForm(owner, owner.locator('form[action="/spots"] md-filled-button[type="submit"]'));
+    await expectFlash(owner, 'Spot was successfully created.');
+
+    const chip = (card: Locator) => card.locator('.m3-chip', { hasText: 'Want to try' });
+    const card = owner.locator('.m3-spot-card').filter({ hasText: name });
+    await expect(chip(card)).toBeVisible();
+    await expect(chip(owner.locator('.m3-spot-card').filter({ hasText: proven }))).toHaveCount(0);
+    const spotPath = (await card.locator('.m3-spot-card__title a').getAttribute('href')) as string;
+    await owner.goto(spotPath);
+    await expect(chip(owner.locator('.m3-spot-card').first())).toBeVisible();
+
+    // The filter lists only the marked spot; "All" brings the rest back.
+    await owner.goto('/spots');
+    await owner.locator('a.m3-chip', { hasText: 'Want to try' }).click();
+    await expect(owner).toHaveURL(/\/spots\?filter=want_to_try$/);
+    await expect(owner.locator('a.m3-chip[aria-current="true"]')).toContainText('Want to try');
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: proven })).toHaveCount(0);
+    await owner.locator('a.m3-chip', { hasText: 'All' }).click();
+    await expect(owner).toHaveURL(/\/spots$/);
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: proven })).toBeVisible();
+
+    // Another angler sees the public spot, never the mark.
+    const viewer = await signedInPage(browser, anglers.viewer);
+    await viewer.goto(spotPath);
+    await expect(viewer.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+    expect(await viewer.content()).not.toMatch(/want.to.try/i);
+
+    // Untick on edit: the chip goes, and so does the spot from the filter.
+    await owner.goto(spotPath);
+    await owner.getByRole('link', { name: /edit/i }).first().click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await owner.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', false);
+    await submitForm(owner, owner.locator('form md-filled-button[type="submit"]'));
+    await expectFlash(owner, 'Spot was successfully updated.');
+    await owner.goto(spotPath);
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+    await expect(chip(owner.locator('.m3-spot-card').first())).toHaveCount(0);
+    await owner.goto('/spots?filter=want_to_try');
+    await expect(owner.locator('.m3-spot-card')).toHaveCount(0);
+    await expect(owner.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
+    await expect(owner.locator('#want_to_try_empty').getByRole('link', { name: /new spot/i })).toBeVisible();
+  });
 
   test('trips: create with spots, only the creator can delete, invites send nothing', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
