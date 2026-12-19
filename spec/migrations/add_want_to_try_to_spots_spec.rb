@@ -9,7 +9,7 @@ module AddWantToTryToSpotsSpec
   SCRATCH = 'add_want_to_try_to_spots_spec'
   # Looked up by name, so that before the migration exists this spec fails on
   # the missing migration rather than on a LoadError for the whole file.
-  FILE = Dir[Rails.root.join('db/migrate/*_add_want_to_try_to_spots.rb')].first
+  FILE = Rails.root.glob('db/migrate/*_add_want_to_try_to_spots.rb').first
   require FILE if FILE
 
   # Just enough of spots, as it was before this migration, with rows.

@@ -38,7 +38,8 @@ RSpec.describe 'Want to try spots', type: :request do
 
   def mark(spot) = spot.tap { |record| record.update_column(:want_to_try, true) }
 
-  def owned(name, at: now, **attrs) = create(:spot, users: [owner], name: name, created_at: at, **attrs)
+  # Spots list newest first by id, so creation order is list order.
+  def owned(name, **attrs) = create(:spot, users: [owner], name: name, **attrs)
 
   describe 'the form and saving the mark' do
     before { sign_in owner }
@@ -52,7 +53,7 @@ RSpec.describe 'Want to try spots', type: :request do
       label = checkbox.ancestors('label').first
       expect(label.text.squish).to eq("Haven't fished it yet (want to try)")
       hidden = page.css('input[type="hidden"][name="spot[want_to_try]"]')
-      expect(hidden.map { |field| field['value'] }).to eq(['0'])
+      expect(hidden.pluck('value')).to eq(['0'])
       expect(hidden.first['id']).to be_nil
       html = response.body
       expect(html.index('name="spot[visibility]"')).to be < html.index('name="spot[want_to_try]"')
@@ -141,9 +142,9 @@ RSpec.describe 'Want to try spots', type: :request do
     before { sign_in owner }
 
     it 'mine filter lists only own marked spots' do
-      older = mark(owned('Older Marked', at: 3.days.ago))
-      newer = mark(owned('Newer Marked', at: 1.day.ago))
-      owned('Proven Pier', at: 2.days.ago)
+      older = mark(owned('Older Marked'))
+      newer = mark(owned('Newer Marked'))
+      owned('Proven Pier')
       mark(create(:spot, :public, users: [viewer], name: 'Not Mine'))
 
       get spots_path(filter: 'want_to_try')
@@ -174,10 +175,10 @@ RSpec.describe 'Want to try spots', type: :request do
     end
 
     it 'mine filter keeps q and sort' do
-      mark(owned('Cove North', at: 3.days.ago))
-      mark(owned('Cove South', at: 1.day.ago))
-      mark(owned('Jetty', at: 2.days.ago))
-      owned('Cove Proven', at: 2.days.ago)
+      mark(owned('Cove North'))
+      mark(owned('Cove South'))
+      mark(owned('Jetty'))
+      owned('Cove Proven')
 
       get spots_path(filter: 'want_to_try', q: 'cove', sort: 'oldest')
 
@@ -186,14 +187,14 @@ RSpec.describe 'Want to try spots', type: :request do
     end
 
     it 'pagination keeps the filter' do
-      101.times { |i| mark(owned("Scout #{i}", at: now - i.minutes)) }
+      101.times { |i| mark(owned("Scout #{i}")) }
 
       get spots_path(filter: 'want_to_try')
 
       next_link = page.at_css('nav.pagination a[rel="next"], .pagination a[rel="next"]')
       expect(next_link['href']).to include('filter=want_to_try')
       get next_link['href']
-      expect(listed_names).to eq(['Scout 100'])
+      expect(listed_names).to eq(['Scout 0'])
     end
 
     it 'mine filter with none marked shows its own empty state' do
@@ -203,7 +204,8 @@ RSpec.describe 'Want to try spots', type: :request do
 
       expect(listed_names).to be_empty
       empty = page.at_css('#want_to_try_empty')
-      expect(empty.text.squish).to include("No want-to-try spots yet. Mark a spot you haven't fished from the spot form.")
+      expect(empty.text.squish)
+        .to include("No want-to-try spots yet. Mark a spot you haven't fished from the spot form.")
       link = empty.at_css('a.m3-btn.m3-btn--tonal')
       expect(link['href']).to eq(new_spot_path)
       expect(link.text.squish).to end_with('New Spot')
@@ -273,7 +275,8 @@ RSpec.describe 'Want to try spots', type: :request do
       trip.spots << spot
 
       sign_in viewer
-      [spot_path(spot), spots_path(tab: 'public'), feed_path, feed_path(type: 'spots'), trip_path(trip)].each do |path|
+      paths = [spot_path(spot), spots_path(tab: 'public'), feed_path, feed_path(type: 'public_spots'), trip_path(trip)]
+      paths.each do |path|
         get path
         expect(response).to have_http_status(:ok), path
         expect(response.body).to include('Open Water'), path

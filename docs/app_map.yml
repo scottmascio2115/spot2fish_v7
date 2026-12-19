@@ -77,7 +77,10 @@ features:
       Bite reports (SpotReport): how a spot fished, crew-only for 7 days;
       members post one from the spot page's "How was it?" card and see their
       own under it (flag spot_bite_reports).
-    routes: [/spots, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
+      Owners can mark a spot "Want to try" (not fished yet) on the spot form,
+      see a chip on their own card and spot page, and filter My Spots to their
+      scouting list (flag want_to_try_spots).
+    routes: [/spots, /spots?filter=want_to_try, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
       - app/models/spot.rb
@@ -106,6 +109,8 @@ features:
       - app/helpers/spot_reports_helper.rb
       - app/views/spot_reports/**
       - app/assets/stylesheets/components/_bite-reports.scss
+      - app/services/want_to_try.rb
+      - db/migrate/20261219100000_add_want_to_try_to_spots.rb
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -127,6 +132,9 @@ features:
       - spec/requests/spot_reports_spec.rb
       - spec/helpers/spot_reports_helper_spec.rb
       - spec/helpers/spots_helper_spec.rb
+      - spec/services/want_to_try_spec.rb
+      - spec/requests/want_to_try_spec.rb
+      - spec/migrations/add_want_to_try_to_spots_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
       - spec/tasks/normalize_states_spec.rb
@@ -148,6 +156,11 @@ features:
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
       state's link carries from=spot_patterns.
+      want_to_try (S2F-083): owner-only mark, all flag reads in WantToTry;
+      chip only where callers pass want_to_try_chip: true (My Spots, spot page,
+      create/update streams; never the feed, trips or public pages). The form
+      sends a hidden 0 before the md-checkbox so an edit can clear it; a form
+      without the key (quick rename) leaves it alone.
       Bite reports (S2F-089, no screen yet): SpotReport#viewable_by? and
       SpotReport.crew_recent decide who sees one: the author always; anyone
       else only if they own the spot or follow the author, within CREW_WINDOW

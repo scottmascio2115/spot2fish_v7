@@ -39,7 +39,7 @@
 
 <%# Same Material 3 card as the spots index / feed, so the show page stays
     consistent (mini-map, visibility badge, rounded coords for non-owners). %>
-<%= render 'spots/spot', spot: @spot %>
+<%= render 'spots/spot', spot: @spot, want_to_try_chip: true %>
 
 <%# What works here (S2F-060): the owner's own catches at this spot. %>
 <% if SpotPatterns.visible_to?(current_user, @spot) %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -473,6 +473,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.integer "visibility", default: 0, null: false
     t.string "seed_key"
     t.string "slug"
+    t.boolean "want_to_try", default: false, null: false
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["created_at"], name: "index_spots_on_created_at"
     t.index ["lat"], name: "index_spots_on_lat"

@@ -132,6 +132,20 @@ flags:
       - app/views/trips/_empty_state.html.erb
     metric: none (health; removes a false promise and stops collecting non-members' email addresses)
 
+  want_to_try_spots:
+    added: "2026-12-19"
+    summary: "Want to try mark on own spots: form checkbox, owner-only chip, My Spots filter; cleared on the first catch (S2F-083, S2F-084)."
+    class: ui
+    code:
+      - app/services/want_to_try.rb
+      - app/controllers/spots_controller.rb
+      - app/views/spots/_form.html.erb
+      - app/views/spots/_spot.html.erb
+      - app/views/spots/index.html.erb
+      - app/controllers/catches_controller.rb
+      - app/controllers/bite_mode_controller.rb
+    metric: /admin Want to try panel (S2F-085), required before want_to_try_spots goes past admins
+
   winter_species_content:
     added: "2026-12-17"
     summary: '"In winter and through the ice" section and fixed ice notice on species pages, from db/data/fish_winter.yml (I-052 Slice 1: S2F-086, S2F-087, S2F-088). Anonymous visitors, most readers of these pages, see it only at on: admins and pct:25 reach signed-in members only.'
