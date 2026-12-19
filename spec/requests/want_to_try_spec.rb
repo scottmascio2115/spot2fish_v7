@@ -357,6 +357,91 @@ RSpec.describe 'Want to try spots', type: :request do
     end
   end
 
+  # QA (S2F-083): paths the developer's examples did not take.
+  describe 'QA: writes and views by someone who is not an owner' do
+    it "a stranger cannot set or clear the mark on someone else's spot" do
+      marked = mark(owned('Their Scout', visibility: :public_spot))
+      plain = owned('Their Proven', visibility: :public_spot)
+
+      sign_in viewer
+      patch spot_path(marked), params: { spot: { name: 'Their Scout', want_to_try: '0' } }
+      expect(response).to redirect_to(spots_path)
+      expect(flash[:alert]).to eq('Record not found')
+      patch spot_path(plain), params: { spot: { name: 'Their Proven', want_to_try: '1' } }, as: :turbo_stream
+      expect(response).to have_http_status(:not_found)
+
+      expect([marked.reload.want_to_try, plain.reload.want_to_try]).to eq([true, false])
+    end
+
+    it 'a shared viewer cannot clear the mark either' do
+      spot = mark(owned('Inside Tip', visibility: :shared))
+      create(:spot_share, spot: spot, user: viewer)
+
+      sign_in viewer
+      patch spot_path(spot), params: { spot: { name: 'Inside Tip', want_to_try: '0' } }
+
+      expect(flash[:alert]).to eq('Record not found')
+      expect(spot.reload.want_to_try).to be(true)
+    end
+
+    it "an admin viewing an angler's marked public spot sees no chip" do
+      spot = mark(owned('Open Water', visibility: :public_spot))
+
+      sign_in create(:user, admin: true)
+      get spot_path(spot)
+
+      expect(response).to have_http_status(:ok)
+      expect(chip_on?(spot)).to be(false)
+      expect(response.body).not_to match(/want.to.try/i)
+    end
+
+    it "a co-owner's My Spots lists the shared mark under the filter" do
+      spot = mark(owned('Shared Pin'))
+      co_owner = create(:user)
+      spot.users << co_owner
+      create(:spot, users: [co_owner], name: 'Co Proven')
+
+      sign_in co_owner
+      get spots_path(filter: 'want_to_try')
+
+      expect(listed_names).to eq(['Shared Pin'])
+      expect(chip_on?(spot)).to be(true)
+    end
+  end
+
+  describe 'QA: odd input' do
+    before { sign_in owner }
+
+    it 'an unknown filter value gives the plain list with "All" active' do
+      mark(owned('Marked'))
+      owned('Proven Pier')
+
+      get spots_path(filter: 'nope')
+
+      expect(listed_names).to contain_exactly('Marked', 'Proven Pier')
+      expect(page.at_css('a.m3-chip[aria-current="true"]').text.squish).to end_with('All')
+      expect(page.at_css('form[action="/spots"] input[name="filter"]')).to be_nil
+    end
+
+    it 'a create that fails validation re-renders the form with the box still ticked' do
+      post spots_path, params: { spot: { name: '', want_to_try: '1', **coords } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Spot.count).to eq(0)
+      expect(checkbox['checked']).not_to be_nil
+    end
+
+    it 'the filtered list has no first-spot empty state when the angler has spots but a search misses' do
+      owned('Proven Pier')
+
+      get spots_path(filter: 'want_to_try', q: 'pier')
+
+      expect(listed_names).to be_empty
+      expect(page.at_css('#want_to_try_empty')).to be_nil
+      expect(response.body).not_to include('Create Your First Spot')
+    end
+  end
+
   describe 'guards' do
     it 'filter redirects a guest to sign in' do
       get spots_path(filter: 'want_to_try')
