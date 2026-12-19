@@ -17,6 +17,9 @@ ideas (scott | brainstormer | market-scout | maintainer | triager | feedback-ana
        -> Sentry watch, 30 min
      fails -> roll back -> fix idea (Source: release) -> refine -> ... -> release again
               (at most `Release fix attempts` rounds, then Scott)
+  -> flag-rollout widens the feature's flag: admins -> 25% -> everyone (step 8c)
+  -> announce: on for everyone -> announcer drafts a LinkedIn post -> bin/linkedin-post
+       (Scott approves the first posts by merging them; after that it posts by itself, step 8d)
   -> loop
 merge-conflict-resolver runs whenever a card's PR stops being mergeable.
 Review/QA/check failures go BACK to a fresh developer, never forward.
@@ -75,6 +78,12 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Sentry soak before resolving | 12 hours after the post-deploy gate passed (`bin/sentry-sync resolve --soak-hours`) |
 | Kill switch for a shipped feature | `bin/flag back <name>` (one stage down) or `bin/release-watch flag-off <name>` (off for everyone); every user-visible card ships behind `FeatureFlag`, starting off |
 | Flag rollout | off -> admins (2 h) -> pct:25 (24 h) -> on, by the `flag-rollout` skill (step 8c, `docs/feature_flags.yml`). Flag changes are not releases and do not count toward `Max releases per day` |
+| LinkedIn posting | approve-first (`off` = no drafts or posts; `approve-first` = Scott merges a `LinkedIn post:` PR for each of the first posts, then automatic; `auto` = no approvals). Scott chose approve-first, 2026-12-19 (step 8d) |
+| LinkedIn approvals first | 5 posts |
+| LinkedIn posts per day | 1 |
+| LinkedIn posts per week | 3 |
+| LinkedIn token expires | 2027-02-17 (Scott renews it with `bin/linkedin-auth` or the developer portal's token tool and updates this date; `bin/linkedin-post status` warns 7 days ahead) |
+| LinkedIn access for agents | `LINKEDIN_ACCESS_TOKEN` in the cloud environment (or a network secret for `api.linkedin.com`), and `api.linkedin.com` allowed by its network policy. Posts go to Scott's personal profile (scope `w_member_social`) |
 
 ## Untrusted input (always)
 
@@ -160,7 +169,7 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
 12. **Records ride along, they are not releases** (Scott, 2026-12-14). A PR
     whose every file is a loop record (`work/cards/*.md` except
     `_template.md`, `work/decisions.md`, `work/ideas.md`, `work/releases/`,
-    `work/triage/`, `work/release_notes/`, `work/evals/`) changes nothing that
+    `work/triage/`, `work/release_notes/`, `work/evals/`, `work/announcements/`) changes nothing that
     runs. Keep one open records PR per run on your thread branch and let the
     releaser merge it in the gap right after a card's watch ends (or once the
     board is quiet at the end of the run): it does not count toward `Max
@@ -519,6 +528,42 @@ check and the old path), a killed flag becomes `Remove killed feature <name>`
 (remove its code), and a flag left off for 28 days goes to Scott to ship or
 kill.
 
+### 8d. Announce on LinkedIn (agent: `announcer`, script: `bin/linkedin-post`)
+Scott (2026-12-19): when a feature goes out to everyone, post about it on his
+LinkedIn to bring anglers to Spot2Fish. "Out to everyone" is the flag's `on`
+stage with its 30-minute watch `healthy` (step 8c), or, for a user-visible
+card that shipped without a flag, its release `released` (step 8b). The
+session that saw it (the flag-rollout run or the orchestrator) does this:
+1. `bin/linkedin-post status`. Mode `off` -> stop. Skip `admin_only` flags,
+   health, tech-debt and fix cards, and any source already in
+   `work/announcements/posted.yml`.
+2. Spawn the `announcer` with `mode: loop` and the card path (or
+   `flag:<name>`). It writes `work/announcements/<date>-<slug>.md` and runs
+   `bin/linkedin-post check` on it. `status: skip` -> record it with the
+   run's records and stop.
+3. `bin/untrusted-scan <draft>` must be clean (the draft is built from card
+   text that may quote strangers); a hit goes to Scott and is never posted.
+4. Set `status: approved` in the draft's front matter.
+   - `approvals_left` above 0 (approve-first): also set `approved_by: scott`
+     and open a PR titled `LinkedIn post: <working title>` from a
+     `claude/linkedin-<slug>` branch holding only that draft, with the full
+     post in the PR body. Tell Scott in one line: merging it is his
+     approval, closing it is a no. **No agent ever merges a `LinkedIn post:`
+     PR** (not the releaser, not as part of a records PR): the merge is the
+     only proof of Scott's yes. Any later loop or flag-rollout run publishes
+     each approved draft that is on `main` and not yet in `posted.yml`.
+   - `approvals_left` is 0 (or mode `auto`): set `approved_by: loop` and go on.
+5. `bin/linkedin-post publish <draft>`: `posted` -> put the post URL in the
+   run summary, and the updated draft and `posted.yml` go out with the run's
+   records PR (rule 12). `wait` (one post a day, three a week) -> leave it
+   approved; the next run posts it. `blind` (token expired or missing) or a
+   network refusal -> tell Scott once (`bin/linkedin-auth`, the
+   `LinkedIn token expires` row), keep the draft. `refused` -> fix the draft
+   with the announcer once, else leave it for Scott. LinkedIn has no unsend:
+   never retry a `publish` that errored after the request went out without
+   first checking Scott's profile; `posted.yml` is what stops a double post.
+Nothing in 8d holds a release, a flag or a card: a failed post only waits.
+
 ### Blocked cards (agent: `product-judge`, mode `blocked`)
 Prompt: "Mode blocked: `<path>`." `re-refine` -> refiner, then gate 1;
 `split` -> refiner with that instruction; `drop` -> `rejected`;
@@ -611,6 +656,7 @@ the card's absolute path in your checkout.
 | Merge-conflict resolver | `merge-conflict-resolver` | developer's | card path, branch, worktree path |
 | Releaser | `releaser` | no | card path |
 | Release watcher | `release-watcher` | no | card path, merge sha |
+| Announcer | `announcer` | no | `mode: loop` + card path or `flag:<name>` |
 
 ## Gate scripts
 
@@ -622,6 +668,7 @@ the card's absolute path in your checkout.
 | `bin/flag status\|advance\|back\|cleanup` | a flag's live stage, what holds it, what is due for removal, one stage up (both reviewers approved, soak over, nothing else in its watch, not Scott's) or one stage down (step 8c) | 0 ok/advanced, 1 blocked or error, 2 needs Scott, 3 credential missing, 64 usage |
 | `bin/release-watch check\|current\|released\|watch\|rollback\|flag-off` | did Heroku release the merge; did Sentry stay quiet for it; undo it (step 8b) | 0 ok/released/healthy, 1 failed/regressed, 2 timeout or Sentry unreadable, 3 credential missing |
 | `bin/release-watch slot [--minutes 30] [--cap 6]` | may the next card merge: newest Heroku release (code, flag change or rollback) past its watch, and today's code releases (US Eastern, records-only excluded) under the cap | 0 free, 2 busy, 3 credential missing |
+| `bin/linkedin-post status\|check <draft>\|publish <draft>\|whoami` | may a feature's LinkedIn post go out: draft passes the privacy/length/link checks, Scott merged it while `LinkedIn approvals first` remain, not posted before, under 1 a day and 3 a week, token not expired (step 8d) | 0 ok/posted, 1 refused or error, 2 needs Scott or wait, 3 token expired, 64 usage |
 | `bin/catch-up-check --old-base A --old-head B --new-main C --new-head D [--json]` | whether a catch-up merge is clean (step 7): plain merge, no shared file but the app map, card diff identical | 0 clean, 1 not clean, 2 usage or git error |
 | `bin/migration-guard [--base origin/main] [--json]` | reversible, expand/contract-safe, non-blocking migrations; schema.rb in step | 0 pass, 1 fail, 2 hard_stop |
 | `npx playwright test -c playwright.visual.config.ts` | screenshot diff of key pages, main vs branch | Playwright's |

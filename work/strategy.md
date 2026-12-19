@@ -100,8 +100,11 @@ All of it free: no paid ads, sponsored posts, paid influencers or paid SEO tools
   (at most one reminder).
 - **App Store listing.** Screenshots, keywords, description: the judge cards it
   with `hard_stop: [app_store]` and Scott ships it.
-- **Content for social.** `/announce` drafts posts about shipped features; Scott
-  posts them. The loop never posts anywhere itself.
+- **Content for social.** When a feature reaches everyone, the loop posts about it
+  on Scott's LinkedIn (step 8d of `docs/agent_workflow.md`, Scott 2026-12-19):
+  Scott approves the first 5 posts by merging them, then it posts by itself, at
+  most one a day and three a week. LinkedIn is the only place the loop posts.
+  `/announce` still drafts a post by hand.
 - **Measure it.** Growth cards name their signup source (SEO page, share link,
   invite, App Store) and make it visible on `/admin` (for example a signup-source
   field or UTM capture), so the judge can cite it later.

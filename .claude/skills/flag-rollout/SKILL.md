@@ -27,13 +27,13 @@ An `admin_only` flag goes straight from off to on.
    - `flag-reviewer-anglers` ("is it good for anglers?")
    Traffic is too low to compare groups, so no reviewer is asked for metric comparisons between stages.
 5. Both `VERDICT: approve` -> `bin/flag advance <name> --approved-by will-it-break,good-for-anglers --screenshots work/flag-reviews/<name>`. A step that reaches members (pct:25, on) is refused unless that folder holds the anglers review's `*phone*` and `*desktop*` screenshots: a review from the code alone can take a flag to admins and no further (Scott wants the feature used on phone and desktop before members see it). Either `hold` -> leave the flag, record the reasons in the run summary; a concrete bug becomes an idea in `work/ideas.md` (`Kind: health`, `Source: release`) for the feature loop.
-6. After `advanced`, run the `watch` command it printed (30 minutes). `healthy` -> next candidate. `regressed` -> `bin/flag back <name>` at once (no one is asked), then the fix idea as in step 5. `unknown` (Sentry unreadable) -> `bin/flag back <name>` too: a stage is only kept when it was watched.
+6. After `advanced`, run the `watch` command it printed (30 minutes). `healthy` -> if the flag just reached `on` and is not `admin_only`, announce it (`docs/agent_workflow.md` step 8d: the `announcer` drafts a LinkedIn post, `bin/linkedin-post` posts it or opens the `LinkedIn post:` PR for Scott while his approvals last); then next candidate. Also publish any approved draft already on `main` that `bin/linkedin-post` has not posted (`wait` just means tomorrow). `regressed` -> `bin/flag back <name>` at once (no one is asked), then the fix idea as in step 5. `unknown` (Sentry unreadable) -> `bin/flag back <name>` too: a stage is only kept when it was watched.
 7. **Cleanup**, so flags don't pile up in the code (Scott, 2026-12-14): `bin/flag cleanup`.
    - `retire` (on for everyone 3+ days, watch healthy): append a health idea to `work/ideas.md`, `I-xxx: Retire flag <name>`, `Kind: health`, `Source: flag-rollout`, `Status: new`, Proposal: remove every `FeatureFlag.enabled?` check for it and the off path, keep the feature, delete its `docs/feature_flags.yml` entry, keep the specs green. Effort S.
    - `remove` (the flag is `killed` in the registry: Scott's 4-week kill call, a fast kill, or a reviewer hold he turned into a kill): the same idea, `I-xxx: Remove killed feature <name>`, Proposal: delete the feature's code, views, jobs, specs and registry entry; any table or column goes through the `migration` skill as a separate, reversible card (dropping data is a hard stop for Scott).
    - `stale` (off 28+ days, no decision): list it for Scott: ship it or kill it.
    Skip a flag that already has an open idea or card for it. The feature loop takes health ideas before features, so a retire ships in its next run.
-8. End with one short summary: what moved, what held and why, what is up for cleanup, what waits for Scott.
+8. End with one short summary: what moved, what held and why, what is up for cleanup, any LinkedIn post (URL, or the PR waiting for Scott's merge), what waits for Scott.
 
 ## Never
 

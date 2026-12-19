@@ -370,3 +370,4 @@ the bottom. Format:
 - 2026-12-19 judge ideas I-045: new (score 2.7, unchanged) because no new evidence; evidence: work/decisions.md 2026-12-16
 - 2026-12-19 release-watcher: S2F-110 released (Heroku v225, gate success, Sentry watch healthy); nothing rolled back.
 - 2026-12-19 orchestrator: merged the open ideas-only PRs 309, 317, 332, 342, 345 in one PR (Scott asked to merge all open idea PRs). Numbers that collided on main were renumbered: PR 309 I-031 (bite mode buttons jump) -> I-076, PR 317 I-036 (What works here styles) -> I-077. PR 329 (I-042 retire lapsed_anglers_admin) closed as a duplicate of PR 332 (I-047).
+- 2026-12-19 Scott: the loop posts to his LinkedIn when a feature reaches everyone (step 8d, announcer + bin/linkedin-post). He chose approve-first: he merges a `LinkedIn post:` PR for each of the first 5 posts, then it posts by itself; 1 a day, 3 a week; personal profile, token in LINKEDIN_ACCESS_TOKEN (expires 2027-02-17).

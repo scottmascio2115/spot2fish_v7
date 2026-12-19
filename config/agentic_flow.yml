@@ -36,12 +36,14 @@ agent_runs:
     cadence: Every 3 hours
     schedule: Every 3 hours, at 44 minutes past
     command: /flag-rollout
-    agents: [flag-reviewer-break, flag-reviewer-anglers]
+    agents: [flag-reviewer-break, flag-reviewer-anglers, announcer]
     summary: >-
       Moves each shipped feature one stage at a time: admins, then 25% of
       anglers, then everyone. Two reviewer agents must both approve each step,
-      and a failed 30-minute Sentry watch steps the flag back. A flag is queued
-      for removal three days after it reaches everyone.
+      and a failed 30-minute Sentry watch steps the flag back. Once a feature
+      reaches everyone, the announcer writes a LinkedIn post about it, checked
+      for privacy before it goes out (Scott approved the first five by hand).
+      A flag is queued for removal three days after it reaches everyone.
   - name: Health digest
     cadence: Weekly
     schedule: Mondays, 7:47 AM ET

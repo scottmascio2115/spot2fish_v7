@@ -75,7 +75,7 @@ module AgentLoop
     # (docs/agent_workflow.md rule 12). Unknown commits count as code.
     class GitRecords
       RECORDS = [%r{\Awork/cards/(?!_template\.md\z)[^/]+\.md\z}, %r{\Awork/decisions\.md\z}, %r{\Awork/ideas\.md\z},
-                 %r{\Awork/(releases|triage|release_notes|evals)/}].freeze
+                 %r{\Awork/(releases|triage|release_notes|evals|announcements)/}].freeze
 
       def initialize(repo: Dir.pwd)
         @repo = repo
