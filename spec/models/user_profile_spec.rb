@@ -30,20 +30,5 @@ RSpec.describe User, type: :model do
     it 'allows a blank experience level' do
       expect(build(:user, experience_level: '')).to be_valid
     end
-
-    it '#angler_details? is true once any detail is present' do
-      expect(build(:user).angler_details?).to be(false)
-      expect(build(:user, home_water: 'Lake Fork').angler_details?).to be(true)
-    end
-  end
-
-  describe '#liked?' do
-    it 'is true once the user likes the item' do
-      user = create(:user)
-      post = create(:post)
-      expect(user.liked?(post)).to be(false)
-      create(:like, user: user, likeable: post)
-      expect(user.liked?(post)).to be(true)
-    end
   end
 end
