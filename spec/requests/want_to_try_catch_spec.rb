@@ -170,4 +170,107 @@ RSpec.describe 'Want to try: the first catch at a listed spot', type: :request d
     expect(logged.reload.spot).to eq(spot)
     expect(spot.reload.want_to_try).to be(true)
   end
+
+  # QA (S2F-084): the unhappy paths around the rule, checked independently.
+  describe 'QA: who never clears a mark' do
+    def flag_admins_only!
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('FEATURE_WANT_TO_TRY_SPOTS', anything).and_return('admins')
+    end
+
+    it 'a catch clears only the spot it names, never the angler\'s other marked spots' do
+      other = create(:spot, users: [owner], want_to_try: true)
+
+      log_catch(headers: {}, spot_id: spot.id)
+
+      expect(flash[:notice]).to eq(first)
+      expect(spot.reload.want_to_try).to be(false)
+      expect(other.reload.want_to_try).to be(true)
+    end
+
+    it 'a spot_id that does not exist is saved spot-less and touches no mark' do
+      spot
+
+      log_catch(headers: {}, spot_id: Spot.maximum(:id).to_i + 1000)
+
+      expect(owner.catches.sole.spot).to be_nil
+      expect(flash[:notice]).to eq(usual)
+      expect(spot.reload.want_to_try).to be(true)
+    end
+
+    it 'a friend the spot is shared with (not an owner) never clears it, on the form or in bite mode' do
+      friend = create(:user)
+      shared = create(:spot, :shared, users: [owner], want_to_try: true)
+      create(:spot_share, spot: shared, user: friend)
+      sign_in friend
+
+      log_catch(headers: {}, spot_id: shared.id)
+      expect(friend.catches.sole.spot).to be_nil
+      expect(flash[:notice]).to eq(usual)
+
+      post bite_catches_path, params: { spot_id: shared.id, since: now.to_i, fish_id: fish.id }, headers: turbo
+      expect(response).to have_http_status(:not_found)
+      expect(shared.reload.want_to_try).to be(true)
+    end
+
+    it 'flag at admins: a member keeps the mark, an admin owner clears it (the flag is read per angler)' do
+      flag_admins_only!
+
+      log_catch(headers: {}, spot_id: spot.id)
+      expect(flash[:notice]).to eq(usual)
+      expect(spot.reload.want_to_try).to be(true)
+
+      admin = create(:user, :admin)
+      theirs = create(:spot, users: [admin], want_to_try: true)
+      sign_in admin
+      log_catch(headers: {}, spot_id: theirs.id)
+      expect(flash[:notice]).to eq(first)
+      expect(theirs.reload.want_to_try).to be(false)
+    end
+
+    it 'a suspended poster is refused and the mark stays' do
+      allow_any_instance_of(User).to receive(:posting_suspended?).and_return(true)
+
+      expect { log_catch(spot_id: spot.id) }.not_to change(Catch, :count)
+      expect(response.body).not_to include('First catch')
+      expect(spot.reload.want_to_try).to be(true)
+    end
+
+    it 'signed out, or without the terms agreed, the mark stays' do
+      spot
+      sign_out owner
+      log_catch(headers: {}, spot_id: spot.id)
+      expect(response).to redirect_to(new_user_session_path)
+
+      # Acceptance is validated on create, so withdraw it afterwards (as application_guards_spec does).
+      late = create(:user).tap { |user| user.update_column(:agreed_to_terms, false) }
+      spot.users << late
+      sign_in late
+      expect { log_catch(headers: {}, spot_id: spot.id) }.not_to change(Catch, :count)
+      expect(spot.reload.want_to_try).to be(true)
+    end
+
+    it 'deleting the clearing catch does not re-mark the spot' do
+      log_catch(headers: {}, spot_id: spot.id)
+      expect(spot.reload.want_to_try).to be(false)
+
+      delete catch_path(owner.catches.sole)
+
+      expect(owner.catches.count).to eq(0)
+      expect(spot.reload.want_to_try).to be(false)
+    end
+
+    it 'bite mode over plain html and the app variant also clears the mark' do
+      other = create(:spot, users: [owner], want_to_try: true)
+
+      post bite_catches_path, params: { spot_id: spot.id, since: now.to_i, fish_id: fish.id }
+      expect(response).to have_http_status(:see_other)
+      expect(spot.reload.want_to_try).to be(false)
+
+      post bite_catches_path, params: { spot_id: other.id, since: now.to_i, fish_id: fish.id }, headers: native
+      expect(response).to have_http_status(:see_other)
+      expect(other.reload.want_to_try).to be(false)
+      expect(owner.catches.count).to eq(2)
+    end
+  end
 end
