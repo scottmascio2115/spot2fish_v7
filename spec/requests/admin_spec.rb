@@ -620,6 +620,39 @@ RSpec.describe 'Admin', type: :request do
         )
       end
 
+      # QA (S2F-085): marking an old spot on edit counts it as marked now, but
+      # its 7-day bucket follows when it was saved (the hint says so); unmarking
+      # takes it back out.
+      it 'counts an old spot marked on edit as marked now only, and drops it when unmarked' do
+        sign_out admin
+        member = create(:user)
+        spot = save_spot(member, at: now - 10.days)
+        sign_in member
+        patch spot_path(spot), params: { spot: { want_to_try: '1' } }
+        expect(spot.reload.want_to_try).to be(true)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '1', 'Anglers with a marked spot' => '1', 'Spots saved in the last 7 days' => '0',
+          'Of them, marked' => '0', 'Marked share of 7-day saves' => '0%'
+        )
+
+        sign_out admin
+        sign_in member
+        patch spot_path(spot), params: { spot: { want_to_try: '0' } }
+        expect(spot.reload.want_to_try).to be(false)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)['Spots marked now']).to eq('0')
+        expect(tiles(section)['Anglers with a marked spot']).to eq('0')
+      end
+
       it 'refuses the dashboard, want to try included, to a member' do
         sign_out admin
         sign_in create(:user)

@@ -1151,5 +1151,46 @@ RSpec.describe AdminMetrics do
 
       expect(count_queries { metrics.want_to_try_stats }).to eq(1)
     end
+
+    # QA (S2F-085): ownership is per angler, so a spot an excluded account
+    # co-owns with a real angler still counts (once), for that angler only.
+    it 'want_to_try_stats counts a spot co-owned by a real angler and an excluded account once, for the real angler' do
+      real = create(:user)
+      smoke = create(:user, :smoke_test)
+      house = create(:user, :official)
+      save_spot([real, smoke, house], at: now - 1.day, marked: true)
+      save_spot([smoke, house], at: now - 1.day, marked: true) # only excluded owners: not counted
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 1, marked_7d: 1, marked_pct_7d: 100
+      )
+    end
+
+    # QA (S2F-085): "marked now" is the current state, and the 7-day window
+    # moves with the clock.
+    it 'want_to_try_stats drops an unmarked spot from marked now and a spot from the window once it is 7 days old' do
+      angler = create(:user)
+      spot = save_spot(angler, at: now - 6.days, marked: true)
+      save_spot(angler, at: now - 6.days, marked: true)
+
+      spot.update!(want_to_try: false)
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 2, marked_7d: 1, marked_pct_7d: 50
+      )
+
+      travel 1.day + 1.second
+      expect(described_class.new.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 0, marked_7d: 0, marked_pct_7d: 0
+      )
+    end
+
+    # QA (S2F-085): a half share rounds up, as Float#round does.
+    it 'want_to_try_stats rounds a half share up' do
+      angler = create(:user)
+      save_spot(angler, at: now - 1.day, marked: true)
+      7.times { save_spot(angler, at: now - 1.day) }
+
+      expect(metrics.want_to_try_stats[:marked_pct_7d]).to eq(13) # 1 of 8 = 12.5
+    end
   end
 end
