@@ -39,6 +39,17 @@ RSpec.describe ReportMailer, type: :mailer do
       expect(described_class.content_under_review('Comment', comment.id).to).to eq([comment_author.email])
     end
 
+    it 'names a bite report' do
+      author = create(:user, email: 'reporter@example.com')
+      target = create(:spot_report, user: author, bite: :good)
+
+      mail = described_class.content_under_review('SpotReport', target.id)
+
+      expect(mail.to).to eq([author.email])
+      expect(mail.subject).to eq('Your bite report on Spot2Fish is under review')
+      expect(mail.body.encoded).to include('bite report')
+    end
+
     it 'includes the shared unsubscribe footer to the /email_enroll form when signed_unsubscribe is off' do
       allow(FeatureFlag).to receive(:enabled?).and_call_original
       allow(FeatureFlag).to receive(:enabled?).with(:signed_unsubscribe, anything).and_return(false)

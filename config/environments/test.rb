@@ -73,6 +73,11 @@ Rails.application.configure do
   config.x.engagement_mail = real_backends
   config.x.public_http_caching = real_backends
 
+  # NwsForecast talks to a host nothing answers: its specs stub it with WebMock
+  # (spec/support/nws_stub.rb), and an unstubbed call fails fast instead of
+  # reaching api.weather.gov.
+  config.x.nws_base_url = 'https://nws.example.test'
+
   # --- End-to-end boot (Playwright journeys, e2e/journeys.spec.ts) -----------
   # The CI `e2e` job starts this environment with E2E_REAL_BACKENDS=1 so the
   # browser suite exercises the same moving parts as a deploy, not the test
@@ -104,6 +109,10 @@ Rails.application.configure do
       address: '127.0.0.1', port: ENV.fetch('E2E_SMTP_PORT', 4025).to_i, enable_starttls_auto: false
     }
     config.action_mailer.default_url_options = { host: '127.0.0.1', port: ENV.fetch('PORT', 3000).to_i }
+
+    # NWS (NwsForecast) at the stub server's root, so the forecast URL its
+    # points answer names passes the client's same-host and /gridpoints/ checks.
+    config.x.nws_base_url = "http://127.0.0.1:#{ENV.fetch('E2E_STUB_PORT', 4010)}"
 
     # Query count per request, as a response header, for the performance gate
     # (e2e/gates/performance.spec.ts).

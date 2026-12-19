@@ -30,6 +30,12 @@ module Spot2fishClone
     # canonical site, which is what those links have always pointed at.
     config.x.mailer_site_url = "https://#{ENV.fetch('APP_HOST', 'www.spot2fish.com')}"
 
+    # National Weather Service API, asked by NwsForecast for a spot's forecast
+    # (free, keyless). A literal because app/services is not loaded yet;
+    # NwsForecast::DEFAULT_BASE_URL mirrors it. The test environment points it
+    # at a .test host so no spec can reach NWS.
+    config.x.nws_base_url = 'https://api.weather.gov'
+
     # Solid Queue (production Active Job backend): on SIGTERM give in-flight jobs
     # 15s to finish before they are handed back to the queue. The default 5s
     # would interrupt (and so re-run) a job that is mid-way through an SMTP

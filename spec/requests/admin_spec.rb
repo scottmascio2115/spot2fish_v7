@@ -510,6 +510,121 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Smart catch form (S2F-101): admin-only, shown whatever the smart_catch_form flag stage.
+    describe 'the smart catch form section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#smart-catch-form')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def log_catches(user, count, via: nil, **attrs)
+        create_list(:catch, count, :spotless, user: user, created_at: now - 1.day, logged_via: via, **attrs)
+      end
+
+      it 'dashboard shows the smart catch form panel' do
+        keeper = create(:user)
+        other = create(:user)
+        log_catches(keeper, 2, via: 'smart_form_kept')
+        log_catches(keeper, 1, via: 'smart_form_changed')
+        log_catches(keeper, 1, via: 'bite_mode')
+        log_catches(other, 1)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Smart catch form')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'Form catches in the last 7 days, how many opened with a prefilled spot or bait, and how many kept it ' \
+          'unchanged. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Form catches' => '4', 'Prefilled form catches' => '3', 'Saved with prefill unchanged' => '2',
+          'Prefill kept' => '67%', 'Catches per angler who logged' => '2.5'
+        )
+        # Rendered right after the what works here panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 1)
+      end
+
+      it 'smart catch form panel shows counts only' do
+        angler = create(:user, display_name: 'PrefillName', email: 'prefill@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        create(:catch, user: angler, spot: spot, created_at: now - 1.day, bait_used: 'Secret Spinnerbait',
+                       logged_via: 'smart_form_kept')
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['Saved with prefill unchanged']).to eq('1')
+        expect(html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        expect(html).not_to include(spot.name, 'Secret Spinnerbait', '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'smart catch form panel shows zeros with smart_catch_form off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:smart_catch_form, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Form catches' => '0', 'Prefilled form catches' => '0', 'Saved with prefill unchanged' => '0',
+          'Prefill kept' => '0%', 'Catches per angler who logged' => '0.0'
+        )
+      end
+
+      # End to end in Ruby: a member opens the prefilled form, saves it as is,
+      # and the panel counts it as kept.
+      it 'counts a member\'s catch saved from the prefilled form' do
+        sign_out admin
+        member = create(:user)
+        spot = create(:spot, users: [member])
+        fish = Fish.find_or_create_by!(name: 'Largemouth Bass')
+        create(:catch, user: member, fish: fish, spot: spot, caught_at: now - 1.hour, created_at: now - 1.hour,
+                       bait_used: 'Wacky Senko')
+        sign_in member
+        get new_catch_path
+        prefill = response.parsed_body.css('input[name^="prefill["]').to_h do |input|
+          [input['name'][/\[(.+)\]/, 1], input['value']]
+        end
+        post catches_path, params: { prefill: prefill, catch: { fish_id: fish.id, spot_id: spot.id,
+                                                                bait_used: 'Wacky Senko', caught_at: now.iso8601 } }
+        expect(Catch.where(user: member).order(:id).last.logged_via).to eq('smart_form_kept')
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Form catches' => '2', 'Prefilled form catches' => '1', 'Saved with prefill unchanged' => '1',
+          'Prefill kept' => '100%', 'Catches per angler who logged' => '2.0'
+        )
+      end
+
+      it 'refuses the dashboard, smart catch form included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Smart catch form')
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 
@@ -763,6 +878,31 @@ RSpec.describe 'Admin', type: :request do
           post remove_admin_reports_path,
                params: { reportable_type: 'Spot', reportable_id: spot.id }
         end.to change(Spot, :count).by(-1)
+      end
+
+      it 'the reports queue lists, allows and deletes a reported bite report' do
+        author = create(:user, display_name: 'Bite Reporter')
+        bite = create(:spot_report, user: author, bite: :hot, note: 'Perch <b>stacked</b> on the drop-off',
+                                    ice_thickness_in: 6.5)
+        report = create(:report, reportable: bite)
+
+        get admin_reports_path
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('SpotReport', 'Bite Reporter',
+                                         'Hot — Perch &lt;b&gt;stacked&lt;/b&gt; on the drop-off — Ice 6.5 in')
+        expect(response.body).to include(%(name="reportable_type" value="SpotReport"))
+
+        post allow_admin_reports_path, params: { reportable_type: 'SpotReport', reportable_id: bite.id }
+        expect(report.reload).to be_dismissed
+        expect(SpotReport.not_under_review).to include(bite)
+        expect(response).to redirect_to(admin_reports_path)
+
+        create(:report, reportable: bite)
+        expect do
+          post remove_admin_reports_path, params: { reportable_type: 'SpotReport', reportable_id: bite.id }
+        end.to change(SpotReport, :count).by(-1)
+        expect(Report.where(reportable_type: 'SpotReport', reportable_id: bite.id)).to be_empty
+        expect(response).to redirect_to(admin_reports_path)
       end
 
       it 'renders the queue with reported catches and comments without erroring' do

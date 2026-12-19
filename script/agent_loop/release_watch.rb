@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'date'
 require 'json'
 require 'net/http'
 require 'openssl'
@@ -18,6 +19,8 @@ module AgentLoop
   #                                                 wait until Heroku runs <sha>
   #   bin/release-watch watch <sha> --since <iso8601> [--minutes 30]
   #                                                 Sentry: new or regressed errors in <sha>
+  #   bin/release-watch slot [--minutes 30] [--cap 6]
+  #                                                 may the next card merge now? (rule 8, daily cap)
   #   bin/release-watch rollback <version>          Heroku rollback to a release version
   #   bin/release-watch flag-off <name>             FEATURE_<NAME> off (the kill switch)
   #
@@ -68,6 +71,26 @@ module AgentLoop
       end
     end
 
+    # A commit is "records only" when every file it changed is a loop record
+    # (docs/agent_workflow.md rule 12). Unknown commits count as code.
+    class GitRecords
+      RECORDS = [%r{\Awork/cards/(?!_template\.md\z)[^/]+\.md\z}, %r{\Awork/decisions\.md\z}, %r{\Awork/ideas\.md\z},
+                 %r{\Awork/(releases|triage|release_notes|evals)/}].freeze
+
+      def initialize(repo: Dir.pwd)
+        @repo = repo
+      end
+
+      def call(commit)
+        return false if commit.to_s.empty?
+
+        out = IO.popen(['git', '-C', @repo, 'diff-tree', '--no-commit-id', '--name-only', '-r', '-m', '--first-parent',
+                        commit], err: File::NULL, &:read)
+        files = out.to_s.split("\n").reject(&:empty?)
+        Process.last_status.success? && files.any? && files.all? { |f| RECORDS.any? { |r| r.match?(f) } }
+      end
+    end
+
     attr_reader :env
 
     def initialize(env: ENV, http: Http.new, sleeper: ->(s) { sleep(s) }, clock: -> { Time.now.utc })
@@ -99,6 +122,40 @@ module AgentLoop
       raise Error, 'Heroku returned no releases' unless live
 
       describe(live)
+    end
+
+    # Whether the release slot is free (docs/agent_workflow.md rule 8 and the
+    # "Max releases per day" setting). Every Heroku release starts a watch, not
+    # just code: a flag moved by flag-rollout (a config-var release) or a
+    # rollback is watched too, so the newest release of any kind must be at
+    # least `minutes` old and finished. Code releases are counted per day in
+    # US Eastern time; a deploy whose commit only touched loop records (rule
+    # 12) does not count, which `records_only` decides from the commit.
+    def slot(minutes: 30, cap: 6, records_only: GitRecords.new)
+      require!(:heroku)
+      list = releases(max: 50)
+      raise Error, 'Heroku returned no releases' if list.empty?
+
+      now = @clock.call
+      newest = describe(list.first)
+      age = ((now - Time.iso8601(newest['created_at'])) / 60).floor
+      today = list.select { |r| r['status'] == 'succeeded' && Time.iso8601(r['created_at']) >= eastern_midnight(now) }
+      code = today.select { |r| r['description'].to_s.start_with?('Deploy ') }.map { |r| describe(r) }
+      counted = code.reject { |r| records_only.call(r['commit']) }
+      details = { 'newest' => newest, 'minutes_since_newest' => age,
+                  'code_releases_today_et' => counted.map { |r| r.slice('version', 'commit') },
+                  'cap' => cap }
+      reason = if newest['status'] == 'pending'
+                 "release v#{newest['version']} is still being made"
+               elsif age < minutes
+                 "release v#{newest['version']} (#{newest['description']}) went out #{age} min ago; " \
+                   "its #{minutes}-minute watch is not over"
+               elsif counted.size >= cap
+                 "#{counted.size} of #{cap} code releases already made today (US Eastern)"
+               end
+      return verdict('busy', details.merge('reason' => reason)) if reason
+
+      verdict('free', details)
     end
 
     # Waits until Heroku's current release runs `sha` (auto-deploy waits for CI
@@ -203,13 +260,16 @@ module AgentLoop
              bin/release-watch current
              bin/release-watch released <sha> [--wait-minutes 60]
              bin/release-watch watch <sha> --since <iso8601> [--minutes 30]
+             bin/release-watch slot [--minutes 30] [--cap 6]
              bin/release-watch rollback <version>
              bin/release-watch flag-off <name>
       env:   HEROKU_API_KEY [HEROKU_APP]; SENTRY_AUTH_TOKEN SENTRY_ORG SENTRY_PROJECT [SENTRY_URL]
-      exit:  0 ok/released/healthy, 1 failed/regressed/error, 2 timeout or Sentry unreadable, 3 blind, 64 usage
+      exit:  0 ok/released/healthy/free, 1 failed/regressed/error, 2 timeout, Sentry unreadable or slot busy,
+             3 blind, 64 usage
     TEXT
 
-    VERDICT_EXIT = { 'failed' => :bad, 'regressed' => :bad, 'timeout' => :undecided, 'unknown' => :undecided }.freeze
+    VERDICT_EXIT = { 'failed' => :bad, 'regressed' => :bad, 'timeout' => :undecided, 'unknown' => :undecided,
+                     'busy' => :undecided }.freeze
 
     def self.cli(argv, out: $stdout, watcher: new)
       command = argv.shift
@@ -238,6 +298,7 @@ module AgentLoop
       when 'released' then watcher.released(args.fetch(0), wait_minutes: opts.fetch('--wait-minutes', 60))
       when 'watch'
         watcher.watch(args.fetch(0), since: opts.fetch('--since'), minutes: opts.fetch('--minutes', 30))
+      when 'slot' then watcher.slot(minutes: opts.fetch('--minutes', 30), cap: opts.fetch('--cap', 6))
       when 'rollback' then watcher.rollback(args.fetch(0))
       when 'flag-off' then watcher.flag_off(args.fetch(0))
       else raise ArgumentError, "unknown command #{command.inspect}"
@@ -250,7 +311,7 @@ module AgentLoop
       until argv.empty?
         arg = argv.shift
         case arg
-        when '--wait-minutes', '--minutes' then opts[arg] = Integer(argv.shift)
+        when '--wait-minutes', '--minutes', '--cap' then opts[arg] = Integer(argv.shift)
         when '--since' then opts[arg] = argv.shift.to_s
         when /\A--/ then raise ArgumentError, "unknown option #{arg}"
         else args << arg
@@ -286,8 +347,27 @@ module AgentLoop
 
     # Newest first. A release made by a config change has the same slug as the
     # one before it, so the commit always comes from the slug.
-    def releases
-      heroku(:get, "/apps/#{app}/releases", headers: { 'Range' => 'version ..; order=desc, max=20' })
+    def releases(max: 20)
+      heroku(:get, "/apps/#{app}/releases", headers: { 'Range' => "version ..; order=desc, max=#{max}" })
+    end
+
+    # Midnight US Eastern (the daily release cap's day) before `utc`, in UTC.
+    # DST: second Sunday of March 2 AM to first Sunday of November 2 AM.
+    def eastern_midnight(utc)
+      offset = eastern_offset_hours(utc)
+      local = utc + (offset * 3600)
+      Time.utc(local.year, local.month, local.day) - (offset * 3600)
+    end
+
+    def eastern_offset_hours(utc)
+      dst_start = Time.utc(utc.year, 3, nth_sunday(utc.year, 3, 2).day, 7)
+      dst_end = Time.utc(utc.year, 11, nth_sunday(utc.year, 11, 1).day, 6)
+      utc >= dst_start && utc < dst_end ? -4 : -5
+    end
+
+    def nth_sunday(year, month, nth)
+      first = Date.new(year, month, 1)
+      first + ((7 - first.wday) % 7) + (7 * (nth - 1))
     end
 
     def describe(release)

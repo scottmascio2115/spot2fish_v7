@@ -131,3 +131,40 @@ flags:
       - app/controllers/trips_controller.rb
       - app/views/trips/_empty_state.html.erb
     metric: none (health; removes a false promise and stops collecting non-members' email addresses)
+
+  winter_species_content:
+    added: "2026-12-17"
+    summary: '"In winter and through the ice" section and fixed ice notice on species pages, from db/data/fish_winter.yml (I-052 Slice 1: S2F-086, S2F-087, S2F-088). Anonymous visitors, most readers of these pages, see it only at on: admins and pct:25 reach signed-in members only.'
+    class: ui
+    code:
+      - app/services/winter_species_notes.rb
+      - db/data/fish_winter.yml
+      - app/views/fish/_winter.html.erb
+      - app/views/fish/show.html.erb
+      - app/controllers/fish_controller.rb
+      - app/controllers/base_public_controller.rb
+      - app/helpers/fish_helper.rb
+      - app/controllers/marketing_controller.rb
+      - app/views/marketing/best_times_to_fish.html.erb
+    metric: none yet; weekly signups on /admin
+  trip_forecast:
+    added: "2026-12-18"
+    summary: Forecast card on the trip page, NWS periods per trip spot for members, 7 days out (S2F-080, S2F-081).
+    class: ui
+    code:
+      - app/services/trip_forecast.rb
+      - app/services/nws_forecast.rb
+      - app/controllers/trips_controller.rb
+      - app/views/trips/_forecast_card.html.erb
+      - app/views/trips/forecast.html.erb
+    metric: none yet; /admin Trip forecast panel (S2F-082) is required before trip_forecast goes past admins
+  smart_catch_form:
+    added: "2026-12-18"
+    summary: Catch form opens with your usual species on top, the spot of your catch from the last 12 hours and its recent bait (S2F-100).
+    class: ui
+    code:
+      - app/controllers/catches_controller.rb
+      - app/services/smart_catch_defaults.rb
+      - app/views/catches/_form.html.erb
+      - app/javascript/controllers/catch_prefill_controller.js
+    metric: /admin Smart catch form panel (share of prefilled form catches saved unchanged, catches per active angler), S2F-101; required before smart_catch_form goes past admins

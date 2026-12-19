@@ -5,7 +5,7 @@
 # records the preview text reads (a catch's species, a trophy's winning catch).
 # Rendered per row those are five-plus queries each; here they are a fixed
 # handful for the whole queue — one query per table, whatever mix of
-# Post/Spot/Catch/Comment/Trophy is in it.
+# Post/Spot/Catch/Comment/Trophy/SpotReport is in it.
 #
 # Admin::ReportsController builds one per request; ReportsHelper consults it.
 class ReportQueuePreload
@@ -54,10 +54,11 @@ class ReportQueuePreload
     authored.each { |record| record.association(:user).target = users[record.user_id] }
   end
 
-  # Everything with a plain `user_id`: single-author reportables, the catches
+  # Everything with a plain `user_id`: single-author reportables (bite reports
+  # included), the catches
   # behind trophies, and the reports themselves (their reporter).
   def authored
-    @authored ||= of_type('Post') + of_type('Comment') + catches + @reports
+    @authored ||= of_type('Post') + of_type('Comment') + of_type('SpotReport') + catches + @reports
   end
 
   def users

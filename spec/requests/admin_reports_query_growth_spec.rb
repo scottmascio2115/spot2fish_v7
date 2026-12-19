@@ -32,6 +32,16 @@ RSpec.describe 'Admin moderation queue: query growth', type: :request do
     expect(large.scan('value="Allow"').size + large.scan('>Allow<').size).to eq(10)
   end
 
+  it 'bite reports in the queue add no queries per item' do
+    grow = lambda do
+      2.times { report(create(:spot_report, note: 'Slow on top', ice_thickness_in: 8)) }
+    end
+    small, large = expect_flat_query_count(grow:) { get admin_reports_path }
+
+    expect(small.scan('Slow — Slow on top — Ice 8 in').size).to eq(2)
+    expect(large.scan('Slow — Slow on top — Ice 8 in').size).to eq(4)
+  end
+
   it 'marks exactly the authors over the suspension threshold' do
     offender = create(:user, display_name: 'Repeat Offender')
     User::POSTING_SUSPENSION_THRESHOLD.times { report(create(:post, user: offender)) }

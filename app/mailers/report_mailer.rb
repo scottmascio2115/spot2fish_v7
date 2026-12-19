@@ -6,7 +6,9 @@
 # content enters the review queue, via ReportNotificationJob.
 class ReportMailer < ApplicationMailer
   # Human label per reportable type for the subject/body copy.
-  CONTENT_LABELS = { 'Post' => 'post', 'Spot' => 'spot', 'Catch' => 'catch', 'Comment' => 'comment' }.freeze
+  CONTENT_LABELS = {
+    'Post' => 'post', 'Spot' => 'spot', 'Catch' => 'catch', 'Comment' => 'comment', 'SpotReport' => 'bite report'
+  }.freeze
 
   def content_under_review(reportable_type, reportable_id)
     reportable = reportable_type.constantize.find(reportable_id)

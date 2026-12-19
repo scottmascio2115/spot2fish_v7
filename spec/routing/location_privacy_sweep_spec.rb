@@ -38,6 +38,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     },
     'trips#index' => -> { [trips_path] },
     'trips#show' => -> { [trip_path(owner_trip)] },
+    'trips#forecast' => -> { [forecast_trip_path(owner_trip)] },
     'trips#new' => -> { [new_trip_path] },
     'trophies#index' => -> { [trophies_path] },
     'trophies#show' => -> { [trophy_path(trophy)] },

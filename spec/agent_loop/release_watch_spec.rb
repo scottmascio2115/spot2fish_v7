@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
 require 'stringio'
+require 'tmpdir'
 require_relative '../../script/agent_loop/release_watch'
 
 RSpec.describe AgentLoop::ReleaseWatch do
@@ -161,6 +163,98 @@ RSpec.describe AgentLoop::ReleaseWatch do
       result = watcher.watch(sha, since: start.iso8601, minutes: 30)
       expect(result['verdict']).to eq('unknown')
       expect(result['checks']).to eq(3)
+    end
+  end
+
+  describe '#slot' do
+    # start is 2026-12-12 18:00 UTC = 13:00 US Eastern (EST, UTC-5).
+    def rel(version, slug, minutes_ago, description, status: 'succeeded')
+      { 'version' => version, 'status' => status, 'current' => version == 50, 'slug' => { 'id' => slug },
+        'created_at' => (clock[0] - (minutes_ago * 60)).iso8601, 'description' => description }
+    end
+
+    let(:not_records) { ->(_commit) { false } }
+
+    before { slugs }
+
+    it 'is free when the newest release is older than the watch and the cap is not reached' do
+      fake_http.on('/releases', [200, [rel(50, 'new', 45, 'Deploy abc1234'), rel(49, 'old', 120, 'Deploy 0000000')]])
+      result = watcher.slot(minutes: 30, cap: 6, records_only: not_records)
+      expect(result).to include('verdict' => 'free', 'minutes_since_newest' => 45)
+      expect(result['code_releases_today_et'].size).to eq(2)
+      expect(fake_http.calls.first[3]).to include('Range' => 'version ..; order=desc, max=50')
+    end
+
+    it 'is busy while a flag change (a config-var release) is still inside its watch' do
+      fake_http.on('/releases', [200, [rel(50, 'new', 10, 'Set FEATURE_SPOT_PATTERNS config vars'),
+                                       rel(49, 'new', 90, 'Deploy abc1234')]])
+      result = watcher.slot(minutes: 30, cap: 6, records_only: not_records)
+      expect(result['verdict']).to eq('busy')
+      expect(result['reason']).to include('v50', 'FEATURE_SPOT_PATTERNS', '10 min ago')
+    end
+
+    it 'is busy while a release is still pending' do
+      fake_http.on('/releases', [200, [rel(50, 'new', 60, 'Deploy abc1234', status: 'pending')]])
+      expect(watcher.slot(records_only: not_records)['reason']).to include('still being made')
+    end
+
+    it 'counts only code deploys since midnight US Eastern, and not records-only ones, toward the cap' do
+      today = (1..6).map { |i| rel(50 - i + 1, 'new', 40 + i, "Deploy c#{i}") }
+      yesterday = rel(44, 'old', (13 * 60) + 5, 'Deploy y1') # 23:55 Eastern the day before
+      config = rel(43, 'old', 50, 'Set FEATURE_X config vars')
+      fake_http.on('/releases', [200, today + [config, yesterday]])
+      full = watcher.slot(cap: 6, records_only: not_records)
+      expect(full).to include('verdict' => 'busy')
+      expect(full['reason']).to include('6 of 6 code releases')
+      records = ->(commit) { commit == sha }
+      expect(watcher.slot(cap: 6, records_only: records)).to include('verdict' => 'free')
+    end
+
+    it 'uses daylight time in summer' do
+      clock[0] = Time.utc(2026, 7, 1, 4, 30) # 00:30 EDT on July 1
+      fake_http.on('/releases', [200, [rel(50, 'new', 20, 'Deploy abc1234'), rel(49, 'old', 40, 'Deploy 0000000')]])
+      result = watcher.slot(records_only: not_records)
+      expect(result['code_releases_today_et'].map { |r| r['version'] }).to eq([50]) # v49 was 23:50 EDT June 30
+    end
+
+    it 'exits 2 when busy and 0 when free' do
+      out = StringIO.new
+      fake_http.on('/releases', [200, [rel(50, 'new', 5, 'Deploy abc1234')]])
+      expect(described_class.cli(%w[slot --minutes 30 --cap 6], out: out, watcher: watcher)).to eq(2)
+      fake_http.on('/releases', [200, [rel(50, 'new', 31, 'Deploy abc1234')]])
+      expect(described_class.cli(%w[slot --minutes 30 --cap 6], out: out, watcher: watcher)).to eq(0)
+    end
+  end
+
+  describe AgentLoop::ReleaseWatch::GitRecords do
+    let(:repo) { Dir.mktmpdir }
+
+    after { FileUtils.rm_rf(repo) }
+
+    def commit(files)
+      files.each do |f|
+        FileUtils.mkdir_p(File.dirname(File.join(repo, f)))
+        File.write(File.join(repo, f), "#{f} #{rand}\n")
+      end
+      system('git', '-C', repo, 'add', '-A', exception: true)
+      system('git', '-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'c',
+             exception: true)
+      IO.popen(['git', '-C', repo, 'rev-parse', 'HEAD'], &:read).strip
+    end
+
+    before { system('git', 'init', '-q', repo, exception: true) }
+
+    it 'is true only when every changed file is a loop record' do
+      commit(['README.md'])
+      records = commit(['work/decisions.md', 'work/cards/S2F-001-x.md', 'work/releases/2026-12-16.md'])
+      template = commit(['work/cards/_template.md'])
+      code = commit(['work/ideas.md', 'app/models/user.rb'])
+      checker = described_class.new(repo: repo)
+      expect(checker.call(records)).to be(true)
+      expect(checker.call(template)).to be(false)
+      expect(checker.call(code)).to be(false)
+      expect(checker.call('')).to be(false)
+      expect(checker.call('f' * 40)).to be(false)
     end
   end
 

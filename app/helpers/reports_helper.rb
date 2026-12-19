@@ -29,8 +29,16 @@ module ReportsHelper
     when Comment then reportable.body
     when Catch   then [reportable.fish.name, reportable.notes.presence].compact.join(' — ')
     when Trophy  then trophy_preview(reportable)
+    when SpotReport then spot_report_preview(reportable)
     else capitalize_name(reportable.name) # Spot
     end
+  end
+
+  # Bite, note and ice thickness, e.g. "Hot — Perch on the drop-off — Ice 6.5 in".
+  def spot_report_preview(report)
+    ice = report.ice_thickness_in
+    ice &&= "Ice #{number_with_precision(ice, precision: 1, strip_insignificant_zeros: true)} in"
+    [SpotReport::BITE_LABELS[report.bite], report.note, ice].compact.join(' — ')
   end
 
   # Trophy has no free text — describe the record it represents instead.

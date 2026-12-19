@@ -11,7 +11,8 @@
 # BEFORE snapshot and the rules the constraint migrations document, exactly
 # which rows may be gone or changed afterwards, and requires the AFTER snapshot
 # to be that and nothing else, for every column of every table that existed
-# before. So a migration that drops one extra row, rewrites a value, or leaves
+# before (but a table the migrations are documented to drop, DROPPED_TABLES,
+# may be gone). So a migration that drops one extra row, rewrites a value, or leaves
 # a dirty row behind fails here, in any table, not only the ones it was meant
 # to touch.
 #
@@ -29,7 +30,7 @@ require_relative '../../lib/us_states'
 module UpgradePath
   class DataCheck
     # Tables the migrations create. They must be new, and empty.
-    NEW_TABLE = /\A(solid_queue_.+|photo_screenings|skipper_daily_reports)\z/
+    NEW_TABLE = /\A(solid_queue_.+|photo_screenings|skipper_daily_reports|spot_reports)\z/
     # Columns the migrations add to existing tables, with the value every
     # existing row must have afterwards.
     NEW_COLUMNS = {
@@ -44,6 +45,11 @@ module UpgradePath
     # becomes the full name and its updated_at moves forward.
     CONTENT = %w[users spots trips catches trophies posts comments likes recasts follows blocks reports
                  chats messages spot_shares trip_emails throttle_logs device_tokens fishes abraham_histories].freeze
+    # Tables a contract-step migration is documented to drop, after the code
+    # stopped using them (I-043: S2F-072 stopped all use, S2F-074 drops it;
+    # Scott approved deleting its rows 2026-12-17). Add a table here only with
+    # that approval.
+    DROPPED_TABLES = %w[trip_emails].freeze
     # seed.sql must really contain each kind of dirty row, or passing means nothing.
     MINIMUM_REMOVED = { 'user_spots' => 5_000, 'spot_trips' => 25_000, 'trip_users' => 25_000,
                         'email_prospects' => 10_000 }.freeze
@@ -75,6 +81,8 @@ module UpgradePath
       structure
       expected = expected_after_migration
       @before.each_key do |table|
+        next if dropped?(table)
+
         actual = @after.dig(table, 'rows') || []
         actual = bumped_spots(actual) if table == 'spots'
         compare(table, expected.fetch(table), actual)
@@ -109,12 +117,17 @@ module UpgradePath
     # Every table and column of the deployed schema is still there.
     def structure
       @before.each do |table, data|
+        next if dropped?(table)
         next failures << "#{table}: table is gone after the migrations" unless @after[table]
 
         gone = data['columns'] - @after[table]['columns']
         failures << "#{table}: column(s) #{gone.join(', ')} are gone after the migrations" if gone.any?
       end
     end
+
+    # A table the migrations are documented to drop, and did. While it is
+    # still there it is checked like any other.
+    def dropped?(table) = DROPPED_TABLES.include?(table) && !@after.key?(table)
 
     # ---- what the migrations are documented to do --------------------------
 
@@ -291,7 +304,12 @@ module UpgradePath
       expect('bulk spots by state', { 'Washington' => 600, 'Oregon' => 600, 'North Carolina' => 600, 'New York' => 600,
                                       'QC' => 600, 'ZZ' => 600, 'Georgia' => 600, '' => 600 },
              states.select { |id, _| id > 200_000 }.values.tally)
-      CONTENT_COUNTS.each { |table, count| expect("#{table} row count", count, rows[table].size) }
+      # A dropped table's seed rows are counted before the migrations, so the
+      # drop is still shown to have run over real rows.
+      CONTENT_COUNTS.each do |table, count|
+        seeded = dropped?(table) ? @before.dig(table, 'rows') || [] : rows[table]
+        expect("#{table} row count", count, seeded.size)
+      end
     end
 
     def expect(what, expected, actual)

@@ -51,3 +51,22 @@
     display: none;
   }
 }
+
+// Group heading inside the list ("Your usual" / "All species", S2F-100):
+// MD3 label-small, muted, not an option (role="presentation").
+.m3-combobox__group {
+  padding: 0.5rem 0.75rem 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.03125rem;
+  line-height: 1rem;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
+
+  &[hidden] {
+    display: none;
+  }
+}

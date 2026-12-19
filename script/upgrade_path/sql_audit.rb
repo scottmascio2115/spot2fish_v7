@@ -23,7 +23,9 @@
 #   * adding a NOT NULL column without a default (fails on a table with rows)
 #     or a column with a computed default (rewrites the table);
 #   * changing a column's type, renaming or dropping a column or table,
-#     adding a primary key or unique constraint directly, TRUNCATE;
+#     adding a primary key or unique constraint directly, TRUNCATE (but for
+#     the one documented drop of a table no code uses any more, DROPPED, which
+#     is only a brief exclusive lock);
 #   * writing to a live table other than the ones whose clean-up is documented
 #     and verified row by row by verify_data.rb, or a clean-up DELETE with no
 #     LIMIT (one unbounded statement holding its row locks until it ends);
@@ -48,6 +50,11 @@ module UpgradePath
     # only columns it may set (NormalizeLegacySpotStateCodes). verify_data.rb
     # checks the values row by row.
     REWRITTEN = { 'spots' => %w[state updated_at] }.freeze
+    # Tables a contract-step migration is documented to drop, after the code
+    # stopped using them (I-043: S2F-072 stopped all use, S2F-074 drops it;
+    # Scott approved deleting its rows 2026-12-17). Add a table here only with
+    # that approval.
+    DROPPED = %w[trip_emails].freeze
     BOOKKEEPING = %w[schema_migrations ar_internal_metadata].freeze
     STATEMENT = /\A\s+(?:[A-Z][\w:]*(?: [A-Z][\w:]*)* )?\((\d+(?:\.\d+)?)ms\)\s+(.*)\z/
     VERBS = %w[SELECT INSERT UPDATE DELETE WITH CREATE ALTER DROP TRUNCATE BEGIN COMMIT ROLLBACK SET RESET LOCK].freeze
@@ -172,6 +179,8 @@ module UpgradePath
         unsafe['index built without CONCURRENTLY'] unless sql.match?(/INDEX CONCURRENTLY/i)
       when /\ADROP INDEX/i
         unsafe['index dropped without CONCURRENTLY'] unless sql.match?(/INDEX CONCURRENTLY/i)
+      when /\ADROP TABLE (?:IF EXISTS )?(\w+)\s*\z/i
+        judge_drop(migration, statement, Regexp.last_match(1), unsafe)
       when /\A(TRUNCATE|DROP TABLE|LOCK TABLE)/i
         unsafe["#{Regexp.last_match(1).downcase} on a live table"]
       when /\A(DELETE FROM|UPDATE|INSERT INTO|WITH)\b/i
@@ -179,6 +188,15 @@ module UpgradePath
       when /\AALTER TABLE/i
         judge_alter(migration, statement, table, seen, unsafe)
       end
+    end
+
+    # A documented drop (DROPPED) is a brief ACCESS EXCLUSIVE lock, so it must
+    # run under a lock_timeout; a drop of any other table loses live rows.
+    def judge_drop(migration, statement, table, unsafe)
+      return unsafe['drop table on a live table'] unless DROPPED.include?(table)
+      return if statement.lock_timeout
+
+      migration.notes << "brief exclusive lock on #{table} taken with no lock_timeout: #{statement.sql[0, 110]}"
     end
 
     def judge_write(sql, table, unsafe)

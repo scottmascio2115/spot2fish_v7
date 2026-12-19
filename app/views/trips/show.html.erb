@@ -26,6 +26,10 @@
               </div>
             </div>
           <% else %>
+            <% if FeatureFlag.enabled?(:trip_forecast, current_user) %>
+              <% forecast = TripForecast.new(@trip) %>
+              <%= render 'trips/forecast_card', forecast: forecast unless forecast.window == :ended %>
+            <% end %>
             <%= turbo_frame_tag "spots" do %>
               <% @trip.spots.each do |spot| %>
                 <%= render partial: 'spots/spot', locals: { spot: spot } %>

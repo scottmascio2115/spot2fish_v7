@@ -161,6 +161,21 @@ RSpec.describe 'lookup-index and lock-timeout migrations', :without_transaction 
     end
   end
 
+  # S2F-074 drops trip_emails. The upgrade path replays every non-transactional
+  # migration after all of them ran, so this one meets a table that is gone.
+  describe 'a lookup index whose table a later migration dropped' do
+    it 'IndexTripEmailsOnEmail is a no-op once trip_emails is gone' do
+      connection.execute('DROP TABLE trip_emails')
+      connection.schema_cache.clear!
+
+      log = nil
+      expect { log = migrate(IndexTripEmailsOnEmail) }.not_to raise_error
+
+      expect(log).to include('trip_emails: table is gone (dropped by a later migration), no index to build')
+      expect(index('index_trip_emails_on_email')).to be_nil
+    end
+  end
+
   describe 'AddCreatorToTrips' do
     it 'rebuilds an INVALID creator index and finishes the foreign key' do
       connection.execute('ALTER TABLE trips ADD creator_id bigint')

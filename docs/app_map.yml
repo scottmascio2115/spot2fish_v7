@@ -74,6 +74,7 @@ features:
       public. Non-owners only see fuzzed coordinates. Mark Spot creates one from
       GPS in one tap. Spots are reverse-geocoded to city/state for card labels.
       Owners see a What works here panel from their own catches at the spot.
+      Bite reports (SpotReport): how a spot fished, crew-only for 7 days.
     routes: [/spots, /spots/:id, POST /spots/quick]
     code:
       - app/controllers/spots_controller.rb
@@ -96,6 +97,9 @@ features:
       - lib/tasks/spots.rake
       - lib/tasks/us_fishing_spots.rake
       - db/migrate/20261216100000_add_spot_patterns_seen_at_to_users.rb
+      - app/models/spot_report.rb
+      - db/migrate/20261217230000_create_spot_reports.rb
+      - spec/factories/spot_reports.rb
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -112,6 +116,8 @@ features:
       - spec/services/spot_patterns_spec.rb
       - spec/requests/spot_patterns_spec.rb
       - spec/migrations/add_spot_patterns_seen_at_to_users_spec.rb
+      - spec/models/spot_report_spec.rb
+      - spec/migrations/create_spot_reports_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
@@ -134,44 +140,58 @@ features:
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
       state's link carries from=spot_patterns.
+      Bite reports (S2F-089, no screen yet): SpotReport#viewable_by? and
+      SpotReport.crew_recent decide who sees one: the author always; anyone
+      else only if they own the spot or follow the author, within CREW_WINDOW
+      (7 days), not under review, not across a block, not a smoke-test author,
+      and they can view the spot. No public or feed scope ever includes them;
+      they carry no coordinates. Limits are on-create validations
+      (1 per spot per 6 hours, 20 per rolling day).
 
   - id: trips
     name: Trips
     summary: >-
       Group your spots into a trip with dates; members can view it and only
-      the creator can delete it. The Emails field (stored in trip_emails, never
-      sent: Trip::INVITES_ENABLED is false) is hidden and no longer stored
-      behind flag trip_form_without_emails; an AI trip summary email exists but
-      is switched off with invites.
-    routes: [/trips, /trips/:id]
+      the creator can delete it. The trip form's old Emails field (stored in
+      trip_emails, never sent) is hidden and no longer stored behind flag
+      trip_form_without_emails. Members see an NWS forecast card for trips
+      under way or starting within 7 days (flag trip_forecast).
+    routes: [/trips, /trips/:id, /trips/:id/forecast]
     code:
       - app/controllers/trips_controller.rb
       - app/models/trip.rb
       - app/models/spot_trip.rb
       - app/models/trip_user.rb
       - app/models/trip_email.rb
-      - app/jobs/add_user_to_trip.rb
-      - app/jobs/trip_summary_kickoff_job.rb
-      - app/mailers/trip_summary_mailer.rb
       - app/views/trips/**
-      - app/views/trip_summary_mailer/**
       - app/javascript/controllers/flatpickr_controller.js
       - app/javascript/controllers/combobox_controller.js
       - lib/tasks/trips.rake
+      - app/services/nws_forecast.rb
+      - app/services/trip_forecast.rb
     specs:
       - spec/models/trip_spec.rb
       - spec/controllers/trips_controller_spec.rb
       - spec/requests/trips_spec.rb
       - spec/requests/trips_query_growth_spec.rb
-      - spec/jobs/add_user_to_trip_spec.rb
-      - spec/jobs/trip_summary_kickoff_job_spec.rb
-      - spec/mailers/trip_summary_spec.rb
       - spec/system/trips_spec.rb
       - spec/tasks/trips_backfill_creators_spec.rb
       - spec/javascript/controllers/flatpickr_controller.test.js
       - spec/javascript/controllers/combobox_controller.test.js
-    skills: [skipper-ai]
-    notes: Trip summaries call Azure OpenAI, so the AI spend caps apply.
+      - spec/services/nws_forecast_spec.rb
+      - spec/services/trip_forecast_spec.rb
+      - spec/requests/trip_forecast_spec.rb
+      - spec/requests/trip_forecast_throttle_spec.rb
+    skills: [spot-privacy, frontend]
+    notes: >-
+      No invites and no AI: the switched-off invite jobs and trip summary email
+      were deleted (S2F-071).
+      NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
+      TripForecast (S2F-081): first 5 spots by name, periods on trip days in
+      the spot's local time, an 8 s NWS budget per frame and a stop after one
+      slow unavailable answer; the frame shows spot names only, and 404s
+      without calling NWS outside the 7-day window. GET and HEAD are throttled
+      per angler (30/10 min) and app-wide (120/min) in rack_attack.rb.
 
   - id: catches
     name: Catch logbook and species catalog data
@@ -188,12 +208,15 @@ features:
       - app/controllers/bite_mode_controller.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
+      - app/services/smart_catch_defaults.rb
+      - app/services/smart_catch_prefill.rb
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
+      - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
     specs:
@@ -204,9 +227,12 @@ features:
       - spec/requests/bite_mode_qa_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
+      - spec/services/smart_catch_defaults_spec.rb
+      - spec/services/smart_catch_prefill_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
+      - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
       catch_params never trusts a spot_id the user doesn't own. Species list is
@@ -229,6 +255,17 @@ features:
       on; new/create carry it in a hidden top-level `from` field (@from) so a
       failed save keeps it; edit/update never read `from`. Read only by
       AdminMetrics#spot_patterns_stats.
+      smart_catch_form (S2F-100): new puts the angler's top 5 own species
+      under Your usual, preselects the spot of their own catch from the last
+      12 hours, and prefills that spot's recent own bait
+      (BiteModeSession.recent_baits); edit is unchanged.
+      Prefill marker (S2F-101): when new prefilled a spot or bait it renders
+      top-level hidden prefill[spot_id] and prefill[bait] fields (@prefill, a
+      SmartCatchPrefill, outside catch[...]; the Stimulus spot change never touches them);
+      create, with smart_catch_form on, sets logged_via 'smart_form_kept' when
+      the saved spot and stripped bait equal them, else 'smart_form_changed',
+      unless spot_patterns already marked it; a failed save re-renders them; a
+      missing, lone-key or non-hash prefill is ignored; update never reads it.
 
   - id: trophies
     name: Trophy Case
@@ -557,8 +594,8 @@ features:
   - id: moderation
     name: Reports, photo moderation and the admin queue
     summary: >-
-      Any feed item can be reported and is hidden until an admin reviews it.
-      Uploaded photos must be images, have their GPS position stripped, and are
+      Any feed item (bite reports included) can be reported and is hidden
+      until an admin reviews it. Uploaded photos must be images, have their GPS position stripped, and are
       screened by Azure Content Safety.
     routes: [POST /reports, /admin/reports]
     code:
@@ -607,6 +644,7 @@ features:
       - spec/requests/reports_spec.rb
       - spec/requests/reports_limit_spec.rb
       - spec/requests/admin_reports_query_growth_spec.rb
+      - spec/helpers/reports_helper_spec.rb
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
@@ -631,7 +669,10 @@ features:
       share %, anglers who used it, catches per angler who logged; counts only,
       not flag-gated), and a "What works here" section (last 7 days: anglers
       shown the spot patterns panel, catches from its link, anglers who logged
-      from it, share of shown anglers who logged; counts only, not flag-gated).
+      from it, share of shown anglers who logged; counts only, not flag-gated),
+      and a "Smart catch form" section (last 7 days: form catches, prefilled
+      form catches, saved with the prefill unchanged, prefill kept %, catches
+      per angler who logged; counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch or saved a spot within 7 days, conversion %)
       behind the welcome_back flag. Behind the winback_email flag: a "Send
@@ -685,6 +726,11 @@ features:
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
       AnglerActivity.anglers only; link_pct a whole percent, 0 with nobody shown).
+      Smart catch form panel: logged_via smart_form_kept/smart_form_changed,
+      S2F-101 (admin/dashboard/_smart_catch_form renders
+      AdminMetrics#smart_catch_form_stats, one aggregate query, last 7 days,
+      AnglerActivity.anglers only; kept_pct a whole percent of prefilled form
+      catches, 0 with none).
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -762,8 +808,8 @@ features:
       footer's link) and List-Unsubscribe/-Post headers; call it before `mail`.
       No type: only when signed_unsubscribe is on for the recipient, else the
       footer keeps /email_enroll. A typed email (EmailPreferences::TYPES) always
-      gets its typed link. TripSummaryMailer and IosAnnouncementMailer (several
-      recipients / prospects) keep the /email_enroll footer.
+      gets its typed link. IosAnnouncementMailer (several recipients / prospects)
+      keeps the /email_enroll footer.
       The result links "Manage email settings" to /me/edit when the member has any email
       switch (any email switch flag, EmailPreferences::SWITCH_FLAGS via
       User#email_switch_types, checked for the token's member, never
@@ -798,7 +844,11 @@ features:
     name: Public SEO pages
     summary: >-
       Crawlable, no-login pages: public spot directory by state and city with a
-      map, species pages, spot finder, best times to fish (solunar), FAQ,
+      map, species pages (with a hand-written "In winter and through the ice"
+      section and fixed ice notice for species listed in db/data/fish_winter.yml,
+      behind winter_species_content), spot finder, best times to fish
+      (solunar, with a "Fishing this winter?" line linking each catalog
+      species in that file to its #winter section, behind the same flag), FAQ,
       sitemap, and the anonymous landing page.
     routes: [/, /fishing-spots, /fishing-spots/map, /fishing-spots/state/:state, /fishing-spots/:slug, /fish, /fish/:slug, /fishing-spot-finder, /best-times-to-fish, /faq, /sitemap.xml, /terms-and-conditions, /privacy-policy]
     code:
@@ -812,6 +862,8 @@ features:
       - app/services/public_spot_search.rb
       - app/services/landing_stats.rb
       - app/services/moon_phase.rb
+      - app/services/winter_species_notes.rb
+      - db/data/fish_winter.yml
       - app/helpers/fish_helper.rb
       - app/helpers/home_helper.rb
       - app/helpers/seo_helper.rb
@@ -833,6 +885,8 @@ features:
       - spec/models/spot_seo_spec.rb
       - spec/services/public_spot_search_spec.rb
       - spec/services/moon_phase_spec.rb
+      - spec/services/winter_species_notes_spec.rb
+      - spec/helpers/fish_helper_spec.rb
       - spec/helpers/seo_helper_spec.rb
       - spec/requests/home_spec.rb
       - spec/requests/public_spots_spec.rb
@@ -963,6 +1017,7 @@ features:
     code:
       - app/helpers/application_helper.rb
       - app/helpers/material_helper.rb
+      - app/builders/combobox_fields.rb
       - app/helpers/time_helper.rb
       - app/views/layouts/application.html.erb
       - app/views/layouts/_flash_messages.html.erb
@@ -987,6 +1042,7 @@ features:
     specs:
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
+      - spec/builders/combobox_fields_spec.rb
       - spec/helpers/time_helper_spec.rb
       - spec/requests/font_loading_spec.rb
       - spec/lib/material_symbols_spec.rb

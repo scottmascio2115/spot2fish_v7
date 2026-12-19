@@ -51,10 +51,22 @@ if command -v redis-server >/dev/null && ! redis-cli ping >/dev/null 2>&1; then
   redis-server --daemonize yes >/dev/null 2>&1 && log "started Redis"
 fi
 
-bundle check >/dev/null 2>&1 || bundle install --jobs 8 >/dev/null 2>&1 || log "bundle install failed"
+# Gems. A fresh Ruby can leave the first install half done (a flaky download,
+# or a native extension racing the parallel jobs), so try twice, the second
+# time one job at a time, and say why if it still fails.
+if ! bundle check >/dev/null 2>&1; then
+  bundle install --jobs 8 >/dev/null 2>&1 ||
+    bundle install --jobs 1 --retry 3 >/tmp/session-start-bundle.log 2>&1 || {
+      log "bundle install failed; last lines of /tmp/session-start-bundle.log:"
+      tail -5 /tmp/session-start-bundle.log | sed 's/^/[session-start]   /'
+    }
+fi
 yarn install --frozen-lockfile >/dev/null 2>&1 || log "yarn install failed"
 (yarn build && yarn build:css) >/dev/null 2>&1 || log "asset build failed (request and system specs need it)"
-RAILS_ENV=test bin/rails db:prepare >/dev/null 2>&1 || log "test DB prepare failed"
+RAILS_ENV=test bin/rails db:prepare >/tmp/session-start-db.log 2>&1 || {
+  log "test DB prepare failed; last lines of /tmp/session-start-db.log:"
+  tail -5 /tmp/session-start-db.log | sed 's/^/[session-start]   /'
+}
 
 log "ready: bin/spec-for for the inner loop, bin/verify before hand-off"
 exit 0
