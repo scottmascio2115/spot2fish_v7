@@ -1,7 +1,7 @@
 ---
 id: S2F-111
 title: Remove three unused User methods (official_accounts, liked?, angler_details?)
-status: in_review
+status: ready_to_release
 idea: I-073
 branch: card/S2F-111-unused-user-methods
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [test]
 attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: 355
 ---
 
@@ -80,3 +80,14 @@ Note for the orchestrator (not a criterion): `hard_stop: [gate_integrity]` cites
 Verdict: pass
 
 - 2026-12-19 orchestrator: review finding 1 (missing ## Dev) fixed; gate_integrity approval recorded in work/decisions.md (Scott, project chat 2026-12-19T14:53:58Z, "sure"). attempts.review: 1.
+
+## Risk
+History: round 1 (this one).
+
+Verdict: auto_merge
+Tier: medium. Structural points: 20 (auth: app/models/user.rb). 3 files, 34 lines.
+Coverage: changed executable lines 0/0 (deletion only; 100.0%), tier needs 90%. Suite line coverage 97.77%.
+Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5412 examples, 0 failures, 63 pending. System specs (feed_spec.rb like examples) rely on CI.
+CI gate on 37907b70: completed, success.
+Gaps: none.
+Hard stops: gate_integrity (deleted two model examples in spec/models/user_profile_spec.rb), cleared for this card only by Scott's own "sure" at 2026-12-19T14:53:58Z, logged in work/decisions.md. The script itself reported no hard stop.
