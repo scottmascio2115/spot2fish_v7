@@ -36,7 +36,7 @@ bin/brakeman       # security scan (binstub adds --ensure-latest; gate uses bund
 bin/sentry-sync intake|record|resolve  # weekly Sentry hand-off for /feature-loop sentry (only writer to Sentry; docs/agent_workflow.md step 1e)
 bin/release-watch check|current|released <sha>|watch <sha>|slot|rollback <v>|flag-off <name>  # post-deploy stage for the release-watcher agent: Heroku released it? Sentry quiet for 30 min? undo (docs/agent_workflow.md step 8b); slot = may the next card merge (any release's watch over, daily cap)
 bin/catch-up-check --old-base A --old-head B --new-main C --new-head D  # is a card's catch-up merge clean (docs/agent_workflow.md step 7)
-bin/linkedin-post status|check <draft>|publish <draft>  # loop step 8d: post a feature that reached everyone to Scott's LinkedIn (first 5 need his merge, then automatic; 1/day, 3/week); bin/linkedin-auth renews the 60-day token on Scott's machine
+bin/linkedin-post status|check <draft>|publish <draft>  # loop step 8d: post a feature that reached everyone to the Spot2Fish LinkedIn page (first 5 need his merge, then automatic; 1/day, 3/week); bin/linkedin-auth renews the 60-day token on Scott's machine
 bin/flag status|advance <name> --approved-by will-it-break,good-for-anglers|back <name>|cleanup  # feature-flag rollout, one stage at a time, then removal of retired or killed flags (flag-rollout skill, docs/feature_flags.yml)
 bin/post-deploy-check <https-url> [sha]  # post-deploy gate: curl checks of a live release (run by smoke.yml, then Playwright)
 bin/rails db:seed  # seed dev data: idempotent + deterministic; QA fixture users in the run-app skill (password "password")

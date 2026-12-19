@@ -20,7 +20,14 @@ module AgentLoop
   #                                       post it (once), record it in posted.yml;
   #                                       --scott-approved only when Scott said
   #                                       "post it" in the conversation (/announce)
-  #   bin/linkedin-post whoami            the member the token posts as
+  #   bin/linkedin-post whoami            the member the token belongs to
+  #   bin/linkedin-post pages             the company pages that member administers
+  #
+  # Posts go out as the Spot2Fish company page (Scott, 2026-12-19), never as a
+  # person: the author is the `LinkedIn author` Settings row, an
+  # urn:li:organization, and posting needs the Community Management API's
+  # w_organization_social scope on the token. `bin/linkedin-post pages` lists
+  # the pages the token's member administers.
   #
   # Scott's rule (2026-12-19): he approves the first posts (`LinkedIn approvals
   # first` in the Settings table) by merging a `LinkedIn post:` PR that holds
@@ -113,7 +120,8 @@ module AgentLoop
         'approvals_first' => row.call('LinkedIn approvals first')[/\d+/].to_i,
         'per_day' => row.call('LinkedIn posts per day')[/\d+/].to_i,
         'per_week' => row.call('LinkedIn posts per week')[/\d+/].to_i,
-        'token_expires' => row.call('LinkedIn token expires')[/\d{4}-\d{2}-\d{2}/]
+        'token_expires' => row.call('LinkedIn token expires')[/\d{4}-\d{2}-\d{2}/],
+        'author' => row.call('LinkedIn author')[/urn:li:organization:\d+/].to_s
       }
     end
 
@@ -122,13 +130,19 @@ module AgentLoop
       File.exist?(path) ? Array(YAML.safe_load_file(path, permitted_classes: [Date, Time])) : []
     end
 
+    # Posts by the configured page only: approvals, pacing and "posted before"
+    # are per page (the first post went to Scott's profile by mistake and
+    # still counts for nothing here).
+    def page_posts(author = settings['author']) = posted.select { |p| p['author'] == author }
+
     def status
       s = settings
-      log = posted
+      log = page_posts(s['author'])
       now = @clock.call
       days_left = s['token_expires'] && (Date.parse(s['token_expires']) - now.to_date).to_i
       {
         'mode' => s['mode'],
+        'author' => s['author'].empty? ? nil : s['author'],
         'approvals_left' => [s['approvals_first'] - log.size, 0].max,
         'posted' => log.size,
         'posted_today' => recent(log, now, 1),
@@ -174,6 +188,10 @@ module AgentLoop
       unless MODES.include?(s['mode'])
         return verdict('refused', 'problems' => ["unknown LinkedIn posting mode #{s['mode'].inspect}"])
       end
+      if s['author'].nil?
+        return verdict('refused', 'problems' => ['set `LinkedIn author` to the Spot2Fish page ' \
+                                                 '(urn:li:organization:<id>, from bin/linkedin-post pages)'])
+      end
       return verdict('posted', 'note' => 'already posted', 'source' => draft.source) if posted_source?(draft.source)
 
       needs_scott = s['mode'] == 'approve-first' && s['approvals_left'].positive?
@@ -191,7 +209,7 @@ module AgentLoop
       end
       return verdict('blind', 'note' => 'LinkedIn token expired: Scott runs bin/linkedin-auth') if token_expired?(s)
 
-      body = payload(draft, author: author_urn)
+      body = payload(draft, author: s['author'])
       return verdict('dry_run', 'payload' => body) if dry_run
 
       code, resp, headers = request(:post, '/rest/posts', JSON.generate(body))
@@ -206,7 +224,17 @@ module AgentLoop
       code, body, = request(:get, '/v2/userinfo')
       raise Error, "LinkedIn answered #{code}: #{body[0, 200]}" unless code == 200
 
-      { 'author' => "urn:li:person:#{JSON.parse(body).fetch('sub')}" }
+      { 'member' => "urn:li:person:#{JSON.parse(body).fetch('sub')}" }
+    end
+
+    def pages
+      code, body, = request(:get, '/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED')
+      unless code == 200
+        raise Error, "LinkedIn answered #{code}: #{body[0, 200]} (the token needs r_organization_admin, " \
+                     'from the Community Management API)'
+      end
+
+      { 'pages' => JSON.parse(body).fetch('elements', []).map { |e| e['organization'] || e['organizationTarget'] } }
     end
 
     def payload(draft, author:)
@@ -243,9 +271,10 @@ module AgentLoop
           { 'verdict' => bad.empty? ? 'ok' : 'refused', 'problems' => bad }
         when 'publish' then poster.publish(argv.fetch(0), dry_run: dry_run, scott_approved: scott_approved)
         when 'whoami' then poster.whoami
+        when 'pages' then poster.pages
         else
           out.puts 'usage: bin/linkedin-post status | check <draft> | ' \
-                   'publish <draft> [--dry-run] [--scott-approved] | whoami'
+                   'publish <draft> [--dry-run] [--scott-approved] | whoami | pages'
           return EXIT[:usage]
         end
       out.puts JSON.pretty_generate(result)
@@ -268,7 +297,7 @@ module AgentLoop
 
     def posted_path = File.join(root, 'work/announcements/posted.yml')
 
-    def posted_source?(source) = posted.any? { |p| p['source'] == source }
+    def posted_source?(source) = page_posts.any? { |p| p['source'] == source }
 
     def recent(log, now, days)
       log.count { |p| (now - Time.parse(p['posted_at'].to_s)) < days * 86_400 }
@@ -282,8 +311,6 @@ module AgentLoop
     end
 
     def token_expired?(status) = status['token_days_left']&.negative?
-
-    def author_urn = env['LINKEDIN_AUTHOR_URN'].to_s.empty? ? whoami['author'] : env['LINKEDIN_AUTHOR_URN']
 
     # The token is normally a network secret the sandbox proxy adds to
     # requests for api.linkedin.com; LINKEDIN_ACCESS_TOKEN is the fallback
@@ -299,8 +326,8 @@ module AgentLoop
     end
 
     def record(draft, urn)
-      log = posted << { 'source' => draft.source, 'draft' => relative(draft.path), 'urn' => urn,
-                        'posted_at' => @clock.call.iso8601 }
+      log = posted << { 'source' => draft.source, 'draft' => relative(draft.path), 'author' => settings['author'],
+                        'urn' => urn, 'posted_at' => @clock.call.iso8601 }
       File.write(posted_path, YAML.dump(log))
       text = File.read(draft.path)
       File.write(draft.path, text.sub(/^status:\s*approved\b.*$/, "status: posted\nurn: #{urn}"))

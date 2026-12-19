@@ -12,6 +12,7 @@ RSpec.describe AgentLoop::LinkedIn do
   let(:mode) { 'approve-first' }
   let(:token_expires) { '2027-02-10' }
   let(:on_main) { false }
+  let(:author) { 'urn:li:organization:777' }
   let(:fake_http) do
     Class.new do
       attr_reader :calls
@@ -52,6 +53,7 @@ RSpec.describe AgentLoop::LinkedIn do
       | LinkedIn posts per day | 1 |
       | LinkedIn posts per week | 3 |
       | LinkedIn token expires | #{token_expires} |
+      | LinkedIn author | #{author} (the Spot2Fish page) |
     MD
   end
 
@@ -118,12 +120,12 @@ RSpec.describe AgentLoop::LinkedIn do
         expect(url).to eq('https://api.linkedin.com/rest/posts')
         expect(headers).to include('LinkedIn-Version' => '202611', 'X-Restli-Protocol-Version' => '2.0.0')
         payload = JSON.parse(body)
-        expect(payload['author']).to eq('urn:li:person:abc123')
+        expect(payload['author']).to eq('urn:li:organization:777')
         expect(payload['commentary']).to include('#icefishing').and include('Ice is on')
         expect(payload['content']['article']).to include('source' => 'https://www.spot2fish.com/spots')
         expect(File.read(path)).to include("status: posted\nurn: urn:li:share:42")
-        expect(YAML.load_file(File.join(root, 'work/announcements/posted.yml')).first['source'])
-          .to eq('work/cards/S2F-090.md')
+        expect(YAML.load_file(File.join(root, 'work/announcements/posted.yml')).first)
+          .to include('source' => 'work/cards/S2F-090.md', 'author' => 'urn:li:organization:777')
 
         expect(poster.publish(path)['verdict']).to eq('refused') # status is now posted
       end
@@ -132,7 +134,7 @@ RSpec.describe AgentLoop::LinkedIn do
     context 'when the approvals are used up (auto from then on)' do
       before do
         log(*Array.new(5) do |i|
-          { 'source' => "old-#{i}", 'posted_at' => (now - (86_400 * (10 + i))).iso8601 }
+          { 'source' => "old-#{i}", 'author' => author, 'posted_at' => (now - (86_400 * (10 + i))).iso8601 }
         end)
       end
 
@@ -141,14 +143,18 @@ RSpec.describe AgentLoop::LinkedIn do
       end
 
       it 'never posts the same source twice' do
-        log({ 'source' => 'work/cards/S2F-090.md', 'posted_at' => (now - 864_000).iso8601 },
-            *Array.new(5) { |i| { 'source' => "old-#{i}", 'posted_at' => (now - 2_000_000).iso8601 } })
+        log({ 'source' => 'work/cards/S2F-090.md', 'author' => author, 'posted_at' => (now - 864_000).iso8601 },
+            *Array.new(5) do |i|
+              { 'source' => "old-#{i}", 'author' => author, 'posted_at' => (now - 2_000_000).iso8601 }
+            end)
         expect(poster.publish(draft)).to include('verdict' => 'posted', 'note' => 'already posted')
         expect(fake_http.calls).to be_empty
       end
 
       it 'keeps to one post a day' do
-        log(*Array.new(5) { |i| { 'source' => "old-#{i}", 'posted_at' => (now - 3600 - (i * 2_000_000)).iso8601 } })
+        log(*Array.new(5) do |i|
+          { 'source' => "old-#{i}", 'author' => author, 'posted_at' => (now - 3600 - (i * 2_000_000)).iso8601 }
+        end)
         expect(poster.publish(draft)['verdict']).to eq('wait')
       end
 
@@ -160,7 +166,26 @@ RSpec.describe AgentLoop::LinkedIn do
       it 'dry-runs without posting' do
         result = poster.publish(draft, dry_run: true)
         expect(result['verdict']).to eq('dry_run')
-        expect(fake_http.calls.map(&:first)).to eq([:get])
+        expect(fake_http.calls).to be_empty
+      end
+
+      it 'does not count posts made as another author (Scott\'s profile) toward the page' do
+        log({ 'source' => 'work/cards/S2F-090.md', 'author' => 'scott-personal-profile',
+              'posted_at' => (now - 600).iso8601 },
+            *Array.new(5) do |i|
+              { 'source' => "old-#{i}", 'author' => author, 'posted_at' => (now - 2_000_000).iso8601 }
+            end)
+        expect(poster.publish(draft)).to include('verdict' => 'posted', 'urn' => 'urn:li:share:42')
+      end
+    end
+
+    context 'when no company page is set' do
+      let(:author) { 'not set' }
+      let(:on_main) { true }
+
+      it 'refuses rather than post as a person' do
+        expect(poster.publish(draft)['problems'].first).to include('LinkedIn author')
+        expect(fake_http.calls).to be_empty
       end
     end
 
@@ -175,12 +200,24 @@ RSpec.describe AgentLoop::LinkedIn do
     context 'when the token expired' do
       let(:token_expires) { '2026-12-01' }
 
-      before { log(*Array.new(5) { |i| { 'source' => "old-#{i}", 'posted_at' => (now - 2_000_000).iso8601 } }) }
+      before do
+        log(*Array.new(5) do |i|
+          { 'source' => "old-#{i}", 'author' => author, 'posted_at' => (now - 2_000_000).iso8601 }
+        end)
+      end
 
       it 'is blind and asks for bin/linkedin-auth' do
         expect(poster.publish(draft)).to include('verdict' => 'blind')
         expect(poster.status['token_warning']).to include('bin/linkedin-auth')
       end
+    end
+  end
+
+  describe '#pages' do
+    it 'lists the pages the member administers' do
+      allow(fake_http).to receive(:call)
+        .and_return([200, JSON.generate('elements' => [{ 'organization' => 'urn:li:organization:777' }]), {}])
+      expect(poster.pages).to eq('pages' => ['urn:li:organization:777'])
     end
   end
 

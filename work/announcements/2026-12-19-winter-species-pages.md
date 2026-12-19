@@ -3,9 +3,8 @@ source: flag:winter_species_content
 link: https://www.spot2fish.com/fish/yellow-perch#winter
 link_title: Yellow perch in winter and through the ice | Spot2Fish
 link_description: Where yellow perch hold in cold water, early versus late ice, and the baits that usually work.
-status: posted
-urn: urn:li:share:7540157038870372352
-approved_by: scott
+status: draft
+personal_post: urn:li:share:7540157038870372352
 ---
 
 # Winter and ice notes on public species pages
@@ -16,13 +15,13 @@ Found a school of perch under the ice, but only the small ones are biting? Move.
 
 That is one of the notes on the new winter section of the Spot2Fish species pages. Each ice-relevant freshwater species now has a short, hand-written "In winter and through the ice" section: where it holds in cold water, early versus late ice, and the baits and presentations anglers usually reach for.
 
-I added it because winter is when northern anglers do their planning and their fishing in the same week, and most fish pages go quiet from December to March. You do not need an account to read it.
+We added it because winter is when northern anglers do their planning and their fishing in the same week, and most fish pages go quiet from December to March. You do not need an account to read it.
 
 Spot2Fish does not report or judge ice conditions. Each page says so and points you to your state fish and wildlife agency before you go out.
 
 Yellow perch is a good one to start with, linked below.
 
-If you fish hard water, which species should I add next?
+If you fish hard water, which species should we add next?
 
 #fishing #icefishing #angling #buildinpublic
 

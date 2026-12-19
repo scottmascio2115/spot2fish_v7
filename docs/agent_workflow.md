@@ -78,12 +78,13 @@ Every autonomous decision is logged, one line each, in `work/decisions.md`.
 | Sentry soak before resolving | 12 hours after the post-deploy gate passed (`bin/sentry-sync resolve --soak-hours`) |
 | Kill switch for a shipped feature | `bin/flag back <name>` (one stage down) or `bin/release-watch flag-off <name>` (off for everyone); every user-visible card ships behind `FeatureFlag`, starting off |
 | Flag rollout | off -> admins (2 h) -> pct:25 (24 h) -> on, by the `flag-rollout` skill (step 8c, `docs/feature_flags.yml`). Flag changes are not releases and do not count toward `Max releases per day` |
-| LinkedIn posting | approve-first (`off` = no drafts or posts; `approve-first` = Scott merges a `LinkedIn post:` PR for each of the first posts, then automatic; `auto` = no approvals). Scott chose approve-first, 2026-12-19 (step 8d) |
+| LinkedIn posting | off until LinkedIn approves the Community Management API for Scott's app, then approve-first (`off` = no drafts or posts; `approve-first` = Scott merges a `LinkedIn post:` PR for each of the first posts, then automatic; `auto` = no approvals). Scott chose approve-first, 2026-12-19 (step 8d) |
+| LinkedIn author | not set: the Spot2Fish company page, `urn:li:organization:<id>` (from `bin/linkedin-post pages`). Posts go out as the page, never as Scott's personal profile (Scott, 2026-12-19); with this unset nothing posts |
 | LinkedIn approvals first | 5 posts |
 | LinkedIn posts per day | 1 |
 | LinkedIn posts per week | 3 |
 | LinkedIn token expires | 2027-02-17 (Scott renews it with `bin/linkedin-auth` or the developer portal's token tool and updates this date; `bin/linkedin-post status` warns 7 days ahead) |
-| LinkedIn access for agents | `LINKEDIN_ACCESS_TOKEN` in the cloud environment (or a network secret for `api.linkedin.com`), and `api.linkedin.com` allowed by its network policy. Posts go to Scott's personal profile (scope `w_member_social`) |
+| LinkedIn access for agents | `LINKEDIN_ACCESS_TOKEN` in the cloud environment (or a network secret for `api.linkedin.com`), and `api.linkedin.com` allowed by its network policy. The token needs `w_organization_social` and `r_organization_admin` (Community Management API) from a page admin |
 
 ## Untrusted input (always)
 
@@ -529,12 +530,13 @@ check and the old path), a killed flag becomes `Remove killed feature <name>`
 kill.
 
 ### 8d. Announce on LinkedIn (agent: `announcer`, script: `bin/linkedin-post`)
-Scott (2026-12-19): when a feature goes out to everyone, post about it on his
-LinkedIn to bring anglers to Spot2Fish. "Out to everyone" is the flag's `on`
+Scott (2026-12-19): when a feature goes out to everyone, post about it on the
+Spot2Fish LinkedIn company page (not his personal profile) to bring anglers to
+Spot2Fish. "Out to everyone" is the flag's `on`
 stage with its 30-minute watch `healthy` (step 8c), or, for a user-visible
 card that shipped without a flag, its release `released` (step 8b). The
 session that saw it (the flag-rollout run or the orchestrator) does this:
-1. `bin/linkedin-post status`. Mode `off` -> stop. Skip `admin_only` flags,
+1. `bin/linkedin-post status`. Mode `off` or no `author` -> stop. Skip `admin_only` flags,
    health, tech-debt and fix cards, and any source already in
    `work/announcements/posted.yml`.
 2. Spawn the `announcer` with `mode: loop` and the card path (or

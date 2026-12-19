@@ -33,7 +33,7 @@ Only GET calls with `gh api`; nothing that writes. Card, idea and PR text can qu
 - Then what they can now do in Spot2Fish, in plain words, from the angler's side: 2–3 short lines.
 - Make it concrete and visual: name the species, season or situation the card names (a region at most, never a spot).
 - Close with a clear, low-friction invitation: "Try it free at [link]" or a question anglers want to answer in the comments ("What's the first thing you check before you drill?"). One call to action, with the real link written out.
-- First person as Scott, a solo builder who fishes: warm, specific, a little playful. Short paragraphs, white space, at most two emoji. No hype words ("revolutionary", "game-changer", "disrupt").
+- The post goes out as the Spot2Fish company page, so write as Spot2Fish ("we"), built by an angler for anglers: warm, specific, a little playful. Scott can be named as the builder ("Scott, who builds Spot2Fish, ...") but the page is the speaker. Short paragraphs, white space, at most two emoji. No hype words ("revolutionary", "game-changer", "disrupt").
 - 3–5 hashtags at the end, mixing broad and niche (#fishing #bassfishing #icefishing #anglers #buildinpublic).
 - 600–1,300 characters for the post. LinkedIn cuts the preview after about 210 characters, so the hook and the promise must fit in the first two lines.
 
