@@ -512,6 +512,112 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Trip forecast (S2F-082): admin-only, shown whatever the trip_forecast flag stage.
+    describe 'the trip forecast section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#trip-forecast')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def shown(**attrs)
+        create(:user, **attrs).tap { |angler| angler.update_column(:trip_forecast_seen_at, now - 1.day) }
+      end
+
+      it 'dashboard shows the trip forecast panel' do
+        create(:catch, :spotless, user: shown, created_at: now - 1.day)
+        shown
+        shown
+        shown(smoke_test: true)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Trip forecast')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'Anglers shown the forecast card on a trip page in the last 7 days, and how many of them logged a ' \
+          'catch, saved a spot or posted a bite report in the same 7 days. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Anglers shown a forecast' => '3', 'Of them, active' => '1', 'Shown anglers who were active' => '33%'
+        )
+        # Rendered right after the what works here panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 1)
+      end
+
+      it 'trip forecast panel shows counts only' do
+        angler = shown(display_name: 'ForecastName', email: 'forecast@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        trip = create(:trip, name: 'Secret Lake Weekend', users: [angler], creator: angler,
+                             start_date: now, end_date: now + 1.day)
+        trip.spots << spot
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['Of them, active']).to eq('1')
+        expect(html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        expect(html).not_to include(trip.name, "/trips/#{trip.id}")
+        expect(html).not_to include(spot.name, '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'trip forecast panel shows zeros with trip_forecast off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:trip_forecast, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Anglers shown a forecast' => '0', 'Of them, active' => '0', 'Shown anglers who were active' => '0%'
+        )
+      end
+
+      # End to end in Ruby: a member opens a trip's forecast frame, then logs a
+      # catch, and the panel counts them as shown and active.
+      it 'counts a member shown the forecast who was active' do
+        allow(NwsForecast).to receive(:for).and_return(NwsForecast::Result.new(status: :outside_coverage, periods: []))
+        sign_out admin
+        member = create(:user)
+        trip = create(:trip, users: [member], creator: member, start_date: now, end_date: now + 1.day)
+        trip.spots << create(:spot, users: [member])
+        sign_in member
+        get forecast_trip_path(trip)
+        expect(response).to have_http_status(:ok)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Anglers shown a forecast' => '1', 'Of them, active' => '1', 'Shown anglers who were active' => '100%'
+        )
+      end
+
+      it 'refuses the dashboard, trip forecast included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Trip forecast')
+      end
+    end
+
     # Smart catch form (S2F-101): admin-only, shown whatever the smart_catch_form flag stage.
     describe 'the smart catch form section on the dashboard' do
       include ActiveSupport::Testing::TimeHelpers
@@ -555,9 +661,10 @@ RSpec.describe 'Admin', type: :request do
           'Form catches' => '4', 'Prefilled form catches' => '3', 'Saved with prefill unchanged' => '2',
           'Prefill kept' => '67%', 'Catches per angler who logged' => '2.5'
         )
-        # Rendered right after the what works here panel.
+        # Rendered right after the what works here panel and its trip forecast neighbour (S2F-082).
         ids = response.parsed_body.css('section.admin-section').pluck('id')
-        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 1)
+        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 2)
+        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 1)
       end
 
       it 'smart catch form panel shows counts only' do

@@ -1036,6 +1036,10 @@ test.describe('angler journeys', () => {
     const spotPatterns = admin.locator('#spot-patterns');
     await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();
     await expect(spotPatterns).toContainText('Shown anglers who logged');
+    // S2F-082: the trip forecast panel (counts only) shows whatever the flag stage.
+    const tripForecast = admin.locator('#trip-forecast');
+    await expect(tripForecast.getByRole('heading', { name: 'Trip forecast', exact: true })).toBeVisible();
+    await expect(tripForecast).toContainText('Shown anglers who were active');
     // S2F-101: the smart catch form panel (counts only) shows whatever the flag stage.
     const smartForm = admin.locator('#smart-catch-form');
     await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();

@@ -150,4 +150,24 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
     get forecast_trip_path(trip_for(sixth))
     expect(response).to have_http_status(:too_many_requests)
   end
+
+  # The admin Trip forecast panel (S2F-082): rack-attack answers before the
+  # controller, so a 429 never marks the angler as shown.
+  it 'records nothing for a throttled request' do
+    anglers = create_list(:user, 5)
+    anglers.each do |angler|
+      trip = trip_for(angler)
+      sign_in angler
+      24.times { get forecast_trip_path(trip) }
+      sign_out angler
+    end
+    sixth = create(:user)
+    sign_in sixth
+
+    get forecast_trip_path(trip_for(sixth))
+
+    expect(response).to have_http_status(:too_many_requests)
+    expect(sixth.reload.trip_forecast_seen_at).to be_nil
+    expect(anglers.first.reload.trip_forecast_seen_at).to be_present
+  end
 end
