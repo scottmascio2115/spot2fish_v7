@@ -1,7 +1,7 @@
 ---
 id: S2F-091
 title: Your crew's recent bite reports on a spot page ("Slow bite, 2 days ago"), owners and followers only
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-091-crew-bite-reports-on-spot
 depends_on: [S2F-089, S2F-090]   # rules (crew_recent, viewable_by?); helper, flag and registry entry
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: 350
 ---
 
@@ -88,33 +88,23 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Seen, not fixed (unrelated to this card): `spec/requests/spot_patterns_spec.rb` "renders no coordinates in the panel" failed once in a broad local run (seed 44066): the spot factory's random coordinates rounded to "2.5", which matched a "12.5" catch length in the panel. Passes on rerun; no open health idea found. Local system specs fail here only because the sandbox's chromedriver (147) does not match its Chrome (158).
 
 ## Review
-History: round 1 (2026-12-18) approve.
+History: round 1 (2026-12-18) approve on `git diff 3b93d9b 8006941`; round 2 (2026-12-19) catch-up re-review, approve.
 
 Verdict: approve
 
-Reviewed `git diff 3b93d9b 8006941` (this card's commits only: `ecdee28` tests, `8006941` code; base is S2F-090's head, PR #348). `CI gate` on `8006941f34bcc5e2f38251b9ccc9acc7eaf97343`: completed, success. Locally: the 7 touched/related spec files (crew, helper, block visibility, block sweep, public spots, location privacy sweep, spot_report model) 240 examples, 0 failures.
+Diff identity: same apart from one hunk header. Old base `3b93d9b`, old head `281063e`, new main `d5ca0914c7bf3f3ec1d8445e6002d762255b4bcc`, new head `35f6825e0757631f508a42c0033f0d6aec73592c`. `bin/catch-up-check` reports "not clean" (the merge had conflicts; main touched `e2e/journeys.spec.ts`), which is why this was a full re-review. With `index` lines and `@@` offsets removed, `git diff 3b93d9b 281063e` and `git diff d5ca091 35f6825` are byte-identical. The only difference is the journeys hunk at `@@ -1385` -> `@@ -1389`, because S2F-082 added 4 admin lines higher up in that file.
+
+Checks this round:
+- S2F-090 as shipped is untouched. `git diff 3b93d9b 17a6323` is only the `Gemfile.lock` crass bump from S2F-110. The branch-vs-main diff does not touch `spot_reports_controller.rb`, the S2F-090 views (`_form`, `_own_list`) or `docs/feature_flags.yml`. In `spot_reports_helper.rb` it only adds `bite_report_age` (+8). In `spots/show.html.erb` it only adds the `_crew` render and widens the comment. The `app_map.yml` changes are the card's own lines.
+- S2F-082 (`17a6323..d5ca091`: admin trip-forecast panel, `AdminMetrics`, `TripForecast`, `users.trip_forecast_seen_at` migration, 4 admin journey lines) touches no spot, spot-report or bite-report code, so the two do not interact.
+- `CI gate` on `35f6825e0757631f508a42c0033f0d6aec73592c`: completed, success.
+- Ran locally on the merged head: crew, helper, block visibility, block sweep, public spots, location privacy sweep, spot_report model and spot_reports request specs. 286 examples, 0 failures.
 
 Findings: none blocking.
 
-Privacy-auditor checklist (S2F-089 audit asks):
-- Coordinates: the panel renders none at all, not even rounded `display_lat/long`; no map controller, address, city/state, spot name or spot link (request spec checks the panel's HTML for exact lat/long prefixes, city, state, name, address, map hooks, and that the only href is the reporter's profile; the e2e journey checks the same on both viewports). The location privacy sweep now covers spots#show with a real crew report on the page.
-- `SpotReport.crew_recent` is the only reader: the view calls it unchanged and only appends `.includes(user: { avatar_attachment: :blob })`; no part of the rule is re-implemented in the view; `SpotsController#show` unchanged.
-- Blocks both ways: `from_others_than` uses `blocked_either_way_ids`; `block_visibility_spec` proves blocker-side and blocked-side, each with a bystander control so the section is known to render.
-- Under review: excluded by `not_under_review`; reported-then-hidden proven by request spec and journey (owner reload).
-- Smoke accounts: excluded by `by_real_anglers`; request spec covers it.
-- Public/listing pages: `public_spots_spec` now covers the public spot page, index, state and city hubs and the sitemap for signed-out, author, owner and follower; `block_sweep_spec` checks every listing page for a follower of both reporters. Neither path touches a signed-out surface.
-- Ice copy: only "Ice: N in (angler-reported, <date>)" plus the state-agency disclaimer; request spec and journey assert no `safe|verified|confirmed` word in the panel.
-- Note is escaped plain text (spec with `<b>`/`<script>`).
+Round 1's privacy checklist, accepted developer points and optionals still apply unchanged, because the code is the same. Optional, carried over: the hint in `app/views/spot_reports/_crew.html.erb:12` has two classes and one would do; "today" is the UTC day.
 
-Developer's open points:
-1. Reported crew report disappears via the shared stream rather than staying with a "Reported" label: accepted. The card's design fixes `render 'shared/report_button'` ("the usual Report button"), and the usual flow is to remove the item at once with the "this content has been reported and hidden while we review it" confirmation, as for posts. That meets criterion 3's intent (the reporter gets a reported confirmation, the item is hidden from every other viewer at once, it is in the admin queue); the in-place "Reported" state still shows for a dismissed report the viewer flagged. Keeping the item with a label would mean changing `reports/create.turbo_stream`, which is out of this card's scope.
-2. `bite_report_age` in `SpotReportsHelper` outside the file list: accepted. It implements exactly the copy the design decision names (`time_ago_in_words` + " ago", or "today"), the helper is already named in the card's `overlaps`, it is in the `spots` feature and the `spot_bite_reports` flag entry's `code:` list, and moving it into a helper lets the UTC "today" boundary be unit-tested. Same judgement for the 19 lines of `_bite-reports.scss` (styling only for the mandated markup).
-
-Optional:
-- `app/views/spot_reports/_crew.html.erb:12` puts both `m3-bite-reports__who` and `m3-bite-reports__hint` on the hint; one class would do.
-- "today" is the UTC day (consistent with S2F-090's `bite_report_date`); a US angler in the evening may see "about 3 hours ago" for a report from their own morning. Worth a later idea if anglers find it odd, not this card.
-
-Review-only principles: 1 ok · 2 n/a (spots#show is signed-in; no helper/service feeds a signed-out surface) · 3 n/a (no disabled checks) · 4 n/a · 5 ok (only the existing shared report frame, unchanged) · 6 n/a · 7 n/a · 8 n/a · 9 ok (red-first lines per test; the only stub is the flag in "flag off", not the thing under test) · 10 ok (blocks both ways via crew_recent; shared Report button with auto-hide) · 11 ok (journey runs desktop and Pixel 7; no new system spec) · 12 ok
+Review-only principles: 1 ok · 2 n/a (spots#show is signed-in) · 3 n/a (no disabled checks) · 4 n/a · 5 ok (only the shared report frame, unchanged) · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 ok (blocks both ways via crew_recent; shared Report button with auto-hide) · 11 ok (journey runs desktop and Pixel 7) · 12 ok
 
 ## QA
 History: round 1 (2026-12-18) pass, branch head 8006941, QA tests pushed as 281063e.
@@ -135,3 +125,23 @@ Other checks:
 - Ran: `bin/verify --fast` pass; `bin/spec-for --no-system` over the 3 card files, 395 examples, 0 failures; `bin/e2e e2e/journeys.spec.ts -g "bite reports"` 6 passed. System specs not run locally (sandbox chromedriver mismatch); CI runs them.
 
 Verdict: pass
+
+## Conflicts
+- 2026-12-19 (orchestrator record): merged main d5ca091 (S2F-090 squash 17a6323 + S2F-082) -> head 35f6825. 7 conflicts, all S2F-090 on both sides, resolved by three-way merge with base 3b93d9b; diff vs main equals the card diff (3b93d9b..281063e) except one hunk-header offset. 215/0, verify --fast, lint, bite-report e2e 6 pass. Catch-up: not clean (conflicts; journeys.spec.ts) -> re-review, then risk.
+
+## Risk
+History: round 1 (2026-12-19) scored on head 35f6825.
+
+Verdict: auto_merge
+Tier: medium. Structural points: 40 (+20 spot_privacy `app/views/spots/show.html.erb`, +20 size: 12 files, 629 lines).
+Changed-line coverage: 100.0% (3/3 ruby lines), tier needs 90%. Full suite on 35f6825 (system specs excluded, no Chrome in this cloud session): 5315 examples, 0 failures, 63 pending (Azurite not reachable); line coverage 97.74%. System specs rely on `CI gate`.
+CI gate on 35f6825e0757631f508a42c0033f0d6aec73592c: completed, success.
+Hard stops: none.
+Sanity check: the new partial `app/views/spot_reports/_crew.html.erb` is ERB, so the script does not count it; read by hand: note escaped, no coordinates or map, only profile and Report links, flag-gated in `spots/show.html.erb:50-55`, behaviour covered by the crew, block, public-spot and location-sweep specs. No raise.
+Gaps: none.
+- 2026-12-19 catch-up onto main 96d0ab7 (S2F-092) -> head a18dc13, no conflicts; card diff identical apart from one hunk offset; 300/0, verify --fast pass. Catch-up: not clean (journeys.spec.ts offset only). Earlier verdicts carry.
+
+## Release
+2026-12-19: merged PR 350 as f4af4090c762545c6b211d19b6912b2f13ceda82 (squash, pinned to a18dc13). Rollback target: Heroku v230, 96d0ab759b44b83e5b7252419ef73fbe09c17a4f. Flag spot_bite_reports off. Hand-off to release-watcher.
+- Result 2026-12-19 release-watcher: Heroku v231 (previous v230, 96d0ab7) released f4af409 at 08:04:20Z. Gate run 50463228549 (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50463228549): success. Sentry watch since 08:04:20Z in windows of 9 and 5 min (to 08:36:46Z): healthy, no regression. monitor.yml latest run predates the release (green). No rollback, no flag change.
+- Status: released

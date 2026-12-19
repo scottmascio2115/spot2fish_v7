@@ -1,7 +1,7 @@
 ---
 id: S2F-082
 title: Admins see how many anglers opened a trip forecast this week, and how many of them were active
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-050
 branch: card/S2F-082-trip-forecast-admin-metric
 depends_on: [S2F-081]   # TripsController#forecast, TripForecast and the trip_forecast flag must be on main
@@ -108,30 +108,21 @@ For the reviewer:
 - Test DB: `db:prepare` on the new test DB also ran seeds into it; I reloaded the schema (`db:schema:load`) so it is empty like the sibling worktree DBs.
 
 ## Review
-History: round 1 (this one), no earlier rounds.
+History: round 1 approve on `34e16a3` (no findings); QA then added `542b6ae`. Round 2 (this one): catch-up re-review.
 
 Verdict: approve
 
-Reviewed `git diff f6a877d 34e16a3` (merge-base = main `f6a877d`, head `34e16a35852f6bbbee9ab8fcd3c4724856d59717`), 17 files. `CI gate` on the head sha: completed / success. The 7 changed spec files were re-run locally on a fresh test DB: 229 examples, 0 failures.
+Diff identity: same, apart from line context in `e2e/journeys.spec.ts` and `docs/app_map.yml`. Old base `f6a877d51a5696ebd67dbad46282deb8d1087e10`, old head `542b6aeb466e9e7719ef89a0d2f23cd6874d801f`, new main `17a63235ada9f57e6337e7d43dcc87e8b87ba5b1`, new head `34817191409ac34b7f4dda5a9a30a0d1410d97d2`. `bin/catch-up-check` reported "not clean" only because main (S2F-090) also edited `e2e/journeys.spec.ts`. I compared that file by hand: `git diff f6a877d 542b6ae` and `git diff 17a6323 3481719` differ only in the `index` line, so the card's 4 added lines (the `#trip-forecast` assertions in the admin journey) are byte-identical. The card's added and removed lines in `docs/app_map.yml` are identical too. The other 15 files have identical diffs once `index` lines are ignored. The earlier verdict stands.
 
 Findings: none blocking.
 
-Notes on what was checked:
-- Criterion 1: `TripForecast.mark_shown!` (app/services/trip_forecast.rb:34) writes only `update_column(:trip_forecast_seen_at, now)`, so no callbacks and no `updated_at` bump. It skips when `seen_at > now - 1.hour`, so the boundary is exactly one hour, and the unit spec's `now + 1.hour` step would catch a `>=` mutant. It is called once, in `TripsController#forecast` (trips_controller.rb:29), after the flag check, after `set_trip` (members only) and after the `:soon` window check. The trip page, a 404 (non-member, flag off, more than 7 days out, ended trip) and a rack-attack 429 never reach it, and each case has its own request spec. `updated_at` staying the same is asserted in a request spec and a unit spec.
-- Criterion 2: `AdminMetrics#trip_forecast_stats` (admin_metrics.rb:326) runs two aggregate queries (the count, then `COUNT(DISTINCT user_id)` over the `AnglerActivity.events` union with a subselect). There is a query-count spec. Edges are covered: the 7-day bounds on both sides, smoke_test/official/founder left out, several events from one angler counted once, 0% with nobody shown, and rounding. The panel is not flag-gated, and the zeros-with-flag-off spec covers that. The e2e admin journey asserts the heading on desktop and mobile.
-- Criterion 3: the counts-only spec checks the section for name, email, trip name, spot name, coordinates, profile/trip/spot links, and any `a`/`table`/`tr`/`li`. A member is refused (request spec plus the existing e2e).
-- Criterion 4: the migration matches `20261216100000_add_spot_patterns_seen_at_to_users.rb` apart from the comment and the column name: `SafeConstraints`, `disable_ddl_transaction!`, `with_lock_retries`, `if_not_exists`/`if_exists`, nullable, no default, no index, no backfill. Adding a nullable column with no default only changes metadata, takes a short ACCESS EXCLUSIVE lock behind lock retries, and the old code ignores the new column. So it is safe while the old release is still serving, and the Rollback safety / upgrade-path jobs are green under the gate. The migration spec covers the up, down-twice and re-run cases. The `NEW_COLUMNS` change is the one line the judge allowed.
-- S2F-101 ordering assertion (spec/requests/admin_spec.rb:663-665): it used to check `smart-catch-form == spot-patterns + 1`. It now checks `trip-forecast == spot-patterns + 1` and `smart-catch-form == spot-patterns + 2`. Together these still require spot-patterns, trip-forecast and smart-catch-form to be adjacent and in that order, so the check is no weaker. Heads-up: S2F-092 (PR 347) adds a panel after `_smart_catch_form` in `index.html.erb`. That is a nearby-lines merge, and neither card's adjacency assertion depends on the other's panel.
-- Privacy: the forecast recording stores one timestamp per user, nothing about the trip, spot or forecast. The counts appear only in an admin-only partial. Nothing is logged.
-- TDD: `785831f` (specs) comes before `34e16a3` (code), and `## Dev` has a Red first line for each spec. The e2e line was committed red but was not run red, which is acceptable for an assertion on a heading that did not yet exist.
-- Scope: only files the card lists. `docs/feature_flags.yml` is untouched. The app map lists the migration and migration spec under trips, and the partial is owned by admin's glob (`bin/app-map for`). Notes were added to trips and admin.
-- No coverage skips, new disables or `config/mutation.yml` edits in the diff. The `rubocop:disable Metrics/ClassLength` on `AdminMetrics` was already there.
+Notes on the merge:
+- Both sides are intact. At head, `e2e/journeys.spec.ts` has the card's trip-forecast admin assertions and S2F-090's three `bite reports` journeys (lines ~1298 and ~1360). `bin/app-map --check` passes with both features' entries. `tsc` over e2e/ is clean.
+- Interaction with S2F-090: none. S2F-090 touches spot_reports (controller, helper, views, route, flag, SmokeAccount), not `AdminMetrics`, the admin dashboard, `TripsController` or `users` columns. The schema needs no reorder: the card's `20261218100000` is newer than main's latest migration, `20261217230000_create_spot_reports`, and `schema.rb` is at `2026_12_18_100000`.
+- I re-ran locally on the merged tree with a fresh test DB: the card's 7 changed spec files plus `spec/requests/spot_reports_spec.rb`, 270 examples, 0 failures.
+- `CI gate` on `3481719`: completed / success. No check run on that sha failed or was cancelled.
 
-Optional:
-- admin_metrics.rb:327/329: `7.days.ago` is evaluated twice, so the two queries use bounds a few microseconds apart. A local `since = 7.days.ago` would make them identical. `spot_patterns_stats` has the same pattern, so this is not a defect.
-- Frontmatter `pr: null` while `## Dev` names PR 349: set `pr: 349`.
-
-Review-only principles: 1 ok · 2 n/a (no signed-out surface) · 3 n/a (no new disables) · 4 n/a (no AzureService) · 5 n/a (no form; the frame's 404s are unchanged from S2F-081) · 6 n/a (no feed code) · 7 ok (aggregation is in AdminMetrics) · 8 ok (no backfill; the migration fires no callbacks, mail, moderation or geocoding) · 9 ok (each new spec fails without the change; NWS is stubbed, the thing under test is not) · 10 n/a (no new way to see content, admin counts only) · 11 ok (existing admin-metric-grid markup; the e2e journey runs desktop and mobile; no system spec added) · 12 ok
+Review-only principles: 1 ok · 2 n/a (no signed-out surface) · 3 n/a (no new disables) · 4 n/a (no AzureService) · 5 n/a (no form) · 6 n/a (no feed code) · 7 ok (aggregation in AdminMetrics) · 8 ok (no backfill; migration fires no callbacks) · 9 ok · 10 n/a (admin counts only) · 11 ok (e2e journey runs desktop and mobile) · 12 ok
 
 ## QA
 History: round 1 (this one), no earlier rounds.
@@ -187,3 +178,15 @@ Head: 542b6aeb466e9e7719ef89a0d2f23cd6874d801f (round 1; no earlier rounds)
 - Hard stops: none.
 - Sanity check: the admin panel shows counts only (no names, emails, coordinates); `mark_shown!` is throttled to one hour and uses `update_column`. Nothing the script missed.
 Gaps: none.
+
+## Conflicts
+- 2026-12-19 (orchestrator record): merged main 17a6323 (PR 351, PR 348 S2F-090) -> head 3481719, no conflicts; app_map.yml and e2e/journeys.spec.ts auto-merged keeping both sides; card + S2F-090 specs 278/0, bin/verify --fast passed, migration-guard pass. Verdict: resolved. Catch-up: not clean (main changed e2e/journeys.spec.ts).
+
+## Release
+2026-12-19: merged PR 349 squash, merge commit d5ca0914c7bf3f3ec1d8445e6002d762255b4bcc (pinned to head 3481719). Previous release (rollback target): Heroku v226, commit 17a63235ada9f57e6337e7d43dcc87e8b87ba5b1. Migration expand-only (nullable column, old code ignores it). Hard-stop re-check on head: none. Watch: release-watcher next.
+
+Release (release-watcher 2026-12-19):
+- Heroku v227 released d5ca0914 at 05:57:27Z, status succeeded (release phase ok, migration ran); previous v226 (17a63235).
+- Gate run 50451632324 (Post-deploy gate d5ca0914): success. https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50451632324
+- Sentry watch since 05:57:27Z: windows healthy at 06:08:15Z, 06:19:05Z, 06:31:58Z (last re-read everything since release; 34 min covered). One window hit the shell timeout without a verdict and was re-run. monitor.yml latest run (2026-12-18) predates release. No rollback.
+Status: released

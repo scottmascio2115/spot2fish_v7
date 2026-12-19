@@ -1,7 +1,7 @@
 ---
 id: S2F-092
 title: A bite report makes an angler active, and admins see bite reports per week
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-053
 branch: card/S2F-092-bite-reports-count-as-active
 depends_on: [S2F-089]   # the spot_reports table and model
@@ -92,33 +92,30 @@ Fixed choices the developer must follow. Do not invent alternatives.
   5. `bite_report_stats` under_review: `COUNT(*) FILTER (WHERE EXISTS (<pending Report for this SpotReport>))`, built from `Report.pending` with `to_sql` (an Arel `exists.to_sql` kept its `$n` bind and clashed with the outer query's binds).
 
 ## Review
-- History: round 1 (this one).
+- History: round 1 (2026-12-18) approve at e6b28d6 (CI gate green, 0 findings); round 2 (2026-12-19) changes at ae58b8c (diff identity same, CI gate red from Runtime smoke flake I-059 only); round 3 (this one, 2026-12-19) full re-review after the catch-up onto d5ca091.
 
 Verdict: approve
 
-Reviewed PR 347 at head e6b28d6e1db5e1680e01af61d422d7874dee6ea6 against main f6a877d51a5696ebd67dbad46282deb8d1087e10 (merge-base, current origin/main). `CI gate` on e6b28d6: completed / success. Touched specs run locally: 180 examples, 0 failures.
+Catch-up: `bin/catch-up-check --old-base 17a63235ada9f57e6337e7d43dcc87e8b87ba5b1 --old-head ae58b8ced565a228929a08a96a90bcd45fc91413 --new-main d5ca0914c7bf3f3ec1d8445e6002d762255b4bcc --new-head 21ea7f1c0d575b8abce383271b52687a775d691e` reports not clean: there is a merge conflict, and main (S2F-082) touched admin_metrics.rb, index.html.erb, journeys.spec.ts, admin_spec.rb and admin_metrics_spec.rb. So I reviewed `git diff d5ca091 21ea7f1` in full (20 files, +582/-43) against the card.
 
 Findings: none.
 
 Checked:
-- Criteria 1-5 are implemented, and each has the test the card names. The Red-first lines match commit b53013e (specs only), which comes before e6b28d6 (code). Three tests are guards that were already green before the code ("leaves out smoke-test and official anglers' bite reports", "a bite report alone does not put an angler in the audience", the 1-vs-20 query count). The card names all three, and each pins behaviour a wrong change would break. No test was deleted, skipped or loosened: the three `admin_spec.rb` edits make the copy assertions stricter.
-- `WinbackAudience.lapsed` restructure: I printed the SQL both ways. The new form is `... AND NOT ((EXISTS c OR EXISTS s) OR EXISTS r)`. The card's form is `... AND NOT EXISTS c AND NOT EXISTS s AND NOT EXISTS r`, with the same 30-day bound (`created_at > now - QUIET`) and the same `catches`/`user_spots`-only "did something once" OR. EXISTS is never NULL, so De Morgan holds exactly: the same rows are filtered, plus anglers with a recent bite report. The audience can only shrink. `activity(SpotReport)` reads the raw arel table (no default scope), so reports under review still count, as catches do. `WinbackMailer`, its caps and the flag are untouched.
-- Departure 1 (placement after `_smart_catch_form`): fine. The section still comes after `_spot_patterns`, S2F-101's ordering pin is kept, and the request spec asserts the order.
-- Departure 2 (trophy notices and welcome-back card hints): fine. `trophy_notice_stats` (`events_after_trophy_notice`) and `welcome_back_counts` (`WELCOME_BACK_CONVERTED_SQL` over `AnglerActivity.events`) both now count bite reports, so the old copy would be false. The design decision covers "any admin copy that defines active". The win-back email card (`WINBACK_CAME_BACK_SQL`) is correctly left alone.
-- `bite_report_stats`: one `pick` query. The interpolated `to_sql` holds only constants (enum value, class name), with no input from params. `bite_reports_per_week` uses the same population and weeks and is zero-filled.
-- Authorization: `Admin::BaseController` gate unchanged. The member-refused spec checks it.
-- Privacy audit (privacy-auditor checklist run in this review): No findings. The new section shows four counts and a weekly count chart: no names, emails, notes, spot names, coordinates or links (the request spec asserts these are absent). No new route, public surface, param read or third-party send.
-- app_map: `admin`, `feed` and `email` notes are updated and truthful. The new partial is covered by the `app/views/admin/**` glob.
-- Scope: within the card. No `docs/feature_flags.yml` change, no `RankingSeed`/`AnglerRanker` change, no member-facing copy change.
-- Untrusted input: the idea is I-053, `Source: market`. The diff adds no outbound host and no text copied from another app.
-- Gates: no coverage skips added, `config/mutation.yml` untouched, no new GET route, `e2e/journeys.spec.ts` asserts the section (the card names this file).
+- The hand edit is correct and in scope. `AdminMetrics#trip_forecast_stats` counts "active" as `AnglerActivity.events` with `created_at` in the last 7 days, and this card adds `SpotReport` to those events. A bite-report-only angler who was shown a forecast now counts as "Of them, active". The old hint "logged a catch or saved a spot" would therefore be false. The card's design decision says any admin copy that defines active as "a catch or a saved spot" changes to "logged a catch, saved a spot or posted a bite report". The edit is admin-only, member copy is unchanged, and it is consistent with the winback, trophy and welcome-back hints. Main's exact-match assertion (`spec/requests/admin_spec.rb:548-550`) was updated to the new text and is still an exact `eq`, so it is not loosened. The `trip_forecast_stats` comment and the app_map admin summary match the code.
+- Other "catch or saved spot" texts left as they are, which is correct: `WINBACK_CAME_BACK_SQL` and the engagement win-back email hint (`engagement.html.erb:41`) are their own catches/saves SQL, and the card leaves win-back email metrics alone. `WinbackAudience`'s "did something once" stays catches/saves per the judge. Trophy notices and welcome-back conversion both read `AnglerActivity.events` (`admin_metrics.rb:525`, `WELCOME_BACK_CONVERTED_SQL` via `%<events>s`), so their new copy is true.
+- Panel order in `index.html.erb:50-54` is spot_patterns, trip_forecast, smart_catch_form, bite_reports. The specs pin it: `admin_spec.rb:557,666-667` (trip-forecast = spot-patterns+1, smart-catch-form = +2), and `admin/dashboard_spec.rb:154` (bite-reports after spot-patterns). Together these put bite-reports after smart-catch-form.
+- Both sides' specs and e2e are intact. In `git diff d5ca091 21ea7f1 -- spec/ e2e/` the only removed lines are the four admin hint assertions, each replaced by a stricter one naming bite reports. The trophy one went from "Excludes test and house accounts." to the full sentence. S2F-082's trip forecast journey (`e2e/journeys.spec.ts:584`), its admin assertions and `spec/services/trip_forecast_spec.rb` are untouched. This card's `#bite-reports` e2e assertions sit after the smart catch form ones.
+- `docs/app_map.yml` keeps S2F-082's trip forecast entries and notes, plus this card's Bite reports panel note ("after the smart catch form panel") and the activity definition. The app map check is green in CI.
+- Code otherwise matches round 1: `AnglerActivity::SOURCES`, `WinbackAudience.active_since` (can only shrink), and `bite_report_stats`/`bite_reports_per_week` as one aggregate query each, counts only, `AnglerActivity.anglers` only. There is no authorization change: still `Admin::BaseController`, and the member refusal is specced.
+- Locally on 21ea7f1 (`TEST_DATABASE_NAME=spot2fish_test_s2f092_review`, db:prepare with main's new migration): the card's specs plus `trip_forecast_spec`, `admin_spec`, `feed_welcome_back_spec` and `winback_email_job_spec` give 255 examples, 0 failures.
+- CI gate on 21ea7f1 is completed/success. All applicable checks are success, including Runtime smoke, RSpec non-system and system, Playwright e2e, RuboCop, Brakeman, Tests accompany code and Changed JS lines. The "Already passed on its pull request?" checks are skipped by design. No `.github/`, `script/ci/` or `bin/ci-*` change.
+- TDD history: the branch history is unchanged from round 1 (red-first commit b53013e before the app code). The merge commit adds only the conflict resolution and the hint edit with its assertion.
 
 Optional (non-blocking):
-- `app/services/admin_metrics.rb:46` comment "with a catch or saved spot" above `WELCOME_BACK_CONVERTED_SQL` is now stale (it reads `AnglerActivity.events`).
-- `app/services/admin_metrics.rb:232` and `:289` comment lines were edited in place but not re-wrapped; they are now much longer than the lines around them.
-- The welcome-back tile label "Logged within 7 days" could read "Active within 7 days" now that bite reports count. That is copy outside the card's scope, so leave it for a later card.
+- `app/services/admin_metrics.rb:46` (welcome-back SQL comment) and `:523` (trophy events comment) still say "a catch or saved spot" although both read `AnglerActivity.events`. The comment lines at `:231-232`, `:289` and `:331-333` are not re-wrapped.
+- No spec shows a bite-report-only angler counting as "Of them, active" in the trip forecast panel. It follows from `AnglerActivity.events`, which is specced, but a one-example guard in `admin_metrics_spec` would pin the new hint's claim.
 
-Review-only principles: 1 ok · 2 n/a (admin-only) · 3 ok (no new disables; the `Metrics/ClassLength` disable on AdminMetrics was already there) · 4 n/a · 5 n/a · 6 n/a (WelcomeBack comment only, no feed code) · 7 ok (all in AdminMetrics) · 8 n/a · 9 ok (three guard tests named by the card, no stub of the thing under test; the flag-off stub is not the subject) · 10 ok (counts only, no new way to see or act on content) · 11 ok (existing admin-metric-grid markup; Playwright journey runs desktop and mobile; sibling admin sections have no system spec) · 12 ok
+Review-only principles: 1 ok (counts only, no coordinates/names/notes, specced) · 2 n/a (admin-only) · 3 ok (no new disables) · 4 n/a · 5 n/a · 6 n/a · 7 ok (all aggregation in AdminMetrics) · 8 n/a · 9 ok (assertions are exact, none loosened) · 10 ok (no new way to see or act on content; counts only) · 11 ok (Playwright journey on desktop and mobile) · 12 ok
 
 ## QA
 - History: round 1 (this one), 2026-12-18, head e6b28d6 -> cb47543 (QA tests only).
@@ -144,13 +141,18 @@ Other checks:
 Verdict: pass
 
 ## Risk
-- History: round 1 (this one), head cb47543.
+- History: round 1 auto_merge/medium at cb47543; catch-ups onto main 17a6323 (ae58b8c, S2F-090) and d5ca091 (21ea7f1, S2F-082, hand edit of the admin Trip forecast hint wording); this is round 2.
 
 Verdict: auto_merge
 
-- Tier medium; 25 structural points (+5 admin: `app/services/admin_metrics.rb`, `app/views/admin/analytics/engagement.html.erb`, `app/views/admin/dashboard/_bite_reports.html.erb`; +20 size, 19 files, 616 lines). No hard stops. Script exit 0.
+- Tier medium; 25 structural points (+5 admin: `app/services/admin_metrics.rb`, `app/views/admin/analytics/engagement.html.erb`, `app/views/admin/dashboard/_bite_reports.html.erb`; +20 size, 20 files, 625 lines). No hard stops. Script exit 0.
 - Changed-line coverage 100.0% (19/19), tier needs 90%.
-- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5217 examples, 0 failures, 63 pending (Azurite not reachable, environment only). System specs rely on CI.
-- CI gate on cb47543: completed / success (RSpec incl. system leg, Playwright e2e, RuboCop, Brakeman, Vitest, Tests accompany code, Changed JS lines all success).
-- Sanity check (raise only): no gaps. WinbackAudience can only shrink (reviewer printed the SQL both ways); /admin section shows counts only; no new route, public page, coordinates or email send.
+- Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome) at 21ea7f1: 5306 examples, 0 failures, 63 pending (Azurite not reachable, environment only). System specs rely on CI.
+- CI gate on 21ea7f1: completed / success.
+- Sanity check (raise only): the hint wording edit is text only (admin view, spec assertion updated). No new route, public page, coordinates or email send. No gaps.
 - Gaps: none (0).
+
+## Release
+- 2026-12-19 merged PR 347, merge commit 96d0ab759b44b83e5b7252419ef73fbe09c17a4f (head 21ea7f1). Previous release: v228, commit d5ca0914c7bf3f3ec1d8445e6002d762255b4bcc. Waiting for release-watcher.
+- Release (release-watcher, 2026-12-19): Heroku v230 (commit 96d0ab7, live 07:27:00Z), previous v229 (d5ca091; the merge note said v228, Heroku reports v229). Gate run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50459848319: success. Sentry watch 07:27Z to 07:59:50Z (32.8 min, windows 8/8/8/5 min, 5/5/5/4 checks): healthy, no new issues. monitor.yml latest run (2026-12-18) is before the release. No rollback, no flag change, no fix idea.
+Status: released

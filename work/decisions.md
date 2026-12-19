@@ -396,3 +396,31 @@ the bottom. Format:
 - 2026-12-18 S2F-092 risk auto_merge/medium (cb47543) -> ready_to_release. S2F-090 risk hard_stop only for Scott-approved spot_bite_reports entry (3b93d9b, 100% cov) -> ready_to_release. S2F-082 QA pass (tests-only 542b6ae) -> in_checks. S2F-091 PR 350 (8006941, on top of 090) -> review. I-057 (Mark Spot overlap), I-058 (spot_patterns spec flake) filed.
 - 2026-12-18 S2F-082 risk auto_merge/medium (542b6ae), migration-guard pass -> ready_to_release. S2F-091 review approve (8006941; reported item disappears via shared flow, accepted) -> QA.
 - 2026-12-18 S2F-091 QA pass (tests-only 281063e). Risk deferred until S2F-090 merges and 091 is caught up (its diff vs main still carries 090's flag entry). Release order from 05:00Z 12-19: 090, 092, 082, then 091 (catch-ups between).
+- 2026-12-19 03:45Z S2F-090 caught up to a37e236 (clean) -> c782150. PR 351 v225 took first slot (Scott merged). Release 090 at 05:00Z ET day roll.
+- 2026-12-19 releaser: merged S2F-090 (PR 348) as 17a63235; rollback target v225 a37e2362; gate_integrity hard stop limited to spot_bite_reports entry, Scott approval 2026-12-18 00:45Z applied.
+- 2026-12-19 release-watcher: S2F-090 released as v226, gate green, Sentry watch healthy; no rollback.
+- 2026-12-19 S2F-090 released v226 (17a6323) 05:06Z, gate 50447046171 green, watch healthy to 05:37Z. S2F-092 catch-up ae58b8c not clean (journeys.spec.ts) -> re-review.
+- 2026-12-19 S2F-092 re-review: diff identical, code approve; CI gate red on ae58b8c only from Runtime smoke flake (OperationsCheck 'no Scheduler process' after hot restart) -> I-059. Re-run refused (403). Releasing S2F-082 next; 092's next catch-up (onto 082) gives a fresh CI run.
+- 2026-12-19 S2F-082 re-review approve at 3481719 (diff identical to 542b6ae); CI gate green; QA/risk auto_merge/migration-guard carry. ready_to_release.
+- 2026-12-19 S2F-082 merged PR 349 as d5ca091 (head 3481719; hard_stops none, CI gate green, slot free). Rollback target v226 (17a6323). Expand-only migration. Release-watcher next.
+2026-12-19 release-watcher: S2F-082 released (Heroku v227, gate run 50451632324 success, Sentry watch healthy 34 min, no rollback)
+- 2026-12-19 S2F-082 released v227 (d5ca091) 05:57Z, gate green, watch healthy to 06:32Z. 092 caught up 21ea7f1 (hand edit to forecast hint wording), 091 caught up 35f6825; both re-review.
+- 2026-12-19 S2F-083 depends_on S2F-074 dropped (tech-debt thread: 074 not before ~12-22); 083 takes the schema lane now that S2F-082 is released.
+- 2026-12-19 S2F-092 re-review approve 21ea7f1 (hand edit ok), CI green; S2F-091 re-review approve 35f6825 (diff identical), CI green. Both -> risk. S2F-083 PR 352 (bfae6f1, flag want_to_try_spots class ui) -> review.
+- 2026-12-19 S2F-092 risk auto_merge/medium 21ea7f1; S2F-091 risk auto_merge/medium 35f6825; both ready_to_release (092 first). S2F-083 review approve -> QA.
+- 2026-12-19 releaser: S2F-092 merged (PR 347, squash 96d0ab7, pinned to 21ea7f1) after slot free, hard_stops [], CI gate success; rollback target v228 d5ca091. Handed to release-watcher.
+- 2026-12-19 S2F-092 merged 96d0ab7 07:23Z (rollback v228/d5ca091). S2F-083 QA pass (tests-only f178d9f) -> risk + migration-guard. Cosmetic: filter chip underline (not a finding).
+- 2026-12-19 release-watcher: S2F-092 released (v230, gate 50459848319 success, Sentry watch healthy).
+- 2026-12-19 S2F-092 released v230 07:27Z, gate green, watch healthy to 08:00Z. S2F-091 caught up a18dc13 (identical diff). S2F-083 risk more_tests (request_spec_not_updated: spots_spec.rb) -> QA; migration-guard pass.
+- 2026-12-19 releaser: S2F-091 merged (PR 350, squash f4af409, pinned to a18dc13), hard_stops [], CI gate success, slot free; rollback target v230 96d0ab7. Handed to release-watcher.
+- 2026-12-19 S2F-091 merged f4af409 (rollback v230). S2F-083 QA closed risk gap (tests-only 5307068; also fixed an id-1 flaky selector in spots_spec edit example, stricter); risk now auto_merge/high.
+- 2026-12-19 release-watcher: S2F-091 released v231 08:04Z, gate 50463228549 green, Sentry watch healthy to 08:36Z; no rollback.
+- 2026-12-19 S2F-091 released v231 08:04Z, gate green, watch healthy to 08:37Z. S2F-083 caught up 9607511 -> re-review. S2F-084/085 dev started from 083 head (stacked).
+- 2026-12-19 S2F-083 re-review approve 9607511, CI green -> ready_to_release. S2F-085 PR 353 (5ebe24f, CI green), S2F-084 PR 354 (71761a2, CI red only from I-054 trips journey flake on desktop) -> review.
+- 2026-12-19 S2F-083: releaser declined (card Risk still more_tests on f178d9f; needs risk round on 9607511) -> risk-scorer. S2F-084 review changes (e2e for bite-mode message; CI red I-054 flake) -> dev. S2F-085 review approve -> QA.
+- 2026-12-19 S2F-083 risk auto_merge/high at 9607511 -> ready_to_release. S2F-084 e2e added (0bf8da1, CI green) -> re-review. S2F-085 QA pass (tests-only c894a52) -> risk after catch-up.
+- 2026-12-19 releaser: S2F-083 PR 352 merged f891d62e8987a025a05e649195e76b6cdca21df3 (head 9607511); rollback target v231 f4af409; migration expand-only; -> release-watcher.
+- 2026-12-19 S2F-083 merged f891d62 (rollback v231). S2F-084 re-review approve 0bf8da1. 5/6 code releases today ET after 083; 084 takes the 6th, 085 tomorrow.
+
+- 2026-12-19 09:53Z release-watcher: S2F-083 released (v232, gate 50470214764 success, 31-min Sentry watch healthy); no rollback.
+- 2026-12-19 S2F-083 released v232 09:21Z, gate green, watch healthy to 09:52Z. S2F-084 caught up 6927fb0 (identical diff) -> QA.

@@ -564,6 +564,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence: CI run 50182449540, job 154758616413 (`gh api repos/scottmascio2115/spot2fish_v7/actions/jobs/154758616413/logs`), 2026-12-17; 1 failed, 176 passed. The playwright-report artifact (screenshots, trace) could not be downloaded from the developer sandbox (blob host refused by the proxy), so the page state at the stall is unseen. Locally on e36d44d, `bin/e2e --no-build e2e/journeys.spec.ts -g "trips: create with spots" --project=journeys-mobile --project=journeys-desktop --repeat-each=5`: 10 of 10 passed (caveat: the local Chromium is build 1243, CI uses 1255).
 - Likely cause (unproven): the same family as I-031 and the "Save straight after choosing a visibility" journey. `chooseOption` returns as soon as the option is clicked, while the select's menu is still animating closed; on the phone viewport the menu can sit over the "Add Spot" button just below the first row, so Playwright's click lands on (or is swallowed by) the closing menu or the select's focus restore and `nested-form#add` never runs. A test that waits for no signal after the click then waits two minutes for a row that will never come.
 - Proposal: reproduce with `--repeat-each 20 --retries=0` on journeys-mobile under CPU throttling (as done for I-031); if confirmed, make `chooseOption` also wait for the select's `closed` event before returning, and have the test wait for the row count to reach 2 right after "Add Spot" with a short expect timeout so a lost click fails fast and names itself. If the click is lost for real users too (a tap on "Add Spot" while the menu closes does nothing), fix the form and say so. Add a row to docs/test_reliability.md.
+- Evidence (2): 2026-12-19 on desktop too: [journeys-desktop] e2e/journeys.spec.ts:585, PR 354 head 71761a2 (S2F-084, no trips code), job 155720748907; same stall at the second `.nested-form-wrapper md-outlined-select`.
 - Value: medium  ·  Effort: S
 - Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
 
@@ -600,3 +601,11 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: `spec/requests/spot_patterns_spec.rb` "renders no coordinates in the panel" failed once locally (seed 44066): the factory's random coordinates rounded to "2.5", which matched a "12.5" catch length in the panel. Passes on rerun.
 - Proposal: give the spec fixed coordinates with digits that can't appear elsewhere in the panel, or match coordinates as whole tokens (word boundaries / full lat,long pair).
 - Value: medium (unrelated PRs go red)  ·  Effort: S. Must not loosen the privacy check.
+
+## I-059: Runtime smoke fails when OperationsCheck logs "no Scheduler process is registered" after the hot restart
+- Kind: health
+- Source: reviewer (S2F-092, PR 347)
+- Status: new
+- Problem: Runtime smoke run 50447198141 on PR 347 head ae58b8c failed only on the "no error logged while serving" rule: right after the SIGUSR2 hot restart in single mode, the OperationsCheck recurring job logged `[operations] queue unhealthy: no Scheduler process is registered`. Every Puma assertion passed; same workflow green on main 17a6323 and the card's earlier heads. The diff touches no job, Puma or queue code. Agents cannot re-run a failed job here (rerun-failed-jobs answers 403), so one flake costs a whole catch-up cycle.
+- Proposal: reproduce with script/runtime_smoke.rb in a loop; most likely OperationsCheck runs before the restarted Solid Queue supervisor registers its scheduler. Either give OperationsCheck a short grace period after boot/restart before it calls the queue unhealthy, or have the smoke wait for the scheduler's registration before the serving window. Do not loosen the "no error logged" rule.
+- Value: high (unrelated PRs go red, no re-run)  ·  Effort: S

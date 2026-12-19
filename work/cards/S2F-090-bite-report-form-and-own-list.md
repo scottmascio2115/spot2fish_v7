@@ -184,3 +184,14 @@ Verdict: hard_stop
 - Gaps: 0. Raises: none.
 - Note: app/models/concerns/smoke_account.rb adds spot_reports to CONTENT_ASSOCIATIONS (spec in spec/models/user_smoke_test_spec.rb); reviewed, no concern.
 - History: first scoring round.
+
+- 2026-12-19 catch-up (orchestrator record): merged main a37e236 (PR 351, Gemfile.lock crass only) -> head c782150, no conflicts, bin/verify --fast passed, bin/catch-up-check clean. Earlier verdicts carry. Flag entry added: "2026-12-18" kept (merge lands 12-19 UTC; one day, cleanup timing unaffected in practice).
+
+## Release
+- 2026-12-19: merged PR 348 (squash, head c782150), merge sha 17a63235ada9f57e6337e7d43dcc87e8b87ba5b1. Previous release (rollback target): Heroku v225, commit a37e2362aab4fd30cfd53d26b817525aad0e0499. Hard stop gate_integrity re-checked by the releaser: only the appended spot_bite_reports entry (class privacy, off), applied Scott's recorded approval (decisions.md, 2026-12-18 00:45Z). Watch: release-watcher.
+
+Status: released
+- Heroku v226 (commit 17a6323), created 2026-12-19T05:06:53Z (SINCE); previous v225 (a37e236). Release phase succeeded, no schema change.
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50447046171 (Post-deploy gate 17a6323): success.
+- Sentry watch (foreground windows 9+9+8 min, same --since, covering 05:06:53 to 05:37:42): healthy, no regression, no new issues. monitor.yml latest run (2026-12-18) predates the release.
+- Nothing undone; flag spot_bite_reports stays off.
