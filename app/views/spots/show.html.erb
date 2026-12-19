@@ -46,5 +46,11 @@
   <%= render 'spots/patterns', spot: @spot, patterns: SpotPatterns.new(current_user, @spot) %>
 <% end %>
 
+<%# Bite reports (S2F-090): "How was it?" and the viewer's own reports here. %>
+<% if FeatureFlag.enabled?(:spot_bite_reports, current_user) %>
+  <%= render 'spot_reports/form', spot: @spot, spot_report: @spot_report || SpotReport.new %>
+  <%= render 'spot_reports/own_list', spot: @spot %>
+<% end %>
+
 <div id="empty_deleted_spot">
 </div>

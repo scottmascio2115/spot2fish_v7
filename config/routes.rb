@@ -35,6 +35,8 @@ Rails.application.routes.draw do
       post :quick # POST /spots/quick — one-tap create from GPS coordinates (iOS app)
     end
     resources :comments, only: %i[index create destroy]
+    # Bite reports (S2F-090, flag spot_bite_reports): no GET, the spot page is the screen.
+    resources :bite_reports, only: %i[create destroy], controller: 'spot_reports'
   end
 
   resources :catches do
