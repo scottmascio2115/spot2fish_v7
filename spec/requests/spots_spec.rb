@@ -54,6 +54,36 @@ RSpec.describe 'Spots', type: :request do
         expect(response.body).to include('page=2')
       end
 
+      # "Want to try" filter (S2F-083), read per angler through WantToTry.
+      describe '?filter=want_to_try' do
+        before do
+          create(:spot, users: [user], name: 'Marked Inlet', want_to_try: true)
+          create(:spot, users: [user], name: 'Proven Jetty')
+        end
+
+        it 'narrows My Spots to the marked spots when the flag is on' do
+          get spots_path, params: { filter: 'want_to_try' }
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include('Marked Inlet')
+          expect(response.body).not_to include('Proven Jetty')
+        end
+
+        it 'leaves the default listing unchanged when the flag is off for this angler' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:want_to_try_spots, user).and_return(false)
+
+          get spots_path, params: { filter: 'want_to_try' }
+          filtered_body = response.body
+          get spots_path
+
+          expect(response).to have_http_status(:ok)
+          expect(filtered_body).to include('Marked Inlet', 'Proven Jetty')
+          expect(response.body).to include('Marked Inlet', 'Proven Jetty')
+          expect(filtered_body).not_to match(/want.to.try/i)
+        end
+      end
+
       describe 'Public Spots tab (?tab=public)' do
         let(:other) { create(:user) }
 
@@ -276,8 +306,14 @@ RSpec.describe 'Spots', type: :request do
 
         get edit_spot_path(spot)
 
-        pinned_box = response.body[/<md-checkbox[^>]*value="#{pinned.id}"[^>]*>/]
-        spotless_box = response.body[/<md-checkbox[^>]*value="#{spotless.id}"[^>]*>/]
+        # Only the catch boxes: the "want to try" box (S2F-083) also has value="1".
+        catch_box = lambda do |id|
+          response.body[/<md-checkbox(?=[^>]*name="spot\[catch_ids\]\[\]")[^>]*value="#{id}"[^>]*>/]
+        end
+        pinned_box = catch_box.call(pinned.id)
+        spotless_box = catch_box.call(spotless.id)
+        expect(pinned_box).not_to be_nil
+        expect(spotless_box).not_to be_nil
         expect(pinned_box).to include('checked')
         expect(spotless_box).not_to include('checked')
       end
@@ -495,6 +531,29 @@ RSpec.describe 'Spots', type: :request do
 
         expect(response).to redirect_to(spots_path)
         expect(spot.reload.text).to eq('updated notes')
+      end
+
+      it 'saves want_to_try when the flag is on' do
+        spot = create(:spot, users: [user])
+
+        patch spot_path(spot), params: { spot: { want_to_try: '1' } }
+
+        expect(response).to redirect_to(spots_path)
+        expect(spot.reload.want_to_try).to be(true)
+      end
+
+      it 'ignores want_to_try when the flag is off for this angler, still saving the rest' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:want_to_try_spots, user).and_return(false)
+        marked = create(:spot, users: [user], want_to_try: true)
+        plain = create(:spot, users: [user], text: 'old')
+
+        patch spot_path(plain), params: { spot: { text: 'new notes', want_to_try: '1' } }
+        patch spot_path(marked), params: { spot: { want_to_try: '0' } }
+
+        expect(response).to redirect_to(spots_path)
+        expect(plain.reload).to have_attributes(text: 'new notes', want_to_try: false)
+        expect(marked.reload.want_to_try).to be(true)
       end
 
       it 'pins a spot-less catch and detaches an unchecked one' do
