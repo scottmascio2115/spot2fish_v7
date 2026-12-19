@@ -185,6 +185,7 @@ features:
       - lib/tasks/trips.rake
       - app/services/nws_forecast.rb
       - app/services/trip_forecast.rb
+      - db/migrate/20261218100000_add_trip_forecast_seen_at_to_users.rb
     specs:
       - spec/models/trip_spec.rb
       - spec/controllers/trips_controller_spec.rb
@@ -198,6 +199,7 @@ features:
       - spec/services/trip_forecast_spec.rb
       - spec/requests/trip_forecast_spec.rb
       - spec/requests/trip_forecast_throttle_spec.rb
+      - spec/migrations/add_trip_forecast_seen_at_to_users_spec.rb
     skills: [spot-privacy, frontend]
     notes: >-
       No invites and no AI: the switched-off invite jobs and trip summary email
@@ -208,6 +210,9 @@ features:
       slow unavailable answer; the frame shows spot names only, and 404s
       without calling NWS outside the 7-day window. GET and HEAD are throttled
       per angler (30/10 min) and app-wide (120/min) in rack_attack.rb.
+      A frame that renders marks the member as shown (S2F-082:
+      TripForecast.mark_shown!, users.trip_forecast_seen_at via update_column,
+      at most hourly); the trip page, a 404 and a 429 record nothing.
 
   - id: catches
     name: Catch logbook and species catalog data
@@ -688,7 +693,10 @@ features:
       from it, share of shown anglers who logged; counts only, not flag-gated),
       and a "Smart catch form" section (last 7 days: form catches, prefilled
       form catches, saved with the prefill unchanged, prefill kept %, catches
-      per angler who logged; counts only, not flag-gated).
+      per angler who logged; counts only, not flag-gated), and a "Trip
+      forecast" section (last 7 days: anglers shown a trip forecast, how many
+      of them logged a catch or saved a spot in the same 7 days, that share %;
+      counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch or saved a spot within 7 days, conversion %)
       behind the welcome_back flag. Behind the winback_email flag: a "Send
@@ -747,6 +755,10 @@ features:
       AdminMetrics#smart_catch_form_stats, one aggregate query, last 7 days,
       AnglerActivity.anglers only; kept_pct a whole percent of prefilled form
       catches, 0 with none).
+      Trip forecast panel: users.trip_forecast_seen_at (S2F-082).
+      admin/dashboard/_trip_forecast renders AdminMetrics#trip_forecast_stats
+      (two aggregate queries, last 7 days, AnglerActivity.anglers and events;
+      active_pct a whole percent, 0 with nobody shown).
 
   - id: email_broadcasts
     name: Welcome and announcement emails

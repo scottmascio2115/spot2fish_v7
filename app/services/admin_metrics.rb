@@ -318,6 +318,20 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
       link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
   end
 
+  # Trip forecast (S2F-082), last 7 days, real non-official anglers (the bite
+  # mode exclusion): anglers shown a trip's forecast frame
+  # (users.trip_forecast_seen_at), how many of them were active in the same 7
+  # days (logged a catch or saved a spot, AnglerActivity), and that share as a
+  # whole percent. Counts only, two aggregate queries.
+  def trip_forecast_stats
+    shown_relation = AnglerActivity.anglers.where(trip_forecast_seen_at: 7.days.ago..)
+    shown = shown_relation.count
+    active = AnglerActivity.events.where(created_at: 7.days.ago.., user_id: shown_relation.select(:id))
+                           .distinct.count(:user_id)
+    { shown_anglers: shown, active_shown_anglers: active,
+      active_pct: shown.zero? ? 0 : (active * 100.0 / shown).round }
+  end
+
   # Smart catch form (S2F-101), last 7 days, real non-official anglers (the
   # bite mode exclusion): form catches (all but bite mode), those from a
   # prefilled form (logged_via smart_form_kept/smart_form_changed), those saved
