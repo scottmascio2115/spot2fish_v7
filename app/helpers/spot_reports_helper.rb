@@ -22,6 +22,14 @@ module SpotReportsHelper
     day.strftime('%b %-d')
   end
 
+  # The crew panel's age (S2F-091): "today" for the current day in the app's
+  # time zone (UTC), else "2 days ago".
+  def bite_report_age(report)
+    return 'today' if report.created_at.in_time_zone.to_date == Time.zone.today
+
+    "#{time_ago_in_words(report.created_at)} ago"
+  end
+
   # "Ice: 6.5 in (angler-reported, Dec 17)" and the state-agency line, or nil
   # for a report without an ice thickness.
   def ice_line(report)

@@ -1,0 +1,27 @@
+<%# Bite reports (S2F-092). Counts only: no angler names, notes, spots or links
+    (operations rule). Admin only and shown whatever the spot_bite_reports flag
+    stage: the counts are zero while it is off. %>
+<% stats = metrics.bite_report_stats %>
+<section class="admin-section" id="bite-reports">
+  <h2 class="admin-section__title">Bite reports</h2>
+  <p class="admin-chart__hint">Bite reports posted on spots in the last 7 days. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Bite reports', stats[:reports]],
+         ['Anglers who posted one', stats[:anglers]],
+         ['With ice thickness', stats[:with_ice]],
+         ['Under review', stats[:under_review]]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= number_with_delimiter(value) %></span>
+      </div>
+    <% end %>
+  </div>
+  <%# Same gutter as the win-back chart after its metric grid. %>
+  <div class="admin-chart" style="margin-top: 1.25rem;">
+    <h3 class="admin-chart__title">Bite reports per week</h3>
+    <p class="admin-chart__hint">Bite reports posted each week, last <%= AdminMetrics::WINBACK_WEEKS %> weeks (the weekly active anglers weeks).</p>
+    <%= column_chart metrics.bite_reports_per_week, colors: ['#1b6ef3'], library: { plugins: { legend: { display: false } } } %>
+  </div>
+</section>

@@ -38,6 +38,36 @@ RSpec.describe SpotReportsHelper, type: :helper do
     end
   end
 
+  # The crew panel's age (S2F-091): "today" for the current day, else
+  # time_ago_in_words and " ago".
+  describe '#bite_report_age' do
+    it 'says today for any time on the current day' do
+      expect(helper.bite_report_age(report(created_at: now))).to eq('today')
+      expect(helper.bite_report_age(report(created_at: now.beginning_of_day))).to eq('today')
+    end
+
+    it 'says how long ago for an earlier day' do
+      expect(helper.bite_report_age(report(created_at: 2.days.ago))).to eq('2 days ago')
+      expect(helper.bite_report_age(report(created_at: 1.day.ago))).to eq('1 day ago')
+      expect(helper.bite_report_age(report(created_at: 7.days.ago))).to eq('7 days ago')
+    end
+
+    context 'just after midnight' do
+      let(:now) { Time.zone.local(2026, 12, 17, 1, 0, 0) }
+
+      it 'says hours ago for late yesterday, not today' do
+        expect(helper.bite_report_age(report(created_at: Time.zone.local(2026, 12, 16, 23, 0, 0))))
+          .to eq('about 2 hours ago')
+      end
+    end
+
+    it 'uses the app time zone (UTC), not the zone the time was given in' do
+      # Dec 17, 01:00 at +05:00 is Dec 16, 20:00 UTC: 19 hours before now.
+      expect(helper.bite_report_age(report(created_at: Time.new(2026, 12, 17, 1, 0, 0, '+05:00'))))
+        .to eq('about 19 hours ago')
+    end
+  end
+
   describe '#ice_line' do
     let(:icy) { report(ice_thickness_in: '6.5', created_at: Time.zone.local(2026, 12, 17, 8)) }
 
