@@ -292,7 +292,7 @@ RSpec.describe 'Feed', :js, type: :system do
 
         within("#like_spot_#{spot.id}") { expect(page).to have_content('1') }
         expect(spot.likes.reload.count).to eq(1)
-        expect(me.liked?(spot)).to be(true)
+        expect(Like.exists?(user: me, likeable: spot)).to be(true)
       end
 
       # Native tabs keep long-lived page snapshots, so hearts routinely go
@@ -348,7 +348,7 @@ RSpec.describe 'Feed', :js, type: :system do
 
         within("#like_catch_#{catch.id}") { expect(page).to have_content('1') }
         expect(catch.likes.reload.count).to eq(1)
-        expect(me.liked?(catch)).to be(true)
+        expect(Like.exists?(user: me, likeable: catch)).to be(true)
       end
 
       it 'hides a private catch from a followed angler' do

@@ -97,16 +97,8 @@ class User < ApplicationRecord
   # review is blocked from posting until an admin clears them below the line.
   POSTING_SUSPENSION_THRESHOLD = 3
 
-  def self.official_accounts
-    official.order(:id)
-  end
-
   def name
     display_name.presence || fallback_name
-  end
-
-  def liked?(likeable)
-    likes.exists?(likeable: likeable)
   end
 
   def age
@@ -122,13 +114,6 @@ class User < ApplicationRecord
   # flagged. Auto-lifts once an admin resolves reports below the threshold.
   def posting_suspended?
     under_review_content_count >= POSTING_SUSPENSION_THRESHOLD
-  end
-
-  # Whether the angler has filled in any of the optional profile details, used
-  # to decide if the "About this angler" block is worth rendering.
-  def angler_details?
-    bio.present? || experience_level.present? || favorite_species.present? ||
-      home_water.present? || fishing_styles.present?
   end
 
   private
