@@ -32,9 +32,12 @@ class BiteModeController < ApplicationController
     load_session
     notice = nil
     unless @bite_session.duplicate?(fish)
-      current_user.catches.create!(spot: @spot, fish: fish, caught_at: Time.current, public: false,
-                                   bait_used: bait, logged_via: 'bite_mode')
+      new_catch = current_user.catches.create!(spot: @spot, fish: fish, caught_at: Time.current, public: false,
+                                               bait_used: bait, logged_via: 'bite_mode')
       notice = "Logged #{fish.name}."
+      # S2F-084: the first fish at a spot from the "Want to try" list takes it
+      # off the list; undo never puts it back.
+      notice = "#{notice} First catch at a spot from your list!" if WantToTry.clear_for_catch!(new_catch)
     end
     respond_with_tally(notice)
   end
