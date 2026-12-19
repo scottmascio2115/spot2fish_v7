@@ -582,6 +582,56 @@ test.describe('angler journeys', () => {
     await expect(angler.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
   });
 
+  // S2F-084 criterion 4: in bite mode the first fish at a listed spot clears
+  // the mark and the last-action line says so; later fish and Undo do not
+  // touch the list again.
+  test('want to try: the first bite-mode fish at a listed spot clears it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const name = `Scout Bend ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name, lat: 28.3, long: -81.4,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+
+    // Mark it on the spot form.
+    await navigate(angler, testInfo, '/spots');
+    await angler.goto(`/spots/${spot.id}/edit`);
+    const box = angler.locator('md-checkbox[name="spot[want_to_try]"]');
+    await angler.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await submitForm(angler, angler.locator('form md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Spot was successfully updated.');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+
+    // Bite mode from the spot page; the first fish takes it off the list.
+    await angler.goto(`/spots/${spot.id}`);
+    await angler.getByRole('link', { name: /bite mode/i }).click();
+    await expect(angler).toHaveURL(new RegExp(`/catches/bite\\?spot_id=${spot.id}`));
+    const tally = angler.locator('#bite_tally');
+    const lastAction = tally.locator('.m3-bite-mode__last-action');
+    await angler.locator('.m3-bite-mode__species').getByRole('button', { name: 'Largemouth Bass' }).click();
+    await expect(tally).toContainText('1 Largemouth Bass this session');
+    await expect(lastAction).toHaveText('Logged Largemouth Bass. First catch at a spot from your list!');
+
+    // A later fish says only what it logged.
+    await angler.locator('.m3-bite-mode__other summary').click();
+    await angler.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: species });
+    await angler.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' }).click();
+    await expect(tally).toContainText(`1 Largemouth Bass, 1 ${species} this session`);
+    await expect(lastAction).toHaveText(`Logged ${species}.`);
+
+    // Undo both: the catches go, the mark does not come back.
+    await angler.getByRole('button', { name: /undo last/i }).click();
+    await expect(tally).toContainText('1 Largemouth Bass this session');
+    await angler.getByRole('button', { name: /undo last/i }).click();
+    await expect(tally).toContainText('No fish yet this session');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card')).toHaveCount(0);
+    await expect(angler.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
+  });
+
   test('trips: create with spots, only the creator can delete, invites send nothing', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);
