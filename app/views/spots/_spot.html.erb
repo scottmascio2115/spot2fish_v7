@@ -11,6 +11,11 @@
             <p class="m3-spot-card__meta m3-spot-card__coords"><%= dlat.to_f.round(5) %>, <%= dlong.to_f.round(5) %></p>
           <% end %>
           <p class="m3-spot-card__meta"><%= visibility_badge(spot) %><%= " · #{spot_distance_label(spot)}" if spot_distance_label(spot) %></p>
+          <%# Owner-only mark (S2F-083), only where the caller asks for it: My
+              Spots, the spot page and the form's answers; never the feed or trips. %>
+          <% if local_assigns.fetch(:want_to_try_chip, false) && WantToTry.chip?(current_user, spot) %>
+            <p class="m3-spot-card__meta"><span class="m3-chip m3-chip--primary"><%= m3_icon('explore') %> Want to try</span></p>
+          <% end %>
           <% owner = spot.users.first %>
           <% unless spot.owned_by?(current_user) %>
             <% if owner %>

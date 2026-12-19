@@ -62,6 +62,14 @@
           <% end %>
         </div>
       </div>
+      <% if WantToTry.enabled?(current_user) %>
+        <%# md-checkbox sends nothing when unticked: the hidden 0 lets an edit
+            clear the mark. Owner-only (S2F-083); never shown to anyone else. %>
+        <div class="m3-want-to-try mt-2">
+          <%= hidden_field_tag 'spot[want_to_try]', '0', id: nil %>
+          <%= f.md_checkbox :want_to_try, "Haven't fished it yet (want to try)" %>
+        </div>
+      <% end %>
       <% if @attachable_catches.present? %>
         <div class="m3-catch-attach mt-2">
           <p class="md-typescale-label-large mb-1"><%= m3_icon('phishing') %> Pin catches to this spot (optional)</p>

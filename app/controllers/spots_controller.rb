@@ -6,15 +6,14 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   before_action :block_suspended_poster, only: %i[create quick]
   before_action :load_attachable_catches, only: %i[new create edit update]
 
+  SPOT_ATTRIBUTES = [:name, :text, :lat, :long, :visibility, :want_to_try, { shared_user_ids: [] }].freeze
+
   # Two tabs: "My Spots" (your own, the default) and "Public Spots" (other
   # anglers' public honey holes — approximate coordinates only, same as the
   # feed and Discover).
   def index
     @tab = params[:tab] == 'public' ? 'public' : 'mine'
-    @spots = spots_for_tab.search_by_name(params[:q])
-                          .sorted(params[:sort])
-                          .includes(:likes, :spot_shares, users: { avatar_attachment: :blob })
-                          .page(params[:page]).per(100)
+    @spots = listed_spots
     @comment_preload = CommentPreload.new(@spots, viewer: current_user)
   end
 
@@ -76,8 +75,24 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
 
   private
 
+  def listed_spots
+    filtered(spots_for_tab).search_by_name(params[:q])
+                           .sorted(params[:sort])
+                           .includes(:likes, :spot_shares, users: { avatar_attachment: :blob })
+                           .page(params[:page]).per(100)
+  end
+
   def spots_for_tab
     @tab == 'public' ? public_spots_scope : current_user.spots
+  end
+
+  # "Want to try" (S2F-083): My Spots narrowed to the angler's own marked
+  # spots. The Public Spots tab, and an angler without the flag, ignore it.
+  def filtered(scope)
+    return scope unless @tab == 'mine' && WantToTry.enabled?(current_user)
+
+    @filter = params[:filter] == WantToTry::FILTER ? WantToTry::FILTER : nil
+    WantToTry.filter(scope, @filter)
   end
 
   # Other anglers' public spots, mirroring DiscoverController's public surface:
@@ -114,7 +129,7 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   end
 
   def spot_params
-    permitted = params.require(:spot).permit(:name, :text, :lat, :long, :visibility, shared_user_ids: [])
+    permitted = without_unflagged_mark(params.require(:spot).permit(*SPOT_ATTRIBUTES))
     # A form that does not send the visibility (the quick-rename field on the
     # show page sends the name alone) is not changing who the spot is shared
     # with: leave the shares as they are, and never take an id list on its own.
@@ -129,6 +144,12 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
         []
       end
     permitted
+  end
+
+  # Without the flag the "Want to try" mark is not the angler's to set
+  # (S2F-083). A form that does not send it (the quick rename) leaves it as is.
+  def without_unflagged_mark(permitted)
+    WantToTry.enabled?(current_user) ? permitted : permitted.except(:want_to_try)
   end
 
   # The form on the spots index sits in the "new_spot" frame and is answered

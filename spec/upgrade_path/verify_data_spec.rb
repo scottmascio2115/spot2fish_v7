@@ -55,6 +55,7 @@ RSpec.describe UpgradePath::DataCheck do
     add_column(migrated, 'trips', 'creator_id', nil)
     add_column(migrated, 'catches', 'trophy_revoked_at', nil)
     add_column(migrated, 'catches', 'logged_via', nil)
+    add_column(migrated, 'spots', 'want_to_try', false)
     migrated['solid_queue_jobs'] = table(%w[id], [])
     migrated
   end
