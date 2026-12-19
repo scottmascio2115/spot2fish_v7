@@ -234,7 +234,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-021: Share a catch outside the app with a public brag link
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: picked (Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: catch pages need a login (`CatchesController#set_viewable_catch`), and every page shares the same logo as its preview image (`SeoHelper#og_image_url`). When an angler texts or posts a big fish, the people who see it get a login wall and no picture, so the best word-of-mouth moment brings in no signups.
 - Why anglers would use it: you land a personal best and tap "Share", and your crew chat gets a link that previews the fish photo with "24 in walleye, caught by Dan in Lake County, MN". Non-members who open it see the catch and a "Log your own catches on Spot2fish" sign-up button.
 - Evidence: creative bet. Strategy theme 5 (fit 4) growth playbook: "Share loops. Make a catch, trophy or trip worth sharing outside the app: a public share link with a good preview image and an 'open in Spot2Fish / sign up' landing". No signup-source tracking exists today (no `signup_source`/UTM in the schema).
@@ -427,7 +427,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-039: Invite a buddy to your trip with a link, and they land in it after signing up
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: picked (Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: trips are the one place a crew plans together, but you can only add people who are already members, and the email field on the trip form does nothing: `Trip::INVITES_ENABLED = false`, the typed addresses are stored in `trip_emails` and nobody is invited (app/models/trip.rb). So the moment an angler most wants a friend on Spot2fish ("you coming Saturday?") brings in no one, and the crew stays in a group text.
 - Why anglers would use it: you set up "Opening weekend at Leech", tap "Invite a buddy", and text the link to two friends from your own phone. They open it, see "Dan invited you to Opening weekend, Apr 12-13, 3 spots", sign up, and land on the trip page already a member, following Dan. Next weekend they're logging catches there.
 - Evidence: creative bet, matching the strategy's growth playbook exactly: theme 5 (fit 4) "Invite loops. An angler invites their crew from a trip ... and the invitee lands in that crew after signing up. Invites go only to people the angler picks one at a time ... at most one reminder", plus behaviour 3 (a signup who lands in a trip has a spot to log against in week one). No invite or signup-source path exists today (no `signup_source` in db/schema.rb; `AddUserToTrip` is parked).
@@ -671,3 +671,15 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: either allow `check_in` items in that check (cron check-ins carry a monitor slug and status, no user data; the "no secret leaked" check still covers them) or stop the recurring-task scheduler for the smoke run. Prefer allowing check_in, with a spec that a check_in envelope passes and an unknown type still fails.
 - Value: medium · Effort: S
 - Risks: `script/runtime_smoke/` is a CI check, so this may be gate_integrity (Scott merges).
+
+## I-075: Know where each signup came from, on /admin
+- Kind: feature
+- Source: scott
+- Status: picked (Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
+- Problem: nothing records how a new angler found Spot2Fish (no `signup_source`, UTM or referrer in the schema), so we can't tell whether SEO pages, share links, invites or the App Store bring signups, and the judge can't cite growth results (strategy theme 5, "Measure it").
+- Why anglers would use it: they don't see it; it tells us which free marketing works so we spend effort there.
+- Evidence: Scott asked for it 2026-12-19. Q1 metric is new signups per week (work/strategy.md).
+- Proposal: an additive `users.signup_source` (plus landing path) captured at sign-up from, in order: a `ref` param carried from share/invite links (`catch_share`, `trip_invite`), `utm_source`, the first public landing page in the session (`/fishing-spots/*`, `/fish/*`, FAQ and other marketing pages = `seo`), the Turbo Native UA (`ios_app`), else `direct`. Store only a short source word and the path without query string; never a full referrer URL or an email. Show signups per week by source on /admin growth. Coordinate with I-021 slice 2 and I-039, which pass `ref`.
+- Value: high  ·  Effort: S
+- Risks: additive migration only. Don't keep third-party referrer URLs (privacy); cap the stored path length.
+
