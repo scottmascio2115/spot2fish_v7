@@ -83,3 +83,17 @@ app the page keeps 1.5rem while the button is 4rem from the bottom.
 - AC3: /catches/new and /me/edit (no FAB) unchanged, padding 24/72 px as on main; /, /discover, /admin, /trips (fits the viewport) unchanged.
 - Screenshots: /mnt/project-files/feature-loop-2026-12-20/S2F-112/
 - Verdict: pass
+
+## Review
+- History: 2026-12-20 code-reviewer round 1: approve (main 61394f64, head b32dd453).
+- Verdict: approve
+- Diff read on explicit shas: `git diff 61394f64 b32dd453` (merge-base = main 61394f64). Code is identical to c0f4befe; b32dd453 only adds `## Visual`.
+- CI gate on b32dd453: success. (The run on c0f4befe was cancelled when b32dd453 was pushed, so it is not used.) Locally: spots_spec + hotwire_native_spec + account_lockout_spec 125 examples, 0 failures; compiled CSS has 5.75rem / 5rem / 9.25rem + safe-area.
+- AC1: the e2e assertion in journeys "bite reports: ..." measures the disclaimer bottom against the FAB top after scrolling to the end, on both viewports. The red-first run failed on mobile at 722.3 > 715. AC2: spots_spec covers web and app, with negatives on new_spot_path and for a suspended poster in the app. AC3: the new rules are scoped to `body.has-mark-spot-fab`, and the negative specs check that the class is absent. Specificity: `body.has-mark-spot-fab .page-container` ties with `body.hotwire-native .page-container` (0,2,1) and wins because `fab` is imported after `hotwire_native`. The bottom-nav case uses (0,3,1) to beat `_bottom-nav`'s 4.5rem, which is imported later.
+- Changed specs: `include('class="hotwire-native"')` became a regex for that token on `<body>`. This is stricter, not looser, and the `not_to` can no longer pass vacuously.
+- TDD: b703fa3 (tests) comes before 8ecca33 (code). `## Dev` has a Red first line per test.
+- Findings: none.
+- Optional:
+  1. app/assets/stylesheets/components/_fab.scss:99-104: under 600px with the bottom nav the FAB is 3rem tall, so 9.25rem leaves 1.5rem of air, not the "+1rem" the comment says. This is harmless. Say so in the comment, or add a phone-width bottom-nav rule at 8.75rem.
+  2. docs/app_map.yml `ui_shell`: a note that FAB pages carry `has-mark-spot-fab` for bottom padding would help the next person who changes FAB sizes. No new files, so `--check` is unaffected.
+- Review-only principles: 1 ok · 2 n/a (show_mark_spot_fab? is false when signed out) · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 n/a · 11 ok (e2e on journeys-mobile + journeys-desktop; no system spec added) · 12 ok
