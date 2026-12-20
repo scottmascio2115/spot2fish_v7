@@ -123,3 +123,6 @@ app the page keeps 1.5rem while the button is 4rem from the bottom.
 - CI gate on 8e573498d9d304c9a4c84c70d1c78627ffc62f08: success (completed).
 - Hard stops: none.
 - Gaps: none. Sanity check: no coordinates, params, auth, schema or flag surface touched; the body class derives from the existing `show_mark_spot_fab?`. The e2e checks (journeys, features.spec.ts) cover the layout, which the script cannot see.
+
+## Release
+- 2026-12-20 merged 1010724eab312e20d908e0bf04fec23d01bf90c5 (PR 364); rollback target Heroku v244 / 61394f64.

@@ -486,3 +486,4 @@ the bottom. Format:
 - 2026-12-19 S2F-085 risk auto_merge/medium at 5da2d53 -> ready_to_release; releases 12-20 after 05:00Z (cap).
 - 2026-12-20 releaser: S2F-085 PR 353 merged e4b747331ae4f29a145943edc27c88d6294a7de9 (head 5da2d53) 05:05:16Z; rollback target v239 1f082db; no migration; -> release-watcher.
 - 2026-12-20 release-watcher: S2F-085 released v240, gate green, 30-min Sentry watch healthy
+- 2026-12-20 releaser: S2F-112 PR 364 merged 1010724eab312e20d908e0bf04fec23d01bf90c5 (head a76258f); rollback target v244 61394f64; no migration; -> release-watcher.
