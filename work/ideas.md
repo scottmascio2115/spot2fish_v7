@@ -750,7 +750,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
 
-## I-078: Trips journey on the phone viewport sometimes never gets its second spot row after "Add Spot"
+## I-081: Trips journey on the phone viewport sometimes never gets its second spot row after "Add Spot"
 - Kind: health
 - Source: developer
 - Status: new
@@ -762,7 +762,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: medium  ·  Effort: S
 - Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
 
-## I-079: An angler can always delete their own bite report
+## I-082: An angler can always delete their own bite report
 - Kind: health
 - Source: reviewer (S2F-090, PR 348)
 - Status: new
@@ -771,7 +771,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: medium (privacy: the author controls their own words)  ·  Effort: S
 - Risks: must not let anyone but the author delete; the ownership sweep spec rule for destroy changes with it.
 
-## I-080: Mutation testing for SpotReportsController
+## I-083: Mutation testing for SpotReportsController
 - Kind: health
 - Source: reviewer (S2F-090, PR 348)
 - Status: new
