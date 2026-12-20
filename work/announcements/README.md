@@ -7,4 +7,6 @@ Scott's LinkedIn posts, drafted by the `announcer` agent. Each post is one file,
 
 Nothing is posted without Scott's "post it" about that exact draft (`bin/linkedin-post publish --scott-approved`). The feature loop never drafts or posts.
 
+`queue.yml` is the posting order Scott set for drafts already written; the Monday run takes the first one before drafting anything new.
+
 `settings.yml` holds the pacing (1 post a week) and the token's expiry date. `posted.yml` lists every post that went out (source, draft, LinkedIn URN, time) and stops a draft being posted twice.
