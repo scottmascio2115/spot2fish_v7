@@ -2,43 +2,40 @@
 slug: roll-back-first-debug-second
 title: Roll back first, debug second
 date: 2026-12-19
-summary: A post-deploy check failed overnight on a small release. Production was rolled back before anyone knew why, and the bug turned out to be in the test, not the feature.
+summary: A post-deploy check failed overnight on a small release. My agents rolled production back before anyone knew why, and the bug turned out to be in the test itself.
 cover: /blog/roll-back-first-debug-second/01-failed-release-rolled-back.jpg
 cover_alt: The agentic flow page's card about a failed release that was rolled back automatically overnight
 published: true
 ---
 
-On Spot2Fish, a merge to `main` is a production deploy. After every deploy, a gate runs real browser journeys against production, including a full sign-up, and an AI agent (the release-watcher) decides whether the release stays. This is a short note about the first night that gate said no.
+On Spot2Fish, merging to `main` deploys to production. After every deploy a gate runs real browser tests against the live site, including a full sign-up, and an agent I call the release-watcher decides whether the release stays. On December 13 it decided it shouldn't.
 
 ## Problem
 
-A small release went out overnight: a new chart on an admin-only page. Minutes later, the post-deploy gate's sign-up check failed against production, on the first try and again on the retry. The test submitted the sign-up form a second time and never saw the "confirmation link has been sent" message.
+The release was tiny: a new chart on an admin-only page. A few minutes after it went out, the sign-up check failed against production. It failed again on the retry. The test had submitted the sign-up form a second time and never got the "confirmation link has been sent" message back.
 
-The release-watcher did what its rule says: it rolled production back to the previous release and froze other merges until a fix shipped. Nobody knew the cause yet.
+The release-watcher did what I'd told it to do. It rolled production back to the previous release and stopped anything else from merging until there was a fix. At that point nobody, me included, knew what was wrong.
 
 ![The agentic flow page's card describing the failed release, the rollback and the fix](/blog/roll-back-first-debug-second/01-failed-release-rolled-back.jpg)
 
 ## Solution
 
-The diff never touched sign-up, so the agent that wrote the fix started by ruling things out: the rate limiter, the bot check and the mailer. Then it found an older flaky test with the same symptom.
+The chart change didn't go anywhere near sign-up, so the agent working on the fix started by crossing things off: the rate limiter, the bot check, the mailer. All fine. Then it turned up an older flaky test in my notes that failed the same way.
 
-The cause was a race in the test. The sign-up form uses custom Material input elements. After the first, refused submission, the page reloads, and the test started typing as soon as the error text appeared. If the page's scripts had not defined the input elements yet, the keystrokes went nowhere, the password field stayed empty, and the browser's required-field check quietly blocked the second submission.
+The bug was a race in the test. Our sign-up form uses custom Material input elements. When the first submission gets refused, the page reloads, and the test started typing the moment it saw the error message. If the page's JavaScript hadn't registered those input elements yet, the keystrokes just disappeared. The password field stayed empty, and the browser's own required-field check blocked the second submit without any visible error.
 
-The fix had two parts:
+The fix came in two pieces. First, a test that reproduces it on demand by delaying the page's scripts by two seconds. That one failed on `main`, which is what I wanted to see. Second, a small typing helper that waits for the element to be registered, then checks the text actually landed in the field. If it didn't, the failure names the field instead of saying "message not found."
 
-- A test that reproduces it every time, by holding back the page's scripts for two seconds. It failed on `main` first, then passed with the fix.
-- A typing helper that waits for the element to be defined, then checks that the text actually arrived, and fails with a message that names the field if it didn't.
-
-The fixed test passed 40 runs in a row. The fix shipped about two hours after the bad release, the admin chart went back out with it, and the merge freeze lifted.
+The fixed test passed 40 runs in a row. It shipped about two hours after the bad release, the admin chart went back out with it, and merges opened up again.
 
 ![Diagram: merge is deploy, then a gate and a Sentry watch; a failure rolls back, freezes merges and sends a fix through the same loop](/blog/roll-back-first-debug-second/02-merge-is-deploy.jpg)
 
 ## Product lesson learned
 
-"Red means roll back" is a cheap rule, and it protects the people using the app more than it protects the code. Rolling back a harmless release cost about two hours of delay on an admin chart. Debugging a real sign-up bug while it was live would have cost new anglers who couldn't get in, and I would never have heard from them.
+I'm glad I made rollback the default before I knew the cause. In this case the release was harmless and rolling it back cost me two hours on an admin chart. If sign-up really had been broken, leaving it up while I investigated would have cost me anglers who tried to join and gave up. I'd never have heard from them.
 
 ## Technical lesson learned
 
-A test that interacts with a page has to wait for the page to be ready, not just visible. Text on screen doesn't mean the scripts that make the inputs work have loaded. Checking that typed text arrived is one line, and it turns a vague "message not found" into an error that names the broken field.
+A browser test has to wait until the page actually works, and seeing text on the screen isn't proof of that. Custom elements can be visible before their scripts run. Checking that the text you typed is really in the field costs one line and makes the error message useful.
 
-I also had a warning I didn't act on: the same symptom was already in my notes as a flaky journey test. If I had fixed the helper then, the release would have passed. The lesson for me: a flaky test with an unexplained symptom is a bug report, not a note.
+The part I'm less proud of is that I'd already seen this. The same symptom was sitting in my notes as a flaky test from an earlier run, and I'd written it down instead of fixing it. If I'd fixed the helper then, this release would have gone out clean. Now when a test flakes for a reason I can't explain, I treat it as a bug.

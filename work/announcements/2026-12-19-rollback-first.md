@@ -13,20 +13,21 @@ images:
 
 ## Post
 
-A post-deploy check went red overnight after a small release. The rule I had set for my AI agents: roll back first, find out whose fault it is second.
+On December 13 a tiny release of mine got rolled back in the middle of the night, and the bug wasn't even in the release.
 
-On Spot2Fish, a merge to main is a production deploy, and a gate then runs real browser journeys against production, including a sign-up. One night a new admin chart went out and the sign-up check failed twice. The release-watcher agent rolled production back and froze other merges.
+Some context: on Spot2Fish, merging to main deploys to production. After every deploy, a set of browser tests runs against the live site (including a real sign-up), and an agent I built called the release-watcher decides whether the release stays.
 
-The chart was innocent. The bug was in the test: it typed into the sign-up form before the page's scripts had defined the custom input elements, so the keystrokes were lost. The fix waits for the elements and checks that the text arrived. It passed 40 runs in a row and shipped about two hours after the bad release.
+That night the release was a new chart on an admin-only page. The sign-up test failed twice in a row, so the release-watcher rolled production back and blocked other merges until there was a fix.
 
-Product lesson: "red means roll back" is a cheap rule, and it protects the people using the app more than the code.
-Technical lesson: I'd already seen this flake in an earlier test and only made a note. A flaky test with an unexplained symptom is a bug report.
+The chart was fine. The test was typing into the sign-up form before the page's JavaScript had set up the custom input fields, so the keystrokes vanished and the browser quietly refused to submit. The fix waits for the fields to be ready and checks the text actually landed. It passed 40 runs in a row and shipped about two hours later.
 
-I wrote up the full story, with the diagrams, on the new Spot2Fish engineering blog: https://www.spot2fish.com/blog/roll-back-first-debug-second
+Two things I took from it. Rolling back first cost me two hours on an admin chart, which is a lot better than leaving a broken sign-up live while I dig. And I had already seen this exact flake in an earlier test and only wrote it down. Now a flake I can't explain gets treated as a bug.
 
-Do you roll back on a red gate before you know the cause, or investigate on live?
+I wrote up the longer version, with the diagrams, on the new Spot2Fish engineering blog: https://www.spot2fish.com/blog/roll-back-first-debug-second
 
-#softwareengineering #aiagents #devops #testing #buildinpublic
+Curious how others handle this. Do you roll back on a red check before you know why?
+
+#softwareengineering #devops #aiagents
 
 ## Notes for Scott
 

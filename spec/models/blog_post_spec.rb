@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('script/agent_loop/ai_tells').to_s
 
 RSpec.describe BlogPost do
   describe 'the posts in content/blog' do
@@ -11,6 +12,11 @@ RSpec.describe BlogPost do
     it 'gives every post the four sections, complete front matter and images that exist' do
       problems = described_class.all.to_h { |post| [File.basename(post.path), post.problems] }
       expect(problems.reject { |_, list| list.empty? }).to eq({})
+    end
+
+    it 'reads as Scott wrote it: none of the phrases that read as AI-written' do
+      tells = described_class.all.to_h { |post| [File.basename(post.path), AgentLoop::AiTells.found(post.body + post.summary)] }
+      expect(tells.reject { |_, list| list.empty? }).to eq({})
     end
 
     it 'never reuses a slug' do
