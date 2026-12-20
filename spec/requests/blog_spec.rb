@@ -37,6 +37,6 @@ RSpec.describe 'Engineering blog' do
     get agentic_flow_path
     expect(response.body).to include(%(href="#{blog_path}"))
     get '/sitemap.xml'
-    expect(response.body).to include(blog_url, blog_post_url(post_record.slug))
+    expect(response.body).to include(blog_url, *BlogPost.published.map { |post| blog_post_url(post.slug) })
   end
 end
