@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: 364
 ---
 
@@ -113,3 +113,13 @@ app the page keeps 1.5rem while the button is 4rem from the bottom.
 - Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over the layouts, `_fab.scss` and spots_spec (739 examples, 0 failures), rubocop and eslint on the changed specs. I did not run the full bin/verify; CI gate covers it.
 - Pushed a test-only commit (spots_spec examples + features.spec.ts check), so risk needs re-scoring on the new head.
 - Verdict: pass
+
+## Risk
+- History: none (first round).
+- Verdict: auto_merge
+- Tier: medium, 16 structural points (+10 ios_contract: app/views/layouts/application.html+app.erb, +6 size: 9 files, 262 lines). Script exit 0.
+- Changed-line coverage: 100.0% (0/0 executable Ruby lines; the change is ERB class attributes, SCSS and specs), tier needs 90%. Both layouts' `has-mark-spot-fab` class is exercised by the request specs in spec/requests/spots_spec.rb (web + app, positive and negative). Full suite: 5477 examples, 0 failures, 63 pending (Azurite not reachable), overall line coverage 97.79%.
+- System specs were excluded (cloud session, no Chrome): `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`. System coverage relies on `CI gate`.
+- CI gate on 8e573498d9d304c9a4c84c70d1c78627ffc62f08: success (completed).
+- Hard stops: none.
+- Gaps: none. Sanity check: no coordinates, params, auth, schema or flag surface touched; the body class derives from the existing `show_mark_spot_fab?`. The e2e checks (journeys, features.spec.ts) cover the layout, which the script cannot see.
