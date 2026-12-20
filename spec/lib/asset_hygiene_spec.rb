@@ -7,8 +7,9 @@ require 'rails_helper'
 # checked in a browser: e2e/gates/page_hygiene.spec.ts, performance.spec.ts.)
 RSpec.describe 'Shipped assets' do
   images = Rails.root.glob('{app/assets/images,public}/**/*.{png,jpg,jpeg,gif,webp,svg,ico}')
+  # Blog posts (content/blog/*.md) show their screenshots from public/blog/.
   sources = Rails.root.glob('{app,config,lib}/**/*.{rb,erb,scss,js,yml,json}')
-                 .reject { |file| file.to_s.include?('app/assets/builds/') }
+                 .reject { |file| file.to_s.include?('app/assets/builds/') } + Rails.root.glob('content/**/*.md')
   # Requested by browsers and devices by convention, never named in the source.
   conventional = %w[favicon.ico icon.png icon.svg apple-touch-icon.png apple-touch-icon-precomposed.png].freeze
   max_image_bytes = 100_000

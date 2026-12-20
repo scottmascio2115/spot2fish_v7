@@ -34,7 +34,8 @@
         A personal project, designed, built and operated by
         <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, class: 'af-link-inverse', rel: 'author' %>,
         Director of Software Engineering at CoverMyMeds ·
-        <%= link_to 'Read the playbook on GitHub', af_repo_url('blob/main/docs/agent_workflow.md'), class: 'af-link-inverse' %>
+        <%= link_to 'Read the playbook on GitHub', af_repo_url('blob/main/docs/agent_workflow.md'), class: 'af-link-inverse' %> ·
+        <%= link_to 'Engineering blog', blog_path, class: 'af-link-inverse' %>
       </p>
       <ul class="af-stack" aria-label="Built with">
         <% ['Claude Code', 'Subagents', 'Skills', 'Git worktrees', 'GitHub Actions', 'Heroku', 'Sentry', 'Playwright', 'RSpec'].each do |tool| %>

@@ -1,0 +1,41 @@
+<% content_for :title, "#{@post.title} | Spot2Fish Engineering" %>
+<% content_for :meta_description, @post.summary %>
+<% content_for :canonical, blog_post_url(@post.slug) %>
+<% content_for :og_title, @post.title %>
+<% content_for :og_image, "#{root_url.chomp('/')}#{@post.cover}" if @post.cover %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Engineering Blog', blog_url], [@post.title, blog_post_url(@post.slug)]])) %>
+  <%= json_ld(blog_post_schema(@post)) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <%= link_to 'Engineering Blog', blog_path %> ›
+  <span><%= @post.title %></span>
+</nav>
+
+<article class="blog-post">
+  <header class="blog-post__header">
+    <h1><%= @post.title %></h1>
+    <p class="blog-meta">
+      <time datetime="<%= @post.date.iso8601 %>"><%= @post.date.strftime('%B %-d, %Y') %></time>
+      · by <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, rel: 'author' %>
+    </p>
+    <p class="blog-post__summary"><%= @post.summary %></p>
+  </header>
+
+  <div class="blog-post__body">
+    <%= blog_markdown(@post.body) %>
+  </div>
+
+  <footer class="blog-post__footer">
+    <p>
+      Spot2Fish is a free app for anglers to save spots, log catches and plan trips.
+      It is built and run with an AI agent workflow, described on <%= link_to 'the agentic flow page', agentic_flow_path %>.
+    </p>
+    <p><%= link_to '← All posts', blog_path %></p>
+  </footer>
+</article>
+
+<%= render 'shared/signup_cta', heading: 'Try Spot2Fish',
+                                body: 'Create a free account to save your fishing spots, log every catch and plan trips with your crew.' %>

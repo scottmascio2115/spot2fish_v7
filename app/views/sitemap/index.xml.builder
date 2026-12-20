@@ -17,6 +17,7 @@ xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do # rubocop:dis
   add_url.call(public_spots_url,        changefreq: 'daily',  priority: 0.9)
   add_url.call(faq_url,                 changefreq: 'monthly', priority: 0.6)
   add_url.call(agentic_flow_url,        changefreq: 'monthly', priority: 0.4)
+  add_url.call(blog_url,                changefreq: 'weekly', priority: 0.4)
   add_url.call(best_times_to_fish_url,  changefreq: 'daily',  priority: 0.8)
   add_url.call(fish_index_url,          changefreq: 'weekly', priority: 0.8)
   add_url.call(ai_fishing_guide_url,    changefreq: 'weekly', priority: 0.7)
@@ -44,5 +45,10 @@ xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do # rubocop:dis
   @fish.each do |fish|
     add_url.call(fish_page_url(fish.slug), changefreq: 'monthly', priority: 0.7,
                                            lastmod: fish.updated_at.to_date.iso8601)
+  end
+
+  # --- Engineering blog posts -----------------------------------------------
+  @blog_posts.each do |post|
+    add_url.call(blog_post_url(post.slug), changefreq: 'yearly', priority: 0.4, lastmod: post.date.iso8601)
   end
 end

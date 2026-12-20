@@ -36,6 +36,7 @@ const PUBLIC_PAGES: PageCheck[] = [
   { path: '/best-times-to-fish', landmark: h1(/best times to fish/i) },
   { path: '/fishing-spot-finder', landmark: h1(/fishing spot finder/i) },
   { path: '/agentic-flow', landmark: h1(/autonomous software team/i) },
+  { path: '/blog', landmark: h1(/engineering blog/i) },
   { path: '/terms-and-conditions', landmark: heading(/welcome to spot2fish/i) },
   { path: '/privacy-policy', landmark: heading(/privacy/i) },
   { path: '/email_enroll', landmark: heading(/unsubscribe from emails/i) },
@@ -102,6 +103,14 @@ test.describe('every public page, as a guest', () => {
     // S2F-090: bite reports are crew news, never on the public spot page.
     await expect(page.getByText('How was it?')).toHaveCount(0);
     await expect(page.locator('#bite_reports, #own_bite_reports')).toHaveCount(0);
+  });
+
+  test('a blog post renders from the blog index', async ({ page }) => {
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const href = await page.locator('a[href^="/blog/"]').first().getAttribute('href');
+    expect(href, 'the blog index links to at least one post').toBeTruthy();
+    await expectPage(page, href!, (p) => p.locator('article.blog-post h1'));
+    await expect(page.getByRole('heading', { level: 2, name: 'Technical lesson learned' })).toBeVisible();
   });
 
   test('a species page renders from the species index', async ({ page }) => {

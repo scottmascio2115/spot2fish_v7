@@ -1,0 +1,96 @@
+// Public engineering blog (/blog, BlogController). Reading width, plain type,
+// screenshots that fit the column.
+
+.blog-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 44rem;
+}
+
+.blog-list__item {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.blog-list__title {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.35rem;
+
+  a {
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+}
+
+.blog-list__summary,
+.blog-post__summary {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.blog-meta {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9rem;
+}
+
+.blog-empty {
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.blog-post {
+  max-width: 44rem;
+  margin: 0 auto;
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.65;
+
+  &__header {
+    padding: 1.5rem 0 1rem;
+
+    h1 {
+      margin: 0 0 0.5rem;
+      line-height: 1.25;
+    }
+  }
+
+  &__body {
+    h2 {
+      margin: 2rem 0 0.5rem;
+      font-size: 1.3rem;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 1rem 0;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 12px;
+    }
+
+    code {
+      font-size: 0.92em;
+    }
+
+    pre {
+      overflow-x: auto;
+      padding: 1rem;
+      border-radius: 8px;
+      background: var(--md-sys-color-surface-container);
+    }
+  }
+
+  &__footer {
+    margin-top: 2.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+}
