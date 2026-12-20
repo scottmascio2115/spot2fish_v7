@@ -1,0 +1,22 @@
+<%# Counts only: no angler names, emails, spot names, coordinates or links
+    (operations rule). Admin only and shown whatever the want_to_try_spots flag
+    stage: the counts are zero while nobody has marked a spot. %>
+<% stats = metrics.want_to_try_stats %>
+<section class="admin-section" id="want-to-try">
+  <h2 class="admin-section__title">Want to try</h2>
+  <p class="admin-chart__hint">Spots anglers saved as places they haven't fished yet. Marked now is today's count; a spot leaves it at its first catch. The 7-day figures are spots saved in the last 7 days. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Spots marked now', number_with_delimiter(stats[:marked_spots])],
+         ['Anglers with a marked spot', number_with_delimiter(stats[:marked_anglers])],
+         ['Spots saved in the last 7 days', number_with_delimiter(stats[:saved_7d])],
+         ['Of them, marked', number_with_delimiter(stats[:marked_7d])],
+         ['Marked share of 7-day saves', "#{stats[:marked_pct_7d]}%"]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>
