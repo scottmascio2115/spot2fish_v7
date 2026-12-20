@@ -435,6 +435,17 @@ RSpec.describe 'Spots', type: :request do
         get new_spot_path
 
         expect(response.body).not_to include('Mark Spot')
+        expect(response.body).not_to include('has-mark-spot-fab')
+      end
+
+      # S2F-112: the body class reserves room under the page so its last line
+      # scrolls clear of the button (the bite report ice disclaimer on phones).
+      it 'marks the body so the end of the page clears the button, on the web and in the app' do
+        get spots_path
+        expect(response.body).to match(/<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/)
+
+        get spots_path, headers: { 'User-Agent' => native_ua }
+        expect(response.body).to match(/<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/)
       end
 
       it 'hides the FAB for a suspended poster even in the app' do
@@ -443,6 +454,58 @@ RSpec.describe 'Spots', type: :request do
         get spots_path, headers: { 'User-Agent' => native_ua }
 
         expect(response.body).not_to include('bridge--geolocation#mark')
+        expect(response.body).not_to include('has-mark-spot-fab')
+      end
+
+      # S2F-112 QA: the body class must travel with the button itself, page by
+      # page and on both layouts, so no FAB page ends under it and no form page
+      # gains the extra bottom room.
+      describe 'the has-mark-spot-fab body class follows the button' do
+        let(:body_class) { /<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/ }
+        let(:own_spot) { create(:spot, users: [user]) }
+        let(:own_catch) { create(:catch, user: user) }
+
+        def expect_class_with_fab(path, fab:, headers: {})
+          body = page_body(path, headers)
+          expect(body.include?('m3-fab--mark-spot')).to eq(fab), "FAB on #{path}"
+          expect(body.match?(body_class)).to eq(fab), "body class on #{path}"
+        end
+
+        def page_body(path, headers)
+          get path, headers: headers
+          expect(response).to have_http_status(:ok), "GET #{path} was #{response.status}"
+          response.body
+        end
+
+        it 'is on every list and detail page that shows the button, web and app' do
+          [{}, { 'User-Agent' => native_ua }].each do |headers|
+            [feed_path, spots_path, spot_path(own_spot), catches_path, trophies_path, profiles_path].each do |path|
+              expect_class_with_fab(path, fab: true, headers: headers)
+            end
+          end
+        end
+
+        it 'is off the form pages and Skipper chat, web and app' do
+          [{}, { 'User-Agent' => native_ua }].each do |headers|
+            [new_spot_path, edit_spot_path(own_spot), new_catch_path, edit_catch_path(own_catch),
+             edit_my_profile_path, ai_fishing_guide_path].each do |path|
+              expect_class_with_fab(path, fab: false, headers: headers)
+            end
+          end
+        end
+
+        it 'is off for a suspended poster on the web too' do
+          3.times { create(:report, reportable: create(:post, user: user)) }
+
+          expect_class_with_fab(spots_path, fab: false)
+        end
+
+        it 'is off for a signed-out visitor on the public spots page' do
+          sign_out user
+
+          expect_class_with_fab(public_spots_path, fab: false)
+          expect_class_with_fab(public_spots_path, fab: false, headers: { 'User-Agent' => native_ua })
+        end
       end
     end
 

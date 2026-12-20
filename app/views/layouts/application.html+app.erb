@@ -20,7 +20,7 @@
     <% end %>
   </head>
 
-  <body class="hotwire-native" data-controller="lightbox">
+  <body class="<%= class_names('hotwire-native', 'has-mark-spot-fab' => show_mark_spot_fab?) %>" data-controller="lightbox">
     <%# Tells the shell whether this page is signed-in, so it can refresh
         stale tabs after a login/logout that happened in another tab. %>
     <div data-controller="bridge--session"
