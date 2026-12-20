@@ -431,3 +431,5 @@ the bottom. Format:
 - 2026-12-19 release-watcher: S2F-084 released as v234 (09c5b88), gate 50476495516 success, Sentry watch healthy; no rollback.
 - 2026-12-19 S2F-084 released v234 10:30Z, gate green, watch healthy to 11:01Z. S2F-085 caught up 5da2d53 (identical diff) -> risk; release after 05:00Z 12-20.
 - 2026-12-19 S2F-085 risk auto_merge/medium at 5da2d53 -> ready_to_release; releases 12-20 after 05:00Z (cap).
+- 2026-12-20 releaser: S2F-085 PR 353 merged e4b747331ae4f29a145943edc27c88d6294a7de9 (head 5da2d53) 05:05:16Z; rollback target v239 1f082db; no migration; -> release-watcher.
+- 2026-12-20 release-watcher: S2F-085 released v240, gate green, 30-min Sentry watch healthy

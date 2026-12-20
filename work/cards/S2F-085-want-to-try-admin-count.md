@@ -1,7 +1,7 @@
 ---
 id: S2F-085
 title: Admins see how many spots are saved as "Want to try" on /admin
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-051
 branch: card/S2F-085-want-to-try-admin-count
 depends_on: [S2F-083]   # the spots.want_to_try column
@@ -126,3 +126,12 @@ Verdict: auto_merge
 - `CI gate` on `5da2d53`: completed success. RSpec (system), RSpec (non-system), Playwright e2e, Brakeman, RuboCop, Rollback safety-type checks all success.
 - Gaps: none. Hard stops: none. No migration. Panel shows counts only (admin-gated, no names/coordinates), so no privacy gap found.
 - History: first scoring round.
+
+## Release
+2026-12-20: merged PR 353 as e4b747331ae4f29a145943edc27c88d6294a7de9 (05:05:16Z); rollback target Heroku v239 / 1f082dbbf001480725f85eb567b0a6dedd11f38b. Release-watcher next.
+
+## Release
+- Merge sha: e4b747331ae4f29a145943edc27c88d6294a7de9. Release: Heroku v240 (previous v239, 1f082db), live 2026-12-20T05:16:05Z.
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50585047414 success.
+- Watch: healthy, 16 checks, 30 minutes, ended 2026-12-20T05:50:09Z.
+- Undone: nothing. Status: released
