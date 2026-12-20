@@ -783,7 +783,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-057: Fixed "Mark Spot" button covers the end of the bite-report ice disclaimer on phones
 - Kind: polish
 - Source: qa (S2F-090, PR 348)
-- Status: new
+- Status: carded (S2F-112, PR 364, released v245 2026-12-20; Scott asked for it before spot_bite_reports went to admins)
 - Problem: on Pixel 7 at the bottom of a spot page, the fixed "Mark Spot" button (715-763px) covers the end of the state-agency ice line (683-722px). Same family as the /trophies "Mark Spot" overlap noted in flag rollout.
 - Proposal: bottom padding on pages with the fixed button (or on the bite-reports section) equal to the button's height; e2e check that the disclaimer's last line is not under the button at 390px.
 - Value: medium (safety copy must be readable)  ·  Effort: S. Fix before spot_bite_reports widens past admins.
@@ -811,3 +811,20 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: on /spots?filter=want_to_try with no marked spots (S2F-083 empty state), the "New Spot" button renders as a large faded icon inside a tonal pill. Screenshot taken in QA at desktop width.
 - Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
 - Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
+
+## I-087: After posting a bite report the phone lands at the top of the spot page
+- Kind: polish
+- Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
+- Status: new
+- Problem: the create redirect points at `#bite_reports`, but Turbo follows it by fetch and drops the fragment, so on a phone the angler lands at the top of the spot page and has to scroll back down to see "Your bite reports here". Shots: /mnt/project-files/flag-reviews/spot_bite_reports/admins-2026-12-20/08-posted-phone.png.
+- Proposal: after a successful post, scroll the own-list section into view (turbo_stream replace of the card + list, or a small Stimulus scroll on the flash), e2e on journeys-mobile.
+- Value: medium  ·  Effort: S. Not a hold for admins; worth fixing before pct:25.
+
+## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
+- Kind: polish
+- Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
+- Status: new
+- Problem: when a post is refused ("Choose how the bite was.", or a repeat within 6 hours), the re-rendered spot page has no Mark Spot button and the bottom nav no longer highlights Spots, likely because the page renders under the create action (`show_mark_spot_fab?` and the nav key off action/controller). Shots: .../admins-2026-12-20/06-no-bite-error-phone.png, 12-repeat-error-phone.png.
+- Proposal: treat the spot_reports create re-render like spots#show for the FAB and the nav highlight; request spec for the body class and the active tab.
+- Value: low  ·  Effort: S
+
