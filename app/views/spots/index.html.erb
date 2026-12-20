@@ -33,6 +33,7 @@
     <%= form_with url: spots_path, method: :get,
                   data: { turbo_frame: "spots", controller: "spot-search" } do |form| %>
       <%= hidden_field_tag :tab, 'public' if @tab == 'public' %>
+      <%= hidden_field_tag :filter, @filter if @filter %>
       <div class="d-flex align-items-center gap-2 mt-3">
         <%= form.search_field :q, value: params[:q], placeholder: "Search spots…", aria: { label: "Search spots" },
                               class: "m3-input mb-0",
@@ -46,6 +47,17 @@
               data: { action: "change->spot-search#submit" } %>
         <noscript><%= form.button "Apply", class: "m3-btn m3-btn--tonal" %></noscript>
       </div>
+    <% end %>
+    <% if @tab == 'mine' && WantToTry.enabled?(current_user) %>
+      <%# "Want to try" filter (S2F-083): the owner's own scouting list. %>
+      <nav class="d-flex flex-wrap gap-2 mt-3" aria-label="Filter my spots">
+        <%= link_to 'All', spots_path, class: ['m3-chip', ('m3-chip--primary' unless @filter)],
+                                       aria: { current: ('true' unless @filter) } %>
+        <%= link_to spots_path(filter: WantToTry::FILTER), class: ['m3-chip', ('m3-chip--primary' if @filter)],
+                                                          aria: { current: ('true' if @filter) } do %>
+          <%= m3_icon('explore') %> Want to try
+        <% end %>
+      </nav>
     <% end %>
     <% if @tab == 'public' %>
       <%# Browse the same publicly_listed pool on the full clustered map. %>
@@ -61,7 +73,11 @@
     <%= turbo_frame_tag "new_spot" do %>
 
       <% if @tab == 'mine' && @spots.none? && params[:q].blank? %>
-        <%= render "spots/empty_state" %>
+        <% if @filter %>
+          <%= render "spots/want_to_try_empty" %>
+        <% else %>
+          <%= render "spots/empty_state" %>
+        <% end %>
       <% else %>
         <div></div>
       <% end %>

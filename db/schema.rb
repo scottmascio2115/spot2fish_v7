@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -410,6 +410,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_100000) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "spot_reports", force: :cascade do |t|
+    t.bigint "spot_id", null: false
+    t.bigint "user_id", null: false
+    t.integer "bite", null: false
+    t.string "note", limit: 140
+    t.decimal "ice_thickness_in", precision: 4, scale: 1
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["spot_id", "created_at"], name: "index_spot_reports_on_spot_id_and_created_at"
+    t.index ["user_id", "created_at"], name: "index_spot_reports_on_user_id_and_created_at"
+  end
+
   create_table "spot_shares", force: :cascade do |t|
     t.bigint "spot_id", null: false
     t.bigint "user_id", null: false
@@ -461,6 +473,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_100000) do
     t.integer "visibility", default: 0, null: false
     t.string "seed_key"
     t.string "slug"
+    t.boolean "want_to_try", default: false, null: false
     t.index "ll_to_earth((lat)::double precision, (long)::double precision)", name: "index_spots_on_ll_to_earth_lat_long", using: :gist
     t.index ["created_at"], name: "index_spots_on_created_at"
     t.index ["lat"], name: "index_spots_on_lat"
@@ -572,6 +585,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_100000) do
     t.datetime "welcome_back_seen_at"
     t.datetime "trophy_beaten_notified_at"
     t.datetime "spot_patterns_seen_at"
+    t.datetime "trip_forecast_seen_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["created_at"], name: "index_users_on_created_at"
     t.index ["email"], name: "index_users_on_email", unique: true
@@ -608,6 +622,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_100000) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "spot_reports", "spots", on_delete: :cascade
+  add_foreign_key "spot_reports", "users", on_delete: :cascade
   add_foreign_key "spot_shares", "spots"
   add_foreign_key "spot_shares", "users"
   add_foreign_key "spot_trips", "spots", on_delete: :cascade

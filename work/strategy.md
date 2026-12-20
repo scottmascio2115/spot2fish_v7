@@ -100,8 +100,11 @@ All of it free: no paid ads, sponsored posts, paid influencers or paid SEO tools
   (at most one reminder).
 - **App Store listing.** Screenshots, keywords, description: the judge cards it
   with `hard_stop: [app_store]` and Scott ships it.
-- **Content for social.** `/announce` drafts posts about shipped features; Scott
-  posts them. The loop never posts anywhere itself.
+- **Content for social.** Scott posts once a week, Tuesday morning, on his own
+  LinkedIn profile: a modest, technical "problem solved" post with screenshots
+  that also points to Spot2Fish. A weekly session drafts it on Monday and posts
+  it only after Scott says so (`linkedin-weekly` skill). The feature loop never
+  drafts or posts anything, anywhere (Scott, 2026-12-19).
 - **Measure it.** Growth cards name their signup source (SEO page, share link,
   invite, App Store) and make it visible on `/admin` (for example a signup-source
   field or UTM capture), so the judge can cite it later.

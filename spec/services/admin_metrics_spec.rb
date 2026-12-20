@@ -281,6 +281,37 @@ RSpec.describe AdminMetrics do
       expect(metrics.returned_anglers.values).to all(eq(0))
     end
 
+    # S2F-092: a bite report counts as activity. The spot is someone else's
+    # public one, so the report brings no save with it.
+    def post_bite_report(user, at:)
+      create(:spot_report, user: user, spot: create(:spot, :public), created_at: at)
+    end
+
+    it 'weekly_active_anglers counts a bite-report-only angler' do
+      reporter = create(:user)
+      post_bite_report(reporter, at: now - 1.hour)
+      post_bite_report(reporter, at: now - 3.weeks)
+      log_catch(create(:user), at: now - 1.day)
+      post_bite_report(create(:user, :smoke_test), at: now - 1.hour)
+
+      series = metrics.weekly_active_anglers
+
+      expect(series[this_week]).to eq(2)
+      expect(series[this_week - 3.weeks]).to eq(1)
+      expect(series.values.sum).to eq(3)
+    end
+
+    it 'lapsed_anglers puts a recent bite reporter in the active bucket' do
+      reporter = create(:user)
+      log_catch(reporter, at: now - 100.days)
+      post_bite_report(reporter, at: now - 5.days)
+      post_bite_report(create(:user), at: now - 45.days)
+
+      expect(metrics.lapsed_anglers).to eq(
+        'Active (<30 days)' => 1, 'Quiet 30–59 days' => 1, 'Quiet 60–89 days' => 0, 'Quiet 90+ days' => 0
+      )
+    end
+
     describe '#winback_stats' do
       def sent(at, **attrs)
         create(:user, winback_email_sent_at: at, **attrs)
@@ -724,6 +755,442 @@ RSpec.describe AdminMetrics do
       ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.spot_patterns_stats }
 
       expect(queries).to be <= 2
+    end
+  end
+
+  # Trip forecast (S2F-082): anglers shown the forecast frame and the active ones among them.
+  describe '#trip_forecast_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def shown(at, *traits)
+      create(:user, *traits).tap { |angler| angler.update_column(:trip_forecast_seen_at, at) }
+    end
+
+    def log_catch(user, at:)
+      create(:catch, :spotless, user: user, created_at: at)
+    end
+
+    def save_spot(user, at:)
+      create(:spot, users: [user])
+      UserSpot.where(user: user).update_all(created_at: at)
+    end
+
+    it 'trip_forecast_stats counts shown anglers and the active ones among them over 7 days, ' \
+       'excluding test and house accounts' do
+      catcher = shown(now - 1.hour)
+      log_catch(catcher, at: now - 2.days)
+      log_catch(catcher, at: now - 1.day) # two events, one angler
+      saver = shown(now - 7.days) # on the edge: shown
+      save_spot(saver, at: now - 7.days) # on the edge: active
+      idle = shown(now - 3.days)
+      log_catch(idle, at: now - 7.days - 1.second) # a second before the window
+      save_spot(idle, at: now - 8.days)
+      log_catch(shown(now - 7.days - 1.second), at: now - 1.day) # shown a second before the window
+      log_catch(create(:user), at: now - 1.day) # active, never shown
+      %i[smoke_test official founder].each do |trait|
+        log_catch(shown(now - 1.hour, trait), at: now - 1.hour)
+      end
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 3, active_shown_anglers: 2, active_pct: 67)
+    end
+
+    it 'trip_forecast_stats with nobody shown reports zero share' do
+      log_catch(shown(now - 8.days), at: now - 1.day)
+      log_catch(create(:user), at: now - 1.day)
+
+      stats = metrics.trip_forecast_stats
+      expect(stats).to eq(shown_anglers: 0, active_shown_anglers: 0, active_pct: 0)
+      expect(stats[:active_pct]).to be_an(Integer)
+    end
+
+    it 'trip_forecast_stats rounds the share to a whole percent' do
+      anglers = Array.new(3) { shown(now - 1.day) }
+      log_catch(anglers.first, at: now - 1.day)
+      save_spot(anglers.second, at: now - 1.day)
+
+      stats = metrics.trip_forecast_stats
+      expect(stats).to eq(shown_anglers: 3, active_shown_anglers: 2, active_pct: 67) # 2 of 3 = 66.6...
+      expect(stats[:active_pct]).to be_an(Integer)
+    end
+
+    # QA (S2F-082): at the flag's admins stage only admins are shown the card,
+    # so an admin is a real angler here, not a house account.
+    it 'trip_forecast_stats counts an admin shown the forecast' do
+      admin = shown(now - 1.hour, :admin)
+      save_spot(admin, at: now - 1.hour)
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 1, active_shown_anglers: 1, active_pct: 100)
+    end
+
+    # QA (S2F-082): active means active in the window, whether before or after
+    # the showing, and only shown anglers' events count towards it.
+    it 'trip_forecast_stats counts activity earlier in the window than the showing' do
+      angler = shown(now - 1.hour)
+      log_catch(angler, at: now - 6.days)
+      log_catch(create(:user, :official), at: now - 1.day)
+
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 1, active_shown_anglers: 1, active_pct: 100)
+    end
+
+    it 'trip_forecast_stats with nothing at all is all zeros' do
+      expect(metrics.trip_forecast_stats).to eq(shown_anglers: 0, active_shown_anglers: 0, active_pct: 0)
+    end
+
+    it 'trip_forecast_stats uses at most 2 queries' do
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      4.times do |i|
+        angler = shown(now - i.days)
+        i.even? ? log_catch(angler, at: now - i.days) : save_spot(angler, at: now - i.days)
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.trip_forecast_stats }
+
+      expect(queries).to be <= 2
+    end
+  end
+
+  # Smart catch form (S2F-101): form catches saved with the prefill kept or changed.
+  describe '#smart_catch_form_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:, via: nil)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via)
+    end
+
+    it 'smart_catch_form_stats counts prefilled and kept form catches over 7 days, excluding test and house accounts' do
+      keeper, changer = create_list(:user, 2)
+      log_catch(keeper, at: now - 1.hour, via: 'smart_form_kept')
+      log_catch(keeper, at: now - 7.days, via: 'smart_form_kept') # on the edge: counted
+      log_catch(keeper, at: now - 2.days, via: 'smart_form_changed')
+      log_catch(keeper, at: now - 2.days, via: 'bite_mode')
+      log_catch(keeper, at: now - 3.days)
+      log_catch(changer, at: now - 4.days, via: 'smart_form_changed')
+      log_catch(changer, at: now - 5.days, via: 'spot_patterns')
+      # A second past the window, and an angler with nothing inside it.
+      log_catch(changer, at: now - 7.days - 1.second, via: 'smart_form_kept')
+      log_catch(create(:user), at: now - 8.days, via: 'smart_form_kept')
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 1.hour, via: 'smart_form_kept')
+        log_catch(excluded, at: now - 1.hour, via: 'smart_form_changed')
+      end
+
+      expect(metrics.smart_catch_form_stats).to eq(
+        form_catches: 6, prefilled: 4, kept: 2, kept_pct: 50, catches_per_active_angler: 3.5
+      )
+    end
+
+    it 'smart_catch_form_stats rounds the share to a whole percent and the rate to one decimal' do
+      first, second, third = create_list(:user, 3)
+      log_catch(first, at: now - 1.day, via: 'smart_form_kept')
+      log_catch(first, at: now - 2.days, via: 'smart_form_changed')
+      log_catch(second, at: now - 1.day, via: 'smart_form_changed')
+      log_catch(second, at: now - 2.days)
+      log_catch(third, at: now - 1.day, via: 'bite_mode')
+      log_catch(third, at: now - 2.days, via: 'bite_mode')
+      log_catch(third, at: now - 3.days)
+
+      stats = metrics.smart_catch_form_stats
+      expect(stats).to eq(form_catches: 5, prefilled: 3, kept: 1, kept_pct: 33, catches_per_active_angler: 2.3)
+      expect(stats[:kept_pct]).to be_an(Integer) # 1 of 3 = 33.3...
+    end
+
+    it 'smart_catch_form_stats with no prefilled catches reports zero share' do
+      angler = create(:user)
+      log_catch(angler, at: now - 1.day)
+      log_catch(angler, at: now - 2.days, via: 'bite_mode')
+      log_catch(angler, at: now - 8.days, via: 'smart_form_kept')
+
+      stats = metrics.smart_catch_form_stats
+      expect(stats).to eq(form_catches: 1, prefilled: 0, kept: 0, kept_pct: 0, catches_per_active_angler: 2.0)
+      expect(stats[:kept_pct]).to be_an(Integer)
+    end
+
+    it 'smart_catch_form_stats with nothing at all is all zeros' do
+      expect(metrics.smart_catch_form_stats).to eq(
+        form_catches: 0, prefilled: 0, kept: 0, kept_pct: 0, catches_per_active_angler: 0.0
+      )
+    end
+
+    it 'smart_catch_form_stats uses one query' do
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      markers = [nil, 'smart_form_kept', 'smart_form_changed', 'bite_mode']
+      create_list(:user, 4).zip(markers).each_with_index do |(angler, via), i|
+        log_catch(angler, at: now - i.days, via: via)
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.smart_catch_form_stats }
+
+      expect(queries).to eq(1)
+    end
+  end
+
+  # Bite reports (S2F-092): the bite report feature's own number on /admin.
+  describe 'bite reports' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:this_week) { Date.new(2026, 12, 7) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def post_bite_report(user, at:, ice: nil)
+      create(:spot_report, user: user, spot: create(:spot, :public), created_at: at, ice_thickness_in: ice)
+    end
+
+    def count_queries(&)
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      queries
+    end
+
+    it 'bite_report_stats counts the last 7 days, anglers, ice and under review' do
+      first, second = create_list(:user, 2)
+      reported = post_bite_report(first, at: now - 1.hour, ice: 6.5)
+      post_bite_report(first, at: now - 2.days)
+      post_bite_report(first, at: now - 7.days, ice: 4) # on the edge: counted
+      dismissed = post_bite_report(second, at: now - 3.days, ice: 3)
+      create(:report, reportable: reported, user: create(:user))
+      create(:report, reportable: dismissed, user: create(:user), status: :dismissed)
+      # A second past the window, under review: not counted at all.
+      old = post_bite_report(second, at: now - 7.days - 1.second)
+      create(:report, reportable: old, user: create(:user))
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        post_bite_report(excluded, at: now - 1.hour, ice: 2)
+      end
+      # Another feed item under review is not a bite report under review.
+      create(:report, reportable: create(:post), user: create(:user))
+
+      expect(metrics.bite_report_stats).to eq(reports: 4, anglers: 2, with_ice: 3, under_review: 1)
+    end
+
+    it 'bite_report_stats with no bite reports is all zeros' do
+      expect(metrics.bite_report_stats).to eq(reports: 0, anglers: 0, with_ice: 0, under_review: 0)
+    end
+
+    it 'bite_reports_per_week returns every week, zero-filled' do
+      angler = create(:user)
+      post_bite_report(angler, at: now - 1.hour)
+      post_bite_report(create(:user), at: now - 2.days)
+      # Monday 00:00 belongs to the new week; Sunday 23:59 to the one before.
+      post_bite_report(angler, at: this_week.in_time_zone)
+      post_bite_report(angler, at: this_week.in_time_zone - 1.minute)
+      post_bite_report(angler, at: now - 13.weeks)
+      post_bite_report(create(:user, :official), at: now - 1.hour)
+
+      series = metrics.bite_reports_per_week
+
+      expect(series.keys).to eq(metrics.weekly_active_anglers.keys)
+      expect(series.keys).to eq((0..11).map { |n| this_week - (11 - n).weeks })
+      expect(series[this_week]).to eq(3)
+      expect(series[this_week - 1.week]).to eq(1)
+      expect(series.values.sum).to eq(4)
+      expect(metrics.bite_reports_per_week(weeks: 2)).to eq(this_week - 1.week => 1, this_week => 3)
+    end
+
+    it 'bite_reports_per_week with no bite reports is zeros for every week' do
+      expect(metrics.bite_reports_per_week.values).to eq([0] * 12)
+    end
+
+    it 'bite_report_stats is one query' do
+      create_list(:user, 4).each_with_index do |angler, i|
+        create(:report, reportable: post_bite_report(angler, at: now - i.days, ice: i + 1), user: create(:user))
+      end
+
+      expect(count_queries { metrics.bite_report_stats }).to eq(1)
+    end
+
+    it 'bite_reports_per_week is one query' do
+      create_list(:user, 4).each_with_index { |angler, i| post_bite_report(angler, at: now - i.weeks) }
+
+      expect(count_queries { metrics.bite_reports_per_week }).to eq(1)
+    end
+
+    # QA (S2F-092): a bite report reported twice is one report under review, not two,
+    # and the other counts do not double either.
+    it 'bite_report_stats counts a twice-reported bite report once (QA)' do
+      reported = post_bite_report(create(:user), at: now - 1.hour, ice: 3)
+      create_list(:report, 2, reportable: reported) { |report| report.user = create(:user) }
+      kept = post_bite_report(create(:user), at: now - 2.hours)
+      create(:report, reportable: kept, user: create(:user), status: :dismissed)
+
+      expect(metrics.bite_report_stats).to eq(reports: 2, anglers: 2, with_ice: 1, under_review: 1)
+    end
+
+    # QA (S2F-092): a catch and a bite report in the same week are one active angler.
+    it 'weekly_active_anglers counts an angler with a catch and a bite report once (QA)' do
+      angler = create(:user)
+      post_bite_report(angler, at: now - 1.hour)
+      create(:catch, :spotless, user: angler, created_at: now - 2.hours, caught_at: now - 2.hours)
+
+      expect(metrics.weekly_active_anglers[this_week]).to eq(1)
+      expect(metrics.lapsed_anglers['Active (<30 days)']).to eq(1)
+    end
+  end
+
+  # S2F-101 QA: rounding half up, not truncation, for both figures.
+  describe '#smart_catch_form_stats rounding (QA)' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    it 'rounds 2 of 3 kept up to 67 and 5 catches over 3 anglers up to 1.7' do
+      first, second, third = create_list(:user, 3)
+      [[first, 'smart_form_kept'], [first, 'smart_form_kept'], [second, 'smart_form_changed'],
+       [second, 'bite_mode'], [third, nil]].each_with_index do |(angler, via), i|
+        create(:catch, :spotless, user: angler, created_at: now - (i + 1).hours, logged_via: via)
+      end
+
+      expect(metrics.smart_catch_form_stats).to eq(
+        form_catches: 4, prefilled: 3, kept: 2, kept_pct: 67, catches_per_active_angler: 1.7
+      )
+    end
+  end
+
+  # Want to try (S2F-085): spots saved as places to try, now and over the last 7 days.
+  describe '#want_to_try_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def save_spot(owners, at:, marked: false, **attrs)
+      create(:spot, users: Array(owners), created_at: at, want_to_try: marked, **attrs)
+    end
+
+    def count_queries(&)
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      queries
+    end
+
+    it 'want_to_try_stats counts marked spots, their anglers and the 7-day share, excluding test and house accounts' do
+      scout, other_scout, prover = create_list(:user, 3)
+      save_spot(scout, at: now - 1.hour, marked: true)
+      save_spot(scout, at: now - 7.days, marked: true) # on the edge: in the 7 days
+      save_spot(scout, at: now - 20.days, marked: true) # marked now, saved before the window
+      save_spot(other_scout, at: now - 7.days - 1.second, marked: true) # a second past the edge
+      save_spot(prover, at: now - 2.days)
+      save_spot(prover, at: now - 3.days)
+      save_spot(prover, at: now - 30.days)
+      # Soft-deleted spots are not counted, marked or not.
+      save_spot(prover, at: now - 1.hour, marked: true, deleted_at: now - 1.minute)
+      save_spot(prover, at: now - 1.hour, deleted_at: now - 1.minute)
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        save_spot(excluded, at: now - 1.hour, marked: true)
+        save_spot(excluded, at: now - 1.hour)
+      end
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 4, marked_anglers: 2, saved_7d: 4, marked_7d: 2, marked_pct_7d: 50
+      )
+    end
+
+    it 'want_to_try_stats counts a co-owned spot once' do
+      first, second = create_list(:user, 2)
+      save_spot([first, second], at: now - 1.day, marked: true)
+      save_spot([first, second], at: now - 1.day)
+      save_spot(first, at: now - 2.days)
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 2, saved_7d: 3, marked_7d: 1, marked_pct_7d: 33
+      )
+    end
+
+    it 'want_to_try_stats rounds the share to a whole percent' do
+      angler = create(:user)
+      2.times { save_spot(angler, at: now - 1.day, marked: true) }
+      save_spot(angler, at: now - 1.day)
+
+      stats = metrics.want_to_try_stats
+      expect(stats[:marked_pct_7d]).to eq(67) # 2 of 3 = 66.66...
+      expect(stats[:marked_pct_7d]).to be_an(Integer)
+    end
+
+    it 'want_to_try_stats with no saves reports zero share' do
+      save_spot(create(:user), at: now - 8.days, marked: true)
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 0, marked_7d: 0, marked_pct_7d: 0
+      )
+    end
+
+    it 'want_to_try_stats with no spots at all is all zeros' do
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 0, marked_anglers: 0, saved_7d: 0, marked_7d: 0, marked_pct_7d: 0
+      )
+    end
+
+    it 'want_to_try_stats uses one query' do
+      create_list(:user, 4).each_with_index do |angler, i|
+        save_spot(angler, at: now - i.days, marked: i.even?)
+      end
+
+      expect(count_queries { metrics.want_to_try_stats }).to eq(1)
+    end
+
+    # QA (S2F-085): ownership is per angler, so a spot an excluded account
+    # co-owns with a real angler still counts (once), for that angler only.
+    it 'want_to_try_stats counts a spot co-owned by a real angler and an excluded account once, for the real angler' do
+      real = create(:user)
+      smoke = create(:user, :smoke_test)
+      house = create(:user, :official)
+      save_spot([real, smoke, house], at: now - 1.day, marked: true)
+      save_spot([smoke, house], at: now - 1.day, marked: true) # only excluded owners: not counted
+
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 1, marked_7d: 1, marked_pct_7d: 100
+      )
+    end
+
+    # QA (S2F-085): "marked now" is the current state, and the 7-day window
+    # moves with the clock.
+    it 'want_to_try_stats drops an unmarked spot from marked now and a spot from the window once it is 7 days old' do
+      angler = create(:user)
+      spot = save_spot(angler, at: now - 6.days, marked: true)
+      save_spot(angler, at: now - 6.days, marked: true)
+
+      spot.update!(want_to_try: false)
+      expect(metrics.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 2, marked_7d: 1, marked_pct_7d: 50
+      )
+
+      travel 1.day + 1.second
+      expect(described_class.new.want_to_try_stats).to eq(
+        marked_spots: 1, marked_anglers: 1, saved_7d: 0, marked_7d: 0, marked_pct_7d: 0
+      )
+    end
+
+    # QA (S2F-085): a half share rounds up, as Float#round does.
+    it 'want_to_try_stats rounds a half share up' do
+      angler = create(:user)
+      save_spot(angler, at: now - 1.day, marked: true)
+      7.times { save_spot(angler, at: now - 1.day) }
+
+      expect(metrics.want_to_try_stats[:marked_pct_7d]).to eq(13) # 1 of 8 = 12.5
     end
   end
 end

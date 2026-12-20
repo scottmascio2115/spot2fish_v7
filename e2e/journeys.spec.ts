@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import {
   PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
@@ -465,6 +465,173 @@ test.describe('angler journeys', () => {
       await expect(seen.locator('.m3-spot-card__coords')).toHaveText('27.12, -82.65');
     });
 
+  // S2F-083: a scouting pin is marked "Want to try" on the spot form, wears a
+  // chip on the owner's own card and page, and is the only spot the "Want to
+  // try" filter lists; unticking it on edit takes it off the list. Nobody
+  // else sees the mark. (The CI e2e app runs RAILS_ENV=test, where the
+  // want_to_try_spots flag is on.)
+  test('want to try: mark a spot from home and filter my list', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'viewer' }]);
+    const proven = `Proven Pier ${run}`;
+    await backdoor('spot', { user_id: anglers.owner.id, name: proven, lat: '27.2', long: '-82.7',
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const owner = await signedInPage(browser, anglers.owner);
+    const name = `Satellite Cove ${run}`;
+
+    await navigate(owner, testInfo, '/spots');
+    await owner.getByRole('link', { name: /new spot/i }).first().click();
+    await typeInto(owner, '#spot_name', name);
+    await owner.locator('#spot_lat').evaluate((field: HTMLInputElement) => { field.value = '27.31'; });
+    await owner.locator('#spot_long').evaluate((field: HTMLInputElement) => { field.value = '-82.41'; });
+    // Public, so the other angler can look for the mark too.
+    const visibility = owner.locator('#spot_visibility');
+    await chooseOption(visibility, visibility.locator('md-select-option[value="public_spot"]'));
+    await expect(visibility).toHaveJSProperty('value', 'public_spot');
+    await expect(visibility.locator('md-menu')).toHaveJSProperty('open', false);
+    const box = owner.locator('md-checkbox[name="spot[want_to_try]"]');
+    await owner.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await submitForm(owner, owner.locator('form[action="/spots"] md-filled-button[type="submit"]'));
+    await expectFlash(owner, 'Spot was successfully created.');
+
+    const chip = (card: Locator) => card.locator('.m3-chip', { hasText: 'Want to try' });
+    const card = owner.locator('.m3-spot-card').filter({ hasText: name });
+    await expect(chip(card)).toBeVisible();
+    await expect(chip(owner.locator('.m3-spot-card').filter({ hasText: proven }))).toHaveCount(0);
+    const spotPath = (await card.locator('.m3-spot-card__title a').getAttribute('href')) as string;
+    await owner.goto(spotPath);
+    await expect(chip(owner.locator('.m3-spot-card').first())).toBeVisible();
+
+    // The filter lists only the marked spot; "All" brings the rest back.
+    await owner.goto('/spots');
+    await owner.locator('a.m3-chip', { hasText: 'Want to try' }).click();
+    await expect(owner).toHaveURL(/\/spots\?filter=want_to_try$/);
+    await expect(owner.locator('a.m3-chip[aria-current="true"]')).toContainText('Want to try');
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: proven })).toHaveCount(0);
+    await owner.locator('a.m3-chip', { hasText: 'All' }).click();
+    await expect(owner).toHaveURL(/\/spots$/);
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: proven })).toBeVisible();
+
+    // Another angler sees the public spot, never the mark.
+    const viewer = await signedInPage(browser, anglers.viewer);
+    await viewer.goto(spotPath);
+    await expect(viewer.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+    expect(await viewer.content()).not.toMatch(/want.to.try/i);
+
+    // Untick on edit: the chip goes, and so does the spot from the filter.
+    await owner.goto(spotPath);
+    await owner.getByRole('link', { name: /edit/i }).first().click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await owner.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', false);
+    await submitForm(owner, owner.locator('form md-filled-button[type="submit"]'));
+    await expectFlash(owner, 'Spot was successfully updated.');
+    await owner.goto(spotPath);
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+    await expect(chip(owner.locator('.m3-spot-card').first())).toHaveCount(0);
+    await owner.goto('/spots?filter=want_to_try');
+    await expect(owner.locator('.m3-spot-card')).toHaveCount(0);
+    await expect(owner.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
+    await expect(owner.locator('#want_to_try_empty').getByRole('link', { name: /new spot/i })).toBeVisible();
+  });
+
+  // S2F-084: the first catch logged at a spot from the "Want to try" list
+  // takes it off the list and the confirmation says so.
+  test('want to try: the first catch at a listed spot clears it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const name = `Scout Flat ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name, lat: 28.2, long: -81.2,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const chip = (card: Locator) => card.locator('.m3-chip', { hasText: 'Want to try' });
+
+    // Mark it on the spot form.
+    await navigate(angler, testInfo, '/spots');
+    await angler.goto(`/spots/${spot.id}/edit`);
+    const box = angler.locator('md-checkbox[name="spot[want_to_try]"]');
+    await angler.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await submitForm(angler, angler.locator('form md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Spot was successfully updated.');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(chip(angler.locator('.m3-spot-card').filter({ hasText: name }))).toBeVisible();
+
+    // Log a catch there.
+    await angler.goto('/catches/new');
+    const select = angler.locator('md-outlined-select[name="catch[spot_id]"]');
+    await chooseOption(select, select.locator('md-select-option').filter({ hasText: name }));
+    await expect(select).toHaveJSProperty('value', String(spot.id));
+    const picker = angler.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(species);
+    await picker.locator('[role="option"]').filter({ hasText: species }).click();
+    await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Catch was successfully logged. First catch at a spot from your list!');
+
+    // Off the list: no chip on the card, nothing under the filter.
+    await angler.goto('/spots');
+    const card = angler.locator('.m3-spot-card').filter({ hasText: name });
+    await expect(card).toBeVisible();
+    await expect(chip(card)).toHaveCount(0);
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card')).toHaveCount(0);
+    await expect(angler.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
+  });
+
+  // S2F-084 criterion 4: in bite mode the first fish at a listed spot clears
+  // the mark and the last-action line says so; later fish and Undo do not
+  // touch the list again.
+  test('want to try: the first bite-mode fish at a listed spot clears it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const name = `Scout Bend ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name, lat: 28.3, long: -81.4,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+
+    // Mark it on the spot form.
+    await navigate(angler, testInfo, '/spots');
+    await angler.goto(`/spots/${spot.id}/edit`);
+    const box = angler.locator('md-checkbox[name="spot[want_to_try]"]');
+    await angler.locator('label.m3-checkbox-row', { hasText: "Haven't fished it yet (want to try)" }).click();
+    await expect(box).toHaveJSProperty('checked', true);
+    await submitForm(angler, angler.locator('form md-filled-button[type="submit"]'));
+    await expectFlash(angler, 'Spot was successfully updated.');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card').filter({ hasText: name })).toBeVisible();
+
+    // Bite mode from the spot page; the first fish takes it off the list.
+    await angler.goto(`/spots/${spot.id}`);
+    await angler.getByRole('link', { name: /bite mode/i }).click();
+    await expect(angler).toHaveURL(new RegExp(`/catches/bite\\?spot_id=${spot.id}`));
+    const tally = angler.locator('#bite_tally');
+    const lastAction = tally.locator('.m3-bite-mode__last-action');
+    await angler.locator('.m3-bite-mode__species').getByRole('button', { name: 'Largemouth Bass' }).click();
+    await expect(tally).toContainText('1 Largemouth Bass this session');
+    await expect(lastAction).toHaveText('Logged Largemouth Bass. First catch at a spot from your list!');
+
+    // A later fish says only what it logged.
+    await angler.locator('.m3-bite-mode__other summary').click();
+    await angler.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: species });
+    await angler.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' }).click();
+    await expect(tally).toContainText(`1 Largemouth Bass, 1 ${species} this session`);
+    await expect(lastAction).toHaveText(`Logged ${species}.`);
+
+    // Undo both: the catches go, the mark does not come back.
+    await angler.getByRole('button', { name: /undo last/i }).click();
+    await expect(tally).toContainText('1 Largemouth Bass this session');
+    await angler.getByRole('button', { name: /undo last/i }).click();
+    await expect(tally).toContainText('No fish yet this session');
+    await angler.goto('/spots?filter=want_to_try');
+    await expect(angler.locator('.m3-spot-card')).toHaveCount(0);
+    await expect(angler.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
+  });
+
   test('trips: create with spots, only the creator can delete, invites send nothing', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);
@@ -542,6 +709,11 @@ test.describe('angler journeys', () => {
     expect(forged.body).toContain('Only the angler who created this trip can delete it.');
     await member.reload();
     await expect(member.getByText(tripName).first()).toBeVisible();
+    // The trip starts 7 days out: its Forecast card only says when the forecast
+    // appears, and nothing asked NWS about its spots.
+    await expect(member.getByText(/The forecast shows up here from/)).toBeVisible();
+    const tripPositions = (await stubCalls('nws')).map((call) => String(call.position ?? ''));
+    expect(tripPositions.filter((position) => ['28.50,-81.40', '28.60,-81.40'].includes(position))).toEqual([]);
 
     // The creator can.
     await creator.reload();
@@ -551,6 +723,64 @@ test.describe('angler journeys', () => {
     await expect(creator.getByText(tripName)).toHaveCount(0);
     await member.goto(tripPath);
     await expectFlash(member, 'Record not found');
+  });
+
+  test('trip forecast: members see wind, gusts and rain for each trip spot', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);
+    // A US spot at an exact position unique to this run (so no earlier run's
+    // cached NWS answer hides this run's call), and one south of the equator,
+    // which the NWS stand-in answers "outside coverage". Digits 1-4 in the
+    // third and fourth places only, so rounding to two decimals never carries.
+    const digits = [...run.slice(-4)].map((digit) => (Number(digit) % 4) + 1);
+    const exact = { lat: `28.${digits[0]}${digits[1]}2345`, long: `-81.${digits[2]}${digits[3]}2345` };
+    const rounded = `${exact.lat.slice(0, 5)},${exact.long.slice(0, 6)}`;
+    const us = `Forecast Lake ${run}`;
+    const abroad = `Harbour Mouth ${run}`;
+    await backdoor('spot', { user_id: anglers.creator.id, name: us, lat: exact.lat, long: exact.long,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    await backdoor('spot', { user_id: anglers.creator.id, name: abroad, lat: -33.86, long: 151.21,
+      visibility: 'private_spot', city: 'Sydney', state: 'New South Wales' });
+    const tripName = `Forecast Weekend ${run}`;
+    const trip = await backdoor<{ id: number }>('trip', { name: tripName, creator_id: anglers.creator.id,
+      spots: [us, abroad], start_in_days: 0, end_in_days: 1 });
+    await backdoor('trip_member', { name: tripName, member_id: anglers.member.id });
+
+    const member = await signedInPage(browser, anglers.member);
+    await member.goto(`/trips/${trip.id}`);
+    const card = member.locator('.trip-forecast');
+    await expect(card.getByText('Forecast', { exact: true })).toBeVisible();
+    // The lazy frame fills in once the card is on screen.
+    await card.scrollIntoViewIfNeeded();
+    const frame = card.locator('turbo-frame#trip_forecast');
+    const lake = frame.locator('.trip-forecast__spot').filter({ hasText: us });
+    const harbour = frame.locator('.trip-forecast__spot').filter({ hasText: abroad });
+    await expect(lake.locator('li').first()).toContainText('68°F · NW 10 to 15 mph, gusts to 25 mph');
+    // Today and tomorrow: two periods each.
+    await expect(lake.locator('li')).toHaveCount(4);
+    // The second period has no rain chance, so no "% rain" part.
+    await expect(lake.locator('li').nth(1)).toContainText(': 51°F · NW 10 to 15 mph · Mostly Clear');
+    await expect(lake.locator('li').nth(2)).toContainText('% rain');
+    await expect(harbour).toContainText('Forecast unavailable');
+    await expect(harbour.locator('li')).toHaveCount(0);
+    await expect(frame).toContainText('Forecast from the National Weather Service');
+    await expectNoBrokenFrame(member);
+
+    // Only the two-decimal position went to NWS. The page holds no exact
+    // position (the spot cards show the member the rounded one, as before), and
+    // the forecast frame holds none at all.
+    const positions = (await stubCalls('nws')).map((call) => String(call.position ?? ''));
+    expect(positions).toContain(rounded);
+    expect(positions.join(' ')).not.toContain(exact.lat.slice(0, 7));
+    expect(positions.join(' ')).not.toContain(exact.long.slice(0, 8));
+    const html = await member.content();
+    for (const trace of [exact.lat.slice(0, 7), exact.long.slice(0, 8)]) {
+      expect(html, 'the trip page must not carry the exact spot position').not.toContain(trace);
+    }
+    const frameHtml = await frame.innerHTML();
+    for (const trace of [exact.lat.slice(0, 5), exact.long.slice(1, 6)]) {
+      expect(frameHtml, 'the forecast must not carry a spot position').not.toContain(trace);
+    }
   });
 
   test('logbook: a private catch stays private, a public one reaches the feed and Trophy Case, photos are moderated', async ({ browser }, testInfo) => {
@@ -973,6 +1203,23 @@ test.describe('angler journeys', () => {
     const spotPatterns = admin.locator('#spot-patterns');
     await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();
     await expect(spotPatterns).toContainText('Shown anglers who logged');
+    // S2F-085: the want to try panel (counts only) shows whatever the want_to_try_spots flag stage.
+    const wantToTry = admin.locator('#want-to-try');
+    await expect(wantToTry.getByRole('heading', { name: 'Want to try', exact: true })).toBeVisible();
+    await expect(wantToTry).toContainText('Marked share of 7-day saves');
+    // S2F-082: the trip forecast panel (counts only) shows whatever the flag stage.
+    const tripForecast = admin.locator('#trip-forecast');
+    await expect(tripForecast.getByRole('heading', { name: 'Trip forecast', exact: true })).toBeVisible();
+    await expect(tripForecast).toContainText('Shown anglers who were active');
+    // S2F-101: the smart catch form panel (counts only) shows whatever the flag stage.
+    const smartForm = admin.locator('#smart-catch-form');
+    await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();
+    await expect(smartForm).toContainText('Prefill kept');
+    // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
+    const biteReports = admin.locator('#bite-reports');
+    await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
+    await expect(biteReports).toContainText('Anglers who posted one');
+    await expect(biteReports.getByRole('heading', { name: 'Bite reports per week', exact: true })).toBeVisible();
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
@@ -1221,6 +1468,173 @@ test.describe('angler journeys', () => {
     await expectFlash(crew, 'Record not found');
   });
 
+  // S2F-090: the "How was it?" card on a spot page (flag spot_bite_reports,
+  // on in the test environment the e2e job boots). A report is one per spot
+  // per 6 hours, so the second one goes on a second public spot.
+  test('bite reports: post a skunked day and an ice report on a public spot, see them in your own list, delete one', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'reporter' }]);
+    const lake = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Skunk Lake ${run}`, lat: 46.1, long: -94.2,
+      visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const bay = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Ice Bay ${run}`, lat: 46.3, long: -94.4,
+      visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const reporter = await signedInPage(browser, anglers.reporter);
+
+    // The card: four choices, the optional fields, and who will see the report.
+    await reporter.goto(`/spots/${lake.id}`);
+    const card = reporter.locator('#bite_reports');
+    await expect(card.getByText('How was it?')).toBeVisible();
+    for (const label of ['Skunked (no bites)', 'Slow', 'Good', 'Hot']) {
+      await expect(card.locator('.m3-bite-choice__label', { hasText: label })).toBeVisible();
+    }
+    await expect(card.getByText("Seen for 7 days by this spot's owners and anglers who follow you.")).toBeVisible();
+    await expect(reporter.locator('#own_bite_reports')).toHaveCount(0);
+
+    // A skunked day is a real result.
+    await card.locator('label.m3-bite-choice', { hasText: 'Skunked (no bites)' }).click();
+    await expect(card.getByRole('radio', { name: 'Skunked (no bites)' })).toBeChecked();
+    const note = `Nothing on jigs ${run}`;
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[note]"]', note);
+    await submitForm(reporter, card.locator('[type="submit"]', { hasText: 'Post report' }));
+    await expectFlash(reporter, 'Bite report posted.');
+    // Turbo follows the redirect by fetch, which drops the #bite_reports fragment.
+    await expect(reporter).toHaveURL(new RegExp(`/spots/${lake.id}(#bite_reports)?$`));
+    const own = reporter.locator('#own_bite_reports');
+    await expect(own.getByText('Your bite reports here')).toBeVisible();
+    const first = own.locator('.m3-bite-report').first();
+    await expect(first).toContainText('Skunked (no bites)');
+    await expect(first).toContainText('Today');
+    await expect(first).toContainText(note);
+    await expect(first).not.toContainText('Ice:');
+
+    // An ice report on the second spot: the ice line always carries the
+    // state-agency line, and never calls the ice safe.
+    await reporter.goto(`/spots/${bay.id}`);
+    await card.locator('label.m3-bite-choice', { hasText: 'Slow' }).click();
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[ice_thickness_in]"]', '6.5');
+    await submitForm(reporter, card.locator('[type="submit"]', { hasText: 'Post report' }));
+    await expectFlash(reporter, 'Bite report posted.');
+    const iceReport = own.locator('.m3-bite-report').first();
+    await expect(iceReport).toContainText('Slow');
+    await expect(iceReport).toContainText(/Ice: 6\.5 in \(angler-reported, [A-Z][a-z]{2} \d{1,2}\)/);
+    await expect(iceReport).toContainText('Not a safety guarantee. Check ice conditions with your state agency before going out.');
+    expect(await iceReport.innerText()).not.toMatch(/\b(safe|verified|confirmed)\b/i);
+
+    // Delete the first one, after the confirm; its list goes with it.
+    await reporter.goto(`/spots/${lake.id}`);
+    reporter.once('dialog', (dialog) => dialog.accept());
+    await own.locator('.m3-bite-report').first().getByRole('button', { name: 'Delete' }).click();
+    await expectFlash(reporter, 'Bite report deleted.');
+    await expect(reporter.locator('#own_bite_reports')).toHaveCount(0);
+    await expect(reporter.getByText(note)).toHaveCount(0);
+    await expect(card).toBeVisible();
+  });
+
+  // S2F-090 QA: the refusals a member meets in the browser. No bite chosen
+  // re-renders with the chips' error; a second report within 6 hours is
+  // refused with the model's message; dismissing the delete confirm keeps it.
+  test('bite reports: no bite chosen and a repeat are refused on the page, and a dismissed confirm deletes nothing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'reporter' }]);
+    const pond = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Refusal Pond ${run}`, lat: 44.9,
+      long: -93.1, visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const reporter = await signedInPage(browser, anglers.reporter);
+    await reporter.goto(`/spots/${pond.id}`);
+    const card = reporter.locator('#bite_reports');
+    const post = card.locator('[type="submit"]', { hasText: 'Post report' });
+
+    await submitForm(reporter, post);
+    await expect(card.getByText('Choose how the bite was.')).toBeVisible();
+    await expect(reporter.locator('#own_bite_reports')).toHaveCount(0);
+
+    await card.locator('label.m3-bite-choice', { hasText: 'Good' }).click();
+    await submitForm(reporter, post);
+    await expectFlash(reporter, 'Bite report posted.');
+    const rows = reporter.locator('#own_bite_reports .m3-bite-report');
+    await expect(rows).toHaveCount(1);
+
+    await card.locator('label.m3-bite-choice', { hasText: 'Hot' }).click();
+    await submitForm(reporter, post);
+    await expect(card.getByText('You reported this spot in the last 6 hours')).toBeVisible();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Good');
+
+    reporter.once('dialog', (dialog) => dialog.dismiss());
+    await rows.first().getByRole('button', { name: 'Delete' }).click();
+    await reporter.reload();
+    await expect(rows).toHaveCount(1);
+  });
+
+  // S2F-091: "Recent bite reports" on a spot page, crew only (flag
+  // spot_bite_reports). B reports on C's public spot; A follows B and sees it,
+  // C owns the spot and sees it, D (follows nobody) sees no section. A reports
+  // it and C no longer sees it.
+  test('bite reports: a follower and the spot owner see a crew report, a stranger does not, reporting hides it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'follower', follows: ['reporter'] }, { key: 'reporter' }, { key: 'owner' },
+      { key: 'stranger' }]);
+    const pier = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Crew Pier ${run}`, lat: 45.123456,
+      long: -93.654321, visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const spotPath = `/spots/${pier.id}`;
+
+    // B posts a hot bite with an ice thickness on C's spot.
+    const reporter = await signedInPage(browser, anglers.reporter);
+    await reporter.goto(spotPath);
+    const form = reporter.locator('#bite_reports');
+    await form.locator('label.m3-bite-choice', { hasText: 'Hot' }).click();
+    const note = `Perch on waxies ${run}`;
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[note]"]', note);
+    await typeInto(reporter, '#bite_reports md-outlined-text-field[name="spot_report[ice_thickness_in]"]', '7');
+    await submitForm(reporter, form.locator('[type="submit"]', { hasText: 'Post report' }));
+    await expectFlash(reporter, 'Bite report posted.');
+    // Their own report is in their own list, not repeated as crew news.
+    await expect(reporter.locator('#own_bite_reports')).toContainText(note);
+    await expect(reporter.locator('#crew_bite_reports')).toHaveCount(0);
+
+    // A follows B: the crew panel, with B's name linking to B's profile.
+    const follower = await signedInPage(browser, anglers.follower);
+    await follower.goto(spotPath);
+    const crew = follower.locator('#crew_bite_reports');
+    await expect(crew.getByText('Recent bite reports')).toBeVisible();
+    await expect(crew.getByText('Bite reports from anglers you follow, and from anyone on a spot you own, in the last 7 days.'))
+      .toBeVisible();
+    const item = crew.locator('.m3-bite-report');
+    await expect(item).toHaveCount(1);
+    await expect(item).toContainText('Hot');
+    await expect(item).toContainText('today');
+    await expect(item).toContainText(note);
+    await expect(item).toContainText(/Ice: 7 in \(angler-reported, [A-Z][a-z]{2} \d{1,2}\)/);
+    await expect(item).toContainText('Not a safety guarantee. Check ice conditions with your state agency before going out.');
+    expect(await crew.innerText()).not.toMatch(/\b(safe|verified|confirmed)\b/i);
+    await expect(item.locator(`a[href="/profiles/${anglers.reporter.id}"]`)).toContainText(/reporter/i);
+    // No coordinates, map or spot link in the panel.
+    const panel = await crew.innerHTML();
+    expect(panel).not.toMatch(/45\.12|93\.65|Stubhaven|leaflet|data-controller="map"/i);
+    await expect(crew.locator('a')).toHaveCount(1);
+
+    // C owns the spot and sees it too.
+    const owner = await signedInPage(browser, anglers.owner);
+    await owner.goto(spotPath);
+    await expect(owner.locator('#crew_bite_reports .m3-bite-report')).toContainText(note);
+
+    // D follows nobody and owns nothing here: no section at all.
+    const stranger = await signedInPage(browser, anglers.stranger);
+    await stranger.goto(spotPath);
+    await expect(stranger.locator('#bite_reports')).toBeVisible();
+    await expect(stranger.locator('#crew_bite_reports')).toHaveCount(0);
+    expect(await stranger.content()).not.toContain(note);
+
+    // A reports it: it leaves A's page at once, and C no longer sees it.
+    await item.locator('summary.m3-report-btn').click();
+    await item.locator('select.m3-report__select').selectOption('Spam');
+    await item.getByRole('button', { name: /submit report/i }).click();
+    await expect(item).toHaveCount(0);
+    await expectFlash(follower, /reported and hidden while we review it/i);
+    await owner.reload();
+    await expect(owner.locator('#crew_bite_reports')).toHaveCount(0);
+    expect(await owner.content()).not.toContain(note);
+  });
+
   // S2F-042: in a hot bite, each tap's "Logged ..." snackbar used to stack in
   // #flash for five seconds and cover the Other "Log" button and "Done".
   test('bite mode: fast taps leave the Log and Done buttons clickable', async ({ browser }, testInfo) => {
@@ -1304,7 +1718,8 @@ test.describe('angler journeys', () => {
       await picker.locator('md-outlined-text-field').pressSequentially(species);
       await picker.locator('[role="option"]').filter({ hasText: species }).click();
       await angler.locator('.m3-catch-details__summary').click();
-      await typeInto(angler, '#catch_bait_used', options.bait);
+      // S2F-100: from the second catch on, the field holds the last bait here.
+      await typeInto(angler, '#catch_bait_used', options.bait, { clear: true });
       if (options.length) await typeInto(angler, '#catch_length', options.length);
       await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
       await expectFlash(angler, 'Catch was successfully logged.');
@@ -1377,6 +1792,93 @@ test.describe('angler journeys', () => {
 
     await angler.goto(`/spots/${spot.id}`);
     await expect(panel).toContainText("You've logged 1 here");
+  });
+
+  // S2F-100 (smart_catch_form): the second "Log a catch" opens with the species
+  // on top, the spot of the last catch and its bait, so it saves in two taps.
+  test('smart catch form: usual species, last spot and bait are filled in, and the catch saves in two taps', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id: fishId, name: species } = fish as { id: number; name: string };
+    const nameA = `Senko Shoal ${run}`;
+    const nameB = `Chatter Bay ${run}`;
+    const spotA = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: nameA, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const spotB = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: nameB, lat: 28.5, long: -81.4,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const select = angler.locator('md-outlined-select[name="catch[spot_id]"]');
+    const option = (name: string) => select.locator('md-select-option').filter({ hasText: name });
+    const picker = angler.locator('.m3-combobox');
+    const rows = picker.locator('[role="listbox"] > li');
+    const bait = angler.locator('#catch_bait_used');
+    const note = angler.locator('#catch_prefill_note');
+    const save = angler.locator('form[action="/catches"] md-filled-button[type="submit"]');
+    // S2F-101: what the server prefilled, in hidden fields outside catch[...].
+    const prefillSpot = angler.locator('form[action="/catches"] input[type="hidden"][name="prefill[spot_id]"]');
+    const prefillBait = angler.locator('form[action="/catches"] input[type="hidden"][name="prefill[bait]"]');
+
+    // The first catch: nothing to go on yet, so the plain form.
+    await angler.goto('/catches/new');
+    await expect(picker.locator('.m3-combobox__group')).toHaveCount(0);
+    await expect(select).toHaveJSProperty('value', '');
+    await expect(note).toBeHidden();
+    await expect(prefillSpot).toHaveCount(0);
+    await expect(prefillBait).toHaveCount(0);
+    await chooseOption(select, option(nameA));
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(species);
+    await picker.locator('[role="option"]').filter({ hasText: species }).click();
+    await angler.locator('.m3-catch-details__summary').click();
+    await typeInto(angler, '#catch_bait_used', 'Wacky Senko');
+    await submitForm(angler, save);
+    await expectFlash(angler, 'Catch was successfully logged.');
+
+    // An earlier catch at the second spot, with its own bait.
+    await backdoor('recent_catch', { user_id: anglers.angler.id, spot_id: spotB.id, fish_id: fishId,
+      bait: 'Chatterbait', minutes_ago: 60 });
+
+    // Reopened: the species under Your usual, the last spot and its bait, and
+    // the line naming both (the details expander stays closed).
+    await angler.goto('/catches/new');
+    await expect(select).toHaveJSProperty('value', String(spotA.id));
+    await expect(bait).toHaveJSProperty('value', 'Wacky Senko');
+    await expect(note).toBeVisible();
+    await expect(note).toContainText(`Spot from your last catch: ${nameA}.`);
+    await expect(note).toContainText('Bait from your last catch there: Wacky Senko.');
+    await expect(prefillSpot).toHaveValue(String(spotA.id));
+    await expect(prefillBait).toHaveValue('Wacky Senko');
+    await picker.locator('md-outlined-text-field').click();
+    await expect(rows.nth(0)).toHaveText('Your usual');
+    await expect(rows.nth(1)).toHaveText(species);
+    await expect(picker.locator('[role="option"]').filter({ hasText: species })).toHaveCount(1);
+
+    // Two taps: the usual species, then Save.
+    await rows.nth(1).click();
+    await submitForm(angler, save);
+    await expectFlash(angler, 'Catch was successfully logged.');
+    await angler.goto('/catches');
+    const logged = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: species });
+    await expect(logged.filter({ hasText: 'Wacky Senko' })).toHaveCount(2);
+    await expect(logged.filter({ hasText: 'Chatterbait' })).toHaveCount(1);
+
+    // Another spot: an untouched bait follows it and the spot line goes; a
+    // typed bait stays put when the spot changes back.
+    await angler.goto('/catches/new');
+    await expect(bait).toHaveJSProperty('value', 'Wacky Senko');
+    await chooseOption(select, option(nameB));
+    await expect(select).toHaveJSProperty('value', String(spotB.id));
+    await expect(bait).toHaveJSProperty('value', 'Chatterbait');
+    await expect(note).toContainText('Bait from your last catch there: Chatterbait.');
+    await expect(note.locator('[data-catch-prefill-target="spotNote"]')).toBeHidden();
+    // The spot switch leaves the record of what was prefilled alone.
+    await expect(prefillSpot).toHaveValue(String(spotA.id));
+    await expect(prefillBait).toHaveValue('Wacky Senko');
+    await angler.locator('.m3-catch-details__summary').click();
+    await typeInto(angler, '#catch_bait_used', 'Topwater Frog', { clear: true });
+    await chooseOption(select, option(nameA));
+    await expect(select).toHaveJSProperty('value', String(spotA.id));
+    await expect(bait).toHaveJSProperty('value', 'Topwater Frog');
   });
 
   test('recast: a recast reaches the recaster\'s crew, survives a reload, and undoing it takes it back', async ({ browser }, testInfo) => {

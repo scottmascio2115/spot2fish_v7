@@ -363,4 +363,39 @@ RSpec.describe 'Feed welcome-back card', type: :request do
     expect(response).to redirect_to(new_user_session_path)
     expect(response.body).not_to include('welcome-back-card')
   end
+
+  # QA (S2F-092): on the feed itself, a bite report in the last 30 days (even one
+  # hidden for review) means no welcome-back card; an older one does not stop it.
+  describe 'bite reports (QA S2F-092)' do
+    def post_bite_report(user, at:)
+      create(:spot_report, user: user, spot: create(:spot, :public), created_at: at)
+    end
+
+    it 'shows no card to a returning angler whose last 30 days hold only a bite report under review' do
+      travel_to now do
+        viewer = returning_angler
+        report = post_bite_report(viewer, at: now - 10.days)
+        create(:report, reportable: report, user: angler)
+        sign_in viewer
+
+        get feed_path
+
+        expect(response).to have_http_status(:ok)
+        expect(card).to be_nil
+        expect(viewer.reload.welcome_back_seen_at).to be_nil
+      end
+    end
+
+    it 'still shows the card when the bite report is older than 30 days' do
+      travel_to now do
+        viewer = angler.tap { |user| post_bite_report(user, at: now - 31.days) }
+        sign_in viewer
+
+        get feed_path
+
+        expect(card).to be_present
+        expect(viewer.reload.welcome_back_seen_at).to eq(now)
+      end
+    end
+  end
 end

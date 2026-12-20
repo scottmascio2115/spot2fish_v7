@@ -1,6 +1,6 @@
 <%= turbo_frame_tag "spots" do %>
   <% spots.each do |spot| %>
-    <%= render partial: 'spot', locals: { spot: spot } %>
+    <%= render partial: 'spot', locals: { spot: spot, want_to_try_chip: @tab == 'mine' } %>
   <% end %>
 
   <%= paginate spots %>

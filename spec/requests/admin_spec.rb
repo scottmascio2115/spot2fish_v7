@@ -172,7 +172,8 @@ RSpec.describe 'Admin', type: :request do
         section = winback_section
         expect(section).to be_present
         expect(section.at_css('.admin-section__title').text.strip).to eq('Active & lapsed anglers')
-        expect(section.text).to include('Active = logged a catch or saved a spot. Excludes test and house accounts.')
+        expect(section.text).to include('Active = logged a catch, saved a spot or posted a bite report. ' \
+                                        'Excludes test and house accounts.')
         expect(lapsed.values).to eq([2, 1, 1, 1])
         expect(came_back).to eq(1)
         lapsed.each { |label, count| expect(tile_value(section, label)).to eq(count.to_s), label }
@@ -268,7 +269,8 @@ RSpec.describe 'Admin', type: :request do
         section = trophy_section
         expect(section).to be_present
         expect(section.at_css('.admin-section__title').text.strip).to eq('Trophy notices')
-        expect(section.text).to include('Excludes test and house accounts.')
+        expect(section.text.squish).to include('how many logged a catch, saved a spot or posted a bite report ' \
+                                               'after the notice. Excludes test and house accounts.')
         expect(tiles(section)).to eq(
           'Notified (last 7 days)' => '3', 'Came back after notice' => '1', 'Came back %' => '33.3%'
         )
@@ -510,6 +512,381 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Want to try (S2F-085): admin-only, shown whatever the want_to_try_spots flag stage.
+    describe 'the want to try section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#want-to-try')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def save_spot(owners, at:, marked: false, **attrs)
+        create(:spot, users: Array(owners), created_at: at, want_to_try: marked, **attrs)
+      end
+
+      it 'dashboard shows the want to try panel' do
+        scout, other_scout = create_list(:user, 2)
+        save_spot([scout, other_scout], at: now - 1.day, marked: true)
+        save_spot(scout, at: now - 20.days, marked: true)
+        save_spot(scout, at: now - 2.days)
+        save_spot(other_scout, at: now - 3.days)
+        save_spot(create(:user, :smoke_test), at: now - 1.hour, marked: true)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Want to try')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          "Spots anglers saved as places they haven't fished yet. Marked now is today's count; a spot leaves it " \
+          'at its first catch. The 7-day figures are spots saved in the last 7 days. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '2', 'Anglers with a marked spot' => '2', 'Spots saved in the last 7 days' => '3',
+          'Of them, marked' => '1', 'Marked share of 7-day saves' => '33%'
+        )
+        # Rendered right after the what works here panel, before the trip forecast.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('want-to-try')).to eq(ids.index('spot-patterns') + 1)
+        expect(ids.index('trip-forecast')).to eq(ids.index('want-to-try') + 1)
+      end
+
+      it 'want to try panel shows zeros with no marked spots' do
+        save_spot(create(:user), at: now - 30.days)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '0', 'Anglers with a marked spot' => '0', 'Spots saved in the last 7 days' => '0',
+          'Of them, marked' => '0', 'Marked share of 7-day saves' => '0%'
+        )
+      end
+
+      it 'want to try panel shows counts only' do
+        scout = create(:user, display_name: 'ScoutName', email: 'scout@example.com')
+        spot = save_spot(scout, at: now - 1.day, marked: true, name: 'Hidden Honey Hole',
+                                lat: 28.123456, long: -81.654321)
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['Spots marked now']).to eq('1')
+        expect(html).not_to include(scout.display_name, scout.email, "/profiles/#{scout.id}")
+        expect(html).not_to include(spot.name, '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'shows the want to try panel with its counts while want_to_try_spots is off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:want_to_try_spots, anything).and_return(false)
+        save_spot(create(:user), at: now - 1.day, marked: true)
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '1', 'Anglers with a marked spot' => '1', 'Spots saved in the last 7 days' => '1',
+          'Of them, marked' => '1', 'Marked share of 7-day saves' => '100%'
+        )
+      end
+
+      # End to end in Ruby: a member marks their spot on edit, and the panel
+      # counts it as marked now.
+      it 'counts a spot a member marks on edit' do
+        sign_out admin
+        member = create(:user)
+        spot = save_spot(member, at: now - 1.day)
+        sign_in member
+        patch spot_path(spot), params: { spot: { want_to_try: '1' } }
+        expect(spot.reload.want_to_try).to be(true)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '1', 'Anglers with a marked spot' => '1', 'Spots saved in the last 7 days' => '1',
+          'Of them, marked' => '1', 'Marked share of 7-day saves' => '100%'
+        )
+      end
+
+      # QA (S2F-085): marking an old spot on edit counts it as marked now, but
+      # its 7-day bucket follows when it was saved (the hint says so); unmarking
+      # takes it back out.
+      it 'counts an old spot marked on edit as marked now only, and drops it when unmarked' do
+        sign_out admin
+        member = create(:user)
+        spot = save_spot(member, at: now - 10.days)
+        sign_in member
+        patch spot_path(spot), params: { spot: { want_to_try: '1' } }
+        expect(spot.reload.want_to_try).to be(true)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Spots marked now' => '1', 'Anglers with a marked spot' => '1', 'Spots saved in the last 7 days' => '0',
+          'Of them, marked' => '0', 'Marked share of 7-day saves' => '0%'
+        )
+
+        sign_out admin
+        sign_in member
+        patch spot_path(spot), params: { spot: { want_to_try: '0' } }
+        expect(spot.reload.want_to_try).to be(false)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)['Spots marked now']).to eq('0')
+        expect(tiles(section)['Anglers with a marked spot']).to eq('0')
+      end
+
+      it 'refuses the dashboard, want to try included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Want to try')
+      end
+    end
+
+    # Trip forecast (S2F-082): admin-only, shown whatever the trip_forecast flag stage.
+    describe 'the trip forecast section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#trip-forecast')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def shown(**attrs)
+        create(:user, **attrs).tap { |angler| angler.update_column(:trip_forecast_seen_at, now - 1.day) }
+      end
+
+      it 'dashboard shows the trip forecast panel' do
+        create(:catch, :spotless, user: shown, created_at: now - 1.day)
+        shown
+        shown
+        shown(smoke_test: true)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Trip forecast')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'Anglers shown the forecast card on a trip page in the last 7 days, and how many of them logged a ' \
+          'catch, saved a spot or posted a bite report in the same 7 days. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Anglers shown a forecast' => '3', 'Of them, active' => '1', 'Shown anglers who were active' => '33%'
+        )
+        # Rendered right after the what works here panel and its want to try neighbour (S2F-085).
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 2)
+      end
+
+      it 'trip forecast panel shows counts only' do
+        angler = shown(display_name: 'ForecastName', email: 'forecast@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        trip = create(:trip, name: 'Secret Lake Weekend', users: [angler], creator: angler,
+                             start_date: now, end_date: now + 1.day)
+        trip.spots << spot
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['Of them, active']).to eq('1')
+        expect(html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        expect(html).not_to include(trip.name, "/trips/#{trip.id}")
+        expect(html).not_to include(spot.name, '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'trip forecast panel shows zeros with trip_forecast off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:trip_forecast, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Anglers shown a forecast' => '0', 'Of them, active' => '0', 'Shown anglers who were active' => '0%'
+        )
+      end
+
+      # End to end in Ruby: a member opens a trip's forecast frame, then logs a
+      # catch, and the panel counts them as shown and active.
+      it 'counts a member shown the forecast who was active' do
+        allow(NwsForecast).to receive(:for).and_return(NwsForecast::Result.new(status: :outside_coverage, periods: []))
+        sign_out admin
+        member = create(:user)
+        trip = create(:trip, users: [member], creator: member, start_date: now, end_date: now + 1.day)
+        trip.spots << create(:spot, users: [member])
+        sign_in member
+        get forecast_trip_path(trip)
+        expect(response).to have_http_status(:ok)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Anglers shown a forecast' => '1', 'Of them, active' => '1', 'Shown anglers who were active' => '100%'
+        )
+      end
+
+      it 'refuses the dashboard, trip forecast included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Trip forecast')
+      end
+    end
+
+    # Smart catch form (S2F-101): admin-only, shown whatever the smart_catch_form flag stage.
+    describe 'the smart catch form section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#smart-catch-form')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def log_catches(user, count, via: nil, **attrs)
+        create_list(:catch, count, :spotless, user: user, created_at: now - 1.day, logged_via: via, **attrs)
+      end
+
+      it 'dashboard shows the smart catch form panel' do
+        keeper = create(:user)
+        other = create(:user)
+        log_catches(keeper, 2, via: 'smart_form_kept')
+        log_catches(keeper, 1, via: 'smart_form_changed')
+        log_catches(keeper, 1, via: 'bite_mode')
+        log_catches(other, 1)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Smart catch form')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'Form catches in the last 7 days, how many opened with a prefilled spot or bait, and how many kept it ' \
+          'unchanged. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Form catches' => '4', 'Prefilled form catches' => '3', 'Saved with prefill unchanged' => '2',
+          'Prefill kept' => '67%', 'Catches per angler who logged' => '2.5'
+        )
+        # Rendered right after the what works here panel and its want to try (S2F-085) and trip
+        # forecast (S2F-082) neighbours.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 3)
+        expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 2)
+      end
+
+      it 'smart catch form panel shows counts only' do
+        angler = create(:user, display_name: 'PrefillName', email: 'prefill@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        create(:catch, user: angler, spot: spot, created_at: now - 1.day, bait_used: 'Secret Spinnerbait',
+                       logged_via: 'smart_form_kept')
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['Saved with prefill unchanged']).to eq('1')
+        expect(html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        expect(html).not_to include(spot.name, 'Secret Spinnerbait', '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'smart catch form panel shows zeros with smart_catch_form off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:smart_catch_form, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Form catches' => '0', 'Prefilled form catches' => '0', 'Saved with prefill unchanged' => '0',
+          'Prefill kept' => '0%', 'Catches per angler who logged' => '0.0'
+        )
+      end
+
+      # End to end in Ruby: a member opens the prefilled form, saves it as is,
+      # and the panel counts it as kept.
+      it 'counts a member\'s catch saved from the prefilled form' do
+        sign_out admin
+        member = create(:user)
+        spot = create(:spot, users: [member])
+        fish = Fish.find_or_create_by!(name: 'Largemouth Bass')
+        create(:catch, user: member, fish: fish, spot: spot, caught_at: now - 1.hour, created_at: now - 1.hour,
+                       bait_used: 'Wacky Senko')
+        sign_in member
+        get new_catch_path
+        prefill = response.parsed_body.css('input[name^="prefill["]').to_h do |input|
+          [input['name'][/\[(.+)\]/, 1], input['value']]
+        end
+        post catches_path, params: { prefill: prefill, catch: { fish_id: fish.id, spot_id: spot.id,
+                                                                bait_used: 'Wacky Senko', caught_at: now.iso8601 } }
+        expect(Catch.where(user: member).order(:id).last.logged_via).to eq('smart_form_kept')
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Form catches' => '2', 'Prefilled form catches' => '1', 'Saved with prefill unchanged' => '1',
+          'Prefill kept' => '100%', 'Catches per angler who logged' => '2.0'
+        )
+      end
+
+      it 'refuses the dashboard, smart catch form included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Smart catch form')
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 
@@ -545,7 +922,8 @@ RSpec.describe 'Admin', type: :request do
           expect(section).to be_present
           expect(section.at_css('.admin-section__title').text.strip).to eq('Welcome-back card')
           expect(section.text.squish).to include('Anglers back after 30+ quiet days who saw the feed card, and how ' \
-                                                 'many logged a catch or saved a spot within a week.')
+                                                 'many logged a catch, saved a spot or posted a bite report within ' \
+                                                 'a week.')
           tiles = section.css('.admin-metric').to_h do |tile|
             [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
           end
@@ -763,6 +1141,31 @@ RSpec.describe 'Admin', type: :request do
           post remove_admin_reports_path,
                params: { reportable_type: 'Spot', reportable_id: spot.id }
         end.to change(Spot, :count).by(-1)
+      end
+
+      it 'the reports queue lists, allows and deletes a reported bite report' do
+        author = create(:user, display_name: 'Bite Reporter')
+        bite = create(:spot_report, user: author, bite: :hot, note: 'Perch <b>stacked</b> on the drop-off',
+                                    ice_thickness_in: 6.5)
+        report = create(:report, reportable: bite)
+
+        get admin_reports_path
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('SpotReport', 'Bite Reporter',
+                                         'Hot — Perch &lt;b&gt;stacked&lt;/b&gt; on the drop-off — Ice 6.5 in')
+        expect(response.body).to include(%(name="reportable_type" value="SpotReport"))
+
+        post allow_admin_reports_path, params: { reportable_type: 'SpotReport', reportable_id: bite.id }
+        expect(report.reload).to be_dismissed
+        expect(SpotReport.not_under_review).to include(bite)
+        expect(response).to redirect_to(admin_reports_path)
+
+        create(:report, reportable: bite)
+        expect do
+          post remove_admin_reports_path, params: { reportable_type: 'SpotReport', reportable_id: bite.id }
+        end.to change(SpotReport, :count).by(-1)
+        expect(Report.where(reportable_type: 'SpotReport', reportable_id: bite.id)).to be_empty
+        expect(response).to redirect_to(admin_reports_path)
       end
 
       it 'renders the queue with reported catches and comments without erroring' do

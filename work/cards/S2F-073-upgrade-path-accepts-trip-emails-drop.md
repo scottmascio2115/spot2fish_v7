@@ -1,7 +1,7 @@
 ---
 id: S2F-073
 title: The upgrade-path check accepts exactly one documented table drop (trip_emails), and the runbook's schema-rollback section stops naming a fixed baseline
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-073-upgrade-path-accepts-trip-emails-drop
 depends_on: []          # independent of the app code; must merge before S2F-074
@@ -176,3 +176,11 @@ Verdict: hard_stop
 - Sanity check: no gap the script missed (no app code, route, view, spot or AI surface). Optional items from `## Review` stand.
 
 Gaps: none.
+
+## Release
+- Merges: S2F-071 PR 330 8ae194f8, S2F-073 PR 326 0aaf07f5 (tip of the pair). Both are ancestors of 7f84162d (PR 325, merged after them), which is the commit Heroku actually built.
+- Heroku: `bin/release-watch released 0aaf07f5` returned `timeout` only because the live release is the later tip. Live v206 (succeeded, created 2026-12-17T21:28:47Z = SINCE, commit 7f84162d, includes both cards). Previous v205 (5b85a235).
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50162030027 "Post-deploy gate 7f84162d": success.
+- Sentry watch (since SINCE, 9 min window run at 22:15Z, 47 min after release): healthy, 0 regressions, no errors from deleted job classes (TripSummaryKickoffJob, AddUserToTrip, TripSummaryMailer). monitor.yml latest run (red) is from 17:19Z, before the release, so not counted.
+- Note for Scott: on 7f84162d the checks `CI gate` and `Runtime smoke (production boot behind Puma)` are red, yet Heroku released it and the live gate passed. Not a production failure; worth a look.
+- Rolled back: nothing. Final Status: released

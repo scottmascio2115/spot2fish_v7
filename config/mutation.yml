@@ -244,3 +244,13 @@ subjects:
       - spec/lib/smoke_gate_spec.rb
       - spec/requests/smoke_signup_spec.rb
       - spec/requests/smoke_login_bypass_spec.rb
+
+  # Who sees a bite report (S2F-089): the author, or crew (spot owner or
+  # follower) for a week, never across a block, never while under review.
+  - name: Bite report visibility
+    file: app/models/spot_report.rb
+    specs:
+      - spec/models/spot_report_spec.rb
+    equivalent:
+      - mutant: ".crew_recent: drop call: `viewer.following.select(:id)`: drop `.select`"
+        reason: "ActiveRecord selects the primary key of a relation used as a subquery for an id, which is the column the explicit select names."

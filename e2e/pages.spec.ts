@@ -1,4 +1,5 @@
 import { test, expect } from './guard';
+import { bootedLocally } from './support/smoke';
 import type { Locator, Page, APIRequestContext } from '@playwright/test';
 
 // Every page the app serves, opened once, read-only. It runs wherever the
@@ -98,6 +99,9 @@ test.describe('every public page, as a guest', () => {
       .getAttribute('href');
     expect(spotHref, 'the hub links to at least one spot').toBeTruthy();
     await expectPage(page, spotHref!, h1(/fishing$/i));
+    // S2F-090: bite reports are crew news, never on the public spot page.
+    await expect(page.getByText('How was it?')).toHaveCount(0);
+    await expect(page.locator('#bite_reports, #own_bite_reports')).toHaveCount(0);
   });
 
   test('a species page renders from the species index', async ({ page }) => {
@@ -105,6 +109,84 @@ test.describe('every public page, as a guest', () => {
     const href = await page.locator('a[href^="/fish/"]').first().getAttribute('href');
     expect(href, 'the species index links to at least one species').toBeTruthy();
     await expectPage(page, href!, h1(/how to catch/i));
+  });
+
+  // S2F-086. Behind winter_species_content: on in the CI e2e job (test env),
+  // off for guests in production until the flag reaches `on`. Booted locally
+  // the section must be there and complete; against a deployed app it may be
+  // absent, but then nothing of it may leak (no #winter anchor, no ice notice),
+  // and if present it must be complete.
+  test('a species page shows its winter section', async ({ page }) => {
+    await expectPage(page, '/fish/walleye', h1(/how to catch walleye/i));
+    const section = page.locator('section#winter');
+    const iceNotice = page.getByText(/does not report or judge ice conditions/);
+    const present = (await section.count()) > 0;
+
+    expect(present || !bootedLocally, 'the flag is on in the CI e2e job: no winter section is a failure there').toBe(true);
+
+    if (!present) {
+      await expect(page.locator('#winter')).toHaveCount(0);
+      await expect(iceNotice).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'In winter and through the ice' })).toHaveCount(0);
+      return;
+    }
+
+    await expect(section).toHaveCount(1);
+    await expect(section.getByRole('heading', { level: 2, name: 'In winter and through the ice' })).toBeVisible();
+    await expect(section.locator('p').first()).toHaveText(/walleye/i);
+    await expect(section.getByText(/does not report or judge ice conditions/)).toBeVisible();
+    await page.goto('/fish/walleye#winter');
+    await expect(section).toBeInViewport();
+  });
+
+  // S2F-087. The best-times page's "Fishing this winter?" line, behind the same
+  // flag: present in the CI e2e job, where it must link Walleye to the winter
+  // section of its species page; against a deployed app with the flag off for
+  // guests it must be absent, with no #winter link left behind.
+  test("the best-times page links to a species' winter tips", async ({ page }) => {
+    await expectPage(page, '/best-times-to-fish', h1(/best times to fish/i));
+    const line = page.locator('p', { hasText: 'Fishing this winter?' });
+    const present = (await line.count()) > 0;
+
+    expect(present || !bootedLocally, 'the flag is on in the CI e2e job: no winter line is a failure there').toBe(true);
+
+    if (!present) {
+      await expect(page.locator('a[href*="#winter"]')).toHaveCount(0);
+      return;
+    }
+
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText('Read our cold-water and ice tips for');
+    const walleye = line.getByRole('link', { name: 'Walleye', exact: true });
+    await expect(walleye).toHaveAttribute('href', '/fish/walleye#winter');
+    await walleye.click();
+    await expect(page).toHaveURL(/\/fish\/walleye#winter$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'In winter and through the ice' })).toBeVisible();
+    await expect(page.locator('section#winter')).toBeInViewport();
+  });
+
+  // S2F-088. Same flag and same rule as above, for a cold_water species: the
+  // open-water heading, never the ice one, and the same fixed ice notice.
+  test('a cold-water species page shows its winter section', async ({ page }) => {
+    await expectPage(page, '/fish/largemouth-bass', h1(/how to catch largemouth bass/i));
+    const section = page.locator('section#winter');
+    const iceNotice = page.getByText(/does not report or judge ice conditions/);
+    const present = (await section.count()) > 0;
+
+    expect(present || !bootedLocally, 'the flag is on in the CI e2e job: no winter section is a failure there').toBe(true);
+
+    if (!present) {
+      await expect(page.locator('#winter')).toHaveCount(0);
+      await expect(iceNotice).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'In winter and cold water' })).toHaveCount(0);
+      return;
+    }
+
+    await expect(section).toHaveCount(1);
+    await expect(section.getByRole('heading', { level: 2, name: 'In winter and cold water' })).toBeVisible();
+    await expect(section.getByRole('heading', { name: 'In winter and through the ice' })).toHaveCount(0);
+    await expect(section.locator('p').first()).toHaveText(/largemouth/i);
+    await expect(section.getByText(/does not report or judge ice conditions/)).toBeVisible();
   });
 
   test.describe('Skipper', () => {

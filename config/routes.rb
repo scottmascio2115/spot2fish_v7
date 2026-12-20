@@ -35,6 +35,8 @@ Rails.application.routes.draw do
       post :quick # POST /spots/quick — one-tap create from GPS coordinates (iOS app)
     end
     resources :comments, only: %i[index create destroy]
+    # Bite reports (S2F-090, flag spot_bite_reports): no GET, the spot page is the screen.
+    resources :bite_reports, only: %i[create destroy], controller: 'spot_reports'
   end
 
   resources :catches do
@@ -51,8 +53,11 @@ Rails.application.routes.draw do
     resources :comments, only: %i[index create destroy]
   end
 
-  # A trip is created, shown and deleted; there is no edit form.
-  resources :trips, except: %i[edit update]
+  # A trip is created, shown and deleted; there is no edit form. Its page
+  # lazy-loads the members-only Forecast card from GET /trips/:id/forecast.
+  resources :trips, except: %i[edit update] do
+    get :forecast, on: :member
+  end
 
   get 'feed', to: 'feed#index'
   resources :posts, only: %i[show create destroy] do

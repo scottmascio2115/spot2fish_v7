@@ -85,7 +85,7 @@ Red first (before any app code, commit `f2262d3`):
 
 Review round 1 findings:
 1. I added `e2e/journeys.spec.ts` "want to try: the first bite-mode fish at a listed spot clears it". It marks an own spot through the edit form, then opens bite mode from the spot page and taps Largemouth Bass. It checks that `.m3-bite-mode__last-action` reads "Logged Largemouth Bass. First catch at a spot from your list!". It then logs a second fish of a different species through "Other", so the 3-second double-tap rule does not apply and no sleep is needed, and checks that the line reads only "Logged <species>.". Finally it presses Undo twice, until the tally shows no fish, and checks that `/spots?filter=want_to_try` is empty (no cards, plus the empty-state text). The red evidence is above. There is no test.skip.
-2. The fresh run on `0bf8da1` is green, and I re-ran nothing. I did not add the desktop occurrence to I-054's Evidence: this task did not ask me to edit `work/ideas.md`, so the orchestrator should add run/job 155720748907 on head `71761a2` (journeys-desktop, `e2e/journeys.spec.ts:585`).
+2. The fresh run on `0bf8da1` is green, and I re-ran nothing. I did not add the desktop occurrence to I-078's Evidence: this task did not ask me to edit `work/ideas.md`, so the orchestrator should add run/job 155720748907 on head `71761a2` (journeys-desktop, `e2e/journeys.spec.ts:585`).
 
 Files changed: `app/services/want_to_try.rb`, `app/controllers/catches_controller.rb`, `app/controllers/bite_mode_controller.rb`, `spec/services/want_to_try_spec.rb`, `spec/requests/want_to_try_catch_spec.rb` (new), `spec/requests/bite_mode_spec.rb`, `e2e/journeys.spec.ts`, `docs/app_map.yml` (new spec under `spots`, the `spots` summary and the `catches` notes).
 
@@ -96,7 +96,7 @@ For the reviewer:
 - One unit example checks that a spot-less catch runs no SQL and a marked catch runs exactly one UPDATE and no SELECT, which keeps it to one statement per create.
 
 ## Review
-History: round 1 (`9607511..71761a2`): changes, 2 findings (no bite-mode e2e for criterion 4; CI gate red from the I-054 trips flake). Round 2 (this one).
+History: round 1 (`9607511..71761a2`): changes, 2 findings (no bite-mode e2e for criterion 4; CI gate red from the I-078 trips flake). Round 2 (this one).
 
 Range reviewed: `git diff 71761a2 0bf8da1`. Head `0bf8da121e27101749112790f37d492d0e5ac3c7`. The only commit since round 1 is `0bf8da1`, and it changes only `e2e/journeys.spec.ts` (+50 lines). No app code, spec, map or config changed, so the round-1 verification of the code still stands.
 
@@ -104,7 +104,7 @@ Verdict: approve
 
 Round-1 findings:
 1. Resolved. `e2e/journeys.spec.ts:588` "want to try: the first bite-mode fish at a listed spot clears it" marks an own private spot through the edit form, checks that it shows under `/spots?filter=want_to_try`, then opens bite mode from the spot page (`/catches/bite?spot_id=`) and taps Largemouth Bass. It asserts that `.m3-bite-mode__last-action` has exactly the text "Logged Largemouth Bass. First catch at a spot from your list!". A second fish, the run's own "Runfish" species logged through "Other", reads exactly "Logged <species>.". After two Undos the tally is empty and `/spots?filter=want_to_try` has 0 cards and shows the empty-state text. It uses exact `toHaveText`, so dropping the notice would fail it. The code existed before this test (review round), and `## Dev` records red evidence: with the `clear_for_catch!` notice line removed, the test failed on desktop and mobile with `Received: "Logged Largemouth Bass."`. The test has no skip and no sleep.
-2. Resolved. `CI gate` on `0bf8da1` is `success`. Every check that applies succeeded, including Playwright e2e job 155724477969, 197 passed. The new journey passed on journeys-desktop (8.0s) and journeys-mobile (11.2s). The desktop occurrence was added to I-054's Evidence in `work/ideas.md`.
+2. Resolved. `CI gate` on `0bf8da1` is `success`. Every check that applies succeeded, including Playwright e2e job 155724477969, 197 passed. The new journey passed on journeys-desktop (8.0s) and journeys-mobile (11.2s). The desktop occurrence was added to I-078's Evidence in `work/ideas.md`.
 
 Optional:
 - `spec/requests/want_to_try_catch_spec.rb:121` (from round 1) is a guard only. The unit spec pins the ownership subquery.

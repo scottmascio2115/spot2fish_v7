@@ -1,0 +1,20 @@
+<%# Trip forecast (S2F-082). Counts only: no angler names, emails, trips, spots
+    or links (operations rule). Admin only and shown whatever the trip_forecast
+    flag stage: the counts are zero while it is off. %>
+<% stats = metrics.trip_forecast_stats %>
+<section class="admin-section" id="trip-forecast">
+  <h2 class="admin-section__title">Trip forecast</h2>
+  <p class="admin-chart__hint">Anglers shown the forecast card on a trip page in the last 7 days, and how many of them logged a catch, saved a spot or posted a bite report in the same 7 days. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Anglers shown a forecast', number_with_delimiter(stats[:shown_anglers])],
+         ['Of them, active', number_with_delimiter(stats[:active_shown_anglers])],
+         ['Shown anglers who were active', "#{stats[:active_pct]}%"]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>
