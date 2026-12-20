@@ -63,7 +63,7 @@ The post is public, and it carries Scott's name:
 2. No locations finer than a region. Never coordinates, named "honey holes", or a user's spot (`.claude/skills/spot-privacy/SKILL.md`).
 3. No secrets or internals that help an attacker: no keys, env var names or values, hostnames, admin URLs, Azure spend, prompt caps, and no description of a security fix that explains how to exploit the old bug.
 4. No invented metrics or claims. Every number comes from the repo, and you name its source in the notes.
-5. Nothing about Scott's employer or day job.
+5. Nothing about Scott's employer (by name or abbreviation) or his day job, and never that anything runs on a work computer. Any machine is his own laptop. `bin/linkedin-post check` and the blog spec refuse these.
 
 ## Draft format
 

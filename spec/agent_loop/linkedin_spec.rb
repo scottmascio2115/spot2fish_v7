@@ -86,6 +86,12 @@ RSpec.describe AgentLoop::LinkedIn do
       expect(bad).to include('reads as AI-written', 'em dash', 'stock AI word: delve', 'stock AI phrase')
     end
 
+    it "refuses any mention of Scott's employer or work computer" do
+      text = 'Built it on my work laptop at CoverMyMeds. https://www.spot2fish.com'
+      bad = poster.problems(described_class::Draft.read(draft(text: text))).join("\n")
+      expect(bad).to include('employer or work computer: work laptop')
+    end
+
     it 'needs a screenshot with alt text that exists' do
       expect(poster.problems(described_class::Draft.read(draft(images: 0))))
         .to include('needs at least one screenshot under images:')

@@ -25,7 +25,7 @@ Agents now run only the quick checks themselves: lint on the files they changed 
 
 ![Timings of the 25 checks on one pull request](/blog/less-local-compute-for-ai-agents/02-one-pr-in-ci.jpg)
 
-That plan hit a wall on day two, when I ran out of GitHub Actions minutes. The first fix I tried was turning my Mac into a self-hosted runner. I had it written up and closed it the same day, since it would have put the load right back on the machine I was trying to free up. Instead I made the repository public, because GitHub's standard runners are free for public repos. Before doing that I scanned the whole git history for secrets and found a credential from 2024 that I'd forgotten about. I rotated it, stopped a test workflow from uploading an artifact that carried a token, and added a secret scan that runs before every push.
+That plan hit a wall on day two, when I ran out of GitHub Actions minutes. The first fix I tried was turning my own laptop into a self-hosted runner. I had it written up and closed it the same day, since it would have put the load right back on the machine I was trying to free up. Instead I made the repository public, because GitHub's standard runners are free for public repos. Before doing that I scanned the whole git history for secrets and found a credential from 2024 that I'd forgotten about. I rotated it, stopped a test workflow from uploading an artifact that carried a token, and added a secret scan that runs before every push.
 
 The second move was running the agents in Claude Code on the web. Each session gets its own container with Postgres and Redis, and a startup script in the repo installs the right Ruby, Node, gems and test database. From my side it's a browser tab.
 
