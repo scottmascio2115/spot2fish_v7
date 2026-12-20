@@ -1,7 +1,7 @@
 ---
 id: S2F-112
 title: The end of every page scrolls clear of the Mark Spot button, so the ice safety line is readable on phones
-status: in_dev
+status: in_review
 idea: I-057
 branch: claude/project-thread-4atlvo
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 364
 ---
 
 ## Why
