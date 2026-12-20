@@ -26,6 +26,11 @@ The stories are often about AI agents doing work, and that's fine to say plainly
 - LinkedIn: no labelled lines like "Product lesson:" / "Technical lesson:", no one-sentence-per-line formatting, no emoji bullets, no bold. At most one question at the end, and only one Scott would actually want answers to. Two or three hashtags.
 - Openers that announce the post ("This is a short note about...", "Let's talk about..."). Start with what happened.
 
+## Never mention
+
+- Scott's employer, by name or abbreviation, or his day job (Scott, 2026-12-20).
+- Running anything on a work computer. When a machine comes up, it's his own laptop.
+
 ## Check before showing Scott
 
 Read the draft out loud in your head as Scott. If a sentence sounds like a press release, a textbook or a motivational post, rewrite it plainer.

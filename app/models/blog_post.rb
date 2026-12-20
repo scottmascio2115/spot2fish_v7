@@ -14,13 +14,17 @@ require 'yaml'
 #   ## Technical lesson learned
 # spec/models/blog_post_spec.rb fails on a post that is missing one, links an
 # image that isn't in public/blog/<slug>/, or has incomplete front matter.
+#
+# /blog lists posts in story order (Scott, 2026-12-20: "the order tells a
+# story on how we progressed"): by the `position` front matter, 1 first. A post
+# without one goes after the numbered ones, oldest first.
 class BlogPost
   DIR = Rails.root.join('content/blog')
   SECTIONS = ['Problem', 'Solution', 'Product lesson learned', 'Technical lesson learned'].freeze
   FRONT_MATTER = /\A---\s*\n(.*?)\n---\s*\n(.*)\z/m
   SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
 
-  attr_reader :slug, :title, :date, :summary, :body, :cover, :cover_alt, :path
+  attr_reader :slug, :title, :date, :summary, :body, :cover, :cover_alt, :path, :position
 
   def self.all(dir = DIR)
     return load_all(dir) unless Rails.env.production?
@@ -36,7 +40,7 @@ class BlogPost
   end
 
   def self.load_all(dir)
-    Pathname(dir).glob('*.md').map { |file| from_file(file) }.sort_by { |post| [post.date, post.slug] }.reverse
+    Pathname(dir).glob('*.md').map { |file| from_file(file) }.sort_by(&:story_order)
   end
 
   def self.from_file(file)
@@ -49,12 +53,15 @@ class BlogPost
     @path = path
     @body = body
     @slug, @title, @summary, @cover_alt = meta.values_at('slug', 'title', 'summary', 'cover_alt').map(&:to_s)
-    @date = meta['date'].is_a?(Date) ? meta['date'] : Date.parse(meta['date'].to_s)
+    @date = Date.parse(meta['date'].to_s)
     @cover = meta['cover'].to_s.presence
     @published = meta['published'] == true
+    @position = meta['position']&.to_i
   end
 
   def published? = @published
+
+  def story_order = [position || Float::INFINITY, date, slug]
 
   # Section headings in the order they appear.
   def headings = body.scan(/^## (.+?)\s*$/).flatten

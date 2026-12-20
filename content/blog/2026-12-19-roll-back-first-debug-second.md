@@ -5,6 +5,7 @@ date: 2026-12-19
 summary: A post-deploy check failed overnight on a small release. My agents rolled production back before anyone knew why, and the bug turned out to be in the test itself.
 cover: /blog/roll-back-first-debug-second/01-failed-release-rolled-back.jpg
 cover_alt: The agentic flow page's card about a failed release that was rolled back automatically overnight
+position: 3
 published: true
 ---
 
