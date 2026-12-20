@@ -97,3 +97,19 @@ app the page keeps 1.5rem while the button is 4rem from the bottom.
   1. app/assets/stylesheets/components/_fab.scss:99-104: under 600px with the bottom nav the FAB is 3rem tall, so 9.25rem leaves 1.5rem of air, not the "+1rem" the comment says. This is harmless. Say so in the comment, or add a phone-width bottom-nav rule at 8.75rem.
   2. docs/app_map.yml `ui_shell`: a note that FAB pages carry `has-mark-spot-fab` for bottom padding would help the next person who changes FAB sizes. No new files, so `--check` is unaffected.
 - Review-only principles: 1 ok · 2 n/a (show_mark_spot_fab? is false when signed out) · 3 n/a · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 n/a · 11 ok (e2e on journeys-mobile + journeys-desktop; no system spec added) · 12 ok
+
+## QA
+- History: 2026-12-20 qa round 1: pass (head 1240db1a + QA test commit).
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Ice disclaimer fully above Mark Spot at the very bottom, phone + desktop | pass | `bin/e2e e2e/journeys.spec.ts -g "bite reports: post a skunked day"`: journeys-mobile + journeys-desktop 2/2. Manual run (QA dev DB, `FEATURE_SPOT_BITE_REPORTS=on`, qa-angler, QA Public Pier with a 6.5 in ice report), disclaimer bottom vs FAB top: desktop 575.1 <= 644, Pixel 7 web 646.2 <= 715, app layout ("Turbo Native" UA) 738.2 <= 775; no horizontal scroll. Shots: /tmp/qa112-shots/{desktop,mobile,app}_spots_510-bottom.png (local only). New QA e2e `features.spec.ts` "the end of a Mark Spot page scrolls clear of the button, desktop and phone" (/trophies, /spots, /catches at 1280 and 412 px) passes on the branch. It fails with main's `_fab.scss` + layouts (/trophies 1280px: 664.2 > 644), and it fails with only the bottom-nav rule dropped (/trophies 412px: 743.2 > 715). So the desktop rule and the phone rule are each proven, which the journey alone did not do (on main it passed on desktop). |
+| 2 | `has-mark-spot-fab` on every FAB page (web + app), off forms and suspended posters | pass | Dev examples in spots_spec pass. New QA examples in spec/requests/spots_spec.rb "the has-mark-spot-fab body class follows the button" (4). They assert that the class is present exactly when the FAB renders: on /feed, /spots, /spots/:id, /catches, /trophies and /profiles on web + app; off on new/edit spot, new/edit catch, /me/edit and Skipper chat on web + app; off for a suspended poster on the web (dev only covered the app); off when signed out on /public_spots on web + app. With main's layouts the "is on" example fails. With the class forced on in the app layout, the "is off" example fails. |
+| 3 | Pages without the button keep their bottom spacing | pass | The CSS is scoped to `body.has-mark-spot-fab`, and the QA negatives above confirm the class is absent on those pages. Measured padding-bottom on /catches/new and /me/edit: 24 px desktop, 72 px phone web, 24 px app, the same as main (see `## Visual`). FAB pages: 92 / 148 / 80 px. |
+
+- Unhappy paths: signed out (no class, no FAB), suspended poster on web and app, form pages and Skipper chat on both layouts, phone width, `:app` variant. `flag: none`. `ios: false`.
+- Time: spots_spec + hotwire_native_spec + account_lockout_spec (129 examples) green under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day.
+- Test value: on head 1240db1a, `Tests accompany code` and `Changed JS lines are tested` are green, and CI gate on b32dd453 is success. No changed file is in config/mutation.yml.
+- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over the layouts, `_fab.scss` and spots_spec (739 examples, 0 failures), rubocop and eslint on the changed specs. I did not run the full bin/verify; CI gate covers it.
+- Pushed a test-only commit (spots_spec examples + features.spec.ts check), so risk needs re-scoring on the new head.
+- Verdict: pass
