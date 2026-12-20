@@ -1,6 +1,8 @@
 ---
 source: weekly
-status: draft
+status: posted
+urn: urn:li:ugcPost:7540552629504970752
+approved_by: scott
 images:
   - path: work/announcements/images/2026-12-20-blog-launch/01-blog-index.png
     alt: The Spot2Fish engineering blog index listing its first three posts
