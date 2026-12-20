@@ -66,3 +66,9 @@ app the page keeps 1.5rem while the button is 4rem from the bottom.
 - 2026-12-20 orchestrator (thread "Turn on bite reports for admins"): created from I-057 on Scott's yes; Scott picked the idea, so gates 0/1 are his.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- Red first (commit b703fa3): spec/requests/spots_spec.rb "marks the body so the end of the page clears the button, on the web and in the app" (1 failure); e2e journeys "bite reports: post a skunked day and an ice report ..." failed on journeys-mobile (disclaimer bottom 722.3 > button top 715, the exact I-057 overlap), passed on desktop.
+- Code: body class `has-mark-spot-fab` from `show_mark_spot_fab?` in both layouts (`class_names`); bottom padding in `components/_fab.scss` = FAB offset + height + 1rem (desktop 5.75rem, phone 5rem, under the bottom nav 9.25rem; + safe-area inset).
+- Body class strings: `spec/requests/hotwire_native_spec.rb` and `account_lockout_spec.rb` matched `class="hotwire-native"` exactly; now match the class token on <body> (the `not_to` one too, so it can't pass vacuously).
+- Quick checks passed: bin/verify --fast specs except that string match (fixed, 67 examples green), bin/e2e bite-report journeys 6/6 on both viewports, bin/lint, bin/app-map --check, rubocop.

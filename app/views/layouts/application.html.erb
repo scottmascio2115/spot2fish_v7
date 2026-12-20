@@ -16,7 +16,7 @@
     <% end %>
   </head>
 
-  <body data-controller="lightbox" class="<%= 'has-bottom-nav' if user_signed_in? %>">
+  <body data-controller="lightbox" class="<%= class_names('has-bottom-nav' => user_signed_in?, 'has-mark-spot-fab' => show_mark_spot_fab?) %>">
     <%= render "layouts/nav_bar" %>
     <div class="page-container">
       <div id="flash" class="flash">
