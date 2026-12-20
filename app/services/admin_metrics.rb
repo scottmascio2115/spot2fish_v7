@@ -70,6 +70,15 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     "COUNT(*) FILTER (WHERE catches.logged_via = 'smart_form_kept')", 'COUNT(DISTINCT catches.user_id)'
   ].freeze
 
+  # Want to try (S2F-085): the four counts want_to_try_stats reads, in order;
+  # :since is bound by Arel.sql.
+  WANT_TO_TRY_COUNTS_SQL = [
+    'COUNT(DISTINCT spots.id) FILTER (WHERE spots.want_to_try)',
+    'COUNT(DISTINCT user_spots.user_id) FILTER (WHERE spots.want_to_try)',
+    'COUNT(DISTINCT spots.id) FILTER (WHERE spots.created_at >= :since)',
+    'COUNT(DISTINCT spots.id) FILTER (WHERE spots.want_to_try AND spots.created_at >= :since)'
+  ].freeze
+
   # Bite reports (S2F-092): the four counts bite_report_stats reads, in order.
   BITE_REPORT_COUNTS_SQL = [
     'COUNT(*)', 'COUNT(DISTINCT spot_reports.user_id)',
@@ -323,6 +332,20 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     link_catches, link_anglers = spot_patterns_link_counts
     { shown_anglers: shown, link_catches: link_catches, link_anglers: link_anglers,
       link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
+  end
+
+  # Want to try (S2F-085), real non-official anglers (the bite mode
+  # exclusion), soft-deleted spots left out: spots marked want to try now (a
+  # spot leaves the mark at its first catch), anglers with at least one, spots
+  # saved in the last 7 days (spots.created_at), how many of those are marked,
+  # and that share as a whole percent. A co-owned spot counts once. Counts
+  # only, one aggregate query.
+  def want_to_try_stats
+    marked, anglers, saved7, marked7 =
+      UserSpot.unscoped.joins(:spot).where(user_id: AnglerActivity.anglers.select(:id), spots: { deleted_at: nil })
+              .pick(*WANT_TO_TRY_COUNTS_SQL.map { |sql| Arel.sql(sql, since: 7.days.ago) })
+    { marked_spots: marked, marked_anglers: anglers, saved_7d: saved7, marked_7d: marked7,
+      marked_pct_7d: saved7.zero? ? 0 : (marked7 * 100.0 / saved7).round }
   end
 
   # Trip forecast (S2F-082), last 7 days, real non-official anglers (the bite

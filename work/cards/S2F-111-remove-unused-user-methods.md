@@ -1,7 +1,7 @@
 ---
 id: S2F-111
 title: Remove three unused User methods (official_accounts, liked?, angler_details?)
-status: ready_to_release
+status: released
 idea: I-073
 branch: card/S2F-111-unused-user-methods
 depends_on: []
@@ -91,3 +91,8 @@ Specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, 
 CI gate on 37907b70: completed, success.
 Gaps: none.
 Hard stops: gate_integrity (deleted two model examples in spec/models/user_profile_spec.rb), cleared for this card only by Scott's own "sure" at 2026-12-19T14:53:58Z, logged in work/decisions.md. The script itself reported no hard stop.
+
+## Release
+- Scott merged PR 355 himself at 2026-12-19T18:08:31Z (merge c91b7459, before the planned 05:00Z slot), so no releaser merge.
+- Post-deploy gate (smoke.yml) on c91b7459: success. Main has since shipped further releases (up to v239+) with their own healthy gates and watches, and no rollback.
+- The orchestrator did not run a dedicated 30-min Sentry watch for this release, because it was merged while the orchestrator was idle.

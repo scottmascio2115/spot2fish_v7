@@ -1,0 +1,90 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Scott runs this on his own computer, once every 60 days, to get the LinkedIn
+# access token his weekly post goes out with (linkedin-weekly skill).
+# It opens LinkedIn's consent page, catches the redirect on localhost and
+# prints the token, the member URN and the expiry date. Nothing is saved:
+# put the token in the cloud environment as LINKEDIN_ACCESS_TOKEN (never into
+# a chat), and the date into work/announcements/settings.yml.
+#
+#   LINKEDIN_CLIENT_ID=... bin/linkedin-auth      (asks for the client secret)
+#
+# Posts go out on Scott's personal profile, so the LinkedIn app needs the
+# products "Share on LinkedIn" and "Sign In with LinkedIn using OpenID
+# Connect", and the redirect URL below. LINKEDIN_SCOPES overrides the scopes.
+require 'io/console'
+require 'json'
+require 'net/http'
+require 'securerandom'
+require 'socket'
+require 'uri'
+
+PORT = 3999
+REDIRECT = "http://localhost:#{PORT}/callback".freeze
+SCOPES = ENV.fetch('LINKEDIN_SCOPES', 'openid profile w_member_social')
+
+client_id = ENV['LINKEDIN_CLIENT_ID'].to_s
+if client_id.empty?
+  print 'LinkedIn app Client ID: '
+  client_id = $stdin.gets.to_s.strip
+end
+client_secret = ENV['LINKEDIN_CLIENT_SECRET'].to_s
+if client_secret.empty?
+  print 'LinkedIn app Client Secret (hidden): '
+  client_secret = $stdin.noecho(&:gets).to_s.strip
+  puts
+end
+if client_id.empty? || client_secret.empty?
+  abort 'Client ID and secret are on the app\'s Auth tab at linkedin.com/developers/apps'
+end
+
+state = SecureRandom.hex(16)
+consent = URI('https://www.linkedin.com/oauth/v2/authorization')
+consent.query = URI.encode_www_form(response_type: 'code', client_id: client_id, redirect_uri: REDIRECT,
+                                    state: state, scope: SCOPES)
+puts "Opening LinkedIn. If no browser opens, visit:\n  #{consent}"
+opener = RUBY_PLATFORM.include?('darwin') ? 'open' : 'xdg-open'
+system(opener, consent.to_s, out: File::NULL, err: File::NULL)
+
+server = TCPServer.new('127.0.0.1', PORT)
+params = nil
+until params
+  client = server.accept
+  line = client.gets.to_s
+  path = line.split[1].to_s
+  if path.start_with?('/callback')
+    params = URI.decode_www_form(URI(path).query.to_s).to_h
+    client.print "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n" \
+                 "Done. You can close this tab and go back to the terminal.\n"
+  else
+    client.print "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"
+  end
+  client.close
+end
+server.close
+
+abort "LinkedIn said: #{params['error']} #{params['error_description']}" if params['error']
+abort 'State mismatch; run it again.' unless params['state'] == state
+
+res = Net::HTTP.post_form(URI('https://www.linkedin.com/oauth/v2/accessToken'),
+                          grant_type: 'authorization_code', code: params['code'], redirect_uri: REDIRECT,
+                          client_id: client_id, client_secret: client_secret)
+abort "Token exchange failed (#{res.code}): #{res.body}" unless res.code == '200'
+token = JSON.parse(res.body)
+expires = (Time.now + token.fetch('expires_in').to_i).utc.strftime('%Y-%m-%d')
+
+me = Net::HTTP.get_response(URI('https://api.linkedin.com/v2/userinfo'),
+                            'Authorization' => "Bearer #{token.fetch('access_token')}")
+author = me.code == '200' ? "urn:li:person:#{JSON.parse(me.body).fetch('sub')}" : "(could not read: #{me.code})"
+
+puts <<~TEXT
+
+  Access token (store it as the network secret for api.linkedin.com, header
+  "Authorization: Bearer <token>"; never paste it into a chat):
+    #{token.fetch('access_token')}
+
+  Author URN (safe to share; optional env var LINKEDIN_AUTHOR_URN): #{author}
+  Expires: #{expires}  -> put this date in work/announcements/settings.yml
+  (token_expires), or tell Claude the date.
+TEXT

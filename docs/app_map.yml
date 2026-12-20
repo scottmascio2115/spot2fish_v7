@@ -718,6 +718,8 @@ features:
       not flag-gated), and a "What works here" section (last 7 days: anglers
       shown the spot patterns panel, catches from its link, anglers who logged
       from it, share of shown anglers who logged; counts only, not flag-gated),
+      and a "Want to try" section (spots marked now, anglers with one, 7-day
+      saves and share; counts only, not flag-gated),
       and a "Smart catch form" section (last 7 days: form catches, prefilled
       form catches, saved with the prefill unchanged, prefill kept %, catches
       per angler who logged; counts only, not flag-gated), and a "Trip
@@ -787,6 +789,14 @@ features:
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
       AnglerActivity.anglers only; link_pct a whole percent, 0 with nobody shown).
+      Want to try panel (S2F-085): admin/dashboard/_want_to_try, right after
+      the What works here panel, renders AdminMetrics#want_to_try_stats (one
+      aggregate query: UserSpot joined to spots, AnglerActivity.anglers only,
+      soft-deleted spots left out, COUNT(DISTINCT spots.id) so a co-owned spot
+      counts once; marked now from spots.want_to_try, 7-day figures from
+      spots.created_at with :since bound; marked_pct_7d a whole percent, 0
+      with no saves) on every dashboard load, whatever the want_to_try_spots
+      flag stage. Counts only.
       Smart catch form panel: logged_via smart_form_kept/smart_form_changed,
       S2F-101 (admin/dashboard/_smart_catch_form renders
       AdminMetrics#smart_catch_form_stats, one aggregate query, last 7 days,
