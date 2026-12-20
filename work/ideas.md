@@ -515,7 +515,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-050: The weekend's weather on the trip page: wind, gusts, temperature and rain at each trip spot
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: an angler planning a trip with their crew opens a separate weather app to check wind, gusts and pressure. Fishing apps either charge for that detail or hide it behind a "bite score" that reviewers say doesn't match the day. A Spot2fish trip already has dates, spots and members, but it says nothing about the weather.
 - Why anglers would use it: the evening before, or midweek, a trip member opens the trip to see whether Saturday blows 20 mph at the lake. Every member has a reason to open the app between trips (behaviour 2, crew and comeback), and they're already in the app where they log the catch the next day (behaviour 1). Theme 4, with theme 2's useful context at a spot. It beats the competition by putting the forecast where the crew plans, free, with plain weather and no made-up score.
 - Evidence: market: The Weather Channel and Google Earth (sources.yml), BoatTEST weather-apps roundup (wind, gusts and pressure checked in separate apps, detail often paid), onX first-ice guide (the wind forecast decides where and when to go), Fishing Points reviews (forecast didn't match the day, see work/market/2026-12-16.md); see work/market/2026-12-17.md. Own data: `trips` has `start_date`/`end_date` and spots through `spot_trips`.
@@ -526,7 +526,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-051: "Want to try" spots: a scouting list you build from home in the off-season
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: in winter most open-water anglers aren't fishing. It's when they scout new water from satellite imagery and mark a short, named list of places to try. In Spot2fish every saved spot looks like a place you've fished, with no way to say "not fished yet". So anglers either don't save scouting pins, or mix them in with proven spots, which also muddies "What works here" and the last-fished view (I-040).
 - Why anglers would use it: on a winter evening at home, an angler drops pins on the web spot form's satellite map (already hybrid) and marks them "Want to try". Each one is a saved spot (behaviour 1's "saves a spot", in the quarter when fewer people are on the water). A new signup who isn't fishing yet gets an easy first spot (behaviour 3). The first catch at a listed spot is a small moment worth having. Themes 2 and 6. No app checked separates "proven" from "to try"; onX's guide asks anglers to keep this list in their heads or in waypoint names.
 - Evidence: market: onX first-ice scouting guide (mark 5 to 8 ranked, named spots per lake from imagery before the season), Google Earth (sources.yml, scouting from imagery), Wired2Fish (late ice in 2026 leaves a gap of weeks between seasons), ASA/OIA participation (fishing is becoming occasional, see work/market/2026-12-16.md); see work/market/2026-12-17.md. Own code: the web spot form's Google map uses `mapTypeId: 'hybrid'` (`app/javascript/application.js`).
@@ -537,7 +537,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-052: Winter and ice fishing sections on the public species pages, then an ice-fishing hub
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: from December to March the most-read fishing stories are about ice and cold water, but our public species pages, best-times page and state hubs say nothing about winter. Among the species in `db/data/fish_species.yml`, only Yellow Perch mentions ice fishing. A northern angler searching for winter perch, walleye or crappie has no reason to land on Spot2fish.
 - Why anglers would use it: brings signups (the second number) from the anglers we want: repeat freshwater anglers in ice states, reading in the season they plan. Each page's call to action leads to saving a first spot (behaviour 3; it pairs with I-051's "want to try"). Theme 5. Our version is short, specific, per-species cold-water advice on pages that already rank for the species, not another gear list.
 - Evidence: market: Wired2Fish ("Where is the ice", winter sections), In-Fisherman (ice lures, Montana ice trout, cold-water catfish), Field & Stream and Outdoor Life ice stories (work/market/2026-12-16.md), onX early, mid and late-ice guides, lake.com ice-app roundup; see work/market/2026-12-17.md. Own data: `db/data/fish_species.yml` (no winter content).
@@ -548,7 +548,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-053: Crew bite reports on a spot: "fished it today: hot, slow or skunked"
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded
 - Problem: anglers value fresh, dated word from someone who was just there. Ice and forum report threads are short and vague about place on purpose, and an ice-report app's reviewers asked for "are they biting" notes. In Spot2fish, a trip that ends with no fish leaves no trace, and the crew only sees catches someone chose to make public. Journal keepers mostly don't record blank days (about 1 of 22 in a BassResource thread does on purpose), so their log only remembers the good days.
 - Why anglers would use it: walking off the water, one tap: "Bite: none, slow, good or hot", plus an optional short note, on a spot they can see. Their crew sees "slow bite, 2 days ago" on the spot page and has a reason to come back and to plan (behaviour 2, theme 4). A skunked day still gets recorded, so their own patterns stay honest. It beats crowd-sourced report maps by staying inside the crew: no public map of who was where.
 - Evidence: market: Ice Report app (App Store listing, 4 reviews: wish for bite notes, report later when there's no signal; pins fade after 3 days), fishingminnesota forum thread (fresh local reports valued because bait shops stopped sharing), Lake-Link first-ice thread (short, dated, deliberately vague), BassResource journal thread (blank days rarely logged); see work/market/2026-12-17.md.
@@ -749,3 +749,65 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: in app/mailers/application_mailer.rb drop the `FeatureFlag.enabled?(:signed_unsubscribe, user)` check (and its comment) so the footer always carries the signed /unsubscribe link; remove the flag-off ("/email_enroll form") examples and the `FeatureFlag` stubs for it in the mailer specs (ai, engagement, feature_announcement, photo_moderation, report, trophy_beaten, unsubscribe_headers, welcome_emailer, winback) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature.
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-081: Trips journey on the phone viewport sometimes never gets its second spot row after "Add Spot"
+- Kind: health
+- Source: developer
+- Status: new
+- Problem: `e2e/journeys.spec.ts:468` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile] hit the 2-minute test timeout on PR #337 (head e36d44d, card S2F-089), which touches no trip, form, view or JavaScript code. The run stalled at `chooseSpot(1, ...)` (journeys.spec.ts:502 -> 498 -> `chooseOption`, e2e/support/journey.ts:134/137) "waiting for locator('.nested-form-wrapper md-outlined-select').nth(1)". So the first row's spot was chosen and the "Add Spot" click (journeys.spec.ts:501, `nested-form#add`) returned without error, but no second `.nested-form-wrapper` row ever appeared. The same test passed on [journeys-desktop] in that run, at the PR's previous head 801c465 and on other PRs; the head commit only changed spec/models and spec/requests.
+- Evidence: CI run 50182449540, job 154758616413 (`gh api repos/scottmascio2115/spot2fish_v7/actions/jobs/154758616413/logs`), 2026-12-17; 1 failed, 176 passed. The playwright-report artifact (screenshots, trace) could not be downloaded from the developer sandbox (blob host refused by the proxy), so the page state at the stall is unseen. Locally on e36d44d, `bin/e2e --no-build e2e/journeys.spec.ts -g "trips: create with spots" --project=journeys-mobile --project=journeys-desktop --repeat-each=5`: 10 of 10 passed (caveat: the local Chromium is build 1243, CI uses 1255).
+- Likely cause (unproven): the same family as I-031 and the "Save straight after choosing a visibility" journey. `chooseOption` returns as soon as the option is clicked, while the select's menu is still animating closed; on the phone viewport the menu can sit over the "Add Spot" button just below the first row, so Playwright's click lands on (or is swallowed by) the closing menu or the select's focus restore and `nested-form#add` never runs. A test that waits for no signal after the click then waits two minutes for a row that will never come.
+- Proposal: reproduce with `--repeat-each 20 --retries=0` on journeys-mobile under CPU throttling (as done for I-031); if confirmed, make `chooseOption` also wait for the select's `closed` event before returning, and have the test wait for the row count to reach 2 right after "Add Spot" with a short expect timeout so a lost click fails fast and names itself. If the click is lost for real users too (a tap on "Add Spot" while the menu closes does nothing), fix the form and say so. Add a row to docs/test_reliability.md.
+- Evidence (2): 2026-12-19 on desktop too: [journeys-desktop] e2e/journeys.spec.ts:585, PR 354 head 71761a2 (S2F-084, no trips code), job 155720748907; same stall at the second `.nested-form-wrapper md-outlined-select`.
+- Value: medium  ·  Effort: S
+- Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
+
+## I-082: An angler can always delete their own bite report
+- Kind: health
+- Source: reviewer (S2F-090, PR 348)
+- Status: new
+- Problem: `SpotReportsController#destroy` first loads the spot through `viewable_by?`, the block check and the under-review check, so an author who has lost sight of the spot (share removed, blocked either way, spot under review) gets 404 and cannot delete their own report, while the spot's owners may still see it for 7 days.
+- Proposal: let destroy find the report from `current_user.spot_reports` alone (author always may delete), keep create's checks as they are; request specs for each lost-access case.
+- Value: medium (privacy: the author controls their own words)  ·  Effort: S
+- Risks: must not let anyone but the author delete; the ownership sweep spec rule for destroy changes with it.
+
+## I-083: Mutation testing for SpotReportsController
+- Kind: health
+- Source: reviewer (S2F-090, PR 348)
+- Status: new
+- Problem: the new controller decides who may post or delete a bite report, but has no `config/mutation.yml` subject (left out of S2F-090 so that PR had only one gate_integrity stop). A 100/100 coverage floor holds it meanwhile.
+- Proposal: add a subject for `SpotReportsController#set_viewable_spot`, `#spot_report_params`, `#destroy`, checked by spot_reports_spec and ownership_sweep_spec, plus the path in .github/workflows/mutation.yml.
+- Value: medium  ·  Effort: S
+- Risks: gate_integrity paths: needs Scott's OK to merge.
+
+## I-057: Fixed "Mark Spot" button covers the end of the bite-report ice disclaimer on phones
+- Kind: polish
+- Source: qa (S2F-090, PR 348)
+- Status: new
+- Problem: on Pixel 7 at the bottom of a spot page, the fixed "Mark Spot" button (715-763px) covers the end of the state-agency ice line (683-722px). Same family as the /trophies "Mark Spot" overlap noted in flag rollout.
+- Proposal: bottom padding on pages with the fixed button (or on the bite-reports section) equal to the button's height; e2e check that the disclaimer's last line is not under the button at 390px.
+- Value: medium (safety copy must be readable)  ·  Effort: S. Fix before spot_bite_reports widens past admins.
+
+## I-058: spot_patterns "renders no coordinates in the panel" spec flakes on random coordinates
+- Kind: health
+- Source: developer (S2F-091)
+- Status: new
+- Problem: `spec/requests/spot_patterns_spec.rb` "renders no coordinates in the panel" failed once locally (seed 44066): the factory's random coordinates rounded to "2.5", which matched a "12.5" catch length in the panel. Passes on rerun.
+- Proposal: give the spec fixed coordinates with digits that can't appear elsewhere in the panel, or match coordinates as whole tokens (word boundaries / full lat,long pair).
+- Value: medium (unrelated PRs go red)  ·  Effort: S. Must not loosen the privacy check.
+
+## I-059: Runtime smoke fails when OperationsCheck logs "no Scheduler process is registered" after the hot restart
+- Kind: health
+- Source: reviewer (S2F-092, PR 347)
+- Status: new
+- Problem: Runtime smoke run 50447198141 on PR 347 head ae58b8c failed only on the "no error logged while serving" rule: right after the SIGUSR2 hot restart in single mode, the OperationsCheck recurring job logged `[operations] queue unhealthy: no Scheduler process is registered`. Every Puma assertion passed; same workflow green on main 17a6323 and the card's earlier heads. The diff touches no job, Puma or queue code. Agents cannot re-run a failed job here (rerun-failed-jobs answers 403), so one flake costs a whole catch-up cycle.
+- Proposal: reproduce with script/runtime_smoke.rb in a loop; most likely OperationsCheck runs before the restarted Solid Queue supervisor registers its scheduler. Either give OperationsCheck a short grace period after boot/restart before it calls the queue unhealthy, or have the smoke wait for the scheduler's registration before the serving window. Do not loosen the "no error logged" rule.
+- Value: high (unrelated PRs go red, no re-run)  ·  Effort: S
+
+## I-066: "New Spot" button on the empty Want to try filter looks broken
+- Kind: polish
+- Source: qa (S2F-084, PR 354)
+- Status: new
+- Problem: on /spots?filter=want_to_try with no marked spots (S2F-083 empty state), the "New Spot" button renders as a large faded icon inside a tonal pill. Screenshot taken in QA at desktop width.
+- Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
+- Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
