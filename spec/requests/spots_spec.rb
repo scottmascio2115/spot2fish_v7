@@ -435,6 +435,17 @@ RSpec.describe 'Spots', type: :request do
         get new_spot_path
 
         expect(response.body).not_to include('Mark Spot')
+        expect(response.body).not_to include('has-mark-spot-fab')
+      end
+
+      # S2F-112: the body class reserves room under the page so its last line
+      # scrolls clear of the button (the bite report ice disclaimer on phones).
+      it 'marks the body so the end of the page clears the button, on the web and in the app' do
+        get spots_path
+        expect(response.body).to match(/<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/)
+
+        get spots_path, headers: { 'User-Agent' => native_ua }
+        expect(response.body).to match(/<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/)
       end
 
       it 'hides the FAB for a suspended poster even in the app' do
@@ -443,6 +454,7 @@ RSpec.describe 'Spots', type: :request do
         get spots_path, headers: { 'User-Agent' => native_ua }
 
         expect(response.body).not_to include('bridge--geolocation#mark')
+        expect(response.body).not_to include('has-mark-spot-fab')
       end
     end
 

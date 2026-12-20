@@ -1519,6 +1519,18 @@ test.describe('angler journeys', () => {
     await expect(iceReport).toContainText(/Ice: 6\.5 in \(angler-reported, [A-Z][a-z]{2} \d{1,2}\)/);
     await expect(iceReport).toContainText('Not a safety guarantee. Check ice conditions with your state agency before going out.');
     expect(await iceReport.innerText()).not.toMatch(/\b(safe|verified|confirmed)\b/i);
+    // S2F-112 (I-057): scrolled to the very bottom, the whole disclaimer sits
+    // above the fixed Mark Spot button, on a phone (above the bottom nav) and
+    // on desktop alike.
+    await reporter.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => reporter.evaluate(() =>
+      Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1)).toBe(true);
+    const disclaimerBox = await iceReport.locator('.m3-bite-report__ice-disclaimer').boundingBox();
+    const fabBox = await reporter.locator('.m3-fab--mark-spot').boundingBox();
+    if (disclaimerBox === null) throw new Error('the ice disclaimer is not on the page');
+    if (fabBox === null) throw new Error('the Mark Spot button is not on the spot page');
+    expect(disclaimerBox.y + disclaimerBox.height, 'the ice disclaimer ends above the Mark Spot button')
+      .toBeLessThanOrEqual(fabBox.y);
 
     // Delete the first one, after the confirm; its list goes with it.
     await reporter.goto(`/spots/${lake.id}`);
