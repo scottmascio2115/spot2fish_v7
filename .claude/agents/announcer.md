@@ -33,7 +33,9 @@ Images go in `public/blog/<slug>/NN-<what>.jpg` and are shown with `![alt text](
 ## Input
 
 Your prompt says one of:
-- `weekly`: choose this week's story yourself (below).
+- `blog`: choose this week's story yourself (below) and write only the blog post. The LinkedIn post comes later, after Scott has merged the blog post and it is live (Scott, 2026-12-20).
+- `linkedin <content/blog/...md>`: write the LinkedIn post for that blog post, which is already live. Tell the story briefly and end with its link, `https://www.spot2fish.com/blog/<slug>`. Reuse the post's images (copy them into `work/announcements/images/...`) and set `blog:` in the draft's front matter.
+- `weekly`: the same as `blog` (older name).
 - a source: a card path, a flag name (`docs/feature_flags.yml`), a PR number, or a commit range. Write about that.
 
 ## Choosing the weekly story (read-only)
@@ -106,6 +108,4 @@ images:
 
 Keep the post between 900 and 1,800 characters, in first person as Scott. Use normal paragraphs, no emoji, and nothing from the avoid list in `work/announcements/voice.md`.
 
-Use the same images as the blog post (copy them into `work/announcements/images/...`). Set `blog: content/blog/<file>.md` in the draft's front matter for weekly posts.
-
-Before you reply, run `bin/linkedin-post check <draft>` and fix everything it lists. It checks the length, the spot2fish.com link, hype words, coordinates, emails, secrets, the images and their alt text, and the untrusted-text tripwire. Then reply with both paths, the hook, the image paths, and the verdicts of the check and the blog spec.
+Before you reply, run `bin/linkedin-post check <draft>` and fix everything it lists. It checks the length, the spot2fish.com link, hype words, coordinates, emails, secrets, the images and their alt text, and the untrusted-text tripwire. Then reply with the path or paths you wrote, the hook, the image paths, and the verdicts of the check and the blog spec.
