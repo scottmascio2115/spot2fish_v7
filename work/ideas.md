@@ -812,7 +812,6 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
 - Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
 
-
 ## I-084: Retire flag trophy_beaten_notice
 - Kind: health
 - Source: flag-rollout
