@@ -811,3 +811,37 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: on /spots?filter=want_to_try with no marked spots (S2F-083 empty state), the "New Spot" button renders as a large faded icon inside a tonal pill. Screenshot taken in QA at desktop width.
 - Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
 - Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
+
+
+## I-084: Retire flag trophy_beaten_notice
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `trophy_beaten_notice` (email + push to an angler whose trophy was beaten) has been on for everyone since 2026-12-17T01:03:20Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (runs 2026-12-20 03:44Z and 06:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 1f082db and 0368bee: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop the flag check in app/services/trophy_beaten_notice.rb (`FLAG` and rule 6 of its header) and the matching comment in app/jobs/trophy_beaten_notice_job.rb; drop the `FeatureFlag.enabled?(:trophy_beaten_notice, ...)` wrapper in app/views/admin/dashboard/index.html.erb so the trophy-notices panel always shows; remove `'trophy_beaten' => :trophy_beaten_notice` from `EmailPreferences::SWITCH_FLAGS` so its settings switch always shows; remove flag-off examples and `FeatureFlag` stubs for it in the specs (trophy_beaten_notice service/job, email_preferences, admin dashboard, profile edit, one-click unsubscribe, email preferences QA) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-085: Retire flag winback_email
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `winback_email` (the one-time recap email to lapsed anglers) has been on for everyone since 2026-12-17T01:59:19Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (runs 2026-12-20 03:44Z and 06:44Z) lists it as `retire`.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 1f082db and 0368bee: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop `FLAG` and the per-recipient flag check in app/jobs/winback_email_job.rb (and the `ANY_ADMIN` probe if nothing else uses it), the flag comments in app/mailers/winback_mailer.rb and config/recurring.yml; drop the `winback_email` checks in app/controllers/admin/dashboard_controller.rb (preview), app/views/admin/dashboard/index.html.erb and app/views/admin/analytics/engagement.html.erb; remove `'winback' => :winback_email` from `EmailPreferences::SWITCH_FLAGS`; delete spec/config/winback_flag_default_spec.rb and the flag-off examples/stubs in the job, mailer, admin and email-preference specs, keeping the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature, its 90-day cap, opt-out and the `winback_email_sent_at` column (not a flag). The 1,500/day email budget check stays.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); the job's send volume must not change. Touches schema: no. iOS: no.
+
+## I-086: Retire flag bite_mode
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `bite_mode` (the big-button screen on an own spot that logs a private catch per tap) has been on for everyone since 2026-12-17T04:14:05Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-20 06:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 0368bee: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop the `FeatureFlag.enabled?(:bite_mode, current_user)` guard in app/controllers/bite_mode_controller.rb and the flag wording in its header comment and in config/routes.rb; drop the `FeatureFlag.enabled?(:bite_mode, ...)` wrapper in app/views/spots/show.html.erb so the Bite mode entry always shows on an own spot; update the comment in app/views/admin/dashboard/_bite_mode.html.erb; remove flag-off examples and `FeatureFlag` stubs for it in the specs (bite_mode, bite_mode_qa, catches, spot_patterns, admin, smart_catch_defaults and any other spec that stubs it) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature and the owner-only check.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
