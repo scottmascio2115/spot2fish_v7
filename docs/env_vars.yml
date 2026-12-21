@@ -1,0 +1,549 @@
+# Names and meanings only. Never put a value, default, example, hostname or account id here.
+#
+# Every environment variable the app reads under app/, config/, lib/ and the
+# Procfile, with the files that read it. spec/config/env_vars_inventory_spec.rb
+# scans those folders (no boot) and fails when this list and the code disagree:
+# a variable read but not listed, a listed variable nothing reads, or a read_in
+# that misses or adds a file. Tooling under bin/, script/, e2e/, spec/ and
+# .github/ is out of scope.
+#
+# Keys (exactly these, every entry):
+#   name                    the variable as the code spells it
+#   read_in                 repo-relative files that read it
+#   kind                    runtime | boot | platform | test_only | dev_only | task_argument
+#   required_in_production  true when production misbehaves without it
+#   secret                  true when the value grants access to something
+#   purpose                 what it is for
+#   when_unset              what happens without it, in words (no values)
+#
+# Feature flags are one pattern entry; each flag's name is in docs/feature_flags.yml.
+
+variables:
+  - name: ACTIVE_JOB_QUEUE_ADAPTER
+    read_in: [config/environments/production.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Rollback lever that swaps the production Active Job backend (docs/deploy_runbook.md), for example to run jobs in-process while Solid Queue misbehaves.
+    when_unset: Jobs go through Solid Queue.
+
+  - name: ALLOWED_HOSTS
+    read_in: [lib/allowed_hosts.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Comma-separated host names production accepts in the Host header (Rails host authorization), read through AllowedHosts::ENV_KEY.
+    when_unset: Host authorization is off and every host is served.
+
+  - name: APNS_BUNDLE_ID
+    read_in: [app/jobs/send_push_notification_job.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: iOS bundle id used as the push topic, read through SendPushNotificationJob.credential.
+    when_unset: Falls back to the APNs Rails credential; with neither, push stays inert.
+
+  - name: APNS_KEY_ID
+    read_in: [app/jobs/send_push_notification_job.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Id of the Apple push signing key, read through SendPushNotificationJob.credential.
+    when_unset: Falls back to the APNs Rails credential; with neither, push stays inert.
+
+  - name: APNS_P8_KEY
+    read_in: [app/jobs/send_push_notification_job.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Apple push signing key (the p8 file contents), read through SendPushNotificationJob.credential.
+    when_unset: Falls back to the APNs Rails credential; with neither, push stays inert.
+
+  - name: APNS_SANDBOX
+    read_in: [app/jobs/send_push_notification_job.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Any value sends pushes to the Apple development gateway, for debug builds that hold sandbox tokens.
+    when_unset: Pushes go to the Apple production gateway.
+
+  - name: APNS_TEAM_ID
+    read_in: [app/jobs/send_push_notification_job.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Apple developer team id for push authentication, read through SendPushNotificationJob.credential.
+    when_unset: Falls back to the APNs Rails credential; with neither, push stays inert.
+
+  - name: APPLE_TEAM_ID
+    read_in: [app/controllers/well_known_controller.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Apple team id written into the apple-app-site-association file for universal links.
+    when_unset: Falls back to the Apple Rails credential, then to a placeholder that matches no app.
+
+  - name: APP_HOST
+    read_in: [config/application.rb, config/environments/production.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Public host name used for links in mail (Devise links, url helpers, the mailer site link).
+    when_unset: Falls back to a hard-coded host.
+
+  - name: APPLY
+    read_in: [lib/tasks/trips.rake, lib/tasks/trophies.rake]
+    kind: task_argument
+    required_in_production: false
+    secret: false
+    purpose: Any value makes the trips creator backfill and the trophies re-evaluation write their changes.
+    when_unset: The task is a dry run and only prints what it would change.
+
+  - name: AZURE_STORAGE_ACCESS_KEY
+    read_in: [config/storage.yml]
+    kind: boot
+    required_in_production: false
+    secret: true
+    purpose: Access key of the Azure Blob storage account behind Active Storage.
+    when_unset: Used only when the Azure storage Rails credential has no access key; with neither, uploads fail.
+
+  - name: AZURE_STORAGE_ACCOUNT_NAME
+    read_in: [config/storage.yml]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Name of the Azure Blob storage account behind Active Storage.
+    when_unset: Used only when the Azure storage Rails credential has no account name; with neither, uploads fail.
+
+  - name: AZURE_STORAGE_BLOB_HOST
+    read_in: [config/storage.yml]
+    kind: test_only
+    required_in_production: false
+    secret: false
+    purpose: Points the Azure storage service at a local emulator (the storage-azurite workflow). Never set in production.
+    when_unset: The storage client uses the real Azure endpoint for the account.
+
+  - name: BUNDLE_GEMFILE
+    read_in: [config/boot.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Which Gemfile Bundler loads; config/boot.rb sets it to the app's own when nothing else has.
+    when_unset: Set at boot to the Gemfile in the app root.
+
+  - name: CI
+    read_in: [config/environments/test.rb]
+    kind: test_only
+    required_in_production: false
+    secret: false
+    purpose: Set by CI runners; turns on eager loading in the test environment so a load error fails the run.
+    when_unset: Test runs load code lazily.
+
+  - name: COUNT
+    read_in: [lib/tasks/starter_feed.rake]
+    kind: task_argument
+    required_in_production: false
+    secret: false
+    purpose: How many starter-feed items starter_feed:backfill creates.
+    when_unset: The task uses StarterFeed::Backfill::DEFAULT_COUNT.
+
+  - name: CSP_REPORT_ONLY
+    read_in: [config/initializers/content_security_policy.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Any value switches the Content Security Policy to report-only, the no-deploy way back if the policy blocks something.
+    when_unset: The Content Security Policy is enforced.
+
+  - name: DATABASE_URL
+    read_in: [config/database.yml]
+    kind: platform
+    required_in_production: true
+    secret: true
+    purpose: Connection string of the production Postgres database, set by the platform's Postgres add-on.
+    when_unset: Production cannot connect to its database and fails to boot.
+
+  - name: DB_POOL
+    read_in: [config/database.yml]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Size of the Active Record connection pool.
+    when_unset: The pool is sized from RAILS_MAX_THREADS and JOB_THREADS with some headroom.
+
+  - name: E2E_REAL_BACKENDS
+    read_in: [config/cable.yml, config/environments/test.rb]
+    kind: test_only
+    required_in_production: false
+    secret: false
+    purpose: Set by the e2e harness (bin/e2e) to run the test environment on real Redis, SMTP and HTTP stubs instead of in-process fakes.
+    when_unset: The test environment uses its in-process adapters.
+
+  - name: E2E_SMTP_PORT
+    read_in: [config/environments/test.rb]
+    kind: test_only
+    required_in_production: false
+    secret: false
+    purpose: Port of the local SMTP catcher the e2e harness starts.
+    when_unset: The test environment uses the harness's usual port.
+
+  - name: E2E_STUB_PORT
+    read_in: [config/environments/test.rb]
+    kind: test_only
+    required_in_production: false
+    secret: false
+    purpose: Port of the local HTTP stub server (weather, geocoding) the e2e harness starts.
+    when_unset: The test environment uses the harness's usual port.
+
+  - name: FORCE
+    read_in: [lib/tasks/app_store_qr.rake, lib/tasks/default_avatars.rake, lib/tasks/starter_feed.rake]
+    kind: task_argument
+    required_in_production: false
+    secret: false
+    purpose: Any value makes the asset-generating tasks (App Store QR code, preset avatars, persona avatars) overwrite files that already exist.
+    when_unset: Existing files are kept and only missing ones are generated.
+
+  - name: GA_MEASUREMENT_ID
+    read_in: [app/helpers/seo_helper.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Google Analytics measurement id for the analytics tag; the value is public (sent to the browser).
+    when_unset: Used only when the Rails credential of the same name is blank; with neither, no Google Analytics tag is rendered.
+
+  - name: GOOGLE_KEY
+    read_in: [app/views/layouts/application.html+app.erb, app/views/layouts/application.html.erb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Google Maps JavaScript API key for the places search; the value is public (sent to the browser).
+    when_unset: Falls back to the Rails credential of the same name.
+
+  - name: GOOGLE_SITE_VERIFICATION
+    read_in: [app/views/layouts/_meta.html.erb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Google Search Console verification token for the site-verification meta tag; the value is public (sent to the browser).
+    when_unset: No verification meta tag is rendered.
+
+  - name: HEROKU_BUILD_COMMIT
+    read_in: [lib/app_revision.rb]
+    kind: platform
+    required_in_production: false
+    secret: false
+    purpose: Commit the platform built the slug from, read through AppRevision::ENV_KEYS for /up/revision, logs and Sentry releases.
+    when_unset: AppRevision tries HEROKU_SLUG_COMMIT, then the REVISION file.
+
+  - name: HEROKU_SLUG_COMMIT
+    read_in: [lib/app_revision.rb]
+    kind: platform
+    required_in_production: false
+    secret: false
+    purpose: Older name of the slug's commit, read through AppRevision::ENV_KEYS as the second choice.
+    when_unset: AppRevision falls back to the REVISION file.
+
+  - name: JOB_CONCURRENCY
+    read_in: [config/queue.yml]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Number of Solid Queue worker processes.
+    when_unset: Solid Queue runs its configured number of worker processes.
+
+  - name: JOB_THREADS
+    read_in: [config/database.yml, config/queue.yml]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Threads per Solid Queue worker; also counted into the database connection pool.
+    when_unset: Workers run their configured number of threads.
+
+  - name: LOG_FORMAT
+    read_in: [config/environments/production.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Set to plain to log Rails' tagged text lines instead of one JSON object per line (lib/structured_log.rb).
+    when_unset: Production logs structured JSON.
+
+  - name: PHOTO_MODERATION_SWEEP_DAILY_LIMIT
+    read_in: [app/services/photo_moderation_sweep.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Cap on photos the hourly moderation sweep screens per day, read through PhotoModerationSweep::DAILY_LIMIT_ENV (an AI spend control).
+    when_unset: The sweep uses PhotoModerationSweep::DEFAULT_DAILY_LIMIT.
+
+  - name: PIDFILE
+    read_in: [config/puma.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Path where Puma writes its process id.
+    when_unset: Puma writes no pid file outside development.
+
+  - name: PLAUSIBLE_DOMAIN
+    read_in: [app/helpers/seo_helper.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Site name Plausible analytics records page views under; the value is public (sent to the browser).
+    when_unset: Used only when the Rails credential of the same name is blank; with neither, no Plausible tag is rendered.
+
+  - name: PORT
+    read_in: [config/environments/test.rb, config/puma.rb]
+    kind: platform
+    required_in_production: true
+    secret: false
+    purpose: Port Puma listens on, set by the platform for each web dyno; the e2e test environment also uses it for mail links.
+    when_unset: Puma listens on the development port, which the platform router does not send traffic to.
+
+  - name: RACK_ENV
+    read_in: [config/puma.rb]
+    kind: platform
+    required_in_production: false
+    secret: false
+    purpose: Environment name Puma's config falls back to when RAILS_ENV is not set.
+    when_unset: Puma's config treats the environment as development unless RAILS_ENV says otherwise.
+
+  - name: RAILS_DEPRECATIONS
+    read_in: [config/environments/test.rb]
+    kind: test_only
+    required_in_production: false
+    secret: false
+    purpose: Set to stderr to print Rails deprecations in the test environment instead of raising on them.
+    when_unset: A Rails deprecation raises in tests.
+
+  - name: RAILS_ENV
+    read_in: [config/puma.rb]
+    kind: platform
+    required_in_production: true
+    secret: false
+    purpose: Rails environment name; Puma's config reads it to decide whether to run Solid Queue inside Puma.
+    when_unset: Puma's config treats the environment as development and does not start the job supervisor.
+
+  - name: RAILS_LOG_LEVEL
+    read_in: [config/environments/production.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Production log level.
+    when_unset: Production logs at the info level.
+
+  - name: RAILS_MAX_THREADS
+    read_in: [config/database.yml, config/puma.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Puma threads per process; also counted into the database connection pool.
+    when_unset: Puma runs its configured number of threads.
+
+  - name: REDIS_URL
+    read_in: [config/cable.yml, lib/redis_config.rb]
+    kind: platform
+    required_in_production: true
+    secret: true
+    purpose: Connection string of Redis for the cache and Action Cable, set by the platform's Redis add-on; read through RedisConfig::ENV_KEY.
+    when_unset: Falls back to a local Redis, which does not exist in production, so caching and Action Cable fail.
+
+  - name: SENTRY_DSN
+    read_in: [config/initializers/sentry.rb]
+    kind: boot
+    required_in_production: true
+    secret: true
+    purpose: Sentry project key that error, trace and cron check-in reports are sent with.
+    when_unset: Sentry sends nothing, so production errors, the uptime monitor's issues and cron check-ins go unseen.
+
+  - name: SENTRY_TRACES_SAMPLE_RATE
+    read_in: [config/initializers/sentry.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Share of requests Sentry traces for performance.
+    when_unset: Tracing runs at the built-in rate.
+
+  - name: SKIP_STORAGE_VERIFY
+    read_in: [lib/tasks/storage.rake]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Any value skips the release-phase storage guard (storage:verify in the Procfile); a rollback lever, never left set.
+    when_unset: Every release runs the storage guard and aborts if storage is broken.
+
+  - name: SLEEP
+    read_in: [lib/tasks/spots.rake]
+    kind: task_argument
+    required_in_production: false
+    secret: false
+    purpose: Seconds spots:backfill_locations waits between geocoding calls, to respect Nominatim's rate limit.
+    when_unset: The task waits its usual interval between calls.
+
+  - name: SMOKE_TEST_EMAIL
+    read_in: [lib/smoke_gate.rb, lib/tasks/smoke_test.rake]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Email of the post-deploy smoke-test account (SmokeGate and the smoke_test tasks).
+    when_unset: Falls back to the Rails credential of the same name; with neither, the smoke account is not recognised and the smoke tasks abort.
+
+  - name: SMOKE_TEST_PASSWORD
+    read_in: [lib/tasks/smoke_test.rake]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Password the smoke_test tasks give the smoke-test account.
+    when_unset: Falls back to the Rails credential of the same name; with neither, the smoke task aborts.
+
+  - name: SMOKE_TEST_TOKEN
+    read_in: [lib/smoke_gate.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Token the post-deploy smoke suite presents to pass the CAPTCHA and sign-up guards (SmokeGate).
+    when_unset: Falls back to the Rails credential of the same name; with neither, the smoke bypass is closed.
+
+  - name: SMTP_PASSWORD
+    read_in: [config/environments/production.rb]
+    kind: boot
+    required_in_production: false
+    secret: true
+    purpose: Password of the outgoing mail account (preferred name).
+    when_unset: Falls back to the legacy lowercase password variable; with neither, mail cannot be sent.
+
+  - name: SOLID_QUEUE_IN_DEV
+    read_in: [config/environments/development.rb]
+    kind: dev_only
+    required_in_production: false
+    secret: false
+    purpose: Any value makes development use Solid Queue instead of in-process jobs.
+    when_unset: Development runs jobs in-process.
+
+  - name: SOLID_QUEUE_IN_PUMA
+    read_in: [config/puma.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Turns the Solid Queue supervisor inside Puma on or off; the runbook checks it is not set in production.
+    when_unset: The supervisor runs inside Puma in production and not elsewhere.
+
+  - name: SOLID_QUEUE_SHUTDOWN_TIMEOUT
+    read_in: [config/application.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Seconds running jobs get to finish on shutdown before they are handed back to the queue.
+    when_unset: Jobs get the built-in grace period.
+
+  - name: SOLID_QUEUE_SUPERVISOR_MODE
+    read_in: [config/puma.rb]
+    kind: boot
+    required_in_production: false
+    secret: false
+    purpose: Set to fork to run the Solid Queue supervisor in forked processes instead of threads inside Puma.
+    when_unset: The supervisor runs in async (thread) mode.
+
+  - name: SOURCE_VERSION
+    read_in: [lib/tasks/revision.rake]
+    kind: platform
+    required_in_production: false
+    secret: false
+    purpose: Commit being built, set by the platform during the build; the revision task writes it to the REVISION file.
+    when_unset: The REVISION file is not written from the build environment.
+
+  - name: TEST_DATABASE_NAME
+    read_in: [config/database.yml]
+    kind: test_only
+    required_in_production: false
+    secret: false
+    purpose: Overrides the test database name, so parallel agents and CI jobs can each use their own.
+    when_unset: The test database is named after the worktree folder.
+
+  - name: TURNSTILE_SECRET_KEY
+    read_in: [app/services/turnstile_verifier.rb, config/environments/test.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Cloudflare Turnstile secret used to verify CAPTCHA answers on sign-up; the test environment blanks it.
+    when_unset: Falls back to the Turnstile Rails credential; with neither, the CAPTCHA is not enforced.
+
+  - name: TURNSTILE_SITE_KEY
+    read_in: [app/services/turnstile_verifier.rb, config/environments/test.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Cloudflare Turnstile site key for the CAPTCHA widget; the value is public (sent to the browser). The test environment blanks it.
+    when_unset: Falls back to the Turnstile Rails credential; with neither, no CAPTCHA widget is shown.
+
+  - name: WEB_CONCURRENCY
+    read_in: [config/puma.rb]
+    kind: platform
+    required_in_production: false
+    secret: false
+    purpose: Number of Puma worker processes; the platform's Node.js buildpack sets it from the dyno's memory, and a value of one is treated as single mode.
+    when_unset: Puma runs in single mode.
+
+  - name: YOUTUBE_API_KEY
+    read_in: [lib/starter_feed/youtube_fetcher.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: YouTube Data API key for the starter-feed video fetch and the nightly video-post refresh.
+    when_unset: The video fetch cannot call YouTube and the refresh does nothing new.
+
+  - name: azure_api_key
+    read_in: [lib/azure_healthcheck.rb, lib/azure_service.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Azure OpenAI API key for Skipper (AzureService), also checked through AzureHealthcheck#cred.
+    when_unset: Falls back to the Rails credential of the same name; with neither, Skipper cannot answer.
+
+  - name: azure_url
+    read_in: [lib/azure_healthcheck.rb, lib/azure_service.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Azure OpenAI deployment endpoint for Skipper (AzureService), also checked through AzureHealthcheck#cred. Secret because it names the account.
+    when_unset: Falls back to the Rails credential of the same name; with neither, Skipper cannot answer.
+
+  - name: content_safety_api_key
+    read_in: [app/services/content_moderation_service.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Azure Content Safety API key for text and photo moderation.
+    when_unset: Falls back to the Rails credential of the same name; with neither, automatic moderation cannot run.
+
+  - name: content_safety_threshold
+    read_in: [app/services/content_moderation_service.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Severity at or above which Content Safety flags content.
+    when_unset: The service uses ContentModerationService::DEFAULT_THRESHOLD.
+
+  - name: content_safety_url
+    read_in: [app/services/content_moderation_service.rb]
+    kind: runtime
+    required_in_production: false
+    secret: true
+    purpose: Azure Content Safety endpoint for text and photo moderation. Secret because it names the account.
+    when_unset: Falls back to the Rails credential of the same name; with neither, automatic moderation cannot run.
+
+  - name: password
+    read_in: [config/environments/production.rb]
+    kind: boot
+    required_in_production: false
+    secret: true
+    purpose: Legacy name of the outgoing mail password, still read so existing deploys keep sending mail.
+    when_unset: Mail uses SMTP_PASSWORD; with neither, mail cannot be sent.
+
+patterns:
+  - name: FEATURE_*
+    read_in: [lib/feature_flag.rb]
+    kind: runtime
+    required_in_production: false
+    secret: false
+    purpose: Per-feature kill switches read by FeatureFlag.enabled? (off, admins, a percentage, or on). The individual names live in docs/feature_flags.yml.
+    when_unset: The feature is off for everyone in production; in tests an unset flag counts as on.

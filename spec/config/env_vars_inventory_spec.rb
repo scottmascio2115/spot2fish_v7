@@ -32,23 +32,23 @@ module EnvVarInventory
   # `dynamic` is the one non-literal read it explains, `names` pulls the names.
   INDIRECTIONS = [
     { label: 'AllowedHosts::ENV_KEY', path: 'lib/allowed_hosts.rb',
-      present: /^\s*ENV_KEY = '[A-Z_]+'/, dynamic: /\benv\[ENV_KEY\]/,
-      names: ->(src) { src.scan(/^\s*ENV_KEY = '([A-Z_]+)'/).flatten } },
+      present: /^\s*ENV_KEY = '[A-Z0-9_]+'/, dynamic: /\benv\[ENV_KEY\]/,
+      names: ->(src) { src.scan(/^\s*ENV_KEY = '([A-Z0-9_]+)'/).flatten } },
     { label: 'RedisConfig::ENV_KEY', path: 'lib/redis_config.rb',
-      present: /^\s*ENV_KEY = '[A-Z_]+'/, dynamic: /\benv\.fetch\(ENV_KEY\b/,
-      names: ->(src) { src.scan(/^\s*ENV_KEY = '([A-Z_]+)'/).flatten } },
+      present: /^\s*ENV_KEY = '[A-Z0-9_]+'/, dynamic: /\benv\.fetch\(ENV_KEY\b/,
+      names: ->(src) { src.scan(/^\s*ENV_KEY = '([A-Z0-9_]+)'/).flatten } },
     { label: 'AppRevision::ENV_KEYS', path: 'lib/app_revision.rb',
-      present: /^\s*ENV_KEYS = %w\[[A-Z_ ]+\]/, dynamic: /\benv\[key\]/,
-      names: ->(src) { src[/^\s*ENV_KEYS = %w\[([A-Z_ ]+)\]/, 1].to_s.split } },
+      present: /^\s*ENV_KEYS = %w\[[A-Z0-9_ ]+\]/, dynamic: /\benv\[key\]/,
+      names: ->(src) { src[/^\s*ENV_KEYS = %w\[([A-Z0-9_ ]+)\]/, 1].to_s.split } },
     { label: 'PhotoModerationSweep::DAILY_LIMIT_ENV', path: 'app/services/photo_moderation_sweep.rb',
-      present: /^\s*DAILY_LIMIT_ENV = '[A-Z_]+'/, dynamic: /\bENV\.fetch\(DAILY_LIMIT_ENV\b/,
-      names: ->(src) { src.scan(/^\s*DAILY_LIMIT_ENV = '([A-Z_]+)'/).flatten } },
+      present: /^\s*DAILY_LIMIT_ENV = '[A-Z0-9_]+'/, dynamic: /\bENV\.fetch\(DAILY_LIMIT_ENV\b/,
+      names: ->(src) { src.scan(/^\s*DAILY_LIMIT_ENV = '([A-Z0-9_]+)'/).flatten } },
     { label: "SendPushNotificationJob.credential('APNS_...')", path: 'app/jobs/send_push_notification_job.rb',
       present: /^\s*def self\.credential\(env_key, /, dynamic: /\bENV\[env_key\]/,
-      names: ->(src) { src.scan(/\bcredential\('([A-Z_]+)'/).flatten } },
+      names: ->(src) { src.scan(/\bcredential\('([A-Z0-9_]+)'/).flatten } },
     { label: 'AzureHealthcheck#cred(:...)', path: 'lib/azure_healthcheck.rb',
       present: /^\s*def cred\(key\)/, dynamic: /\bENV\.fetch\(key\.to_s\b/,
-      names: ->(src) { src.scan(/\bcred\(:([a-z_]+)\)/).flatten } },
+      names: ->(src) { src.scan(/\bcred\(:([a-z0-9_]+)\)/).flatten } },
     { label: 'FeatureFlag FEATURE_ prefix', path: 'lib/feature_flag.rb',
       present: /"FEATURE_#\{/, dynamic: /\benv\.fetch\(key\(name\)/,
       names: ->(_src) { [] }, pattern: 'FEATURE_*' }
@@ -114,10 +114,15 @@ module EnvVarInventory
     line.to_enum(:scan, ANY_READ_PREFIX).any? { !Regexp.last_match.post_match.match?(STRING_LITERAL) }
   end
 
+  # Sources are UTF-8 whatever the process locale is.
+  def read_source(root, rel)
+    File.read(File.join(root, rel), encoding: 'UTF-8')
+  end
+
   # { 'NAME' => ['path', ...] } for every file under root.
   def scan(root)
     files(root).each_with_object(Hash.new { |h, k| h[k] = [] }) do |rel, found|
-      source = File.read(File.join(root, rel))
+      source = read_source(root, rel)
       (reads(rel, source) + patterns(rel)).each { |name| found[name] << rel }
     end
   end
@@ -357,8 +362,8 @@ RSpec.describe 'Environment variable inventory (docs/env_vars.yml)' do
         .to eq(['REDIS_VAR'])
       expect(reads("  ENV_KEYS = %w[REV_ONE REV_TWO].freeze\n", 'lib/app_revision.rb')).to eq(%w[REV_ONE REV_TWO])
       expect(reads("  DAILY_LIMIT_ENV = 'SWEEP_VAR'\n", 'app/services/photo_moderation_sweep.rb')).to eq(['SWEEP_VAR'])
-      push = "p8_key: credential('APNS_ONE', :p8_key),\nkey_id: credential('APNS_TWO', :key_id)\n"
-      expect(reads(push, 'app/jobs/send_push_notification_job.rb')).to eq(%w[APNS_ONE APNS_TWO])
+      push = "p8_key: credential('APNS_P8_ONE', :p8_key),\nkey_id: credential('APNS_TWO', :key_id)\n"
+      expect(reads(push, 'app/jobs/send_push_notification_job.rb')).to eq(%w[APNS_P8_ONE APNS_TWO])
       expect(reads("cred(:azure_one).present? && cred(:azure_two).present?\n", 'lib/azure_healthcheck.rb'))
         .to eq(%w[azure_one azure_two])
       expect(inv.patterns('lib/feature_flag.rb')).to eq(['FEATURE_*'])
@@ -397,7 +402,7 @@ RSpec.describe 'Environment variable inventory (docs/env_vars.yml)' do
     it 'every known indirection is still present in its file' do
       problems = inv::INDIRECTIONS.filter_map do |ind|
         path = File.join(inv::ROOT, ind[:path])
-        source = File.exist?(path) ? File.read(path) : ''
+        source = File.exist?(path) ? inv.read_source(inv::ROOT, ind[:path]) : ''
         next if source.match?(ind[:present]) && source.match?(ind[:dynamic]) &&
                 (ind[:pattern] || ind[:names].call(source).any?)
 
@@ -408,7 +413,7 @@ RSpec.describe 'Environment variable inventory (docs/env_vars.yml)' do
 
     it 'has no dynamic ENV read outside the known indirections' do
       problems = inv.files(inv::ROOT).flat_map do |rel|
-        inv.dynamic_reads(rel, File.read(File.join(inv::ROOT, rel)))
+        inv.dynamic_reads(rel, inv.read_source(inv::ROOT, rel))
       end
       expect(problems).to be_empty, "ENV read with a non-literal name:\n#{problems.join("\n")}"
     end
@@ -439,9 +444,9 @@ RSpec.describe 'Environment variable inventory (docs/env_vars.yml)' do
         secret.each { |rel| expect(inv.excluded?(rel)).to be(true), rel }
 
         opened = []
-        allow(File).to receive(:read).and_wrap_original do |original, path, *rest|
+        allow(File).to receive(:read).and_wrap_original do |original, path, *rest, **opts|
           opened << path.to_s
-          original.call(path, *rest)
+          original.call(path, *rest, **opts)
         end
         inv.scan(root)
         expect(opened.map { |p| p.delete_prefix("#{root}/") }).to match_array(kept)
