@@ -1277,22 +1277,32 @@ test.describe('angler journeys', () => {
     await expect(biteReports).toContainText('Anglers who posted one');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports per week', exact: true })).toBeVisible();
     // S2F-153: a wide panel table scrolls inside its card; the page itself
-    // never scrolls sideways (journeys-mobile is a 412px phone).
-    // Compare with the configured viewport, not window.innerWidth: a mobile
-    // browser widens its layout viewport to fit content that overflows.
-    const configured = admin.viewportSize();
-    if (configured && configured.width < 900) {
-      for (const width of [360, 390, configured.width]) {
-        await admin.setViewportSize({ width, height: configured.height });
-        // Polled: Chart.js redraws its canvases a moment after a resize (or
-        // after the vertical scrollbar appears), and an old canvas can stick
-        // out briefly. The panel's overflow did not go away with waiting.
-        await expect.poll(() => admin.evaluate(() => document.documentElement.scrollWidth),
-          { message: `/admin scroll width at a ${width}px viewport` }).toBeLessThanOrEqual(width);
-      }
-    } else {
-      await expect.poll(() => admin.evaluate(() => document.documentElement.scrollWidth),
-        { message: '/admin scroll width on desktop' }).toBeLessThanOrEqual(configured?.width ?? 0);
+    // never scrolls sideways (journeys-mobile is a 412px phone). Compared with
+    // the configured viewport, not window.innerWidth: a mobile browser widens
+    // its layout viewport to fit content that overflows. Polled: Chart.js
+    // redraws its canvases a moment after a resize, and an old canvas can
+    // stick out briefly. A miss names the elements that stick out.
+    const pageFits = (width: number) => admin.evaluate((limit) => {
+      const scrollWidth = document.documentElement.scrollWidth;
+      if (scrollWidth <= limit) return 'fits';
+      const clipped = (el: Element) => {
+        for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+          if (getComputedStyle(up).overflowX !== 'visible') return true;
+        }
+        return false;
+      };
+      const wide = [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > limit + 0.5 && !clipped(el))
+        .slice(0, 8)
+        .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].map((c) => `.${c}`).join('')}`
+          + ` (right ${Math.round(el.getBoundingClientRect().right)})`);
+      return `${scrollWidth}px wide: ${wide.join(', ')}`;
+    }, width);
+    const configured = admin.viewportSize() ?? { width: 1280, height: 720 };
+    const widths = configured.width < 900 ? [360, 390, configured.width] : [configured.width];
+    for (const width of widths) {
+      await admin.setViewportSize({ width, height: configured.height });
+      await expect.poll(() => pageFits(width), { message: `/admin scroll width at a ${width}px viewport` }).toBe('fits');
     }
     for (const path of adminPaths) {
       const response = await admin.goto(path);
