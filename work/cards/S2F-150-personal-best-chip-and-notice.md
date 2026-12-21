@@ -1,7 +1,7 @@
 ---
 id: S2F-150
 title: Saving your biggest fish of a species says "New personal best" and your own catch card carries a PB chip
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-150-personal-best-chip-and-notice
 depends_on: []          # card ids that must be merged first
@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 2, refine: 1 }
 risk: auto_merge/medium
 pr: 386
 ---
@@ -131,7 +131,22 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
   6. No new SCSS: the chip uses the existing `m3-chip m3-chip--primary` and the `emoji_events` icon, already in the font subset. I did not take a phone screenshot; the mobile journey passes.
 
 ## Review
-History: round 1 (ce8941a7): approve, no findings. Round 2 (this one): approve after QA's test-only commit and two catch-up merges.
+History: round 1 (ce8941a7): approve, no findings. Round 2 (c2307611): approve after QA's test-only commit and two catch-up merges. Round 3 (this one): catch-up 3, merging main 88bf2926 (S2F-130), approve.
+
+Diff identity: same. Old range c112038eee7e07169ea358981cc66b07f8f5ed9d..c5edfa05e3065505caa35e01539d329fa5a7b67d (approved + QA); new range 88bf2926b8b8dea2a57407c26581fe18eaa25f47..eea104ad0996b85ff1908279b5047c5e7beebcc1.
+- `bin/catch-up-check` says "not clean" only because main's S2F-130 also edited `e2e/journeys.spec.ts` and `spec/requests/catches_spec.rb` (`docs/app_map.yml` is reported as allowed). The two diffs have the same per-file stat (18 files, +1281/-19). With `index` and `@@` lines ignored, every added and removed line is identical. The only difference is two unchanged context lines in one `spec/requests/catches_spec.rb` hunk, where S2F-130's new example now sits next to the card's block.
+- Both sides of the shared files are intact. `git diff 88bf2926 eea104ad` on the two files removes 0 lines, so none of main's lines are edited or dropped. `git diff c5edfa05 eea104ad` on them matches main's own `git diff c112038e 88bf2926` line for line, so S2F-130's journey and request specs arrive unedited. For the whole tree, the +/- lines of `git diff c5edfa05 eea104ad` equal those of `git diff c112038e 88bf2926`, so nothing besides main's changes has entered the branch since approval. The commits since c5edfa05 are only the merges b197b3ab, c2307611 and eea104ad.
+- CI gate on eea104ad0996b85ff1908279b5047c5e7beebcc1: completed, success (REST check-runs; polled until it finished).
+
+Verdict: approve
+
+Findings: none blocking.
+
+Optional: unchanged from round 2.
+
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 ok · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 ok · 11 ok · 12 ok (unchanged from round 2; the card's diff is identical)
+
+<details><summary>Round 2 review (c2307611)</summary>
 
 Diff identity: same (plus QA's spec). Old range c112038eee7e07169ea358981cc66b07f8f5ed9d..ce8941a783d8c4e17b9fe18516db17a472bf9905; new range 3cf160cba13aae8fc0e4b2a8e35f85b76b95cd03 (merge-base with origin/main) ..c2307611c92cbf593f9028596e92a44725c54524. Comparing the two diffs with `index` lines ignored, the only differences are hunk line offsets in `docs/app_map.yml` and `e2e/journeys.spec.ts`, plus QA's c5edfa05: the new `spec/requests/personal_bests_qa_spec.rb` (178 lines) and its one line in `docs/app_map.yml`. Every app file, view, registry entry and developer spec is byte-identical to what round 1 approved.
 
@@ -147,6 +162,8 @@ Findings: none blocking.
 Optional: same as round 1 (the "(was 2 lb)" wording, titleize vs capitalize_name). New: the QA example "PATCH with a junk species id" asserts `status < 500` and length unchanged. Asserting the exact response (re-rendered edit with 422) would make it stricter.
 
 Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 ok · 6 n/a · 7 n/a · 8 n/a · 9 ok (QA examples assert outcomes; only the flag is stubbed) · 10 ok · 11 ok (journey runs desktop + mobile) · 12 ok
+
+</details>
 
 <details><summary>Round 1 review (ce8941a7)</summary>
 
@@ -176,7 +193,29 @@ Review-only principles: 1 ok · 2 n/a (no signed-out surface) · 3 n/a (no disab
 </details>
 
 ## QA
-History: round 1 (2026-12-21, this one): pass.
+History: round 1 (2026-12-21, c5edfa05): pass. Round 2 (2026-12-21, c2307611): pass after two catch-up merges. Round 3 (2026-12-21, eea104ad, this one): pass after catch-up with main's S2F-130.
+
+Head tested: eea104ad0996b85ff1908279b5047c5e7beebcc1 (no QA commits this round). `git diff --stat c2307611 eea104ad` touches only `e2e/journeys.spec.ts`, `spec/models/catch_spec.rb`, `spec/requests/catches_spec.rb` (main's S2F-130 additions); the card's app diff against the new merge-base 88bf2926 is unchanged. CI gate on eea104ad: completed, success (RSpec both legs, Playwright e2e, Tests accompany code also success).
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Ranking rule + two-catch rule | pass | `spec/services/personal_bests_spec.rb` named examples + `personal_bests_qa_spec.rb`, green |
+| 2 | Notice on POST | pass | `spec/requests/catches_spec.rb` POST examples, `#announcement_for`; journey "personal bests: ..." passed desktop + mobile |
+| 3 | Notice on PATCH | pass | Named PATCH examples + QA species-move/other-angler/junk-id examples, green |
+| 4 | Chip owner-only, flag off none | pass | Named GET examples, feed guard, QA profile-timeline check, green; journey opens the PB's `/catches/:id` on both viewports |
+| 5 | Turbo Stream replacements | pass | Named create/update/destroy stream examples green next to main's new S2F-130 destroy turbo-stream/refusal examples in the same file; journey sees chip move without reload (desktop + mobile) |
+| 6 | One query / zero-query helper | pass | N+1 example, `.for_catches` one-query example, helper zero-query example, green |
+
+- Specs: card + QA + `spot_patterns_spec.rb` + `spec/models/catch_spec.rb` (265 examples, 0 failures) under the default clock and SPEC_CLOCK utc-midnight, month-end, year-end, leap-day.
+- e2e (`PORT=3061`, `REDIS_URL` db 5, `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw150`): `bin/e2e e2e/journeys.spec.ts -g "personal bests|logbook|account deletion"` 10 passed (personal bests, S2F-130 "logbook: delete a catch ...", logbook privacy, bite mode, account deletion; desktop + mobile, together); whole `e2e/journeys.spec.ts` 70 passed.
+- Flag: on/off covered by the developer's flag-off examples (unchanged, green).
+- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` (3135 examples, 0 failures, 63 pending). System specs not run locally (no chromedriver); CI's RSpec (system) leg green on eea104ad.
+- No new test gaps from the merge; nothing pushed.
+
+Verdict: pass
+
+<details><summary>Round 1 QA (c5edfa05)</summary>
+
 
 Branch head after QA: c5edfa05 (test-only commit on top of ce8941a7: `spec/requests/personal_bests_qa_spec.rb` + one spec line in `docs/app_map.yml`). Re-score risk on the new head. CI gate was green on ce8941a7 (CI gate, RSpec both legs, Playwright e2e, Tests accompany code: success via REST check-runs); no `config/mutation.yml` subject is touched.
 
@@ -197,6 +236,8 @@ Branch head after QA: c5edfa05 (test-only commit on top of ce8941a7: `spec/reque
 
 Verdict: pass
 
+</details>
+
 ## Visual
 History: round 1 (2026-12-21, this one): pass.
 
@@ -214,15 +255,15 @@ Material 3: the chip reuses the existing `m3-chip m3-chip--primary` + icon patte
 Verdict: pass
 
 ## Risk
-History: round 1 (this one).
+History: round 1 auto_merge/medium at c5edfa05; round 2 (this one) re-scored after catch-up 3.
 
-Scored head c5edfa05e3065505caa35e01539d329fa5a7b67d (PR 386).
+Scored head eea104ad0996b85ff1908279b5047c5e7beebcc1 (PR 386, after catch-up 3).
 
 Verdict: auto_merge
 - Tier medium, 20 structural points (size: 18 files, 1300 lines), no other factors, no hard stops.
 - Changed-line coverage 100.0% (86/86) vs 90% needed.
-- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5603 examples, 0 failures, 63 pending (Azurite and similar services unavailable). System specs rely on CI gate.
-- CI gate: success on c5edfa05 (RSpec non-system and system, Playwright e2e, Tests accompany code, RuboCop, Brakeman, gitleaks, Vitest, all success).
+- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5698 examples, 0 failures, 63 pending (Azurite and similar services unavailable). System specs rely on CI gate.
+- CI gate: success on eea104ad (RSpec non-system and system, Playwright e2e, Tests accompany code, RuboCop, Brakeman, gitleaks, Vitest, all success).
 - Sanity check: flag `personal_bests` is `class: ui`, starts off, owner-only surfaces; no raise. Gaps: none.
 
 ## Privacy
@@ -234,9 +275,12 @@ privacy-auditor, 2026-12-21, PR 386 head c5edfa05e3065505caa35e01539d329fa5a7b67
 - Forward note: S2F-152 relaxes `for_owner`; it needs its own audit and must rank only public, not-under-review catches for non-owners.
 
 ## Conflicts
-- History: 2026-12-21 catch-up 1 (main 42aab0e3, merge b197b3ab: e2e/journeys.spec.ts auto-merged, both journeys kept; not clean). 2026-12-21 catch-up 2 (this entry).
-- Merge of origin/main 3cf160cb into card/S2F-150-personal-best-chip-and-notice: no conflicts. Main brought S2F-126 #373 (`spec/services/feed_sources_spec.rb`, new) and S2F-132 #371 (`spec/routing/native_variant_sweep_spec.rb`, new; `spec/coverage/floor.rb`). Only shared file is the registry `docs/app_map.yml`: git auto-merged main's two spec entries (feed, ios-app features) alongside the card's personal-bests entries; no hand edits.
-- Quick check: main's two new specs + card specs (personal_bests, personal_bests/change, catches_helper, requests catches/feed/personal_bests_qa) 302 examples, 0 failures; `bin/verify --fast` passed. No view/JS conflict, so no `bin/lint`.
-- Merge commit c2307611 ("Merge origin/main into card/S2F-150-personal-best-chip-and-notice"). Pushed, no force.
-- Catch-up: clean (old base 42aab0e3, old head b197b3ab, new main 3cf160cb, new head c2307611). bin/catch-up-check: "registry docs/app_map.yml changed on both sides: allowed".
+- History: 2026-12-21 catch-up 1 (main 42aab0e3, merge b197b3ab: journeys auto-merged; not clean). 2026-12-21 catch-up 2 (main 3cf160cb, merge c2307611: registry only; clean). 2026-12-21 catch-up 3 (this entry).
+- Merge of origin/main 88bf2926 (S2F-130 #387: catch deletion journey, turbo-stream/refusal/cascade specs) into card/S2F-150-personal-best-chip-and-notice: no textual conflicts, git auto-merged; no hand edits.
+  - e2e/journeys.spec.ts: main added/reworked "logbook: delete a catch, it leaves the logbook, the crew's feed and the Trophy Case"; the card added "personal bests: a bigger crappie ...". Both kept unchanged.
+  - spec/requests/catches_spec.rb: main added DELETE turbo-stream, refusal and cascade examples; the card added the personal-bests examples (incl. "DELETE /catches/:id (turbo_stream) gives the chip to the runner-up"). Both kept unchanged.
+  - spec/models/catch_spec.rb: main only.
+- Quick check: catches_spec, catch_spec, personal_bests, personal_bests/change, catches_helper, feed_spec, personal_bests_qa, spot_patterns: 265 examples, 0 failures. `bin/e2e e2e/journeys.spec.ts -g "personal bests: a bigger crappie|logbook: delete a catch"`: 4 passed (desktop + mobile) — the PB code and main's deletion journey agree. `bin/verify --fast` passed. No view/JS file conflicted, so no `bin/lint`.
+- Merge commit eea104ad ("Merge origin/main into card/S2F-150-personal-best-chip-and-notice"). Pushed, no force.
+- Catch-up: not clean (old base 3cf160cb, old head c2307611, new main 88bf2926, new head eea104ad). bin/catch-up-check: "main changed e2e/journeys.spec.ts, which the card's diff touches"; "main changed spec/requests/catches_spec.rb, which the card's diff touches"; "the card's diff of e2e/journeys.spec.ts differs after the catch-up"; "the card's diff of spec/requests/catches_spec.rb differs after the catch-up".
 - Verdict: resolved
