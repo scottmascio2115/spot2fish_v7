@@ -112,6 +112,18 @@ RSpec.describe 'config/environments/test.rb' do
     expect(settings['e2e_real_backends']).not_to be(true)
   end
 
+  # QA (S2F-121): the e2e-only pieces must stay inside the E2E_REAL_BACKENDS
+  # branch. Moved out of it, they would turn RSpec's doubles back into real
+  # backends (Solid Queue, the stub Nominatim host, request-stats headers).
+  it 'keeps the e2e-only backends, middleware and Geocoder stub out of the default boot' do
+    settings = boot(:default)
+    expect(settings['middleware']).not_to include('E2eRequestStats')
+    expect(settings['queue_adapter']).not_to eq('solid_queue')
+    expect(settings['perform_caching']).not_to be(true)
+    expect(settings['log_tags']).to eq([])
+    expect(settings['geocoder_nominatim_host']).to be_nil
+  end
+
   it 'switches to Solid Queue, Redis, SMTP and the local stubs when E2E_REAL_BACKENDS=1' do
     settings = boot(:e2e)
     expect(settings).to include(
