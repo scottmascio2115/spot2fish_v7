@@ -1178,6 +1178,7 @@ features:
       - spec/lib/asset_hygiene_spec.rb
       - e2e/gates/**
       - spec/requests/turbo_prefetch_spec.rb
+      - spec/requests/turbo_track_spec.rb
       - spec/system/navigation_spec.rb
       - spec/system/turbo_drive_spec.rb
       - spec/system/icon_layout_spec.rb

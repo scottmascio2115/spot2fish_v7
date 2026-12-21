@@ -1988,4 +1988,30 @@ test.describe('angler journeys', () => {
     expect(await backdoor('email_preferences', { user_id: anglers.member.id }))
       .toEqual({ email_enrolled: true, email_opt_outs: ['winback'] });
   });
+
+  // A tracked head asset that only some layouts load makes Turbo throw away the
+  // page it fetched and load it again; the first request used up the flash, so
+  // the notice vanished (S2F-136). One document request for /, notice shown.
+  test('landing-page notices: signing out from Account settings shows "Signed out successfully." on / after a single page load', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'signout' }]);
+    const page = await signedInPage(browser, anglers.signout);
+    await page.goto('/users/edit');
+
+    const origin = new URL(page.url()).origin;
+    const landingLoads: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      // Turbo follows the sign-out redirect inside its form fetch and renders
+      // that response, so the single load of / is a fetch; the reload this
+      // test exists for would add a document request.
+      if (['document', 'fetch'].includes(request.resourceType()) && url.origin === origin && url.pathname === '/') {
+        landingLoads.push(`${request.method()} ${request.resourceType()}`);
+      }
+    });
+
+    await page.getByRole('button', { name: /sign out/i }).click();
+    await expect(page).toHaveURL(`${origin}/`);
+    await expectFlash(page, 'Signed out successfully.');
+    expect(landingLoads).toHaveLength(1);
+  });
 });
