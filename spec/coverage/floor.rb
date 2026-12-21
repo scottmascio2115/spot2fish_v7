@@ -58,6 +58,8 @@ module CoverageFloor
     'app/controllers/sitemap_controller.rb' => { line: 100, branch: 50 },
     'app/controllers/spots_controller.rb' => { line: 100, branch: 94 },
     'app/models/spot.rb' => { line: 100, branch: 95 },
+    'app/models/concerns/location_refresh.rb' => { line: 100, branch: 100 },
+    'app/services/png_chunk_checksums.rb' => { line: 100, branch: 100 },
     'app/services/public_spot_search.rb' => { line: 100, branch: 100 },
     'app/helpers/spots_helper.rb' => { line: 100, branch: 83 },
     'app/helpers/seo_helper.rb' => { line: 100, branch: 71 },
