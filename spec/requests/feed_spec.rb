@@ -213,6 +213,73 @@ RSpec.describe 'Feed', type: :request do
       end
     end
 
+    # S2F-137: a block hides the pair's content from each other, whichever
+    # side blocked, even where a follow or share row outlives the block.
+    describe 'anglers behind a block' do
+      let(:blocker) { create(:user) }
+
+      it 'does not show a crew recast of a post by an angler who blocked the viewer, on the Posts tab or the All feed' do
+        user.follow(followed)
+        create(:recast, user: followed, post: create(:post, user: blocker, body: 'BLOCKER-RECAST-BODY'))
+        create(:recast, user: followed, post: create(:post, user: stranger, body: 'CONTROL-RECAST-BODY'))
+        Block.create!(blocker: blocker, blocked: user)
+
+        [feed_path(type: 'posts'), feed_path].each do |path|
+          get path
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include('CONTROL-RECAST-BODY')
+          expect(response.body).not_to include('BLOCKER-RECAST-BODY')
+        end
+      end
+
+      it 'does not show posts of an angler behind a block even if a follow row survives the block' do
+        user.follow(followed)
+        create(:post, user: followed, body: 'CREW-CONTROL-POST')
+        create(:post, user: stranger, body: 'BLOCKED-BY-VIEWER-POST')
+        create(:post, user: blocker, body: 'BLOCKED-THE-VIEWER-POST')
+        Block.create!(blocker: user, blocked: stranger)
+        Block.create!(blocker: blocker, blocked: user)
+        Follow.new(follower: user, followed: stranger).save!(validate: false)
+        Follow.new(follower: user, followed: blocker).save!(validate: false)
+
+        get feed_path(type: 'posts')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('CREW-CONTROL-POST')
+        expect(response.body).not_to include('BLOCKED-BY-VIEWER-POST')
+        expect(response.body).not_to include('BLOCKED-THE-VIEWER-POST')
+      end
+
+      it 'does not show a video by an angler who blocked the viewer on the Videos tab' do
+        create(:post, user: blocker, body: 'BLOCKER-VIDEO', link_url: 'https://youtu.be/blockervid')
+        create(:post, user: stranger, body: 'STRANGER-VIDEO', link_url: 'https://youtu.be/strangervid')
+        Block.create!(blocker: blocker, blocked: user)
+
+        get feed_path(type: 'videos')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('STRANGER-VIDEO')
+        expect(response.body).not_to include('BLOCKER-VIDEO')
+      end
+
+      it 'My Spots tab does not list a spot shared by an angler behind a block' do
+        create(:spot, users: [user], name: 'Ownspot Control Reef')
+        Block.create!(blocker: blocker, blocked: user)
+        Block.create!(blocker: user, blocked: stranger)
+        # Shares written after the blocks, so Block#sever_spot_shares never saw them.
+        SpotShare.create!(user: user, spot: create(:spot, :shared, users: [blocker], name: 'Blockercove Ledge'))
+        SpotShare.create!(user: user, spot: create(:spot, :shared, users: [stranger], name: 'Blockedcove Ledge'))
+
+        get feed_path(type: 'my_spots')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Ownspot Control Reef')
+        expect(response.body).not_to include('Blockercove Ledge')
+        expect(response.body).not_to include('Blockedcove Ledge')
+      end
+    end
+
     it 'hides reported posts and spots until they are reviewed' do
       user.follow(followed)
       reported_post = create(:post, user: followed, body: 'Reported angler post')
