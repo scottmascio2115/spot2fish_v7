@@ -400,6 +400,7 @@ features:
       - app/javascript/controllers/infinite_scroll_controller.js
     specs:
       - spec/services/feed_composer_spec.rb
+      - spec/services/feed_sources_spec.rb
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
       - spec/services/welcome_back_spec.rb
