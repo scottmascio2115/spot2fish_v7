@@ -855,6 +855,29 @@ RSpec.describe 'Catches', type: :request do
         catch = create(:catch, user: user, fish: fish, spot: spot)
         expect { delete catch_path(catch) }.to change(Catch, :count).by(-1)
       end
+
+      # S2F-130: the web delete runs from the Edit form inside the logbook
+      # card's frame and is answered by destroy.turbo_stream.erb.
+      it "as a turbo stream removes the catch's card and shows the deleted flash" do
+        catch = create(:catch, user: user, fish: fish, spot: spot)
+
+        delete catch_path(catch), headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+        expect(response.body).to include(%(<turbo-stream action="remove" target="catch_#{catch.id}">))
+        expect(response.body).to include('<turbo-stream action="prepend" target="flash">')
+        expect(response.body).to include('Catch was successfully deleted.')
+        expect(Catch.exists?(catch.id)).to be(false)
+      end
+
+      it "refuses to delete another angler's private catch" do
+        other = create(:catch, user: create(:user), fish: fish)
+
+        expect { delete catch_path(other) }.not_to change(Catch, :count)
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
+      end
     end
 
     # S2F-150 (flag personal_bests): the PB chip on the owner's own cards and
@@ -1182,6 +1205,20 @@ RSpec.describe 'Catches', type: :request do
     end
 
     describe 'GET /catches/:id (visibility)' do
+      it 'GET /catches/:id of a deleted catch redirects with Record not found' do
+        mine = create(:catch, user: user, fish: fish, spot: spot)
+        theirs = create(:catch, :public, user: create(:user), fish: fish)
+        paths = [catch_path(mine), catch_path(theirs)]
+        mine.destroy!
+        theirs.destroy!
+
+        paths.each do |path|
+          get path
+          expect(response).to redirect_to(spots_path)
+          expect(flash[:alert]).to eq('Record not found')
+        end
+      end
+
       it 'hides another angler\'s private catch' do
         catch = create(:catch, user: create(:user))
         get catch_path(catch)

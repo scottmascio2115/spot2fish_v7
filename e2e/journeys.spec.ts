@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
   PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
@@ -16,6 +16,33 @@ import {
 // at a desktop and a mobile viewport (the two `journeys-*` projects). They
 // write, so they are only collected when E2E_JOURNEYS=1 (playwright.config.ts).
 test.describe.configure({ mode: 'parallel' });
+
+// Logs a catch the way an angler does: the logbook's "Log a catch", the
+// species combobox, weight, length and notes under the details summary, a
+// photo, and the share checkbox. Returns the catch's path, read from its card
+// in the logbook (found by its notes, which carry the run id).
+type CatchEntry = { species: string; photo: Buffer; weight: string; length: string; notes: string; share: boolean };
+
+async function logCatchThroughForm(page: Page, testInfo: TestInfo, entry: CatchEntry): Promise<string> {
+  await navigate(page, testInfo, '/catches');
+  await page.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+  const picker = page.locator('.m3-combobox');
+  await picker.locator('md-outlined-text-field').click();
+  await picker.locator('md-outlined-text-field').pressSequentially(entry.species);
+  await picker.locator('[role="option"]').filter({ hasText: entry.species }).click();
+  await page.locator('.m3-catch-details__summary').click();
+  await typeInto(page, '#catch_weight', entry.weight);
+  await typeInto(page, '#catch_length', entry.length);
+  await typeInto(page, '#catch_notes', entry.notes);
+  await page.locator('#catch_photo').setInputFiles({ name: 'catch.png', mimeType: 'image/png', buffer: entry.photo });
+  await expect(page.locator('.m3-photo-feedback')).toBeVisible();
+  if (entry.share) await page.locator('md-checkbox[name="catch[public]"]').click();
+  await page.locator('form[action="/catches"] md-filled-button[type="submit"]').click();
+  await expectFlash(page, 'Catch was successfully logged.');
+  const card = page.locator('turbo-frame[id^="catch_"]').filter({ hasText: entry.notes });
+  await expect(card).toBeVisible();
+  return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
+}
 
 test.describe('angler journeys', () => {
   test('new angler: sign up, confirm, accept terms, tour, profile and avatar', async ({ browser }, testInfo) => {
@@ -791,26 +818,8 @@ test.describe('angler journeys', () => {
     const angler = await signedInPage(browser, anglers.angler);
     const crew = await signedInPage(browser, anglers.crew);
 
-    const logCatch = async (options: { photo: Buffer; weight: string; length: string; notes: string; share: boolean }) => {
-      await navigate(angler, testInfo, '/catches');
-      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
-      const picker = angler.locator('.m3-combobox');
-      await picker.locator('md-outlined-text-field').click();
-      await picker.locator('md-outlined-text-field').pressSequentially(species);
-      await picker.locator('[role="option"]').filter({ hasText: species }).click();
-      await angler.locator('.m3-catch-details__summary').click();
-      await typeInto(angler, '#catch_weight', options.weight);
-      await typeInto(angler, '#catch_length', options.length);
-      await typeInto(angler, '#catch_notes', options.notes);
-      await angler.locator('#catch_photo').setInputFiles({ name: 'catch.png', mimeType: 'image/png', buffer: options.photo });
-      await expect(angler.locator('.m3-photo-feedback')).toBeVisible();
-      if (options.share) await angler.locator('md-checkbox[name="catch[public]"]').click();
-      await angler.locator('form[action="/catches"] md-filled-button[type="submit"]').click();
-      await expectFlash(angler, 'Catch was successfully logged.');
-      const card = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: options.notes });
-      await expect(card).toBeVisible();
-      return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
-    };
+    const logCatch = (options: { photo: Buffer; weight: string; length: string; notes: string; share: boolean }) =>
+      logCatchThroughForm(angler, testInfo, { species, ...options });
     // The job sends moderation a stripped JPEG, not the uploaded bytes, so a
     // photo is recognised by its pixel size: a width unique to this run (well
     // under the 2048 px the app downscales to) and its own height.
@@ -1219,6 +1228,78 @@ test.describe('angler journeys', () => {
     await expectFlash(page, 'Invalid Email or password.');
     await expect(page).toHaveURL(/\/\?auth=login$/);
     await expect(page.locator('#login_user_email')).toBeVisible();
+  });
+
+  // S2F-130: deleting a catch the way an angler does it, from the Edit form
+  // that opens inside its logbook card (a Turbo frame), answered by a turbo
+  // stream. A public catch with a photo, a length and a weight, so it holds
+  // both of its species' records in the Trophy Case (the awarder needs a
+  // photo); the photo is ordinary, so moderation has nothing to wait for.
+  test('logbook: delete a catch, it leaves the logbook, the crew\'s feed and the Trophy Case', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+
+    // Logged and shared: the follower sees it in the crew's catches and as both records.
+    const notes = `Doomed catch ${run}`;
+    const photo = pngFixture(`doomed ${run}`, [40, 160, 90], { width: 48, height: 40 });
+    const catchPath = await logCatchThroughForm(angler, testInfo, { species, photo, weight: '4.2', length: '18', notes, share: true });
+    const catchId = catchPath.replace('/catches/', '');
+    await crew.goto('/feed?type=catches');
+    await expect(crew.locator('.m3-spot-card').filter({ hasText: species }).first()).toBeVisible();
+    await crew.goto('/trophies');
+    await expect(crew.locator('.m3-trophy-card').filter({ hasText: species })).toHaveCount(2);
+
+    // Logbook -> the card's Edit (opens in the card's frame) -> Delete catch.
+    await angler.goto('/catches');
+    const card = angler.locator(`turbo-frame#catch_${catchId}`);
+    await expect(card).toContainText(notes);
+    await card.locator(`#edit_catch_${catchId}`).click();
+    const deleteCatch = card.getByRole('link', { name: /Delete catch/ });
+    await expect(deleteCatch).toBeVisible();
+    await expect(angler).toHaveURL(/\/catches$/);
+    await angler.evaluate(() => { (window as unknown as { sameDocument?: boolean }).sameDocument = true; });
+    // There is no confirm today (I-096); if one is added, accept it. Neither is asserted.
+    angler.once('dialog', (dialog) => dialog.accept());
+    await deleteCatch.click();
+
+    // The card leaves the page, the flash says so, and the page was not reloaded.
+    await expectFlash(angler, 'Catch was successfully deleted.');
+    await expect(angler.locator(`turbo-frame#catch_${catchId}`)).toHaveCount(0);
+    await expect(angler.getByText(notes)).toHaveCount(0);
+    await expectNoBrokenFrame(angler);
+    expect(await angler.evaluate(() => (window as unknown as { sameDocument?: boolean }).sameDocument),
+      'the delete was answered in place, not by a full reload').toBe(true);
+    await expect(angler).toHaveURL(/\/catches$/);
+
+    // Still gone after a reload.
+    await angler.reload();
+    await expect(angler).toHaveURL(/\/catches$/);
+    await expect(angler.getByRole('link', { name: /log a catch|log your first catch/i }).first()).toBeVisible();
+    await expect(angler.locator(`turbo-frame#catch_${catchId}`)).toHaveCount(0);
+    expect(await angler.content()).not.toContain(notes);
+
+    // Gone for the crew: not in their catches, not in the Trophy Case. Each
+    // page first proves it rendered (the Catches filter active over the feed's
+    // list, the Trophy Case heading), so an error page cannot pass the absence.
+    await crew.goto('/feed?type=catches');
+    await expect(crew.getByRole('tablist', { name: 'Filter feed by type' }).getByRole('tab', { selected: true })).toHaveText(/Catches/);
+    await expect(crew.locator('#feed_items')).toBeAttached();
+    await expect(crew.locator('.m3-spot-card').filter({ hasText: species })).toHaveCount(0);
+    expect(await crew.content(), '/feed?type=catches must not show a deleted catch').not.toContain(species);
+    await crew.goto('/trophies');
+    await expect(crew.getByRole('heading', { level: 1, name: /Trophy Case/ })).toBeVisible();
+    await expect(crew.locator('.m3-trophy-card').filter({ hasText: species })).toHaveCount(0);
+    expect(await crew.content(), '/trophies must not show a deleted catch').not.toContain(species);
+
+    // Its old URL answers both like an id that never existed.
+    for (const page of [crew, angler]) {
+      await page.goto(catchPath);
+      await expect(page).toHaveURL(/\/spots$/);
+      await expectFlash(page, 'Record not found');
+    }
   });
 
   test('admin: dashboard, analytics, reports queue; everyone else is refused', async ({ browser }, testInfo) => {
