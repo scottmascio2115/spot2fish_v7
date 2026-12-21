@@ -30,7 +30,7 @@ require_relative '../../lib/us_states'
 module UpgradePath
   class DataCheck
     # Tables the migrations create. They must be new, and empty.
-    NEW_TABLE = /\A(solid_queue_.+|photo_screenings|skipper_daily_reports|spot_reports)\z/
+    NEW_TABLE = /\A(solid_queue_.+|photo_screenings|skipper_daily_reports|spot_reports|blog_page_views)\z/
     # Columns the migrations add to existing tables, with the value every
     # existing row must have afterwards.
     NEW_COLUMNS = {

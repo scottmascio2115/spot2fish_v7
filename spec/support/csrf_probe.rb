@@ -41,6 +41,8 @@ module CsrfProbe
     # refused. Development-only routes are not drawn in the test app.
     NO_CSRF_BY_DESIGN = {
       'dev_sessions#create' => 'development-only passwordless login; not routed in production',
+      'blog#view' => 'blog view-count beacon: sendBeacon carries no token and the page is publicly cached; ' \
+                     'it only adds a deduplicated daily count (BlogPageView)',
       'unsubscribes#create' => 'RFC 8058 one-click unsubscribe: mail providers post it with no session or CSRF ' \
                                'token; the signed token in the URL is the credential'
     }.freeze

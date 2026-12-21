@@ -10,7 +10,7 @@
   <span>Engineering Blog</span>
 </nav>
 
-<section class="m3-public-hero">
+<section class="m3-public-hero" data-controller="blog-view" data-blog-view-url-value="<%= blog_views_path %>">
   <h1>Engineering Blog</h1>
   <p class="m3-public-hero__subtitle">
     Short notes from building Spot2Fish: one problem at a time, how it was solved, and what it taught me about
@@ -27,6 +27,9 @@
         <article>
           <p class="blog-meta"><time datetime="<%= post.date.iso8601 %>"><%= post.date.strftime('%B %-d, %Y') %></time></p>
           <h2 class="blog-list__title"><%= link_to post.title, blog_post_path(post.slug) %></h2>
+          <% if (views = blog_view_count(@view_totals[post.slug])) %>
+            <p class="blog-meta blog-views"><%= views %></p>
+          <% end %>
           <p class="blog-list__summary"><%= post.summary %></p>
         </article>
       </li>
