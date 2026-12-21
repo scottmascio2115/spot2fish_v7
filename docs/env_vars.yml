@@ -264,7 +264,7 @@ variables:
     kind: boot
     required_in_production: false
     secret: false
-    purpose: Set to plain to log Rails' tagged text lines instead of one JSON object per line (lib/structured_log.rb).
+    purpose: Switches production logging from one JSON object per line (lib/structured_log.rb) to Rails' tagged text lines; the accepted value is in config/environments/production.rb.
     when_unset: Production logs structured JSON.
 
   - name: PHOTO_MODERATION_SWEEP_DAILY_LIMIT
@@ -305,14 +305,14 @@ variables:
     required_in_production: false
     secret: false
     purpose: Environment name Puma's config falls back to when RAILS_ENV is not set.
-    when_unset: Puma's config treats the environment as development unless RAILS_ENV says otherwise.
+    when_unset: Puma's config falls back to its built-in environment unless RAILS_ENV says otherwise.
 
   - name: RAILS_DEPRECATIONS
     read_in: [config/environments/test.rb]
     kind: test_only
     required_in_production: false
     secret: false
-    purpose: Set to stderr to print Rails deprecations in the test environment instead of raising on them.
+    purpose: Makes the test environment print Rails deprecations instead of raising on them; the accepted value is in config/environments/test.rb.
     when_unset: A Rails deprecation raises in tests.
 
   - name: RAILS_ENV
@@ -321,7 +321,7 @@ variables:
     required_in_production: true
     secret: false
     purpose: Rails environment name; Puma's config reads it to decide whether to run Solid Queue inside Puma.
-    when_unset: Puma's config treats the environment as development and does not start the job supervisor.
+    when_unset: Puma's config falls back to its built-in environment and does not start the job supervisor.
 
   - name: RAILS_LOG_LEVEL
     read_in: [config/environments/production.rb]
@@ -329,7 +329,7 @@ variables:
     required_in_production: false
     secret: false
     purpose: Production log level.
-    when_unset: Production logs at the info level.
+    when_unset: Production logs at the built-in level set in config/environments/production.rb.
 
   - name: RAILS_MAX_THREADS
     read_in: [config/database.yml, config/puma.rb]
@@ -440,8 +440,8 @@ variables:
     kind: boot
     required_in_production: false
     secret: false
-    purpose: Set to fork to run the Solid Queue supervisor in forked processes instead of threads inside Puma.
-    when_unset: The supervisor runs in async (thread) mode.
+    purpose: Runs the Solid Queue supervisor in forked processes instead of threads inside Puma; the accepted value is in config/puma.rb.
+    when_unset: The supervisor runs in its built-in mode, threads inside Puma.
 
   - name: SOURCE_VERSION
     read_in: [lib/tasks/revision.rake]
@@ -480,7 +480,7 @@ variables:
     kind: platform
     required_in_production: false
     secret: false
-    purpose: Number of Puma worker processes; the platform's Node.js buildpack sets it from the dyno's memory, and a value of one is treated as single mode.
+    purpose: Number of Puma worker processes; the platform's Node.js buildpack sets it from the dyno's memory; config/puma.rb decides when Puma runs in single mode.
     when_unset: Puma runs in single mode.
 
   - name: YOUTUBE_API_KEY
@@ -545,5 +545,5 @@ patterns:
     kind: runtime
     required_in_production: false
     secret: false
-    purpose: Per-feature kill switches read by FeatureFlag.enabled? (off, admins, a percentage, or on). The individual names live in docs/feature_flags.yml.
-    when_unset: The feature is off for everyone in production; in tests an unset flag counts as on.
+    purpose: Per-feature kill switches read by FeatureFlag.enabled?. The individual names live in docs/feature_flags.yml; the rollout stages and the values that select them are in lib/feature_flag.rb and the flag-rollout skill.
+    when_unset: The feature is off for everyone in production; in tests an unset flag counts as enabled.
