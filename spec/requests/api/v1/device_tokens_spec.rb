@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe 'Api::V1::DeviceTokens', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { create(:user) }
 
   before { sign_in user }
@@ -46,6 +48,65 @@ RSpec.describe 'Api::V1::DeviceTokens', type: :request do
       expect(response).to redirect_to(new_user_session_path)
       expect(DeviceToken.count).to eq(0)
     end
+
+    # params.require treats a missing, empty or whitespace-only value as
+    # missing; ParameterMissing is rendered as 400 (show_exceptions :rescuable).
+    it 'refuses a request with no token' do
+      expect do
+        post api_v1_device_tokens_path, params: {}
+      end.not_to change(DeviceToken, :count)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(session[:push_device_token_id]).to be_nil
+    end
+
+    it 'refuses a blank token' do
+      expect do
+        post api_v1_device_tokens_path, params: { token: '' }
+      end.not_to change(DeviceToken, :count)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(session[:push_device_token_id]).to be_nil
+    end
+
+    it 'refuses a whitespace-only token' do
+      expect do
+        post api_v1_device_tokens_path, params: { token: '   ' }
+      end.not_to change(DeviceToken, :count)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(session[:push_device_token_id]).to be_nil
+    end
+
+    # Pins today's behaviour: neither the column nor the model limits length
+    # (real APNs tokens are 64 hex characters).
+    it 'stores an overlong token as given (no length limit today)' do
+      overlong = 'a' * 1000
+
+      expect do
+        post api_v1_device_tokens_path, params: { token: overlong }
+      end.to change(user.device_tokens, :count).by(1)
+
+      expect(response).to have_http_status(:no_content)
+      stored = user.device_tokens.sole
+      expect(stored.token).to eq(overlong)
+      expect(stored.token.length).to eq(1000)
+      expect(session[:push_device_token_id]).to eq(stored.id)
+    end
+
+    it 'leaves existing tokens alone when a blank token is refused' do
+      freeze_time do
+        seen_at = 3.days.ago
+        existing = create(:device_token, user: user, token: 'abc123', last_seen_at: seen_at)
+
+        expect do
+          post api_v1_device_tokens_path, params: { token: '' }
+        end.not_to change(DeviceToken, :count)
+
+        expect(response).to have_http_status(:bad_request)
+        expect(existing.reload).to have_attributes(user: user, token: 'abc123', last_seen_at: seen_at)
+      end
+    end
   end
 
   describe 'DELETE /api/v1/device_tokens/:id' do
@@ -65,6 +126,19 @@ RSpec.describe 'Api::V1::DeviceTokens', type: :request do
 
       # ApplicationController rescues RecordNotFound with a redirect.
       expect(response).to have_http_status(:found)
+      expect(DeviceToken.exists?(token: 'abc123')).to be(true)
+    end
+
+    it 'answers an unknown token on delete with the not-found redirect' do
+      create(:device_token, user: user, token: 'abc123')
+
+      expect do
+        delete api_v1_device_token_path('no-such-token')
+      end.not_to change(DeviceToken, :count)
+
+      # ApplicationController#record_not_found redirects HTML requests to spots.
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to(spots_path)
       expect(DeviceToken.exists?(token: 'abc123')).to be(true)
     end
   end
