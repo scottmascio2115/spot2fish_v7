@@ -15,9 +15,9 @@ require 'fileutils'
 #   this process, with ENV stubbed (never assigned: the suite runs in random
 #   order), then parsed the way Rails parses them.
 #
-# Today's behaviour is pinned, including the gaps (a mistyped value is coerced
-# without a word). Fixing those is its own work (I-090 notes); when it lands,
-# these expectations change with it.
+# Today's behaviour is pinned. A mistyped number falls back to its default
+# with a one-line boot warning (EnvNumber, lib/env_number.rb; S2F-140); the
+# gaps still open are marked "known gap".
 RSpec.describe 'Boot-time environment variables' do
   def render_yaml(path)
     YAML.load(ERB.new(Rails.root.join(path).read).result, aliases: true)
@@ -54,13 +54,13 @@ RSpec.describe 'Boot-time environment variables' do
       )
     end
 
-    it 'SOLID_QUEUE_SHUTDOWN_TIMEOUT: defaults, honours a number, and today turns a typo into 0 seconds ' \
-       '(known gap, see I-090 notes)' do
+    it 'SOLID_QUEUE_SHUTDOWN_TIMEOUT: defaults, honours a number, and falls back to 15 seconds on a typo' do
       expect(shutdown_timeout(nil)).to eq('config' => 15, 'solid_queue' => 15)
       expect(shutdown_timeout('30')).to eq('config' => 30, 'solid_queue' => 30)
-      # Known gap: "abc".to_i is 0, so running jobs get no time to finish on
-      # SIGTERM and are handed straight back to the queue.
-      expect(shutdown_timeout('abc')).to eq('config' => 0, 'solid_queue' => 0)
+      # A typo used to become 0 seconds ("abc".to_i), leaving running jobs no
+      # time to finish on SIGTERM. EnvNumber falls back to the default and
+      # warns (spec/lib/env_number_spec.rb covers the warning).
+      expect(shutdown_timeout('abc')).to eq('config' => 15, 'solid_queue' => 15)
     end
   end
 
@@ -79,11 +79,16 @@ RSpec.describe 'Boot-time environment variables' do
       expect(worker).to include('threads' => 5, 'processes' => 2)
     end
 
-    it 'queue.yml passes a mistyped JOB_CONCURRENCY through as a string (known gap, see I-090 notes)' do
-      stub_unset('JOB_THREADS')
+    it 'queue.yml falls back to the default on a mistyped JOB_THREADS or JOB_CONCURRENCY' do
+      stub_set('JOB_THREADS', 'abc')
       stub_set('JOB_CONCURRENCY', 'abc')
+      expect { expect(worker).to include('threads' => 3, 'processes' => 1) }
+        .to output(/JOB_THREADS .*using 3\n.*JOB_CONCURRENCY .*using 1\n/m).to_stderr
 
-      expect(worker).to include('threads' => 3, 'processes' => 'abc')
+      # Both have a minimum of 1: no threads or no processes is never meant.
+      stub_set('JOB_THREADS', '0')
+      stub_set('JOB_CONCURRENCY', '0')
+      expect { expect(worker).to include('threads' => 3, 'processes' => 1) }.to output.to_stderr
     end
 
     it 'gives every environment the same worker' do
@@ -158,6 +163,19 @@ RSpec.describe 'Boot-time environment variables' do
       stub_set('TEST_DATABASE_NAME', '')
 
       expect(test_database(git_is_file: true)).to be_nil
+    end
+
+    it 'database.yml counts the same JOB_THREADS the queue uses, typo or not' do
+      stub_unset('DB_POOL')
+      stub_unset('RAILS_MAX_THREADS')
+      pool = -> { YAML.load(ERB.new(source).result, aliases: true).dig('production', 'pool') }
+
+      stub_set('JOB_THREADS', '7')
+      expect(pool.call).to eq(3 + 7 + 5)
+
+      # "abc".to_i used to count 0 here while the queue got the string.
+      stub_set('JOB_THREADS', 'abc')
+      expect { expect(pool.call).to eq(3 + 3 + 5) }.to output(/JOB_THREADS .*using 3/).to_stderr
     end
 
     # The examples above stub File.file?; these use a real folder, so a check
