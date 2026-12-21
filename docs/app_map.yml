@@ -1132,7 +1132,12 @@ features:
       - spec/requests/onboarding_tour_spec.rb
       - spec/system/onboarding_tour_spec.rb
       - spec/javascript/abraham.test.js
-    notes: Steps in config/tours/feed/index.en.yml; gated by config.x.onboarding_tour_enabled.
+    notes: >-
+      Steps in config/tours/feed/index.en.yml; gated by config.x.onboarding_tour_enabled.
+      The runtime (abraham.js) is loaded in the application layout's head, non-deferred
+      and not turbo-tracked (a tracked tag in one layout only forces a full reload that
+      consumes the flash). On a Turbo visit from a page without it (admin, public) the
+      tour script is skipped and the tour waits for the next full load of the feed.
 
   - id: ui_shell
     name: Layout, navigation and shared UI
