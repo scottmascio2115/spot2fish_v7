@@ -1,6 +1,7 @@
 ---
 source: weekly
-status: draft
+status: approved
+approved_by: scott
 blog: content/blog/2026-12-21-agents-out-of-each-others-way.md
 images:
   - path: work/announcements/images/2026-12-21-agents-out-of-each-others-way/02-release-lane.jpg
