@@ -82,6 +82,43 @@ RSpec.describe 'Account deletion', type: :request do
     expect { delete user_registration_path }.to change(Block, :count).by(-2)
   end
 
+  # S2F-129: what the browser journey in e2e/journeys.spec.ts walks, pinned at
+  # the endpoint. Devise answers a web deletion with 303 See Other so Turbo
+  # follows it with a GET (config.responder.redirect_status).
+  it 'answers the web deletion with a 303 See Other to the root page and ends the session' do
+    delete user_registration_path
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(root_path)
+    expect(flash[:notice]).to start_with('Bye! Your account has been successfully cancelled.')
+
+    get feed_path
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
+  # A failed sign-in goes back to the landing page's login tab
+  # (LandingFailureApp) with Devise's paranoid message.
+  it "refuses a sign-in with the deleted account's email and password" do
+    email = user.email
+    delete user_registration_path
+
+    post user_session_path, params: { user: { email: email, password: 'password' } }
+
+    expect(response).to redirect_to(root_path(auth: 'login'))
+    expect(flash[:alert]).to match(/\AInvalid email or password\.\z/i)
+    get feed_path
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
+  it 'refuses a signed-out DELETE /users without deleting anyone' do
+    sign_out user
+
+    expect { delete user_registration_path }.not_to change(User, :count)
+
+    expect(response).to redirect_to(new_user_session_path)
+    expect(User.exists?(user.id)).to be(true)
+  end
+
   # App Store guideline 5.1.1(v): account deletion must be reachable in-app.
   describe 'the Delete Account control' do
     it 'is offered on the account page with a confirmation' do
