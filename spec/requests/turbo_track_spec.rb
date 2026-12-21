@@ -11,7 +11,7 @@ require 'rails_helper'
 # layout therefore tracks the same assets.
 RSpec.describe 'Turbo-tracked head assets', type: :request do
   def tracked_assets
-    Nokogiri::HTML(response.body).css('head [data-turbo-track="reload"]')
+    response.parsed_body.css('head [data-turbo-track="reload"]')
             .map { |node| node['src'] || node['href'] }.sort
   end
 
@@ -45,7 +45,7 @@ RSpec.describe 'Turbo-tracked head assets', type: :request do
     sign_in create(:user, agreed_to_terms: true)
     get feed_path
 
-    scripts = Nokogiri::HTML(response.body).css('head script[src]')
+    scripts = response.parsed_body.css('head script[src]')
     abraham = scripts.index { |script| script['src'].match?(%r{/abraham(-[0-9a-f]+)?(\.digested)?\.js}) }
     application = scripts.index { |script| script['src'].match?(%r{/application(-[0-9a-f]+)?(\.digested)?\.js}) }
 

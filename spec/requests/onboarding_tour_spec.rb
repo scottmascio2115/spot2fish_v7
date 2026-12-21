@@ -30,7 +30,7 @@ RSpec.describe 'Onboarding tour', type: :request do
       it 'runs the whole tour script only once the tour runtime is loaded' do
         get feed_path
 
-        script = Nokogiri::HTML(response.body).css('body script').map(&:text)
+        script = response.parsed_body.css('body script').map(&:text)
                          .find { |text| text.include?('Abraham.tours["skipper_intro"]') }
         body = script.strip
         expect(body).to start_with('if (window.Abraham && window.Shepherd) {')

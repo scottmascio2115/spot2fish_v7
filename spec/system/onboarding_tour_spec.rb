@@ -153,7 +153,8 @@ RSpec.describe 'Onboarding tour', :js, :onboarding, type: :system do
   # runtime to the head, where it loads after the body's inline tour script has
   # run: the script must skip the tour instead of throwing, and the tour opens
   # on the next full load of the feed.
-  it 'arriving at the feed by a Turbo visit from a page without the tour runtime raises no script error and the tour opens on the next full load' do
+  it 'arriving at the feed by a Turbo visit from a page without the tour runtime raises no script error ' \
+     'and the tour opens on the next full load' do
     admin = create(:user, admin: true, email: 'skipper-admin@example.com')
     admin.follow(guide)
     sign_in_as(admin)
