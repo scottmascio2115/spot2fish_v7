@@ -387,6 +387,7 @@ features:
       - app/controllers/concerns/welcome_back_card.rb
       - app/services/feed_composer.rb
       - app/services/feed_sources.rb
+      - app/services/hidden_authors.rb
       - app/services/feed_ranker.rb
       - app/services/comment_preload.rb
       - app/services/welcome_back.rb
@@ -401,6 +402,7 @@ features:
     specs:
       - spec/services/feed_composer_spec.rb
       - spec/services/feed_sources_spec.rb
+      - spec/services/hidden_authors_spec.rb
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
       - spec/services/welcome_back_spec.rb
@@ -419,7 +421,7 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
-      FeedSources leaves hidden authors out of every pool and scope (S2F-137):
+      FeedSources leaves HiddenAuthors out of every pool and scope (S2F-137):
       anglers on either side of a block with the viewer (blocked_either_way_ids)
       and smoke-test accounts other than the viewer, including a recast's
       original author and the owner of a shared spot; read-side only, a follow

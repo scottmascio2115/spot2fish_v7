@@ -218,7 +218,8 @@ RSpec.describe 'Feed', type: :request do
     describe 'anglers behind a block' do
       let(:blocker) { create(:user) }
 
-      it 'does not show a crew recast of a post by an angler who blocked the viewer, on the Posts tab or the All feed' do
+      it 'does not show a crew recast of a post by an angler who blocked the viewer, ' \
+         'on the Posts tab or the All feed' do
         user.follow(followed)
         create(:recast, user: followed, post: create(:post, user: blocker, body: 'BLOCKER-RECAST-BODY'))
         create(:recast, user: followed, post: create(:post, user: stranger, body: 'CONTROL-RECAST-BODY'))

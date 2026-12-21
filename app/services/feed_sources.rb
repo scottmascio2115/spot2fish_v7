@@ -8,10 +8,8 @@
 # `anchor_time` freezes pool membership for the load (see FeedController's
 # :at param); pool queries are bounded to the newest WINDOW candidates.
 #
-# Every pool and scope leaves out hidden authors: anglers on either side of a
-# block with the viewer, and smoke-test accounts other than the viewer. These
-# are read-side filters: a follow or spot share that outlives a block is left
-# in place and simply filtered here.
+# Every pool and scope leaves out HiddenAuthors (either side of a block with
+# the viewer, smoke-test accounts other than the viewer).
 class FeedSources
   WINDOW = 300
 
@@ -26,13 +24,13 @@ class FeedSources
   def candidate_pools
     { videos: pool('Post', video_scope),
       authored: authored_pool,
-      spots: pool('Spot', without_hidden_owners(Spot.where(id: feed_spot_ids)).not_under_review) }
+      spots: pool('Spot', hidden.exclude_owners(Spot.where(id: feed_spot_ids)).not_under_review) }
   end
 
   # --- Full scopes for the filtered views ------------------------------------
 
   def posts
-    post_includes(without_hidden_authors(Post.where(user_id: followed_author_ids)))
+    post_includes(hidden.exclude(Post.where(user_id: followed_author_ids)))
   end
 
   # Recasts by anglers you follow, for the "Posts" filter tab (a recast is a
@@ -52,12 +50,12 @@ class FeedSources
   # "All" blend's spot pool stays shared + followed public — see
   # feed_spot_ids.)
   def my_spots
-    shared_with_me = without_hidden_owners(Spot.where(id: @viewer.shared_spots.select(:id)))
+    shared_with_me = hidden.exclude_owners(Spot.where(id: @viewer.shared_spots.select(:id)))
     spot_includes(Spot.where(id: @viewer.spots.select(:id)).or(shared_with_me))
   end
 
   def catches
-    catch_includes(without_hidden_authors(Catch.where(user_id: followed_author_ids)).shared_publicly)
+    catch_includes(hidden.exclude(Catch.where(user_id: followed_author_ids)).shared_publicly)
   end
 
   # Trophies won by you or anglers you follow. Eager-load species, the winning
@@ -113,25 +111,19 @@ class FeedSources
   # Recast join another table, so their columns are qualified to disambiguate.
   def crew_scopes
     ids = followed_author_ids
-    [['Post',   without_hidden_authors(Post.non_videos.where(user_id: ids)).not_under_review, %i[id created_at]],
-     ['Catch',  without_hidden_authors(Catch.where(user_id: ids)).shared_publicly.not_under_review,
-      %i[id created_at]],
+    [['Post',   hidden.exclude(Post.non_videos.where(user_id: ids)).not_under_review, %i[id created_at]],
+     ['Catch',  hidden.exclude(Catch.where(user_id: ids)).shared_publicly.not_under_review, %i[id created_at]],
      ['Trophy', crew_trophies(ids).visible, %w[trophies.id trophies.created_at]],
      ['Recast', crew_recasts(ids).visible, %w[recasts.id recasts.created_at]]]
   end
 
   # Trophies won by these anglers, minus hidden authors (filtered on the
   # winning catch's angler through the join).
-  def crew_trophies(ids)
-    without_hidden_authors(Trophy.joins(:catch).where(catches: { user_id: ids }), :catches)
-  end
+  def crew_trophies(ids) = hidden.exclude(Trophy.joins(:catch).where(catches: { user_id: ids }), :catches)
 
   # Recasts by these anglers, minus hidden recasters and recasts of a post by a
   # hidden author (the join is the one Recast.visible makes).
-  def crew_recasts(ids)
-    recasts = without_hidden_authors(Recast.joins(:post).where(user_id: ids))
-    without_hidden_authors(recasts, :posts)
-  end
+  def crew_recasts(ids) = hidden.exclude(hidden.exclude(Recast.joins(:post).where(user_id: ids)), :posts)
 
   # Freezes a pool query to the load's anchor and bounds it to the newest
   # WINDOW candidates (id tiebreaker keeps the window itself stable).
@@ -144,32 +136,7 @@ class FeedSources
   # The video pool is platform-wide (not follow-gated), so hidden authors must
   # be excluded here explicitly.
   def video_scope
-    without_hidden_authors(Post.videos.not_under_review)
-  end
-
-  # --- Hidden authors ------------------------------------------------------------
-
-  # Leaves out rows whose `table.user_id` is a hidden author: anyone on either
-  # side of a block with the viewer (memoized on the viewer; `where.not(x: [])`
-  # is a no-op) or a smoke-test account other than the viewer (a subquery, so
-  # it never grows with throwaway sign-ups). The viewer's own id is in neither.
-  def without_hidden_authors(scope, table = nil)
-    scope.where.not(user_id_column(table, @viewer.blocked_either_way_ids))
-         .where.not(user_id_column(table, smoke_author_ids))
-  end
-
-  def user_id_column(table, ids)
-    table ? { table => { user_id: ids } } : { user_id: ids }
-  end
-
-  # Leaves out spots owned by a hidden author (the pattern Discover uses).
-  def without_hidden_owners(scope)
-    scope.where.not(id: UserSpot.spot_ids_of(@viewer.blocked_either_way_ids))
-         .where.not(id: UserSpot.spot_ids_of(smoke_author_ids))
-  end
-
-  def smoke_author_ids
-    User.smoke_accounts.where.not(id: @viewer.id).select(:id)
+    hidden.exclude(Post.videos.not_under_review)
   end
 
   def post_includes(scope)
@@ -199,6 +166,8 @@ class FeedSources
                            post: [:likes, :recasts, { user: { avatar_attachment: :blob }, photo_attachment: :blob }])
   end
 
+  def hidden = (@hidden ||= HiddenAuthors.new(@viewer))
+
   def following_ids
     @following_ids ||= @viewer.following.ids
   end
@@ -208,8 +177,8 @@ class FeedSources
   end
 
   # Shared-with-me plus followed anglers' public spots. Hidden owners are left
-  # out by candidate_pools (without_hidden_owners), which also catches a share
-  # or follow row that outlived a block.
+  # out by candidate_pools (HiddenAuthors#exclude_owners), which also catches a
+  # share or follow row that outlived a block.
   def feed_spot_ids
     followed_public_ids = Spot.public_spots.joins(:user_spots)
                               .where(user_spots: { user_id: following_ids }).ids
