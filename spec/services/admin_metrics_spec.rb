@@ -1193,4 +1193,21 @@ RSpec.describe AdminMetrics do
       expect(metrics.want_to_try_stats[:marked_pct_7d]).to eq(13) # 1 of 8 = 12.5
     end
   end
+
+  describe '#blog_view_stats' do
+    it 'lists the blog index then each published post, with all-time and 7-day visitors and public display' do
+      post_record = BlogPost.published.first
+      rows = [[post_record.slug, Time.zone.today, 'a'], [post_record.slug, 10.days.ago.to_date, 'b'],
+              [BlogPageView::INDEX, Time.zone.today, 'c']]
+      BlogPageView.insert_all(rows.map do |page, on, digest|
+        { page:, viewed_on: on, visitor_digest: digest * 64, created_at: Time.current }
+      end)
+
+      stats = described_class.new.blog_view_stats
+      expect(stats.first).to eq(label: 'Blog index (/blog)', total: 1, last_7d: 1, shown: false)
+      expect(stats.find { |row| row[:label] == post_record.title })
+        .to eq(label: post_record.title, total: 2, last_7d: 1, shown: false)
+      expect(stats.size).to eq(BlogPost.published.size + 1)
+    end
+  end
 end

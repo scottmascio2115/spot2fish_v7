@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -83,6 +83,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_100000) do
     t.index ["blocked_id"], name: "index_blocks_on_blocked_id"
     t.index ["blocker_id", "blocked_id"], name: "index_blocks_on_blocker_id_and_blocked_id", unique: true
     t.index ["blocker_id"], name: "index_blocks_on_blocker_id"
+  end
+
+  create_table "blog_page_views", force: :cascade do |t|
+    t.string "page", limit: 100, null: false
+    t.date "viewed_on", null: false
+    t.string "visitor_digest", limit: 64, null: false
+    t.datetime "created_at", null: false
+    t.index ["page", "viewed_on", "visitor_digest"], name: "index_blog_page_views_once_a_day", unique: true
   end
 
   create_table "catches", force: :cascade do |t|
