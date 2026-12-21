@@ -1,7 +1,7 @@
 ---
 id: S2F-150
 title: Saving your biggest fish of a species says "New personal best" and your own catch card carries a PB chip
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-150-personal-best-chip-and-notice
 depends_on: []          # card ids that must be merged first
@@ -14,9 +14,9 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
+risk: auto_merge/medium
+pr: 386
 ---
 
 ## Why
@@ -99,5 +99,144 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - 2026-12-21 judge: revise (round 1): 1) 10 criteria, cap 6: split the chip on other anglers' views (criterion 7 and the feed/discover/profile half of 8) into its own card, and fold 2 into 1, 4 into 3, 9 into the remaining request specs; move 10 to Notes (existing spot_patterns specs stay green). 2) Slice 1 is owner-only: no change to feed/discover/profiles controllers; helper never falls back to a per-card lookup (see Judge: notes). 3) Card the admin metric now (new card this round) and write its metric into the registry entry; flag held at admins until it ships. 4) The `personal_bests` registry entry added here must already list every file the flag will guard in S2F-151 and the split chip card (`app/views/catches/_species_summary.html.erb`, `app/views/catches/index.html.erb`, `app/controllers/{feed,discover,profiles}_controller.rb`), since editing it later is gate_integrity. 5) Note that `SpotPatterns#best_row` treats a missing weight as 0 and has no id tiebreak; the shared rule (NULLS LAST, then id) must keep the existing spot_patterns examples green or say why a result changes.
 - 2026-12-21 refiner: round 2: 6 criteria (ranking + two-catch rule; create notice incl. flag off; edit rules; owner-only chip incl. flag off and "no chip elsewhere yet"; stream replacements; one query + zero-query helper); e2e moved to one CI-only journey (pages.spec.ts also runs against production as the smoke account, flag off). Chip on other views split to S2F-152; admin metric carded as S2F-153 and named in the registry entry; entry pre-lists all S2F-150/151/152 files via brace globs that match at merge (discover_controller.rb left out: Discover renders no catches); shared sort key with the reasons the spot_patterns examples stay green; before/after bookkeeping in `PersonalBests::Change` to keep the controller under ClassLength.
 - 2026-12-21 judge: approve (gate 1 round 2): round-1 fixes 1 to 5 landed (6 criteria; owner-only slice; S2F-153 carded and named in the entry's metric line; entry pre-lists S2F-151/152 files with brace globs that match at merge, checked with Dir.glob; shared sort key reproduces best_row exactly because weight > 0 and caught_at NOT NULL). Flag class ruled `ui` (Judge: line added); hard_stop [] holds; personal_bests stays at admins until S2F-153 is released.
+- 2026-12-21 merge-resolver: caught up with main 42aab0e3, new head b197b3ab, no conflicts (e2e/journeys.spec.ts auto-merged); Catch-up: not clean; Verdict: resolved
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/386 (branch `card/S2F-150-personal-best-chip-and-notice`, head ce8941a7)
+- Quick checks (2026-12-21), all passed: `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code --base origin/main`, `bin/app-map --check`, `bin/rubocop` on the changed files, `bin/changed-lines-coverage --only ruby` (86/86 lines, 45/45 arms), `spec/agent_loop/flag_registry_spec.rb` + `spec/routing`. The new and touched specs (228 examples) are green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day. No `config/mutation.yml` subject is touched. No JS changed.
+- CI gate: green on head ce8941a7 (2026-12-21): RSpec (both legs and the aggregate), Playwright e2e, Tests accompany code, RuboCop and all the rest passed.
+- e2e: `bin/e2e --no-build e2e/journeys.spec.ts -g "personal bests"`: 2 passed (desktop + mobile). Local only: the proxy blocks Playwright's browser download, so it ran with `PLAYWRIGHT_BROWSERS_PATH` pointing the expected headless-shell revision (1255) at the installed one (1243). CI uses its own browsers.
+- Red first (commit caab2809, before any app code):
+  - `bin/rspec spec/services/personal_bests_spec.rb spec/services/personal_bests/change_spec.rb spec/helpers/catches_helper_spec.rb` -> `NameError: uninitialized constant PersonalBests` / `uninitialized constant CatchesHelper`
+  - `bin/rspec spec/requests/catches_spec.rb -e 'personal bests'` -> 14 failures, all from the missing behaviour, e.g. `expected: "Catch was successfully logged. New personal best Black Crappie: 15 in (was 12 in, March 2026)." got: "Catch was successfully logged."`, `PATCH ... got: "Catch was successfully updated."`, `GET /catches marks only the personal best ... expected: ["catch_18"] got: []`, `POST (turbo_stream) ... expected ... to include "New personal best Black Crappie: 15 in"`, `GET /catches with 20 catches ... expected: 5 got: 0`
+  - Guard examples (flag off, smaller catch, another angler's catches, another angler's catch page, failed save, and `feed_spec.rb` "a public personal best shows no PB chip in the feed yet") passed before the code too. They pin today's behaviour, so there was nothing for them to fail on.
+  - `bin/e2e e2e/journeys.spec.ts -g "personal bests"` -> `expect(locator).toBeVisible() failed ... getByLabel('Personal best Runfish ...') element(s) not found` (after commit 0b7e37ad fixed my card selector: the card prints `12.0 in`)
+- Spec corrections made while going green (commit ad8a0ec9). They are mistakes in my own new tests, not weakened checks:
+  - `for_catches` "finds the PB even when it is not among the given catches" asserted false for the PB; it now asserts true.
+  - Two examples expected a catch that was never a PB (it was the only measured one) to "lose" the chip; each now has a second measured catch first.
+  - One example called `update!` on a stale in-memory record; it now calls `reload` first.
+  - A search-and-replace briefly changed `response.parsed_body` to `page` in existing examples below the new block; reverted. The diff against main removes no existing spec line.
+- Files: `app/services/personal_bests.rb` (new), `app/services/personal_bests/change.rb` (new), `app/helpers/catches_helper.rb` (new), `app/controllers/catches_controller.rb`, `app/services/spot_patterns.rb`, `app/views/catches/_catch.html.erb`, `app/views/catches/{create,update,destroy}.turbo_stream.erb`, `docs/feature_flags.yml` (new entry exactly as the card gives it, `added: "2026-12-21"`), `docs/app_map.yml`. Specs: `spec/services/personal_bests_spec.rb`, `spec/services/personal_bests/change_spec.rb`, `spec/helpers/catches_helper_spec.rb`, `spec/requests/catches_spec.rb`, `spec/requests/feed_spec.rb`, `e2e/journeys.spec.ts`.
+- For the reviewer:
+  1. `CatchesController` was at exactly 100/100 (`Metrics/ClassLength`) on main. To keep it there:
+     - the flag check lives in `PersonalBests.for_owner` / `PersonalBests::Change.start` (both inside the registry's `personal_bests{.rb,/*.rb}` glob), so the controller never reads the flag itself;
+     - the before-capture is a `before_action :track_personal_bests` on create/update/destroy;
+     - `from_spot_patterns?`, `smart_catch_form?` and `smart_defaults` became endless defs (same behaviour).
+  2. Added to the card's interface: `PersonalBests.for_owner(viewer, catches)` (nil with the flag off; only the viewer's own catches), `PersonalBests.enabled?`, `PersonalBests.winners(scope)`, `#winners_for(fish_ids)`, `Change.start(user, *fish_ids)` and `Change#notice(text, record)`. The interface the card names (`for_catches`/`pb?`, `best_for`, `pb_for`, `announcement_for`, `ORDER_SQL`, `sort_key`, `Change#capture_before/capture_after/announcement/changed_catches`) is unchanged.
+  3. On update, the new species id comes from `params[:catch].try(:dig, :fish_id)` in the before_action; `Change` keeps only plain-digit ids, so junk params are ignored.
+  4. `spec/services/spot_patterns_spec.rb` passes unchanged.
+  5. Privacy: a self-check of the diff, not a `/privacy-audit` run (a subagent can't start it). The notice names only the species, the values and the old record's month, never a spot. The chip appears only on the owner's own logbook and catch page. The helper never looks a PB up, which the feed and other-angler request examples check by asserting no `ROW_NUMBER` query runs. Run `/privacy-audit` at review.
+  6. No new SCSS: the chip uses the existing `m3-chip m3-chip--primary` and the `emoji_events` icon, already in the font subset. I did not take a phone screenshot; the mobile journey passes.
+
+## Review
+History: round 1 (ce8941a7): approve, no findings. Round 2 (this one): approve after QA's test-only commit and two catch-up merges.
+
+Diff identity: same (plus QA's spec). Old range c112038eee7e07169ea358981cc66b07f8f5ed9d..ce8941a783d8c4e17b9fe18516db17a472bf9905; new range 3cf160cba13aae8fc0e4b2a8e35f85b76b95cd03 (merge-base with origin/main) ..c2307611c92cbf593f9028596e92a44725c54524. Comparing the two diffs with `index` lines ignored, the only differences are hunk line offsets in `docs/app_map.yml` and `e2e/journeys.spec.ts`, plus QA's c5edfa05: the new `spec/requests/personal_bests_qa_spec.rb` (178 lines) and its one line in `docs/app_map.yml`. Every app file, view, registry entry and developer spec is byte-identical to what round 1 approved.
+
+- `e2e/journeys.spec.ts` (auto-merged in b197b3ab): `git diff 3cf160cb c2307611` on this file removes 0 lines, and its added lines match round 1's personal-best journey exactly. Main's S2F-129 account deletion journey (line 1177) and all other main journeys are intact.
+- c2307611 merges only main's S2F-126 and S2F-132 test-only commits. None of the card's files changed.
+- QA spec: test-only. Every example asserts on results (flash text, Turbo Native notice param, stream targets, chip frame ids, record unchanged, no `ROW_NUMBER` query). There is no stub of the code under test, it freezes the clock, and it has `frozen_string_literal`. No `config/mutation.yml`, coverage-skip or lint-disable changes.
+- CI gate on c2307611c92cbf593f9028596e92a44725c54524: completed, success (REST check-runs).
+
+Verdict: approve
+
+Findings: none blocking.
+
+Optional: same as round 1 (the "(was 2 lb)" wording, titleize vs capitalize_name). New: the QA example "PATCH with a junk species id" asserts `status < 500` and length unchanged. Asserting the exact response (re-rendered edit with 422) would make it stricter.
+
+Review-only principles: 1 ok · 2 n/a · 3 n/a · 4 n/a · 5 ok · 6 n/a · 7 n/a · 8 n/a · 9 ok (QA examples assert outcomes; only the flag is stubbed) · 10 ok · 11 ok (journey runs desktop + mobile) · 12 ok
+
+<details><summary>Round 1 review (ce8941a7)</summary>
+
+History: round 1 (this one).
+
+Reviewed `git diff c112038e ce8941a7` (merge-base with origin/main 42aab0e3 is c112038e; head ce8941a783d8c4e17b9fe18516db17a472bf9905). CI gate: success on ce8941a7 (REST check-runs; RSpec both legs, Playwright e2e, Tests accompany code, RuboCop, Brakeman all success).
+
+Verdict: approve
+
+Findings: none blocking.
+
+Notes from the check:
+- Criteria 1-6: every named spec exists and asserts the behaviour (ranking order incl. id tiebreak and weight fallback, two-catch rule, notice/tie text with old value and `%B %Y` month, flag off on create/update/destroy/index/show, owner-only chip incl. another angler's `/catches/:id` and the feed with a `ROW_NUMBER` query-absence check, stream replace targets on create/update/destroy, one windowed query per logbook page). The e2e journey covers create notice, chip moving in place, reload and the PB's own page, on desktop and mobile.
+- Correctness: `track_personal_bests` runs after `set_catch`, so update/destroy capture the old species and the form's new one; `Change` keeps only digit ids and every query is scoped to `current_user`. `for_owner` filters to the viewer's own catches, so `show` of someone else's catch renders no chip and runs no ranking query. Destroy never announces (`@after` cannot name a destroyed id). Failed saves render `:new`/`:edit` with no line. `SpotPatterns::Row` already carries `id`, so `sort_key` works there and `spot_patterns_spec.rb` is unchanged.
+- Invariants: no raw coordinates; notice names species, values, month only; feed/discover/profiles controllers untouched; `changed_catches` preloads `fish, spot, user, likes, photo`; no Skipper/feed-seed code touched.
+- Registry entry matches the card verbatim (`added: "2026-12-21"`); `docs/app_map.yml` lists the new files/specs and the notes sentence.
+- Scope: the three endless-def rewrites in `CatchesController` are behaviour-identical and are what the card's ClassLength note asks for.
+- TDD: caab2809 (all specs + journey) precedes ad8a0ec9 (code); the spec edits in ad8a0ec9 fix the developer's own new examples (no pre-existing spec line removed; checked); ce8941a7 only adds one assertion. `## Dev` has the Red first lines.
+
+Optional:
+- `PersonalBests.announcement_for` prints `(was 2 lb, ...)` after a length value when the first catch with a length beats weight-only records; the card allows it and a spec pins it, but "15 in (was 2 lb)" reads oddly. A later card could word that case differently.
+- Notice uses `titleize`, the chip `capitalize_name`; same for current species names, but one helper for both would avoid drift.
+- No phone screenshot of the chip in the title row; the mobile Playwright leg passes, which is enough for this card.
+
+Review-only principles: 1 ok · 2 n/a (no signed-out surface) · 3 n/a (no disabled checks) · 4 n/a (no AzureService) · 5 ok (no new failure path; existing render :new/:edit unchanged) · 6 n/a (no feed code) · 7 n/a · 8 n/a (no backfill/migration) · 9 ok (behaviour examples failed red first; the flag-off and "no chip in feed/other angler" examples are guards the card's criteria name, and the only stub is the flag, not the code under test) · 10 ok (no new surface for other anglers; chip only on the owner's own content) · 11 ok (chip in the existing card title; journey runs on the mobile project; no new system spec) · 12 ok (commit messages and code comments carry no personal details; the PR body's "Requested by" line is the platform's attribution header)
+
+</details>
+
+## QA
+History: round 1 (2026-12-21, this one): pass.
+
+Branch head after QA: c5edfa05 (test-only commit on top of ce8941a7: `spec/requests/personal_bests_qa_spec.rb` + one spec line in `docs/app_map.yml`). Re-score risk on the new head. CI gate was green on ce8941a7 (CI gate, RSpec both legs, Playwright e2e, Tests accompany code: success via REST check-runs); no `config/mutation.yml` subject is touched.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Ranking rule + two-catch rule | pass | `spec/services/personal_bests_spec.rb`: all 7 named examples exist and pass (plus missing-weight-below-weight, length-above-heavier, under review, per-species, sort_key parity). QA: "a private, under-review previous best still counts for the notice"; "PATCH changing species leaves a lone remaining measured catch without a chip (two-catch rule)". |
+| 2 | Notice on POST (new/tie/none/flag off) | pass | `spec/requests/catches_spec.rb` POST examples named in Verify, `#announcement_for`; e2e journey green desktop + mobile (`bin/e2e e2e/journeys.spec.ts -g "personal bests"`, 2 passed). QA: Turbo Native redirect carries the line in the `notice` param ("15.5 in (was 12 in, February 2026)"); backdated record still announces. |
+| 3 | Notice on PATCH | pass | Named PATCH examples pass. QA: species change announces in the new species and replaces old PB, old-species runner-up and new-species previous PB; another angler's catch is refused (HTML redirect "Record not found", turbo 404) with no line; junk `fish_id` never 500s. |
+| 4 | Chip owner-only, flag off none | pass | Named GET examples + feed guard pass. QA: own profile timeline shows no chip and runs no `ROW_NUMBER` query; PB on logbook page 2 is marked there and nothing on page 1; catch page has one chip named "Personal best Black Crappie". Manual (PORT=3061, `FEATURE_PERSONAL_BESTS=on`, qa-angler, temp 18 in bass added then deleted): chip on the 21 in bass only, `/catches/61` chip, `/catches/63` none. Screenshots `/tmp/qa150/desktop-logbook.png`, `/tmp/qa150/mobile-logbook.png`, `/tmp/qa150/mobile-show-pb.png` (chip fits the title row at 390px). |
+| 5 | Turbo Stream replacements | pass | Named create/update/destroy stream examples pass. QA: deleting the PB when one measured catch remains replaces nothing (survivor was never a PB); species move replaces exactly the three changed cards. |
+| 6 | One query / zero-query helper | pass | "GET /catches with 20 catches across 5 species raises no N+1", ".for_catches uses one query...", helper zero-query example pass; QA profile-timeline query check. |
+
+- Flag: on is the test default; off checked by the developer's flag-off examples on POST/PATCH/DELETE/index/show (all pass).
+- Time: card specs + QA spec (240 examples) green under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day; every dated spec freezes the clock.
+- Proven red without the change (app files reverted to origin/main): 7 of 12 QA examples fail; the other 5 are guards (signed out, other angler's catch, junk id, delete-leaves-one, profile timeline).
+- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` (3045 examples, 0 failures), e2e journey (2 passed). `spec/system/catches_spec.rb` could not run locally (chromedriver download blocked by the proxy); CI's RSpec (system) leg is green on ce8941a7.
+- Observation (not a failure, per criterion 2's "becomes the ranking winner"): a catch that ties the PB on every measurement but is dated earlier is not the winner, so it gets no "Ties your personal best" line. Judge may want to word this explicitly in a later card.
+
+Verdict: pass
+
+## Visual
+History: round 1 (2026-12-21, this one): pass.
+
+Baseline origin/main 42aab0e3 (port 3071), branch c5edfa05 (port 3072), one scratch DB `spot2fish_visual_s2f_150` (seeded), both servers with `FEATURE_PERSONAL_BESTS=on`. The dev-login user (Ruby, user 1) had three catches of three different species, so no chip would ever render. Before the baseline I added one smaller private Flounder (catch 63: 14.0 in, 1.2 lb, Oct 17) so the 17.0 in Flounder (catch 1) becomes a PB. Both runs used the same data.
+- Pages, desktop (Desktop Chrome) and mobile (Pixel 7): `/`, `/discover`, `/feed?seed=1&at=…`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, and extra pages `/catches/1` (own PB), `/catches/63` (own non-PB), `/catches/61` (another angler's public catch), `/spots/6` (What works here, which uses the shared `SpotPatterns` sort key). 28 captures per run.
+- Comparison ran twice and gave the same result both times: 26 passed, 2 differed (`/catches` desktop and mobile). No flaky diffs.
+
+Differences:
+- `/catches`, desktop and mobile. **Intended** (criterion 4: "the PB catch's card shows a "PB" chip next to the species name ... no other card of that species shows it"). The tonal `m3-chip--primary` "emoji_events PB" chip sits on the Flounder 17.0 in card's title row. The title row grows by about 7px, which moves every card below it down. That shift is the whole diff. The older 14.0 in Flounder has no chip. The accessible name is "Personal best Flounder". No horizontal overflow at 412px. Screenshots: `/mnt/project-files/feature-loop-2026-12-21/S2F-150/visual-catches-{desktop,mobile}-{expected,actual,diff}.png`.
+- `/catches/1` showed the chip on both viewports but stayed under the 1% threshold. I checked it by direct capture: one chip, fits the title row at phone width, no overflow (`visual-catches-1-{desktop,mobile}.png`). `/catches/63`, `/catches/61` and `/spots/6` show no chip (`visual-catches-63-*.png`). The feed, profiles and spot pages are unchanged against main.
+- Seen on both main and the branch (not from this card): in full-page mobile/desktop captures, the fixed "Mark Spot"/"Log a Catch" FABs and the mobile bottom nav cover part of a mid-page card. This is just how fixed elements land in a full-page screenshot.
+
+Material 3: the chip reuses the existing `m3-chip m3-chip--primary` + icon pattern (as the experience-level chip in `profiles/_angler`). It is baseline-aligned with the h5 title and keeps the brand blue tonal colours with readable contrast. The longest seeded species name ("Yellowtail Snapper") plus the chip fits the mobile title row.
+
+Verdict: pass
+
+## Risk
+History: round 1 (this one).
+
+Scored head c5edfa05e3065505caa35e01539d329fa5a7b67d (PR 386).
+
+Verdict: auto_merge
+- Tier medium, 20 structural points (size: 18 files, 1300 lines), no other factors, no hard stops.
+- Changed-line coverage 100.0% (86/86) vs 90% needed.
+- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5603 examples, 0 failures, 63 pending (Azurite and similar services unavailable). System specs rely on CI gate.
+- CI gate: success on c5edfa05 (RSpec non-system and system, Playwright e2e, Tests accompany code, RuboCop, Brakeman, gitleaks, Vitest, all success).
+- Sanity check: flag `personal_bests` is `class: ui`, starts off, owner-only surfaces; no raise. Gaps: none.
+
+## Privacy
+
+privacy-auditor, 2026-12-21, PR 386 head c5edfa05e3065505caa35e01539d329fa5a7b67d vs merge-base c112038e: **No findings (0 high / 0 medium / 0 low).**
+- Chip and notice reveal only the owner's own data to the owner (`PersonalBests.for_owner` keeps `record.user_id == viewer.id`; show on another angler's catch gets no chip; feed/profiles never set `@personal_bests`).
+- Species id from params: digits-only, used only in a bound query scoped to `current_user`; `set_catch` still `current_user.catches.find`.
+- No spot fields in notice or chip (species, sizes, units, month/year only).
+- Forward note: S2F-152 relaxes `for_owner`; it needs its own audit and must rank only public, not-under-review catches for non-owners.
+
+## Conflicts
+- History: 2026-12-21 catch-up 1 (main 42aab0e3, merge b197b3ab: e2e/journeys.spec.ts auto-merged, both journeys kept; not clean). 2026-12-21 catch-up 2 (this entry).
+- Merge of origin/main 3cf160cb into card/S2F-150-personal-best-chip-and-notice: no conflicts. Main brought S2F-126 #373 (`spec/services/feed_sources_spec.rb`, new) and S2F-132 #371 (`spec/routing/native_variant_sweep_spec.rb`, new; `spec/coverage/floor.rb`). Only shared file is the registry `docs/app_map.yml`: git auto-merged main's two spec entries (feed, ios-app features) alongside the card's personal-bests entries; no hand edits.
+- Quick check: main's two new specs + card specs (personal_bests, personal_bests/change, catches_helper, requests catches/feed/personal_bests_qa) 302 examples, 0 failures; `bin/verify --fast` passed. No view/JS conflict, so no `bin/lint`.
+- Merge commit c2307611 ("Merge origin/main into card/S2F-150-personal-best-chip-and-notice"). Pushed, no force.
+- Catch-up: clean (old base 42aab0e3, old head b197b3ab, new main 3cf160cb, new head c2307611). bin/catch-up-check: "registry docs/app_map.yml changed on both sides: allowed".
+- Verdict: resolved
