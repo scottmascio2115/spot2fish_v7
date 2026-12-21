@@ -149,6 +149,13 @@ RSpec.describe 'config/environments/production.rb' do
       expect(plain['middleware']).not_to include('StructuredLog::RequestLogger')
     end
 
+    # QA (S2F-120): LOG_FORMAT=plain is the rollback lever, so it must really
+    # stop the JSON formatter, not just the flag and the middleware.
+    it 'drops the JSON formatter when LOG_FORMAT=plain' do
+      expect(boot(:overrides)['log_formatter']).not_to eq('StructuredLog::Formatter')
+      expect(boot(:legacy_password)['log_formatter']).to eq('StructuredLog::Formatter')
+    end
+
     it 'logs at RAILS_LOG_LEVEL, info by default' do
       expect(boot(:default)).to include('config_log_level' => 'info', 'logger_level' => Logger::INFO)
       expect(boot(:overrides)).to include('config_log_level' => 'debug', 'logger_level' => Logger::DEBUG)
