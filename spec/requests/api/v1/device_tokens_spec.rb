@@ -114,6 +114,45 @@ RSpec.describe 'Api::V1::DeviceTokens', type: :request do
       end
     end
 
+    # QA (S2F-141): the boundary at the endpoint, not only in the model.
+    it 'refuses a token of 201 characters with a 422' do
+      expect do
+        post api_v1_device_tokens_path, params: { token: 'f' * 201 }, as: :json
+      end.not_to change(DeviceToken, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(session[:push_device_token_id]).to be_nil
+    end
+
+    # QA (S2F-141): rows stored before the cap are left alone (card design
+    # decision); re-posting one must not hand it to the poster.
+    describe 'with an overlong token stored before the cap' do
+      let(:other) { create(:user) }
+      let!(:legacy) do
+        create(:device_token, user: other, token: 'b' * 64, last_seen_at: Time.zone.local(2026, 1, 2, 3, 4, 5))
+          .tap { |row| row.update_column(:token, 'b' * 300) }
+      end
+
+      it 'refuses to re-register it to someone else and leaves the row as it was' do
+        expect do
+          post api_v1_device_tokens_path, params: { token: 'b' * 300 }, as: :json
+        end.not_to change(DeviceToken, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(legacy.reload).to have_attributes(user: other, last_seen_at: Time.zone.local(2026, 1, 2, 3, 4, 5))
+        expect(session[:push_device_token_id]).to be_nil
+      end
+
+      it 'can still be removed by its owner' do
+        sign_in other
+
+        delete api_v1_device_token_path('b' * 300)
+
+        expect(response).to have_http_status(:no_content)
+        expect(DeviceToken.exists?(legacy.id)).to be(false)
+      end
+    end
+
     it 'stores a token of exactly 200 characters' do
       longest = 'f' * 200
 

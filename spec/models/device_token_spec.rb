@@ -33,6 +33,15 @@ RSpec.describe DeviceToken, type: :model do
     expect(build(:device_token, token: SecureRandom.hex(32))).to be_valid
   end
 
+  # QA (S2F-141): the cap counts characters, not bytes.
+  it 'counts the 200-character cap in characters, not bytes' do
+    expect(build(:device_token, token: 'é' * 200)).to be_valid
+
+    over = build(:device_token, token: 'é' * 201)
+    expect(over).not_to be_valid
+    expect(over.errors.of_kind?(:token, :too_long)).to be(true)
+  end
+
   it 'requires a platform' do
     [nil, ''].each do |missing|
       device_token = build(:device_token, platform: missing)
