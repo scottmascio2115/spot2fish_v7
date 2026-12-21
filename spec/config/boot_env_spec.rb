@@ -91,6 +91,30 @@ RSpec.describe 'Boot-time environment variables' do
       expect { expect(worker).to include('threads' => 3, 'processes' => 1) }.to output.to_stderr
     end
 
+    # QA (S2F-140): the call sites, not just EnvNumber. Set-but-empty used to
+    # render `threads:` with no value (nil); a padded number is still a number.
+    it 'queue.yml treats a blank JOB_THREADS or JOB_CONCURRENCY as unset, quietly, and honours a padded number' do
+      ['', '   '].each do |blank|
+        stub_set('JOB_THREADS', blank)
+        stub_set('JOB_CONCURRENCY', blank)
+        expect { expect(worker).to include('threads' => 3, 'processes' => 1) }.not_to output.to_stderr
+      end
+
+      stub_set('JOB_THREADS', ' 4 ')
+      stub_set('JOB_CONCURRENCY', "2\n")
+      expect { expect(worker).to include('threads' => 4, 'processes' => 2) }.not_to output.to_stderr
+    end
+
+    it 'queue.yml warns with the variable names and defaults only, never the mistyped values' do
+      stub_set('JOB_THREADS', 'tok-5150')
+      stub_set('JOB_CONCURRENCY', '2.5x')
+
+      expect { worker }.to output(
+        "[boot] JOB_THREADS is not a valid whole number; using 3\n" \
+        "[boot] JOB_CONCURRENCY is not a valid whole number; using 1\n"
+      ).to_stderr
+    end
+
     it 'gives every environment the same worker' do
       stub_set('JOB_THREADS', '5')
       stub_set('JOB_CONCURRENCY', '2')
@@ -176,6 +200,33 @@ RSpec.describe 'Boot-time environment variables' do
       # "abc".to_i used to count 0 here while the queue got the string.
       stub_set('JOB_THREADS', 'abc')
       expect { expect(pool.call).to eq(3 + 3 + 5) }.to output(/JOB_THREADS .*using 3/).to_stderr
+    end
+
+    # QA (S2F-140): blank used to count as 0 ("".to_i), shrinking the pool to 8.
+    it 'database.yml counts a blank JOB_THREADS as the default, quietly, and a padded one as its number' do
+      stub_unset('DB_POOL')
+      stub_unset('RAILS_MAX_THREADS')
+      pool = -> { YAML.load(ERB.new(source).result, aliases: true).dig('production', 'pool') }
+
+      ['', '  '].each do |blank|
+        stub_set('JOB_THREADS', blank)
+        expect { expect(pool.call).to eq(3 + 3 + 5) }.not_to output.to_stderr
+      end
+
+      stub_set('JOB_THREADS', ' 6 ')
+      expect { expect(pool.call).to eq(3 + 6 + 5) }.not_to output.to_stderr
+
+      stub_set('JOB_THREADS', '0')
+      expect { expect(pool.call).to eq(3 + 3 + 5) }
+        .to output("[boot] JOB_THREADS is not a valid whole number; using 3\n").to_stderr
+    end
+
+    it 'database.yml leaves an explicit DB_POOL alone and never parses JOB_THREADS for it' do
+      stub_set('DB_POOL', '20')
+      stub_set('JOB_THREADS', 'abc')
+
+      expect { expect(YAML.load(ERB.new(source).result, aliases: true).dig('production', 'pool')).to eq(20) }
+        .not_to output.to_stderr
     end
 
     # The examples above stub File.file?; these use a real folder, so a check
