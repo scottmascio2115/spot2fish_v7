@@ -147,4 +147,35 @@ RSpec.describe 'Onboarding tour', :js, :onboarding, type: :system do
       expect(page).to have_no_css('.shepherd-element')
     end
   end
+
+  # The tour runtime (abraham.js) is not turbo-tracked, so moving from a layout
+  # that never loads it (admin) to the feed is a Turbo visit. Turbo appends the
+  # runtime to the head, where it loads after the body's inline tour script has
+  # run: the script must skip the tour instead of throwing, and the tour opens
+  # on the next full load of the feed.
+  it 'arriving at the feed by a Turbo visit from a page without the tour runtime raises no script error ' \
+     'and the tour opens on the next full load' do
+    admin = create(:user, admin: true, email: 'skipper-admin@example.com')
+    admin.follow(guide)
+    sign_in_as(admin)
+
+    visit admin_root_path
+    expect(page).to have_css('.admin__main')
+    page.execute_script(<<~JS)
+      window.__errors = [];
+      window.addEventListener('error', function (event) { window.__errors.push(String(event.message)); });
+    JS
+
+    find('.m3-app-bar__nav a[href="/feed"]').click
+
+    expect(page).to have_current_path(feed_path)
+    expect(page).to have_css('.m3-app-bar__nav a.active[href="/feed"]', text: 'Feed')
+    expect(page).to have_css('#feed_items', text: 'Chartreuse jig at first light.')
+    # Still the admin page's document (a Turbo visit, not a reload), and no error.
+    expect(page.evaluate_script('window.__errors')).to eq([])
+    expect(page).to have_no_css('.shepherd-element')
+
+    visit feed_path
+    expect(page).to have_css('.shepherd-element.s2f-tour', text: 'Welcome aboard!')
+  end
 end
