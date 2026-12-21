@@ -112,6 +112,17 @@ RSpec.describe Catch, type: :model do
       expect { catch.user.destroy }.to change(described_class, :count).by(-1)
     end
 
+    # S2F-130: a deleted catch leaves no trophy row or like behind.
+    it 'destroys its trophies and likes when it is destroyed' do
+      catch = create(:catch, :public, :with_photo, length: 30, weight: 5)
+      create(:like, likeable: catch)
+      expect(Trophy.where(catch: catch).count).to eq(2)
+
+      expect { catch.destroy }.to change(Trophy, :count).by(-2).and change(Like, :count).by(-1)
+      expect(Trophy.where(catch_id: catch.id)).to be_empty
+      expect(Like.where(likeable_type: 'Catch', likeable_id: catch.id)).to be_empty
+    end
+
     it 'survives when its spot is destroyed, with its spot_id nullified' do
       catch = create(:catch)
       expect { catch.spot.destroy }.not_to change(described_class, :count)
