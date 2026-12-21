@@ -3,6 +3,8 @@
 require 'rails_helper'
 require 'erb'
 require 'yaml'
+require 'tmpdir'
+require 'fileutils'
 
 # Environment variables read only while the app boots or a config file is
 # rendered, so no spec running inside the already-booted suite sees them.
@@ -149,6 +151,40 @@ RSpec.describe 'Boot-time environment variables' do
       expect(test_database(git_is_file: true)).to eq('spot2fish_test_card_42_review')
       # The main checkout (.git is a directory).
       expect(test_database(git_is_file: false)).to eq('spot2fish_clone_test')
+    end
+
+    it 'an empty TEST_DATABASE_NAME still counts as set and leaves the test database unnamed ' \
+       '(known gap, see I-090 notes)' do
+      stub_set('TEST_DATABASE_NAME', '')
+
+      expect(test_database(git_is_file: true)).to be_nil
+    end
+
+    # The examples above stub File.file?; these use a real folder, so a check
+    # that cannot tell a .git file from a .git directory fails here.
+    context 'with a real checkout on disk' do
+      let(:tmp) { Pathname.new(Dir.mktmpdir) }
+      let(:root) { tmp.join('QA Tree.124').tap(&:mkpath) }
+
+      after { FileUtils.rm_rf(tmp) }
+
+      def rendered_test_database
+        YAML.load(ERB.new(source).result, aliases: true).dig('test', 'database')
+      end
+
+      it 'names a linked worktree (.git is a file) after its folder' do
+        stub_unset('TEST_DATABASE_NAME')
+        root.join('.git').write("gitdir: /elsewhere/.git/worktrees/qa\n")
+
+        expect(rendered_test_database).to eq('spot2fish_test_qa_tree_124')
+      end
+
+      it 'keeps the shared name in the main checkout (.git is a directory)' do
+        stub_unset('TEST_DATABASE_NAME')
+        root.join('.git').mkpath
+
+        expect(rendered_test_database).to eq('spot2fish_clone_test')
+      end
     end
   end
 end

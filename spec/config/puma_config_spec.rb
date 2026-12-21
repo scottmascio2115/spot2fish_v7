@@ -86,6 +86,11 @@ RSpec.describe 'config/puma.rb' do
       .to include(binds: ['tcp://0.0.0.0:3000'], pidfile: 'tmp/pids/probe.pid')
   end
 
+  it 'refuses to load with a PORT that is not a number, rather than binding somewhere else' do
+    expect { puma_options('RAILS_ENV' => 'production', 'PORT' => 'abc') }
+      .to raise_error(RuntimeError, /puma\.rb did not load.*invalid value for Integer\(\): "abc"/m)
+  end
+
   # config/database.yml: the pool has to cover Puma's threads plus the queue's.
   describe 'the database pool' do
     def pool(env)
