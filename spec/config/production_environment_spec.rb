@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'digest'
 
 # config/environments/production.rb is only ever loaded by a production boot,
 # so no other spec reads what it sets, and SimpleCov does not measure it. A
@@ -99,8 +100,17 @@ RSpec.describe 'config/environments/production.rb' do
   end
 
   describe 'mail' do
+    # The fallback is the deployed Heroku app's generated hostname. The
+    # repository is public and the gitleaks rule `deployed-hostname` keeps that
+    # hostname out of every file but production.rb, so it is pinned here by its
+    # shape and its SHA-256: any change to the fallback still fails this example.
+    heroku_app_host = /\A[a-z0-9][a-z0-9-]*-[0-9a-f]{12}\.herokuapp\.com\z/
+    fallback_host_sha256 = '2623b669c6fb0cff1243a60f0e8e23163cb52c5e4462c6aea7a342526c366772'
+
     it 'builds mail links on APP_HOST, else the Heroku fallback host' do
-      expect(boot(:default)['mail_host']).to eq('integration-spot2fish-61f44ccc9b1c.herokuapp.com')
+      fallback = boot(:default)['mail_host']
+      expect(fallback).to match(heroku_app_host)
+      expect(Digest::SHA256.hexdigest(fallback)).to eq(fallback_host_sha256)
       expect(boot(:overrides)['mail_host']).to eq('mail.example.test')
     end
 
