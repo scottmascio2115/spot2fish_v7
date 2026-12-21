@@ -275,6 +275,7 @@ features:
       - spec/services/smart_catch_defaults_spec.rb
       - spec/services/smart_catch_prefill_spec.rb
       - spec/services/personal_bests_spec.rb
+      - spec/requests/personal_bests_qa_spec.rb
       - spec/services/personal_bests/*_spec.rb
       - spec/helpers/catches_helper_spec.rb
       - spec/system/catches_spec.rb
