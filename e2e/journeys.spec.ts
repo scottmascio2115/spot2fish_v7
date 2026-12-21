@@ -1284,12 +1284,15 @@ test.describe('angler journeys', () => {
     if (configured && configured.width < 900) {
       for (const width of [360, 390, configured.width]) {
         await admin.setViewportSize({ width, height: configured.height });
-        const pageWidth = await admin.evaluate(() => document.documentElement.scrollWidth);
-        expect(pageWidth, `/admin scroll width at a ${width}px viewport`).toBeLessThanOrEqual(width);
+        // Polled: Chart.js redraws its canvases a moment after a resize (or
+        // after the vertical scrollbar appears), and an old canvas can stick
+        // out briefly. The panel's overflow did not go away with waiting.
+        await expect.poll(() => admin.evaluate(() => document.documentElement.scrollWidth),
+          { message: `/admin scroll width at a ${width}px viewport` }).toBeLessThanOrEqual(width);
       }
     } else {
-      const pageWidth = await admin.evaluate(() => document.documentElement.scrollWidth);
-      expect(pageWidth, '/admin scroll width on desktop').toBeLessThanOrEqual(configured?.width ?? 0);
+      await expect.poll(() => admin.evaluate(() => document.documentElement.scrollWidth),
+        { message: '/admin scroll width on desktop' }).toBeLessThanOrEqual(configured?.width ?? 0);
     }
     for (const path of adminPaths) {
       const response = await admin.goto(path);

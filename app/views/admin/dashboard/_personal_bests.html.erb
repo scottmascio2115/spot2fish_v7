@@ -23,7 +23,8 @@
   <div class="admin-chart" style="margin-top: 1.25rem;">
     <h3 class="admin-chart__title">By week</h3>
     <p class="admin-chart__hint">Last <%= AdminMetrics::WINBACK_WEEKS %> weeks: compare the weeks before and after personal_bests changed stage.</p>
-    <div class="m3-table-wrap">
+    <%# Scrolls sideways on a phone, so it takes keyboard focus (axe scrollable-region-focusable). %>
+    <div class="m3-table-wrap" tabindex="0" role="region" aria-label="Personal bests by week">
       <table class="m3-table">
         <thead>
           <tr><th>Week of</th><th>Form catches</th><th>With a size</th><th>Share</th><th>Catches per angler who logged</th></tr>
