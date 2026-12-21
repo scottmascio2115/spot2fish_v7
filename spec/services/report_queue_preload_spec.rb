@@ -46,6 +46,17 @@ RSpec.describe ReportQueuePreload do
     loaded_reports(records.map { |record| create(:report, user: reporter, reportable: record) })
   end
 
+  # A fresh record of every reportable type, each with its own author (and a
+  # spot with two owners, a trophy with its own winning catch), so a larger
+  # queue holds distinct records rather than more reports on the same six.
+  def another_of_each_type
+    spot = create(:spot, users: [create(:user)])
+    UserSpot.create!(user: create(:user), spot: spot)
+    winning = create(:catch, :public)
+    [create(:post), create(:comment), create(:catch), create(:trophy, fish: winning.fish, catch: winning),
+     create(:spot_report), spot]
+  end
+
   # Counts the SQL a block runs, ignoring schema reflection and transaction
   # bookkeeping (savepoints of the transactional test wrapper).
   def count_queries(&)
@@ -90,20 +101,25 @@ RSpec.describe ReportQueuePreload do
     end
     expect(reads).to eq(0)
 
-    # Twice as many reports, two of every type: the build must not cost more.
-    doubled = loaded_reports(reports + reportables.map { |record| create(:report, reportable: record) })
-    single = report_all([create(:post)])
-    one_cost = count_queries { described_class.new(single) }
+    # Twice as many reports on twelve distinct records, two of every type: the
+    # build must cost the same, so a per-record lookup (one owner query per
+    # spot, one catch query per trophy) shows up as a higher count.
+    second_set = another_of_each_type
+    doubled = loaded_reports(reports + second_set.map { |record| create(:report, reportable: record) })
     six_cost = count_queries { described_class.new(reports) }
     twelve_cost = count_queries { described_class.new(doubled) }
 
     expect(reports.map(&:reportable_type).uniq.size).to eq(6)
-    # One query per table, whatever the mix: a lone post report skips the
-    # catch/fish/spot-owner lookups (Active Record runs no SQL for an empty
-    # id list), so it costs no more than the full mix, never more.
+    expect(doubled.map(&:reportable).uniq.size).to eq(12)
     expect(six_cost).to eq(4)
-    expect(one_cost).to be_between(1, six_cost)
     expect(twelve_cost).to eq(six_cost)
+
+    # One query per table, whatever the mix: a lone report of any type runs
+    # only the lookups its type needs, so it never costs more than the mix.
+    another_of_each_type.each do |record|
+      single = report_all([record])
+      expect(count_queries { described_class.new(single) }).to be_between(1, six_cost), record.class.name
+    end
   end
 
   it 'suspended? agrees with User#posting_suspended? at and below the threshold' do
