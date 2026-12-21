@@ -14,12 +14,15 @@
   <span><%= @post.title %></span>
 </nav>
 
-<article class="blog-post">
+<article class="blog-post" data-controller="blog-view" data-blog-view-url-value="<%= blog_post_views_path(@post.slug) %>">
   <header class="blog-post__header">
     <h1><%= @post.title %></h1>
     <p class="blog-meta">
       <time datetime="<%= @post.date.iso8601 %>"><%= @post.date.strftime('%B %-d, %Y') %></time>
       · by <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, rel: 'author' %>
+      <% if (views = blog_view_count(@view_total)) %>
+        · <span class="blog-views"><%= views %></span>
+      <% end %>
     </p>
     <p class="blog-post__summary"><%= @post.summary %></p>
   </header>
