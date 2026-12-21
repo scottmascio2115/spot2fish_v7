@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
   PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
@@ -16,6 +16,33 @@ import {
 // at a desktop and a mobile viewport (the two `journeys-*` projects). They
 // write, so they are only collected when E2E_JOURNEYS=1 (playwright.config.ts).
 test.describe.configure({ mode: 'parallel' });
+
+// Logs a catch the way an angler does: the logbook's "Log a catch", the
+// species combobox, weight, length and notes under the details summary, a
+// photo, and the share checkbox. Returns the catch's path, read from its card
+// in the logbook (found by its notes, which carry the run id).
+type CatchEntry = { species: string; photo: Buffer; weight: string; length: string; notes: string; share: boolean };
+
+async function logCatchThroughForm(page: Page, testInfo: TestInfo, entry: CatchEntry): Promise<string> {
+  await navigate(page, testInfo, '/catches');
+  await page.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+  const picker = page.locator('.m3-combobox');
+  await picker.locator('md-outlined-text-field').click();
+  await picker.locator('md-outlined-text-field').pressSequentially(entry.species);
+  await picker.locator('[role="option"]').filter({ hasText: entry.species }).click();
+  await page.locator('.m3-catch-details__summary').click();
+  await typeInto(page, '#catch_weight', entry.weight);
+  await typeInto(page, '#catch_length', entry.length);
+  await typeInto(page, '#catch_notes', entry.notes);
+  await page.locator('#catch_photo').setInputFiles({ name: 'catch.png', mimeType: 'image/png', buffer: entry.photo });
+  await expect(page.locator('.m3-photo-feedback')).toBeVisible();
+  if (entry.share) await page.locator('md-checkbox[name="catch[public]"]').click();
+  await page.locator('form[action="/catches"] md-filled-button[type="submit"]').click();
+  await expectFlash(page, 'Catch was successfully logged.');
+  const card = page.locator('turbo-frame[id^="catch_"]').filter({ hasText: entry.notes });
+  await expect(card).toBeVisible();
+  return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
+}
 
 test.describe('angler journeys', () => {
   test('new angler: sign up, confirm, accept terms, tour, profile and avatar', async ({ browser }, testInfo) => {
@@ -791,26 +818,8 @@ test.describe('angler journeys', () => {
     const angler = await signedInPage(browser, anglers.angler);
     const crew = await signedInPage(browser, anglers.crew);
 
-    const logCatch = async (options: { photo: Buffer; weight: string; length: string; notes: string; share: boolean }) => {
-      await navigate(angler, testInfo, '/catches');
-      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
-      const picker = angler.locator('.m3-combobox');
-      await picker.locator('md-outlined-text-field').click();
-      await picker.locator('md-outlined-text-field').pressSequentially(species);
-      await picker.locator('[role="option"]').filter({ hasText: species }).click();
-      await angler.locator('.m3-catch-details__summary').click();
-      await typeInto(angler, '#catch_weight', options.weight);
-      await typeInto(angler, '#catch_length', options.length);
-      await typeInto(angler, '#catch_notes', options.notes);
-      await angler.locator('#catch_photo').setInputFiles({ name: 'catch.png', mimeType: 'image/png', buffer: options.photo });
-      await expect(angler.locator('.m3-photo-feedback')).toBeVisible();
-      if (options.share) await angler.locator('md-checkbox[name="catch[public]"]').click();
-      await angler.locator('form[action="/catches"] md-filled-button[type="submit"]').click();
-      await expectFlash(angler, 'Catch was successfully logged.');
-      const card = angler.locator('turbo-frame[id^="catch_"]').filter({ hasText: options.notes });
-      await expect(card).toBeVisible();
-      return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
-    };
+    const logCatch = (options: { photo: Buffer; weight: string; length: string; notes: string; share: boolean }) =>
+      logCatchThroughForm(angler, testInfo, { species, ...options });
     // The job sends moderation a stripped JPEG, not the uploaded bytes, so a
     // photo is recognised by its pixel size: a width unique to this run (well
     // under the 2048 px the app downscales to) and its own height.
@@ -1168,6 +1177,129 @@ test.describe('angler journeys', () => {
     await expect(guesser.getByText(/please try again shortly/i)).toBeVisible();
     const guessed = await backdoor<{ failed_attempts: number }>('sign_in_state', { user_id: anglers.guessed.id });
     expect(guessed.failed_attempts).toBe(5);
+  });
+
+  // S2F-129: in-app account deletion (App Store guideline 5.1.1(v)), clicked
+  // the way an angler does it: Edit Profile -> Account settings -> Delete
+  // Account, through Turbo's confirm dialog. A throwaway seeded angler with no
+  // content, so the destroy cascade stays small.
+  test('account deletion: an angler deletes their account from Account settings, is signed out, and cannot sign back in; a dismissed confirm deletes nothing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'leaver' }]);
+    const leaver = anglers.leaver;
+    const page = await signedInPage(browser, leaver);
+
+    await page.goto('/me/edit');
+    await page.getByRole('link', { name: /Account settings/ }).click();
+    await expect(page).toHaveURL(/\/users\/edit$/);
+    const deleteAccount = page.getByRole('button', { name: /Delete Account/ });
+    await expect(deleteAccount).toBeVisible();
+
+    // Dismissed: nothing happens, the angler is still here and still signed in.
+    let dismissedMessage = '';
+    page.once('dialog', async (dialog) => {
+      dismissedMessage = dialog.message();
+      await dialog.dismiss();
+    });
+    await deleteAccount.click();
+    await expect.poll(() => dismissedMessage).toMatch(/^Permanently delete your account\?/);
+    await expect(page).toHaveURL(/\/users\/edit$/);
+    await expect(deleteAccount).toBeVisible();
+    await page.goto('/feed');
+    await expect(page).toHaveURL(/\/feed$/);
+
+    // Accepted: the account is gone and the browser is signed out on the home page.
+    await page.goto('/users/edit');
+    let acceptedMessage = '';
+    page.once('dialog', async (dialog) => {
+      acceptedMessage = dialog.message();
+      await dialog.accept();
+    });
+    await deleteAccount.click();
+    await expect(page).toHaveURL(new URL('/', page.url()).href);
+    expect(acceptedMessage).toMatch(/^Permanently delete your account\?/);
+    await expectFlash(page, 'Bye! Your account has been successfully cancelled.');
+    await page.goto('/feed');
+    await expect(page).toHaveURL(/\/users\/sign_in$/);
+
+    // The deleted account's email and password no longer sign in: a failed
+    // sign-in comes back to the landing page's login tab (LandingFailureApp).
+    await submitSignIn(page, leaver.email, PASSWORD);
+    await expectFlash(page, 'Invalid Email or password.');
+    await expect(page).toHaveURL(/\/\?auth=login$/);
+    await expect(page.locator('#login_user_email')).toBeVisible();
+  });
+
+  // S2F-130: deleting a catch the way an angler does it, from the Edit form
+  // that opens inside its logbook card (a Turbo frame), answered by a turbo
+  // stream. A public catch with a photo, a length and a weight, so it holds
+  // both of its species' records in the Trophy Case (the awarder needs a
+  // photo); the photo is ordinary, so moderation has nothing to wait for.
+  test('logbook: delete a catch, it leaves the logbook, the crew\'s feed and the Trophy Case', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+
+    // Logged and shared: the follower sees it in the crew's catches and as both records.
+    const notes = `Doomed catch ${run}`;
+    const photo = pngFixture(`doomed ${run}`, [40, 160, 90], { width: 48, height: 40 });
+    const catchPath = await logCatchThroughForm(angler, testInfo, { species, photo, weight: '4.2', length: '18', notes, share: true });
+    const catchId = catchPath.replace('/catches/', '');
+    await crew.goto('/feed?type=catches');
+    await expect(crew.locator('.m3-spot-card').filter({ hasText: species }).first()).toBeVisible();
+    await crew.goto('/trophies');
+    await expect(crew.locator('.m3-trophy-card').filter({ hasText: species })).toHaveCount(2);
+
+    // Logbook -> the card's Edit (opens in the card's frame) -> Delete catch.
+    await angler.goto('/catches');
+    const card = angler.locator(`turbo-frame#catch_${catchId}`);
+    await expect(card).toContainText(notes);
+    await card.locator(`#edit_catch_${catchId}`).click();
+    const deleteCatch = card.getByRole('link', { name: /Delete catch/ });
+    await expect(deleteCatch).toBeVisible();
+    await expect(angler).toHaveURL(/\/catches$/);
+    await angler.evaluate(() => { (window as unknown as { sameDocument?: boolean }).sameDocument = true; });
+    // There is no confirm today (I-096); if one is added, accept it. Neither is asserted.
+    angler.once('dialog', (dialog) => dialog.accept());
+    await deleteCatch.click();
+
+    // The card leaves the page, the flash says so, and the page was not reloaded.
+    await expectFlash(angler, 'Catch was successfully deleted.');
+    await expect(angler.locator(`turbo-frame#catch_${catchId}`)).toHaveCount(0);
+    await expect(angler.getByText(notes)).toHaveCount(0);
+    await expectNoBrokenFrame(angler);
+    expect(await angler.evaluate(() => (window as unknown as { sameDocument?: boolean }).sameDocument),
+      'the delete was answered in place, not by a full reload').toBe(true);
+    await expect(angler).toHaveURL(/\/catches$/);
+
+    // Still gone after a reload.
+    await angler.reload();
+    await expect(angler).toHaveURL(/\/catches$/);
+    await expect(angler.getByRole('link', { name: /log a catch|log your first catch/i }).first()).toBeVisible();
+    await expect(angler.locator(`turbo-frame#catch_${catchId}`)).toHaveCount(0);
+    expect(await angler.content()).not.toContain(notes);
+
+    // Gone for the crew: not in their catches, not in the Trophy Case. Each
+    // page first proves it rendered (the Catches filter active over the feed's
+    // list, the Trophy Case heading), so an error page cannot pass the absence.
+    await crew.goto('/feed?type=catches');
+    await expect(crew.getByRole('tablist', { name: 'Filter feed by type' }).getByRole('tab', { selected: true })).toHaveText(/Catches/);
+    await expect(crew.locator('#feed_items')).toBeAttached();
+    await expect(crew.locator('.m3-spot-card').filter({ hasText: species })).toHaveCount(0);
+    expect(await crew.content(), '/feed?type=catches must not show a deleted catch').not.toContain(species);
+    await crew.goto('/trophies');
+    await expect(crew.getByRole('heading', { level: 1, name: /Trophy Case/ })).toBeVisible();
+    await expect(crew.locator('.m3-trophy-card').filter({ hasText: species })).toHaveCount(0);
+    expect(await crew.content(), '/trophies must not show a deleted catch').not.toContain(species);
+
+    // Its old URL answers both like an id that never existed.
+    for (const page of [crew, angler]) {
+      await page.goto(catchPath);
+      await expect(page).toHaveURL(/\/spots$/);
+      await expectFlash(page, 'Record not found');
+    }
   });
 
   test('admin: dashboard, analytics, reports queue; everyone else is refused', async ({ browser }, testInfo) => {
@@ -1987,5 +2119,70 @@ test.describe('angler journeys', () => {
     await expect(visitor.getByRole('button', { name: /^unsubscribe$/i })).toHaveCount(0);
     expect(await backdoor('email_preferences', { user_id: anglers.member.id }))
       .toEqual({ email_enrolled: true, email_opt_outs: ['winback'] });
+  });
+
+  // A tracked head asset that only some layouts load makes Turbo throw away the
+  // page it fetched and load it again; the first request used up the flash, so
+  // the notice vanished (S2F-136). One document request for /, notice shown.
+  test('landing-page notices: signing out from Account settings shows "Signed out successfully." on / after a single page load', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'signout' }]);
+    const page = await signedInPage(browser, anglers.signout);
+    await page.goto('/users/edit');
+
+    const origin = new URL(page.url()).origin;
+    const landingLoads: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      // Turbo follows the sign-out redirect inside its form fetch and renders
+      // that response, so the single load of / is a fetch; the reload this
+      // test exists for would add a document request.
+      if (['document', 'fetch'].includes(request.resourceType()) && url.origin === origin && url.pathname === '/') {
+        landingLoads.push(`${request.method()} ${request.resourceType()}`);
+      }
+    });
+
+    await page.getByRole('button', { name: /sign out/i }).click();
+    await expect(page).toHaveURL(`${origin}/`);
+    await expectFlash(page, 'Signed out successfully.');
+    expect(landingLoads).toHaveLength(1);
+  });
+
+  // QA (S2F-136, criterion 5) at both widths: abraham.js is untracked, so the
+  // move from /admin (no tour runtime) to the feed is a Turbo visit that appends
+  // the runtime late. The inline tour script must skip instead of throwing; the
+  // tour opens on the next full load. On mobile the Feed link is in the drawer.
+  test('landing-page notices: an admin with the tour pending goes from /admin to the feed by a Turbo visit without a script error, and the tour opens on the next full load', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'boss', admin: true, tour: false }]);
+    const page = await signedInPage(browser, anglers.boss);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/admin');
+    await expect(page.locator('.admin__main')).toBeVisible();
+
+    const origin = new URL(page.url()).origin;
+    const feedDocuments: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (request.resourceType() === 'document' && url.origin === origin && url.pathname === '/feed') {
+        feedDocuments.push(request.url());
+      }
+    });
+
+    if (isMobile(testInfo)) {
+      await page.locator('.m3-app-bar__menu').click();
+      await page.locator('#nav-drawer a[href="/feed"]').click();
+    } else {
+      await page.locator('.m3-app-bar__nav a[href="/feed"]').click();
+    }
+    await expect(page).toHaveURL(`${origin}/feed`);
+    await expect(page.locator("[aria-label='Filter feed by type']")).toBeVisible();
+    await page.waitForTimeout(1000); // sleep-ok: proving no error and no tour on the Turbo visit needs a wait
+    expect(errors).toEqual([]);
+    expect(feedDocuments, 'the move to the feed was a Turbo visit, not a reload').toEqual([]);
+    await expect(page.locator('.shepherd-element')).toHaveCount(0);
+
+    await page.goto('/feed');
+    await expect(page.locator('.shepherd-element').filter({ hasText: 'Welcome aboard!' })).toBeVisible();
+    expect(errors).toEqual([]);
   });
 });
