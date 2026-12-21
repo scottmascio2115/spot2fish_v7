@@ -20,9 +20,16 @@ So I gave each agent its own copy of anything that can be copied, and put a sing
 
 The full write-up: https://www.spot2fish.com/blog/agents-out-of-each-others-way
 
+Most viewed Spot2Fish Engineering Blog posts
+
+1. Running a team of AI agents without a supercomputer
+2. Why and how I built a team of AI agents for my side project
+3. Roll back first, debug second
+
 #aiagents #rubyonrails #buildinpublic
 
 ## Notes for Scott
 
+- Most viewed list: production view counts read 2026-12-21 22:25Z.
 - Goes with the blog post merged 2026-12-21 (PR 393). Every fact is from that post.
 - Image 1: Monday's release timeline. Image 2: the shared-things table. Both are diagrams from the post, no user data.

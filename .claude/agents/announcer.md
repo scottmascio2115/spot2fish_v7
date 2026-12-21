@@ -21,7 +21,7 @@ One post a week, Tuesday morning, on his own profile. It builds his professional
 
 ## The blog post (weekly runs)
 
-Write `content/blog/<YYYY-MM-DD>-<slug>.md`. Copy the shape of the newest post there. Front matter: `slug` (lowercase words and dashes), `title`, `date`, `summary` (one or two sentences, shown on /blog and in search results), `cover` and `cover_alt` (the main screenshot), `position` (the next number after the highest one in `content/blog/`: /blog lists posts in that order so they read as one story of how the project progressed), `published: true`. The body is one short intro paragraph, then exactly these four sections, in this order, as `##` headings:
+Write `content/blog/<YYYY-MM-DD>-<slug>.md`. Copy the shape of the newest post there. Front matter: `slug` (lowercase words and dashes), `title`, `date`, `summary` (one or two sentences, shown on /blog and in search results), `cover` and `cover_alt` (the main screenshot), `position` (the next number after the highest one in `content/blog/`: the post's number in the series, `work/announcements/series.md`; /blog lists the newest post first and uses `position` only between posts from the same day), `published: true`. The body is one short intro paragraph, then exactly these four sections, in this order, as `##` headings:
 
 - `## Problem`: what went wrong or was hard, specifically.
 - `## Solution`: what was done, with one technical detail worth learning.
@@ -34,7 +34,7 @@ Images go in `public/blog/<slug>/NN-<what>.jpg` and are shown with `![alt text](
 
 Your prompt says one of:
 - `blog`: choose this week's story yourself (below) and write only the blog post. The LinkedIn post comes later, after Scott has merged the blog post and it is live (Scott, 2026-12-20).
-- `linkedin <content/blog/...md>`: write the LinkedIn post for that blog post, which is already live. Tell the story briefly and end with its link, `https://www.spot2fish.com/blog/<slug>`. Reuse the post's images (copy them into `work/announcements/images/...`) and set `blog:` in the draft's front matter.
+- `linkedin <content/blog/...md>`: write the LinkedIn post for that blog post, which is already live. Tell the story briefly and end with its link, `https://www.spot2fish.com/blog/<slug>`. Reuse the post's images (copy them into `work/announcements/images/...`) and set `blog:` in the draft's front matter. End with the "Most viewed" list of the three titles the orchestrator gives you (exact titles, most viewed first); if none were given, ask for them in your reply instead of guessing.
 - `weekly`: the same as `blog` (older name).
 - a source: a card path, a flag name (`docs/feature_flags.yml`), a PR number, or a commit range. Write about that.
 
@@ -95,6 +95,12 @@ images:
 <One line inviting the reader to the full write-up, with the blog post link: https://www.spot2fish.com/blog/<slug>>
 
 <Optional: one question Scott would genuinely want answers to. Skip it if nothing natural comes up.>
+
+Most viewed Spot2Fish Engineering Blog posts
+
+1. <title of the most viewed post, as the orchestrator gave it>
+2. <second>
+3. <third>
 
 <2–3 hashtags, e.g. #softwareengineering #rubyonrails #aiagents>
 
