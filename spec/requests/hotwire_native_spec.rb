@@ -16,7 +16,7 @@ RSpec.describe 'Hotwire Native support', type: :request do
       get feed_path, headers: { 'User-Agent' => native_ua }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('class="hotwire-native"')
+      expect(response.body).to match(/<body[^>]*class="[^"]*\bhotwire-native\b/)
       # No web nav chrome in the app variant (native tabs replace it)...
       expect(response.body).not_to include('class="m3-app-bar"')
       # ...but the onboarding tour now runs in-app; its nav-chrome steps auto-skip.
@@ -28,7 +28,7 @@ RSpec.describe 'Hotwire Native support', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('m3-app-bar')
-      expect(response.body).not_to include('class="hotwire-native"')
+      expect(response.body).not_to match(/<body[^>]*class="[^"]*\bhotwire-native\b/)
     end
   end
 
@@ -39,7 +39,7 @@ RSpec.describe 'Hotwire Native support', type: :request do
       get public_spots_path, headers: { 'User-Agent' => native_ua }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('class="hotwire-native"')
+      expect(response.body).to match(/<body[^>]*class="[^"]*\bhotwire-native\b/)
       expect(response.body).to include('bridge--session')
       expect(response.body).not_to include('m3-public-nav')
       expect(response.body).not_to include('m3-public-footer')
@@ -87,7 +87,7 @@ RSpec.describe 'Hotwire Native support', type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include('match Password')
-      expect(response.body).to include('class="hotwire-native"')
+      expect(response.body).to match(/<body[^>]*class="[^"]*\bhotwire-native\b/)
       # The marketing landing page must not paint inside the native modal.
       expect(response.body).not_to include('data-controller="auth-toggle"')
     end

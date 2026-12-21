@@ -1018,6 +1018,52 @@ features:
       case study and copy describe the workflow in docs/agent_workflow.md: keep
       them in step when the loop changes.
 
+  - id: blog
+    name: Engineering blog
+    summary: >-
+      Public technical blog at /blog: short posts by Scott on building Spot2Fish
+      with an AI agent workflow, each in four sections (Problem, Solution,
+      Product lesson learned, Technical lesson learned) with screenshots.
+      Posts are Markdown files in content/blog/; the weekly LinkedIn post links
+      the newest one. View counts (BlogPageView): one per visitor per day per
+      page, posts and the index, shown under a post's title from 100 views and
+      on /admin always.
+    routes: [/blog, /blog/:slug, /blog/views, /blog/:slug/views]
+    code:
+      - app/controllers/blog_controller.rb
+      - app/helpers/blog_helper.rb
+      - app/models/blog_post.rb
+      - app/models/blog_page_view.rb
+      - app/javascript/controllers/blog_view_controller.js
+      - db/migrate/20261221010000_create_blog_page_views.rb
+      - app/views/blog/**
+      - app/assets/stylesheets/components/_blog.scss
+      - content/blog/**
+    specs:
+      - spec/models/blog_post_spec.rb
+      - spec/models/blog_page_view_spec.rb
+      - spec/requests/blog_spec.rb
+      - spec/javascript/controllers/blog_view_controller.test.js
+    skills: [frontend]
+    notes: >-
+      Public, so the /agentic-flow rules apply: no app names, env values,
+      hostnames, account or Sentry ids, emails, coordinates or user data, in
+      text or screenshots. Images live in public/blog/<slug>/. A post goes live
+      when its PR merges (published: true); BlogPost#problems lists format
+      problems and the spec fails on any. Markdown is rendered with HTML
+      filtered and sanitized.
+      View counts: the page sends a beacon (blog_view_controller.js) to POST
+      /blog/views or /blog/:slug/views after it loads, so publicly cached pages
+      still count and crawlers without JavaScript never do. BlogController#view
+      skips CSRF (beacons carry no token; rack-attack blog_views/ip caps it),
+      skips bots, admins and DNT/GPC browsers, and always answers 204.
+      BlogPageView stores page, day and a keyed daily hash of IP + browser,
+      never the IP, browser string or a cookie (privacy policy "Blog view
+      counts"). The index count is admin-only; a post's count prints under its
+      title from BlogPageView::PUBLIC_THRESHOLD (100, Scott 2026-12-21), up to
+      an hour stale behind cache_public. Admin panel: admin/dashboard/_blog_views
+      (AdminMetrics#blog_view_stats).
+
   - id: starter_feed
     name: Starter feed (house personas and seeded content)
     summary: >-
@@ -1086,7 +1132,12 @@ features:
       - spec/requests/onboarding_tour_spec.rb
       - spec/system/onboarding_tour_spec.rb
       - spec/javascript/abraham.test.js
-    notes: Steps in config/tours/feed/index.en.yml; gated by config.x.onboarding_tour_enabled.
+    notes: >-
+      Steps in config/tours/feed/index.en.yml; gated by config.x.onboarding_tour_enabled.
+      The runtime (abraham.js) is loaded in the application layout's head, non-deferred
+      and not turbo-tracked (a tracked tag in one layout only forces a full reload that
+      consumes the flash). On a Turbo visit from a page without it (admin, public) the
+      tour script is skipped and the tour waits for the next full load of the feed.
 
   - id: ui_shell
     name: Layout, navigation and shared UI
@@ -1132,6 +1183,7 @@ features:
       - spec/lib/asset_hygiene_spec.rb
       - e2e/gates/**
       - spec/requests/turbo_prefetch_spec.rb
+      - spec/requests/turbo_track_spec.rb
       - spec/system/navigation_spec.rb
       - spec/system/turbo_drive_spec.rb
       - spec/system/icon_layout_spec.rb

@@ -783,7 +783,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-057: Fixed "Mark Spot" button covers the end of the bite-report ice disclaimer on phones
 - Kind: polish
 - Source: qa (S2F-090, PR 348)
-- Status: new
+- Status: carded (S2F-112, PR 364, released v245 2026-12-20; Scott asked for it before spot_bite_reports went to admins)
 - Problem: on Pixel 7 at the bottom of a spot page, the fixed "Mark Spot" button (715-763px) covers the end of the state-agency ice line (683-722px). Same family as the /trophies "Mark Spot" overlap noted in flag rollout.
 - Proposal: bottom padding on pages with the fixed button (or on the bite-reports section) equal to the button's height; e2e check that the disclaimer's last line is not under the button at 390px.
 - Value: medium (safety copy must be readable)  ·  Effort: S. Fix before spot_bite_reports widens past admins.
@@ -811,6 +811,22 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: on /spots?filter=want_to_try with no marked spots (S2F-083 empty state), the "New Spot" button renders as a large faded icon inside a tonal pill. Screenshot taken in QA at desktop width.
 - Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
 - Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
+
+## I-087: After posting a bite report the phone lands at the top of the spot page
+- Kind: polish
+- Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
+- Status: new
+- Problem: the create redirect points at `#bite_reports`, but Turbo follows it by fetch and drops the fragment, so on a phone the angler lands at the top of the spot page and has to scroll back down to see "Your bite reports here". Shots: /mnt/project-files/flag-reviews/spot_bite_reports/admins-2026-12-20/08-posted-phone.png.
+- Proposal: after a successful post, scroll the own-list section into view (turbo_stream replace of the card + list, or a small Stimulus scroll on the flash), e2e on journeys-mobile.
+- Value: medium  ·  Effort: S. Not a hold for admins; worth fixing before pct:25.
+
+## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
+- Kind: polish
+- Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
+- Status: new
+- Problem: when a post is refused ("Choose how the bite was.", or a repeat within 6 hours), the re-rendered spot page has no Mark Spot button and the bottom nav no longer highlights Spots, likely because the page renders under the create action (`show_mark_spot_fab?` and the nav key off action/controller). Shots: .../admins-2026-12-20/06-no-bite-error-phone.png, 12-repeat-error-phone.png.
+- Proposal: treat the spot_reports create re-render like spots#show for the FAB and the nav highlight; request spec for the body class and the active tab.
+- Value: low  ·  Effort: S
 
 ## I-084: Retire flag trophy_beaten_notice
 - Kind: health
@@ -844,3 +860,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: drop the `FeatureFlag.enabled?(:bite_mode, current_user)` guard in app/controllers/bite_mode_controller.rb and the flag wording in its header comment and in config/routes.rb; drop the `FeatureFlag.enabled?(:bite_mode, ...)` wrapper in app/views/spots/show.html.erb so the Bite mode entry always shows on an own spot; update the comment in app/views/admin/dashboard/_bite_mode.html.erb; remove flag-off examples and `FeatureFlag` stubs for it in the specs (bite_mode, bite_mode_qa, catches, spot_patterns, admin, smart_catch_defaults and any other spec that stubs it) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature and the owner-only check.
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-089: Retire flag spot_patterns
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `spot_patterns` (the "What works here" panel on an own spot, plus the panel's "Log a catch here" link) has been on for everyone since 2026-12-18T04:47:32Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-21 06:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main c112038: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop the `FeatureFlag.enabled?(:spot_patterns, ...)` checks in app/services/spot_patterns.rb (`visible_to?` keeps only the owner/co-owner rule) and in app/controllers/catches_controller.rb (`from_spot_patterns?` and the spot preselect guard), and the flag wording in comments there and in app/views/spots/_patterns.html.erb and app/views/admin/dashboard/_spot_patterns.html.erb; remove flag-off examples and `FeatureFlag` stubs for it in the specs (spot_patterns, catches, admin and any other spec that stubs it) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature, the owner-only rule, `logged_via: 'spot_patterns'`, `users.spot_patterns_seen_at` and the /admin panel (not flags).
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); non-owners must still never see the panel. Touches schema: no. iOS: no.

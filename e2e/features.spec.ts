@@ -128,4 +128,38 @@ test.describe('authenticated feature smoke', () => {
     await expect(card.getByText("Seen for 7 days by this spot's owners and anglers who follow you.")).toBeVisible();
     await expect(card.locator('[type="submit"]', { hasText: 'Post report' })).toBeVisible();
   });
+
+  // S2F-112 (I-057): the fixed Mark Spot button must never cover the end of a
+  // page. Scrolled to the very bottom, the page's content (page-container
+  // minus its bottom padding) ends at or above the button's top edge, at
+  // desktop width and at phone width (where the button rides above the
+  // bottom nav). Read-only.
+  test('the end of a Mark Spot page scrolls clear of the button, desktop and phone', async ({ page }) => {
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 412, height: 839 }]) {
+      await page.setViewportSize(viewport);
+      for (const path of ['/trophies', '/spots', '/catches']) {
+        await page.goto(path);
+        await expect(page).not.toHaveURL(/sign_in/);
+        const fab = page.locator('.m3-fab--mark-spot');
+        if ((await fab.count()) === 0) {
+          expect(bootedLocally, 'the CI e2e smoke user can post: no Mark Spot button is a failure there').toBe(false);
+          return;
+        }
+        await expect(fab).toBeVisible();
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect.poll(() => page.evaluate(() =>
+          Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1)).toBe(true);
+        const contentBottom = await page.evaluate(() => {
+          const container = document.querySelector('.page-container');
+          if (container === null) throw new Error('no .page-container');
+          const padding = parseFloat(getComputedStyle(container).paddingBottom);
+          return container.getBoundingClientRect().bottom - padding;
+        });
+        const fabBox = await fab.boundingBox();
+        if (fabBox === null) throw new Error(`the Mark Spot button has no box on ${path}`);
+        expect(contentBottom, `${path} at ${viewport.width}px: the page ends above the Mark Spot button`)
+          .toBeLessThanOrEqual(fabBox.y);
+      }
+    }
+  });
 });

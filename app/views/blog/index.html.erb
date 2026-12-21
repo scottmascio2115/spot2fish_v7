@@ -1,0 +1,38 @@
+<% content_for :title, 'Engineering Blog: Problems Solved Building Spot2Fish' %>
+<% content_for :meta_description, 'Short engineering notes from building Spot2Fish, a Rails and iOS app for anglers run with an AI agent workflow: the problem, the fix, and what it taught about the product and the code.' %>
+<% content_for :canonical, blog_url %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Engineering Blog', blog_url]])) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <span>Engineering Blog</span>
+</nav>
+
+<section class="m3-public-hero" data-controller="blog-view" data-blog-view-url-value="<%= blog_views_path %>">
+  <h1>Engineering Blog</h1>
+  <p class="m3-public-hero__subtitle">
+    Short notes from building Spot2Fish: one problem at a time, how it was solved, and what it taught me about
+    the product and the code. The workflow behind it is on <%= link_to 'the agentic flow page', agentic_flow_path %>.
+  </p>
+</section>
+
+<% if @posts.empty? %>
+  <p class="blog-empty">The first post is on its way.</p>
+<% else %>
+  <ol class="blog-list">
+    <% @posts.each do |post| %>
+      <li class="blog-list__item">
+        <article>
+          <p class="blog-meta"><time datetime="<%= post.date.iso8601 %>"><%= post.date.strftime('%B %-d, %Y') %></time></p>
+          <h2 class="blog-list__title"><%= link_to post.title, blog_post_path(post.slug) %></h2>
+          <% if (views = blog_view_count(@view_totals[post.slug])) %>
+            <p class="blog-meta blog-views"><%= views %></p>
+          <% end %>
+          <p class="blog-list__summary"><%= post.summary %></p>
+        </article>
+      </li>
+    <% end %>
+  </ol>
+<% end %>

@@ -1,0 +1,111 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Engineering blog' do
+  let(:post_record) { BlogPost.published.first }
+
+  it 'lists the published posts for a signed-out visitor' do
+    get blog_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('<h1>Engineering Blog</h1>', post_record.title, blog_post_path(post_record.slug))
+  end
+
+  it 'shows a post with its four sections, images and structured data' do
+    get blog_post_path(post_record.slug)
+    expect(response).to have_http_status(:ok)
+    page = response.parsed_body
+    expect(page.at_css('h1').text).to eq(post_record.title)
+    expect(page.css('.blog-post__body h2').map(&:text)).to eq(BlogPost::SECTIONS)
+    expect(page.css('.blog-post__body img').pluck('src')).to all(start_with("/blog/#{post_record.slug}/"))
+    expect(response.body).to include('"@type":"BlogPosting"')
+    expect(page.at_css('link[rel=canonical]')['href']).to end_with(blog_post_path(post_record.slug))
+  end
+
+  it 'answers 404 for a post that does not exist' do
+    get '/blog/no-such-post'
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'drops raw HTML from post Markdown' do
+    markdown = "Hi <script>alert(1)</script> [x](javascript:alert(1))\n"
+    html = ApplicationController.helpers.extend(BlogHelper).blog_markdown(markdown)
+    expect(html).not_to include('<script', 'javascript:')
+  end
+
+  it 'is linked from the agentic flow page and listed in the sitemap' do
+    get agentic_flow_path
+    expect(response.body).to include(%(href="#{blog_path}"))
+    get '/sitemap.xml'
+    expect(response.body).to include(blog_url, *BlogPost.published.map { |post| blog_post_url(post.slug) })
+  end
+
+  describe 'view counts' do
+    let(:browser) { 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15' }
+    let(:headers) { { 'User-Agent' => browser } }
+
+    def beacon_url = response.parsed_body.at_css('[data-controller="blog-view"]')['data-blog-view-url-value']
+
+    def seed_views(page, count)
+      rows = Array.new(count) do |i|
+        { page:, viewed_on: Time.zone.today, visitor_digest: format('%064x', i), created_at: Time.current }
+      end
+      BlogPageView.insert_all(rows)
+    end
+
+    it 'counts a signed-out reader once a day on a post and on the index, with no CSRF token' do
+      expect do
+        2.times { post(blog_post_views_path(post_record.slug), headers:) }
+        post(blog_views_path, headers:)
+      end.to change(BlogPageView, :count).by(2)
+      expect(response).to have_http_status(:no_content)
+      expect(BlogPageView.totals).to eq(post_record.slug => 1, BlogPageView::INDEX => 1)
+    end
+
+    it 'does not count bots, admins or readers who ask not to be tracked' do
+      post blog_post_views_path(post_record.slug), headers: { 'User-Agent' => 'Googlebot/2.1' }
+      post blog_post_views_path(post_record.slug), headers: headers.merge('DNT' => '1')
+      post blog_post_views_path(post_record.slug), headers: headers.merge('Sec-GPC' => '1')
+      sign_in create(:user, :admin)
+      post(blog_post_views_path(post_record.slug), headers:)
+
+      expect(response).to have_http_status(:no_content)
+      expect(BlogPageView.count).to eq(0)
+    end
+
+    it 'answers 404 and stores nothing for a post that does not exist' do
+      post('/blog/no-such-post/views', headers:)
+      expect(response).to have_http_status(:not_found)
+      expect(BlogPageView.count).to eq(0)
+    end
+
+    it 'wires the beacon into the index and the post' do
+      get blog_path
+      expect(beacon_url).to eq(blog_views_path)
+      get blog_post_path(post_record.slug)
+      expect(beacon_url).to eq(blog_post_views_path(post_record.slug))
+    end
+
+    it 'hides a post count below the threshold' do
+      seed_views(post_record.slug, BlogPageView::PUBLIC_THRESHOLD - 1)
+      get blog_path
+      expect(response.parsed_body.css('.blog-views')).to be_empty
+      get blog_post_path(post_record.slug)
+      expect(response.parsed_body.css('.blog-views')).to be_empty
+    end
+
+    it 'shows a post count under its title on the index and the post from the threshold' do
+      seed_views(post_record.slug, 1_234)
+      get blog_path
+      expect(response.parsed_body.css('.blog-views').map { |node| node.text.strip }).to eq(['1,234 views'])
+      get blog_post_path(post_record.slug)
+      expect(response.parsed_body.at_css('.blog-post__header .blog-views').text).to eq('1,234 views')
+    end
+
+    it 'never shows the index count publicly' do
+      seed_views(BlogPageView::INDEX, 500)
+      get blog_path
+      expect(response.parsed_body.css('.blog-views')).to be_empty
+    end
+  end
+end

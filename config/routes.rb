@@ -124,6 +124,13 @@ Rails.application.routes.draw do
   # Public engineering page: the multi-agent workflow that builds and runs this app.
   get 'agentic-flow', to: 'agentic_flows#show', as: :agentic_flow
 
+  # Public engineering blog: Scott's short "problem solved" posts (content/blog/).
+  get 'blog',       to: 'blog#index', as: :blog
+  get 'blog/:slug', to: 'blog#show',  as: :blog_post, constraints: { slug: /[a-z0-9-]+/ }
+  # View-count beacons (BlogPageView), sent by blog_view_controller.js.
+  post 'blog/views',       to: 'blog#view', as: :blog_views
+  post 'blog/:slug/views', to: 'blog#view', as: :blog_post_views, constraints: { slug: /[a-z0-9-]+/ }
+
   namespace :admin do
     root to: 'dashboard#index'
 

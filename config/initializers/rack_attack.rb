@@ -61,6 +61,9 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
     req.post? && route_path(req) == '/users/sign_in'
   end
 
+  # A blog view-count beacon: POST /blog/views or /blog/<slug>/views.
+  def self.blog_view_request?(req) = req.post? && route_path(req).match?(%r{\A/blog(/[a-z0-9-]+)?/views\z})
+
   # Asking for a password-reset email.
   def self.password_reset_request?(req)
     req.post? && route_path(req) == '/users/password'
@@ -85,6 +88,11 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   throttle('readiness/ip', limit: 30, period: 1.minute) do |req|
     client_ip(req) if req.get? && route_path(req) == '/up/ready'
   end
+
+  # Blog view-count beacons (BlogController#view). A reader sends one per page
+  # load; each visitor counts once a day anyway, so this only stops a flood
+  # from writing rows.
+  throttle('blog_views/ip', limit: 30, period: 1.minute) { |req| client_ip(req) if blog_view_request?(req) }
 
   # Per-IP burst limit on AI POSTs.
   throttle('ai/ip', limit: 15, period: 1.hour) do |req|

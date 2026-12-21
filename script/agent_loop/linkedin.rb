@@ -7,6 +7,7 @@ require 'openssl'
 require 'time'
 require 'uri'
 require 'yaml'
+require_relative 'ai_tells'
 require_relative 'untrusted_text'
 
 module AgentLoop
@@ -157,6 +158,7 @@ module AgentLoop
       out << 'post must mention spot2fish' unless text.match?(/spot2fish/i)
       out << "hype words: #{text.scan(HYPE).map { |m| Array(m).first }.uniq.join(', ')}" if text.match?(HYPE)
       LEAKS.each { |name, re| out << "looks like it contains #{name}" if text.match?(re) }
+      AiTells.found(text).each { |tell| out << "reads as AI-written (work/announcements/voice.md): #{tell}" }
       suspects = UntrustedText.suspects(text)
       out << "untrusted-text tripwire: #{suspects.join(', ')}" if suspects.any?
       hashtags = text.scan(/(?<![[:alnum:]])#[[:alnum:]]+/).size
