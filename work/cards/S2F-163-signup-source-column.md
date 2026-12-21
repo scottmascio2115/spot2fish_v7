@@ -1,7 +1,7 @@
 ---
 id: S2F-163
 title: Remember that a new angler came from a shared catch link
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-163-signup-source-column
 depends_on: []
@@ -14,9 +14,9 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [migration, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null
-pr: null
+attempts: { review: 0, qa: 0, tests: 1, conflicts: 0, refine: 1 }
+risk: more_tests/high
+pr: 397
 ---
 
 ## Why
@@ -68,3 +68,144 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 judge: approve (gate 1 round 2): fix 1 applied in criterion 2 (one request per header) and in the shared helper; 5 criteria with Verify paths, one nullable column, nothing for Scott. Judge added one design line on when to clear the session word
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/397, head `b23aa166bc4eb44cfae607dd8c9ba2cd729dc2a1`
+- `CI gate`: green on that head (2026-12-21). It was red on the first head 83f43995: `Upgrade path` wants every new column declared in `script/upgrade_path/verify_data.rb` (`users: unexpected new column(s) signup_source`). Declared, as earlier column cards did; green since.
+- Quick checks, 2026-12-21. On 83f43995: `bin/verify --fast` (2659 examples, 0 failures, 63 pending; the ones seen in the output need Azurite), `bin/lint`, `bin/tests-accompany-code`, `bin/migration-guard`, `bin/changed-lines-coverage --only ruby` (25 of 25 lines, 12 of 12 arms). On the second commit only: RuboCop on the changed files, `bin/app-map --check`, and the upgrade-path, SignupRef and sign-up source specs. `yarn test` not run by hand: no JS touched (CI Vitest green).
+- `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day: request, model and migration specs green (51 examples each). The SignupRef spec came later and was not run with them; it creates no dated records.
+- `bin/e2e e2e/journeys.spec.ts -g "new angler"`: 2 passed (desktop, mobile), on 83f43995. No e2e added: nothing here is visible in a browser.
+
+Red first (`bin/rspec spec/requests/signup_source_spec.rb spec/models/user_spec.rb spec/migrations/add_signup_source_to_users_spec.rb` before any code, 51 examples, 17 failures; commit "test(S2F-163): failing specs for criteria 1..5"):
+- request, "a known ref" (5 examples), "stores nothing for a missing, unknown or malformed ref", "stores nothing when the browser sends Do Not Track or Global Privacy Control", "records the ref when the privacy headers are present but off", "ignores signup_source in params", "is used once": `NoMethodError: undefined method 'signup_source' for an instance of User`
+- request, "keeps the source of an account through its own edits": `NoMethodError: undefined method 'signup_source=' for an instance of User`
+- request, "signs the angler up without a source when the session holds a word this release does not know": `expected: "retired_word" got: nil`
+- model, "accepts nil or a known signup source and refuses others": `NoMethodError: undefined method 'signup_source='`
+- model, "fits every known word in the column": `KeyError: key not found: "signup_source"`
+- migration, 3 examples: `db/migrate/*_add_signup_source_to_users.rb is missing`
+- Not red first: `spec/controllers/concerns/signup_ref_spec.rb` (5 examples) and the line in `spec/upgrade_path/verify_data_spec.rb` were written after the code.
+- The missing column alone made the "stores nothing" and "used once" examples red, so I also broke the finished code six ways, one at a time: no DNT/GPC guard, word never cleared, cleared on build, any word kept, `signup_source` permitted on sign-up, unknown session word trusted. Each made at least one request example fail.
+
+Files: `db/migrate/20261221120000_add_signup_source_to_users.rb`, `db/schema.rb`, `app/models/user.rb`, `app/controllers/concerns/signup_ref.rb`, `app/controllers/home_controller.rb`, `app/controllers/users/registrations_controller.rb`, `script/upgrade_path/verify_data.rb`, `docs/app_map.yml`, and the specs above.
+
+For the reviewer:
+- Beyond the card: `SignupRef#signup_ref` re-checks the session word against `User::SIGNUP_SOURCES`. Without it, a word left by a rolled-back or retired release would fail the validation and refuse the sign-up.
+- The "not in a log line" part of criterion 2 is tested against production's JSON log at info level. Rails' plain log (development, or `LOG_FORMAT=plain`) still prints request parameters, `ref` included, as it does for any parameter.
+- The privacy headers are read on the request that carries `ref`, as the card says; the sign-up POST does not check them again.
+- `bin/risk-score` was run once mid-work, before the SignupRef spec: tier high (auth, schema, size), and it asks by path for updates to `spec/requests/home_spec.rb` and `spec/requests/users/registrations_spec.rb`. That coverage is in `spec/requests/signup_source_spec.rb`.
+
+## Review
+Verdict: approve
+
+Round 1, 2026-12-21. Base `9032507940b9e312ad330e7f39a84c35e84ad758` (`origin/main`), head `b23aa166bc4eb44cfae607dd8c9ba2cd729dc2a1`. `CI gate` on the head: success.
+
+Findings: none.
+
+Checked by running, in a separate export of the head with its own database: the sign-up source, SignupRef, user, registrations, migration and upgrade-path specs (101 examples, 0 failures). Three faults put in one at a time were each caught by a request spec: word cleared when the resource is built, DNT/GPC guard removed, word never cleared. Not re-run here: the specs on the test-only commit (red-first is from the commit order and `## Dev`), e2e, and the full suite (CI).
+
+Judgement calls:
+- `signup_ref_spec.rb` was written after the code (disclosed in `## Dev`). Not blocking: the request, model and migration specs for all five criteria were committed first and are unchanged since.
+- No new e2e: the card names only the existing sign-up journey, and nothing here is visible in a browser.
+- `script/upgrade_path/verify_data.rb` is outside the card's file list, but the Upgrade path check requires every new column to be declared there. It adds one expected column and loosens nothing else.
+- The session word is re-checked against the known list at sign-up. This goes slightly past the card, and stops a retired word from refusing a sign-up.
+
+Optional:
+- Criterion 2's "not in a log line" holds for the production JSON log. The plain log format still prints request parameters, `ref` included (disclosed in `## Dev`).
+
+Review-only principles: 1 ok (word only, no location) · 2 n/a · 3 n/a (no disabled checks) · 4 n/a · 5 n/a (no turbo-frame form changed) · 6 n/a · 7 n/a · 8 ok (no backfill, no callbacks) · 9 ok · 10 n/a · 11 n/a (no UI) · 12 ok
+
+## QA
+History: round 1, 2026-12-21, pass (first QA).
+
+Tested code head `b23aa166bc4eb44cfae607dd8c9ba2cd729dc2a1`. QA then pushed one tests-only commit, new head `ac51106029d9fc358c422fd8f6e8b3ddb07ffc25`: risk must be scored on it. `CI gate`: success on both heads.
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | `catch_share` recorded, also after other pages or a refused attempt | pass | The three named examples in `spec/requests/signup_source_spec.rb`. QA added: refused for a taken email, by the age gate, and in the native app. Browser: `bin/e2e e2e/journeys.spec.ts -g "new angler"` 2 passed (desktop, mobile). Run again with its first page temporarily changed to `/?ref=catch_share` (not committed): 2 passed, both accounts stored `catch_share`, although the journey's first submit is refused |
+| 2 | Everything else stores `NULL`, no error, unknown text not kept; DNT/GPC respected | pass | Both named examples (11 ref values on both pages; each header on both pages; session, account and production-format log checked). Unchanged browser journey: both accounts `NULL` |
+| 3 | No form can set it; used once | pass | "ignores signup_source in params", "is used once". QA added: `ref`, `signup_ref` and `signup_source` sent outside `user[...]` or in the POST URL are ignored; a forged value does not replace the remembered word |
+| 4 | Only a known word or `nil` is valid | pass | `spec/models/user_spec.rb` "accepts nil or a known signup source and refuses others" |
+| 5 | One nullable column, rolls back, old release works | pass | `spec/migrations/add_signup_source_to_users_spec.rb`, `rollback_roundtrip_spec.rb`. By hand on a scratch database: up (varchar 30, nullable, no default), down (gone), up again. CI: "Old release on the new schema" and "Deployed schema migrates to this commit" success |
+
+- Do the tests catch faults: QA broke the code ten ways, one at a time (word cleared too early, never cleared, cleared by the age gate; either page not remembering; DNT or GPC check removed; any word kept; session word not re-checked; model validation removed). Each made at least one named example fail. The age-gate fault was caught only by a QA example.
+- `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day: the card's specs, 0 failures; the request spec again with the QA examples, 0 failures.
+- Ran on the new head: `bin/verify --fast` passed and `bin/spec-for --no-system` (each 2669 examples, 0 failures, 63 pending); changed-lines coverage 25 of 25 lines, 12 of 12 arms; `bin/test-hygiene` clean. System specs not run here; CI ran them. No changed file is in `config/mutation.yml`, so `bin/mutation-test` does not apply.
+- No flag, no iOS change, nothing visible, so no screenshots.
+
+Notes, not findings:
+- A ref with invalid bytes (`?ref=%FF`) answers 400. So does any other parameter on those pages (`?other=%FF`): it is not specific to `ref`. Nothing is stored.
+- As disclosed in `## Dev`, the plain log format still prints request parameters, `ref` included. Criterion 2 was judged against the production JSON log.
+
+Verdict: pass
+
+## Migrations
+History: round 1, 2026-12-21, pass (first check).
+
+Verdict: pass
+
+Head `ac51106029d9fc358c422fd8f6e8b3ddb07ffc25`, base `origin/main` `9032507940b9e312ad330e7f39a84c35e84ad758`. One migration: `db/migrate/20261221120000_add_signup_source_to_users.rb`.
+
+Script (`bin/migration-guard --base origin/main`): exit 0, "pass (1 migration(s))", no findings.
+
+Findings: none.
+
+Read by hand:
+- Expand/contract: one nullable `users.signup_source` (string, 30), no default. Code on `main` keeps working against it during the release window and after a code rollback; the column can simply stay.
+- Lock: `add_column` and `remove_column` run in `with_lock_retries` with `disable_ddl_transaction!`, `if_not_exists:` and `if_exists:`, as the `migration` skill asks.
+- No backfill and no index, so nothing loops over `users` and the concurrent-index rule does not apply.
+- `down` drops the column and any sources recorded since. A code rollback does not run it; do not run `db:rollback` in production as part of one.
+
+Round trip (scratch database `spot2fish_guard_s2f_163`, `RAILS_ENV=test`):
+
+| Step | Result |
+| --- | --- |
+| Create, load `origin/main` schema | pass |
+| `db:migrate` | pass |
+| Committed `db/schema.rb` matches the migrated one | pass (no diff) |
+| `db:rollback STEP=1` | pass |
+| Rolled-back schema equals `origin/main` (ignoring the version line) | pass (no diff) |
+| `db:migrate` again, schema still matches | pass |
+| Drop scratch database, remove worktree | done |
+
+CI on this head (read from GitHub check runs): `CI gate`, "Old release on the new schema" and "Deployed schema migrates to this commit" all success.
+
+## Risk
+History: round 1, 2026-12-21, more_tests/high (first scoring).
+
+Verdict: more_tests
+
+Scored head `ac51106029d9fc358c422fd8f6e8b3ddb07ffc25` against `origin/main` `9032507940b9e312ad330e7f39a84c35e84ad758` (`bin/risk-score` exit 1; JSON in `/home/user/wt/S2F-163/tmp/risk-S2F-163.json`).
+
+- Tier: high. 47 structural points: auth +20 (`signup_ref.rb`, `users/registrations_controller.rb`, `user.rb`), schema +15 (migration, `db/schema.rb`), size +12 (13 files, 538 lines).
+- Changed-line coverage: 100% (25 of 25), tier needs 95%. No uncovered lines.
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, 5646 examples, 0 failures, 63 pending. System specs were not run here (no Chrome in a cloud session); `CI gate` covers them.
+- CI on the head: `CI gate` success, including "RSpec (system)"; no failed check.
+- Hard stops: none.
+
+Gaps (both are the script's `request_spec_not_updated`: in a high-risk change each changed controller needs its own request spec updated in the PR; `spec/requests/signup_source_spec.rb` does not count by name). Tests only, no code change.
+1. `app/controllers/home_controller.rb` (line 11, `remember_signup_ref(params[:ref])`; no uncovered lines): request spec. Add to `spec/requests/home_spec.rb`, under `GET /`: `/?ref=catch_share` answers 200 and keeps the word in `session[:signup_ref]`; an unknown ref answers 200 and keeps nothing.
+2. `app/controllers/users/registrations_controller.rb` (lines 19-24 `new`, 38 and 44-48 `account_created`, 91-94 `build_resource`; no uncovered lines): request spec. Add to `spec/requests/registrations_spec.rb`: a sign-up after `?ref=catch_share` on `/users/sign_up` stores the source and clears the session word; a refused under-age or invalid attempt creates no account and keeps the word. The script names `spec/requests/users/registrations_spec.rb`; its matcher (`request_specs_for`, basename `registrations*`) also accepts the existing file.
+
+Script check: read the diff for gaps the script could miss (public pages, coordinates, params, log lines); none added. The plain log format printing `ref` is already disclosed in `## Dev` and is one known word or visitor-supplied junk, not account data.
+
+## Privacy
+Verdict: pass (privacy-auditor, 2026-12-21, origin/main 90325079...ac511060). HIGH 0 / MEDIUM 0 / LOW 0.
+- Stored value is NULL or a word in `User::SIGNUP_SOURCES`; no referrer, path, sharer or catch id. `ref` is allowlisted before it reaches the session; `signup_source` never comes from form params.
+- No view, JSON, mailer, AI prompt or Sentry path reads the column. No new route or public surface.
+- Notes, not findings: the policy does not name signup source (S2F-165 adds it); the share link must carry only the fixed word in `ref`.
+
+## Tests
+History: round 1, 2026-12-21, both risk gaps closed (first round).
+
+Tests-only commit, new head `15a5191ebb2dd7ce204fe0117fe76aa898c8a556` (was `ac511060`). `CI gate`: success on it. Risk must be re-scored on this head.
+
+- Gap 1 closed, `spec/requests/home_spec.rb`, 3 examples under `GET /`: a known ref answers 200 with the usual page and is kept in the session; an unknown ref answers 200 and keeps nothing; a later visit without a ref does not lose the word.
+- Gap 2 closed, `spec/requests/registrations_spec.rb`, 3 examples for arriving at `/users/sign_up?ref=catch_share`: a sign-up stores the source, clears the session word, and still queues `ConnectNewAnglerJob` once and sends the confirmation email; an under-13 attempt and an invalid form each create no account and keep the word.
+
+Proven to fail without the change: with `home_controller.rb`, `registrations_controller.rb` and `user.rb` put back to the base, 5 of the 6 fail. The sixth ("renders for an unknown ref and remembers nothing") asserts nothing is stored, so it passes there; it fails when the helper keeps any word. Three more faults, one at a time, were each caught by one of the new examples: word cleared when the resource is built, cleared by the age gate, never cleared.
+
+Runs: both files, 30 examples, 0 failures, also with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day. `bin/spec-for --no-system`: 2675 examples, 0 failures, 63 pending. System specs were left to CI. `bin/test-hygiene` clean.
+
+Bugs found: none.
+
+`bin/risk-score`: `Risk: auto_merge  (tier high, 47 structural points, 15 files, 600 lines)`, no gaps, changed-line coverage 100.0% (25/25).
