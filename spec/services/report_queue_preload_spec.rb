@@ -143,4 +143,38 @@ RSpec.describe ReportQueuePreload do
     expect(below.posting_suspended?).to be(false)
     expect(clean.posting_suspended?).to be(false)
   end
+
+  it 'suspended? still agrees when reports are dismissed, repeated, on other types or on a co-owned spot' do
+    threshold = User::POSTING_SUSPENSION_THRESHOLD
+    # Below the threshold once only pending reports count: the last item's
+    # report was dismissed, another's was reviewed.
+    settled = create(:user)
+    create_list(:post, threshold - 2, user: settled).each { |p| create(:report, reportable: p) }
+    create(:report, reportable: create(:post, user: settled), status: :dismissed)
+    create(:report, reportable: create(:post, user: settled), status: :reviewed)
+    # Many pending reports on one post are one item, not many.
+    piled_on = create(:user)
+    pile = create(:post, user: piled_on)
+    create_list(:report, threshold, reportable: pile)
+    # Reports on comments and catches are not counted toward suspension.
+    other_types = create(:user)
+    create_list(:comment, threshold, user: other_types).each { |c| create(:report, reportable: c) }
+    create_list(:catch, threshold, user: other_types).each { |c| create(:report, reportable: c) }
+    # A reported spot with two owners counts for both.
+    co_a = create(:user)
+    co_b = create(:user)
+    create_list(:post, threshold - 1, user: co_a).each { |p| create(:report, reportable: p) }
+    create_list(:post, threshold - 1, user: co_b).each { |p| create(:report, reportable: p) }
+    shared = create(:spot, users: [co_a])
+    UserSpot.create!(user: co_b, spot: shared)
+    create(:report, reportable: shared)
+
+    preload = described_class.new(loaded_reports(Report.all.to_a))
+
+    expected = { settled => false, piled_on => false, other_types => false, co_a => true, co_b => true }
+    expected.each do |user, suspended|
+      expect(user.posting_suspended?).to be(suspended), "posting_suspended? for #{user.id}"
+      expect(preload.suspended?(user)).to be(suspended), "preload suspended? for #{user.id}"
+    end
+  end
 end

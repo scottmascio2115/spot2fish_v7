@@ -45,6 +45,20 @@ RSpec.describe AnglerStats do
     end
   end
 
+  it 'counts a co-owned public spot once for each listed owner, and never a private co-owned one' do
+    first = create(:user)
+    second = create(:user)
+    unlisted = create(:user)
+    create(:spot, :public, users: [first, second])
+    create(:spot, :public, users: [first, unlisted])
+    create(:spot, users: [first, second]) # private, co-owned
+
+    stats = described_class.for([first, second])
+
+    expect(stats[:public_spots]).to eq(first.id => 2, second.id => 1)
+    expect(stats[:public_spots]).not_to have_key(unlisted.id)
+  end
+
   it 'returns four empty hashes for an empty list' do
     create(:follow)
     create(:catch, :public)
