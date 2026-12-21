@@ -177,4 +177,54 @@ RSpec.describe 'Sign-up source', type: :request do
       expect(angler('second@example.com').signup_source).to be_nil
     end
   end
+
+  # QA: refusals and sources the examples above do not reach.
+  describe 'other ways a first attempt is refused' do
+    before { get root_path(ref: 'catch_share') }
+
+    it 'survives an email address that is already taken' do
+      create(:user, email: 'taken@example.com')
+      expect { sign_up(email: 'taken@example.com') }.not_to change(User, :count)
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+      expect(angler('taken@example.com').signup_source).to be_nil
+    end
+
+    it 'survives the age gate' do
+      expect { sign_up(birthdate: 5.years.ago.to_date.iso8601) }.not_to change(User, :count)
+      expect(response).to redirect_to(root_path)
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+
+    it 'survives a refused attempt in the native app' do
+      native = { 'User-Agent' => 'Mozilla/5.0 (iPhone) Turbo Native iOS' }
+      expect { sign_up(headers: native, password_confirmation: 'different') }.not_to change(User, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      sign_up(headers: native)
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+  end
+
+  describe 'a source sent with the form itself' do
+    it 'ignores ref, signup_ref and signup_source outside the user params' do
+      post user_registration_path(ref: 'catch_share'), params: {
+        ref: 'catch_share', signup_ref: 'catch_share', signup_source: 'catch_share',
+        user: { email: 'angler@example.com', password: 'password', password_confirmation: 'password',
+                agreed_to_terms: '1', birthdate: '1990-01-15', signup_ref: 'catch_share' }
+      }
+
+      expect(angler.signup_source).to be_nil
+    end
+
+    it 'keeps the remembered word when the form sends another' do
+      get root_path(ref: 'catch_share')
+      sign_up(signup_source: 'admin')
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+  end
 end
