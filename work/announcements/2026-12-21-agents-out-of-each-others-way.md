@@ -13,13 +13,9 @@ images:
 
 ## Post
 
-By 5:14 Monday morning my AI agents had shipped all six of the day's releases for Spot2Fish, my fishing app side project. Eleven more pull requests sat approved and green for the rest of the day.
+In my last post I moved my AI agents for Spot2Fish, my fishing app side project, off my laptop. The tests went to GitHub Actions and the agents went to the cloud. With compute solved, I figured I could just run more agents. Instead they started getting in each other's way on the few things there's only one of. Two agents sharing a test database produced failures that looked exactly like real bugs. And since a merge to main is a deploy, every finished feature is really a change to production.
 
-That queue is on purpose. Once I moved the agents into the cloud, compute stopped being the problem. What they ran into instead was each other, on the few things there's only one of.
-
-The test database was the first. Every worktree pointed at the same one, and two agents running specs at once produced failures that looked exactly like real bugs. Now each worktree names its own. The main branch was the big one, because a merge is a deploy. So there's one lane: a card merges, an agent watches production for 30 minutes, and only then can the next one go, six a day. A shared feature map file made every catch-up merge look dirty until a small script started checking whether a catch-up actually changed anything.
-
-Redis is still on my list. When a test fails only while several agents are running, my first guess now is that two of them are sharing something.
+So I gave each agent its own copy of anything that can be copied, and put a single lane in front of main: a card merges, an agent watches production for 30 minutes, then the next one goes, six a day. On Monday all six were out by 5:14 AM, and 11 more approved pull requests waited for the rest of the day. More agents wouldn't have changed that, and I'm fine with it. When a test fails only while several agents are running, my first guess now is that two of them are sharing something.
 
 The full write-up: https://www.spot2fish.com/blog/agents-out-of-each-others-way
 
