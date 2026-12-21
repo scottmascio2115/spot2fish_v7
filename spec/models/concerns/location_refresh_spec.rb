@@ -118,4 +118,23 @@ RSpec.describe LocationRefresh, type: :model do
     end.not_to have_enqueued_job(GeocodeSpotJob)
     expect(spot.reload.lat).to eq(coords[:lat])
   end
+
+  # QA (S2F-127): a spot the geocoder has not named yet is only looked up when
+  # it is created or moved. Rewriting the rule as `city.blank? || moved?` would
+  # call Nominatim on every save of such a spot.
+  it 'does not geocode an unnamed spot on a save that does not move it' do
+    unnamed = create(:spot, city: 'Tampa', **coords)
+    unnamed.update_columns(city: nil, state: nil, country: nil)
+    unnamed.reload
+
+    expect { unnamed.update!(name: 'Renamed') }.not_to have_enqueued_job(GeocodeSpotJob)
+    expect { unnamed.update!(state: 'Florida') }.not_to have_enqueued_job(GeocodeSpotJob)
+    expect { unnamed.save! }.not_to have_enqueued_job(GeocodeSpotJob)
+    expect { unnamed.touch }.not_to have_enqueued_job(GeocodeSpotJob)
+    expect { unnamed.update!(lat: coords[:lat].to_s, long: coords[:long].to_s) }
+      .not_to have_enqueued_job(GeocodeSpotJob)
+
+    expect { unnamed.update!(lat: 28.1) }
+      .to have_enqueued_job(GeocodeSpotJob).with(unnamed.id, refresh: false).exactly(:once)
+  end
 end

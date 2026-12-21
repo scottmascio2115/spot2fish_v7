@@ -106,4 +106,33 @@ RSpec.describe SmokeAccount, type: :model do
     expect(Post.exists?(other_post.id)).to be(true)
     expect(User.exists?(smoke.id)).to be(true)
   end
+
+  # QA (S2F-127): "purges only its own content" for every type it counts, not
+  # just spots: another angler's rows of each kind survive, even on the same
+  # spot and post the smoke account touched.
+  it "purge leaves every other user's posts, catches, comments, likes and spot reports alone" do
+    smoke = create(:user, :smoke_test)
+    other = create(:user)
+    shared_spot = create(:spot, :public, users: [other])
+    other_post = create(:post, user: other)
+    smoke_post = create(:post, user: smoke)
+
+    kept = [
+      other_post,
+      create(:catch, user: other, spot: shared_spot),
+      create(:comment, user: other, commentable: other_post),
+      create(:like, user: other, likeable: other_post),
+      create(:spot_report, user: other, spot: shared_spot)
+    ]
+    create(:comment, user: smoke, commentable: other_post)
+    create(:like, user: smoke, likeable: other_post)
+    create(:spot_report, user: smoke, spot: shared_spot)
+
+    counts = smoke.purge_smoke_content!
+
+    expect(counts).to eq(posts: 1, catches: 0, comments: 1, likes: 1, spot_reports: 1, spots: 0)
+    expect(Post.exists?(smoke_post.id)).to be(false)
+    kept.each { |record| expect(record.class.exists?(record.id)).to be(true), "#{record.class} was destroyed" }
+    expect(Spot.exists?(shared_spot.id)).to be(true)
+  end
 end

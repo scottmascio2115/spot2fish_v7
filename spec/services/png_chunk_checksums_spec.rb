@@ -140,4 +140,18 @@ RSpec.describe PngChunkChecksums do
       expect(scrubbed).not_to match(/exif:GPS[A-Za-z]+\s*=\s*["'][^"']*[0-9][^"']*["']/n)
     end
   end
+
+  # QA (S2F-127): a length field far past the end of the data (as in a file cut
+  # off mid-upload, or a hostile one) must not raise or allocate, and must
+  # leave the bytes alone; an empty chunk in the middle is still repaired.
+  it 'survives an absurd chunk length and repairs zero-length chunks mid-stream' do
+    absurd = signature + [0xFFFFFFFF].pack('N') + 'IDAT'.b + 'abcdefgh'.b
+    expect(described_class.repair(absurd.dup)).to eq(absurd)
+
+    stale = signature + chunk('IEND', '', crc: 1) + chunk('tEXt', "a\x00b", crc: 2) + chunk('IEND', '', crc: 3)
+    repaired = described_class.repair(stale.dup)
+    expect(repaired.bytesize).to eq(stale.bytesize)
+    expect(chunks(repaired).map(&:first)).to eq(%w[IEND tEXt IEND])
+    chunks(repaired).each { |type, data, crc| expect(crc).to eq(Zlib.crc32(type + data)) }
+  end
 end
