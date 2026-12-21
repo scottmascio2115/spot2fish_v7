@@ -1276,6 +1276,13 @@ test.describe('angler journeys', () => {
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
     await expect(biteReports).toContainText('Anglers who posted one');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports per week', exact: true })).toBeVisible();
+    // S2F-153: a wide panel table scrolls inside its card; the page itself
+    // never scrolls sideways (journeys-mobile is a 412px phone).
+    // Compare with the configured viewport, not window.innerWidth: a mobile
+    // browser widens its layout viewport to fit content that overflows.
+    const viewport = admin.viewportSize()?.width ?? 0;
+    const pageWidth = await admin.evaluate(() => document.documentElement.scrollWidth);
+    expect(pageWidth, `/admin scroll width at a ${viewport}px viewport`).toBeLessThanOrEqual(viewport);
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
