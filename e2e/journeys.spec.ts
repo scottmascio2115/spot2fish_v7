@@ -1281,11 +1281,18 @@ test.describe('angler journeys', () => {
     await expect(angler.locator(`turbo-frame#catch_${catchId}`)).toHaveCount(0);
     expect(await angler.content()).not.toContain(notes);
 
-    // Gone for the crew: not in their catches, not in the Trophy Case.
-    for (const path of ['/feed?type=catches', '/trophies']) {
-      await crew.goto(path);
-      expect(await crew.content(), `${path} must not show a deleted catch`).not.toContain(species);
-    }
+    // Gone for the crew: not in their catches, not in the Trophy Case. Each
+    // page first proves it rendered (the Catches filter active over the feed's
+    // list, the Trophy Case heading), so an error page cannot pass the absence.
+    await crew.goto('/feed?type=catches');
+    await expect(crew.getByRole('tablist', { name: 'Filter feed by type' }).getByRole('tab', { selected: true })).toHaveText(/Catches/);
+    await expect(crew.locator('#feed_items')).toBeAttached();
+    await expect(crew.locator('.m3-spot-card').filter({ hasText: species })).toHaveCount(0);
+    expect(await crew.content(), '/feed?type=catches must not show a deleted catch').not.toContain(species);
+    await crew.goto('/trophies');
+    await expect(crew.getByRole('heading', { level: 1, name: /Trophy Case/ })).toBeVisible();
+    await expect(crew.locator('.m3-trophy-card').filter({ hasText: species })).toHaveCount(0);
+    expect(await crew.content(), '/trophies must not show a deleted catch').not.toContain(species);
 
     // Its old URL answers both like an id that never existed.
     for (const page of [crew, angler]) {
