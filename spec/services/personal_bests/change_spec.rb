@@ -17,7 +17,7 @@ RSpec.describe PersonalBests::Change do
     create(:catch, user: owner, fish: fish, length: length, weight: weight, caught_at: at)
   end
 
-  def around_save(record, fish_ids)
+  def around_save(fish_ids)
     change = described_class.new(user, fish_ids)
     change.capture_before
     yield
@@ -26,10 +26,11 @@ RSpec.describe PersonalBests::Change do
   end
 
   it 'announces a new PB and moves the chip from the old one' do
+    log(length: 9)
     old = log(length: 12, at: Time.zone.local(2026, 3, 2))
     new_catch = user.catches.build(fish: crappie, length: 15, caught_at: 1.hour.ago)
 
-    change = around_save(new_catch, [crappie.id]) { new_catch.save! }
+    change = around_save([crappie.id]) { new_catch.save! }
 
     expect(change.announcement(new_catch)).to eq('New personal best Black Crappie: 15 in (was 12 in, March 2026).')
     expect(change.changed_catches(except: new_catch)).to eq([old])
@@ -42,7 +43,7 @@ RSpec.describe PersonalBests::Change do
     log(length: 15)
     small = user.catches.build(fish: crappie, length: 10, caught_at: 1.hour.ago)
 
-    change = around_save(small, [crappie.id]) { small.save! }
+    change = around_save([crappie.id]) { small.save! }
 
     expect(change.announcement(small)).to be_nil
     expect(change.changed_catches(except: small)).to eq([])
@@ -52,7 +53,7 @@ RSpec.describe PersonalBests::Change do
     first = log(length: 12)
     second = user.catches.build(fish: crappie, length: 10, caught_at: 1.hour.ago)
 
-    change = around_save(second, [crappie.id]) { second.save! }
+    change = around_save([crappie.id]) { second.save! }
 
     expect(change.announcement(second)).to be_nil
     expect(change.changed_catches(except: second)).to eq([first])
@@ -62,7 +63,7 @@ RSpec.describe PersonalBests::Change do
     first = log(length: 12)
     moved = log(length: 20)
 
-    change = around_save(moved, [crappie.id, bass.id]) { moved.update!(fish: bass) }
+    change = around_save([crappie.id, bass.id]) { moved.update!(fish: bass) }
 
     expect(change.announcement(moved)).to be_nil
     expect(change.changed_catches(except: moved)).to eq([])
@@ -75,7 +76,7 @@ RSpec.describe PersonalBests::Change do
     runner_up = log(length: 12)
     best = log(length: 15)
 
-    change = around_save(best, [crappie.id]) { best.destroy! }
+    change = around_save([crappie.id]) { best.destroy! }
 
     expect(change.changed_catches(except: best)).to eq([runner_up])
     expect(change.pb?(runner_up)).to be(true)
@@ -87,6 +88,53 @@ RSpec.describe PersonalBests::Change do
     change.capture_after
 
     expect(change.changed_catches).to eq([])
+  end
+
+  describe '.start' do
+    it 'takes the before for the given species when personal_bests is on' do
+      log(length: 12)
+      log(length: 15)
+
+      change = described_class.start(user, crappie.id, crappie.id.to_s)
+      log(length: 20)
+
+      expect(change.notice('Saved.', user.catches.order(:id).last))
+        .to eq('Saved. New personal best Black Crappie: 20 in (was 15 in, December 2026).')
+    end
+
+    it 'counts only plain digits from the form as species ids' do
+      log(length: 12)
+      log(length: 15)
+      junk = ["#{crappie.id}x", 'abc', '', { 'id' => crappie.id.to_s }, nil]
+
+      change = described_class.start(user, *junk)
+      log(length: 20)
+
+      expect(change.notice('Saved.', user.catches.order(:id).last)).to eq('Saved.')
+    end
+
+    it 'is nil with personal_bests off for the saver' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, user).and_return(false)
+
+      expect(described_class.start(user, crappie.id)).to be_nil
+    end
+  end
+
+  it 'notice keeps the text alone when nothing changed' do
+    log(length: 12)
+    change = described_class.start(user, crappie.id)
+
+    expect(change.notice('Catch was successfully deleted.', log(length: 5))).to eq('Catch was successfully deleted.')
+  end
+
+  it 'says nothing when the species has no measured catch left after the save' do
+    only = log(length: 12)
+    unmeasured = log
+    change = described_class.start(user, crappie.id)
+    only.update!(length: nil)
+
+    expect(change.notice('Saved.', unmeasured)).to eq('Saved.')
   end
 
   it 'answers no PB and no line before capture_after' do

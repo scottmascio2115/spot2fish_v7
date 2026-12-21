@@ -867,8 +867,9 @@ RSpec.describe 'Catches', type: :request do
 
       around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
 
-      def log(length: nil, weight: nil, at: 1.day.ago, owner: user, fish: crappie, **attrs)
-        create(:catch, user: owner, fish: fish, spot: nil, length: length, weight: weight, caught_at: at, **attrs)
+      # attrs may name another user: or fish:.
+      def log(length: nil, weight: nil, at: 1.day.ago, **attrs)
+        create(:catch, user: user, fish: crappie, spot: nil, length: length, weight: weight, caught_at: at, **attrs)
       end
 
       def catch_form(length: nil, weight: nil, fish: crappie)
@@ -878,7 +879,7 @@ RSpec.describe 'Catches', type: :request do
 
       # Turbo stream bodies come back as a String from parsed_body.
       def page
-        Nokogiri::HTML(response.body)
+        Nokogiri::HTML(response.parsed_body.to_s)
       end
 
       def chips
@@ -906,7 +907,8 @@ RSpec.describe 'Catches', type: :request do
           post catches_path, params: catch_form(length: 15)
 
           expect(response).to redirect_to(catches_path)
-          expect(flash[:notice]).to eq('Catch was successfully logged. New personal best Black Crappie: 15 in (was 12 in, March 2026).')
+          expect(flash[:notice])
+            .to eq('Catch was successfully logged. New personal best Black Crappie: 15 in (was 12 in, March 2026).')
         end
 
         it 'POST /catches announces a weight record when no catch of the species has a length' do
@@ -925,7 +927,8 @@ RSpec.describe 'Catches', type: :request do
           expect(flash[:notice]).to eq('Catch was successfully logged. Ties your personal best Black Crappie: 15 in.')
         end
 
-        it 'POST /catches says nothing for a smaller catch, a catch without a size or the first measured catch of a species' do
+        it 'POST /catches says nothing for a smaller catch, a catch without a size ' \
+           'or the first measured catch of a species' do
           post catches_path, params: catch_form(length: 12)
           expect(flash[:notice]).to eq('Catch was successfully logged.')
 
@@ -937,8 +940,8 @@ RSpec.describe 'Catches', type: :request do
         end
 
         it "POST /catches ignores another angler's bigger and smaller catches" do
-          log(length: 30, owner: create(:user))
-          log(length: 5, owner: create(:user))
+          log(length: 30, user: create(:user))
+          log(length: 5, user: create(:user))
 
           post catches_path, params: catch_form(length: 12)
 
@@ -1000,7 +1003,8 @@ RSpec.describe 'Catches', type: :request do
 
           patch catch_path(small), params: { catch: { length: '16' } }
 
-          expect(flash[:notice]).to eq('Catch was successfully updated. New personal best Black Crappie: 16 in (was 12 in, June 2026).')
+          expect(flash[:notice])
+            .to eq('Catch was successfully updated. New personal best Black Crappie: 16 in (was 12 in, June 2026).')
         end
 
         it 'PATCH /catches/:id announces a catch edited up to a tie' do
@@ -1042,7 +1046,8 @@ RSpec.describe 'Catches', type: :request do
           expect(runner_stream.to_html).to include('aria-label="Personal best Black Crappie"')
         end
 
-        it 'PATCH /catches/:id removing the PB sizes or changing its species gives the runner-up the chip, with no line' do
+        it 'PATCH /catches/:id removing the PB sizes or changing its species ' \
+           'gives the runner-up the chip, with no line' do
           runner_up = log(length: 12)
           best = log(length: 15)
 
@@ -1051,7 +1056,7 @@ RSpec.describe 'Catches', type: :request do
           expect(chip_frame_ids).to eq([])
           expect(stream_replacements).to contain_exactly("catch_#{best.id}")
 
-          best.update!(length: 15)
+          best.reload.update!(length: 15)
           log(length: 11)
           patch catch_path(best), params: { catch: { fish_id: fish.id } }, headers: turbo_stream
           expect(response.body).not_to include('personal best')
@@ -1154,8 +1159,8 @@ RSpec.describe 'Catches', type: :request do
 
         it "GET /catches/:id of another angler's public PB shows no chip yet" do
           other = create(:user)
-          log(length: 9, owner: other, public: true)
-          theirs = log(length: 15, owner: other, public: true)
+          log(length: 9, user: other, public: true)
+          theirs = log(length: 15, user: other, public: true)
 
           queries = sql_queries { get catch_path(theirs) }
 
@@ -1217,18 +1222,18 @@ RSpec.describe 'Catches', type: :request do
     # QA (S2F-061): what the developer's examples do not reach.
     describe 'GET /catches/new?spot_id= edge cases' do
       def chosen_spot_ids
-        select = page.at_css('md-outlined-select[name="catch[spot_id]"]')
+        select = response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]')
         select.css('md-select-option').select { |option| option['selected'] }.pluck('value')
       end
 
       def plain_form
         get new_catch_path
-        [response.status, page.at_css('md-outlined-select[name="catch[spot_id]"]').to_html]
+        [response.status, response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]').to_html]
       end
 
       def form_for(spot_id)
         get "#{new_catch_path}?#{spot_id}"
-        [response.status, page.at_css('md-outlined-select[name="catch[spot_id]"]').to_html]
+        [response.status, response.parsed_body.at_css('md-outlined-select[name="catch[spot_id]"]').to_html]
       end
 
       it 'shows the plain form for a stranger id with trailing text, an out-of-range id and array/hash params' do
@@ -1438,7 +1443,7 @@ RSpec.describe 'Catches smart catch form (QA)', type: :request do
     end
 
     def hidden_prefill
-      page.css('input[type="hidden"][name^="prefill["]').to_h do |input|
+      response.parsed_body.css('input[type="hidden"][name^="prefill["]').to_h do |input|
         [input['name'][/\[(.+)\]/, 1], input['value']]
       end
     end

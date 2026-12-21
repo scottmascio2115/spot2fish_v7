@@ -12,8 +12,9 @@ RSpec.describe PersonalBests do
 
   around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
 
-  def log(fish: crappie, length: nil, weight: nil, at: 1.day.ago, owner: user, **attrs)
-    create(:catch, user: owner, fish: fish, length: length, weight: weight, caught_at: at, **attrs)
+  # attrs may name another user: or fish:.
+  def log(length: nil, weight: nil, at: 1.day.ago, **attrs)
+    create(:catch, user: user, fish: crappie, length: length, weight: weight, caught_at: at, **attrs)
   end
 
   def best(fish = crappie) = described_class.new(user).best_for(fish.id)
@@ -83,8 +84,8 @@ RSpec.describe PersonalBests do
 
     it "never counts another angler's catches" do
       other = create(:user)
-      log(length: 30, owner: other)
-      log(length: 31, owner: other)
+      log(length: 30, user: other)
+      log(length: 31, user: other)
       mine = log(length: 10)
 
       expect(best).to eq(mine)
@@ -134,7 +135,7 @@ RSpec.describe PersonalBests do
 
   describe '.sort_key' do
     it 'orders rows the same way the SQL ranking does' do
-      row = Struct.new(:id, :length, :weight, :caught_at)
+      row = Data.define(:id, :length, :weight, :caught_at)
       at = 1.day.ago
       rows = [row.new(1, nil, 9, at), row.new(2, 15, nil, at), row.new(3, 15, 1, at - 1),
               row.new(4, 15, 1, at), row.new(5, 15, 1, at)]
@@ -150,8 +151,8 @@ RSpec.describe PersonalBests do
       small = log(length: 10)
       big = log(length: 16)
       lone_bass = log(length: 20, fish: bass)
-      theirs_small = log(length: 30, owner: other)
-      theirs_big = log(length: 31, owner: other)
+      theirs_small = log(length: 30, user: other)
+      theirs_big = log(length: 31, user: other)
 
       result = described_class.for_catches([small, big, lone_bass, theirs_small, theirs_big])
 
@@ -166,14 +167,14 @@ RSpec.describe PersonalBests do
       result = described_class.for_catches([small])
 
       expect(result.pb?(small)).to be(false)
-      expect(result.pb?(big)).to be(false)
+      expect(result.pb?(big)).to be(true)
     end
 
     it 'uses one query for a page of catches across anglers and species' do
       anglers = create_list(:user, 3)
       fishes = [crappie, bass, create(:fish)]
       page = anglers.product(fishes).flat_map do |angler, fish|
-        [log(owner: angler, fish: fish, length: 10), log(owner: angler, fish: fish, length: 12)]
+        [log(user: angler, fish: fish, length: 10), log(user: angler, fish: fish, length: 12)]
       end
 
       result = nil
@@ -185,6 +186,29 @@ RSpec.describe PersonalBests do
       result = nil
       expect(count_queries { result = described_class.for_catches([]) }).to eq(0)
       expect(result.pb?(log(length: 1))).to be(false)
+    end
+  end
+
+  describe '.for_owner' do
+    it "marks only the viewer's own PBs" do
+      other = create(:user)
+      log(length: 10)
+      mine = log(length: 16)
+      log(length: 30, user: other)
+      theirs = log(length: 31, user: other)
+
+      result = described_class.for_owner(user, [mine, theirs])
+
+      expect(result.pb?(mine)).to be(true)
+      expect(result.pb?(theirs)).to be(false)
+    end
+
+    it 'is nil with personal_bests off for the viewer' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, user).and_return(false)
+      log(length: 10)
+
+      expect(described_class.for_owner(user, [log(length: 16)])).to be_nil
     end
   end
 
@@ -222,7 +246,8 @@ RSpec.describe PersonalBests do
     it 'is no tie when only the length is equal' do
       old = log(length: 15, weight: 1, at: Time.zone.local(2026, 1, 31))
 
-      expect(announce(log(length: 15, weight: 2), old)).to eq('New personal best Black Crappie: 15 in (was 15 in, January 2026).')
+      expect(announce(log(length: 15, weight: 2), old))
+        .to eq('New personal best Black Crappie: 15 in (was 15 in, January 2026).')
     end
 
     it 'says nothing without a previous best' do

@@ -193,3 +193,16 @@ flags:
       - app/views/spot_reports/**
       - app/views/spots/show.html.erb
     metric: /admin Bite reports section (S2F-092); weekly active anglers include bite reports
+  personal_bests:
+    added: "2026-12-21"
+    summary: PB chip on an angler's best measured catch of each species and a New personal best line on save (S2F-150), the owner-only Your species list on the logbook (S2F-151), and the chip on public catches other anglers see in the feed, on profiles and on the catch's page (S2F-152).
+    class: ui
+    code:
+      - "app/services/personal_bests{.rb,/*.rb}"
+      - app/helpers/catches_helper.rb
+      - app/controllers/catches_controller.rb
+      - app/views/catches/_catch.html.erb
+      - "app/views/catches/{create,update,destroy}.turbo_stream.erb"
+      - "app/views/catches/{index,_species_summary}.html.erb"
+      - "app/controllers/{feed,profiles}_controller.rb"
+    metric: /admin Personal bests panel (share of new catches saved with a length or weight, week by week before and after the flag, next to catches per angler who logged), S2F-153; required before personal_bests goes past admins
