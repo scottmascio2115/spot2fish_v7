@@ -109,6 +109,48 @@ RSpec.describe 'Api::V1::DeviceTokens', type: :request do
     end
   end
 
+  # QA (S2F-133): the iOS bridge posts JSON (bridge/push_token_controller.js),
+  # not form params, so the refusals are checked on that path too.
+  describe 'POST /api/v1/device_tokens as JSON, the way the iOS bridge sends it' do
+    it 'registers a token sent as a JSON body' do
+      post api_v1_device_tokens_path, params: { token: 'json-token' }, as: :json
+
+      expect(response).to have_http_status(:no_content)
+      expect(user.device_tokens.sole).to have_attributes(token: 'json-token', platform: 'ios')
+    end
+
+    [
+      ['missing', {}],
+      ['null', { token: nil }],
+      ['empty', { token: '' }],
+      ['whitespace-only', { token: " \t\n " }]
+    ].each do |label, body|
+      it "refuses a #{label} token in a JSON body without saving or remembering anything" do
+        expect do
+          post api_v1_device_tokens_path, params: body, as: :json
+        end.not_to change(DeviceToken, :count)
+
+        expect(response).to have_http_status(:bad_request)
+        expect(session[:push_device_token_id]).to be_nil
+      end
+    end
+  end
+
+  describe 'a refused token after one was already registered on this device' do
+    it 'keeps the remembered token id in the session so sign-out still stops its pushes' do
+      post api_v1_device_tokens_path, params: { token: 'abc123' }
+      remembered = session[:push_device_token_id]
+      expect(remembered).to eq(DeviceToken.find_by!(token: 'abc123').id)
+
+      expect do
+        post api_v1_device_tokens_path, params: { token: '   ' }
+      end.not_to change(DeviceToken, :count)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(session[:push_device_token_id]).to eq(remembered)
+    end
+  end
+
   describe 'DELETE /api/v1/device_tokens/:id' do
     it 'removes the given token for the signed-in user' do
       create(:device_token, user: user, token: 'abc123')
