@@ -1285,18 +1285,26 @@ test.describe('angler journeys', () => {
     const pageFits = (width: number) => admin.evaluate((limit) => {
       const scrollWidth = document.documentElement.scrollWidth;
       if (scrollWidth <= limit) return 'fits';
+      // Anything past the layout width (clientWidth leaves out a classic
+      // scrollbar), outside a scroll container, text included.
+      const edge = Math.min(limit, document.documentElement.clientWidth) + 0.5;
       const clipped = (el: Element) => {
         for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
           if (getComputedStyle(up).overflowX !== 'visible') return true;
         }
         return false;
       };
+      const name = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].map((c) => `.${c}`).join('')}`;
+      const right = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Math.max(el.getBoundingClientRect().right, range.getBoundingClientRect().right);
+      };
       const wide = [...document.querySelectorAll('body *')]
-        .filter((el) => el.getBoundingClientRect().right > limit + 0.5 && !clipped(el))
-        .slice(0, 8)
-        .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].map((c) => `.${c}`).join('')}`
-          + ` (right ${Math.round(el.getBoundingClientRect().right)})`);
-      return `${scrollWidth}px wide: ${wide.join(', ')}`;
+        .filter((el) => right(el) > edge && !clipped(el))
+        .slice(-8)
+        .map((el) => `${name(el)} (right ${Math.round(right(el))})`);
+      return `${scrollWidth}px wide, layout ${document.documentElement.clientWidth}px: ${wide.join(', ')}`;
     }, width);
     const configured = admin.viewportSize() ?? { width: 1280, height: 720 };
     const widths = configured.width < 900 ? [360, 390, configured.width] : [configured.width];
