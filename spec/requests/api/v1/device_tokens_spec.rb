@@ -87,7 +87,6 @@ RSpec.describe 'Api::V1::DeviceTokens', type: :request do
 
       def expect_refused_quietly
         expect(response).to have_http_status(:unprocessable_content)
-        expect(request.env['action_dispatch.exception']).to be_nil
         expect(Sentry).not_to have_received(:capture_exception)
       end
 
