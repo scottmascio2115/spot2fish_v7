@@ -1236,7 +1236,8 @@ RSpec.describe AdminMetrics do
       queries
     end
 
-    it 'personal_bests_stats counts form catches with a length or weight over 7 days, excluding test and house accounts' do
+    it 'personal_bests_stats counts form catches with a length or weight over 7 days, ' \
+       'excluding test and house accounts' do
       first, second = create_list(:user, 2)
       log_catch(first, at: now - 1.hour, length: 20.5)
       log_catch(first, at: now - 7.days, via: 'smart_form_kept', weight: 3.2) # on the edge: counted

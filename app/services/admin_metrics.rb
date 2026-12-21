@@ -402,11 +402,7 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # queries whatever the number of catches: the before/after view for the
   # personal_bests flag.
   def personal_bests_per_week(weeks: WINBACK_WEEKS)
-    weekly = ->(scope) { scope.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week) }
-    all = weekly.call(personal_bests_catches).count
-    form = weekly.call(personal_bests_catches.where(PERSONAL_BESTS_FORM_SQL)).count
-    sized = weekly.call(personal_bests_catches.where(PERSONAL_BESTS_SIZED_SQL)).count
-    loggers = weekly.call(personal_bests_catches).distinct.count(:user_id)
+    all, form, sized, loggers = personal_bests_weekly_counts(weeks)
     all.to_h { |week, count| [week, personal_bests_row(count, form[week], sized[week], loggers[week])] }
   end
 
@@ -555,6 +551,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # Catches by AnglerActivity.anglers (the bite_mode_counts population), any time.
   def personal_bests_catches
     Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id))
+  end
+
+  # [all, form, form with a size, loggers], each { week start Date => count }
+  # over the weekly_active_anglers weeks: four grouped queries.
+  def personal_bests_weekly_counts(weeks)
+    by_week = personal_bests_catches.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week)
+    [by_week.count, by_week.where(PERSONAL_BESTS_FORM_SQL).count, by_week.where(PERSONAL_BESTS_SIZED_SQL).count,
+     by_week.distinct.count(:user_id)]
   end
 
   # One personal bests row from [all catches, form, form with a size, loggers].
