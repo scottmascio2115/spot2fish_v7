@@ -78,19 +78,53 @@ RSpec.describe 'Api::V1::DeviceTokens', type: :request do
       expect(session[:push_device_token_id]).to be_nil
     end
 
-    # Pins today's behaviour: neither the column nor the model limits length
-    # (real APNs tokens are 64 hex characters).
-    it 'stores an overlong token as given (no length limit today)' do
-      overlong = 'a' * 1000
+    # S2F-141: a token longer than DeviceToken::MAX_TOKEN_LENGTH (200, the hex
+    # form of APNs' 100-byte maximum) is a handled 422, not an exception.
+    describe 'with a token longer than 200 characters' do
+      let(:overlong) { 'a' * 1000 }
+
+      before { allow(Sentry).to receive(:capture_exception) }
+
+      def expect_refused_quietly
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(request.env['action_dispatch.exception']).to be_nil
+        expect(Sentry).not_to have_received(:capture_exception)
+      end
+
+      [['form params', {}], ['a JSON body', { as: :json }]].each do |label, options|
+        it "refuses an overlong token without saving or remembering it (#{label})" do
+          expect do
+            post api_v1_device_tokens_path, params: { token: overlong }, **options
+          end.not_to change(DeviceToken, :count)
+
+          expect_refused_quietly
+          expect(session[:push_device_token_id]).to be_nil
+        end
+
+        it "refuses an overlong token without saving or remembering it, keeping an earlier token (#{label})" do
+          post api_v1_device_tokens_path, params: { token: 'abc123' }
+          remembered = session[:push_device_token_id]
+
+          expect do
+            post api_v1_device_tokens_path, params: { token: overlong }, **options
+          end.not_to change(DeviceToken, :count)
+
+          expect_refused_quietly
+          expect(session[:push_device_token_id]).to eq(remembered)
+        end
+      end
+    end
+
+    it 'stores a token of exactly 200 characters' do
+      longest = 'f' * 200
 
       expect do
-        post api_v1_device_tokens_path, params: { token: overlong }
+        post api_v1_device_tokens_path, params: { token: longest }
       end.to change(user.device_tokens, :count).by(1)
 
       expect(response).to have_http_status(:no_content)
       stored = user.device_tokens.sole
-      expect(stored.token).to eq(overlong)
-      expect(stored.token.length).to eq(1000)
+      expect(stored).to have_attributes(token: longest, platform: 'ios')
       expect(session[:push_device_token_id]).to eq(stored.id)
     end
 

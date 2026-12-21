@@ -20,6 +20,19 @@ RSpec.describe DeviceToken, type: :model do
     end
   end
 
+  # S2F-141: APNs tokens may grow to 100 bytes, sent as 200 hex characters.
+  it 'refuses a token longer than 200 characters' do
+    device_token = build(:device_token, token: 'a' * 201)
+
+    expect(device_token).not_to be_valid
+    expect(device_token.errors.of_kind?(:token, :too_long)).to be(true)
+  end
+
+  it 'accepts a token of up to 200 characters' do
+    expect(build(:device_token, token: 'a' * 200)).to be_valid
+    expect(build(:device_token, token: SecureRandom.hex(32))).to be_valid
+  end
+
   it 'requires a platform' do
     [nil, ''].each do |missing|
       device_token = build(:device_token, platform: missing)
