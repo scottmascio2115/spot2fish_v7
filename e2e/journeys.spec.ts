@@ -1280,9 +1280,17 @@ test.describe('angler journeys', () => {
     // never scrolls sideways (journeys-mobile is a 412px phone).
     // Compare with the configured viewport, not window.innerWidth: a mobile
     // browser widens its layout viewport to fit content that overflows.
-    const viewport = admin.viewportSize()?.width ?? 0;
-    const pageWidth = await admin.evaluate(() => document.documentElement.scrollWidth);
-    expect(pageWidth, `/admin scroll width at a ${viewport}px viewport`).toBeLessThanOrEqual(viewport);
+    const configured = admin.viewportSize();
+    if (configured && configured.width < 900) {
+      for (const width of [360, 390, configured.width]) {
+        await admin.setViewportSize({ width, height: configured.height });
+        const pageWidth = await admin.evaluate(() => document.documentElement.scrollWidth);
+        expect(pageWidth, `/admin scroll width at a ${width}px viewport`).toBeLessThanOrEqual(width);
+      }
+    } else {
+      const pageWidth = await admin.evaluate(() => document.documentElement.scrollWidth);
+      expect(pageWidth, '/admin scroll width on desktop').toBeLessThanOrEqual(configured?.width ?? 0);
+    }
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
