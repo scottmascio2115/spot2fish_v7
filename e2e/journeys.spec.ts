@@ -1814,7 +1814,8 @@ test.describe('angler journeys', () => {
     const species = (fish as { name: string }).name;
     const angler = await signedInPage(browser, anglers.angler);
     const cards = angler.locator('turbo-frame[id^="catch_"]');
-    const card = (length: string) => cards.filter({ hasText: new RegExp(`\\b${length} in\\b`) });
+    // The card prints the stored float ("12.0 in").
+    const card = (length: string) => cards.filter({ hasText: new RegExp(`· ${length}(\\.0)? in\\b`) });
     const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
 
     // Logged from the logbook's own form, so the page stays put and the
