@@ -49,6 +49,7 @@ features:
       - spec/requests/account_*_spec.rb
       - spec/requests/login_throttle_spec.rb
       - spec/requests/forwarded_header_throttle_spec.rb
+      - spec/controllers/concerns/signup_ref_spec.rb
       - spec/requests/signup_source_spec.rb
       - spec/requests/signup_throttle_spec.rb
       - spec/migrations/add_signup_source_to_users_spec.rb
