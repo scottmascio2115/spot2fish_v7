@@ -419,6 +419,11 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
+      FeedSources leaves hidden authors out of every pool and scope (S2F-137):
+      anglers on either side of a block with the viewer (blocked_either_way_ids)
+      and smoke-test accounts other than the viewer, including a recast's
+      original author and the owner of a shared spot; read-side only, a follow
+      or share that outlived a block is filtered, never deleted.
       WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
       card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
       ?type= or paged requests, and it never touches seed/at/sources/items;
