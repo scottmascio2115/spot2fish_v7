@@ -24,6 +24,20 @@ RSpec.describe 'Onboarding tour', type: :request do
         expect(response.body).to include('Abraham.incompleteTours.push("skipper_intro")')
       end
 
+      # abraham.js is not turbo-tracked, so a Turbo visit from a layout without it
+      # runs this script before the runtime has loaded (S2F-136): everything it
+      # does sits behind one check, so it skips the tour instead of throwing.
+      it 'runs the whole tour script only once the tour runtime is loaded' do
+        get feed_path
+
+        script = Nokogiri::HTML(response.body).css('body script').map(&:text)
+                         .find { |text| text.include?('Abraham.tours["skipper_intro"]') }
+        body = script.strip
+        expect(body).to start_with('if (window.Abraham && window.Shepherd) {')
+        expect(body).to end_with('}')
+        expect(body.scan(/^if \(window\.Abraham && window\.Shepherd\) \{$/).size).to eq(1)
+      end
+
       it 'also renders the tour in the native app variant for first-run installers' do
         get feed_path, headers: { 'User-Agent' => 'Turbo Native iOS' }
 
