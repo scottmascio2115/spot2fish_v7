@@ -1,0 +1,93 @@
+---
+id: S2F-160
+title: A shared catch link opens a no-login page for that catch, and stops working the moment the catch should be hidden
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-021
+branch: card/S2F-160-public-catch-share-page
+depends_on: [S2F-150, S2F-163]   # S2F-150 (PR 386) adds app/helpers/catches_helper.rb, named in the flag entry; S2F-163 adds remember_signup_ref
+touches_schema: false
+ios: false
+flag: catch_share_link
+hard_stop: [gate_integrity, product]   # gate_integrity: new class: privacy entry in docs/feature_flags.yml; product: open question 1 (under-18s, missing birthdates)
+overlaps: [S2F-150, S2F-161, S2F-162]   # S2F-150 (PR 386) appends its own entry to docs/feature_flags.yml and edits docs/app_map.yml; config/routes.rb and rack_attack.rb are shared with S2F-161
+fixes_release: null
+release_attempt: 0
+sentry_issues: []
+skills: [spot-privacy, frontend, test]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+risk: null
+pr: null
+---
+
+## Why
+I-021 (picked by Scott 2026-12-19). `catches#show` needs a login, so a catch texted to a friend
+lands on a login wall. This card adds the page behind the link, without the photo (S2F-161) or
+the Share button (S2F-162). It carries the privacy rules, so nothing can hand out a link until
+they are live.
+
+## Acceptance criteria
+Each one is observable and has a Verify line naming the test that proves it.
+
+1. Given the flag is on for the catch's angler and the catch is public, a signed-out visitor who opens `/c/<token>` gets a 200 page showing the species, length and weight when present, the date caught, the angler's display name, the place (criterion 3) and one "Log your own catches on Spot2fish" button that goes to `/?ref=catch_share`. An angler with no display name is shown as "A Spot2fish angler", never the name derived from their email. Notes, bait, weather, time of day, and catch, user and spot ids do not appear in the HTML. The preview tags follow the same rules: `og:title`/`twitter:title` like "24 in walleye, caught by Dan", `og:description` with the place and date, and the existing logo as the image until S2F-161.
+   Verify: e2e: `e2e/journeys.spec.ts` "shared catch: a signed-out visitor opens the link and reaches sign-up" · integration: `spec/requests/catch_shares_spec.rb` "shows a public catch to a signed-out visitor", "never prints the email-derived name", "prints no notes, bait, weather or ids", "previews with the catch's own title and description", "the preview never names a private spot" · unit: `spec/services/catch_share_spec.rb` "names the angler by display name only"
+2. The same link answers the same 404 page, checked on every request, when the catch is private from the start, was turned private after sharing, has a pending report, or was deleted; when its angler deleted their account, is suspended from posting (`posting_suspended?`), is a smoke-test account or is under 18 by their birthdate (**depends on Scott's answer to open question 1**; this is the default); when the viewer is a signed-in member who blocked the angler or whom the angler blocked; when the flag is off for the angler; and when the token is malformed, altered or signed for another purpose. The 404 never says which. Any other signed-in member sees the public page. Making the catch public again, or an admin allowing the report, makes the same link work again.
+   Verify: e2e: `e2e/journeys.spec.ts` "shared catch: turning the catch private kills the link"; `e2e/pages.spec.ts` "a shared-catch link that is not valid is a 404 page" (runs against production too) · integration: `spec/requests/catch_shares_spec.rb` one example per case in "answers 404 when ...", including "answers 404 when the angler is under 18" (question 1a), plus "opens for an angler with no birthdate" (question 1b) and "works again once public or allowed"; `spec/requests/block_visibility_spec.rb` "a shared catch link is a 404 on either side of a block" · unit: `spec/services/catch_share_spec.rb` "is open only when every rule holds", "is closed to either side of a block", "is closed for an angler under 18 and opens on their 18th birthday" (question 1a), "is open for an angler with no birthdate" (question 1b)
+3. The place reads "City, State" only when the catch's spot is in `Spot.publicly_listed` (the same words for anyone, the owner included). For a private, shared, reported, deleted or smoke-owned spot, or no spot, or a listed spot with no city and state, it reads "a secret spot". The spot's name, notes, address, free-text location, slug, coordinates (exact or rounded) and map never appear.
+   Verify: e2e: `e2e/journeys.spec.ts` "shared catch: a private spot is only ever a secret spot" · integration: `spec/requests/catch_shares_spec.rb` "names the city and state of a listed spot", "says a secret spot for a private, shared, reported, deleted or missing spot"; `spec/routing/location_privacy_sweep_spec.rb` (new entry) · unit: `spec/services/catch_share_spec.rb` "place never falls back to address or free-text location"
+4. Crawlers, caches, referrers and analytics: 200 and 404 answers carry `X-Robots-Tag: noindex, noarchive`, `Cache-Control` with `no-store` and never `public`, and `Referrer-Policy: strict-origin`. Neither the page nor its 404 loads an analytics script, even in production with analytics configured. The page is in neither the sitemap nor any public page's links, and `robots.txt` does not disallow `/c/`.
+   Verify: integration: `spec/requests/catch_shares_spec.rb` "sends noindex, no-store and strict-origin on 200 and 404", "loads no analytics on the page", "loads no analytics on the 404"; `spec/requests/sitemap_spec.rb` "lists no shared catch"
+5. One address asking for more than 120 `/c/` pages a minute gets a 429; a `.html` suffix, trailing slash or HEAD request does not dodge the limit.
+   Verify: integration: `spec/requests/catch_share_throttle_spec.rb` "throttles the 121st request in a minute", "counts suffix, slash and HEAD variants"
+6. Arriving signed out on a working share page counts as arriving from `catch_share`, so a sign-up in the same browser session is recorded even if the visitor used the header's "Get started" (unless the browser sends Do Not Track or Global Privacy Control, S2F-163). A 404 link records nothing.
+   Verify: integration: `spec/requests/catch_shares_spec.rb` "a sign-up after opening the page is recorded as catch_share", "a dead link records nothing"
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+- Route: `get 'c/:token', to: 'catch_shares#show', as: :catch_share`. `CatchSharesController < BasePublicController`; GET only.
+- Token: `catch.signed_id(purpose: :catch_share)`, no expiry, no table. `Catch.find_signed(token, purpose: :catch_share)`. Name the param `token`: `filter_parameters` and `StructuredLog.scrub_path` then keep it out of the logs.
+- All rules live in `app/services/catch_share.rb`: `CatchShare.find!(token, viewer:)` (raises `ActiveRecord::RecordNotFound`), `CatchShare.token_for(catch)`, `#place`, `#angler_name`. The controller adds none. Preload `:fish` and `:user`.
+- Flag: `FeatureFlag.enabled?(:catch_share_link, catch.user)`, the catch's ANGLER, never `current_user`. A signed-out visitor is only "in" at `on`, so checking the viewer would make every link sent at the admins and 25% stages a 404. Off still kills every link.
+- Flag class is `privacy`: it shows one member's data, on a page open to anyone. It is not `ui`. Scott approves this entry and every later stage. Append exactly one entry, after all existing ones, with no other edit to the file: `added`, `summary`, `class: privacy`, `code` (`app/controllers/catch_shares_controller.rb`, `app/services/catch_share.rb`, `app/views/catch_shares/**`, `app/controllers/catches_controller.rb`, `app/views/catches/_catch.html.erb`, `app/helpers/catches_helper.rb`), `metric: /admin Shared catch signups panel (S2F-164)`. Listing the three `catches` files now saves S2F-162 an edit to a gate file. `flag_registry_spec.rb` fails on a path that matches nothing, so PR 386, which adds the helper, must be merged first.
+- Place: `Spot.publicly_listed.find_by(id: catch.spot_id)`, then its `city` and `state` columns only. Do not use `Spot#location_label`: it falls back to the free-text `location` and `address`.
+- `Referrer-Policy` is `strict-origin`, not the `no-referrer` that `/unsubscribe` uses. Under `no-referrer` a Turbo visit from here to the landing page keeps the policy, and the sign-up form (`data-turbo: false`) would post `Origin: null`, which Rails refuses.
+- `Cache-Control: private, no-store`; do not call `cache_public` or `cache_listing`. `noindex` only works if crawlers may fetch the page, and some preview fetchers obey `robots.txt`, so add no Disallow line.
+- `content_for :skip_analytics` on the page and on its 404: the analytics tag sends the full URL, token included, and a dead link's token works again if the catch is made public again. The shared `errors/not_found` does not set it, so `CatchSharesController` overrides `render_public_not_found` to render `catch_shares/not_found`, which sets `skip_analytics` and then renders the `errors/not_found` template. Leave the shared template and `BasePublicController` as they are. `spec/requests/font_loading_spec.rb` shows how to test the analytics tag.
+- No avatar on the page, although the idea lists one: avatars stay visible while unscreened and are served from permanent file URLs. Name only.
+- Until S2F-161 the page shows no photo and no note about one.
+- Call S2F-163's `remember_signup_ref('catch_share')` after `find!` succeeds, for signed-out visitors only.
+- Rack::Attack: `throttle('catch_shares/ip', limit: 120, period: 1.minute)` on GET and HEAD paths under `/c/`, using `route_path` and `client_ip`. The limit is loose because chat apps fetch previews from shared addresses.
+- Refiner's defaults for open question 1, used unless Scott answers otherwise: (a) an angler under 18 by `User#age` has no working link (404, no button), checked on every request, so links open on their 18th birthday; (b) an angler with no birthdate (`age` is nil) is allowed. If Scott answers differently, change criterion 2 and its question 1 examples to match before building.
+- Judge: the `gate_integrity` stop is confirmed and covers only the one new `catch_share_link` entry (class `privacy`, outside `NewFlagEntries::LOOP_CLASSES`). Any other gate path, `config/mutation.yml` included, sends the card back.
+
+## Out of scope
+- The photo (S2F-161), the Share button (S2F-162), a "get the app" badge, comments, likes or a report form on the page.
+- Opening `/c/` links in the iOS app (`WellKnownController::APP_PATHS` stays as is).
+- Revoking one link while the catch stays public: turning the catch private is the off switch.
+
+## Open questions
+1. For Scott, two parts:
+   a. May anglers aged 13 to 17 share a catch to a page anyone can open? Default if unanswered: no.
+   b. If not, what about an account with no birthdate, whose age we cannot know? Self-service sign-up requires one, but accounts the system creates (trip invites, for example) are exempt (`User#age_gated`), and we have no count of them. Default if unanswered: they may share. The stricter choice is no link until they have a birthdate on file.
+
+## Notes for the developer
+- Files: `config/routes.rb`, `app/controllers/catch_shares_controller.rb`, `app/services/catch_share.rb`, `app/views/catch_shares/show.html.erb`, `app/views/catch_shares/not_found.html.erb`, `config/initializers/rack_attack.rb`, `docs/feature_flags.yml`, `docs/app_map.yml`, a new SCSS partial if needed.
+- Sweeps that fail until the route is listed: `spec/support/route_access.rb` (PUBLIC, with the reason), `location_privacy_sweep_spec.rb`, `native_variant_sweep_spec.rb`, `ownership_sweep_spec.rb` if it picks the route up, `e2e/route_coverage.yml`.
+- Invariants: spot privacy; `Spot2fish/PublicSpotScope`; `not_under_review`; blocks both ways; `ensure_eula!` is skipped by `BasePublicController` on purpose; prosopite. Feed seed/anchor and Skipper caps are not touched.
+- Sentry events can carry the request path, and so the token. It grants only this page, which re-checks every rule, so that is accepted.
+- Run `/privacy-audit` on the diff.
+- Judge: have that audit also check the browser Back button. After a Turbo visit from `/c/` to the landing page, the analytics script is loaded there, and going Back could report the `/c/` URL. This is not confirmed; if it happens, make the visits from this page full page loads.
+- PR 386 (S2F-150) merges first; add the flag entry after its `personal_bests` entry.
+
+## Log
+- 2026-12-21 refiner: created
+- 2026-12-21 judge: revise (gate 1 round 1); needs Scott as well (gate_integrity: privacy flag entry; product: open question 1). Fixes:
+  1. 8 criteria, cap 6: fold 4 (blocks) into 2 (same 404) and 6 (preview title and description) into 1 (same content rules). Keep every Verify example.
+  2. The under-18 default is only a design note, so nothing tests it. Add it to criterion 2's 404 list with a request and a unit example, marked as depending on Scott's answer to question 1.
+  3. Put the missing-birthdate case into question 1: the code lets an account have no birthdate (`User#age_gated` exempts system-created ones; no count available), and the card allows them without asking Scott.
+  4. Criterion 5 must say the 404 page loads no analytics either. `BasePublicController#render_public_not_found` renders `errors/not_found`, which does not set `skip_analytics`, so a dead link's token would go to the analytics provider, and that token works again if the catch is made public again.
+  5. Add `app/helpers/catches_helper.rb` to the flag entry's `code` list (it exists once PR 386 merges), because S2F-162 changes it and may not edit the entry.
+- 2026-12-21 refiner: gate 1 fixes 1 to 5 applied. Now 6 criteria (blocks in 2, preview in 1); fix 5 also makes S2F-150 a dependency, because the flag registry spec refuses a `code` path that does not exist yet
+- 2026-12-21 judge: approve (gate 1 round 2): fixes 1 to 5 all applied; 6 criteria with Verify paths. Conditional: no development until Scott answers question 1 (a and b) and approves the `catch_share_link` privacy flag entry, and PR 386 has merged. An answer other than the defaults changes criterion 2 and its examples first. Judge added one audit note
+
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
