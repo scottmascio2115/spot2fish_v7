@@ -1170,6 +1170,57 @@ test.describe('angler journeys', () => {
     expect(guessed.failed_attempts).toBe(5);
   });
 
+  // S2F-129: in-app account deletion (App Store guideline 5.1.1(v)), clicked
+  // the way an angler does it: Edit Profile -> Account settings -> Delete
+  // Account, through Turbo's confirm dialog. A throwaway seeded angler with no
+  // content, so the destroy cascade stays small.
+  test('account deletion: an angler deletes their account from Account settings, is signed out, and cannot sign back in; a dismissed confirm deletes nothing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'leaver' }]);
+    const leaver = anglers.leaver;
+    const page = await signedInPage(browser, leaver);
+
+    await page.goto('/me/edit');
+    await page.getByRole('link', { name: /Account settings/ }).click();
+    await expect(page).toHaveURL(/\/users\/edit$/);
+    const deleteAccount = page.getByRole('button', { name: /Delete Account/ });
+    await expect(deleteAccount).toBeVisible();
+
+    // Dismissed: nothing happens, the angler is still here and still signed in.
+    let dismissedMessage = '';
+    page.once('dialog', async (dialog) => {
+      dismissedMessage = dialog.message();
+      await dialog.dismiss();
+    });
+    await deleteAccount.click();
+    await expect.poll(() => dismissedMessage).toMatch(/^Permanently delete your account\?/);
+    await expect(page).toHaveURL(/\/users\/edit$/);
+    await expect(deleteAccount).toBeVisible();
+    await page.goto('/feed');
+    await expect(page).toHaveURL(/\/feed$/);
+
+    // Accepted: the account is gone and the browser is signed out on the home page.
+    await page.goto('/users/edit');
+    let acceptedMessage = '';
+    page.once('dialog', async (dialog) => {
+      acceptedMessage = dialog.message();
+      await dialog.accept();
+    });
+    await deleteAccount.click();
+    await expect(page).toHaveURL(new URL('/', page.url()).href);
+    expect(acceptedMessage).toMatch(/^Permanently delete your account\?/);
+    await expectFlash(page, 'Bye! Your account has been successfully cancelled.');
+    await page.goto('/feed');
+    await expect(page).toHaveURL(/\/users\/sign_in$/);
+
+    // The deleted account's email and password no longer sign in: a failed
+    // sign-in comes back to the landing page's login tab (LandingFailureApp).
+    await submitSignIn(page, leaver.email, PASSWORD);
+    await expectFlash(page, 'Invalid Email or password.');
+    await expect(page).toHaveURL(/\/\?auth=login$/);
+    await expect(page.locator('#login_user_email')).toBeVisible();
+  });
+
   test('admin: dashboard, analytics, reports queue; everyone else is refused', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'admin', admin: true }, { key: 'author' }, { key: 'reporter' }]);
