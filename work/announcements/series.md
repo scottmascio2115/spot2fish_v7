@@ -2,7 +2,7 @@
 
 Scott (2026-12-21): every blog post and LinkedIn post builds on the one before it, so the collection reads as one story of building Spot2Fish with a team of AI agents. Read this file before choosing or writing a post, and add the new post's row when its PR is opened.
 
-Each new post opens by picking up where the last one ended (a line or two, in Scott's voice, not a recap), and ends on the problem or question that leads into the next one. On /blog, `position` follows this order.
+Each new post opens by picking up where the last one ended (a line or two, in Scott's voice, not a recap), and ends on the problem or question that leads into the next one. `position` in each post's front matter is its number here. /blog lists the newest post first (Scott, 2026-12-21).
 
 | # | Blog post (slug) | Where it leaves off |
 |---|---|---|

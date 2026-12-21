@@ -22,7 +22,16 @@ Scott (2026-12-20): the blog post comes first, and the LinkedIn post is written 
 
 **Step 2, the LinkedIn post, once the blog post is live** (`curl -s -o /dev/null -w '%{http_code}' https://www.spot2fish.com/blog/<slug>` answers 200; check an hour after Scott merges).
 
-6. Spawn the `announcer` with `linkedin <blog post path>`: a short LinkedIn post that tells the story briefly and links the live blog post at the end, using the post's images.
+6. Get the three most viewed blog posts from production view counts (`BlogPageView.totals`, the "Blog views" panel on /admin; ties go to the newer post). A cloud session can't read /admin or Heroku logs: run a read-only one-off dyno (Heroku API, `attach: false`, `bin/rails runner`) that ranks the posts and signals the answer by exiting at a time agreed in advance, then poll the dyno's state (the method is in project memory, `user_outreach.md`). If that fails, ask Scott for the top three from /admin.
+   Spawn the `announcer` with `linkedin <blog post path>` and those three titles: a short LinkedIn post that tells the story briefly and links the live blog post, using the post's images. Every LinkedIn post ends with the list (Scott, 2026-12-21, "so people come back"), after the blog link and before the hashtags:
+
+   ```
+   Most viewed Spot2Fish Engineering Blog posts
+
+   1. <title>
+   2. <title>
+   3. <title>
+   ```
 7. Run `bin/linkedin-post check <draft>` and `bin/untrusted-scan <draft>`. Commit the draft to `work/announcements/` on a branch and open a records PR.
 8. Show Scott the whole `## Post` text and the images (copy them to `/mnt/project-files/linkedin/<date>/` and attach them). Ask: "post it", or what to change.
 

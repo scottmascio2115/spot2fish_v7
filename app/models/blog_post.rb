@@ -15,9 +15,9 @@ require 'yaml'
 # spec/models/blog_post_spec.rb fails on a post that is missing one, links an
 # image that isn't in public/blog/<slug>/, or has incomplete front matter.
 #
-# /blog lists posts in story order (Scott, 2026-12-20: "the order tells a
-# story on how we progressed"): by the `position` front matter, 1 first. A post
-# without one goes after the numbered ones, oldest first.
+# /blog lists the most recent post first (Scott, 2026-12-21). Posts with the
+# same date go by the `position` front matter, the later one in the series
+# first (`position` is the post's number in the series, work/announcements/series.md).
 class BlogPost
   DIR = Rails.root.join('content/blog')
   SECTIONS = ['Problem', 'Solution', 'Product lesson learned', 'Technical lesson learned'].freeze
@@ -40,7 +40,7 @@ class BlogPost
   end
 
   def self.load_all(dir)
-    Pathname(dir).glob('*.md').map { |file| from_file(file) }.sort_by(&:story_order)
+    Pathname(dir).glob('*.md').map { |file| from_file(file) }.sort_by(&:newest_first)
   end
 
   def self.from_file(file)
@@ -61,7 +61,7 @@ class BlogPost
 
   def published? = @published
 
-  def story_order = [position || Float::INFINITY, date, slug]
+  def newest_first = [-date.jd, -(position || 0), slug]
 
   # Section headings in the order they appear.
   def headings = body.scan(/^## (.+?)\s*$/).flatten
