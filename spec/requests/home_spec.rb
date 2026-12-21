@@ -47,6 +47,28 @@ RSpec.describe 'Home', type: :request do
       expect(response.body).to include('data-us-map-teaser-value="true"')
       expect(response.body).to include(public_spots_map_path)
     end
+
+    it 'remembers a known ref for the sign-up that may follow, without changing the page' do
+      get root_path(ref: 'catch_share')
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('data-controller="auth-toggle"')
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
+
+    it 'renders for an unknown ref and remembers nothing' do
+      get root_path(ref: 'newsletter')
+
+      expect(response).to have_http_status(:ok)
+      expect(session[:signup_ref]).to be_nil
+    end
+
+    it 'keeps the remembered ref when the visitor comes back without one' do
+      get root_path(ref: 'catch_share')
+      get root_path
+
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
   end
 
   describe 'static pages' do
