@@ -89,6 +89,12 @@ RSpec.describe EnvNumber do
       end
     end
 
+    it 'float: a number too large for a Float (Infinity) falls back like any other' do
+      result = nil
+      expect { result = rate('1e400') }.to output(/^#{Regexp.escape(warning)}/).to_stderr
+      expect(result).to eq(0.1)
+    end
+
     it 'float: the warning never contains the raw value' do
       expect { rate('7.31415') }.not_to output(/7\.31415/).to_stderr
     end
