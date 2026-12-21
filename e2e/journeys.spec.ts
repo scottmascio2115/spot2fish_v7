@@ -2014,4 +2014,43 @@ test.describe('angler journeys', () => {
     await expectFlash(page, 'Signed out successfully.');
     expect(landingLoads).toHaveLength(1);
   });
+
+  // QA (S2F-136, criterion 5) at both widths: abraham.js is untracked, so the
+  // move from /admin (no tour runtime) to the feed is a Turbo visit that appends
+  // the runtime late. The inline tour script must skip instead of throwing; the
+  // tour opens on the next full load. On mobile the Feed link is in the drawer.
+  test('landing-page notices: an admin with the tour pending goes from /admin to the feed by a Turbo visit without a script error, and the tour opens on the next full load', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'boss', admin: true, tour: false }]);
+    const page = await signedInPage(browser, anglers.boss);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/admin');
+    await expect(page.locator('.admin__main')).toBeVisible();
+
+    const origin = new URL(page.url()).origin;
+    const feedDocuments: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (request.resourceType() === 'document' && url.origin === origin && url.pathname === '/feed') {
+        feedDocuments.push(request.url());
+      }
+    });
+
+    if (isMobile(testInfo)) {
+      await page.locator('.m3-app-bar__menu').click();
+      await page.locator('#nav-drawer a[href="/feed"]').click();
+    } else {
+      await page.locator('.m3-app-bar__nav a[href="/feed"]').click();
+    }
+    await expect(page).toHaveURL(`${origin}/feed`);
+    await expect(page.locator("[aria-label='Filter feed by type']")).toBeVisible();
+    await page.waitForTimeout(1000); // sleep-ok: proving no error and no tour on the Turbo visit needs a wait
+    expect(errors).toEqual([]);
+    expect(feedDocuments, 'the move to the feed was a Turbo visit, not a reload').toEqual([]);
+    await expect(page.locator('.shepherd-element')).toHaveCount(0);
+
+    await page.goto('/feed');
+    await expect(page.locator('.shepherd-element').filter({ hasText: 'Welcome aboard!' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

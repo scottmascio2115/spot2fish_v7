@@ -41,6 +41,25 @@ RSpec.describe 'Turbo-tracked head assets', type: :request do
       .to eq(feed: landing, account: landing, public_page: landing, admin: landing)
   end
 
+  # QA (S2F-136): the rule holds beyond the one page per layout above, on the
+  # other pages a redirect to / starts from or passes through: the sign-in and
+  # terms pages, the unsubscribe form, the public catalogue pages, and the
+  # signed-in pages that add the (untracked) Google Maps script.
+  it 'tracks the landing page set on every other web page a visitor or angler moves between' do
+    landing = tracked_on(root_path)
+    signed_out = [new_user_session_path, terms_and_conditions_path, email_enroll_path, blog_path,
+                  fish_index_path, public_spots_path, fishing_spot_finder_path]
+    tracked = signed_out.index_with { |path| tracked_on(path) }
+
+    sign_in create(:user, agreed_to_terms: true)
+    [spots_path, feed_path(type: 'public_spots'), catches_path, faq_path].each do |path|
+      tracked[path] = tracked_on(path)
+    end
+
+    expect(landing).not_to be_empty
+    expect(tracked).to eq(tracked.keys.index_with { landing })
+  end
+
   it 'loads the tour runtime on the feed untracked and without defer, ahead of the application bundle' do
     sign_in create(:user, agreed_to_terms: true)
     get feed_path
