@@ -7,6 +7,9 @@ import { application } from "./application"
 import AuthToggleController from "./auth_toggle_controller"
 application.register("auth-toggle", AuthToggleController)
 
+import BlogViewController from "./blog_view_controller"
+application.register("blog-view", BlogViewController)
+
 import Bridge__GeolocationController from "./bridge/geolocation_controller"
 application.register("bridge--geolocation", Bridge__GeolocationController)
 

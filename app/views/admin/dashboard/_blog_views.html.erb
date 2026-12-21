@@ -1,0 +1,24 @@
+<%# Counts per blog page only: no visitor rows, IPs or browsers (BlogPageView
+    stores none). Posts show their count publicly from
+    BlogPageView::PUBLIC_THRESHOLD views. %>
+<section class="admin-section" id="blog-views">
+  <h2 class="admin-section__title">Blog views</h2>
+  <p class="admin-chart__hint">Visitors to the engineering blog, each counted once a day per page, signed in or not. Bots and admins are not counted. A post's count shows under its title once it reaches <%= BlogPageView::PUBLIC_THRESHOLD %>.</p>
+  <div class="m3-table-wrap">
+    <table class="m3-table">
+      <thead>
+        <tr><th>Page</th><th>All time</th><th>Last 7 days</th><th>Shown publicly</th></tr>
+      </thead>
+      <tbody>
+        <% metrics.blog_view_stats.each do |row| %>
+          <tr>
+            <td><%= row[:label] %></td>
+            <td><%= number_with_delimiter(row[:total]) %></td>
+            <td><%= number_with_delimiter(row[:last_7d]) %></td>
+            <td><%= row[:shown] ? 'Yes' : 'No' %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>

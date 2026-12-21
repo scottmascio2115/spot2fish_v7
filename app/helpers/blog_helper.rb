@@ -14,6 +14,12 @@ module BlogHelper
                    attributes: %w[href src alt title id rel])
   end
 
+  # "1,234 views" for a post past BlogPageView::PUBLIC_THRESHOLD, else nil.
+  def blog_view_count(total)
+    count = BlogPageView.public_count(total)
+    count && "#{number_with_delimiter(count)} views"
+  end
+
   def blog_post_schema(post)
     blog_post_base_schema(post).merge(
       author: { '@type': 'Person', name: 'Scott Mascio', url: AgenticFlowsHelper::LINKEDIN_URL },
