@@ -400,6 +400,29 @@ RSpec.describe FeedSources, type: :service do
       expect(hydrated.map { ref(it) }.uniq.size).to eq(hydrated.size)
     end
 
+    it 'hydrate drops a catch, a trophy and a recast (via its post) reported mid-scroll' do
+      kept = text_post(angler_a)
+      catch = public_catch(angler_a)
+      trophy = trophy_on(public_catch(angler_a))
+      recast = create(:recast, user: angler_a, post: text_post(stranger), created_at: at(1800))
+      page = [ref(catch), ref(kept), ref(trophy), ref(recast)]
+
+      report!(catch)
+      report!(trophy)
+      report!(recast.post)
+
+      expect(sources.hydrate(page)).to eq([kept])
+    end
+
+    it 'hydrate keys records by type and id, so a post and a catch sharing an id both come back in ref order' do
+      shared_id = 900_001
+      post = create(:post, id: shared_id, user: angler_a, created_at: at(3600))
+      catch = create(:catch, :public, id: shared_id, user: angler_a, created_at: at(3600))
+
+      expect(sources.hydrate([ref(catch), ref(post)])).to eq([catch, post])
+      expect(sources.hydrate([ref(post), ref(catch)])).to eq([post, catch])
+    end
+
     it 'returns nothing for an empty page' do
       expect(sources.hydrate([])).to eq([])
     end
