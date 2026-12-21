@@ -61,6 +61,7 @@ module CoverageFloor
     'app/services/public_spot_search.rb' => { line: 100, branch: 100 },
     'app/helpers/spots_helper.rb' => { line: 100, branch: 83 },
     'app/helpers/seo_helper.rb' => { line: 100, branch: 71 },
+    'app/services/feed_sources.rb' => { line: 100, branch: 83 },
 
     # Moderation and blocking
     'app/controllers/blocks_controller.rb' => { line: 100 },
