@@ -1307,7 +1307,18 @@ test.describe('angler journeys', () => {
       const wide = (free.length ? free : past.filter((el) => getComputedStyle(el).position !== 'static'))
         .slice(-8)
         .map((el) => `${name(el)} (${getComputedStyle(el).position}, right ${Math.round(right(el))}, in ${el.parentElement ? name(el.parentElement) : '-'})`);
-      return `${scrollWidth}px wide, layout ${document.documentElement.clientWidth}px: ${wide.join(', ')}`;
+      // Which part of the page is it: hide each child of the main column in
+      // turn (restored before returning, so a retry sees the same page).
+      const culprits = [...document.querySelectorAll('.admin__main > *, .admin > *, body > *')].filter((el) => {
+        const html = el as HTMLElement;
+        const before = html.style.display;
+        html.style.display = 'none';
+        const fits = document.documentElement.scrollWidth <= limit;
+        html.style.display = before;
+        return fits;
+      }).map(name);
+      return `${scrollWidth}px wide, layout ${document.documentElement.clientWidth}px, body ${Math.round(document.body.getBoundingClientRect().right)}: `
+        + `${wide.join(', ')}; fits without: ${culprits.join(', ')}`;
     }, width);
     const configured = admin.viewportSize() ?? { width: 1280, height: 720 };
     const widths = configured.width < 900 ? [360, 390, configured.width] : [configured.width];
