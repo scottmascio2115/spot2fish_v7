@@ -455,6 +455,7 @@ features:
     specs:
       - spec/requests/discover_spec.rb
       - spec/services/angler_ranker_spec.rb
+      - spec/services/angler_stats_spec.rb
       - spec/services/angler_search_spec.rb
       - spec/system/anglers_directory_spec.rb
     skills: [feed]
@@ -691,6 +692,7 @@ features:
       - spec/requests/reports_limit_spec.rb
       - spec/requests/admin_reports_query_growth_spec.rb
       - spec/helpers/reports_helper_spec.rb
+      - spec/services/report_queue_preload_spec.rb
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
@@ -970,6 +972,7 @@ features:
       - spec/services/moon_phase_spec.rb
       - spec/services/winter_species_notes_spec.rb
       - spec/helpers/fish_helper_spec.rb
+      - spec/helpers/home_helper_spec.rb
       - spec/helpers/seo_helper_spec.rb
       - spec/requests/home_spec.rb
       - spec/requests/public_spots_spec.rb
