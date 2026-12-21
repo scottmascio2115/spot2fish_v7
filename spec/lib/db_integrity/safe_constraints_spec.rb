@@ -407,4 +407,75 @@ RSpec.describe DbIntegrity::SafeConstraints, :without_transaction do
       expect(indexes('lk_items')).to match([['index_lk_items_on_a', false, true, a_string_including('(a)')]])
     end
   end
+
+  # QA (S2F-135): properties the module's comments promise that the examples
+  # above do not observe. Each one fails if the helper drops the step.
+  describe 'safety properties (QA)' do
+    it 'enforce_not_null adds the check NOT VALID before deleting and validates it before SET NOT NULL' do
+      connection.execute('CREATE TABLE nn_items (id bigserial PRIMARY KEY, label integer)')
+      connection.execute('INSERT INTO nn_items (id, label) VALUES (1, 41), (2, NULL)')
+      at_delete = nil
+      at_set_not_null = nil
+      allow(migration).to receive(:delete_in_batches).and_wrap_original do |original, *args, **kwargs|
+        at_delete = constraints('nn_items')
+        original.call(*args, **kwargs)
+      end
+      allow(migration).to receive(:change_column_null).and_wrap_original do |original, *args|
+        at_set_not_null = constraints('nn_items')
+        original.call(*args)
+      end
+
+      migration.enforce_not_null('nn_items', 'label', key: 'id')
+
+      # New NULLs are refused before the existing ones are deleted (no window) ...
+      expect(at_delete).to eq([['c', 'nn_items_label_not_null', false]])
+      # ... and SET NOT NULL reuses a validated check instead of scanning under ACCESS EXCLUSIVE.
+      expect(at_set_not_null).to eq([['c', 'nn_items_label_not_null', true]])
+      expect(constraints('nn_items')).to eq([])
+    end
+
+    it 'enforce_foreign_key adds the key before deleting orphans and honours on_delete' do
+      connection.execute('CREATE TABLE fk_parents (id bigserial PRIMARY KEY)')
+      connection.execute('CREATE TABLE fk_children (id bigserial PRIMARY KEY, parent_id bigint)')
+      connection.execute('INSERT INTO fk_parents (id) VALUES (1), (2)')
+      connection.execute('INSERT INTO fk_children (id, parent_id) VALUES (1, 1), (2, 2), (3, 900)')
+      at_delete = nil
+      allow(migration).to receive(:delete_in_batches).and_wrap_original do |original, *args, **kwargs|
+        at_delete = constraints('fk_children').map { |type, _name, valid| [type, valid] }
+        original.call(*args, **kwargs)
+      end
+
+      migration.enforce_foreign_key('fk_children', 'fk_parents', column: 'parent_id', on_delete: :cascade, key: 'id')
+
+      expect(at_delete).to eq([['f', false]])
+      expect(connection.select_value(
+               "SELECT confdeltype FROM pg_constraint WHERE conrelid = to_regclass('fk_children') AND contype = 'f'"
+             )).to eq('c')
+      connection.execute('DELETE FROM fk_parents WHERE id = 1')
+      expect(ids('fk_children')).to eq([2])
+    end
+
+    it 'builds and drops indexes concurrently' do
+      connection.execute('CREATE TABLE lk_items (id bigserial PRIMARY KEY, a integer, b integer)')
+      connection.execute('INSERT INTO lk_items (id, a, b) VALUES (1, 7, 1), (2, 7, 1), (3, 8, 2)')
+      leave_invalid_unique_index('lk_items', 'a', 'index_lk_items_on_a')
+      allow(migration).to receive(:add_index).and_call_original
+      allow(migration).to receive(:remove_index).and_call_original
+
+      migration.build_lookup_index('lk_items', 'a')
+      migration.build_unique_index('lk_items', %w[a b], name: 'index_lk_items_on_a_and_b') do
+        migration.delete_duplicates('lk_items', %w[a b], key: 'id')
+      end
+
+      expect(migration).to have_received(:remove_index)
+        .with('lk_items', hash_including(name: 'index_lk_items_on_a', algorithm: :concurrently))
+      expect(migration).to have_received(:add_index)
+        .with('lk_items', 'a', hash_including(name: 'index_lk_items_on_a', algorithm: :concurrently))
+      expect(migration).to have_received(:add_index)
+        .with('lk_items', %w[a b], hash_including(unique: true, algorithm: :concurrently))
+      expect(migration).to have_received(:add_index).twice
+      expect(indexes('lk_items').map { |name, unique, valid, _def| [name, unique, valid] })
+        .to eq([['index_lk_items_on_a', false, true], ['index_lk_items_on_a_and_b', true, true]])
+    end
+  end
 end
