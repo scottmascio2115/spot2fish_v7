@@ -61,6 +61,7 @@ RSpec.describe PersonalBests do
     it 'ignores catches without a length or weight' do
       log(length: nil, weight: nil)
       expect(best).to be_nil
+      expect(pb).to be_nil
 
       measured = log(weight: 1)
       log(length: nil, weight: nil, at: 1.minute.ago)
