@@ -119,6 +119,38 @@ RSpec.describe 'Account deletion', type: :request do
     expect(User.exists?(user.id)).to be(true)
   end
 
+  # S2F-129 QA: DELETE /users acts on the signed-in angler only. An id smuggled
+  # into the params never reaches another account, and that angler can still
+  # sign in afterwards.
+  it 'deletes only the signed-in angler, whatever id the request carries' do
+    other = create(:user)
+
+    expect do
+      delete user_registration_path, params: { id: other.id, user: { id: other.id, email: other.email } }
+    end.to change(User, :count).by(-1)
+
+    expect(User.exists?(user.id)).to be(false)
+    expect(User.exists?(other.id)).to be(true)
+
+    post user_session_path, params: { user: { email: other.email, password: 'password' } }
+    get feed_path
+    expect(response).to have_http_status(:ok)
+  end
+
+  # S2F-129 QA: a second device still signed in to the deleted account is cut
+  # off on its next request, not left browsing as a user that no longer exists.
+  it "signs out the deleted account's other sessions" do
+    other_device = open_session
+    other_device.post user_session_path, params: { user: { email: user.email, password: 'password' } }
+    other_device.get feed_path
+    expect(other_device.response).to have_http_status(:ok)
+
+    delete user_registration_path
+
+    other_device.get feed_path
+    expect(other_device.response).to redirect_to(new_user_session_path)
+  end
+
   # App Store guideline 5.1.1(v): account deletion must be reachable in-app.
   describe 'the Delete Account control' do
     it 'is offered on the account page with a confirmation' do
