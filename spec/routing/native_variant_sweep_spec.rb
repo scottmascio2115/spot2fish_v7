@@ -17,8 +17,6 @@ require 'rails_helper'
 RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type: :request do
   include ActiveSupport::Testing::TimeHelpers
 
-  native_ua = CsrfProbe::Sweep::NATIVE_UA
-
   # 'controller#action' => block returning the paths to request (run in the
   # example, so it can use the records below).
   pages = {
@@ -133,6 +131,7 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
   # fail under the native UA and still succeed under the web UA.
   known_native_failures = {}
 
+  let(:native_ua) { CsrfProbe::Sweep::NATIVE_UA }
   let(:owner)   { create(:user, display_name: 'Owner Olive') }
   let(:admin)   { create(:user, :admin, display_name: 'Admin Ada') }
   let(:species) { create(:fish, name: 'Sweepfish') }
@@ -173,7 +172,31 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
   end
 
   def native_get(path)
-    get path, headers: { 'User-Agent' => CsrfProbe::Sweep::NATIVE_UA }
+    get path, headers: { 'User-Agent' => native_ua }
+  end
+
+  # Request specs re-raise unrescued exceptions (show_exceptions = :rescuable in
+  # config/environments/test.rb) instead of answering 500, and a page that breaks
+  # only in the app usually breaks by raising (template error, prosopite N+1).
+  # Count a raise as the 500 production would answer.
+  def native_status(path)
+    native_get(path)
+    response.status
+  rescue StandardError
+    500
+  end
+
+  # Devise's sign_in in a request spec only lasts until a request writes the
+  # session back, and a request that raised never did, so sign in again before
+  # each request that must run as the requester.
+  def signed_in_get(key, path)
+    sign_in requester(key)
+    get path
+  end
+
+  def expect_still_signed_in(key, path)
+    expect(response.location.to_s).not_to(start_with(new_user_session_url),
+                                          "#{key}: GET #{path} sent the requester to sign in (session or terms lost)")
   end
 
   def html_page?
@@ -184,6 +207,7 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
     native_get(path)
 
     expect(response.status).to be_between(200, 399), "#{key}: GET #{path} answered #{response.status} in the app"
+    expect_still_signed_in(key, path)
     expect_app_layout(key, path) if check_chrome && html_page?
   end
 
@@ -191,7 +215,8 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
     body = response.body
     expect(body).to match(/<body[^>]*class="[^"]*\bhotwire-native\b/),
                     "#{key}: GET #{path} has no hotwire-native body class in the app"
-    chrome = ['class="m3-app-bar"', 'm3-public-nav', 'm3-public-footer'].select { |marker| body.include?(marker) }
+    chrome = [/class="[^"]*\bm3-app-bar\b/, /\bm3-public-nav\b/, /\bm3-public-footer\b/]
+             .filter_map { |marker| marker.source if body.match?(marker) }
     expect(chrome).to be_empty, "#{key}: GET #{path} shows web chrome #{chrome} in the app"
   end
 
@@ -214,16 +239,17 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
         paths = instance_exec(&pages.fetch(key))
 
         native_statuses = paths.map do |path|
-          native_get(path)
-          response.status
+          sign_in requester(key)
+          native_status(path)
         end
         expect(native_statuses).to(be_any { |status| status >= 400 },
                                    "#{key} renders in the app now (was: #{what_breaks}); " \
                                    'remove it from known_native_failures')
 
         paths.each do |path|
-          get path
+          signed_in_get(key, path)
           expect(response.status).to be_between(200, 399), "#{key}: GET #{path} also fails on the web"
+          expect_still_signed_in(key, path)
         end
       end
     end
