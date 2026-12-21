@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
-  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -2184,5 +2184,80 @@ test.describe('angler journeys', () => {
     await page.goto('/feed');
     await expect(page.locator('.shepherd-element').filter({ hasText: 'Welcome aboard!' })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  // The iOS shell is the same Rails pages under a user agent saying "Turbo
+  // Native": Rails then renders the `:app` variant (application.html+app.erb),
+  // with no web app bar or bottom nav (the shell draws its own tabs, so the
+  // journey moves between pages with page.goto, as the tabs do), and Turbo
+  // frames dropped (app_aware_frame_tag). The user agent, not the viewport,
+  // picks the variant, so the journey runs the same at both viewports. The last
+  // step opens the feed with the web user agent for the same angler and sees
+  // the web nav, so the "no web nav" checks cannot pass on a page that never
+  // renders nav at all.
+  test('iOS app variant: with the Turbo Native user agent, sign in, open feed, spots, a spot, the More menu, Account settings and Skipper; no web nav is rendered', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'angler' }]);
+    const spotName = `App Cove ${run}`;
+    // Private and the angler's own; a city skips geocoding. Only the name is
+    // asserted, never coordinates.
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: '27.41',
+      long: '-82.52', visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+
+    const expectNativeChrome = async (page: Page, where: string) => {
+      await expect(page.locator('body'), `${where}: body has the hotwire-native class`).toHaveClass(/(^|\s)hotwire-native(\s|$)/);
+      await expect(page.locator('.m3-app-bar'), `${where}: no web app bar`).toHaveCount(0);
+      await expect(page.locator('.m3-bottom-nav'), `${where}: no web bottom nav`).toHaveCount(0);
+      await expectNoBrokenFrame(page);
+    };
+    const markSpot = (page: Page) => page.locator('.m3-fab--mark-spot');
+
+    // Feed: sign in on /users/sign_in (the shared helper waits for /feed).
+    const app = await signedInPage(browser, anglers.angler, { userAgent: NATIVE_USER_AGENT });
+    expect(await app.evaluate(() => navigator.userAgent)).toContain('Turbo Native');
+    await expect(app).toHaveURL(/\/feed$/);
+    await expectNativeChrome(app, '/feed');
+    await expect(app.locator("[aria-label='Filter feed by type']")).toBeVisible();
+    await expect(markSpot(app)).toBeVisible();
+    await expect(markSpot(app)).toContainText('Mark Spot');
+
+    // Spots: the angler's own spot is listed, and opens to its name.
+    await app.goto('/spots');
+    await expectNativeChrome(app, '/spots');
+    const card = app.locator('.m3-spot-card').filter({ hasText: spotName });
+    await expect(card).toBeVisible();
+    await card.locator(`a[href="/spots/${spot.id}"]`).first().click();
+    await expect(app).toHaveURL(new RegExp(`/spots/${spot.id}$`));
+    await expect(app.getByText(spotName).first()).toBeVisible();
+    await expectNativeChrome(app, '/spots/:id');
+
+    // More tab: /menu lists the destinations; Account settings offers the
+    // in-app account deletion the App Store requires.
+    await app.goto('/menu');
+    await expectNativeChrome(app, '/menu');
+    const menu = app.locator('.app-menu');
+    for (const label of ['Catches', 'Trips', 'Edit Profile', 'Account settings']) {
+      await expect(menu.locator('a.app-menu__item').filter({ hasText: label }).first()).toBeVisible();
+    }
+    await menu.locator('a.app-menu__item').filter({ hasText: 'Account settings' }).click();
+    await expect(app).toHaveURL(/\/users\/edit$/);
+    await expectNativeChrome(app, '/users/edit');
+    await expect(app.getByRole('button', { name: /delete account/i })).toBeVisible();
+
+    // Skipper opens with its prompt field; no prompt is sent. The Mark Spot
+    // button is hidden here (show_mark_spot_fab?).
+    await app.goto('/ai/fishing_guide');
+    await expectNativeChrome(app, '/ai/fishing_guide');
+    await expect(app.locator('md-outlined-text-field#prompt-input[label="Ask Skipper"]')).toBeVisible();
+    await expect(markSpot(app)).toHaveCount(0);
+
+    // Control: the same angler with the web user agent does get the web nav.
+    const web = await signedInPage(browser, anglers.angler);
+    await expect(web.locator('body')).not.toHaveClass(/(^|\s)hotwire-native(\s|$)/);
+    if (isMobile(testInfo)) {
+      await expect(web.locator('.m3-bottom-nav')).toBeVisible();
+    } else {
+      await expect(web.locator('.m3-app-bar__nav')).toBeVisible();
+    }
   });
 });
