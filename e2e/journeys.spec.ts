@@ -2260,4 +2260,60 @@ test.describe('angler journeys', () => {
       await expect(web.locator('.m3-app-bar__nav')).toBeVisible();
     }
   });
+
+  // QA (S2F-131): the unhappy side of the app variant. A signed-out shell is
+  // sent to the native sign-in screen (still no web nav), another angler's
+  // private spot stays hidden under the native user agent (not listed, and a
+  // direct link answers exactly like a missing id, without its name), and the More tab offers no Admin entry to a plain angler.
+  test('iOS app variant: signed out goes to sign-in, another angler\'s private spot stays hidden, and the More menu has no Admin entry', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'other' }]);
+    const hiddenName = `Hidden Inlet ${run}`;
+    const hidden = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: hiddenName, lat: '27.38',
+      long: '-82.55', visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+
+    const expectNativeChrome = async (page: Page, where: string) => {
+      await expect(page.locator('body'), `${where}: body has the hotwire-native class`).toHaveClass(/(^|\s)hotwire-native(\s|$)/);
+      await expect(page.locator('.m3-app-bar'), `${where}: no web app bar`).toHaveCount(0);
+      await expect(page.locator('.m3-bottom-nav'), `${where}: no web bottom nav`).toHaveCount(0);
+    };
+
+    // Signed out: the shell's feed tab lands on the native sign-in screen.
+    const guest = await (await newVisitor(browser, { userAgent: NATIVE_USER_AGENT })).newPage();
+    await guest.goto('/feed');
+    await expect(guest).toHaveURL(/\/users\/sign_in$/);
+    await expectNativeChrome(guest, '/users/sign_in (signed out)');
+    await expect(guest.locator('input[type="password"]').first()).toBeVisible();
+
+    // Another angler under the native user agent: the private spot is neither
+    // listed nor reachable by its id.
+    const app = await signedInPage(browser, anglers.other, { userAgent: NATIVE_USER_AGENT });
+    await app.goto('/spots');
+    await expectNativeChrome(app, '/spots (other angler)');
+    await expect(app.getByText(hiddenName)).toHaveCount(0);
+    // A direct link answers exactly like an id that does not exist: back to
+    // the spots list with "Record not found", the name never shown.
+    for (const id of [hidden.id, 2_000_000_000]) {
+      await app.goto(`/spots/${id}`);
+      await expect(app, `/spots/${id === hidden.id ? ':private' : ':missing'} goes back to the list`).toHaveURL(/\/spots$/);
+      await expect(app.getByText('Record not found').first()).toBeVisible();
+      await expectNativeChrome(app, '/spots after a refused spot');
+      await expect(app.getByText(hiddenName)).toHaveCount(0);
+    }
+
+    // More tab: a plain angler gets no Admin entry, but does get Sign Out.
+    await app.goto('/menu');
+    await expectNativeChrome(app, '/menu (plain angler)');
+    const menu = app.locator('.app-menu');
+    await expect(menu.locator('a.app-menu__item').filter({ hasText: 'Account settings' })).toBeVisible();
+    await expect(menu.locator('a[href="/admin"]')).toHaveCount(0);
+    await expect(menu.getByRole('button', { name: /sign out/i })).toBeVisible();
+
+    // The owner, same user agent, does see and open it (so the hiding above is
+    // about who asks, not a spot that never rendered).
+    const owner = await signedInPage(browser, anglers.owner, { userAgent: NATIVE_USER_AGENT });
+    await owner.goto(`/spots/${hidden.id}`);
+    await expectNativeChrome(owner, '/spots/:id (owner)');
+    await expect(owner.getByText(hiddenName).first()).toBeVisible();
+  });
 });
