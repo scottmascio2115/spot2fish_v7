@@ -995,6 +995,30 @@ RSpec.describe 'Admin', type: :request do
         expect(response).to redirect_to(root_path)
         expect(response.body).not_to include('Personal bests')
       end
+
+      # QA (S2F-153): the panel is the same with the flag on as with it off.
+      it 'shows the personal bests panel with the personal_bests flag on too' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, anything).and_return(true)
+        log_catch(create(:user), length: 9)
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Form catches' => '1', 'With a length or weight' => '1', 'Share with a size' => '100%',
+          'Catches per angler who logged' => '1.0'
+        )
+        expect(table_rows(section).size).to eq(AdminMetrics::WINBACK_WEEKS)
+      end
+
+      it 'sends a signed-out visitor to sign in without the panel' do
+        sign_out admin
+
+        get admin_root_path
+
+        expect(response).to redirect_to(new_user_session_path)
+        expect(response.body).not_to include('Personal bests')
+      end
     end
 
     describe 'the engagement page' do
