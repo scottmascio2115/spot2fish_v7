@@ -5,8 +5,13 @@
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%# Onboarding-tour runtime (Shepherd + Abraham globals). Loaded without defer so
-        the globals exist before the body-end abraham_tour scripts run during parse. %>
-    <%= javascript_include_tag "abraham", "data-turbo-track": "reload" %>
+        the globals exist before the body-end abraham_tour scripts run during parse.
+        Not turbo-tracked on purpose: a tracked tag that exists in one layout only
+        would force a full reload (and a second request for the page) on every move
+        between this layout and home, public or admin, and that second request
+        finds the redirect's flash already consumed (S2F-136). A Turbo visit from a
+        page without it appends it late; _abraham.html.erb then skips the tour. %>
+    <%= javascript_include_tag "abraham" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
     <% if google_maps_needed? %>
       <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>

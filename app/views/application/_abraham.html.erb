@@ -1,8 +1,13 @@
 <%# Overrides Abraham's gem partial (app views win over the engine's). Identical to
     the gem's, except step visibility is tested with `getClientRects().length` instead
     of bare existence, so steps attached to elements that are present-but-hidden (e.g.
-    the desktop app-bar nav on a mobile viewport) auto-skip instead of mispositioning. %>
+    the desktop app-bar nav on a mobile viewport) auto-skip instead of mispositioning,
+    and the whole script is skipped when the runtime is not loaded yet: a Turbo visit
+    from a layout without abraham.js (admin, public) appends that untracked script to
+    the head, where it loads after this one runs. The tour then opens on the next full
+    load of the page instead of throwing "Abraham is not defined" (S2F-136). %>
 <script>
+if (window.Abraham && window.Shepherd) {
   window.abrahamVisible = window.abrahamVisible || function (selector) {
     var el = document.querySelector(selector);
     return !!(el && el.getClientRects().length);
@@ -86,4 +91,5 @@
     Abraham.incompleteTours.push("<%= tour_name %>");
     <% end %>
   <% end %>
+}
 </script>
