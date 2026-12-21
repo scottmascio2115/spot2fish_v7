@@ -887,6 +887,116 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Personal bests (S2F-153): admin-only, shown whatever the personal_bests flag stage.
+    describe 'the personal bests section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+      let(:this_week) { Date.new(2026, 12, 7) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#personal-bests')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def table_rows(node)
+        node.css('table tbody tr').map { |row| row.css('td').map { |cell| cell.text.strip } }
+      end
+
+      def log_catch(user, at: now - 1.day, via: nil, length: nil, weight: nil)
+        create(:catch, :spotless, user: user, created_at: at, logged_via: via, length: length, weight: weight)
+      end
+
+      it 'dashboard shows the personal bests panel with 7-day tiles and the weekly table' do
+        measurer = create(:user)
+        other = create(:user)
+        2.times { log_catch(measurer, length: 18) }
+        log_catch(measurer)
+        log_catch(measurer, via: 'bite_mode')
+        log_catch(other, weight: 2.4)
+        log_catch(other, at: now - 8.days, length: 12) # last week, outside the 7 days
+        log_catch(create(:user, :official), length: 30)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Personal bests')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'New catches in the last 7 days (bite mode left out of the share) and how many were saved with a ' \
+          'length or weight. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Form catches' => '4', 'With a length or weight' => '3', 'Share with a size' => '75%',
+          'Catches per angler who logged' => '2.5'
+        )
+        expect(section.at_css('h3.admin-chart__title').text.strip).to eq('By week')
+        expect(section.css('table.m3-table thead th').map { |th| th.text.strip }).to eq(
+          ['Week of', 'Form catches', 'With a size', 'Share', 'Catches per angler who logged']
+        )
+        rows = table_rows(section)
+        expect(rows.size).to eq(AdminMetrics::WINBACK_WEEKS)
+        # Newest week first: this week's catches, then last week's single sized one.
+        expect(rows.first).to eq([this_week.to_fs(:long), '4', '3', '75%', '2.5'])
+        expect(rows.second).to eq([(this_week - 1.week).to_fs(:long), '1', '1', '100%', '1.0'])
+        expect(rows.last.first).to eq((this_week - 11.weeks).to_fs(:long))
+        # Rendered right after the smart catch form panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('personal-bests')).to eq(ids.index('smart-catch-form') + 1)
+      end
+
+      it 'personal bests panel shows zeros with no catches' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Form catches' => '0', 'With a length or weight' => '0', 'Share with a size' => '0%',
+          'Catches per angler who logged' => '0.0'
+        )
+        rows = table_rows(section)
+        expect(rows.size).to eq(AdminMetrics::WINBACK_WEEKS)
+        expect(rows.map { |row| row.drop(1) }).to all(eq(%w[0 0 0% 0.0]))
+      end
+
+      it 'personal bests panel shows counts only' do
+        angler = create(:user, display_name: 'MeasureName', email: 'measure@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        fish = create(:fish, name: 'Secretfin Trout')
+        create(:catch, user: angler, spot: spot, fish: fish, created_at: now - 1.day, bait_used: 'Secret Spinnerbait',
+                       length: 21.5, weight: 4.25)
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['With a length or weight']).to eq('1')
+        expect(html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        expect(html).not_to include(spot.name, 'Secretfin Trout', 'Secret Spinnerbait', '28.12', '-81.65',
+                                    "/spots/#{spot.id}", '21.5', '4.25')
+        expect(section.css('a, li, img')).to be_empty
+      end
+
+      it 'refuses the dashboard, personal bests included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Personal bests')
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 

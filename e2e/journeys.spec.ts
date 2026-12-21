@@ -1215,6 +1215,11 @@ test.describe('angler journeys', () => {
     const smartForm = admin.locator('#smart-catch-form');
     await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();
     await expect(smartForm).toContainText('Prefill kept');
+    // S2F-153: the personal bests panel (counts only) shows whatever the personal_bests flag stage.
+    const personalBests = admin.locator('#personal-bests');
+    await expect(personalBests.getByRole('heading', { name: 'Personal bests', exact: true })).toBeVisible();
+    await expect(personalBests).toContainText('Share with a size');
+    await expect(personalBests.getByRole('heading', { name: 'By week', exact: true })).toBeVisible();
     // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
     const biteReports = admin.locator('#bite-reports');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
