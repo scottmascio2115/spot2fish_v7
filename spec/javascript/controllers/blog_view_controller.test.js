@@ -14,7 +14,7 @@ describe("blog_view_controller", () => {
 
   it("sends one beacon to its url when the page connects", async () => {
     const sendBeacon = vi.fn(() => true)
-    vi.stubGlobal("navigator", { ...navigator, sendBeacon })
+    vi.stubGlobal("navigator", { webdriver: false, sendBeacon })
     const fetchSpy = vi.fn()
     vi.stubGlobal("fetch", fetchSpy)
 
@@ -26,7 +26,7 @@ describe("blog_view_controller", () => {
   })
 
   it("falls back to a keepalive POST when the beacon is refused", async () => {
-    vi.stubGlobal("navigator", { ...navigator, sendBeacon: vi.fn(() => false) })
+    vi.stubGlobal("navigator", { webdriver: false, sendBeacon: vi.fn(() => false) })
     const fetchSpy = vi.fn(() => Promise.resolve())
     vi.stubGlobal("fetch", fetchSpy)
 
@@ -35,10 +35,22 @@ describe("blog_view_controller", () => {
     expect(fetchSpy).toHaveBeenCalledWith("/blog/views", expect.objectContaining({ method: "POST", keepalive: true }))
   })
 
+  it("sends nothing from a browser driven by automation", async () => {
+    const sendBeacon = vi.fn(() => true)
+    vi.stubGlobal("navigator", { webdriver: true, sendBeacon })
+    const fetchSpy = vi.fn()
+    vi.stubGlobal("fetch", fetchSpy)
+
+    await mount("blog-view", BlogViewController, page())
+
+    expect(sendBeacon).not.toHaveBeenCalled()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it("sends nothing from a Turbo preview", async () => {
     document.documentElement.setAttribute("data-turbo-preview", "")
     const sendBeacon = vi.fn(() => true)
-    vi.stubGlobal("navigator", { ...navigator, sendBeacon })
+    vi.stubGlobal("navigator", { webdriver: false, sendBeacon })
 
     await mount("blog-view", BlogViewController, page())
 
