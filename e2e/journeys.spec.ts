@@ -1806,6 +1806,60 @@ test.describe('angler journeys', () => {
     await expect(panel).toContainText("You've logged 1 here");
   });
 
+  // S2F-150 (personal_bests): the logbook marks the angler's best measured
+  // catch of a species once there are two, and a save that beats it says so.
+  test('personal bests: a bigger crappie says new personal best, its card gets the PB chip and the old one loses it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+    const card = (length: string) => cards.filter({ hasText: new RegExp(`\\b${length} in\\b`) });
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+
+    // Logged from the logbook's own form, so the page stays put and the
+    // stream updates the cards in place.
+    const logCatch = async (length: string, flash: string | RegExp) => {
+      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(species);
+      await picker.locator('[role="option"]').filter({ hasText: species }).click();
+      await angler.locator('.m3-catch-details__summary').click();
+      await typeInto(angler, '#catch_length', length);
+      await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+      await expectFlash(angler, flash);
+      await expect(card(length)).toHaveCount(1);
+    };
+
+    await navigate(angler, testInfo, '/catches');
+    // The first measured catch has nothing to beat: no line, no chip.
+    await logCatch('12', 'Catch was successfully logged.');
+    await expect(angler.locator('#flash')).not.toContainText('personal best');
+    await expect(chip(cards)).toHaveCount(0);
+
+    // A smaller second one: still no line, and the 12 in card gains the chip in place.
+    await logCatch('10', 'Catch was successfully logged.');
+    await expect(angler.locator('#flash')).not.toContainText('personal best');
+    await expect(chip(card('12'))).toBeVisible();
+    await expect(chip(card('10'))).toHaveCount(0);
+
+    // A bigger one: the line names the old record, the chip moves without a reload.
+    await logCatch('15', new RegExp(`New personal best ${species}: 15 in \\(was 12 in, [A-Z][a-z]+ \\d{4}\\)\\.`));
+    await expect(chip(card('15'))).toBeVisible();
+    await expect(chip(card('15'))).toContainText('PB');
+    await expect(chip(card('12'))).toHaveCount(0);
+    await expect(chip(cards)).toHaveCount(1);
+
+    // The same on a fresh load, and on the new PB's own page.
+    await angler.reload();
+    await expect(chip(cards)).toHaveCount(1);
+    await expect(chip(card('15'))).toBeVisible();
+    const pbPath = `/catches/${((await card('15').getAttribute('id')) as string).replace('catch_', '')}`;
+    await angler.goto(pbPath);
+    await expect(chip(angler.locator('.m3-spot-card'))).toBeVisible();
+  });
+
   // S2F-100 (smart_catch_form): the second "Log a catch" opens with the species
   // on top, the spot of the last catch and its bait, so it saves in two taps.
   test('smart catch form: usual species, last spot and bait are filled in, and the catch saves in two taps', async ({ browser }, testInfo) => {
