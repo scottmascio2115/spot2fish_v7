@@ -1300,10 +1300,13 @@ test.describe('angler journeys', () => {
         range.selectNodeContents(el);
         return Math.max(el.getBoundingClientRect().right, range.getBoundingClientRect().right);
       };
-      const wide = [...document.querySelectorAll('body *')]
-        .filter((el) => right(el) > edge && !clipped(el))
+      const past = [...document.querySelectorAll('body *')].filter((el) => right(el) > edge);
+      const free = past.filter((el) => !clipped(el));
+      // Nothing outside a scroll container: list the positioned elements, which
+      // can escape a container that does not contain them.
+      const wide = (free.length ? free : past.filter((el) => getComputedStyle(el).position !== 'static'))
         .slice(-8)
-        .map((el) => `${name(el)} (right ${Math.round(right(el))})`);
+        .map((el) => `${name(el)} (${getComputedStyle(el).position}, right ${Math.round(right(el))}, in ${el.parentElement ? name(el.parentElement) : '-'})`);
       return `${scrollWidth}px wide, layout ${document.documentElement.clientWidth}px: ${wide.join(', ')}`;
     }, width);
     const configured = admin.viewportSize() ?? { width: 1280, height: 720 };
