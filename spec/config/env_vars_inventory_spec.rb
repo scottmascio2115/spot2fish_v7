@@ -128,6 +128,34 @@ module EnvVarInventory
   end
 end
 
+# The values the code pairs with a name (defaults, trigger values), which
+# docs/env_vars.yml must never repeat.
+module EnvVarValues
+  QUOTED = /'([^'\\]*)'|"([^"\\#]*)"/
+
+  module_function
+
+  # String literals on the code lines that read `name`: its default and the
+  # values compared with it. The list must not repeat any of them.
+  def values_near(path, source, name)
+    EnvVarInventory.code_lines(path, source).flat_map do |line, _|
+      on_line = EnvVarInventory.reads(path, line)
+      next [] unless on_line.include?(name)
+
+      line.scan(QUOTED).map { |single, double| single || double }.reject { |v| v.strip.empty? || on_line.include?(v) }
+    end.uniq
+  end
+
+  # A pattern (FEATURE_*) has no name on its read line: its trigger values are
+  # the word lists, the literals compared with `==` and the regex prefixes in
+  # the file that reads it (lib/feature_flag.rb: on, admins, pct, ...).
+  def pattern_values(path, source)
+    code = EnvVarInventory.code_lines(path, source).map(&:first).join
+    (code.scan(/%w\[([^\]]*)\]/).flatten.flat_map(&:split) +
+      code.scan(/==\s*'([^']+)'/).flatten + code.scan(%r{/\\A([a-z]+):}).flatten).uniq
+  end
+end
+
 # docs/env_vars.yml: loading, entry shape, and the two-way comparison.
 module EnvVarList
   ROOT = EnvVarInventory::ROOT
@@ -137,6 +165,13 @@ module EnvVarList
   BOOLEANS = [true, false].freeze
   FORBIDDEN_KEYS = %w[default value example].freeze
   FORBIDDEN_TEXT = %r{://|@|\.(com|net|app|io|invalid)\b|herokuapp|windows\.net}
+  TEXT_KEYS = %w[purpose when_unset].freeze
+  # Literals on a read line that are not a value of the variable itself:
+  # config/puma.rb compares the Rails environment name, not SOLID_QUEUE_IN_PUMA.
+  MEANING_WORDS = { 'SOLID_QUEUE_IN_PUMA' => %w[production] }.freeze
+  # A number on its own ("3", "0.25"); names such as APNS_P8_KEY or e2e are fine.
+  BARE_NUMBER = /(?<![\w.])\d+(?:\.\d+)?(?![\w.])/
+  NUMBER_WORDS = %w[zero one two three four five six seven eight nine ten].freeze
 
   module_function
 
@@ -163,6 +198,22 @@ module EnvVarList
       end
     end
     errs
+  end
+
+  # `values` are the literals the code pairs with the entry's name (defaults,
+  # trigger values); none may appear in its text, nor may a bare number.
+  def default_problems(entry, values)
+    TEXT_KEYS.flat_map do |key|
+      text = entry[key].to_s
+      hits = values.flat_map { |v| spellings(v) }.select { |v| text.match?(/(?<!\w)#{Regexp.escape(v)}(?!\w)/i) }
+      hits << text[BARE_NUMBER] if text.match?(BARE_NUMBER)
+      hits.uniq.map { |hit| "#{entry['name']} #{key} gives a value from the code (#{hit.inspect}): #{text}" }
+    end
+  end
+
+  def spellings(value)
+    word = NUMBER_WORDS[Integer(value, exception: false) || -1] if value.match?(/\A\d+\z/)
+    [value, word].compact
   end
 
   # Both directions of the comparison, as messages.
@@ -226,6 +277,51 @@ RSpec.describe 'Environment variable inventory (docs/env_vars.yml)' do
 
       problems = list.entries.flat_map { |entry| list.value_problems(entry) }
       expect(problems).to be_empty, problems.join("\n")
+    end
+
+    it 'repeats no default or trigger value the code pairs with a name, and no bare number' do
+      problems = list.entries.flat_map do |entry|
+        values = Array(entry['read_in']).flat_map do |rel|
+          source = inv.read_source(inv::ROOT, rel)
+          if entry['name'].end_with?('*')
+            EnvVarValues.pattern_values(rel,
+                                        source)
+          else
+            EnvVarValues.values_near(rel, source,
+                                     entry['name'])
+          end
+        end
+        list.default_problems(entry, values.uniq - list::MEANING_WORDS.fetch(entry['name'], []))
+      end
+      expect(problems).to be_empty, problems.join("\n")
+    end
+
+    it 'finds the default and the compared values on the lines that read a name' do
+      source = "level = ENV.fetch('LVL', 'info')\nplain = ENV['FMT'] == 'plain'\n" \
+               "x = ENV['A_ONE'] || ENV['B_TWO'] || 'fallback'\n# ENV['LVL'] == 'commented'\n" \
+               "ENV['EMPTY'] = ''\nworkers 0 if ENV['WEB'].to_s.strip == '1'\n"
+      expect(EnvVarValues.values_near('config/x.rb', source, 'LVL')).to eq(['info'])
+      expect(EnvVarValues.values_near('config/x.rb', source, 'FMT')).to eq(['plain'])
+      expect(EnvVarValues.values_near('config/x.rb', source, 'B_TWO')).to eq(['fallback'])
+      expect(EnvVarValues.values_near('config/x.rb', source, 'EMPTY')).to eq([])
+      expect(EnvVarValues.values_near('config/x.rb', source, 'WEB')).to eq(['1'])
+      flag = "ON = %w[on yes].freeze\nPERCENT = /\\Apct:(\\d+)\\z/\nreturn x if value == 'admins'\n# value == 'gone'\n"
+      expect(EnvVarValues.pattern_values('lib/feature_flag.rb', flag)).to contain_exactly('on', 'yes', 'admins', 'pct')
+    end
+
+    it 'reports a default, a trigger value or a bare number in the text' do
+      entry = { 'name' => 'LVL', 'purpose' => 'Set to plain for text lines.',
+                'when_unset' => 'Logs at the info level.' }
+      expect(list.default_problems(entry, %w[info plain])).to contain_exactly(
+        'LVL purpose gives a value from the code ("plain"): Set to plain for text lines.',
+        'LVL when_unset gives a value from the code ("info"): Logs at the info level.'
+      )
+      expect(list.default_problems({ 'name' => 'W', 'purpose' => 'A value of one means single mode.' }, ['1']))
+        .to eq(['W purpose gives a value from the code ("one"): A value of one means single mode.'])
+      expect(list.default_problems({ 'name' => 'N', 'when_unset' => 'Waits 30 seconds.' }, [])).not_to be_empty
+      words = { 'name' => 'OK', 'purpose' => 'APNS_P8_KEY for the e2e harness; logs informally.',
+                'when_unset' => 'Logs at the built-in level.' }
+      expect(list.default_problems(words, %w[info plain 1])).to be_empty
     end
 
     it 'reports an entry with a missing key, an unknown kind, a non-boolean flag or a blank text' do
