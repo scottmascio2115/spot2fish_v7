@@ -1,0 +1,180 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Where a new angler came from (S2F-163): one known word, carried from
+# ?ref= to the account in the session.
+RSpec.describe 'Sign-up source', type: :request do
+  def sign_up(email: 'angler@example.com', headers: {}, **extra)
+    post user_registration_path, headers: headers, params: {
+      user: { email: email, password: 'password', password_confirmation: 'password',
+              agreed_to_terms: '1', birthdate: '1990-01-15', **extra }
+    }
+  end
+
+  def angler(email = 'angler@example.com')
+    User.find_by!(email: email)
+  end
+
+  describe 'a known ref' do
+    it 'records catch_share from the landing page' do
+      get root_path(ref: 'catch_share')
+      expect(response).to have_http_status(:ok)
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+
+    it 'records catch_share from the sign-up page' do
+      get new_user_registration_path(ref: 'catch_share')
+      expect(response).to have_http_status(:ok)
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+
+    it 'survives a refused first attempt and other pages' do
+      get root_path(ref: 'catch_share')
+      get new_user_session_path
+      get privacy_policy_path
+      get root_path
+
+      expect { sign_up(password_confirmation: 'different') }.not_to change(User, :count)
+      expect(response.body).to include('match Password')
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+
+    it 'survives an attempt refused by the verification challenge' do
+      get root_path(ref: 'catch_share')
+      allow(TurnstileVerifier).to receive(:verify).and_return(false, true)
+
+      expect { sign_up }.not_to change(User, :count)
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+
+    it 'is not lost when an unknown ref follows it' do
+      get root_path(ref: 'catch_share')
+      get root_path(ref: 'newsletter')
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+  end
+
+  describe 'a missing, unknown or malformed ref' do
+    let(:io) { StringIO.new }
+
+    # Production's log pipeline, as in structured_log_spec.rb.
+    around do |example|
+      sink = StructuredLog.logger(io)
+      sink.level = Logger::INFO
+      Rails.logger.broadcast_to(sink)
+      StructuredLog.install!
+      example.run
+    ensure
+      StructuredLog::RequestSubscriber.detach_from(:action_controller)
+      ActionController::LogSubscriber.attach_to(:action_controller)
+      ActionView::LogSubscriber.attach_to(:action_view)
+      Rails.logger.stop_broadcasting_to(sink)
+    end
+
+    before do
+      allow_any_instance_of(Rails::Rack::Logger).to receive(:started_request_message) do |_logger, request|
+        StructuredLog.started_entry(request)
+      end
+    end
+
+    it 'stores nothing for a missing, unknown or malformed ref' do
+      junk = 'zqxjunk'
+      refs = [nil, '', junk, 'CATCH_SHARE', 'catch_share ', "#{junk}\u0000", junk * 500,
+              ['catch_share'], [junk], { 'catch_share' => junk }, { junk => 'catch_share' }]
+
+      %i[root_path new_user_registration_path].product(refs).each_with_index do |(page, ref), index|
+        reset!
+        get public_send(page), params: { ref: ref }.compact
+        expect(response).to have_http_status(:ok), "#{page} with #{ref.inspect.first(40)}: #{response.status}"
+        expect(session[:signup_ref]).to be_nil
+        expect(session.to_hash.to_s).not_to include(junk)
+
+        sign_up(email: "angler#{index}@example.com")
+        expect(angler("angler#{index}@example.com").signup_source).to be_nil
+      end
+
+      expect(io.string).to include('home#index', 'users/registrations#new')
+      expect(io.string).not_to include(junk)
+    end
+  end
+
+  describe 'anything else' do
+    it 'stores nothing when the browser sends Do Not Track or Global Privacy Control' do
+      %w[DNT Sec-GPC].product(%i[root_path new_user_registration_path]).each_with_index do |(header, page), index|
+        reset!
+        get public_send(page, ref: 'catch_share'), headers: { header => '1' }
+        expect(response).to have_http_status(:ok)
+        expect(session[:signup_ref]).to be_nil
+
+        sign_up(email: "angler#{index}@example.com")
+        expect(angler("angler#{index}@example.com").signup_source).to be_nil
+      end
+    end
+
+    it 'records the ref when the privacy headers are present but off' do
+      get root_path(ref: 'catch_share'), headers: { 'DNT' => '0', 'Sec-GPC' => '0' }
+      sign_up
+
+      expect(angler.signup_source).to eq('catch_share')
+    end
+
+    it 'signs the angler up without a source when the session holds a word this release does not know' do
+      # A rollback, or a retired word: the session outlives the release that wrote it.
+      stub_const('User::SIGNUP_SOURCES', %w[catch_share retired_word])
+      get root_path(ref: 'retired_word')
+      expect(session[:signup_ref]).to eq('retired_word')
+      stub_const('User::SIGNUP_SOURCES', %w[catch_share])
+
+      sign_up
+
+      expect(angler.signup_source).to be_nil
+    end
+  end
+
+  describe 'forms' do
+    it 'ignores signup_source in params' do
+      sign_up(signup_source: 'catch_share')
+      expect(angler.signup_source).to be_nil
+
+      member = create(:user, password: 'password', password_confirmation: 'password')
+      sign_in member
+      put user_registration_path, params: {
+        user: { email: member.email, current_password: 'password', signup_source: 'catch_share' }
+      }
+      expect(response).to have_http_status(:see_other)
+      expect(member.reload.signup_source).to be_nil
+
+      patch my_profile_path, params: { user: { display_name: 'Reel Deal', signup_source: 'catch_share' } }
+      expect(member.reload).to have_attributes(display_name: 'Reel Deal', signup_source: nil)
+    end
+
+    it 'keeps the source of an account through its own edits' do
+      member = create(:user, signup_source: 'catch_share')
+      sign_in member
+      patch my_profile_path, params: { user: { display_name: 'Reel Deal', signup_source: '' } }
+
+      expect(member.reload).to have_attributes(display_name: 'Reel Deal', signup_source: 'catch_share')
+    end
+
+    it 'is used once' do
+      get root_path(ref: 'catch_share')
+      sign_up(email: 'first@example.com')
+      expect(session[:signup_ref]).to be_nil
+      sign_up(email: 'second@example.com')
+
+      expect(angler('first@example.com').signup_source).to eq('catch_share')
+      expect(angler('second@example.com').signup_source).to be_nil
+    end
+  end
+end
