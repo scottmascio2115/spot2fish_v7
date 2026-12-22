@@ -1298,18 +1298,22 @@ RSpec.describe 'Catches', type: :request do
             expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
           end
 
+          # By length the 25 in wins, by weight the 20 in / 4 lb: only the
+          # private weight-only catch could put others on weight.
           it 'a private weight-only catch does not change the crew chip on a public length-only best' do
-            theirs(8)
-            shown = theirs(9)
-            private_weighed = theirs(nil, public: false, weight: 5)
+            longest = theirs(25)
+            weighed = theirs(20, weight: 4)
+            theirs(nil, public: false, weight: 2)
 
-            get catch_path(shown)
-            expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
-            expect(response.body).not_to include('5.0 lb')
+            get catch_path(longest)
+            expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+            get catch_path(weighed)
+            expect(chips).to be_empty
+            expect(response.body).not_to include('2.0 lb')
 
             sign_in owner
             get catches_path
-            expect(chip_frame_ids).to eq(["catch_#{private_weighed.id}"])
+            expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
           end
 
           it 'one public measured catch plus a private one shows no chip to others' do

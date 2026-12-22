@@ -292,17 +292,23 @@ RSpec.describe PersonalBests do
       expect(described_class.for_catches([weighed, long, longer], viewer: viewer).ids).to eq(Set[weighed.id])
     end
 
+    # The two measures pick different public winners here: by length the 25 in,
+    # by weight the 20 in / 4 lb. Only a hidden weight-only catch could switch them.
     it '.for_catches with a non-owner viewer decides the ranking measure from public, not-under-review catches only' do
-      log(length: 8, public: true)
-      shown = log(length: 9, public: true)
-      private_weighed = log(weight: 5, public: false)
+      longest = log(length: 25, public: true)
+      weighed = log(length: 20, weight: 4, public: true)
+      hidden = log(weight: 2, public: false)
 
-      expect(described_class.for_catches([shown], viewer: viewer).ids).to eq(Set[shown.id])
-      expect(described_class.for_catches([shown, private_weighed], viewer: user).ids).to eq(Set[private_weighed.id])
+      expect(described_class.for_catches([longest, weighed], viewer: viewer).ids).to eq(Set[longest.id])
+      expect(described_class.for_catches([longest, weighed], viewer: nil).ids).to eq(Set[longest.id])
+      expect(described_class.for_catches([longest, weighed, hidden], viewer: user).ids).to eq(Set[weighed.id])
 
-      private_weighed.update!(public: true)
-      create(:report, reportable: private_weighed)
-      expect(described_class.for_catches([shown], viewer: viewer).ids).to eq(Set[shown.id])
+      hidden.update!(public: true)
+      create(:report, reportable: hidden)
+      expect(described_class.for_catches([longest, weighed], viewer: viewer).ids).to eq(Set[longest.id])
+
+      Report.find_by!(reportable: hidden).update!(status: :dismissed)
+      expect(described_class.for_catches([longest, weighed], viewer: viewer).ids).to eq(Set[weighed.id])
     end
 
     it '.for_catches with a nil viewer ranks like any other non-owner' do
