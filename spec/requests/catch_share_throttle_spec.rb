@@ -22,6 +22,7 @@ RSpec.describe 'Shared catch rate limiting', type: :request do
 
     get '/c/another'
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('catch_shares/ip')
 
     # Another address, another page and the next minute are not affected.
     get '/c/another', env: { 'REMOTE_ADDR' => '203.0.113.9' }
