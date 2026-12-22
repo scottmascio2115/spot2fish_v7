@@ -1,20 +1,21 @@
 <%# One of the angler's own catches on "Your shared catches" (S2F-172): species,
     date and size only, never the spot. A public catch has a "Make private"
     button; the row that replaces it afterwards says "Private now" and takes the
-    focus the removed button had. Local: catch. %>
+    focus the removed button had. The no-break spaces keep the button on one line
+    and a number with its unit on a phone. Local: catch. %>
 <% species = capitalize_name(catch.fish.name) %>
 <% date = catch.caught_at.strftime('%b %-d, %Y') %>
 <% sizes = [[catch.weight, Catch::WEIGHT_UNIT], [catch.length, Catch::LENGTH_UNIT]].filter_map do |value, unit|
-     "#{number_with_precision(value, precision: 2, strip_insignificant_zeros: true)} #{unit}" if value
+     "#{number_with_precision(value, precision: 2, strip_insignificant_zeros: true)}\u00A0#{unit}" if value
    end %>
 <li id="<%= dom_id(catch, :shared) %>" class="card mb-2">
-  <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div class="card-body d-flex align-items-center justify-content-between gap-2">
     <div>
       <%= link_to species, catch_path(catch) %>
       <p class="m3-spot-card__meta mb-0"><%= [date, *sizes].join(' · ') %></p>
     </div>
     <% if catch.public? %>
-      <%= button_to 'Make private', shared_catch_path(catch), method: :patch, class: 'm3-btn m3-btn--outlined',
+      <%= button_to "Make\u00A0private", shared_catch_path(catch), method: :patch, class: 'm3-btn m3-btn--outlined',
                                                               aria: { label: "Make private: #{species}, #{date}" } %>
     <% else %>
       <span tabindex="-1" autofocus>Private now</span>

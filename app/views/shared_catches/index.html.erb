@@ -6,7 +6,7 @@
   <p>You're not sharing any catches right now.</p>
 <% else %>
   <p>Other anglers can see these catches. Choose "Make private" for any you want to keep to yourself. A private catch can't hold a Trophy Case record.</p>
-  <ul class="list-unstyled">
+  <ul class="p-0">
     <%= render partial: 'shared_catches/row', collection: @catches, as: :catch %>
   </ul>
 <% end %>
