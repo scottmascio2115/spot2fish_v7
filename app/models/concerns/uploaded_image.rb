@@ -28,12 +28,6 @@ module UploadedImage
   ALLOWED_CONTENT_TYPES = %w[image/jpeg image/png image/gif image/webp image/heic image/heif].freeze
   MAX_BYTES = PhotoLocationScrubber::MAX_BYTES
 
-  included do
-    # Set on a class once its re-scrub callback is registered, so a class that
-    # accepts two images registers it once.
-    class_attribute :location_rescrub_scheduled, instance_writer: false, default: false
-  end
-
   class_methods do
     def accepts_image(name)
       name = name.to_s
@@ -51,10 +45,11 @@ module UploadedImage
 
     private
 
+    # Once per class, so a class that accepts two images (or inherits from one
+    # that accepts an image) enqueues one job per failed attachment, not two.
     def register_location_rescrub
-      return if location_rescrub_scheduled
+      return if _save_callbacks.any? { |callback| callback.filter == :schedule_location_rescrub }
 
-      self.location_rescrub_scheduled = true
       after_save :schedule_location_rescrub
     end
   end

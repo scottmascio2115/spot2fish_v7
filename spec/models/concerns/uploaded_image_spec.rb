@@ -148,5 +148,11 @@ RSpec.describe UploadedImage do
 
       expect(rescrub_callbacks(TwoPhotoPost)).to eq(1)
     end
+
+    it 'does not register it again in a subclass that accepts the image again' do
+      stub_const('RepostedPost', Class.new(Post) { accepts_image :photo })
+
+      expect(rescrub_callbacks(RepostedPost)).to eq(1)
+    end
   end
 end
