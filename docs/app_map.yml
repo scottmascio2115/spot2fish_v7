@@ -776,7 +776,9 @@ features:
       flag-gated), and a "Personal bests" section (last 7 days: form catches,
       those with a length or weight, that share %, catches per angler who
       logged, plus a by-week table over the weekly-active-anglers weeks; counts
-      only, not flag-gated).
+      only, not flag-gated), and a "Shared catch signups" section (signups from
+      shared catch links in 7 days, all signups in 7 days, shared-link total,
+      how many of that total were ever active; counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch, saved a spot or posted a bite report within 7
       days, conversion %)
@@ -868,6 +870,14 @@ features:
       first; AnglerActivity.anglers only; form = logged_via not bite_mode;
       with_size_pct a whole percent, 0 with no form catches) on every
       dashboard load, whatever the personal_bests flag stage.
+      Shared catch signups panel (S2F-164): admin/dashboard/_catch_share_signups,
+      right before the blog views panel, renders
+      AdminMetrics#catch_share_signup_stats (two aggregate queries over
+      AnglerActivity.anglers by users.created_at and users.signup_source
+      catch_share, S2F-163: from shared links in 7 days, all signups in 7 days,
+      from shared links in total, and how many of that total are in
+      AnglerActivity.events) on every dashboard load, whatever the
+      catch_share_link flag stage. Counts only.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
