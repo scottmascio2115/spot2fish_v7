@@ -1,7 +1,7 @@
 ---
 id: S2F-151
 title: Your logbook shows "Your species" with the best of each, for you only
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-151-your-species-list
 depends_on: [S2F-150]   # card ids that must be merged first
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/medium  # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 403
 ---
 
@@ -89,3 +89,71 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
   - I edited S2F-150's request example "GET /catches with 20 catches across 5 species raises no N+1". It still asserts one ranking query for the chips, but now excludes the summary's query, which joins fishes. It does not weaken the check.
   - The summary has an aria-hidden `emoji_events` icon. Specs read the summary text without it.
   - Overlap with S2F-152: my `personal_bests.rb` additions are a self-contained block at the end of the class. My `catches_spec.rb` examples are a new `describe 'Your species'` just before `GET /catches/:id (visibility)`.
+
+## Review
+- History: round 1 (this one).
+- Verdict: approve
+- Reviewed: `git diff d3538ca7 2f39b84b` (merge-base = origin/main d3538ca7, head 2f39b84b, PR 403). CI gate: success on 2f39b84b.
+
+Findings: none blocking.
+
+Notes on what was checked:
+- AC1-6 each have the named specs. The ranking is right: across all of the owner's catches, `ORDER_SQL`'s NULLS LAST ranks an unmeasured catch below any measured one, and a weight-only catch above a fully unmeasured one. So the rank-1 row is the measured winner whenever one exists, and `COUNT(*) OVER` is the species' full catch count. "#species_summary uses the shared ranking" would catch a NULLS FIRST regression (it has a newer unmeasured catch) and checks against `best_for`.
+- Owner scoping is `Catch.where(user_id: @user.id)` with `current_user`, and no id is taken from params. No spot field is selected or rendered, which a spec asserts. Output goes through ERB escaping (`capitalize_name`, `link_to`).
+- The S2F-150 example edit (`grep_v(/JOIN fishes/)`) does not loosen the check: it still pins the chips to one ranking query, and the new "many species raises no N+1" example pins the total to 2.
+- `docs/app_map.yml`: the summary and notes are updated, the new SCSS is listed, and the partial is covered by `app/views/catches/**`. `docs/feature_flags.yml` is untouched, as the judge required. No migration, no new route, and no `.github/`, `script/ci/` or `bin/ci-*` change.
+- Test-first: specs (9c3c785b) and the e2e journey (01700659) were committed before the code (6347e8e8). `## Dev` has `Red first:` lines.
+
+Optional:
+- The three `.species_summary_for` unit examples arrived in the code commit, not the red-first commit. The criteria they guard (no-catches and flag-off) did have request specs first.
+- `app/controllers/catches_controller.rb:87`: `set_catch` was made an endless def only to buy back the two comment lines for ClassLength. Shortening the new comment to one line would have left `set_catch` alone.
+- `app/views/catches/_species_summary.html.erb:22`: values round to 2 decimals, while the catch card prints the raw float. They differ only for values with 3 or more decimals. This matches `PersonalBests.measurement`.
+- After the first catch is logged through the `new_catch` frame, the section appears only on the next full load. This is fine under AC1 as written ("on /catches"), and the e2e reloads.
+
+Review-only principles: 1 ok (no coordinates, spot names or distances in the list) · 2 n/a (owner-only signed-in page) · 3 n/a (no disabled checks) · 4 n/a · 5 n/a (no form) · 6 n/a (not feed code; the section sits outside the paginated frame) · 7 n/a · 8 n/a · 9 ok (the ranking, ordering, count and link specs fail without the code; FeatureFlag is stubbed only in flag-off examples, where it is not the thing under test) · 10 n/a (owner's own catches only, no new surface for others; reported own catches stay visible to the owner, as on the logbook) · 11 ok (the e2e journey runs desktop and mobile projects; overflow-wrap on rows) · 12 ok
+
+## QA
+- History: round 1 (2026-12-22): pass on 98a8c4df.
+- Head: 98a8c4df. I pushed a test-only commit on top of 2f39b84b, so re-score risk on this head. `CI gate` is green on 98a8c4df: RSpec, Playwright e2e (includes the Your species journey), Tests accompany code and Changed JS lines.
+- Added: the `Your species (QA)` describe in `spec/requests/personal_bests_qa_spec.rb` (9 examples). With the app files reverted to origin/main, 7 fail. The 2 absence guards (signed out; a request for another frame skips the query) pass either way, as expected.
+- Clock: the card's specs (personal_bests_spec, catches_spec, profiles_spec; 195 examples) and the QA file (21 examples) pass with no SPEC_CLOCK and with utc-midnight, month-end, year-end and leap-day. Every dated example runs under `travel_to`.
+- Hand mutations, each caught by the card's specs: drop `unless turbo_frame_request?` (2 fail); drop `&& catches.load.any?` (3 fail); `Catch.where(user_id:)` -> `Catch.all` (5 fail); measured `&&` -> `||` (6 fail). `personal_bests.rb` is not in `config/mutation.yml`.
+- Ran: `bin/verify --fast` (pass); `bin/spec-for --no-system` (2641 examples, 0 failures); `bin/tests-accompany-code` (ok). Locally, `spec/system/catches_spec.rb` cannot start a browser: the sandbox's ChromeDriver only supports Chrome 147. CI's `RSpec (system)` is green on the head. I did not run `bin/e2e` locally: the journey is green in CI's Playwright on 98a8c4df.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Section above the list, `Your species · N` over all catches (private, every page); none with no catches, empty state kept | pass | catches_spec "…count of distinct species across all pages" (22 catches, 4 species, private included), "…with no catches has no Your species section"; personal_bests_spec "#species_summary counts each species once, private catches included"; QA "deleting the last catch of a species drops its row; deleting every catch drops the section", "an own catch under review still counts"; browser as qa-angler: `/tmp/s2f151_qa/desktop-closed.png` |
+| 2 | Row shows name, count, best length/weight/date (`Mar 4, 2026`); shared ranking; `No size logged yet`; ordered by name | pass | catches_spec "Your species rows show count, best length/weight and date…", "…fully measured best"; personal_bests_spec "uses the shared ranking", "orders by species name" (case-insensitive); QA "the best date matches the catch card's date for a catch just before midnight UTC"; `/tmp/s2f151_qa/desktop-open.png`, `mobile-open.png` (390px, no horizontal scroll) |
+| 3 | A row with a best links to `/catches/:id`; one without has no link | pass | catches_spec "Your species row links to the best catch"; QA "an own catch under review … can be the best" (the link goes to it); browser: the row link opens the catch page, which has no section |
+| 4 | Owner only, only on `/catches` | pass | catches_spec "only lists current_user's catches", "GET /catches/:id has no…", "the feed and discover have no…"; profiles_spec own and other profile; QA signed out redirects; browser: `/catches/:id`, `/feed`, `/discover`, `/me` and QA Friend viewing QA Angler's profile have no section; QA "escapes a species name" |
+| 5 | Fixed query count, prosopite quiet | pass | catches_spec "many species raises no N+1"; personal_bests_spec "runs at most two queries"; QA "GET /catches costs the same number of queries with 2 species or 12" (the whole request, not only the ranking queries) |
+| 6 | Flag off: logbook as before, no summary query | pass | catches_spec "with personal_bests off…"; personal_bests_spec ".species_summary_for is nil with personal_bests off"; QA "with personal_bests at the admins stage": an angler gets no section and no ROW_NUMBER query, an admin gets the list; browser: dev with the flag unset (off by default) shows 2 catch cards and no section, `/tmp/s2f151_qa/flag-off.png` |
+
+Also checked: the Turbo Native (`:app`) logbook shows the same list (QA spec). Not blocking: the catch card prints raw floats (`21.0 in`) while the list prints `21 in`, as the card's design decision (`15 in`) and S2F-150's notice do.
+
+Verdict: pass
+
+## Visual
+- History: round 1 (2026-12-22): pass on 98a8c4df.
+- Setup: baseline origin/main e59ede23, compare branch 98a8c4df. Same scratch DB `spot2fish_visual_s2f_151` (seeded), port 3121, `FEATURE_PERSONAL_BESTS=on` on both runs. Before the baseline I gave the dev-login user (first non-admin) a second measured Tarpon catch (#63) and an unmeasured Black Bullhead (#64), so every row type shows: 4 species, one `2 catches` row and one `No size logged yet` row.
+- Pages: default list (`/`, `/discover`, `/feed?seed=1&at=…`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`) plus `/catches/63` (the best catch's page) and `/profiles/1` (the owner's profile). Viewports: desktop (Desktop Chrome) and mobile (Pixel 7). The visual spec captures the `<details>` closed, so a separate script opened it on desktop, Pixel 7, 320px and Pixel 7 in dark mode.
+- Compare: two runs, the same result both times: 22 pass, 2 differ (`/catches` desktop and mobile). No noise.
+- Differences:
+  - `/catches` desktop and mobile: **intended** (criterion 1, "a 'Your species' section appears above the catch list. Its summary line reads `Your species · <N>`"). A closed outlined card with a trophy icon and `Your species · 4` sits above the first catch card, and the list moves down by its height. Nothing else changed. Shots: `/mnt/project-files/feature-loop-2026-12-21/S2F-151/catches-{desktop,mobile}-{expected,actual,diff}.png`.
+- Unchanged against main, which confirms criterion 4: `/catches/63`, `/profiles/1`, `/feed`, `/discover` (none shows the section).
+- Opened section (no baseline): `desktop-open-viewport.png`, `mobile-open-viewport.png`, `narrow320-open-section.png`, `mobile-dark-open-viewport.png` in the same folder. Rows are ordered by name. Rows with a best link to it (primary colour), and the unmeasured row is plain text with `No size logged yet` (criteria 2 and 3). Readable in light and dark mode. No horizontal scroll: scrollWidth equals clientWidth at 412 and 320, and is 1265 at 1280. Nothing overlaps or gets clipped. The outlined container matches the app's other cards.
+- Polish (not blocking): inside the open list, the gap between a row's meta line (`Best: …` / `No size logged yet`) and the next species name (~31px at desktop) is about the same as the gap between a name and its own meta line (~34px). Rows therefore don't read as clearly separate groups. A smaller name-to-meta margin, or a divider or extra space between `li`s, would tie each meta line to its species. The FABs and bottom nav covering cards mid-page in the full-page shots are fixed elements and look the same on main.
+- Verdict: pass
+
+## Risk
+- History: round 1 (2026-12-22): auto_merge/medium on 98a8c4df.
+- Verdict: auto_merge
+- Head: 98a8c4df21b84c43c86a79e4279bf3655aa193a0 (PR 403; includes the QA test-only commit).
+- Tier: medium, 20 structural points (size 20; 12 files, 658 changed lines). No other factors.
+- Changed-line coverage: 100% (12/12, none uncovered); medium needs 90%.
+- Gaps: none.
+- Hard stops: none.
+- Local run (worktree, DB spot2fish_test_s2f151_risk): 5750 examples, 0 failures, 63 pending. System specs were excluded (cloud session, no Chrome); `CI gate` covers them.
+- CI gate: success on 98a8c4df (RSpec, RSpec (system) and Playwright e2e check runs all success).
+- Sanity check of the script, no raise: the list is built from `Catch.where(user_id: @user.id)` with `current_user` (`app/services/personal_bests.rb:128`), selects no spot column, and renders only in `app/views/catches/index.html.erb`; no migration, route or new param.
+- Note for release: origin/main is now e59ede23 (S2F-137), ahead of this branch. The only file both touch is `docs/app_map.yml`. This verdict is for 98a8c4df; a catch-up merge needs a re-score on the new head.
