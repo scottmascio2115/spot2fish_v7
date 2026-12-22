@@ -1,7 +1,7 @@
 ---
 id: S2F-152
 title: Your crew sees the PB chip on your public personal best in the feed, on your profile and on the catch page
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-152-personal-best-chip-for-crew
 depends_on: [S2F-150]   # card ids that must be merged first
@@ -164,3 +164,8 @@ Verdict: pass
 
 ## Release
 - 2026-12-22 releaser: live before the merge was Heroku v270, commit ffd1bca82880cfac59d4eeb4d1e9e83756a75aa1 (rollback target). PR 404 squash-merged at 15:09Z with head 4a293980d73781c935a1f6e4d615d52f3864ea3a pinned; merge sha 95300df524f95b09df3c9d2c93a631eac96033b9. Daily cap lifted today by Scott's message cmsg_01ErdCEEGtSodn3Y1de8JAXjA7aNA9qtDiHsW79yQksSK9. Release watch pending.
+- 2026-12-22 release-watcher: merge 95300df524f95b09df3c9d2c93a631eac96033b9 released as Heroku v271 (live 15:13:05Z); previous v270, ffd1bca82880cfac59d4eeb4d1e9e83756a75aa1.
+  - Gate: run 51092602471 success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51092602471
+  - Sentry: healthy, no reasons. Windows, all --since 15:13:05Z: ended 15:23:54Z (9 min, 6 checks), 15:39:02Z (8 min, 5 checks), 15:45:08Z (6 min, 4 checks). Short gaps between windows are covered because each re-reads from SINCE. Latest monitor.yml run predates the release (2026-12-21, success).
+  - Flag personal_bests: stage admins (unchanged by this release). Nothing undone.
+  - Status: released
