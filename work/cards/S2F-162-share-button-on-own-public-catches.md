@@ -1,7 +1,7 @@
 ---
 id: S2F-162
 title: Anglers get a Share button on their own public catches
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-162-share-button-on-own-public-catches
 depends_on: [S2F-160, S2F-161, S2F-150, S2F-167]
@@ -82,6 +82,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: a tap on Share moves no button any more (QA's and the visual review's cosmetic point), with a check in the copy journey; head 4a88b720, pushed; CI not waited for
 - 2026-12-22 judge: criterion 2 reworded: "Link copied" and the link field go on their own line directly below the buttons, and neither moves a button. A button that jumps 48 px from under the finger is worse than a message one line lower. This matches `4a88b720` as read in the code; Verify names unchanged. Review, QA and visual passed on `87d30426`, so the change since then still needs its checks
 - 2026-12-22 reviewer: approve (round 3) on 4a88b720: no button moves on a tap, checked in the browser at six widths, light and dark; CI gate green; no findings, 1 optional
+- 2026-12-22 qa: pass (round 2) on `4a88b720`: reworded criterion 2 holds in 48 cases on phone and desktop widths, no button moves; the other criteria re-checked by specs and journeys; no tests added
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -164,31 +165,32 @@ History: round 1, changes on `2ed8ebb1`: `CI gate` red only because no macOS run
 Review-only principles: 1 ok; 2 n/a; 3 n/a (none added); 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok (fails with the old layout); 10 ok; 11 ok (journey runs at phone and desktop width; no system spec); 12 ok
 
 ## QA
-Verdict: pass (round 1, 2026-12-22, head `87d304265ae3f88447d3016763612cb9bb3a44da`)
+Verdict: pass (round 2, 2026-12-22, head `4a88b72029f8f102ea1790554e34dbcf19d50181`). Checked the change since `87d30426`; no findings.
+
+History: round 1, pass on `87d30426`: all 6 criteria, by specs and by hand; its layout note (Share dropped a line when tapped) is fixed in this head. The JavaScript and Ruby have not changed since.
 
 | # | Result | Evidence |
 | --- | --- | --- |
-| 1 | pass; real share sheet not tested | Journey "the owner shares a public catch and the link opens signed out", desktop and mobile; `catches_spec` "shows Share on the owner's public catches"; Vitest. The sheet is a stand-in in every test. By hand: also on logbook page 2 and with the iOS app's user agent |
-| 2 | pass | Journey "copies the link where there is no share sheet", both sizes; Vitest. By hand: Tab, Enter and Space work, focus stays on the button, the `role="status"` text empties and fills again on a second copy; if copying fails the field has focus with the link selected. A sheet that refuses (`NotAllowedError`, `DataError`, a thrown `TypeError`) falls back to copying, no console error |
-| 3 | pass | `catches_spec` "no Share on private, reported or other anglers' catches", "no Share for a suspended angler or with the flag off"; `feed_spec`; `catch_share_spec` "shareable_ids agrees with find! for every closed case". By hand: 0 buttons on feed and own profile with own public catches showing |
-| 4 | pass | Journey "making it public adds Share, private removes it", both sizes; `catches_spec` "update re-renders Share to match", "re-rendered personal-best cards keep Share" |
-| 5 | pass | `catches_spec` "says the photo is still being checked", "no photo line without a photo"; seen at 320 px in light and dark |
+| 1 | pass; real share sheet not tested | Journey "the owner shares a public catch and the link opens signed out", desktop and mobile; `catches_spec`; Vitest |
+| 2 (reworded) | pass | Journey "copies the link where there is no share sheet", desktop and mobile; Vitest "copies and confirms", "shows the link when copying fails". By hand: below |
+| 3 | pass | `catches_spec`, `feed_spec`, `catch_share_spec`, with the flag off too |
+| 4 | pass | Journey "making it public adds Share, private removes it", desktop and mobile; `catches_spec` |
+| 5 | pass | `catches_spec`; by hand the photo line stays below the message and the field |
 | 6 | pass | `list_preloads_query_growth_spec` "logbook share buttons add no query per catch" |
 
+**Criterion 2 by hand** (Chromium, 48 cases: 320, 360, 412, 768, 1024 and 1280 px; light and dark; logbook and catch page; a plain card, and one with a photo, the photo line and a 60-character species name)
+- No button moved in any case, after "Link copied" or after the link field.
+- Both start 8 px below the lowest button and stay inside the card. The page gets no wider.
+- A second tap in the same place copies again. When copying fails, Enter shows the field focused, with the whole link selected, and the message is empty.
+- No script errors. Screenshots: `/tmp/qa162-r2/`.
+
 **What I ran**
-- Eight spec files, 343 examples, 0 failures, plain and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`. `share_controller.test.js`: 9 passed.
-- Journeys "share a catch", "shared catch" and the logbook's "unticking share": 22 passed, desktop and mobile.
-- By hand in Chromium at 320, 360, 768 and 1280 px, light and dark, with a 67-character species name and a photo: the card never overflows, and axe finds nothing on it before or after the photo line. Screenshots: `/tmp/qa162-shots/`.
-- `bin/verify --fast`: passed (3,635 examples, 0 failures, 64 pending; 200 JS tests). `bin/spec-for` found nothing to run on a clean tree. `CI gate` on this head: success.
-- No file in this card is a subject in `config/mutation.yml`. No tests added, so the head is unchanged.
+- Six spec files, 292 examples, 0 failures, plain and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`. `share_controller.test.js`: 9 passed.
+- The "share a catch", "shared catch" and "unticking share" journeys: 22 passed, desktop and mobile.
+- `bin/verify --fast`: passed (3,635 examples, 0 failures, 64 pending; 200 JS tests). `bin/spec-for` over the change found no mapped specs. `CI gate` on this head: success.
+- No tests added: the copy journey already checks that no button moves. The head is unchanged.
 
-**Found, none blocking**
-1. "Link copied" does not fit beside the buttons at 1280 px either, not only on a narrow card (Dev, point 6). The Share button drops 48 px to the next line when clicked, so a second click in the same place misses it.
-2. A page opened before the catch went private or was reported in another tab still copies the link and says "Link copied". The link answers 404, and the button is gone after a reload. The card asks for no server call, so this is as designed.
-3. An angler who edits their own catch in the feed sees Share there until the next load, as the judge accepted.
-4. Not this card: at 768 px the top navigation makes every signed-in page 1,100 px wide (`/spots` and `/trips` too).
-
-**Not tested**: a real share sheet, the iOS app, Safari or Firefox, a real screen reader, `spec/system`. Flag off was checked by specs, not in the browser.
+**Not tested**: a real share sheet, the iOS app, Safari or Firefox, a real screen reader, `spec/system` here (green in CI).
 
 ## Visual
 Round 1, 2026-12-22, head `87d30426` against a scratch merge of S2F-161 (`f66c1f39`) and S2F-167 (`78af5e1d`), which merged without conflict. Not main.

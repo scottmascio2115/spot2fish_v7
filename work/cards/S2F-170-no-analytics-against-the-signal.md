@@ -1,7 +1,7 @@
 ---
 id: S2F-170
 title: A browser that sends Do Not Track or Global Privacy Control loads no Google Analytics or Plausible
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-170-no-analytics-against-the-signal
 depends_on: []
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 0, qa: 1, tests: 0, conflicts: 0, refine: 0 }
 risk: null
 pr: 427
 ---
@@ -86,6 +86,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 refiner: created from Scott's decision at 16:47Z; the live `/faq` and `origin/main` at `7d1dca60` checked, no spec run
 - 2026-12-22 judge: approve (gate 1 round 1): 6 observable criteria with Verify paths, one PR, no migration, no hard stop. Read in the code: the analytics partial never checks the signal, only `BasePublicController` pages are publicly cacheable, Rails 8.1.4.1 appends to an existing `Vary`, and Turbo reloads when the tracked tags differ. Four design lines added; the main one is that S2F-165 follows at least 6 hours later. No tests run by the judge
 - 2026-12-22 developer: PR 427 opened at head `9477c2f4`; quick checks and the relevant e2e pass, `CI gate` not waited for
+- 2026-12-22 reviewer: approve (round 1) at head `9477c2f4`, 0 findings; 7 mutations caught, cached copies and the Turbo reload checked in a browser; `CI gate` still queued, so not yet a merge signal
+- 2026-12-22 qa: fail (round 1) on `9477c2f4`: criteria 1, 2, 3, 5 and 6 pass; 4 fails on pages outside `cache_public`/`cache_listing`: with the signal switched on, Back reuses the stored copy and loads analytics (no `DNT`/`Sec-GPC` in `Vary`). No tests added
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -119,3 +121,59 @@ For the reviewer:
 - Overlap: PRs 408, 412 and 415 edit `_turbo_meta`, 416 edits `blog_controller.rb`, 422 edits `application_controller.rb`, and 408, 413 and 416 edit `e2e/pages.spec.ts`. Trial merges had no conflict in this PR's files, except `docs/app_map.yml` with 422 and 334, which both conflict with `main` already.
 - `SignupRef` is untouched (PR 425).
 - Release at least 6 hours before PR 418.
+
+## Review
+Verdict: approve (round 1). Head `9477c2f4`, base `7d1dca60`, PR 427. No blocking findings.
+`CI gate`: **still queued** on this head when the review ended (2026-12-22); no check had failed. This is a code verdict only: the card must not merge until `CI gate` is green on `9477c2f4`.
+
+Findings: none.
+
+What was checked, in a scratch copy with its own databases (since removed):
+- Specs: the 8 spec files for this change, 151 examples, 0 failures; unsubscribe, native, home and route-coverage specs, 369 examples, 0 failures. RuboCop clean on the changed Ruby.
+- Mutations, each caught by at least one spec: guard removed from `_analytics`; signal out of the `etag` block; `Vary` out of `cache_public`; `Vary` out of `cache_listing`; signal out of `countable_view?`; `Sec-GPC` dropped from `HEADERS`; `data-turbo-track` removed from the tag.
+- Every page: only `layouts/_meta` renders analytics, used by `application`, `home` and `public` (web). Admin, both `+app` layouts, the static `public/*.html` error pages and the mailers have none, and no JavaScript bundle loads it.
+- Stored copies, in Chromium with the tag rendered under a made-up id and HTTP caching on: a `/faq` stored without the signal is not reused with it, or the reverse. With the `Vary` line removed the same test fails on the stored `/faq`.
+- Turbo: one full load when the signal comes on, then ordinary visits. No loop: a tracked mismatch ends in a normal page load, which compares nothing. With the signal steadily on, "Signed out successfully." survives the redirect from the account page to the landing page in the same document, so S2F-136's bug does not return.
+- The criterion 1 browser test: 4 of 4 pass with the made-up id, and 4 of 4 fail when the guard is removed. In CI it cannot fail on analytics, as the card says; the post-deploy gate is its real run.
+- Judge's limits: one tag, one reload per change, no flag, no lifetime change, `SignupRef` untouched, no seventh criterion.
+- Test first: the failing specs are in `fbd99df6`, before the code in `e64db9c6`. `base_public_controller_spec.rb` came after the code, as `## Dev` says; the behaviour already had a red request spec.
+
+The policy sentence becomes true for pages served after the release. Pages stored before it can still load analytics for up to 6 hours, so the 6-hour gap before S2F-165 is required.
+
+Optional:
+- `spec/requests/turbo_track_spec.rb:66` compares the tag across layouts but no committed test follows a redirect's notice with the signal on. A small journey would keep that covered.
+
+Review-only principles: 1 n/a, 2 n/a, 3 ok (one `Rails/RenderInline` disable in a spec, reason true), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 n/a (nothing visible changes), 12 ok
+
+## QA
+Verdict: fail (round 1, 2026-12-22, head `9477c2f456fba0e2830c0ae80e0d66f46b948257`). One finding, on criterion 4. The code does what the card's design says; the design left these pages out.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | pass | `analytics_signal_spec` "loads no Google Analytics with DNT: 1" and Sec-GPC; the four `pages.spec.ts` runs. By hand with a made-up id: no `gtag` in the HTML of `/`, `/faq`, `/fishing-spots`, `/blog`, terms, the 404 and sign-in, with each header; no analytics request from the browser on `/`, `/faq`, `/fishing-spots`, terms and sign-in, with each header. Signed-in pages by the specs |
+| 2 | pass | `analytics_signal_spec` "loads no Plausible with DNT: 1" and Sec-GPC. By hand with a made-up domain, DNT only: same results as Google Analytics, including the finding below |
+| 3 | pass | `font_loading_spec`, `analytics_signal_spec` "headers are present but off". By hand: the script loads without a signal and with `DNT: 0`, and again after the signal is switched off |
+| 4 | **fail** | The pages sent with `cache_public` and `cache_listing` are right: `/faq`, `/fishing-spots` and `/blog` stored without the signal are fetched again with it, by address and by Back, and the 304 specs pass. All other pages break the first sentence: see the finding |
+| 5 | pass | `pages.spec.ts` "switching the privacy signal on reloads the next page once"; `turbo_track_spec`. By hand, on and off: one full load at the next link, then ordinary Turbo visits |
+| 6 | pass | `blog_spec`, unchanged |
+
+**Finding (criterion 4): Back shows the stored copy and loads analytics with the signal on**
+- Steps: signal off, open `/`; go to another page by a full load; switch the signal on; press Back. The browser shows its stored copy without asking the server (0 bytes transferred) and requests `gtag/js` again.
+- Expected: no analytics request. Actual: one request, with `navigator.doNotTrack` at "1".
+- Seen on `/`, `/users/sign_in`, `/terms-and-conditions`, the public 404, `/catches`, `/trips` and `/feed`. Seen with Chromium's own Do Not Track setting, and on the first three with a `Sec-GPC` header too. Plausible does the same. A reload puts it right.
+- Cause: these pages do not name `DNT` and `Sec-GPC` in `Vary`. The card's note that they are "private, revalidate" does not cover Back: a browser may reuse such a copy there without revalidating, and only `Vary` stops it.
+- When it matters: only when the browser no longer holds the page in memory. If it does, Back brings the page back as it was, script included, with no new request.
+- Done looks like: every page that can render analytics names both headers in `Vary`. Tried in a scratch copy, not committed: with `Vary` set in `ApplicationController` for every response, all ten pages passed the same steps, and the 93 examples of the cache, analytics and Turbo specs still passed.
+- Test to add with the fix: a request example that `/`, sign-in, terms, the public 404 and `/catches` name both headers in `Vary`. I ran it here and it fails for all five. Not committed, because it is red.
+- For the judge: criterion 4's second sentence names only the `cache_public` and `cache_listing` pages. It should say every page that can render analytics.
+
+**Not a failure, but know it**
+- Back inside the same document, right after the signal is switched on, keeps the script that is already running until the next link. Nothing is loaded again. Criterion 5 speaks only of the next link.
+
+**What I ran**
+- The card's seven spec files: 145 examples, 0 failures, plain and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`. The five named e2e runs passed. `bin/verify --fast` passed. `bin/spec-for` not run: the spec files were run by name.
+- `bin/risk-score` with coverage: auto_merge, 14/14 changed lines, no gaps. `spec/requests/base_public_spec.rb` is not a real gap: `base_public_controller_spec.rb` satisfies the scorer, and the request-level cover is in `public_pages_http_cache_spec.rb`.
+- `CI gate`: still running at 18:54Z, both RSpec jobs not finished. Everything else that applies was green, the mutation checks and "Tests accompany code" included.
+- No tests added; the head is unchanged. Browser scripts: `/tmp/qa170-evidence/`.
+
+**Not tested**: Safari, Firefox, a browser that sends Sec-GPC by itself (the header was added by the test tool), the real Google script, a browser restart with restored tabs.

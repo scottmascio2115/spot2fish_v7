@@ -1,7 +1,7 @@
 ---
 id: S2F-165
 title: The privacy policy says what a shared catch link shows and that we note how a new angler found us
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-165-privacy-policy-shared-catch-links
 depends_on: [S2F-160, S2F-161, S2F-163, S2F-168, S2F-170]
@@ -76,6 +76,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: approved text in place word for word; PR 418 opened against main, head 89d0df76, to merge after PRs 408 and 413; two signup sentences do not fully match the code (see ## Dev); CI not waited for
 - 2026-12-22 orchestrator: Scott chose "Keep it, respect the signal" on the Google Analytics card at 16:47Z. Two changes to the approved text, as quoted on that card: in final text 2 "We do not store the address of the page you came from" becomes "We do not store the address of the page you came from with your account"; and a new paragraph: "We use Google Analytics to understand how people find and use Spot2fish. It sets cookies and receives the address of the page you came from. We do not load it when your browser sends a Do Not Track or Global Privacy Control signal." The code that makes the last sentence true is S2F-170, which must be live first or ship together.
 - 2026-12-22 developer: Scott's two Google Analytics changes in place word for word; `origin/main` merged in; PR 418 now at head c87bb54f, to merge after PRs 408, 413 and 425 and at least 6 hours after S2F-170 (PR 427) is live, with "Last Edited on" set to that day; CI not waited for
+- 2026-12-22 orchestrator: Scott chose "Fix all three" at 18:25Z. Approved word for word: (1) "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish." becomes "We do not allow third-party advertising on Spot2fish. The only third-party tracking is Google Analytics, described under "Automatically Collected Information" above."; (2) the first sentence of the cookie section becomes "We use cookies and similar technologies to operate the service, such as keeping you signed in, and, through Google Analytics, to see how people use it."; (3) the provider list gains "Google Analytics, which measures how people find and use Spot2fish;".
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

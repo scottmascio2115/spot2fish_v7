@@ -537,3 +537,4 @@ the bottom. Format:
 - 2026-12-22 judge: S2F-170 approved as one PR; S2F-165 goes live at least 6 hours after S2F-170 (public pages may be reused from browser caches that long). S2F-162 criterion 2 reworded: "Link copied" on its own line below the buttons.
 - 2026-12-22 orchestrator: S2F-160 at 882c0f22: review approve, risk hard_stop/high only for the flag entry Scott approved; waiting for the iOS UI job. S2F-170 in dev.
 - 2026-12-22 orchestrator: PR 408 at 882c0f22 again got no macOS runner on both attempts; slot offered to the next ready PR, Scott asked to re-run iOS UI. Asked Scott about three older policy sentences that contradict the Google Analytics paragraph.
+- 2026-12-22 orchestrator: Scott approved three more policy sentences (18:25Z). S2F-170 failed QA on criterion 4 (Back button reuses a stored page with the script on pages without Vary); back to dev. S2F-162 QA pass at 4a88b720.
