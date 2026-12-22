@@ -812,6 +812,28 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
 - Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
 
+## I-121: Personal best notice contradicts itself on a heavier tie, and any length beats a weight-only fish
+- Kind: health
+- Source: release
+- Status: new
+- Problem: the flag-rollout anglers review of `personal_bests` (off -> admins, 2026-12-22) approved admins but would hold pct:25 on two cases. (1) Same length, heavier fish: logging 22 in / 7 lb after 22 in / 6 lb says "New personal best Largemouth Bass: 22 in (was 22 in, December 2026)", so the notice hides the weight that improved. (2) Any length outranks a weight-only catch: a 9 in smallmouth logged after a 5 lb one says "New personal best Smallmouth Bass: 9 in (was 5 lb, December 2026)" and takes the PB chip from the 5 lb fish.
+- Why anglers would use it: a personal best is only worth celebrating if it is right; anglers who only weigh their fish would see a small fish crowned over their real best.
+- Evidence: reviewer screenshots same-length-heavier-phone.png and small-measured-beats-weight-only-phone.png (project files, flag-reviews/personal_bests/admins-2026-12-22/). `PersonalBests.announcement_for`, `ORDER_SQL` and `sort_key` in app/services/personal_bests.rb; spec/services/personal_bests_spec.rb pins both messages, so the specs change with the fix.
+- Proposal: name the measure that improved when the lengths are equal (for example "22 in, 7 lb (was 22 in, 6 lb, ...)"). Decide a rule for species with mixed measures, for example: a catch with only a length never announces over, or takes the chip from, a weight-only best it cannot be compared with. Keep `ORDER_SQL` and `sort_key` in step (SpotPatterns ranks with the same rule).
+- Value: medium (gate for pct:25)  ·  Effort: S
+- Risks: SpotPatterns shares the ranking, so check its panel too. Touches schema: no. iOS: no.
+
+## I-122: Retire flag winter_species_content
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `winter_species_content` (winter section on species pages and the winter line on the best-times page) has been on for everyone since 2026-12-19T07:23:47Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-22 07:24Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main d3538ca: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop `winter_species_content?` (helper and method) from app/controllers/base_public_controller.rb and its uses in app/controllers/fish_controller.rb (including the cache key part), app/controllers/marketing_controller.rb (drop `winter_line_for_this_visitor_only?` too, so the best-times page is always publicly cached) and app/views/fish/show.html.erb; update the comment in app/views/fish/_winter.html.erb; remove flag-off examples and stubs for it in the specs (marketing, fish, public_pages_http_cache) and in e2e/pages.spec.ts, and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature and the ice safety notice.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); public pages must keep their HTTP caching. Touches schema: no. iOS: no.
+
 ## I-087: After posting a bite report the phone lands at the top of the spot page
 - Kind: polish
 - Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
