@@ -81,6 +81,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 visual-reviewer: pass (round 1) on `87d30426` against S2F-161 + S2F-167 merged: button, photo line, "Link copied" and link field right on desktop and phone, light and dark; 1 cosmetic point (the button drops a line when tapped), no breakage
 - 2026-12-22 developer: a tap on Share moves no button any more (QA's and the visual review's cosmetic point), with a check in the copy journey; head 4a88b720, pushed; CI not waited for
 - 2026-12-22 judge: criterion 2 reworded: "Link copied" and the link field go on their own line directly below the buttons, and neither moves a button. A button that jumps 48 px from under the finger is worse than a message one line lower. This matches `4a88b720` as read in the code; Verify names unchanged. Review, QA and visual passed on `87d30426`, so the change since then still needs its checks
+- 2026-12-22 reviewer: approve (round 3) on 4a88b720: no button moves on a tap, checked in the browser at six widths, light and dark; CI gate green; no findings, 1 optional
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -142,29 +143,25 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `4a88b72029f8
 
 Verdict: approve
 
-Round 2, 2026-12-22, head `87d304265ae3f88447d3016763612cb9bb3a44da`, range `2ed8ebb1..87d30426`. `CI gate` on this head: success (run 51110491894), iOS UI included. No findings.
+Round 3, 2026-12-22, head `4a88b72029f8f102ea1790554e34dbcf19d50181`, range `87d30426..4a88b720`. `CI gate` on this head: success (run 51129420581), all nine workflows that apply. No findings.
 
-History: round 1, changes on `2ed8ebb1`: 1 finding, `CI gate` red only because no macOS runner was acquired; no code findings. Its results stand for the code this range leaves alone: 21 of 22 injected faults failed a test, criterion 6 measured (the one extra query on a full page is the paginator's count, there without this card), the icon font compared (only `share` added).
+History: round 1, changes on `2ed8ebb1`: `CI gate` red only because no macOS runner was acquired; no code findings. Round 2, approve on `87d30426`: conflict resolution right against both parents, photo line as the judge ruled. Both stand for the code this range leaves alone.
 
-**Conflict resolution** (merges `2a528afd` and `272d1fa7`, each compared with both parents and with git's own merge)
-- `catch_share.rb`: right. Against S2F-162's side the change is line for line S2F-161's own `9f47f2ab..f66c1f39`; against S2F-161's side only S2F-162's and S2F-167's changes remain. `rendition_of` is gone and nothing calls it. `photo_jpeg` still starts from `photo`, so the `safe` rule still guards the bytes.
-- `app_map.yml`: right. S2F-161's rendition note and this card's Share note are both there; only "No page hands out a link yet", untrue now, was dropped.
-- S2F-161's two spec files came over line for line. The S2F-167 merge had no conflict and no hand edit.
-- S2F-161's new rendition code was checked here only for how it was merged; its own review is on that card.
+**The delta** (one stylesheet, two class lists in `_catch.html.erb`, one journey)
+- Criterion 2 as reworded: "Link copied" and the link field each get their own line directly below the buttons, and neither moves a button.
+- The `role="status"` element is on the page before the tap and never `display: none`, so it can still announce. The controller did not change.
+- Test first (`78710c76`). With the old layout put back, the journey fails on desktop and phone: Share goes from left 195, top 126 to left 21, top 174.
 
-**New commits, against the judge's rulings**
-- Criterion 5: the view has the ruled sentence word for word, when it shows is unchanged, and the spec names stay. The two specs with the sentence were changed first (`9f1dcd28`). The assertions are as strict as before.
-- Criterion 3: "when the page loads" is what the code does and what `feed_spec` checks. No code change, as ruled.
-- Round 1's optional items 2 and 3 are done. Item 4 is answered by the new words. Item 1 is S2F-169, not a finding here.
+**In the browser** (Chromium, own server and database, since removed; clipboard replaced by a stand-in for the failing copy)
+- 24 cases: 1280, 1024, 768, 412, 360 and 320 px, light and dark, logbook and catch page. No button moved in any of them, after "Link copied" or after the link field.
+- I looked at the 1280 and 412 px cards in both themes, and some at 360 and 320: text and field are readable, the focus ring shows, nothing overlaps or is cut off. The three phone widths do not scroll sideways. The page is wider than the screen at 768 and 1024 px before a tap too, as QA and the visual review saw on the base.
+- The three "share a catch" journeys: 6 passed, desktop and mobile. `yarn budget`: `application.css` still inside its budget.
+- Not looked at: Safari, Firefox, the iOS app, a real screen reader, a card with a photo or the photo line.
 
-**What I ran** (scratch copy, own database, since removed)
-- Nine sets of specs from S2F-161, S2F-162 and S2F-167 on this head: 358 examples, 0 failures. RuboCop on the touched folders and `bin/app-map --check`: clean.
-- 4 faults, one at a time: the memo removed, the memo kept across captures, the old sentence, the `safe` condition dropped. Each failed a spec.
-- Not run here: Playwright; I relied on the green CI job.
+**Optional**
+1. `app/assets/stylesheets/components/_share.scss:9`: while empty, the status is `position: absolute` with `w-100`, and no parent is positioned, so it measures as wide as the screen (412 px, starting 37 px in). It has no height, and Chromium does not scroll for it; I could not check Firefox or Safari. `max-width: 0` in that rule would rule it out.
 
-Optional: none.
-
-Review-only principles: 1 ok; 2 n/a; 3 n/a (none added); 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok (the memo is now tested); 10 ok; 11 ok (journeys at phone and desktop width; no system spec); 12 ok
+Review-only principles: 1 ok; 2 n/a; 3 n/a (none added); 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok (fails with the old layout); 10 ok; 11 ok (journey runs at phone and desktop width; no system spec); 12 ok
 
 ## QA
 Verdict: pass (round 1, 2026-12-22, head `87d304265ae3f88447d3016763612cb9bb3a44da`)

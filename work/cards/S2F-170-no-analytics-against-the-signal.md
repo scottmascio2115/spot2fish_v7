@@ -1,7 +1,7 @@
 ---
 id: S2F-170
 title: A browser that sends Do Not Track or Global Privacy Control loads no Google Analytics or Plausible
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-170-no-analytics-against-the-signal
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 427
 ---
 
 ## Why
@@ -85,5 +85,37 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-22 refiner: created from Scott's decision at 16:47Z; the live `/faq` and `origin/main` at `7d1dca60` checked, no spec run
 - 2026-12-22 judge: approve (gate 1 round 1): 6 observable criteria with Verify paths, one PR, no migration, no hard stop. Read in the code: the analytics partial never checks the signal, only `BasePublicController` pages are publicly cacheable, Rails 8.1.4.1 appends to an existing `Vary`, and Turbo reloads when the tracked tags differ. Four design lines added; the main one is that S2F-165 follows at least 6 hours later. No tests run by the judge
+- 2026-12-22 developer: PR 427 opened at head `9477c2f4`; quick checks and the relevant e2e pass, `CI gate` not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/427 (head `9477c2f4`, base `7d1dca60`)
+
+Checks on 2026-12-22, all passing: `bin/verify --fast` (2665 examples, 0 failures, 63 pending; Vitest 101 passed), `bin/lint`, brakeman (0 warnings), `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (14/14 lines, 4/4 branch arms), `yarn budget`, and the five new or extended spec files under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+`CI gate`: not waited for at hand-off. The full suite was not run. `gitleaks` is not installed here, so no local secret scan.
+
+Red first (before any app code):
+- `bin/rspec spec/controllers/concerns/privacy_signal_spec.rb`: `uninitialized constant PrivacySignal`
+- `bin/rspec spec/requests/analytics_signal_spec.rb`, "loads no Google Analytics with DNT: 1", and Sec-GPC: `the landing page loads Google Analytics`
+- same file, "loads no Plausible with DNT: 1", and Sec-GPC: `the landing page loads Plausible`
+- `bin/rspec spec/requests/public_pages_http_cache_spec.rb`, "names the privacy signals in Vary": `/faq with {}: Vary is ["Accept", "X-Requested-With"]`
+- same file, "names them on a 304 as well": `expected [] to include "DNT" and "Sec-GPC"`
+- same file, "gives a browser with the signal its own validator", each header: `expected: value != "W/..."`, got the same ETag
+- `bin/rspec spec/requests/turbo_track_spec.rb`, "tracks the privacy signal the same way on every layout": `/ with {"DNT" => "1"} {}: []`
+- `bin/e2e e2e/pages.spec.ts`, "a browser that asks not to be tracked requests no analytics" (4 runs): `locator('meta[name="privacy-signal"]')`, `element(s) not found`
+- same file, "switching the privacy signal on reloads the next page once": `Expected: 0, Received: 1` (the marker survived the link)
+- Green from the start, as guards: the two "headers are present but off" examples, "still answers 304 to the same signal", and the existing blog and font examples.
+- Written after the code: `spec/controllers/base_public_controller_spec.rb`, for a branch arm `bin/changed-lines-coverage` found untested. Its first example fails with the signal taken out of the `etag` block. `each_page` in `analytics_signal_spec.rb` was also tidied after green; its 4 signal examples fail against the old partial.
+
+e2e: `bin/e2e e2e/pages.spec.ts e2e/turbo.spec.ts`, 44 passed. It ran on `e64db9c6`; the later commit changes only specs and the app map.
+Criterion 1's browser test sees no analytics tag in CI. To check that it can fail, the tag was temporarily rendered outside production with a made-up id (not committed): it passed with the signal check, and all 4 runs failed without it.
+
+Files: new `app/controllers/concerns/privacy_signal.rb`; `application_controller.rb`, `base_public_controller.rb`, `blog_controller.rb`, `layouts/_analytics.html.erb`, `layouts/_turbo_meta.html.erb`, `docs/app_map.yml`, `e2e/pages.spec.ts`; new `privacy_signal_spec.rb`, `analytics_signal_spec.rb` and `base_public_controller_spec.rb`; `public_pages_http_cache_spec.rb`, `turbo_track_spec.rb`.
+
+For the reviewer:
+- Nothing beyond the card's criteria. Criterion 5 needed only the one tag, and it reloads once per change of the signal.
+- `bin/risk-score`, run before the last commit: more_tests, tier medium, 32 points. Its one gap asks for `spec/requests/base_public_spec.rb`; the request-level cover is in `public_pages_http_cache_spec.rb`.
+- Overlap: PRs 408, 412 and 415 edit `_turbo_meta`, 416 edits `blog_controller.rb`, 422 edits `application_controller.rb`, and 408, 413 and 416 edit `e2e/pages.spec.ts`. Trial merges had no conflict in this PR's files, except `docs/app_map.yml` with 422 and 334, which both conflict with `main` already.
+- `SignupRef` is untouched (PR 425).
+- Release at least 6 hours before PR 418.
