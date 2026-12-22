@@ -33,6 +33,7 @@ class ProfilesController < ApplicationController
     @profile_type = @timeline.type
     @items = paginated_timeline_items
     @comment_preload = CommentPreload.new(@items, viewer: current_user)
+    @personal_bests = PersonalBests.for_viewer(current_user, @items.grep(Catch))
   end
 
   def followers

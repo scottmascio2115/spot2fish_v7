@@ -1,4 +1,7 @@
 <%= turbo_stream.prepend "catches", partial: "catches/catch", locals: { catch: @catch } %>
+<% personal_best_replacements.each do |changed| %>
+  <%= turbo_stream.replace changed, partial: "catches/catch", locals: { catch: changed } %>
+<% end %>
 <%= turbo_stream.update "new_catch", "" %>
 <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>
 <% if flash[:first_create] == 'catch' %>

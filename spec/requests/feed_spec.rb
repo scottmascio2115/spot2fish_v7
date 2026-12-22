@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe 'Feed', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user)     { create(:user) }
   let(:followed) { create(:user) }
   let(:stranger) { create(:user) }
@@ -77,6 +79,123 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).to include('Crew Pike')
       expect(response.body).not_to include('Crew Private Bass')
       expect(response.body).not_to include('Stranger Trout')
+    end
+
+    # S2F-152 (personal_bests): the PB chip on public catches in the feed,
+    # for the crew as well as the owner. Edited in place from S2F-150's guard
+    # "a public personal best shows no PB chip in the feed yet".
+    describe 'personal bests' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:pike) { create(:fish, name: 'Crew Pike') }
+      let(:walleye) { create(:fish, name: 'My Walleye') }
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      before { user.follow(followed) }
+
+      def land(angler, fish, length, public: true, **attrs)
+        create(:catch, user: angler, fish: fish, length: length, public: public, caught_at: 1.day.ago, **attrs)
+      end
+
+      def page = response.parsed_body
+
+      def chip_frame_ids
+        page.css('[aria-label^="Personal best"]').map { |chip| chip.ancestors('turbo-frame').first['id'] }
+      end
+
+      def flag_off!
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, anything).and_return(false)
+      end
+
+      it "shows the PB chip on a crew member's public personal best" do
+        land(followed, pike, 10)
+        crew_pb = land(followed, pike, 20)
+        land(user, walleye, 10)
+        my_pb = land(user, walleye, 20)
+
+        get feed_path
+
+        expect(response.body).to include('Crew Pike', 'My Walleye')
+        expect(chip_frame_ids).to contain_exactly("catch_#{crew_pb.id}", "catch_#{my_pb.id}")
+        expect(page.at_css("[aria-label='Personal best Crew Pike']").text).to include('PB')
+      end
+
+      it 'Catches view shows the PB chip' do
+        land(followed, pike, 10)
+        crew_pb = land(followed, pike, 20)
+        lone = land(followed, walleye, 30)
+
+        get feed_path(type: 'catches')
+
+        expect(response.body).to include("catch_#{lone.id}")
+        expect(chip_frame_ids).to eq(["catch_#{crew_pb.id}"])
+      end
+
+      it 'the PB chip shows nothing about the beaten catch' do
+        land(followed, pike, 10, public: false, notes: 'Hidden lunker notes', weight: 7.25)
+        land(followed, pike, 31, public: false, notes: 'Private giant notes', weight: 9.75)
+        land(followed, pike, 12)
+        crew_pb = land(followed, pike, 20)
+
+        get feed_path(type: 'catches')
+
+        expect(chip_frame_ids).to eq(["catch_#{crew_pb.id}"])
+        expect(response.body)
+          .not_to include('Hidden lunker notes', 'Private giant notes', '7.25', '9.75', '31.0 in', '(was')
+        chip = page.at_css('[aria-label^="Personal best"]')
+        expect(chip.text.squish).to eq('emoji_events PB')
+        expect(chip.css('a')).to be_empty
+      end
+
+      it "feed with several anglers' public catches raises no N+1" do
+        crew = create_list(:user, 2).each { |angler| user.follow(angler) }
+        species = [pike, walleye, create(:fish)]
+        ([followed] + crew).product(species).each do |angler, fish|
+          land(angler, fish, 10)
+          land(angler, fish, 14)
+        end
+
+        queries = sql_queries { get feed_path(type: 'catches') }
+
+        expect(response).to have_http_status(:ok)
+        expect(chip_frame_ids.size).to eq(9)
+        expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
+      end
+
+      it 'with personal_bests off: no PB chip in the feed' do
+        flag_off!
+        land(followed, pike, 10)
+        land(followed, pike, 20)
+
+        queries = sql_queries { get feed_path(type: 'catches') }
+
+        expect(response.body).to include('Crew Pike')
+        expect(chip_frame_ids).to be_empty
+        expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+      end
+
+      it 'personal_bests does not change the composed page for a seed and anchor' do
+        [10, 20].each { |length| land(followed, pike, length) }
+        5.times { |i| create(:post, user: followed, body: "PBMIX-POST-#{i}") }
+        3.times { |i| create(:spot, :public, users: [followed], name: "PBMIX Reef #{i}") }
+        anchor = Time.current.to_i
+        item_ids = lambda do
+          get feed_path, params: { seed: 4242, at: anchor }
+          page.css('turbo-frame[id], [id^="post_"], [id^="spot_"]').pluck('id').uniq
+        end
+
+        with_flag = item_ids.call
+        expect(chip_frame_ids).to be_present
+        flag_off!
+        without_flag = item_ids.call
+
+        expect(chip_frame_ids).to be_empty
+        expect(without_flag).to eq(with_flag)
+        expect(with_flag).to include(*Catch.where(fish: pike).map { |record| "catch_#{record.id}" },
+                                     a_string_matching(/\Apost_\d+\z/), a_string_matching(/\Aspot_\d+\z/))
+      end
     end
 
     it 'hides a reported public catch until it is reviewed' do
@@ -210,6 +329,178 @@ RSpec.describe 'Feed', type: :request do
 
         expect(response.body).to include('POSTS-TAB-RECAST')
         expect(response.body).to include('recast this')
+      end
+    end
+
+    # S2F-137: a block hides the pair's content from each other, whichever
+    # side blocked, even where a follow or share row outlives the block.
+    describe 'anglers behind a block' do
+      let(:blocker) { create(:user) }
+
+      it 'does not show a crew recast of a post by an angler who blocked the viewer, ' \
+         'on the Posts tab or the All feed' do
+        user.follow(followed)
+        create(:recast, user: followed, post: create(:post, user: blocker, body: 'BLOCKER-RECAST-BODY'))
+        create(:recast, user: followed, post: create(:post, user: stranger, body: 'CONTROL-RECAST-BODY'))
+        Block.create!(blocker: blocker, blocked: user)
+
+        [feed_path(type: 'posts'), feed_path].each do |path|
+          get path
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include('CONTROL-RECAST-BODY')
+          expect(response.body).not_to include('BLOCKER-RECAST-BODY')
+        end
+      end
+
+      it 'does not show posts of an angler behind a block even if a follow row survives the block' do
+        user.follow(followed)
+        create(:post, user: followed, body: 'CREW-CONTROL-POST')
+        create(:post, user: stranger, body: 'BLOCKED-BY-VIEWER-POST')
+        create(:post, user: blocker, body: 'BLOCKED-THE-VIEWER-POST')
+        Block.create!(blocker: user, blocked: stranger)
+        Block.create!(blocker: blocker, blocked: user)
+        Follow.new(follower: user, followed: stranger).save!(validate: false)
+        Follow.new(follower: user, followed: blocker).save!(validate: false)
+
+        get feed_path(type: 'posts')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('CREW-CONTROL-POST')
+        expect(response.body).not_to include('BLOCKED-BY-VIEWER-POST')
+        expect(response.body).not_to include('BLOCKED-THE-VIEWER-POST')
+      end
+
+      it 'does not show a video by an angler who blocked the viewer on the Videos tab' do
+        create(:post, user: blocker, body: 'BLOCKER-VIDEO', link_url: 'https://youtu.be/blockervid')
+        create(:post, user: stranger, body: 'STRANGER-VIDEO', link_url: 'https://youtu.be/strangervid')
+        Block.create!(blocker: blocker, blocked: user)
+
+        get feed_path(type: 'videos')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('STRANGER-VIDEO')
+        expect(response.body).not_to include('BLOCKER-VIDEO')
+      end
+
+      it 'My Spots tab does not list a spot shared by an angler behind a block' do
+        create(:spot, users: [user], name: 'Ownspot Control Reef')
+        Block.create!(blocker: blocker, blocked: user)
+        Block.create!(blocker: user, blocked: stranger)
+        # Shares written after the blocks, so Block#sever_spot_shares never saw them.
+        SpotShare.create!(user: user, spot: create(:spot, :shared, users: [blocker], name: 'Blockercove Ledge'))
+        SpotShare.create!(user: user, spot: create(:spot, :shared, users: [stranger], name: 'Blockedcove Ledge'))
+
+        get feed_path(type: 'my_spots')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Ownspot Control Reef')
+        expect(response.body).not_to include('Blockercove Ledge')
+        expect(response.body).not_to include('Blockedcove Ledge')
+      end
+
+      # QA (S2F-137): the rendered tabs the unit examples cover but the request
+      # examples above do not.
+      describe 'QA: every rendered surface' do
+        def photo_catch(angler, fish_name)
+          create(:catch, :with_photo, user: angler, fish: create(:fish, name: fish_name), length: 40, weight: nil,
+                                      public: true, spot: create(:spot, :public, users: [angler]))
+        end
+
+        it 'keeps the catch and trophy of an angler behind a surviving follow off the Catches tab and the All feed' do
+          user.follow(followed)
+          photo_catch(followed, 'Crewcontrol Snapper')
+          photo_catch(blocker, 'Blockerfish Pike')
+          photo_catch(stranger, 'Blockedfish Gar')
+          Block.create!(blocker: blocker, blocked: user)
+          Block.create!(blocker: user, blocked: stranger)
+          Follow.new(follower: user, followed: blocker).save!(validate: false)
+          Follow.new(follower: user, followed: stranger).save!(validate: false)
+          expect(Trophy.joins(:catch).where(catches: { user_id: [blocker.id, stranger.id] })).to exist
+
+          [feed_path(type: 'catches'), feed_path].each do |path|
+            get path
+
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include('Crewcontrol Snapper')
+            expect(response.body).not_to include('Blockerfish Pike')
+            expect(response.body).not_to include('Blockedfish Gar')
+          end
+        end
+
+        it 'keeps a recast of a post by an angler the viewer blocked, or by a smoke account, off both surfaces' do
+          smoke = create(:user, :smoke_test)
+          user.follow(followed)
+          create(:recast, user: followed, post: create(:post, user: stranger, body: 'BLOCKED-ORIGINAL-BODY'))
+          create(:recast, user: followed, post: create(:post, user: smoke, body: 'SMOKE-ORIGINAL-BODY'))
+          create(:recast, user: followed, post: create(:post, user: blocker, body: 'CONTROL-ORIGINAL-BODY'))
+          Block.create!(blocker: user, blocked: stranger)
+
+          [feed_path(type: 'posts'), feed_path].each do |path|
+            get path
+
+            expect(response.body).to include('CONTROL-ORIGINAL-BODY')
+            expect(response.body).not_to include('BLOCKED-ORIGINAL-BODY')
+            expect(response.body).not_to include('SMOKE-ORIGINAL-BODY')
+          end
+        end
+
+        it "keeps a followed smoke account's post and public spot off the Posts tab and the All feed" do
+          smoke = create(:user, :smoke_test)
+          user.follow(followed)
+          user.follow(smoke)
+          create(:post, user: followed, body: 'CREW-CONTROL-POST')
+          create(:post, user: smoke, body: 'SMOKE-CREW-POST')
+          create(:spot, :public, users: [followed], name: 'Crewcontrol Flats')
+          create(:spot, :public, users: [smoke], name: 'Smokeowned Flats')
+
+          get feed_path(type: 'posts')
+          expect(response.body).to include('CREW-CONTROL-POST')
+          expect(response.body).not_to include('SMOKE-CREW-POST')
+
+          get feed_path
+          expect(response.body).to include('CREW-CONTROL-POST', 'Crewcontrol Flats')
+          expect(response.body).not_to include('SMOKE-CREW-POST')
+          expect(response.body).not_to include('Smokeowned Flats')
+        end
+
+        it "lets a smoke-test viewer read their own post and spot (the post-deploy smoke run's own feed)" do
+          smoke_viewer = create(:user, :smoke_test)
+          create(:post, user: smoke_viewer, body: 'SMOKE-OWN-POST')
+          create(:spot, users: [smoke_viewer], name: 'Smokeown Private Cove')
+          sign_in smoke_viewer
+
+          get feed_path(type: 'posts')
+          expect(response.body).to include('SMOKE-OWN-POST')
+
+          get feed_path(type: 'my_spots')
+          expect(response.body).to include('Smokeown Private Cove')
+        end
+
+        it "keeps a blocker's video, shared spot and still-followed public spot off the All feed" do
+          create(:post, user: blocker, body: 'BLOCKER-ALL-VIDEO', link_url: 'https://youtu.be/blockerall')
+          create(:post, user: stranger, body: 'STRANGER-ALL-VIDEO', link_url: 'https://youtu.be/strangerall')
+          create(:spot, :public, users: [blocker], name: 'Blockerpublic Point')
+          Block.create!(blocker: blocker, blocked: user)
+          SpotShare.create!(user: user, spot: create(:spot, :shared, users: [blocker], name: 'Blockershared Point'))
+          Follow.new(follower: user, followed: blocker).save!(validate: false)
+
+          get feed_path
+
+          expect(response.body).to include('STRANGER-ALL-VIDEO')
+          expect(response.body).not_to include('BLOCKER-ALL-VIDEO')
+          expect(response.body).not_to include('Blockerpublic Point')
+          expect(response.body).not_to include('Blockershared Point')
+        end
+
+        it 'keeps a spot the viewer co-owns with an angler they blocked on the My Spots tab' do
+          create(:spot, users: [user, stranger], name: 'Coowned Private Reef')
+          Block.create!(blocker: user, blocked: stranger)
+
+          get feed_path(type: 'my_spots')
+
+          expect(response.body).to include('Coowned Private Reef')
+        end
       end
     end
 

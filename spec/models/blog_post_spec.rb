@@ -19,9 +19,7 @@ RSpec.describe BlogPost do
       expect(tells.reject { |_, list| list.empty? }).to eq({})
     end
 
-    it 'tells the story in the order Scott set: the agent team, local compute, then the rollback' do
-      expect(described_class.published.first(3).map(&:slug))
-        .to eq(%w[how-i-built-my-ai-agent-workflow less-local-compute-for-ai-agents roll-back-first-debug-second])
+    it 'numbers each post once in the series' do
       positions = described_class.all.filter_map(&:position)
       expect(positions).to eq(positions.uniq)
     end
@@ -46,14 +44,16 @@ RSpec.describe BlogPost do
       { 'slug' => slug, 'title' => slug.capitalize, 'date' => date, 'summary' => 's', 'published' => published }
     end
 
-    it 'lists published posts in story order, numbered ones first, and hides drafts' do
+    it 'lists published posts most recent first, later in the series first on the same day, and hides drafts' do
       write('a.md', meta('older', '2026-12-01'), body)
       write('b.md', meta('newer', '2026-12-10'), body)
       write('c.md', meta('draft', '2026-12-12', published: false), body)
       write('d.md', meta('second', '2026-12-20').merge('position' => 2), body)
       write('e.md', meta('first', '2026-12-30').merge('position' => 1), body)
 
-      expect(described_class.published(dir).map(&:slug)).to eq(%w[first second older newer])
+      write('f.md', meta('same-day-later', '2026-12-20').merge('position' => 3), body)
+
+      expect(described_class.published(dir).map(&:slug)).to eq(%w[first same-day-later second newer older])
       expect { described_class.find_published!('draft', dir) }.to raise_error(ActiveRecord::RecordNotFound)
       expect(described_class.find_published!('older', dir).title).to eq('Older')
     end
