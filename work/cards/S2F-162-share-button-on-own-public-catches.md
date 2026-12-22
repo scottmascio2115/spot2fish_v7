@@ -1,7 +1,7 @@
 ---
 id: S2F-162
 title: Anglers get a Share button on their own public catches
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-162-share-button-on-own-public-catches
 depends_on: [S2F-160, S2F-161, S2F-150, S2F-167]
@@ -28,7 +28,7 @@ Each one is observable and has a Verify line naming the test that proves it.
 
 1. With the flag on, an angler sees a "Share" button on each of their own public catches, in the logbook and on the catch's page, at phone and desktop width. Where the browser has a share sheet, tapping it opens the sheet with the link and a title like "24 in walleye on Spot2fish". Dismissing the sheet shows no error.
    Verify: e2e: `e2e/journeys.spec.ts` "share a catch: the owner shares a public catch and the link opens signed out" · integration: `spec/requests/catches_spec.rb` "shows Share on the owner's public catches" · unit: `spec/javascript/controllers/share_controller.test.js` "opens the share sheet", "ignores a dismissed sheet"
-2. Without a share sheet, tapping Share copies the link and says "Link copied" next to the button, announced to screen readers. If copying fails, the link appears in a selected read-only field.
+2. Without a share sheet, tapping Share copies the link and says "Link copied" on its own line directly below the buttons, announced to screen readers. If copying fails, the link appears there in a selected read-only field. Neither moves a button.
    Verify: e2e: `e2e/journeys.spec.ts` "share a catch: copies the link where there is no share sheet" · unit: `spec/javascript/controllers/share_controller.test.js` "copies and confirms", "shows the link when copying fails"
 3. There is no Share button on a private catch, a catch under review, another angler's catch, any catch in the feed or on a profile when the page loads, or any catch of an angler who is suspended, a smoke-test account or outside the flag. A catch gets the button only when its link would open.
    Verify: integration: `spec/requests/catches_spec.rb` "no Share on private, reported or other anglers' catches", "no Share for a suspended angler or with the flag off"; `spec/requests/feed_spec.rb` "own catches in the feed have no Share" · unit: `spec/services/catch_share_spec.rb` "shareable_ids agrees with find! for every closed case"
@@ -79,12 +79,23 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: approve (round 2) on 87d30426: conflict resolution right against both parents, photo line as the judge ruled, CI gate green; no findings
 - 2026-12-22 qa: pass (round 1) on 87d30426: all 6 criteria, checked with specs and by hand on phone and desktop; 1 small layout note, no tests added; real share sheet and iOS app not tested
 - 2026-12-22 visual-reviewer: pass (round 1) on `87d30426` against S2F-161 + S2F-167 merged: button, photo line, "Link copied" and link field right on desktop and phone, light and dark; 1 cosmetic point (the button drops a line when tapped), no breakage
+- 2026-12-22 developer: a tap on Share moves no button any more (QA's and the visual review's cosmetic point), with a check in the copy journey; head 4a88b720, pushed; CI not waited for
+- 2026-12-22 judge: criterion 2 reworded: "Link copied" and the link field go on their own line directly below the buttons, and neither moves a button. A button that jumps 48 px from under the finger is worse than a message one line lower. This matches `4a88b720` as read in the code; Verify names unchanged. Review, QA and visual passed on `87d30426`, so the change since then still needs its checks
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `87d304265ae3f88447d3016763612cb9bb3a44da`. Base is `card/S2F-161-shared-catch-photo-and-preview`, with S2F-167 merged in at `8eaf767a`; this card's own commits come after that. Do not merge before PRs 408, 412 and 413, then retarget to `main`. `origin/main` has moved on (`00b9ad95`) and is not merged in.
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `4a88b72029f8f102ea1790554e34dbcf19d50181`. Base is `card/S2F-161-shared-catch-photo-and-preview`, with S2F-167 merged in at `8eaf767a`; this card's own commits come after that. Do not merge before PRs 408, 412 and 413, then retarget to `main`. `origin/main` has moved on (`00b9ad95`) and is not merged in.
+
+**After QA and visual review (2026-12-22), `87d30426..4a88b720`**
+- A tap on Share no longer moves a button. "Link copied" and the link field are now items of the card's button row, as wide as the card, so each takes its own line below the buttons.
+- Screen readers: the `role="status"` element is on the page before the tap, as before. While empty it takes no room but is not hidden; the journey finds it by its role while empty.
+- Criterion 2 says "next to the button"; the message is now directly below the buttons, as the orchestrator asked.
+- Red first: the copy journey now compares the place of all three buttons before a tap, after "Link copied" and after the link field. Before the fix it failed on phone and desktop: Share went from left 195, top 126 to left 21, top 174.
+- Measured at 320, 360, 412, 768, 1024 and 1280 px: Share stays where it was in both cases. What is below the buttons still moves down by the height of the message or the field.
+- `application.css` is still 20,972 of 21,000 bytes: the message reuses `m3-spot-card__meta`, and the width comes from `w-100`. `yarn budget` passes.
+- Passed: `bin/verify --fast` (3,635 examples, 0 failures, 64 pending; 200 JS tests), `bin/lint`, `bin/tests-accompany-code`, the card's specs (305 examples), `share_controller.test.js` (9), and the "share a catch" and "shared catch" journeys (22 passed, desktop and mobile). Not run: `spec/system` and the rest of Playwright.
 
 **After round 1 (2026-12-22), `272d1fa7..87d30426`**
 1. Review finding 1 (`CI gate` red, no macOS runner): nothing to change in the code. This push starts a new run, not waited for.
@@ -102,7 +113,7 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `87d304265ae3
 - Failed here, not from this card: the accessibility gate "admin pages (light theme)", on the grey text in a chart on `/admin/ai_usage`. It fails the same way on `8eaf767a`. I ran only part of the suite; CI runs all of it.
 - Not run: `spec/system` (the installed ChromeDriver does not match the browser here); CI runs it.
 
-**CI gate** on `87d30426`: started by the push, not waited for.
+**CI gate** on `4a88b720`: started by the push, not waited for.
 
 **Red first** (commit `ee8d8ee7`)
 - `catch_share_spec`: `undefined method 'shareable_ids' for class CatchShare`; the same for `photo_pending_ids` and `share_title`
@@ -123,7 +134,7 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `87d304265ae3
 3. Criterion 5: a `flagged` photo whose report an admin allowed never gets a `safe` verdict, so it keeps the photo line. With the new words that line is true for it too.
 4. A share sheet that refuses to open for any reason other than being dismissed falls back to copying. The card does not cover that case.
 5. Two new Ruby files, because rubocop's 100-line class limit was reached: `CatchShare::Rules` holds the rules by angler and the batched answers, and `CatchCards` holds what the save answers set. `PersonalBests::Change#changed_catches` now remembers its answer, so the controller and the view do not load it twice. Neither new file is in the flag's `code` list, as the card says not to edit `docs/feature_flags.yml`.
-6. After a tap on a narrow card, "Link copied" does not fit on the row, so the button moves to the next line together with it.
+6. Fixed in `4a88b720`: the button moved to the next line when "Link copied" appeared.
 7. `application.css` is 20,972 bytes of its 21,000-byte budget (20,922 before). The next stylesheet change will probably go over.
 8. `bin/rails fonts:material_symbols` is broken: Google's font address no longer ends in `.woff2`, which its pattern expects. I built the font with the task's own steps and a corrected pattern, outside the repo. The task needs a small fix of its own.
 

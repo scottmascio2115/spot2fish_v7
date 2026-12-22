@@ -534,3 +534,5 @@ the bottom. Format:
 - 2026-12-22 judge: S2F-168 approved. S2F-162: criterion 3 reworded ("when the page loads"), photo line reworded, flag code list gets its own card (S2F-169, needs Scott's yes, before the flag leaves off).
 - 2026-12-22 orchestrator: S2F-168 (PR 425) and S2F-162 (87d30426) to review; S2F-169 written, waits for Scott after PR 415.
 - 2026-12-22 orchestrator: Scott chose "Keep it, respect the signal" for Google Analytics (16:47Z): S2F-170 (no analytics with DNT/GPC) and two text changes on S2F-165. S2F-162 passed review, QA and visual; back to dev for the 48 px jump when Share is tapped.
+- 2026-12-22 judge: S2F-170 approved as one PR; S2F-165 goes live at least 6 hours after S2F-170 (public pages may be reused from browser caches that long). S2F-162 criterion 2 reworded: "Link copied" on its own line below the buttons.
+- 2026-12-22 orchestrator: S2F-160 at 882c0f22: review approve, risk hard_stop/high only for the flag entry Scott approved; waiting for the iOS UI job. S2F-170 in dev.
