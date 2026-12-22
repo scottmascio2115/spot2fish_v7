@@ -940,6 +940,82 @@ test.describe('angler journeys', () => {
     await expect(share).toHaveJSProperty('checked', false);
   });
 
+  // S2F-172: catches shared before the S2F-166 fix. The note is on the feed and
+  // in the logbook until it is dismissed, and its list takes a catch back.
+  test('shared catch check: the note leads to my shared catches, one tap makes one private, dismissing lasts', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const { id: fishId, name: species } = fish as { id: number; name: string };
+    const oldCatch = (weight: number) => backdoor<{ id: number }>('old_shared_catch',
+      { user_id: anglers.angler.id, fish_id: fishId, weight });
+    const kept = await oldCatch(4.4);
+    const hidden = await oldCatch(7.7);
+    const crew = await signedInPage(browser, anglers.crew);
+    const angler = await signedInPage(browser, anglers.angler);
+
+    // On the feed, on every load, but not on a filtered view.
+    const note = angler.getByRole('region', { name: 'Please check which catches you share' });
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('That was our bug.');
+    await angler.reload();
+    await expect(note).toBeVisible();
+    await angler.goto('/feed?type=catches');
+    await expect(angler.locator('#feed_items')).toBeAttached();
+    await expect(note).toHaveCount(0);
+
+    // The follower sees both catches.
+    const inFeed = (weight: string) => crew.locator('.m3-spot-card').filter({ hasText: species }).filter({ hasText: `${weight} lb` });
+    await crew.goto('/feed?type=catches');
+    await expect(inFeed('4.4')).toBeVisible();
+    await expect(inFeed('7.7')).toBeVisible();
+
+    // In the logbook too; from there to the list.
+    await navigate(angler, testInfo, '/catches');
+    await note.getByRole('link', { name: 'Check my shared catches' }).click();
+    await expect(angler).toHaveURL(/\/shared_catches$/);
+    await expect(angler.getByRole('heading', { name: 'Your shared catches' })).toBeVisible();
+    const row = (id: number) => angler.locator(`#shared_catch_${id}`);
+    const makePrivate = (id: number) => row(id).getByRole('button', { name: new RegExp(`^Make private: ${species}, `) });
+    await expect(makePrivate(kept.id)).toBeVisible();
+    await submitForm(angler, makePrivate(hidden.id));
+    await expect(row(hidden.id).getByText('Private now')).toBeFocused();
+    await expect(makePrivate(hidden.id)).toHaveCount(0);
+    await expect(makePrivate(kept.id)).toBeVisible();
+
+    // Gone for the follower, in the feed and by its address; the other is not.
+    await crew.goto('/feed?type=catches');
+    await expect(inFeed('4.4')).toBeVisible();
+    await expect(inFeed('7.7')).toHaveCount(0);
+    await crew.goto(`/catches/${hidden.id}`);
+    await expect(crew).toHaveURL(/\/spots$/);
+    await expectFlash(crew, 'Record not found');
+
+    // Opening the list dismissed nothing: one old catch is still shared.
+    await angler.getByRole('link', { name: 'Go to my catches' }).click();
+    await expect(angler).toHaveURL(/\/catches$/);
+    // Turbo first shows its cached copy of the logbook, then swaps in the new
+    // page; a click watched on the copy's form would be missed.
+    await expect(angler.locator('html')).not.toHaveAttribute('aria-busy');
+    await expect(note).toBeVisible();
+
+    // Dismissed in place: the page is not reloaded, focus moves to the list.
+    await angler.evaluate(() => { document.documentElement.dataset.sameLoad = 'yes'; });
+    await submitForm(angler, note.getByRole('button', { name: 'Dismiss' }));
+    await expect(note).toHaveCount(0);
+    await expect(angler.locator('#catches')).toBeFocused();
+    await expect(angler.locator('html')).toHaveAttribute('data-same-load', 'yes');
+
+    // It stays away from both pages, here and on another device.
+    const elsewhere = await signedInPage(browser, anglers.angler);
+    for (const page of [angler, elsewhere]) {
+      for (const [path, list] of [['/feed', '#feed_items'], ['/catches', '#catches']]) {
+        await page.goto(path);
+        await expect(page.locator(list)).toBeAttached();
+        await expect(page.locator('#share-recheck-note')).toHaveCount(0);
+      }
+    }
+  });
+
   test('social: link post, like, comment, follow, report, block', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }]);

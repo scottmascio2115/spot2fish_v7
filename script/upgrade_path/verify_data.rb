@@ -40,7 +40,8 @@ module UpgradePath
       'users' => { 'failed_attempts' => 0, 'locked_at' => nil, 'email_opt_outs' => [],
                    'winback_email_sent_at' => nil, 'welcome_back_seen_at' => nil,
                    'trophy_beaten_notified_at' => nil, 'spot_patterns_seen_at' => nil,
-                   'trip_forecast_seen_at' => nil, 'signup_source' => nil }
+                   'trip_forecast_seen_at' => nil, 'signup_source' => nil,
+                   'share_recheck_done_at' => nil }
     }.freeze
     # The tables holding what anglers wrote. No row of these may change at all,
     # but for the one documented rewrite: a spot's legacy two-letter state code

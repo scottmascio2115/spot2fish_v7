@@ -86,6 +86,10 @@ catches#show:
 catches#edit:
   public: false
   ci: [e2e/journeys.spec.ts]
+shared_catches#index:
+  public: false
+  ci: [e2e/journeys.spec.ts, e2e/gates/accessibility.spec.ts]
+  other: Behind the share_recheck_note flag, which starts off in production, so no production smoke opens it.
 bite_mode#show:
   public: false
   ci: [e2e/journeys.spec.ts]
