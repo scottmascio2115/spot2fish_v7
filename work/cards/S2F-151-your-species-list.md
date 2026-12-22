@@ -1,7 +1,7 @@
 ---
 id: S2F-151
 title: Your logbook shows "Your species" with the best of each, for you only
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-151-your-species-list
 depends_on: [S2F-150]   # card ids that must be merged first
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 403
 ---
 
 ## Why
@@ -57,7 +57,7 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - Season review page (I-037): it reuses `PersonalBests` later.
 
 ## Notes for the developer
-- Files: `app/services/personal_bests.rb`, `app/controllers/catches_controller.rb#index`, `app/views/catches/index.html.erb`, `app/views/catches/_species_summary.html.erb` (new), `spec/services/personal_bests_spec.rb`, `spec/requests/catches_spec.rb`, `spec/requests/profiles_spec.rb`, `e2e/journeys.spec.ts`, `docs/app_map.yml`.
+- Files: `app/services/personal_bests.rb`, `app/controllers/catches_controller.rb#index`, `app/views/catches/index.html.erb`, `app/views/catches/_species_summary.html.erb` (new), `app/assets/stylesheets/components/_species_summary.scss` (new, imported in `application.scss`; the card said no new SCSS unless needed, and it was needed to avoid the class collision above), `spec/services/personal_bests_spec.rb`, `spec/requests/catches_spec.rb`, `spec/requests/profiles_spec.rb`, `e2e/journeys.spec.ts`, `docs/app_map.yml`.
 - Spot privacy: owner-only page, and the list carries no spot fields at all.
 - N+1: the summary is one grouped query (plus species names); do not loop `catches.where(fish_id:)` per species.
 - `catches#index` is already scoped to `current_user`; keep the summary on `current_user.catches` and never take a user id from params.
@@ -71,3 +71,21 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - 2026-12-21 judge: approve (gate 1 round 2): round-1 fixes 1 to 3 landed (6 criteria with no-catches folded into 1; no docs/feature_flags.yml edit, S2F-150's entry lists `app/views/catches/{index,_species_summary}.html.erb`; metric is S2F-153). Owner-only on current_user.catches, no spot fields; flag class ui unaffected by the S2F-152 ruling (this list is never shown to others). hard_stop [].
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/403 (branch `card/S2F-151-your-species-list`, head 2f39b84b)
+- Quick checks (2026-12-22): `bin/verify --fast` pass, `bin/lint` pass, `bin/tests-accompany-code --base origin/main` ok, `bin/changed-lines-coverage --only ruby` 12/12 lines and 8/8 arms, `bin/app-map --check` OK. The specs I added pass at SPEC_CLOCK utc-midnight, month-end, year-end and leap-day (35 examples each). No `app/javascript/` change, so `yarn test` was not needed (it ran inside verify --fast and passed).
+- CI gate: green on 2f39b84b (2026-12-22). On 6347e8e8 it was red: in Playwright e2e, the journey "logbook: a private catch stays private ..." failed at desktop and mobile with a strict-mode violation. The section reused the catch form's `.m3-catch-details__summary` class, so `logCatchThroughForm` matched two summaries. I fixed it in 2f39b84b: the section has its own `m3-species-summary*` classes, and a request-spec assertion checks that none of the form's classes appear on the logbook. The catch-form journeys (logbook, personal bests, smart catch form, spot patterns) then passed locally on both projects.
+- Red first (commits 9c3c785b specs, 01700659 e2e, before code 6347e8e8):
+  - `bin/rspec spec/services/personal_bests_spec.rb -e species_summary`: all 7 `#species_summary ...` examples failed with `NoMethodError: undefined method 'species_summary' for an instance of PersonalBests`
+  - `bin/rspec spec/requests/catches_spec.rb -e 'Your species'`: "GET /catches shows Your species with the count of distinct species across all pages" failed with `expected nil.present? to be truthy`; the rows/link/only-current-user/never-names-a-spot/many-species examples failed with `NoMethodError` on `section.css` (no `details#your_species`); "GET /catches?page=2 as a frame request ..." failed with `NoMethodError` on the summary (no section on the direct page-2 visit)
+  - The no-catches, `/catches/:id`, feed/discover, profile and flag-off examples assert absence, so they hold without the code (I did not rerun them alone before the code). They guard criteria 1, 4 and 6 against regressions.
+  - `bin/e2e e2e/journeys.spec.ts -g "Your species lists"`: both projects failed with `locator('details#your_species').locator('summary') ... element(s) not found` after the three catches were logged
+- bin/e2e (after the code): "personal bests: Your species lists each species with its best catch" passed at desktop and mobile. S2F-150's "personal bests: a bigger crappie ..." journey still passes on both.
+- Files: `app/services/personal_bests.rb` (new `SpeciesRow`, `.species_summary_for` and `#species_summary`, added as one block at the end of the class), `app/controllers/catches_controller.rb` (one line in `index`; `set_catch` made endless to stay at 100 lines for ClassLength), `app/views/catches/index.html.erb`, `app/views/catches/_species_summary.html.erb` (new), `app/assets/stylesheets/components/_species_summary.scss` (new, imported in `application.scss`; the card said no new SCSS unless needed, and it was needed to avoid the class collision above), `spec/services/personal_bests_spec.rb`, `spec/requests/catches_spec.rb`, `spec/requests/profiles_spec.rb`, `e2e/journeys.spec.ts`, `docs/app_map.yml` (catches summary + notes; the partial is covered by `app/views/catches/**`)
+- For the reviewer:
+  - One query, not two. `#species_summary` reuses `PersonalBests.winners` over all of the owner's catches, not only measured ones. `ORDER_SQL`'s NULLS LAST puts unmeasured catches last, so the rank-1 row is the measured winner when one exists, and `measured` is then the catch count. Species names come from a join, ordered by `LOWER(fishes.name)`. `SpeciesRow` blanks best/length/weight/date when the winner is unmeasured.
+  - The gate lives in `PersonalBests.species_summary_for` (flag on and `catches.load.any?`; the load is the page the view renders anyway). The controller adds `unless turbo_frame_request?`. That skips the list on any frame request, a little broader than the card's "the catches frame". The list sits outside every frame, so Turbo would throw it away on any frame request.
+  - I edited S2F-150's request example "GET /catches with 20 catches across 5 species raises no N+1". It still asserts one ranking query for the chips, but now excludes the summary's query, which joins fishes. It does not weaken the check.
+  - The summary has an aria-hidden `emoji_events` icon. Specs read the summary text without it.
+  - Overlap with S2F-152: my `personal_bests.rb` additions are a self-contained block at the end of the class. My `catches_spec.rb` examples are a new `describe 'Your species'` just before `GET /catches/:id (visibility)`.

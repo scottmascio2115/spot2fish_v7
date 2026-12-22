@@ -1,7 +1,7 @@
 ---
 id: S2F-152
 title: Your crew sees the PB chip on your public personal best in the feed, on your profile and on the catch page
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-152-personal-best-chip-for-crew
 depends_on: [S2F-150]   # card ids that must be merged first
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [feed, spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 404
 ---
 
 ## Why
@@ -75,3 +75,23 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - 2026-12-21 judge: approve (gate 1 round 2): round-1 fixes 1 to 4 landed (criterion 2 rewritten with all five required examples; viewer-filter design line and personal_bests_spec unit examples; S2F-150's guard examples edited in place, per Notes; Open questions removed). The one remaining gap, `.for_catches` named without `viewer:` in criterion 3 and in the controller design line, is fixed by a Judge: line instead of a third round. A second Judge: line pins down the "making a bigger catch private" example. 5 criteria, flag personal_bests (ui), hard_stop []. Invariants are in Notes (spot privacy, feed seed/anchor, N+1, ensure_eula!). Starts only after S2F-150 merges, because that card creates app/services/personal_bests.rb.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/404 (branch `card/S2F-152-personal-best-chip-for-crew`, head 9a8666b5; red commit 9dd21a7c, code 9a8666b5)
+- Quick checks passed 2026-12-22: `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code --base origin/main`, `bin/app-map --check`, `bin/changed-lines-coverage --only ruby` (13/13 lines, 6/6 arms). No `app/javascript/` change, no mutation subject touched. Touched specs pass with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (278 examples each).
+- CI gate on head 9a8666b5: green (2026-12-22; every check succeeded or was skipped as not applicable).
+- Red first (before any app code, at 9dd21a7c):
+  - `bin/rspec spec/services/personal_bests_spec.rb spec/helpers/catches_helper_spec.rb` -> 11 failures, each `ArgumentError: wrong number of arguments (given 2, expected 1)` (no `viewer:` on `for_catches`): the 5 new viewer-filter examples, the one-query example, and the S2F-150 calls given `viewer:`.
+  - `bin/rspec spec/requests/feed_spec.rb -e 'personal bests'` -> 5 of 6 failed, e.g. "shows the PB chip on a crew member's public personal best": `expected collection contained: ["catch_13", "catch_15"]` got `[]`; "Catches view shows the PB chip": expected `["catch_10"]` got `[]`; "the PB chip shows nothing about the beaten catch": expected `["catch_4"]` got `[]`; N+1 example: expected 9 got 0; seed/anchor example: `expected [].present? to be truthy`. (Flag-off example passed: it guards the old behaviour.)
+  - `bin/rspec spec/requests/catches_spec.rb spec/requests/profiles_spec.rb spec/requests/personal_bests_qa_spec.rb` -> 7 failures: profile "shows the PB chip" expected `["catch_36"]` got `[]`; profile N+1 expected 5 got 0; QA owner profile expected `["catch_30"]` got `[]`; catch page "another angler's public PB shows the chip" expected `["catch_122"]` got `[]`; "beaten only by a private catch", "beaten by a catch under review", "making a bigger catch private" each expected the shown catch's frame, got `[]`. ("one public measured catch plus a private one shows no chip to others" and "the owner sees the chip on their private PB..." passed before the code: both are guards that turn red if the viewer filter is dropped or applied to the owner.)
+  - `bin/e2e e2e/journeys.spec.ts -g "crew sees the PB chip"` -> both viewports: `expect(locator).toBeVisible() failed ... element(s) not found` at `chip(card(crew, '15'))` (the 15.0 in card was on the page, without the chip).
+- bin/e2e: `bin/e2e --no-build e2e/journeys.spec.ts -g "personal bests"` -> 4 passed (the new journey and S2F-150's, desktop and mobile).
+- Spec fixes after the red commit (mine, in 9a8666b5): the one-query example now expects 11 PBs (the viewer's own crappie PB is their private 30 in, the other anglers' their public 12 in; I had miscounted 9); "queries nothing for an empty page" binds the lazy `user` outside the query counter; S2F-150's "marks only the PB of each angler and species" makes the other angler's two catches public so it still checks the same thing with `viewer: user`.
+- Edited in place, not deleted (per the Judge: tests line): `spec/requests/catches_spec.rb` "GET /catches/:id of another angler's public PB shows no chip yet" -> "... shows the chip"; `spec/requests/feed_spec.rb` "a public personal best shows no PB chip in the feed yet" -> "shows the PB chip on a crew member's public personal best". Also a third S2F-150 guard not named in the card, which contradicts criterion 1 (the owner sees the chip on their own profile): `spec/requests/personal_bests_qa_spec.rb` "the owner's own profile timeline shows no chip and runs no ranking query" -> "the owner's own profile timeline shows the chip on their public PB in one ranking query".
+- Files: `app/services/personal_bests.rb` (`for_catches(catches, viewer:)`, private `measured_for(viewer)`, new `for_viewer(viewer, catches)` = flag check + for_catches; `for_owner` passes `viewer:`), `app/controllers/feed_controller.rb`, `app/controllers/profiles_controller.rb`, `app/controllers/catches_controller.rb` (show only), `app/views/feed/index.html.erb` (`@feed_type` -> `feed_type`), `docs/app_map.yml` (feed, catches, profiles notes); specs `spec/services/personal_bests_spec.rb`, `spec/helpers/catches_helper_spec.rb`, `spec/requests/{feed,profiles,catches,personal_bests_qa}_spec.rb`, `e2e/journeys.spec.ts`. `docs/feature_flags.yml` not edited.
+- For the reviewer:
+  - `feed_type` is now a `helper_method` and the view reads it instead of `@feed_type`; the explicit `@feed_type = feed_type` line in `index` is gone (the method already memoized `@feed_type`). Reason: `FeedController` was at 99/100 class lines and `index` at 10/10, and adding the `@personal_bests` line had to fit without disabling a cop. `WelcomeBackCard` already called `feed_type`. No change to `feed_seed`, `:seed`, `:at` or any composer/source/ranker.
+  - `for_viewer` is a small addition beyond the card's literal controller line (`PersonalBests.for_catches(@items.grep(Catch), viewer: current_user)` guarded by the flag): the same thing in one call, so each call site stays one line under 120 columns. S2F-151 also edits `personal_bests.rb`; my change there is the `for_catches` signature, `measured_for`, `for_viewer` and comments.
+  - `viewer:` is a required keyword, so any new caller (e.g. S2F-151) must state who is looking; a nil viewer ranks like a non-owner.
+  - Admin viewing another angler's under-review catch page: it is a non-owner view, so that catch is ranked out and shows no chip there. Acceptable (admin moderation view), noted only.
+  - Privacy: I could not run the `/privacy-audit` agent from this session; manual read of the diff: the chip is the only new element, its markup is unchanged (species name + "PB"), `display_lat/long`, the owner-only spot line in `_catch.html.erb` and `viewable_by?` are untouched, and request specs assert no private notes, weight, length or "(was" text reaches another viewer.

@@ -1,7 +1,7 @@
 ---
 id: S2F-150
 title: Saving your biggest fish of a species says "New personal best" and your own catch card carries a PB chip
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-150-personal-best-chip-and-notice
 depends_on: []          # card ids that must be merged first
@@ -295,3 +295,5 @@ privacy-auditor, 2026-12-21, PR 386 head c5edfa05e3065505caa35e01539d329fa5a7b67
 ## Release
 - 2026-12-22 releaser: before merge, live is Heroku v262, commit fd4f6f30bd27f6d807e0cf321f1bf970d6fb0b8b (rollback target). Re-checked on head 64aae395: QA pass, risk auto_merge, hard_stops [], Visual pass (carried), Privacy no findings (carried), CI gate success, app diff identical per the judge ruling, slot free, PR mergeable and up to date. No migration.
 - 2026-12-22 releaser: merged PR 386 (squash, head 64aae395) as d3538ca7677d6da275c182aa143786fc2b5f39a0 at 2026-12-22T06:30:35Z. Deploy follows CI on main; handed to release-watcher.
+- 2026-12-22 release-watcher: merge d3538ca7677d6da275c182aa143786fc2b5f39a0 released as Heroku v263 (live 2026-12-22T06:34:53Z; previous v262, fd4f6f30). Gate run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50991691715: success. Sentry watch, four foreground windows with --since 06:34:53Z: healthy (6 checks, ended 06:46:14Z), healthy (5 checks, ended 06:54:26Z), healthy (5 checks, ended 07:02:34Z), healthy (3 checks, ended 07:06:39Z); no reasons. Latest monitor.yml run (2026-12-21T20:26Z, before the release) green. Nothing undone; no fix idea. Seen after the watch: v264 (07:06:23Z, "Set FEATURE_PERSONAL_BESTS config vars", same commit) is a config change the watcher did not make and did not watch.
+- Status: released
