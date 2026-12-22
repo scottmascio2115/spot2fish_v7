@@ -102,7 +102,7 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       expect(frame).to be_present
       blocks = frame.css('.trip-forecast__spot')
       expect(blocks.map { |block| block.at_css('.trip-forecast__spot-name').text.strip })
-        .to eq(['Mississippi Bend', 'Lake Harriet'])
+        .to eq(['Lake Harriet', 'Mississippi Bend'])
       blocks.each do |block|
         expect(block.css('li').map { |li| li.text.strip }).to eq([saturday, saturday_night])
       end
@@ -135,7 +135,8 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
 
       get forecast_trip_path(trip_with(spots))
 
-      expect(frame.css('.trip-forecast__spot-name').map { |name| name.text.strip }).to eq(%w[Fox Bass Echo Alpha Delta])
+      names = frame.css('.trip-forecast__spot-name').map { |name| name.text.strip }
+      expect(names).to eq(%w[Alpha Bass Cedar Delta Echo])
       expect(frame.css('p.trip-forecast__note').map { |note| note.text.strip })
         .to eq(['Forecast shown for the first 5 spots.'])
     end
@@ -163,7 +164,7 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
 
       spots = frame.css('details.trip-forecast__spot')
       names = spots.map { |spot| spot.at_css('.trip-forecast__spot-name').text }
-      expect(names).to eq(['Mississippi Bend', 'Lake Harriet'])
+      expect(names).to eq(['Lake Harriet', 'Mississippi Bend'])
       expect(spots.map { |spot| spot.key?('open') }).to eq([true, false])
       expect(spots.last.css('li.trip-forecast__period').size).to eq(2)
     end
@@ -171,13 +172,14 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
     it 'opens the first spot with a forecast when the first spot has none' do
       stub_success
       stub_success('45.10,-93.00')
-      sydney = create(:spot, users: [member], name: 'Sydney Harbour', lat: -33.86, long: 151.21)
+      # First by name, and outside NWS coverage.
+      arctic = create(:spot, users: [member], name: 'Arctic Harbour', lat: -33.86, long: 151.21)
       stub_nws_points('-33.86,151.21', status: 404, body: '{}')
 
-      get forecast_trip_path(trip_with([sydney, lake, river]))
+      get forecast_trip_path(trip_with([river, lake, arctic]))
 
       names = frame.css('.trip-forecast__spot-name').map(&:text)
-      expect(names).to eq(['Sydney Harbour', 'Lake Harriet', 'Mississippi Bend'])
+      expect(names).to eq(['Arctic Harbour', 'Lake Harriet', 'Mississippi Bend'])
       spots = frame.css('details.trip-forecast__spot')
       expect(spots.map { |spot| [spot.at_css('.trip-forecast__spot-name').text, spot.key?('open')] })
         .to eq([['Lake Harriet', true], ['Mississippi Bend', false]])
@@ -198,7 +200,7 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
     end
 
     # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query
-    # per spot on main; S2F-155 only orders them. The frame itself is checked
+    # per spot on main; S2F-155 only orders them (by name). The frame itself is checked
     # with prosopite on by every other example here.
     it "lists spots in the order of the trip's spot cards", :allow_n_plus_one do
       stub_success
@@ -209,7 +211,7 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       cards = response.parsed_body.css('turbo-frame#spots .m3-spot-card__title').map { |title| title.text.strip }
       get forecast_trip_path(trip)
 
-      expect(cards).to eq(['Mississippi Bend', 'Lake Harriet'])
+      expect(cards).to eq(['Lake Harriet', 'Mississippi Bend'])
       expect(frame.css('.trip-forecast__spot-name').map(&:text)).to eq(cards)
     end
 

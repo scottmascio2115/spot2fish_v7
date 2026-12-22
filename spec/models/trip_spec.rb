@@ -8,12 +8,15 @@ RSpec.describe Trip, type: :model do
 
     let(:owner) { create(:user) }
 
-    it "#ordered_spots returns the trip's spots in the order they were added" do
-      alpha, bravo, charlie = %w[Alpha Bravo Charlie].map { |name| create(:spot, users: [owner], name: name) }
+    it "#ordered_spots returns the trip's spots by name, ties by id" do
+      alpha, bravo, charlie, twin = %w[Alpha Bravo Charlie Alpha].map do |name|
+        create(:spot, users: [owner], name: name)
+      end
       trip = create(:trip, users: [owner], creator: owner)
-      [charlie, alpha, bravo].each { |spot| trip.spots << spot }
+      # Added in an order that is neither name nor id order.
+      [charlie, twin, bravo, alpha].each { |spot| trip.spots << spot }
 
-      expect(trip.reload.ordered_spots.to_a).to eq([charlie, alpha, bravo])
+      expect(trip.reload.ordered_spots.to_a).to eq([alpha, twin, bravo, charlie])
     end
 
     it 'is empty for a trip without spots' do

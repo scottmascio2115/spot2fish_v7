@@ -113,16 +113,13 @@ RSpec.describe TripForecast do
   end
 
   describe '#spots' do
-    it 'takes the first 5 spots in trip order' do
+    it 'takes the first 5 spots by name' do
       spots = %w[Fox Bass Echo Alpha Delta Cedar].map { |name| spot_named(name) }
       twin = spot_named('Alpha')
-      trip = trip_on(today, today)
-      # Added in an order that is neither name nor id order.
-      [twin, spots[2], spots[0], spots[5], spots[3], spots[1], spots[4]].each { |spot| trip.spots << spot }
-      forecast = described_class.new(trip.reload, today: today)
+      forecast = described_class.new(trip_on(today, today, spots: spots + [twin]), today: today)
 
-      expect(forecast.spots.map(&:id)).to eq([twin, spots[2], spots[0], spots[5], spots[3]].map(&:id))
-      expect(forecast.spots.map(&:name)).to eq(%w[Alpha Echo Fox Cedar Alpha])
+      expect(forecast.spots.map(&:name)).to eq(%w[Alpha Alpha Bass Cedar Delta])
+      expect(forecast.spots.first(2).map(&:id)).to eq([spots[3].id, twin.id])
       expect(forecast).to be_more_spots
     end
 

@@ -2458,14 +2458,14 @@ test.describe('trip forecast card layout', () => {
     const long = `-81.${digits[2]}${digits[3]}`;
     const zander = `Zander Bend ${run}`;
     const abbot = `Abbot Cove ${run}`;
-    const reef = `Reef ${run}`;
+    const reef = `Zephyr ${run}`;
     await backdoor('spot', { user_id: anglers.creator.id, name: zander, lat: `${lat}2345`, long: `${long}2345`,
       visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
     await backdoor('spot', { user_id: anglers.creator.id, name: abbot, lat: `${lat}3456`, long: `${long}3456`,
       visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
     await backdoor('spot', { user_id: anglers.creator.id, name: reef, lat: -33.86, long: 151.21,
       visibility: 'private_spot', city: 'Sydney', state: 'New South Wales' });
-    // Added to the trip in an order that is not name order.
+    // Added to the trip in an order that is not name order (Zander before Abbot).
     const trip = await backdoor<{ id: number }>('trip', { name: `Compact Forecast ${run}`,
       creator_id: anglers.creator.id, spots: [zander, abbot, reef], start_in_days: 0, end_in_days: 1 });
 
@@ -2479,10 +2479,10 @@ test.describe('trip forecast card layout', () => {
     await expect(spots).toHaveCount(3);
     await expectNoBrokenFrame(page);
 
-    // Same order as the spot cards below: the order the spots were added.
+    // Same order as the spot cards below: by name.
     const names = (await frame.locator('.trip-forecast__spot-name').allTextContents()).map((name) => name.trim());
     const titles = (await page.locator('turbo-frame#spots .m3-spot-card__title').allTextContents()).map((title) => title.trim());
-    expect(names).toEqual([zander, abbot, reef]);
+    expect(names).toEqual([abbot, zander, reef]);
     expect(titles).toEqual(names);
 
     // The first spot is open; the second is a closed row; the third has no forecast.
