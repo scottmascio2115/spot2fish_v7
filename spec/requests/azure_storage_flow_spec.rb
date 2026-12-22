@@ -220,6 +220,26 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(Sentry).not_to have_received(:capture_exception)
     end
 
+    # An iPhone photo, stored by an old release with its position still in it.
+    it 'is served on a shared catch page as a JPEG with no metadata, and no trace of the storage' do
+      shared_catch = create(:catch, :public, user: user, spot: nil)
+      blob = attach_screened_photo(shared_catch, bytes: file_fixture('gps.heic').binread, filename: 'IMG_0001.HEIC')
+      expect(PhotoMetadata.exif(service.download(blob.key))[:gps_entries]).to be > 0
+      photo_path = catch_share_photo_path(CatchShare.token_for(shared_catch))
+
+      get photo_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('image/jpeg')
+      expect(TestImages.jpeg?(response.body)).to be(true)
+      expect(response.body).not_to match(/exif|gps/in)
+      expect(response.headers.to_h.to_s).not_to include(blob.key, 'IMG_0001', service.container)
+
+      service.delete(blob.variant_records.sole.image.blob.key)
+      get photo_path
+      expect(response).to have_http_status(:not_found)
+    end
+
     it 'still renders for a HEIC file that was already in the container before the adapter changed' do
       key = SecureRandom.base36(28)
       AzuriteHelper::RawRest.put_blob(container: service.container, key:, body: heic, content_type: 'image/heic',

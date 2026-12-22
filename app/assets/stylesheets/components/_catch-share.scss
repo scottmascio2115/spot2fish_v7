@@ -19,6 +19,14 @@
     overflow-wrap: anywhere;
   }
 
+  &__photo {
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    margin: 1.5rem auto 0;
+    border-radius: 16px;
+  }
+
   &__facts {
     margin: 1.5rem 0;
     border: 1px solid var(--md-sys-color-outline-variant);

@@ -12,6 +12,9 @@ class CatchShare
   ADULT_AGE = 18
   SECRET_SPOT = 'a secret spot'
   UNNAMED_ANGLER = 'A Spot2fish angler'
+  # The one copy of the photo that is served. strip drops everything the camera
+  # wrote in the file (EXIF, GPS, XMP); the picture is turned upright first.
+  PHOTO_RENDITION = { format: :jpg, resize_to_limit: [1200, 1200], strip: true }.freeze
 
   attr_reader :record
 
@@ -47,6 +50,13 @@ class CatchShare
   def place
     @place ||= Array(Spot.publicly_listed.where(id: record.spot_id).pick(:city, :state))
                .compact_blank.join(', ').presence || SECRET_SPOT
+  end
+
+  # The photo, once screening found the current file safe; else nil. Stricter
+  # than the feed, which shows a photo while it waits for its verdict.
+  def photo
+    attachment = record.photo
+    attachment if attachment.attached? && PhotoScreening.exists?(blob_id: attachment.blob.id, status: 'safe')
   end
 
   def species

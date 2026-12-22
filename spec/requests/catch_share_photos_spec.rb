@@ -332,28 +332,29 @@ RSpec.describe 'Shared catch photo', type: :request do
 
     # Run by ImageMagick, as in production (config/environments/test.rb).
     it 'serves no metadata from an original that carries GPS' do
-      { 'gps.jpg' => 'TestCam', 'gps.png' => nil }.each do |name, camera|
-        original = file_fixture(name).binread
+      expect(ActiveStorage.variant_processor).to eq(:mini_magick)
+      written = /exif|gps|xap|adobe|TestCam|Fixture|Honeyhole/in
+      { 'gps.jpg' => file_fixture('gps.jpg').binread, 'gps.png' => file_fixture('gps.png').binread,
+        'xmp.jpg' => jpeg_with(xmp_segment, comment_segment) }.each do |name, original|
         blob = attach_screened_photo(shared_catch, bytes: original, filename: name)
         # The stored file still has it all: only the rendition is clean.
         expect(blob.download).to eq(original)
-        expect(MiniMagick::Image.read(original).exif.keys).to include('GPSLatitude', 'GPSLongitude')
-        expect(original).to include(camera) if camera
+        expect(original).to match(written), name
 
         expect_photo
 
+        expect(response.body).not_to match(written), name
         expect(PhotoMetadata.exif(response.body)).to be_nil
         expect(MiniMagick::Image.read(response.body).exif).to be_empty
-        expect(response.body).not_to match(/exif|gps|xmp|adobe|photoshop|TestCam|Fixture/in)
         expect(blob.variant_records.sole.image.download).to eq(response.body)
       end
     end
 
     # The camera's orientation tag goes with the rest, so the picture itself is
-    # turned upright first. gps.jpg says "turn me a quarter" and is square; this
+    # turned upright first. gps.jpg says "turn me a quarter" but is square; this
     # one is not, so a lost turn shows in its size.
     it 'turns a photo upright before dropping the tag that says how' do
-      sideways = sideways_jpeg
+      sideways = jpeg_with(exif_segment)
       expect(PhotoMetadata.exif(sideways)).to include(orientation: 6)
       attach_screened_photo(shared_catch, bytes: sideways)
 
@@ -363,13 +364,30 @@ RSpec.describe 'Shared catch photo', type: :request do
       expect(PhotoMetadata.exif(response.body)).to be_nil
     end
 
-    # 80 x 40 pixels behind the EXIF block of gps.jpg (orientation 6).
-    def sideways_jpeg
+    # An 80 x 40 JPEG with these metadata segments straight after its start.
+    def jpeg_with(*segments)
+      plain = MiniMagick::Image.read(TestImages.png(width: 80, height: 40)).format('jpg').to_blob
+      [plain[0, 2], *segments, plain[2..]].join
+    end
+
+    def segment(marker, content)
+      "\xFF".b + marker.b + [content.bytesize + 2].pack('n') + content.b
+    end
+
+    def xmp_segment
+      segment("\xE1", "http://ns.adobe.com/xap/1.0/\x00" \
+                      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF exif:GPSLatitude="46,46.8N"/></x:xmpmeta>')
+    end
+
+    def comment_segment
+      segment("\xFE", 'Honeyhole dock')
+    end
+
+    # The EXIF block of gps.jpg: orientation 6 (a quarter turn) and a position.
+    def exif_segment
       gps = file_fixture('gps.jpg').binread
       start = gps.index("\xFF\xE1".b)
-      exif_segment = gps[start, 2 + gps[start + 2, 2].unpack1('n')]
-      plain = MiniMagick::Image.read(TestImages.png(width: 80, height: 40)).format('jpg').to_blob
-      plain[0, 2] + exif_segment + plain[2..]
+      gps[start, 2 + gps[start + 2, 2].unpack1('n')]
     end
 
     it 'keeps the token out of the logged path' do
