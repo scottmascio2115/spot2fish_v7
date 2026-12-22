@@ -904,17 +904,18 @@ RSpec.describe 'Catches', type: :request do
 
       around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
 
-      # The body a browser posts from the new form: hidden fields always, the
-      # box only when ticked, both in page order (the last value wins).
+      # What a browser sends for the share box: hidden fields always, the box
+      # only when ticked, both in page order (the last value wins).
+      def share_pairs(ticked:)
+        fields = response.parsed_body.css('form [name="catch[public]"]')
+        expect(fields.last.to_html).to start_with('<md-checkbox').and(satisfy { |html| html.exclude?('checked') })
+        fields.select { |field| field.name == 'input' || ticked }.map { |field| ['catch[public]', field['value']] }
+      end
+
       def log_from_new_form(ticked:)
         get new_catch_path
-        fields = response.parsed_body.css('form [name="catch[public]"]')
-        expect(fields.last.name).to eq('md-checkbox')
-        expect(fields.last.key?('checked')).to be(false)
-        sent = fields.select { |field| field.name == 'input' || ticked }
-        pairs = sent.map { |field| ['catch[public]', field['value']] }
-        pairs += [['catch[fish_id]', fish.id], ['catch[caught_at]', '2026-12-20T08:00']]
-        post catches_path, params: URI.encode_www_form(pairs)
+        details = [['catch[fish_id]', fish.id], ['catch[caught_at]', '2026-12-20T08:00']]
+        post catches_path, params: URI.encode_www_form(share_pairs(ticked: ticked) + details)
       end
 
       it 'logs a private catch when the share box is left unticked' do
