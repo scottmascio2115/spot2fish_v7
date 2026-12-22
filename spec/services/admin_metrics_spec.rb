@@ -1210,4 +1210,207 @@ RSpec.describe AdminMetrics do
       expect(stats.size).to eq(BlogPost.published.size + 1)
     end
   end
+
+  # Personal bests (S2F-153): the share of new form catches saved with a length
+  # or weight, 7 days and by week, next to catches per angler who logged.
+  describe 'personal bests' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:this_week) { Date.new(2026, 12, 7) }
+    let(:zeros) { { form_catches: 0, with_size: 0, with_size_pct: 0, catches_per_active_angler: 0.0 } }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:, via: nil, length: nil, weight: nil)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via, length: length, weight: weight)
+    end
+
+    def count_queries(&)
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      queries
+    end
+
+    it 'personal_bests_stats counts form catches with a length or weight over 7 days, ' \
+       'excluding test and house accounts' do
+      first, second = create_list(:user, 2)
+      log_catch(first, at: now - 1.hour, length: 20.5)
+      log_catch(first, at: now - 7.days, via: 'smart_form_kept', weight: 3.2) # on the edge: counted
+      log_catch(first, at: now - 2.days)
+      log_catch(first, at: now - 2.days, via: 'bite_mode')
+      log_catch(second, at: now - 4.days, via: 'spot_patterns', length: 18, weight: 2.5)
+      log_catch(second, at: now - 5.days, via: 'smart_form_changed')
+      log_catch(second, at: now - 6.days, via: 'bite_mode')
+      # A second past the window, and an angler with nothing inside it.
+      log_catch(second, at: now - 7.days - 1.second, length: 12)
+      log_catch(create(:user), at: now - 8.days, weight: 1)
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 1.hour, length: 30, weight: 9)
+      end
+
+      stats = metrics.personal_bests_stats
+      expect(stats).to eq(form_catches: 5, with_size: 3, with_size_pct: 60, catches_per_active_angler: 3.5)
+      expect(stats[:with_size_pct]).to be_an(Integer)
+    end
+
+    it 'personal_bests_stats rounds the share to a whole percent and the rate to one decimal' do
+      first, second, third = create_list(:user, 3)
+      log_catch(first, at: now - 1.hour, length: 10)
+      log_catch(first, at: now - 2.hours, weight: 1)
+      log_catch(second, at: now - 3.hours)
+      log_catch(third, at: now - 4.hours, via: 'bite_mode')
+      log_catch(third, at: now - 5.hours, via: 'bite_mode')
+
+      expect(metrics.personal_bests_stats).to eq(
+        form_catches: 3, with_size: 2, with_size_pct: 67, catches_per_active_angler: 1.7
+      )
+    end
+
+    it 'personal_bests_stats with no catches reports zero share and 0.0 per angler' do
+      log_catch(create(:user), at: now - 8.days, length: 10)
+      expect(metrics.personal_bests_stats).to eq(zeros)
+
+      # Only bite-mode taps: no form catches, so no share, but they still count per angler.
+      log_catch(create(:user), at: now - 1.day, via: 'bite_mode')
+      expect(metrics.personal_bests_stats).to eq(zeros.merge(catches_per_active_angler: 1.0))
+    end
+
+    it 'personal_bests_stats uses one query' do
+      markers = [nil, 'smart_form_kept', 'spot_patterns', 'bite_mode']
+      create_list(:user, 4).zip(markers).each_with_index do |(angler, via), i|
+        log_catch(angler, at: now - i.days, via: via, length: i.even? ? 15 : nil)
+      end
+
+      expect(count_queries { metrics.personal_bests_stats }).to eq(1)
+    end
+
+    it 'personal_bests_per_week gives each of the last 12 weeks its share and catches per angler' do
+      first, second = create_list(:user, 2)
+      log_catch(first, at: now - 1.hour, length: 16)
+      log_catch(first, at: now - 2.hours)
+      # Monday 00:00 belongs to the new week; Sunday 23:59 to the one before.
+      log_catch(first, at: this_week.in_time_zone, via: 'bite_mode')
+      log_catch(second, at: now - 1.day, via: 'smart_form_kept', weight: 4)
+      log_catch(second, at: this_week.in_time_zone - 1.minute, length: 11)
+      log_catch(second, at: now - 3.weeks)
+      log_catch(second, at: now - 3.weeks, via: 'bite_mode')
+      log_catch(first, at: now - 13.weeks, length: 20)
+      log_catch(create(:user, :official), at: now - 1.hour, length: 40)
+
+      series = metrics.personal_bests_per_week
+
+      expect(series.keys).to eq(metrics.weekly_active_anglers.keys)
+      expect(series.keys).to eq((0..11).map { |n| this_week - (11 - n).weeks })
+      expect(series[this_week]).to eq(form_catches: 3, with_size: 2, with_size_pct: 67, catches_per_active_angler: 2.0)
+      expect(series[this_week - 1.week])
+        .to eq(form_catches: 1, with_size: 1, with_size_pct: 100, catches_per_active_angler: 1.0)
+      expect(series[this_week - 3.weeks])
+        .to eq(form_catches: 1, with_size: 0, with_size_pct: 0, catches_per_active_angler: 2.0)
+      expect(series.values.sum { |row| row[:form_catches] }).to eq(5)
+      expect(metrics.personal_bests_per_week(weeks: 2).keys).to eq([this_week - 1.week, this_week])
+    end
+
+    it 'personal_bests_per_week shows a week with no catches as zeros' do
+      log_catch(create(:user), at: now - 1.hour, length: 9)
+
+      series = metrics.personal_bests_per_week
+
+      expect(series[this_week - 1.week]).to eq(zeros)
+      expect(series.except(this_week).values).to all(eq(zeros))
+      expect(series[this_week]).to eq(form_catches: 1, with_size: 1, with_size_pct: 100, catches_per_active_angler: 1.0)
+    end
+
+    it 'personal_bests_per_week with no catches at all is zeros for every week' do
+      expect(metrics.personal_bests_per_week.values).to eq([zeros] * 12)
+    end
+
+    it 'personal_bests_per_week runs at most four queries' do
+      expect(count_queries { metrics.personal_bests_per_week }).to be <= 4
+      create_list(:user, 5).each_with_index do |angler, i|
+        log_catch(angler, at: now - i.weeks, via: i.odd? ? 'bite_mode' : nil, length: i.even? ? 15 : nil)
+        log_catch(angler, at: now - i.weeks - 1.hour, weight: 2)
+      end
+
+      expect(count_queries { metrics.personal_bests_per_week }).to be <= 4
+    end
+  end
+
+  # QA (S2F-153): independent checks the developer's examples leave open.
+  describe 'personal bests, QA edges' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:this_week) { Date.new(2026, 12, 7) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    # No size unless given (the factory would otherwise fill one in).
+    def log_catch(user, at:, via: nil, **attrs)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via, length: nil, weight: nil, **attrs)
+    end
+
+    it 'leaves a bite-mode catch that carries a size out of both form catches and the sized count' do
+      angler = create(:user)
+      log_catch(angler, at: now - 1.hour, via: 'bite_mode', length: 14, weight: 2)
+      log_catch(angler, at: now - 2.hours)
+
+      expect(metrics.personal_bests_stats)
+        .to eq(form_catches: 1, with_size: 0, with_size_pct: 0, catches_per_active_angler: 2.0)
+      expect(metrics.personal_bests_per_week[this_week])
+        .to eq(form_catches: 1, with_size: 0, with_size_pct: 0, catches_per_active_angler: 2.0)
+    end
+
+    it 'counts private and reported (hidden) catches: the population is every catch by a real angler' do
+      angler = create(:user)
+      log_catch(angler, at: now - 1.hour, length: 10, public: false)
+      reported = log_catch(angler, at: now - 2.hours, weight: 3, public: true)
+      create(:report, reportable: reported)
+
+      expect(metrics.personal_bests_stats)
+        .to eq(form_catches: 2, with_size: 2, with_size_pct: 100, catches_per_active_angler: 2.0)
+    end
+
+    it 'keys the 7-day window on created_at, not caught_at' do
+      angler = create(:user)
+      log_catch(angler, at: now - 1.hour, length: 10, caught_at: now - 30.days)
+      log_catch(angler, at: now - 30.days, length: 10, caught_at: now - 1.hour)
+
+      expect(metrics.personal_bests_stats)
+        .to eq(form_catches: 1, with_size: 1, with_size_pct: 100, catches_per_active_angler: 1.0)
+    end
+
+    it 'counts an angler who logged in two weeks once in each week, and rounds the weekly share' do
+      first, second, third = create_list(:user, 3)
+      log_catch(first, at: now - 1.hour, length: 10)
+      log_catch(first, at: now - 1.week, length: 10)
+      log_catch(first, at: now - 1.week - 1.hour)
+      log_catch(second, at: now - 1.week - 2.hours)
+      log_catch(third, at: now - 1.week - 3.hours, via: 'bite_mode')
+
+      series = metrics.personal_bests_per_week
+      expect(series[this_week])
+        .to eq(form_catches: 1, with_size: 1, with_size_pct: 100, catches_per_active_angler: 1.0)
+      # 1 of 3 form catches sized -> 33%; 4 catches over 3 loggers -> 1.3.
+      expect(series[this_week - 1.week])
+        .to eq(form_catches: 3, with_size: 1, with_size_pct: 33, catches_per_active_angler: 1.3)
+    end
+
+    it 'includes the first instant of the oldest week and drops the minute before it' do
+      oldest = (this_week - 11.weeks).in_time_zone
+      angler = create(:user)
+      log_catch(angler, at: oldest, length: 10)
+      log_catch(angler, at: oldest - 1.minute, length: 10)
+
+      series = metrics.personal_bests_per_week
+      expect(series.keys.first).to eq(this_week - 11.weeks)
+      expect(series[this_week - 11.weeks])
+        .to eq(form_catches: 1, with_size: 1, with_size_pct: 100, catches_per_active_angler: 1.0)
+      expect(series.values.sum { |row| row[:form_catches] }).to eq(1)
+    end
+  end
 end

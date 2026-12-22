@@ -70,6 +70,18 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     "COUNT(*) FILTER (WHERE catches.logged_via = 'smart_form_kept')", 'COUNT(DISTINCT catches.user_id)'
   ].freeze
 
+  # Personal bests (S2F-153): a form catch is any but bite mode (which has no
+  # size fields); a sized one has a length or a weight. The four counts
+  # personal_bests_stats reads, in order: all catches, form catches, form
+  # catches with a size, anglers who logged.
+  PERSONAL_BESTS_FORM_SQL = "catches.logged_via IS DISTINCT FROM 'bite_mode'"
+  PERSONAL_BESTS_SIZED_SQL =
+    "#{PERSONAL_BESTS_FORM_SQL} AND (catches.length IS NOT NULL OR catches.weight IS NOT NULL)".freeze
+  PERSONAL_BESTS_COUNTS_SQL = [
+    'COUNT(*)', "COUNT(*) FILTER (WHERE #{PERSONAL_BESTS_FORM_SQL})",
+    "COUNT(*) FILTER (WHERE #{PERSONAL_BESTS_SIZED_SQL})", 'COUNT(DISTINCT catches.user_id)'
+  ].freeze
+
   # Want to try (S2F-085): the four counts want_to_try_stats reads, in order;
   # :since is bound by Arel.sql.
   WANT_TO_TRY_COUNTS_SQL = [
@@ -376,6 +388,24 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
       catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
+  # Personal bests (S2F-153), last 7 days, real non-official anglers (the
+  # bite mode exclusion): form catches (all but bite mode), those saved with a
+  # length or weight, that share as a whole percent (0 with no form catches),
+  # and all catches per angler who logged one. Counts only, one aggregate query.
+  def personal_bests_stats
+    personal_bests_row(*personal_bests_catches.where(created_at: 7.days.ago..)
+                                              .pick(*PERSONAL_BESTS_COUNTS_SQL.map { |sql| Arel.sql(sql) }))
+  end
+
+  # { week start Date => personal_bests_stats figures for that week }, the
+  # weekly_active_anglers weeks, a week without catches as zeros. Four grouped
+  # queries whatever the number of catches: the before/after view for the
+  # personal_bests flag.
+  def personal_bests_per_week(weeks: WINBACK_WEEKS)
+    all, form, sized, loggers = personal_bests_weekly_counts(weeks)
+    all.to_h { |week, count| [week, personal_bests_row(count, form[week], sized[week], loggers[week])] }
+  end
+
   # Bite reports (S2F-092), last 7 days (created_at), real non-official
   # anglers (the bite mode exclusion): reports posted, anglers who posted one,
   # reports with an ice thickness, and reports currently under review (a
@@ -516,6 +546,25 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   def smart_catch_form_counts
     Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
          .pick(*SMART_CATCH_FORM_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+  end
+
+  # Catches by AnglerActivity.anglers (the bite_mode_counts population), any time.
+  def personal_bests_catches
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id))
+  end
+
+  # [all, form, form with a size, loggers], each { week start Date => count }
+  # over the weekly_active_anglers weeks: four grouped queries.
+  def personal_bests_weekly_counts(weeks)
+    by_week = personal_bests_catches.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week)
+    [by_week.count, by_week.where(PERSONAL_BESTS_FORM_SQL).count, by_week.where(PERSONAL_BESTS_SIZED_SQL).count,
+     by_week.distinct.count(:user_id)]
+  end
+
+  # One personal bests row from [all catches, form, form with a size, loggers].
+  def personal_bests_row(all, form, sized, loggers)
+    { form_catches: form, with_size: sized, with_size_pct: form.zero? ? 0 : (sized * 100.0 / form).round,
+      catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
   # [catches logged from the What works here link, distinct anglers who did]
