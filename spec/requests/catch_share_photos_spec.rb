@@ -174,6 +174,27 @@ RSpec.describe 'Shared catch photo', type: :request do
       expect(TestImages.dimensions(response.body)).to eq([50, 70])
     end
 
+    # The screening job itself, not a row made by hand: it files a report, which
+    # closes the whole link. Allowing the report opens the page, never the photo.
+    it 'stays hidden once an admin allows the catch a flagged photo was reported for', :photo_moderation do
+      flagged = ContentModerationService::Result.new(flagged: [{ category: 'Violence', severity: 6 }])
+      allow(ContentModerationService).to receive(:new)
+        .and_return(instance_double(ContentModerationService, analyze_image: flagged))
+      admin = create(:user, admin: true)
+      attach_screened_photo(shared_catch, verdict: nil)
+
+      ModeratePhotoJob.perform_now('Catch', shared_catch.id, 'photo')
+      get link
+      expect(response).to have_http_status(:not_found)
+      expect_no_photo
+
+      sign_in admin
+      post allow_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: shared_catch.id }
+      sign_out admin
+      expect_page_without_photo
+      expect_no_photo
+    end
+
     it '404s once the photo is removed' do
       attach_screened_photo(shared_catch)
       expect_photo
@@ -316,6 +337,21 @@ RSpec.describe 'Shared catch photo', type: :request do
     it 'answers 404 when the flag is off for the angler' do
       allow(FeatureFlag).to receive(:enabled?).and_call_original
       allow(FeatureFlag).to receive(:enabled?).with(:catch_share_link, angler).and_return(false)
+      expect_no_photo
+    end
+
+    it "follows the flag's stage by the angler's own account, for a signed-out visitor" do
+      stage = ''
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('FEATURE_CATCH_SHARE_LINK', anything) { stage }
+      expect_no_photo
+
+      stage = 'admins'
+      expect_no_photo
+      angler.update_columns(admin: true)
+      expect_photo
+
+      stage = 'off'
       expect_no_photo
     end
 
