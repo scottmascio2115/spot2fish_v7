@@ -1,0 +1,196 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe CatchShare do
+  include ActiveSupport::Testing::TimeHelpers
+
+  around { |example| freeze_time { example.run } }
+
+  let(:angler) { create(:user, display_name: 'Dan', email: 'danforth@example.com') }
+  let(:walleye) { create(:fish, name: 'Walleye') }
+  let(:spot) { create(:spot, :public, users: [angler], city: 'Duluth', state: 'Minnesota') }
+  let(:shared_catch) do
+    create(:catch, :public, user: angler, fish: walleye, spot: spot, length: 24.0, weight: 5.25,
+                            caught_at: Time.zone.local(2026, 6, 3, 5, 47))
+  end
+  let(:share) { described_class.new(shared_catch) }
+
+  def open_to?(viewer = nil)
+    described_class.new(Catch.find(shared_catch.id)).open_to?(viewer)
+  end
+
+  describe '.find! and .token_for' do
+    let(:token) { described_class.token_for(shared_catch) }
+
+    it 'finds the catch its token was made for' do
+      expect(described_class.find!(token, viewer: nil).record).to eq(shared_catch)
+    end
+
+    it 'gives a catch the same token every time, with no expiry' do
+      first = token
+      travel 5.years
+      expect(described_class.token_for(shared_catch)).to eq(first)
+      expect(described_class.find!(first, viewer: nil).record).to eq(shared_catch)
+    end
+
+    it 'raises for a token that is missing, malformed, altered, for another purpose or for another model' do
+      bad = [nil, '', 'nope', shared_catch.id.to_s, "#{token}x", token.chop, shared_catch.signed_id,
+             shared_catch.signed_id(purpose: :other), angler.signed_id(purpose: :catch_share)]
+
+      bad.each do |value|
+        expect { described_class.find!(value, viewer: nil) }.to raise_error(ActiveRecord::RecordNotFound), value.inspect
+      end
+    end
+
+    it 'raises when the catch is gone or not open to the viewer' do
+      token
+      shared_catch.update!(public: false)
+      expect { described_class.find!(token, viewer: angler) }.to raise_error(ActiveRecord::RecordNotFound)
+
+      shared_catch.destroy!
+      expect { described_class.find!(token, viewer: nil) }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe '#open_to?' do
+    it 'is open only when every rule holds' do
+      expect(open_to?).to be(true)
+
+      closing = {
+        'private' => -> { shared_catch.update!(public: false) },
+        'reported' => -> { create(:report, reportable: shared_catch) },
+        'by a smoke-test account' => -> { angler.update_columns(smoke_test: true) },
+        'by a suspended angler' => -> { create_list(:post, 3, user: angler).each { |p| create(:report, reportable: p) } },
+        'flagged off' => -> { allow(FeatureFlag).to receive(:enabled?).and_return(false) }
+      }
+      closing.each do |reason, close|
+        ActiveRecord::Base.transaction(requires_new: true) do
+          close.call
+          expect(open_to?).to be(false), "open although the catch is #{reason}"
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    it 'stays open for an angler with fewer reported items than a suspension takes' do
+      create_list(:post, 2, user: angler).each { |post| create(:report, reportable: post) }
+
+      expect(open_to?).to be(true)
+    end
+
+    it 'asks the flag about the angler, never the viewer' do
+      viewer = create(:user, :admin)
+      allow(FeatureFlag).to receive(:enabled?) { |name, user| name == :catch_share_link && user == angler }
+      expect(open_to?).to be(true)
+      expect(open_to?(viewer)).to be(true)
+
+      allow(FeatureFlag).to receive(:enabled?) { |_name, user| user == viewer }
+      expect(open_to?(viewer)).to be(false)
+    end
+
+    it 'is closed to either side of a block' do
+      blocked = create(:user)
+      blocker = create(:user)
+      angler.block(blocked)
+      blocker.block(angler)
+
+      expect(open_to?(blocked)).to be(false)
+      expect(open_to?(blocker)).to be(false)
+      expect(open_to?(create(:user))).to be(true)
+      expect(open_to?(angler)).to be(true)
+      expect(open_to?).to be(true)
+    end
+
+    it 'is closed for an angler under 18 and opens on their 18th birthday' do
+      angler.update!(birthdate: 17.years.ago.to_date)
+      birthday = angler.birthdate.advance(years: 18)
+
+      expect(open_to?).to be(false)
+      travel_to birthday.prev_day.in_time_zone.end_of_day
+      expect(open_to?).to be(false)
+      travel_to birthday.in_time_zone
+      expect(open_to?).to be(true)
+    end
+
+    it 'is open for an angler with no birthdate' do
+      angler.update_columns(birthdate: nil)
+
+      expect(open_to?).to be(true)
+    end
+  end
+
+  describe '#angler_name' do
+    it 'names the angler by display name only' do
+      expect(share.angler_name).to eq('Dan')
+
+      [nil, '', '   '].each do |blank|
+        angler.update_columns(display_name: blank)
+        expect(described_class.new(shared_catch.reload).angler_name).to eq('A Spot2fish angler')
+      end
+    end
+  end
+
+  describe '#place' do
+    it 'is the city and state of a listed spot' do
+      expect(share.place).to eq('Duluth, Minnesota')
+    end
+
+    it 'place never falls back to address or free-text location' do
+      spot.update_columns(city: nil, state: '', location: 'FREE-TEXT-LOCATION', address: '12 Secret Lane')
+
+      expect(share.place).to eq('a secret spot')
+    end
+
+    it 'is a secret spot for every spot that is not publicly listed, and for none' do
+      hidden = {
+        private: create(:spot, users: [angler], city: 'Duluth', state: 'Minnesota'),
+        shared: create(:spot, :shared, users: [angler], city: 'Duluth', state: 'Minnesota'),
+        reported: create(:spot, :public, users: [angler], city: 'Duluth').tap { |s| create(:report, reportable: s) },
+        deleted: create(:spot, :public, users: [angler], city: 'Duluth', deleted_at: Time.current),
+        smoke: create(:spot, :public, users: [create(:user, :smoke_test)], city: 'Duluth'),
+        missing: nil
+      }
+      hidden.each do |kind, hidden_spot|
+        shared_catch.update!(spot: hidden_spot)
+        expect(described_class.new(shared_catch).place).to eq('a secret spot'), kind.to_s
+      end
+    end
+  end
+
+  describe 'the words on the page and in its preview' do
+    it 'titles the catch by length, else by weight, else by species' do
+      expect(share.title).to eq('24 in walleye, caught by Dan')
+
+      shared_catch.length = nil
+      expect(share.title).to eq('5.25 lb walleye, caught by Dan')
+
+      shared_catch.weight = nil
+      expect(share.title).to eq('Walleye, caught by Dan')
+    end
+
+    it 'titles the catch of an angler with no display name' do
+      angler.update_columns(display_name: nil)
+
+      expect(described_class.new(shared_catch.reload).title).to eq('24 in walleye, caught by a Spot2fish angler')
+    end
+
+    it 'gives length and weight with their units, nil when not logged' do
+      expect(share).to have_attributes(length: '24 in', weight: '5.25 lb')
+
+      shared_catch.assign_attributes(length: nil, weight: nil)
+      expect(share).to have_attributes(length: nil, weight: nil)
+    end
+
+    it 'gives the day of the catch, never the time' do
+      expect(share.caught_on).to eq('Jun 3, 2026')
+    end
+
+    it 'describes where and when' do
+      expect(share.description).to eq('Caught in Duluth, Minnesota on Jun 3, 2026.')
+
+      shared_catch.update!(spot: nil)
+      expect(described_class.new(shared_catch).description).to eq('Caught at a secret spot on Jun 3, 2026.')
+    end
+  end
+end

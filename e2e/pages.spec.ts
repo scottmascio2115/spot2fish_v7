@@ -224,6 +224,18 @@ test.describe('every public page, as a guest', () => {
     await expect(heading(/this unsubscribe link isn.t valid/i)(page)).toBeVisible();
   });
 
+  // S2F-160. A shared catch link that does not work answers one 404 page that
+  // says nothing about why, and crawlers and caches are told to forget it.
+  test('a shared-catch link that is not valid is a 404 page', async ({ page }) => {
+    const response = await page.goto('/c/not-a-valid-link');
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()['x-robots-tag']).toBe('noindex, noarchive');
+    expect(response?.headers()['cache-control']).toContain('no-store');
+    expect(response?.headers()['referrer-policy']).toBe('strict-origin');
+    await expect(h1(/couldn.t find that page/i)(page)).toBeVisible();
+    await expect(page.locator('script[src*="googletagmanager"], script[src*="plausible"]')).toHaveCount(0);
+  });
+
   test('an address that does not exist is a 404, not an error', async ({ request }) => {
     expect((await request.get('/fishing-spots/no-such-spot-e2e')).status()).toBe(404);
     expect((await request.get('/fish/no-such-fish-e2e')).status()).toBe(404);
