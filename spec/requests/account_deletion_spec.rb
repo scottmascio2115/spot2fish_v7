@@ -136,12 +136,12 @@ RSpec.describe 'Account deletion', type: :request do
     end
   end
 
-  # allow_n_plus_one: AR dependent-destroy cascades load each destroyed
-  # post/catch's reports/likes/attachments individually. Bounded by the
-  # account's own content and runs once, ever, per user — not a feed-style N+1.
-  it 'deletes an account with a full history, including Skipper chats', :allow_n_plus_one do
-    chat = create(:chat, user: user)
-    chat.messages.create!(role: 'user', content: 'What lures for stripers?')
+  # allow_n_plus_one: posts, catches and comments are still destroyed row by
+  # row on purpose: each is Reportable (its reports go through Report's
+  # callbacks), carries likes of its own and may hold a photo attachment, so
+  # each one loads its own reports, likes and attachment. Bounded by the
+  # account's own content and run once, ever, per angler: not a feed-style N+1.
+  it 'deletes an account with a full post, catch and comment history', :allow_n_plus_one do
     post = create(:post, user: user)
     create(:comment, user: create(:user), commentable: post)
     create(:catch, user: user)
@@ -153,8 +153,68 @@ RSpec.describe 'Account deletion', type: :request do
 
     expect(response).to redirect_to(root_path)
     expect(User.exists?(user.id)).to be(false)
-    expect(Chat.exists?(chat.id)).to be(false)
-    expect(Message.where(chat_id: chat.id)).to be_empty
+    expect(Post.exists?(post.id)).to be(false)
+  end
+
+  # S2F-182: the cascades that moved to delete_all are one statement each, so
+  # a longer history costs no more statements. An account can be deleted only
+  # once, so each example deletes two anglers, a small and a large one.
+  describe 'statement budget' do
+    def statements_to_delete(angler)
+      sign_in angler
+      count_queries(cached: true) { delete user_registration_path }.tap do
+        expect(User.exists?(angler.id)).to be(false)
+      end
+    end
+
+    it 'deletes a Skipper history in the same number of statements however many messages it holds' do
+      small = create(:user)
+      create_list(:message, 10, chat: create(:chat, user: small))
+      large = create(:user)
+      create_list(:message, 40, chat: create(:chat, user: large))
+
+      expect(statements_to_delete(large)).to eq(statements_to_delete(small))
+      expect(Message.count).to eq(0)
+    end
+
+    # `count` of each: likes and recasts given, follows and blocks both ways,
+    # device tokens, spots shared with the angler and co-owned memberships.
+    def build_social_history(angler, count)
+      count.times do
+        build_engagement_and_graph(angler)
+        build_tokens_and_spots(angler)
+      end
+    end
+
+    # Blocks use their own anglers: a block severs any follow between the pair.
+    def build_engagement_and_graph(angler)
+      their_post = create(:post)
+      create(:like, user: angler, likeable: their_post)
+      create(:recast, user: angler, post: their_post)
+      angler.follow(create(:user))
+      create(:user).follow(angler)
+      angler.block(create(:user))
+      create(:user).block(angler)
+    end
+
+    def build_tokens_and_spots(angler)
+      create(:device_token, user: angler)
+      owner = create(:user)
+      create(:spot_share, user: angler, spot: create(:spot, :shared, users: [owner]))
+      create(:spot, users: [angler, owner])
+    end
+
+    it 'deletes likes, recasts, follows, blocks, device tokens, shares and memberships ' \
+       'in the same number of statements however many there are' do
+      small = create(:user)
+      build_social_history(small, 3)
+      large = create(:user)
+      build_social_history(large, 6)
+
+      expect(statements_to_delete(large)).to eq(statements_to_delete(small))
+      expect([Like, Recast, Follow, Block, DeviceToken, SpotShare].map(&:count)).to all(eq(0))
+      expect(UserSpot.where(user_id: [small.id, large.id])).to be_empty
+    end
   end
 
   it 'removes trip memberships but keeps the trip for its other anglers' do

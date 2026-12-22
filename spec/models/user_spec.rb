@@ -176,6 +176,43 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # S2F-182: account deletion bulk-deletes the rows that have nothing to run on
+  # destroy. delete_all skips callbacks, attachments' purge and the children's
+  # own cascades, so each target model must have none of them; adding one later
+  # fails here instead of silently leaving rows or files behind.
+  describe 'delete_all cascades' do
+    let(:bulk_deleted) do
+      [User, Chat].flat_map do |owner|
+        owner.reflect_on_all_associations.select { |assoc| assoc.options[:dependent] == :delete_all }
+      end
+    end
+
+    def runs_something_on_destroy(model)
+      {
+        destroy_callbacks: model._destroy_callbacks.map(&:filter),
+        commit_callbacks: model._commit_callbacks.map(&:filter),
+        attachments: model.reflect_on_all_attachments.map(&:name),
+        reportable: model < Reportable,
+        dependents: model.reflect_on_all_associations.select { |assoc| assoc.options[:dependent] }.map(&:name)
+      }
+    end
+
+    it 'cascades with delete_all only to models with nothing to run on destroy' do
+      expect(bulk_deleted.map { |assoc| [assoc.active_record.name, assoc.name.to_s] }).to contain_exactly(
+        %w[Chat messages],
+        %w[User user_spots], %w[User trip_users], %w[User likes], %w[User recasts],
+        %w[User device_tokens], %w[User spot_shares],
+        %w[User active_follows], %w[User passive_follows],
+        %w[User active_blocks], %w[User passive_blocks]
+      )
+
+      nothing = { destroy_callbacks: [], commit_callbacks: [], attachments: [], reportable: false, dependents: [] }
+      bulk_deleted.map(&:klass).uniq.each do |model|
+        expect([model.name, runs_something_on_destroy(model)]).to eq([model.name, nothing])
+      end
+    end
+  end
+
   context 'terms of service' do
     subject(:user) { build(:user, agreed_to_terms: false) }
 
