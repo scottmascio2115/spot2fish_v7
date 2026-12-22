@@ -104,6 +104,21 @@ RSpec.describe 'Skipper network rate limits', type: :request do
       expect_throttled_by('ai/ip')
     end
 
+    # Rack's req.ip honours a client-sent Forwarded header, which the platform
+    # router does not rewrite: a made-up address per request would give every
+    # POST a fresh counter and ai/ip would never trip.
+    it 'counts a client that makes up a new Forwarded address per request against its real address' do
+      15.times do |i|
+        ask(env: { 'HTTP_FORWARDED' => "for=198.51.100.#{i + 1}" }, prompt: "question #{i}", chat_id: chat.id)
+        expect_not_throttled
+      end
+
+      expect { ask(env: { 'HTTP_FORWARDED' => 'for=198.51.100.99' }, chat_id: chat.id) }
+        .not_to change(azure_requests, :size)
+
+      expect_throttled_by('ai/ip')
+    end
+
     it 'does not count opening the chat' do
       16.times do
         get ai_fishing_guide_path
