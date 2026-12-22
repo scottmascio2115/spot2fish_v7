@@ -55,6 +55,28 @@ RSpec.describe TripForecast do
         .to eq('Saturday: 41°F · NW 10 to 15 mph · Partly Sunny')
     end
 
+    it 'splits a period into its name and details, joining back to the full line' do
+      full = period('2026-06-13T06:00:00-05:00', name: 'Sunday Night')
+      bare = period('2026-06-13T06:00:00-05:00', gust_mph: nil, precip_pct: nil)
+
+      expect(forecast.details_for(full)).to eq('41°F · NW 10 to 15 mph, gusts to 25 mph · 20% rain · Partly Sunny')
+      expect(forecast.details_for(bare)).to eq('41°F · NW 10 to 15 mph · Partly Sunny')
+      line = TripForecast::Line.new(name: 'Sunday Night', details: forecast.details_for(full))
+      expect(line.to_s).to eq(forecast.line_for(full))
+      expect(line.to_s).to eq('Sunday Night: 41°F · NW 10 to 15 mph, gusts to 25 mph · 20% rain · Partly Sunny')
+    end
+
+    it 'gives each entry its periods as lines with a name and details' do
+      sunday_night = period('2026-06-13T18:00:00-05:00', name: 'Sunday Night')
+      allow(NwsForecast).to receive(:for).and_return(ok(sunday_night))
+      trip = trip_on(today, today, spots: [spot_named('Lake')])
+
+      line = described_class.new(trip, today: today).entries.sole.lines.sole
+
+      expect(line).to have_attributes(name: 'Sunday Night',
+                                      details: '41°F · NW 10 to 15 mph, gusts to 25 mph · 20% rain · Partly Sunny')
+    end
+
     it 'keeps a 0% rain chance, which is not a missing one' do
       expect(forecast.line_for(period('2026-06-13T06:00:00-05:00', precip_pct: 0))).to include('· 0% rain ·')
     end
@@ -91,13 +113,16 @@ RSpec.describe TripForecast do
   end
 
   describe '#spots' do
-    it 'takes the first 5 spots by name' do
+    it 'takes the first 5 spots in trip order' do
       spots = %w[Fox Bass Echo Alpha Delta Cedar].map { |name| spot_named(name) }
       twin = spot_named('Alpha')
-      forecast = described_class.new(trip_on(today, today, spots: spots + [twin]), today: today)
+      trip = trip_on(today, today)
+      # Added in an order that is neither name nor id order.
+      [twin, spots[2], spots[0], spots[5], spots[3], spots[1], spots[4]].each { |spot| trip.spots << spot }
+      forecast = described_class.new(trip.reload, today: today)
 
-      expect(forecast.spots.map(&:name)).to eq(%w[Alpha Alpha Bass Cedar Delta])
-      expect(forecast.spots.first(2).map(&:id)).to eq([spots[3].id, twin.id])
+      expect(forecast.spots.map(&:id)).to eq([twin, spots[2], spots[0], spots[5], spots[3]].map(&:id))
+      expect(forecast.spots.map(&:name)).to eq(%w[Alpha Echo Fox Cedar Alpha])
       expect(forecast).to be_more_spots
     end
 
@@ -121,7 +146,7 @@ RSpec.describe TripForecast do
 
       entry = forecast.entries.sole
       expect(entry.status).to eq(:ok)
-      expect(entry.lines).to eq([forecast.line_for(saturday), forecast.line_for(late_saturday)])
+      expect(entry.lines.map(&:to_s)).to eq([forecast.line_for(saturday), forecast.line_for(late_saturday)])
     end
 
     it 'keeps a period that starts the evening before in UTC but on a trip day at the spot' do
@@ -130,7 +155,7 @@ RSpec.describe TripForecast do
       allow(NwsForecast).to receive(:for).and_return(ok(early))
       forecast = described_class.new(trip_on(today + 1, today + 1, spots: [spot_named('Lake')]), today: today)
 
-      expect(forecast.entries.sole.lines).to eq([forecast.line_for(early)])
+      expect(forecast.entries.sole.lines.map(&:to_s)).to eq([forecast.line_for(early)])
     end
 
     it 'drops a period that starts the day before the trip at the spot, though it is a trip day in UTC' do
@@ -139,7 +164,7 @@ RSpec.describe TripForecast do
       allow(NwsForecast).to receive(:for).and_return(ok(saturday, eve, sunday))
       forecast = described_class.new(trip_on(today + 1, today + 1, spots: [spot_named('Lake')]), today: today)
 
-      expect(forecast.entries.sole.lines).to eq([forecast.line_for(sunday)])
+      expect(forecast.entries.sole.lines.map(&:to_s)).to eq([forecast.line_for(sunday)])
     end
 
     it 'drops periods past today + 6 on a long trip' do
@@ -148,7 +173,7 @@ RSpec.describe TripForecast do
       allow(NwsForecast).to receive(:for).and_return(ok(week_out, too_far))
       forecast = described_class.new(trip_on(today, today + 10, spots: [spot_named('Lake')]), today: today)
 
-      expect(forecast.entries.sole.lines).to eq([forecast.line_for(week_out)])
+      expect(forecast.entries.sole.lines.map(&:to_s)).to eq([forecast.line_for(week_out)])
     end
 
     it 'still makes a call when just under 8 seconds have been spent' do

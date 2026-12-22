@@ -3,6 +3,30 @@
 require 'rails_helper'
 
 RSpec.describe Trip, type: :model do
+  describe '#ordered_spots' do
+    let(:owner) { create(:user) }
+
+    it "#ordered_spots returns the trip's spots in the order they were added" do
+      alpha, bravo, charlie = %w[Alpha Bravo Charlie].map { |name| create(:spot, users: [owner], name: name) }
+      trip = create(:trip, users: [owner], creator: owner)
+      [charlie, alpha, bravo].each { |spot| trip.spots << spot }
+
+      expect(trip.reload.ordered_spots.to_a).to eq([charlie, alpha, bravo])
+    end
+
+    it 'is empty for a trip without spots' do
+      expect(create(:trip).ordered_spots).to be_empty
+    end
+
+    it 'loads the spots in one query' do
+      trip = create(:trip, users: [owner], creator: owner)
+      2.times { trip.spots << create(:spot, users: [owner]) }
+      trip.reload
+
+      expect(count_queries { trip.ordered_spots.to_a }).to eq(1)
+    end
+  end
+
   describe '#deletable_by?' do
     let(:creator) { create(:user) }
     let(:member) { create(:user) }
