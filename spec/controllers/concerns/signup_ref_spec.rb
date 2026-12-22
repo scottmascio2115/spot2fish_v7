@@ -13,6 +13,10 @@ RSpec.describe SignupRef, type: :controller do
       head :no_content
     end
 
+    def new
+      render plain: signup_ref.inspect
+    end
+
     def show
       render plain: take_signup_ref.inspect
     end
@@ -58,6 +62,35 @@ RSpec.describe SignupRef, type: :controller do
       get :index, params: { ref: 'catch_share' }
 
       expect(session[:signup_ref]).to be_nil
+    end
+
+    it "forgets a remembered word on a request with #{header}: 1" do
+      request.headers[header] = '1'
+
+      session[:signup_ref] = 'catch_share'
+      get :index
+      expect(session.key?(:signup_ref)).to be(false)
+
+      session[:signup_ref] = 'catch_share'
+      get :new
+      expect(response.body).to eq('nil')
+      expect(session.key?(:signup_ref)).to be(false)
+
+      session[:signup_ref] = 'catch_share'
+      get :show, params: { id: 1 }
+      expect(response.body).to eq('nil')
+      expect(session.key?(:signup_ref)).to be(false)
+    end
+
+    it "keeps a remembered word on a request with #{header}: 0" do
+      session[:signup_ref] = 'catch_share'
+      request.headers[header] = '0'
+
+      get :index
+      get :new
+
+      expect(response.body).to eq('"catch_share"')
+      expect(session[:signup_ref]).to eq('catch_share')
     end
   end
 end

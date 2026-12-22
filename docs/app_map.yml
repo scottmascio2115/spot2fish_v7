@@ -73,8 +73,9 @@ features:
       founder follows back) instead of following inline; smoke accounts skip it.
       users.signup_source (S2F-163) holds one word of User::SIGNUP_SOURCES or
       NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
-      / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
-      RegistrationsController sets it on the new account, never from a form.
+      / or /users/sign_up and RegistrationsController sets it on the new
+      account, never from a form. A request to any of the three with DNT: 1 or
+      Sec-GPC: 1 stores nothing and forgets a word kept earlier (S2F-168).
 
   - id: spots
     name: Fishing spots ("honey holes")
