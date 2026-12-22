@@ -69,6 +69,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: photo address and `URI::Error` fixed after review and audit, head b115cbe5, pushed; CI gate running, review approved 351ca27e only
 - 2026-12-22 reviewer: approve (round 2), head b115cbe5, 0 blocking findings; CI gate success on that head
 - 2026-12-22 qa: pass (round 1), 3 of 3 criteria on `b115cbe5`; specs-only commit pushed, new head `78af5e1d`, `CI gate` queued, risk to be scored on it
+- 2026-12-22 visual-reviewer: pass (round 1) on `78af5e1d` against `64a2f73d`: only the link card's title changes, desktop and phone, light and dark; no breakage
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -153,6 +154,27 @@ Verdict: pass. Not a merge signal: `CI gate` was green on `b115cbe5`, still queu
 - `bin/spec-for`: its non-browser specs are the ones in `--fast`. Its 8 system specs could not start here (ChromeDriver and Chrome versions differ); CI ran them green on `b115cbe5`.
 - Seen, not blocking: an address with dot segments (`/x/../c/<token>`) shows "Loading preview…" for good and stores nothing (known, see Review). An address with an unencoded `é` or emoji is refused by the form, as for any link.
 - Not tested by QA: a real analytics script (the recorder stands in for one), the outbound-click question in Privacy item 1, the two cards merged together (the reviewer did that), the iOS app itself.
+
+## Visual
+Round 1, 2026-12-22, head `78af5e1d` against its base `64a2f73d` (S2F-160), not main.
+
+Verdict: pass
+
+Viewports: desktop (1280) and phone (Pixel 7, 412). Default page list plus the card's own pages, one server at a time on one port and one scratch database, flag `catch_share_link` on. The card's pages were compared with zero tolerance, light and dark, two runs. Drawn photos, not real ones.
+
+| Page | Class | What changed |
+| --- | --- | --- |
+| Post page, posts feed and the angler's profile, for a post with a share link | intended | Criterion 2: the card reads "A catch shared on Spot2fish" where it read "Loading preview…". Only the title text differs: same box, host line and spacing. Readable in both themes; a long host name wraps inside the card on the phone, also for a post without text and for a `/photo` address |
+| Posts with an ordinary preview, and one still loading | no difference | criterion 1: other links keep their preview |
+| `/c/<token>`, its 404, logbook, catch pages, default pages | no difference, or noise below | |
+
+Noise: `/profiles` on the phone in one run of two (the angler order depends on the login). "2 minutes ago" on posts in the first pass; repeated with fixed dates, gone.
+
+One comparison run was cut off by a time limit; the pages it missed were run again.
+
+Not checked: Safari, the iOS app.
+
+Screenshots: `tmp/visual/S2F-167/` in the main checkout (`*-before-after-diff.png`, `{desktop,mobile}-feed-{light,dark}.png`).
 
 ## Privacy
 Delta 351ca27e..b115cbe5: pass. Finding 2 below is closed; finding 1 stays open for Scott to check.

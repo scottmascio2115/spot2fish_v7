@@ -1,7 +1,7 @@
 ---
 id: S2F-162
 title: Anglers get a Share button on their own public catches
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-162-share-button-on-own-public-catches
 depends_on: [S2F-160, S2F-161, S2F-150, S2F-167]
@@ -76,6 +76,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 conflict-resolver: merged S2F-161 (f66c1f39) and S2F-167 (78af5e1d) in; conflicts in catch_share.rb and app_map.yml resolved keeping both sides; new head 272d1fa7; catch-up not clean; quick checks passed, CI not waited for
 - 2026-12-22 developer: photo line reworded as the judge ruled, reviewer's optional items 2 and 3 done; head 87d30426, pushed; CI not waited for
 - 2026-12-22 refiner: criteria 3 and 5 reworded as the judge ruled on 2026-12-22; Verify names unchanged; the flag's `code` list is now card S2F-169
+- 2026-12-22 reviewer: approve (round 2) on 87d30426: conflict resolution right against both parents, photo line as the judge ruled, CI gate green; no findings
+- 2026-12-22 qa: pass (round 1) on 87d30426: all 6 criteria, checked with specs and by hand on phone and desktop; 1 small layout note, no tests added; real share sheet and iOS app not tested
+- 2026-12-22 visual-reviewer: pass (round 1) on `87d30426` against S2F-161 + S2F-167 merged: button, photo line, "Link copied" and link field right on desktop and phone, light and dark; 1 cosmetic point (the button drops a line when tapped), no breakage
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -126,32 +129,84 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `87d304265ae3
 
 ## Review
 
-Verdict: changes
+Verdict: approve
 
-Round 1, 2026-12-22, head `2ed8ebb150b169ce58ce208749493c73cf105493`, card diff `8eaf767a..2ed8ebb1` (PR 415). One finding, the red `CI gate`. No code findings: the code needs no change for this verdict to become an approve.
+Round 2, 2026-12-22, head `87d304265ae3f88447d3016763612cb9bb3a44da`, range `2ed8ebb1..87d30426`. `CI gate` on this head: success (run 51110491894), iOS UI included. No findings.
 
-1. **`CI gate` is red on this head**, and the reviewer rules count that as `changes` whatever the cause (`docs/ci.md`). The only cause is iOS UI, run 51079367318: job "XCUITest (app + dev server)" was cancelled in both attempts after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts" (macOS capacity). No step ran, so it says nothing about the code. The other eight workflows that apply succeeded, including RSpec with system specs, Playwright e2e, Lint, PR gates and Runtime smoke. Done looks like: `CI gate` green on the next head, and that head's card diff the same as this one apart from the merged S2F-161 fix.
+History: round 1, changes on `2ed8ebb1`: 1 finding, `CI gate` red only because no macOS runner was acquired; no code findings. Its results stand for the code this range leaves alone: 21 of 22 injected faults failed a test, criterion 6 measured (the one extra query on a full page is the paginator's count, there without this card), the icon font compared (only `share` added).
+
+**Conflict resolution** (merges `2a528afd` and `272d1fa7`, each compared with both parents and with git's own merge)
+- `catch_share.rb`: right. Against S2F-162's side the change is line for line S2F-161's own `9f47f2ab..f66c1f39`; against S2F-161's side only S2F-162's and S2F-167's changes remain. `rendition_of` is gone and nothing calls it. `photo_jpeg` still starts from `photo`, so the `safe` rule still guards the bytes.
+- `app_map.yml`: right. S2F-161's rendition note and this card's Share note are both there; only "No page hands out a link yet", untrue now, was dropped.
+- S2F-161's two spec files came over line for line. The S2F-167 merge had no conflict and no hand edit.
+- S2F-161's new rendition code was checked here only for how it was merged; its own review is on that card.
+
+**New commits, against the judge's rulings**
+- Criterion 5: the view has the ruled sentence word for word, when it shows is unchanged, and the spec names stay. The two specs with the sentence were changed first (`9f1dcd28`). The assertions are as strict as before.
+- Criterion 3: "when the page loads" is what the code does and what `feed_spec` checks. No code change, as ruled.
+- Round 1's optional items 2 and 3 are done. Item 4 is answered by the new words. Item 1 is S2F-169, not a finding here.
 
 **What I ran** (scratch copy, own database, since removed)
-- The card's Ruby specs on this head: 299 examples, 0 failures. `share_controller.test.js`: 9 passed.
-- 16 Ruby faults, one at a time (each sharing rule dropped, ids not set on index or show, replaced cards left out, a lookup per card, the photo rule inverted): 15 failed a spec. The survivor is Optional 2. 6 JS faults: all failed a test.
-- Not run here: Playwright. I relied on the green CI job for the three journeys.
+- Nine sets of specs from S2F-161, S2F-162 and S2F-167 on this head: 358 examples, 0 failures. RuboCop on the touched folders and `bin/app-map --check`: clean.
+- 4 faults, one at a time: the memo removed, the memo kept across captures, the old sentence, the `safe` condition dropped. Each failed a spec.
+- Not run here: Playwright; I relied on the green CI job.
 
-**Points the developer raised**
-- Edit inside a feed card shows Share until the next load (by reading, not run): not a finding. The design decisions tell `update` to set the ids for every card it re-renders, and nothing in that answer says which page asked. It is the angler's own catch and only when its link opens, so nothing leaks. Criterion 3's wording and that decision do disagree, though: the judge should record "on load" in criterion 3, or ask for a follow-up.
-- Criterion 6: accepted. I measured 22 queries for 2 and for 19 catches, 23 for 20; with the flag off 18, 18 and 19. The extra one is the paginator's `COUNT(*)`, there without this card. The test's filter matches only that exact statement, and a lookup per card fails it.
-- New files missing from the flag's `code` list: not a finding, the card forbids the edit. See Optional 1.
-- Sheet refused for another reason: copying is right. The angler still gets the link, and a refused clipboard shows the field. Unit-tested.
-- `application.css` 28 bytes under budget: within the gate. The next stylesheet card has to trim or raise it.
-- Icon font built by hand: accepted. Comparing both files, the new one has the same revision and axes, all 108 old icon names, and only `share` added. The broken rake task needs its own card.
+Optional: none.
 
-**Optional**
-1. `docs/feature_flags.yml:213`: the card assumed the entry already lists the files, but the flag check itself moved to `app/services/catch_share/rules.rb:30`, and `concerns/catch_cards.rb` and `share_controller.js` are new. This is a `privacy` flag and `code` is what its reviewers read first, so add all three before it moves to admins, with the judge's OK.
-2. `app/services/personal_bests/change.rb:50`: no spec fails when the "loaded once" memo is removed; the save would just load the cards twice.
-3. `spec/requests/catches_spec.rb:1263`: the S2F-151 comment now sits above the Share block instead of "Your species".
-4. A photo flagged by screening and then allowed by an admin says "still being checked" for good. That follows criterion 5 as written; worth an idea, since the line is untrue there.
+Review-only principles: 1 ok; 2 n/a; 3 n/a (none added); 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok (the memo is now tested); 10 ok; 11 ok (journeys at phone and desktop width; no system spec); 12 ok
 
-Review-only principles: 1 ok (title has size and species only); 2 n/a; 3 n/a (none added); 4 n/a; 5 ok (failure paths unchanged); 6 n/a (feed code unchanged); 7 n/a; 8 n/a; 9 ok (one untested memo, Optional 2); 10 ok (`not_under_review`, own catches only; blocks still asked when the link opens); 11 ok (journeys run at phone and desktop width with an overflow check; no system spec); 12 ok
+## QA
+Verdict: pass (round 1, 2026-12-22, head `87d304265ae3f88447d3016763612cb9bb3a44da`)
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | pass; real share sheet not tested | Journey "the owner shares a public catch and the link opens signed out", desktop and mobile; `catches_spec` "shows Share on the owner's public catches"; Vitest. The sheet is a stand-in in every test. By hand: also on logbook page 2 and with the iOS app's user agent |
+| 2 | pass | Journey "copies the link where there is no share sheet", both sizes; Vitest. By hand: Tab, Enter and Space work, focus stays on the button, the `role="status"` text empties and fills again on a second copy; if copying fails the field has focus with the link selected. A sheet that refuses (`NotAllowedError`, `DataError`, a thrown `TypeError`) falls back to copying, no console error |
+| 3 | pass | `catches_spec` "no Share on private, reported or other anglers' catches", "no Share for a suspended angler or with the flag off"; `feed_spec`; `catch_share_spec` "shareable_ids agrees with find! for every closed case". By hand: 0 buttons on feed and own profile with own public catches showing |
+| 4 | pass | Journey "making it public adds Share, private removes it", both sizes; `catches_spec` "update re-renders Share to match", "re-rendered personal-best cards keep Share" |
+| 5 | pass | `catches_spec` "says the photo is still being checked", "no photo line without a photo"; seen at 320 px in light and dark |
+| 6 | pass | `list_preloads_query_growth_spec` "logbook share buttons add no query per catch" |
+
+**What I ran**
+- Eight spec files, 343 examples, 0 failures, plain and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`. `share_controller.test.js`: 9 passed.
+- Journeys "share a catch", "shared catch" and the logbook's "unticking share": 22 passed, desktop and mobile.
+- By hand in Chromium at 320, 360, 768 and 1280 px, light and dark, with a 67-character species name and a photo: the card never overflows, and axe finds nothing on it before or after the photo line. Screenshots: `/tmp/qa162-shots/`.
+- `bin/verify --fast`: passed (3,635 examples, 0 failures, 64 pending; 200 JS tests). `bin/spec-for` found nothing to run on a clean tree. `CI gate` on this head: success.
+- No file in this card is a subject in `config/mutation.yml`. No tests added, so the head is unchanged.
+
+**Found, none blocking**
+1. "Link copied" does not fit beside the buttons at 1280 px either, not only on a narrow card (Dev, point 6). The Share button drops 48 px to the next line when clicked, so a second click in the same place misses it.
+2. A page opened before the catch went private or was reported in another tab still copies the link and says "Link copied". The link answers 404, and the button is gone after a reload. The card asks for no server call, so this is as designed.
+3. An angler who edits their own catch in the feed sees Share there until the next load, as the judge accepted.
+4. Not this card: at 768 px the top navigation makes every signed-in page 1,100 px wide (`/spots` and `/trips` too).
+
+**Not tested**: a real share sheet, the iOS app, Safari or Firefox, a real screen reader, `spec/system`. Flag off was checked by specs, not in the browser.
+
+## Visual
+Round 1, 2026-12-22, head `87d30426` against a scratch merge of S2F-161 (`f66c1f39`) and S2F-167 (`78af5e1d`), which merged without conflict. Not main.
+
+Verdict: pass, with one cosmetic point
+
+Viewports: desktop (1280) and phone (Pixel 7, 412). Default page list plus the card's own pages, one server at a time on one port and one scratch database, flag `catch_share_link` on. The card's pages were compared with zero tolerance, light and dark, two runs. Drawn photos, not real ones. The tap was also looked at on 320, 360, 768 and 1024 px wide screens, light only, with the share sheet and the clipboard replaced by stand-ins.
+
+| Page | Class | What changed |
+| --- | --- | --- |
+| `/catches`, `/catches/<id>`, own public catch | intended | Criterion 1: an outlined "Share" button after "Edit", same height and style, icon drawn. Beside the PB chip and with a long species name nothing collides. At 320, 360 and 768 px it starts on its own line |
+| The same, photo not screened | intended | Criterion 5: the line under the buttons, two lines long, in the card's small grey text |
+| After a tap: "Link copied" | intended | Criterion 2: next to the button, readable in both themes. See the cosmetic point |
+| After a tap when copying fails | intended | Criterion 2: the field is as wide as the text column, whole address selected, focus ring visible in both themes. It shows the end of the address, not the start |
+| Private catch, reported catch | no difference | criterion 3 |
+| Posts feed, profile, share page, default pages | no difference | criterion 3 for the feed and profile |
+
+Cosmetic, not blocking: the tap moves the button. "Link copied" (or the field) no longer fits beside "Edit", so Share drops one line, 48 px, from under the finger, and what is below it moves down. The Dev note calls this "a narrow card", but it happens at 412, 1024 and 1280 px; at 320, 360 and 768 px it does not, because Share is already on its own line. Nothing overlaps or is cut off. Done looks like: the button stays where it was tapped, for example with the message on a line of its own below the row. See `mobile-tap-no-photo-light.png`, `desktop-tap-pending-photo-light.png`.
+
+Not from this card: at 768 and 1024 px the top bar is wider than the screen and the page scrolls sideways; the same on the base.
+
+Noise: none.
+
+Not checked: the real share sheet, Safari, the iOS app.
+
+Screenshots: `tmp/visual/S2F-162/` in the main checkout (`*-logbook-*-before-after.png`; `*-tap-*.png` show before, copied, field).
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, 8eaf767a..2ed8ebb1). HIGH 0 / MEDIUM 0 / LOW 0. Ran 287 Ruby specs and probes: no button or token for a closed catch, another angler, an under-18 account, or in the feed, profile or discover. Not tested with real analytics loaded, a real share sheet or the iOS app.

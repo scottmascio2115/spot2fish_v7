@@ -1,10 +1,10 @@
 ---
 id: S2F-165
 title: The privacy policy says what a shared catch link shows and that we note how a new angler found us
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-165-privacy-policy-shared-catch-links
-depends_on: [S2F-160, S2F-161, S2F-163, S2F-168]
+depends_on: [S2F-160, S2F-161, S2F-163, S2F-168, S2F-170]
 touches_schema: false
 ios: false
 flag: none
@@ -74,6 +74,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 judge: approve (gate 1 round 2): fixes 1 to 4 all applied; 3 criteria with Verify paths. Conditional: no development until Scott approves the final wording, including new question 3 (how long the signup word is kept, missed in round 1), and answers S2F-160 question 1 and the email question
 - 2026-12-22 orchestrator: Scott chose "Approve, and draft the email" on the decision card at 14:32Z. Approved word for word: final text 1 with age sentence 1a-no/1b-yes ("If the birth date on your account shows that you are under 18, you cannot create these links."), final text 2 ending with "We keep this word with your account until the account is deleted.", and the new date. The member email is a separate draft he sees before anything is sent.
 - 2026-12-22 developer: approved text in place word for word; PR 418 opened against main, head 89d0df76, to merge after PRs 408 and 413; two signup sentences do not fully match the code (see ## Dev); CI not waited for
+- 2026-12-22 orchestrator: Scott chose "Keep it, respect the signal" on the Google Analytics card at 16:47Z. Two changes to the approved text, as quoted on that card: in final text 2 "We do not store the address of the page you came from" becomes "We do not store the address of the page you came from with your account"; and a new paragraph: "We use Google Analytics to understand how people find and use Spot2fish. It sets cookies and receives the address of the page you came from. We do not load it when your browser sends a Do Not Track or Global Privacy Control signal." The code that makes the last sentence true is S2F-170, which must be live first or ship together.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

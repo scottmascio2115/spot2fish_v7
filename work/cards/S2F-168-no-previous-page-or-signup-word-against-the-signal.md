@@ -1,7 +1,7 @@
 ---
 id: S2F-168
 title: Signing up with Do Not Track or Global Privacy Control on records no signup word, and our error monitor never gets the previous page's address
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-168-no-previous-page-or-signup-word-against-the-signal
 depends_on: [S2F-163]
@@ -90,6 +90,8 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-22 refiner: created from the two mismatches in S2F-165's `## Dev`; both reproduced, and a third (the redirect breadcrumb) found and added
 - 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop. Read in the code: `signup_ref` does not check the signal, the Sentry hook only trims the Referer, and sentry-rails 7.3.0 records `location` for redirects. Three design lines added; no tests run by the judge. This approves the code fixes only: it does not settle open notes 1 and 2, or whether S2F-165 may go live
 - 2026-12-22 developer: PR 425 opened at bb5b8628, all 4 criteria implemented; quick checks and the smoke `sentry` stage pass locally, `CI gate` still running
+- 2026-12-22 reviewer: changes (round 1) at bb5b8628: the code passes review; the one finding is a red `CI gate` (the Playwright job hit its 15-minute limit after a slow package download). Re-run it and the gate, no code change
+- 2026-12-22 qa: pass (round 1) on bb5b8628: all 4 criteria, with specs, 16 browser sign-ups and a local Sentry listener; no tests added; CI gate still red and needs its re-run
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -121,3 +123,45 @@ For the reviewer:
 - Overlap: PR 396 and PR 422 edit the same Sentry files and `docs/app_map.yml`. `git merge-tree` of each with this head had no conflicts.
 - An under-age refusal returns before the word is read, so that POST does not clear it. The redirect to `/` does, if the browser sends the signal there too. `RegistrationsController` is unchanged, as the card says.
 - Open notes 1 (Google Analytics) and 2 (events already in Sentry) are untouched and still for Scott.
+
+## Review
+Verdict: changes (round 1, 2026-12-22, head `bb5b8628`, base `95300df5`)
+
+The code has no blocking finding. The verdict is `changes` only because `CI gate` is red on this head.
+
+1. `.github/workflows/ci.yml:369` (`Playwright e2e`, 15-minute limit; no line of this diff): `CI gate` failed on `bb5b8628` because this job was cancelled at its time limit. "Install Playwright OS dependencies" took 7 min 7 s (22.7 MB at 54 kB/s; 8 to 19 s in the recent runs compared). 215 of 217 tests had passed, none was reported failed, and 2 had not finished; "new angler" passed on desktop and mobile. Every other job the gate counted passed, `Runtime smoke` included. Done looks like: the job re-run, then the gate re-run, `CI gate` green on `bb5b8628`. If the head does not change, the code needs no second review.
+
+What was checked:
+- The four changed spec files in a scratch copy with its own database: 83 examples, 0 failures. With the old `signup_ref.rb` and `sentry.rb`, 10 fail, covering all four criteria. Six single mutations each fail at least two examples: no check in `signup_ref`; either method returning without forgetting; no `Sec-GPC`; Referer kept; `location` kept.
+- `script/runtime_smoke/sentry_stage.rb:210`: tightened only, as the judge asked. The request still sends a Referer (line 159), "no user is attached" is kept, nothing else in the file changed.
+- Under-age refusal (`registrations_controller.rb:27`): not a finding. That POST neither reads nor sets the word and creates no account. Probed with each header: the word is still in the session after the POST and gone after the redirect to `/`; a sign-up sent straight after it with the signal stores nothing.
+- Policy sentence 2: true of `users.signup_source`, whose only writer is `RegistrationsController#build_resource` through `signup_ref`.
+- Policy sentence 1, in our code: like, recast and report with a same-host, other-host and malformed Referer, fully traced, left nothing of the previous page in what Sentry was sent. No column, app JavaScript or JSON log line holds a referrer. sentry-rails' structured logging is off, and Devise's one use of the referrer needs `:timeoutable`, which `User` does not have.
+
+For Scott, before S2F-165 goes live (read in the code, not tested in production; none blocks this card):
+- Open note 1 also bears on sentence 2. By default Google Analytics sends the page's full address, so a visit to `/?ref=catch_share` would give it the word too, signal or not.
+- The hosting router's own request log normally includes the query string, so it may hold `ref=catch_share`. To check: whether those logs are kept or forwarded.
+- `LOG_FORMAT=plain` would bring back "Redirected to ..." lines, which can be the previous page. To check: that production does not set it.
+
+Optional:
+- `docs/app_map.yml:77`: "A request to any of the three" is slightly too wide, since an under-age POST does not forget the word.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no disabled check in the diff), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (the `DNT: 0` / `Sec-GPC: 0` examples pass on the old code too; they guard existing behaviour), 10 n/a, 11 n/a, 12 ok
+
+## QA
+Verdict: pass (round 1, 2026-12-22, head `bb5b8628512a6f16a17e3e88337348d9302a3c83`). `CI gate` on this head is still red (Playwright job cancelled at its time limit, see `## Review`), so it needs a green re-run before gate 2.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | pass | `signup_source_spec` "stores nothing when the sign-up itself sends Do Not Track or Global Privacy Control". In the browser, arriving at `/` and at `/users/sign_up` without the signal and sending the form with `DNT: 1`, `Sec-GPC: 1`, or `DNT: 0` with `Sec-GPC: 1`: account made, `signup_source` empty. "new angler" journey passes, desktop and mobile |
+| 2 | pass | `signup_source_spec` "forgets the word after a refused attempt with the signal on", "forgets the word when a later visit sends the signal", "records the ref when the privacy headers are present but off"; `signup_ref_spec`, both headers. In the browser: refused with the signal on, then sent again without it: empty. No signal, both headers `0`, and refused then resent with no signal: `catch_share` |
+| 3 | pass | `request_reporting_spec` "sends no Referer", "sends only this fixed set of request headers"; `sentry_spec` "removes the Referer and returns the event itself". Running app reporting to a local listener: a 500 reached from another site's page sent no `Referer` and nothing of that address. CI `Runtime smoke`: success |
+| 4 | pass | `request_reporting_spec` "keeps the previous page's address out of a transaction that redirects back"; `sentry_spec` "keeps the redirect target out of redirect breadcrumbs". Running app: following an angler from `/discover?lat=..&lng=..` sent no `Referer`, and the redirect breadcrumb held only `status: 302` |
+
+**What I ran**
+- The four changed spec files: 83 examples, 0 failures, plain and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`.
+- 16 browser sign-ups (8 signal cases from 2 start pages) and the Sentry check, with every request traced. As a control I ran the Sentry check with the old initializer: it sent the other site's address and the redirect target, so the check can fail.
+- `bin/verify --fast`: passed (2,471 examples, 0 failures, 63 pending; 13 JS tests). `bin/spec-for` was not run on its own; `--fast` runs the mapped specs.
+- No file in this card is a subject in `config/mutation.yml`. No tests added, so the head is unchanged.
+
+**Not tested**: production, the real Sentry service, and a browser's own privacy setting (the tests set the headers). In the browser I tried only follow; like, recast and report were probed by the reviewer. Open notes 1 and 2 are still for Scott.

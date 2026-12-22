@@ -71,6 +71,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 qa: pass (round 1), 5 of 5 criteria on `9f47f2ab`; specs-only commit pushed, new head `184bafe3`, `CI gate` running, risk to be scored on it
 - 2026-12-22 developer: orphaned rendition fixed (stored again in place, never dropped), tests first; head f66c1f39, CI not waited for
 - 2026-12-22 reviewer: approve (round 3) on `f66c1f39`: 0 blocking findings, 2 optional; `CI gate` green on this head; the orphaned rendition is closed, a rarer leftover original is optional 1
+- 2026-12-22 visual-reviewer: pass (round 1) on `f66c1f39` against `64a2f73d`: photo right in landscape, portrait and small, desktop and phone, light and dark; no breakage
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -173,6 +174,25 @@ Verdict: pass. Not a merge signal: `CI gate` was green on `9f47f2ab`, still runn
 - Cosmetic, not blocking: the transparent parts of a PNG come out black.
 - Not tested by QA: HEIC and the Azure adapter (CI's Azurite job covers them), a real chat app's preview, the iOS app itself.
 - Screenshots (seeded data, drawn picture): `/mnt/project-files/catch-share-link/share-page-photo-phone.png`, `share-page-photo-desktop.png`.
+
+## Visual
+Round 1, 2026-12-22, head `f66c1f39` against its base `64a2f73d` (S2F-160), not main.
+
+Verdict: pass
+
+Viewports: desktop (1280) and phone (Pixel 7, 412). Default page list plus the card's own pages, one server at a time on one port and one scratch database, flag `catch_share_link` on. The card's pages were compared with zero tolerance, light and dark, two runs. Drawn photos, not real ones.
+
+| Page | Class | What changed |
+| --- | --- | --- |
+| `/c/<token>`, screened photo | intended | Criterion 1 "the page shows the photo". Landscape, a 9:16 phone photo and a 240 px small photo, each both widths and themes. It sits centred between the angler's name and the facts, rounded like the facts box. The phone photo was stored sideways with an EXIF rotation and shows upright. Phone: 330 x 587; desktop: 284 x 504, so the height limit holds. The small one is not blown up. No sideways scroll |
+| `/c/<token>`, unscreened photo, no photo, closed link (404) | no difference | criterion 2: the page still works without the photo |
+| Default pages, logbook, catch pages, posts, feed | no difference, or noise below | |
+
+Noise: `/profiles` on the phone in one run of two (the angler order depends on the login). On the angler's own profile (phone, light) the edges of the "4.3 lb" text over a trophy photo, 1,259 pixels, same words in the same place, trophy code untouched. "2 minutes ago" on posts in the first pass; repeated with fixed dates, gone.
+
+Not checked: Safari, the iOS app, a real chat preview, a PNG with transparency (QA noted black there).
+
+Screenshots: `tmp/visual/S2F-161/` in the main checkout (`{desktop,mobile}-share-{land,port,small,pending}-{light,dark}.png`).
 
 ## Privacy
 Delta 9f47f2ab..f66c1f39: pass, 0/0/0. The orphaned rendition is closed (four forced orderings, 0 files left).
