@@ -12,6 +12,8 @@
 # the viewer, smoke-test accounts other than the viewer).
 class FeedSources
   WINDOW = 300
+  # The ref types #hydrate accepts (FeedComposer's pools never hand out others).
+  HYDRATED = [Post, Catch, Trophy, Recast, Spot].index_by(&:name).freeze
 
   def initialize(viewer, anchor_time:, window: WINDOW)
     @viewer = viewer
@@ -68,8 +70,12 @@ class FeedSources
   # --- Hydration --------------------------------------------------------------
 
   # Fetches a page of refs grouped by type (one query each) and maps them back
-  # into ref order. not_under_review is re-applied by the includes helpers, so
-  # an item reported mid-scroll silently drops (a short page, never a duplicate).
+  # into ref order. Hydration is never weaker than the pools it serves: it
+  # re-applies not_under_review (the includes helpers), catch privacy (and
+  # Trophy.visible), spot visibility for the viewer (public, owned or shared
+  # with them) and HiddenAuthors (a block either way, smoke-test accounts), so
+  # an item reported, made private or blocked mid-scroll silently drops. That
+  # makes a short page, never a refill from later refs and never a duplicate.
   def hydrate(refs)
     index = {}
     refs.group_by(&:first).each do |type, pairs|
@@ -80,13 +86,18 @@ class FeedSources
 
   private
 
+  # Added WHERE clauses on the one query per type, no per-record checks: the
+  # hidden-author rule each pool applies (HiddenAuthors#exclude_from), catch
+  # privacy, and spot visibility as an id subquery so visible_to's joins and
+  # DISTINCT stay out of spot_includes' eager loading.
   def records_for(type, ids)
+    scope = hidden.exclude_from(HYDRATED.fetch(type).where(id: ids))
     case type
-    when 'Post' then post_includes(Post.where(id: ids))
-    when 'Catch' then catch_includes(Catch.where(id: ids))
-    when 'Trophy' then trophy_includes(Trophy.where(id: ids))
-    when 'Recast' then recast_includes(Recast.where(id: ids))
-    when 'Spot' then spot_includes(Spot.where(id: ids))
+    when 'Post' then post_includes(scope)
+    when 'Catch' then catch_includes(scope.shared_publicly)
+    when 'Trophy' then trophy_includes(scope)
+    when 'Recast' then recast_includes(scope)
+    when 'Spot' then spot_includes(scope.where(id: Spot.visible_to(@viewer).select(:id)))
     end
   end
 
@@ -117,13 +128,12 @@ class FeedSources
      ['Recast', crew_recasts(ids).visible, %w[recasts.id recasts.created_at]]]
   end
 
-  # Trophies won by these anglers, minus hidden authors (filtered on the
-  # winning catch's angler through the join).
-  def crew_trophies(ids) = hidden.exclude(Trophy.joins(:catch).where(catches: { user_id: ids }), :catches)
+  # Trophies won by these anglers, minus hidden authors (by the catch's angler).
+  def crew_trophies(ids) = hidden.exclude_from(Trophy.where(catches: { user_id: ids }))
 
   # Recasts by these anglers, minus hidden recasters and recasts of a post by a
-  # hidden author (the join is the one Recast.visible makes).
-  def crew_recasts(ids) = hidden.exclude(hidden.exclude(Recast.joins(:post).where(user_id: ids)), :posts)
+  # hidden author.
+  def crew_recasts(ids) = hidden.exclude_from(Recast.where(user_id: ids))
 
   # Freezes a pool query to the load's anchor and bounds it to the newest
   # WINDOW candidates (id tiebreaker keeps the window itself stable).
@@ -135,9 +145,7 @@ class FeedSources
 
   # The video pool is platform-wide (not follow-gated), so hidden authors must
   # be excluded here explicitly.
-  def video_scope
-    hidden.exclude(Post.videos.not_under_review)
-  end
+  def video_scope = hidden.exclude(Post.videos.not_under_review)
 
   def post_includes(scope)
     scope.not_under_review.includes(:likes, :recasts, user: { avatar_attachment: :blob }).with_attached_photo

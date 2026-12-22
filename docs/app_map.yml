@@ -464,6 +464,11 @@ features:
       and smoke-test accounts other than the viewer, including a recast's
       original author and the owner of a shared spot; read-side only, a follow
       or share that outlived a block is filtered, never deleted.
+      FeedSources#hydrate (the page's last gate, S2F-138) is never weaker than
+      its pools: it re-applies HiddenAuthors#exclude_from, not_under_review,
+      catch privacy and Spot.visible_to(viewer) as WHERE clauses on its one
+      query per type, so an item reported, made private or blocked mid-scroll
+      drops (a short page; never refilled, never duplicated).
       WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
       card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
       ?type= or paged requests, and it never touches seed/at/sources/items;
