@@ -82,6 +82,82 @@ RSpec.describe 'Photo uploads', type: :request do
     end
   end
 
+  # The upload-time scrub fails open (above); the stored photo is then
+  # re-scrubbed in the background by ScrubPhotoLocationJob.
+  describe 'when the upload-time scrub fails' do
+    let(:scrub_failing) { true }
+
+    before do
+      allow(PhotoLocationScrubber).to receive(:scrub_file!).and_raise(IOError, 'tempfile went away') if scrub_failing
+      allow(Sentry).to receive(:capture_exception)
+    end
+
+    {
+      'post photo' => [->(spec, file) { spec.create_post(file) }, ->(u) { u.posts.last.photo }],
+      'catch photo' => [->(spec, file) { spec.create_catch(file) }, ->(u) { u.catches.last.photo }],
+      'avatar' => [->(spec, file) { spec.update_avatar(file) }, ->(u) { u.reload.avatar }]
+    }.each do |label, (send_upload, stored)|
+      it "queues a re-scrub of the stored photo when the upload-time scrub fails (#{label})" do
+        send_upload.call(self, upload('gps.jpg', 'image/jpeg'))
+
+        attachment = stored.call(user)
+        expect(attachment).to be_attached
+        expect(Sentry).to have_received(:capture_exception).with(an_instance_of(IOError)).once
+        expect(ScrubPhotoLocationJob).to have_been_enqueued.exactly(:once).with(attachment.blob.id)
+      end
+
+      context 'when the scrub succeeds' do
+        let(:scrub_failing) { false }
+
+        it "queues no re-scrub when the scrub succeeds (#{label})" do
+          send_upload.call(self, upload('gps.jpg', 'image/jpeg'))
+
+          expect(stored.call(user)).to be_attached
+          expect(ScrubPhotoLocationJob).not_to have_been_enqueued
+        end
+      end
+    end
+
+    it 'removes the location in the background when the upload-time scrub fails' do
+      create_post(upload('gps.jpg', 'image/jpeg'))
+      create_catch(upload('gps.heic', 'image/heic'))
+      blobs = [user.posts.last.photo.blob, user.catches.last.photo.blob]
+      before = blobs.map { |blob| [blob.key, blob.filename.to_s, blob.content_type] }
+      blobs.each { |blob| expect(PhotoMetadata.exif(blob.download)[:gps_entries]).to be > 0 }
+
+      perform_enqueued_jobs
+
+      blobs.each(&:reload)
+      blobs.each do |blob|
+        stored = blob.download
+        expect(PhotoMetadata.exif(stored)).to include(gps_entries: 0, orientation: 6)
+        expect(blob.checksum).to eq(Digest::MD5.base64digest(stored))
+      end
+      expect(blobs.map { |blob| [blob.key, blob.filename.to_s, blob.content_type] }).to eq(before)
+    end
+
+    it 'queues no re-scrub for a refused file' do
+      create_post(forged_upload('<svg xmlns="http://www.w3.org/2000/svg"/>', 'catch.svg', 'image/svg+xml'))
+      expect(flash[:alert]).to include('Photo must be a JPEG')
+
+      stub_const('UploadedImage::MAX_BYTES', 50)
+      create_catch(upload('gps.jpg', 'image/jpeg'))
+      expect(response).to have_http_status(:unprocessable_content)
+
+      expect(ScrubPhotoLocationJob).not_to have_been_enqueued
+    end
+
+    it 'queues no re-scrub when the save fails validation' do
+      expect do
+        post catches_path, params: { catch: { fish_id: fish.id, caught_at: Time.current, weight: '-1',
+                                              photo: upload('gps.jpg', 'image/jpeg') } }
+      end.not_to change(Catch, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(ScrubPhotoLocationJob).not_to have_been_enqueued
+    end
+  end
+
   describe 'files that are not photos' do
     forgeries = {
       'an HTML page named .png and declared image/png' =>

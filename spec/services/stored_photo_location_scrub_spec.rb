@@ -82,6 +82,31 @@ RSpec.describe StoredPhotoLocationScrub do
     expect(Sentry).to have_received(:capture_exception).once
   end
 
+  describe '.scrub_blob' do
+    it 'scrub_blob rewrites one blob' do
+      blob = store_unscrubbed(create(:post, user: user), :photo, 'gps.jpg', 'image/jpeg')
+      other = store_unscrubbed(create(:catch, user: user), :photo, 'gps.jpg', 'image/jpeg')
+      key = blob.key
+
+      expect(described_class.scrub_blob(blob)).to eq(:scrubbed)
+
+      stored = blob.reload.download
+      expect(PhotoMetadata.exif(stored)).to include(gps_entries: 0, orientation: 6)
+      expect(blob.checksum).to eq(Digest::MD5.base64digest(stored))
+      expect(blob.key).to eq(key)
+      expect(PhotoMetadata.exif(other.reload.download)[:gps_entries]).to be > 0
+    end
+
+    it 'returns :unchanged for a clean blob and raises when the file is missing' do
+      clean = store_unscrubbed(create(:catch, user: user), :photo, 'sample.png', 'image/png')
+      missing = store_unscrubbed(create(:post, user: user), :photo, 'gps.jpg', 'image/jpeg')
+      missing.service.delete(missing.key)
+
+      expect(described_class.scrub_blob(clean)).to eq(:unchanged)
+      expect { described_class.scrub_blob(missing) }.to raise_error(ActiveStorage::FileNotFoundError)
+    end
+  end
+
   it 'leaves attachments that are not member photos alone' do
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(fixture('gps.jpg')), filename: 'other.jpg')
 
