@@ -64,6 +64,29 @@ RSpec.describe RuboCop::Cop::Spot2fish::DisableNeedsReason, :config do
     RUBY
   end
 
+  it 'accepts a reason of exactly three words' do
+    expect_no_offenses(<<~RUBY)
+      a = 1 # rubocop:disable Style/Foo -- generated lookup table
+    RUBY
+  end
+
+  it 'flags disable-next and a spaced directive marker with no reason' do
+    expect_offense(<<~RUBY)
+      # rubocop:disable-next Style/Foo
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+      a = 1
+      b = 2 # rubocop : disable Style/Foo
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+    RUBY
+  end
+
+  it 'needs a space on both sides of the separator' do
+    expect_offense(<<~RUBY)
+      a = 1 # rubocop:disable Style/Foo --generated lookup table
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+    RUBY
+  end
+
   it 'accepts several cops with one reason' do
     expect_no_offenses(<<~RUBY)
       def build # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- builds the fixture in one place
