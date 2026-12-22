@@ -68,4 +68,57 @@ RSpec.describe HiddenAuthors, type: :service do
       expect(kept).to contain_exactly(spots[viewer], spots[friend])
     end
   end
+
+  # S2F-138: the one per-type rule FeedSources applies to its pools and to
+  # #hydrate (trophies by the winning catch's angler, recasts by the recaster
+  # and by the post's author, spots by owner, everything else by user_id).
+  describe '#exclude_from' do
+    before do
+      Block.create!(blocker: viewer, blocked: blocked)
+      Block.create!(blocker: blocker, blocked: viewer)
+    end
+
+    def catch_of(user) = create(:catch, :public, user: user)
+
+    it 'filters posts and catches on their own user_id' do
+      catches = [viewer, friend, blocked, blocker, smoke].index_with { |user| catch_of(user) }
+
+      expect(hidden_for(viewer).exclude_from(Post.where(id: posts.values.map(&:id))))
+        .to contain_exactly(posts[viewer], posts[friend])
+      expect(hidden_for(viewer).exclude_from(Catch.where(id: catches.values.map(&:id))))
+        .to contain_exactly(catches[viewer], catches[friend])
+    end
+
+    it "filters trophies on the winning catch's angler" do
+      trophies = [viewer, friend, blocked, blocker, smoke].index_with do |user|
+        catch = catch_of(user)
+        create(:trophy, fish: catch.fish, catch: catch)
+      end
+
+      kept = hidden_for(viewer).exclude_from(Trophy.where(id: trophies.values.map(&:id)))
+
+      expect(kept).to contain_exactly(trophies[viewer], trophies[friend])
+    end
+
+    it "filters recasts on both the recaster and the recast post's author" do
+      kept_recast = create(:recast, user: friend, post: posts[viewer])
+      by_blocked = create(:recast, user: blocked, post: posts[friend])
+      of_blocker = create(:recast, user: friend, post: posts[blocker])
+      by_smoke = create(:recast, user: smoke, post: posts[friend])
+      of_smoke = create(:recast, user: viewer, post: posts[smoke])
+
+      kept = hidden_for(viewer).exclude_from(Recast.where(id: [kept_recast, by_blocked, of_blocker, by_smoke,
+                                                               of_smoke].map(&:id)))
+
+      expect(kept).to contain_exactly(kept_recast)
+    end
+
+    it 'filters spots on their owner' do
+      spots = [viewer, friend, blocked, blocker, smoke].index_with { |user| create(:spot, users: [user]) }
+
+      kept = hidden_for(viewer).exclude_from(Spot.where(id: spots.values.map(&:id)))
+
+      expect(kept).to contain_exactly(spots[viewer], spots[friend])
+    end
+  end
 end

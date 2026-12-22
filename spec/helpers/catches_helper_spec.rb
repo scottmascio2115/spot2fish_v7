@@ -24,7 +24,7 @@ RSpec.describe CatchesHelper do
     it 'reads @personal_bests when the page set it' do
       best = create(:catch, user: user, fish: fish, length: 20)
       other = create(:catch, user: user, fish: fish, length: 10)
-      assign(:personal_bests, PersonalBests.for_catches([best, other]))
+      assign(:personal_bests, PersonalBests.for_catches([best, other], viewer: user))
 
       expect(helper.personal_best_chip?(best)).to be(true)
       expect(helper.personal_best_chip?(other)).to be(false)
