@@ -1,7 +1,7 @@
 ---
 id: S2F-163
 title: Remember that a new angler came from a shared catch link
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying               # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-163-signup-source-column
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, test]
 attempts: { review: 0, qa: 0, tests: 1, conflicts: 0, refine: 1 }
-risk: more_tests/high
+risk: auto_merge/high
 pr: 397
 ---
 
@@ -114,6 +114,29 @@ Optional:
 
 Review-only principles: 1 ok (word only, no location) · 2 n/a · 3 n/a (no disabled checks) · 4 n/a · 5 n/a (no turbo-frame form changed) · 6 n/a · 7 n/a · 8 ok (no backfill, no callbacks) · 9 ok · 10 n/a · 11 n/a (no UI) · 12 ok
 
+Round 2, 2026-12-22, catch-up merge and two test-only commits. Verdict stays: approve. Findings: none.
+
+Diff identity: same
+- old `9032507940b9e312ad330e7f39a84c35e84ad758`..`15a5191ebb2dd7ce204fe0117fe76aa898c8a556`, new `e59ede238f6a59613e74a6f288757f516c62436a`..`7facec67d3087c073cb64b623c9814a01652b70f`
+- `bin/catch-up-check`: clean, exit 0. Compared separately as well: 14 of the 15 files have the same diff; `docs/app_map.yml`, the only file `main` also edited, has the same added and removed lines.
+- The new head is a merge of exactly the old head and the new main, and is the branch tip. `CI gate` on it: success.
+
+Commits after the approved head `b23aa166`: `ac511060` (QA examples) and `15a5191e` (risk gaps). They only add lines (112), all in `home_spec.rb`, `registrations_spec.rb` and `signup_source_spec.rb` under `spec/requests/`. No existing example was changed, loosened or skipped, and nothing in the card's code is stubbed. They assert on the stored source, the session word and the account count.
+- Some of the added examples are guards that pass without the feature by nature (an unknown ref remembers nothing). `## Tests` says so for its own and names the fault that makes it fail. Not blocking.
+- Read, not run here: test results are from CI, `## QA` and `## Tests`.
+
+Review-only principles (round 2): unchanged from round 1; 9 ok and 12 ok re-checked on the added specs (made-up `example.com` addresses only).
+
+Round 3, 2026-12-22, catch-up merge only. Verdict stays: approve. Findings: none.
+
+Diff identity: same
+- old `e59ede238f6a59613e74a6f288757f516c62436a`..`7facec67d3087c073cb64b623c9814a01652b70f`, new `4623cd2a06cf14458b5b807decff653e52b8c79f`..`1cf2706a843858ec6bf0d6b27a963d26ae2ee86f`
+- `bin/catch-up-check`: clean, exit 0. Compared separately as well: all 15 files, `docs/app_map.yml` included, have the same diff apart from `index` lines.
+- The new head is a merge of exactly the old head and the new main, and is the branch tip. `docs/app_map.yml` is the only card file `main` (S2F-151) also edited.
+- `CI gate` on the new head was still in progress when this was written: not confirmed here, and it must be green before release. No specs were run for this round.
+
+Review-only principles (round 3): unchanged from round 1 (same diff).
+
 ## QA
 History: round 1, 2026-12-21, pass (first QA).
 
@@ -170,23 +193,20 @@ Round trip (scratch database `spot2fish_guard_s2f_163`, `RAILS_ENV=test`):
 CI on this head (read from GitHub check runs): `CI gate`, "Old release on the new schema" and "Deployed schema migrates to this commit" all success.
 
 ## Risk
-History: round 1, 2026-12-21, more_tests/high (first scoring).
+History: round 1, 2026-12-21, more_tests/high (head `ac511060`, two request-spec gaps). Round 2, 2026-12-22, auto_merge/high (head `7facec67`). Round 3, 2026-12-22, auto_merge/high (below).
 
-Verdict: more_tests
+Verdict: auto_merge
 
-Scored head `ac51106029d9fc358c422fd8f6e8b3ddb07ffc25` against `origin/main` `9032507940b9e312ad330e7f39a84c35e84ad758` (`bin/risk-score` exit 1; JSON in `/home/user/wt/S2F-163/tmp/risk-S2F-163.json`).
+Scored head `1cf2706a843858ec6bf0d6b27a963d26ae2ee86f` (clean catch-up with main) against `origin/main` `4623cd2a06cf14458b5b807decff653e52b8c79f` (`bin/risk-score` exit 0; JSON in `/home/user/wt/S2F-163/tmp/risk-S2F-163.json`). The added and removed lines against main are identical to those scored in round 2.
 
-- Tier: high. 47 structural points: auth +20 (`signup_ref.rb`, `users/registrations_controller.rb`, `user.rb`), schema +15 (migration, `db/schema.rb`), size +12 (13 files, 538 lines).
+- Tier: high. 47 structural points: auth +20 (`signup_ref.rb`, `users/registrations_controller.rb`, `user.rb`), schema +15 (migration, `db/schema.rb`), size +12 (15 files, 600 lines).
 - Changed-line coverage: 100% (25 of 25), tier needs 95%. No uncovered lines.
-- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, 5646 examples, 0 failures, 63 pending. System specs were not run here (no Chrome in a cloud session); `CI gate` covers them.
-- CI on the head: `CI gate` success, including "RSpec (system)"; no failed check.
+- Local: every spec file outside `spec/system` (349 files), in three parallel groups with separate test databases and merged coverage: 5804 examples, 0 failures, 63 pending. System specs were not run here (no Chrome in a cloud session); `CI gate` covers them.
+- CI on the head: `CI gate` success; no failed check ("RSpec (system)", "RSpec (non-system)", "Old release on the new schema" and "Deployed schema migrates to this commit" included).
 - Hard stops: none.
+- Gaps: none.
 
-Gaps (both are the script's `request_spec_not_updated`: in a high-risk change each changed controller needs its own request spec updated in the PR; `spec/requests/signup_source_spec.rb` does not count by name). Tests only, no code change.
-1. `app/controllers/home_controller.rb` (line 11, `remember_signup_ref(params[:ref])`; no uncovered lines): request spec. Add to `spec/requests/home_spec.rb`, under `GET /`: `/?ref=catch_share` answers 200 and keeps the word in `session[:signup_ref]`; an unknown ref answers 200 and keeps nothing.
-2. `app/controllers/users/registrations_controller.rb` (lines 19-24 `new`, 38 and 44-48 `account_created`, 91-94 `build_resource`; no uncovered lines): request spec. Add to `spec/requests/registrations_spec.rb`: a sign-up after `?ref=catch_share` on `/users/sign_up` stores the source and clears the session word; a refused under-age or invalid attempt creates no account and keeps the word. The script names `spec/requests/users/registrations_spec.rb`; its matcher (`request_specs_for`, basename `registrations*`) also accepts the existing file.
-
-Script check: read the diff for gaps the script could miss (public pages, coordinates, params, log lines); none added. The plain log format printing `ref` is already disclosed in `## Dev` and is one known word or visitor-supplied junk, not account data.
+Script check: no gap added. The patch is unchanged since round 2, where the diff was read for what the script could miss.
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-21, origin/main 90325079...ac511060). HIGH 0 / MEDIUM 0 / LOW 0.
@@ -209,3 +229,23 @@ Runs: both files, 30 examples, 0 failures, also with `SPEC_CLOCK` utc-midnight, 
 Bugs found: none.
 
 `bin/risk-score`: `Risk: auto_merge  (tier high, 47 structural points, 15 files, 600 lines)`, no gaps, changed-line coverage 100.0% (25/25).
+
+## Conflicts
+History: round 1, 2026-12-22, catch-up to `e59ede23`, clean, no conflicts (new head `7facec67`). Round 2, 2026-12-22 (below).
+
+Verdict: resolved
+
+Catch-up: clean
+- old base `e59ede238f6a59613e74a6f288757f516c62436a`, old head `7facec67d3087c073cb64b623c9814a01652b70f`
+- new main `4623cd2a06cf14458b5b807decff653e52b8c79f`, new head `1cf2706a843858ec6bf0d6b27a963d26ae2ee86f`
+- `bin/catch-up-check` exit 0; its only note: "registry docs/app_map.yml changed on both sides: allowed".
+
+Conflicted files: none. `docs/app_map.yml` was the only file changed on both sides; git merged it with both sides' entries. Main brought S2F-151 (PR 403, species list on the logbook), with no migration, so `db/schema.rb` was not regenerated and this card's migration is still the newest.
+
+Quick checks on the merge: the card's `Verify:` specs plus the home, registrations, SignupRef and upgrade-path specs, 131 examples, 0 failures; `bin/app-map --check` OK. Not run here: `bin/verify --fast` (the orchestrator asked for the push straight after the catch-up check and the card's specs) and the card's e2e journey. Both are left to `CI gate`, which had not been read on the new head when this was written.
+
+## Release
+- 2026-12-22: merged PR 397 (head 1cf2706a843858ec6bf0d6b27a963d26ae2ee86f) as f5ff5f3b681201018b1ea96ef9b90713f18943f9 (squash), merged 2026-12-22T09:02:38Z. Handed to release-watcher.
+- Previous release (rollback target): Heroku v266, commit 4623cd2a06cf14458b5b807decff653e52b8c79f.
+- Pre-merge re-check: CI gate success on the head (with "Old release on the new schema" and "Deployed schema migrates to this commit"), risk-score hard_stops empty, PR mergeable and up to date, slot free (4 of 6 code releases today before this one).
+- Note: "Rollback safety" boots the release named in db/rollback_safety.yml (954fc19c), not v266. The migration only adds a nullable column.

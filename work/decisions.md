@@ -506,3 +506,6 @@ the bottom. Format:
 - 2026-12-21 orchestrator: S2F-163 QA pass, head ac511060 (test-only commit), CI gate success; in_checks: risk, migrations, privacy.
 - 2026-12-21 orchestrator: S2F-163 at ac511060: migrations pass, privacy no findings, risk more_tests/high (2 request-spec gaps, no hard stop); QA closes the gaps, re-score after the catch-up with main.
 - 2026-12-21 orchestrator: S2F-163 head 15a5191e (tests only): gaps closed, bin/risk-score auto_merge, CI gate success per QA. Waits for its slot after 385, 386, 391; then catch-up, re-score, release. Next: S2F-160 and S2F-164 develop once 386/385 and 397 are merged.
+- 2026-12-22 orchestrator: S2F-163 clean catch-up at 7facec67 (main e59ede23): identity same, risk auto_merge/high 100%, CI gate success; ready_to_release. Slot given by the test-suite thread (v265 watch healthy 08:18Z).
+- 2026-12-22 orchestrator: S2F-163 clean catch-up at 1cf2706a (main 4623cd2a, PR 403 merged first): identity same, risk auto_merge/high 100%, CI gate success; to the releaser.
+- 2026-12-22 releaser: S2F-163 (PR 397) merged as f5ff5f3b; rollback target Heroku v266 (4623cd2a); to the release-watcher.
