@@ -162,7 +162,7 @@ RSpec.describe 'Route safety net', :route_sweep, type: :request do
       end
     end
 
-    it 'is sent from the old GET /sentry_test to /admin/sentry_test and refused there, not given the deliberate error' do
+    it 'is sent from the old GET /sentry_test to /admin/sentry_test and refused there, with no error' do
       expect { get '/sentry_test' }.not_to raise_error
       expect(response).to redirect_to('/admin/sentry_test')
 
