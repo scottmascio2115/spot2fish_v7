@@ -238,18 +238,21 @@ RSpec.describe 'Shared catch photo', type: :request do
       allow(blob.service).to receive(:upload).and_call_original
 
       expect_photo
-      expect(blob.variant_records.sole).not_to eq(broken)
+      # Under the same row and key, so whatever removes the photo removes it.
+      expect(blob.variant_records.sole).to eq(broken)
 
       # Kept: the next request makes nothing.
-      expect { expect_photo }.not_to(change { blob.variant_records.pluck(:id) })
+      allow(MiniMagick).to receive(:convert).and_call_original
+      expect_photo
+      expect(MiniMagick).not_to have_received(:convert)
     end
 
-    it 'is tried once per request, then a 404' do
+    it 'is made once per request, and shown even when storage loses it again' do
       expect_photo
       lose_rendition(blob)
       allow(blob.service).to receive(:upload) # accepted, and lost
 
-      expect_no_photo
+      expect_photo
 
       expect(blob.service).to have_received(:upload).once
     end
