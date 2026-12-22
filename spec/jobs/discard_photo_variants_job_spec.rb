@@ -56,6 +56,26 @@ RSpec.describe DiscardPhotoVariantsJob, type: :job do
     expect(Sentry).not_to have_received(:capture_exception)
   end
 
+  it 'retries a failure, then reports it once and drops the job' do
+    attempts = 0
+    allow(Sentry).to receive(:capture_exception)
+    allow(StoredPhotoLocationScrub).to receive(:discard_variants) do
+      attempts += 1
+      raise ActiveRecord::ConnectionTimeoutError
+    end
+
+    allow(Rails.logger).to receive(:error).and_call_original
+
+    perform_enqueued_jobs { described_class.perform_later(42) }
+
+    expect(attempts).to eq(3)
+    expect(Rails.logger).to have_received(:error)
+      .with(/\A\[uploads\] Variant re-discard gave up: blob=42 job=\S+ ActiveRecord::ConnectionTimeoutError\z/)
+    expect(Sentry).to have_received(:capture_exception)
+      .with(an_instance_of(ActiveRecord::ConnectionTimeoutError),
+            extra: hash_including(dropped_job: described_class.name, executions: 3)).once
+  end
+
   it 'is put back on the queue if its worker process dies' do
     expect(described_class.recover_after_process_death).to be(true)
   end

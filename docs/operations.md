@@ -171,6 +171,7 @@ with the reason it does not.
 | `ModeratePhotoJob` | Reported; the photo is marked `failed` and picked up by the sweep. |
 | `UploadedImage.scrub_location` (upload-time GPS scrub) | Reported; the upload goes ahead and `ScrubPhotoLocationJob` re-scrubs the stored file after commit. |
 | `ScrubPhotoLocationJob` | Retried 5 times, then reported once with `extra.unscrubbed_photo_blob_id`; a file already gone is dropped silently. |
+| `DiscardPhotoVariantsJob` (delayed variant discard after a re-scrub) | Retried 3 times, then reported and dropped by `ApplicationJob` (`dropped_job: DiscardPhotoVariantsJob`; the log line `[uploads] Variant re-discard gave up: blob=<id>` names the blob): a variant of that photo may still carry the location; `rake photos:scrub_locations` does not rebuild variants, so destroy that blob's variant records by hand (`StoredPhotoLocationScrub.discard_variants(blob_id)`). |
 | `SendPushNotificationJob` | Reported. |
 | `AiController` answer failures | Reported as a warning (tag `source: skipper`) and counted in the daily report; the angler sees a fallback line. |
 | `TurnstileVerifier` | Reported as a warning (tag `source: turnstile`); verification fails closed for that request. |

@@ -660,6 +660,7 @@ features:
       - app/jobs/report_notification_job.rb
       - app/jobs/moderate_photo_job.rb
       - app/jobs/scrub_photo_location_job.rb
+      - app/jobs/discard_photo_variants_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
       - app/services/content_moderation_service.rb
       - app/services/content_moderation_service/*.rb
@@ -685,6 +686,7 @@ features:
       - spec/jobs/moderate_photo_job_spec.rb
       - spec/jobs/moderate_photo_job_edges_spec.rb
       - spec/jobs/scrub_photo_location_job_spec.rb
+      - spec/jobs/discard_photo_variants_job_spec.rb
       - spec/jobs/photo_moderation_chain_spec.rb
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
@@ -711,6 +713,12 @@ features:
       transaction after_commit (after Active Storage stored the file); it runs
       StoredPhotoLocationScrub.scrub_blob (same key, new checksum, variants
       discarded), retries 5 times, then reports unscrubbed_photo_blob_id once.
+      With repair: true every job run repairs a stale checksum and discards
+      variants even when the file is already clean, so a retry finishes a
+      clean-up an earlier run left half done (the rake path cleans up only
+      after a rewrite). A successful run queues DiscardPhotoVariantsJob a
+      minute later, which discards that blob's variants again (a variant
+      recorded from the old bytes during the scrub) without touching the file.
       It never deletes the photo or its record.
 
   - id: admin
