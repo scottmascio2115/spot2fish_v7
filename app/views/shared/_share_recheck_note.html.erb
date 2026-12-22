@@ -2,7 +2,8 @@
     share (S2F-172). Rendered only when share_recheck_due? says so, on the "All"
     feed and the first page of the logbook. No spot names, places or catch
     details. Dismiss is remembered on the account; when it has answered, the
-    dismissible controller removes the note and focuses the list below it.
+    dismissible controller removes the note and focuses the list below it. It is
+    tonal, not text: the text button's colour is too faint on this background.
     Local: focus_target – CSS selector of that list. %>
 <section id="share-recheck-note" class="m3-next-step" aria-labelledby="share-recheck-title" data-controller="dismissible" data-dismissible-focus-target-value="<%= focus_target %>">
   <div class="m3-next-step__body">
@@ -14,7 +15,7 @@
   </div>
   <div class="m3-next-step__actions">
     <%= link_to 'Check my shared catches', shared_catches_path, class: 'm3-btn m3-btn--filled' %>
-    <%= button_to 'Dismiss', note_shared_catches_path, method: :delete, class: 'm3-btn m3-btn--text',
+    <%= button_to 'Dismiss', note_shared_catches_path, method: :delete, class: 'm3-btn m3-btn--tonal',
                                                        form: { data: { action: 'turbo:submit-end->dismissible#close' } } %>
   </div>
 </section>

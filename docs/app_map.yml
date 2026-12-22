@@ -378,9 +378,11 @@ features:
       ShareRecheck::FIXED_AT; updated_at is no evidence. "Nothing more to
       tell" is users.share_recheck_done_at (update_column), written by Dismiss
       or, on a GET, the first time an older account has no such catch.
-      SharedCatchesController: the list checks the flag, PATCH (public=false,
-      save!(validate: false), callbacks run) and DELETE note do not. No spot
-      field on the note or the list.
+      SharedCatchesController: the flag hides the list only; PATCH (public=false,
+      save!(validate: false), callbacks run) and DELETE note work without it,
+      and a plain-HTML PATCH then goes to the logbook. No spot field on the
+      note or the list. e2e/gates/accessibility.spec.ts runs axe on the note
+      with an angler of its own (the shared gates world never shows it).
 
   - id: trophies
     name: Trophy Case
