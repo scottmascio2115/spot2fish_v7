@@ -163,6 +163,16 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       expect(stored(ReportNotificationJob).sole.arguments['arguments']).to eq(['Post', post.id])
     end
 
+    it 'ScrubPhotoLocationJob removes the position from a stored photo' do
+      post = create(:post)
+      post.photo.attach(io: Rails.root.join('spec/fixtures/files/gps.jpg').open, filename: 'gps.jpg',
+                        content_type: 'image/jpeg')
+
+      expect_stored_then_run(ScrubPhotoLocationJob, post.photo.blob.id)
+
+      expect(PhotoMetadata.exif(post.photo.blob.reload.download)[:gps_entries]).to eq(0)
+    end
+
     it 'QueueSmokeJob runs, pausing for no longer than its cap' do
       allow_any_instance_of(QueueSmokeJob).to receive(:sleep)
 
@@ -214,7 +224,7 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       covered = %w[
         UserWelcomeJob CommentNotificationJob FirstFollowerEmailJob ReportNotificationJob
         AvatarModerationNotificationJob SendPushNotificationJob GeocodeSpotJob UnfurlLinkJob ModeratePhotoJob
-        QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob TrophyBeatenNoticeJob
+        QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob TrophyBeatenNoticeJob ScrubPhotoLocationJob
       ]
       defined = Rails.root.glob('app/jobs/*.rb').map { |file| file.basename('.rb').to_s.camelize } - ['ApplicationJob']
 
@@ -231,6 +241,20 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
 
       job = stored(ModeratePhotoJob).sole
       expect(job.arguments['arguments']).to eq(['Post', post.id, 'photo'])
+      expect(post.photo.blob.service.exist?(post.photo.blob.key)).to be(true)
+    end
+
+    it 'stores a location re-scrub when the upload-time scrub fails, after the file is in storage' do
+      allow(PhotoLocationScrubber).to receive(:scrub_file!).and_raise(IOError)
+      post = build(:post)
+      post.photo = Rack::Test::UploadedFile.new(Rails.root.join('spec/fixtures/files/gps.jpg'), 'image/jpeg')
+      SolidQueue::Job.destroy_all
+
+      post.save!
+
+      job = stored(ScrubPhotoLocationJob).sole
+      expect(job.arguments['arguments']).to eq([post.photo.blob.id])
+      expect(job).to be_ready
       expect(post.photo.blob.service.exist?(post.photo.blob.key)).to be(true)
     end
 
