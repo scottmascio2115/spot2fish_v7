@@ -130,6 +130,7 @@ RSpec.describe 'Readiness endpoint', type: :request do
 
         get '/up/ready'
         expect(response).to have_http_status(:too_many_requests)
+        expect(request.env['rack.attack.matched']).to eq('readiness/ip')
       end
 
       it 'counts /up/ready.json and a trailing slash against the same limit' do
@@ -137,6 +138,7 @@ RSpec.describe 'Readiness endpoint', type: :request do
 
         get '/up/ready.json'
         expect(response).to have_http_status(:too_many_requests)
+        expect(request.env['rack.attack.matched']).to eq('readiness/ip')
       end
 
       it 'does not throttle the liveness probe or the revision endpoint' do

@@ -23,13 +23,15 @@ RSpec.describe 'config/puma.rb' do
       mode: config.options[:solid_queue_mode],
       preload_app: config.options[:preload_app],
       workers: config.options[:workers],
-      max_threads: config.options[:max_threads]
+      max_threads: config.options[:max_threads],
+      binds: config.options[:binds],
+      pidfile: config.options[:pidfile]
     )
   RUBY
 
   define_method(:puma_options) do |env|
-    cleared = %w[RAILS_ENV RACK_ENV SOLID_QUEUE_IN_PUMA SOLID_QUEUE_SUPERVISOR_MODE WEB_CONCURRENCY RAILS_MAX_THREADS]
-              .index_with { nil }
+    cleared = %w[RAILS_ENV RACK_ENV SOLID_QUEUE_IN_PUMA SOLID_QUEUE_SUPERVISOR_MODE WEB_CONCURRENCY RAILS_MAX_THREADS
+                 PORT PIDFILE].index_with { nil }
     output, status = Open3.capture2e(cleared.merge(env), RbConfig.ruby, '-e', probe, chdir: Rails.root.to_s)
     raise "puma.rb did not load: #{output}" unless status.success?
 
@@ -75,6 +77,18 @@ RSpec.describe 'config/puma.rb' do
     expect(puma_options('RAILS_ENV' => 'test')).to include(solid_queue: false)
     expect(puma_options({})).to include(solid_queue: false)
     expect(puma_options('RAILS_ENV' => 'development', 'SOLID_QUEUE_IN_PUMA' => '1')).to include(solid_queue: true)
+  end
+
+  it 'binds to PORT (default 3000) and writes PIDFILE only when set' do
+    expect(puma_options('RAILS_ENV' => 'production')).to include(binds: ['tcp://0.0.0.0:3000'], pidfile: nil)
+    expect(puma_options('RAILS_ENV' => 'production', 'PORT' => '4567')).to include(binds: ['tcp://0.0.0.0:4567'])
+    expect(puma_options('RAILS_ENV' => 'production', 'PIDFILE' => 'tmp/pids/probe.pid'))
+      .to include(binds: ['tcp://0.0.0.0:3000'], pidfile: 'tmp/pids/probe.pid')
+  end
+
+  it 'refuses to load with a PORT that is not a number, rather than binding somewhere else' do
+    expect { puma_options('RAILS_ENV' => 'production', 'PORT' => 'abc') }
+      .to raise_error(RuntimeError, /puma\.rb did not load.*invalid value for Integer\(\): "abc"/m)
   end
 
   # config/database.yml: the pool has to cover Puma's threads plus the queue's.

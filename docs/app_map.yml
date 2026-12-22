@@ -126,6 +126,7 @@ features:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
       - spec/models/spot_visibility_spec.rb
+      - spec/models/concerns/location_refresh_spec.rb
       - spec/models/spot_share_spec.rb
       - spec/controllers/spots_controller_spec.rb
       - spec/requests/spots_spec.rb
@@ -513,6 +514,7 @@ features:
     specs:
       - spec/requests/discover_spec.rb
       - spec/services/angler_ranker_spec.rb
+      - spec/services/angler_stats_spec.rb
       - spec/services/angler_search_spec.rb
       - spec/system/anglers_directory_spec.rb
     skills: [feed]
@@ -684,6 +686,7 @@ features:
       - spec/mailers/ai_mailer_spec.rb
       - spec/requests/ai_spec.rb
       - spec/requests/ai_spend_limits_spec.rb
+      - spec/requests/ai_throttle_spec.rb
       - spec/requests/ai_cap_evasion_spec.rb
       - spec/requests/landing_and_chat_query_count_spec.rb
       - spec/lib/azure_service_spec.rb
@@ -736,6 +739,7 @@ features:
       - spec/models/concerns/photo_moderatable_spec.rb
       - spec/requests/photo_uploads_spec.rb
       - spec/services/photo_location_scrubber_spec.rb
+      - spec/services/png_chunk_checksums_spec.rb
       - spec/services/stored_photo_location_scrub_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
@@ -751,6 +755,7 @@ features:
       - spec/requests/reports_limit_spec.rb
       - spec/requests/admin_reports_query_growth_spec.rb
       - spec/helpers/reports_helper_spec.rb
+      - spec/services/report_queue_preload_spec.rb
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
@@ -1037,10 +1042,12 @@ features:
     specs:
       - spec/controllers/home_controller_spec.rb
       - spec/models/spot_seo_spec.rb
+      - spec/lib/us_states_spec.rb
       - spec/services/public_spot_search_spec.rb
       - spec/services/moon_phase_spec.rb
       - spec/services/winter_species_notes_spec.rb
       - spec/helpers/fish_helper_spec.rb
+      - spec/helpers/home_helper_spec.rb
       - spec/helpers/seo_helper_spec.rb
       - spec/requests/home_spec.rb
       - spec/requests/public_spots_spec.rb
@@ -1185,6 +1192,7 @@ features:
       - spec/requests/well_known_spec.rb
       - spec/system/native_app_variant_spec.rb
       - spec/javascript/controllers/bridge_*.test.js
+      - e2e/journeys.spec.ts
     skills: [ios]
     notes: >-
       Swift lives in ios/Spot2fish/ and is not compiled by bin/verify; run
@@ -1192,6 +1200,10 @@ features:
       tabs in parallel, so a native form's CSRF token can come from a session
       that lost the cookie race: ApplicationController#verified_request?
       accepts native requests whose Origin or Sec-Fetch-Site says same-origin.
+      The journey "iOS app variant: ..." in e2e/journeys.spec.ts walks feed,
+      spots, a spot, /menu, Account settings and Skipper under the Turbo Native
+      user agent (NATIVE_USER_AGENT in e2e/support/journey.ts), with a web-UA
+      control step.
 
   - id: onboarding
     name: Onboarding tour
@@ -1362,7 +1374,9 @@ features:
       - spec/lib/cache_error_reporter_spec.rb
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
+      - spec/lib/db_integrity/safe_constraints_spec.rb
       - spec/models/user_smoke_test_spec.rb
+      - spec/models/concerns/smoke_account_spec.rb
       - spec/models/join_table_constraints_spec.rb
       - spec/migrations/**
       - spec/queue/**
@@ -1411,3 +1425,6 @@ features:
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
       spec/agent_loop/flag_registry_spec.rb) and bin/flag moves it a stage.
+      docs/env_vars.yml is the list of environment variables the app reads
+      (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
+      keeps it in sync with the code under app/, config/, lib/ and the Procfile.

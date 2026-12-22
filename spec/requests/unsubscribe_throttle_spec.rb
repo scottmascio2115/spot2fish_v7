@@ -23,6 +23,7 @@ RSpec.describe 'Unsubscribe rate limiting', type: :request do
     expect { post email_path, params: { email: member.email } }.not_to change(EmailProspect, :count)
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('unsubscribes/ip')
     expect(member.reload.email_enrolled).to be(true)
   end
 
@@ -33,6 +34,7 @@ RSpec.describe 'Unsubscribe rate limiting', type: :request do
       post email_path, params: { email: 'one-more@example.com' }
 
       expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq('unsubscribes/ip')
     end
   end
 
