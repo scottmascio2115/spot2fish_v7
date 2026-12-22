@@ -162,11 +162,13 @@ RSpec.describe 'Route safety net', :route_sweep, type: :request do
       end
     end
 
-    it 'gets a plain 404 from GET /sentry_test, not the deliberate error' do
-      get sentry_test_path
+    it 'is sent from the old GET /sentry_test to /admin/sentry_test and refused there, not given the deliberate error' do
+      expect { get '/sentry_test' }.not_to raise_error
+      expect(response).to redirect_to('/admin/sentry_test')
 
-      expect(response).to have_http_status(:not_found)
-      expect(response.body).to be_empty
+      expect { follow_redirect! }.not_to raise_error
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq('Admin: Access Denied')
     end
   end
 
