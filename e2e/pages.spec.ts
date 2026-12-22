@@ -299,7 +299,13 @@ test.describe('the privacy signals, as a guest', () => {
   }
 
   test('switching the privacy signal on reloads the next page once', async ({ page }) => {
-    const mark = () => page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+    // A page shows before its deferred bundle runs, and a link followed before
+    // Turbo has started is an ordinary page load: mark only once it has (S2F-174).
+    const mark = async () => {
+      await page.waitForFunction(() =>
+        (window as unknown as { Turbo?: { session?: { started?: boolean } } }).Turbo?.session?.started === true);
+      await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+    };
     const marked = page.locator('html[data-same-document="yes"]');
     const follow = async (name: string, path: string, landmark: Landmark) => {
       await page.locator('footer').getByRole('link', { name, exact: true }).click();
