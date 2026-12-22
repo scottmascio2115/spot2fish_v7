@@ -215,6 +215,7 @@ features:
       - lib/tasks/trips.rake
       - app/services/nws_forecast.rb
       - app/services/trip_forecast.rb
+      - app/assets/stylesheets/components/_trip_forecast.scss
       - db/migrate/20261218100000_add_trip_forecast_seen_at_to_users.rb
     specs:
       - spec/models/trip_spec.rb
@@ -243,6 +244,10 @@ features:
       A frame that renders marks the member as shown (S2F-082:
       TripForecast.mark_shown!, users.trip_forecast_seen_at via update_column,
       at most hourly); the trip page, a 404 and a 429 record nothing.
+      The card (S2F-155, components/_trip_forecast.scss, tokens only): one
+      <details> title row per spot with a forecast, only the first open; an
+      unavailable spot is one line; period rows are unbulleted name + details
+      (TripForecast::Line).
 
   - id: catches
     name: Catch logbook and species catalog data
