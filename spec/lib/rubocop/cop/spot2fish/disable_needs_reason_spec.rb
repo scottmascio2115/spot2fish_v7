@@ -37,6 +37,13 @@ RSpec.describe RuboCop::Cop::Spot2fish::DisableNeedsReason, :config do
     RUBY
   end
 
+  it 'flags a directive that follows other text in the same comment' do
+    expect_offense(<<~RUBY)
+      a = 1 # keeps the old name -- see the job # rubocop:disable Naming/Foo
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+    RUBY
+  end
+
   it 'flags a reason of fewer than three words' do
     expect_offense(<<~RUBY)
       a = 1 # rubocop:disable Style/Foo -- ok
