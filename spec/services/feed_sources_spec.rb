@@ -650,5 +650,88 @@ RSpec.describe FeedSources, type: :service do
       expect(hydrated & blocked).to eq([])
       expect(hydrated.map { ref(it) }).to eq(page & hydrated.map { ref(it) })
     end
+
+    # QA (S2F-138): visibility changes other than "made private", a share
+    # revoked mid-scroll, and a block overriding a share.
+    it "hydrate drops a spot moved to 'shared' or whose share is revoked mid-scroll, keeping one made public" do
+      to_shared = spot_of(angler_a, :public)
+      revoked = spot_of(stranger, :shared).tap { |spot| share!(spot, with: viewer) }
+      opened = spot_of(stranger, :shared).tap { |spot| share!(spot, with: viewer) }
+      page = pool_refs
+      expect(page).to include(ref(to_shared), ref(revoked), ref(opened))
+
+      to_shared.update_column(:visibility, Spot.visibilities[:shared])
+      SpotShare.where(spot: revoked, user: viewer).delete_all
+      opened.update_column(:visibility, Spot.visibilities[:public_spot])
+
+      hydrated = next_page_sources.hydrate(page)
+
+      expect(hydrated).to include(opened)
+      expect(hydrated).not_to include(to_shared, revoked)
+    end
+
+    it 'hydrate drops a spot shared with the viewer once its owner and the viewer are blocked, either way' do
+      blocked_owner = spot_of(angler_b, :shared).tap { |spot| share!(spot, with: viewer) }
+      blocking_owner = spot_of(stranger, :shared).tap { |spot| share!(spot, with: viewer) }
+      kept = spot_of(angler_a, :shared).tap { |spot| share!(spot, with: viewer) }
+      page = pool_refs
+      expect(page).to include(ref(blocked_owner), ref(blocking_owner), ref(kept))
+
+      # A share that outlived the block (Block#sever_spot_shares removes the
+      # rows it sees; re-create them), so only the read-side filter can drop it.
+      block!(viewer, angler_b)
+      block!(stranger, viewer)
+      [blocked_owner, blocking_owner].each { |spot| SpotShare.find_or_create_by!(spot: spot, user: viewer) }
+
+      hydrated = next_page_sources.hydrate(page)
+
+      expect(hydrated).to eq([kept])
+    end
+
+    it "hydrate drops the viewer's own catch (and its trophy) made private mid-scroll" do
+      own = public_catch(viewer)
+      trophy = trophy_on(own)
+      page = pool_refs
+      expect(page).to include(ref(own), ref(trophy))
+
+      own.update_column(:public, false)
+
+      expect(next_page_sources.hydrate(page)).not_to include(own, trophy)
+    end
+
+    it 'hydrate drops items of an angler flagged as a smoke-test account mid-scroll' do
+      post = text_post(angler_a)
+      spot = spot_of(angler_a, :public)
+      page = pool_refs
+      expect(page).to include(ref(post), ref(spot))
+
+      angler_a.update_column(:smoke_test, true)
+
+      expect(next_page_sources.hydrate(page)).not_to include(post, spot)
+    end
+
+    it 'hydrate runs a fixed number of queries per type, whatever the page size' do
+      build_page = lambda do |count|
+        records = Array.new(count) do
+          [text_post(angler_a), public_catch(angler_a), trophy_on(public_catch(angler_a)),
+           create(:recast, user: angler_a, post: text_post(stranger), created_at: at(1800)),
+           spot_of(angler_a, :public)]
+        end
+        records.flatten.map { ref(it) }
+      end
+      small = build_page.call(1)
+      large = build_page.call(4)
+
+      count_queries = lambda do |page|
+        feed = next_page_sources
+        queries = []
+        callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
+        records = ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { feed.hydrate(page) }
+        expect(records.size).to eq(page.size)
+        queries.size
+      end
+
+      expect(count_queries.call(large)).to eq(count_queries.call(small))
+    end
   end
 end
