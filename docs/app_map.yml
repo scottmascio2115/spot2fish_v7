@@ -75,6 +75,12 @@ features:
       NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
       / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
       RegistrationsController sets it on the new account, never from a form.
+      Account deletion (S2F-182) bulk-deletes the rows with nothing to run on
+      destroy (Chat#messages; User's user_spots, trip_users, likes, recasts,
+      device_tokens, spot_shares, follows and blocks) and still destroys
+      chats, posts, catches, comments, reports, spot_reports and the avatar
+      row by row; spec/models/user_spec.rb fails if a delete_all target gains
+      a callback, attachment, Reportable or children.
 
   - id: spots
     name: Fishing spots ("honey holes")
