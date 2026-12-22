@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'webmock/rspec/matchers'
 
 RSpec.describe 'Posts', type: :request do
+  include WebMock::API
+  include WebMock::Matchers
+
   let(:user) { create(:user) }
 
   describe 'POST /posts' do
@@ -53,6 +57,30 @@ RSpec.describe 'Posts', type: :request do
         end.to change(user.posts, :count).by(1)
         expect(UnfurlLinkJob).to have_been_enqueued.with(user.posts.last.id)
         expect(user.posts.last.link_provider).to eq('web')
+      end
+
+      # S2F-180: an IPv4-compatible IPv6 answer (::/96) wraps the cloud
+      # metadata address; the post keeps its bare link card and nothing is fetched.
+      it 'never fetches a pasted link whose host resolves to an IPv4-compatible IPv6 address' do
+        WebMock.enable!
+        WebMock.disable_net_connect!
+        stub_request(:any, /.*/).to_return(status: 200, body: '<meta property="og:title" content="Metadata">')
+        allow(Resolv).to receive(:getaddresses).with('compat.example.test').and_return(['::169.254.169.254'])
+
+        perform_enqueued_jobs(only: UnfurlLinkJob) do
+          post posts_path, params: { post: { link_url: 'https://compat.example.test/latest/meta-data/' } }
+        end
+
+        expect(response).to redirect_to(feed_path)
+        saved = user.posts.last
+        expect(saved).to have_attributes(link_url: 'https://compat.example.test/latest/meta-data/',
+                                         link_provider: 'web', link_title: be_blank,
+                                         link_description: be_blank, link_image_url: be_blank)
+        expect(a_request(:any, /.*/)).not_to have_been_made
+      ensure
+        WebMock.allow_net_connect!
+        WebMock.reset!
+        WebMock.disable!
       end
 
       it 'does not enqueue unfurling for a video link' do

@@ -276,6 +276,8 @@ RSpec.describe PublicPageFetcher do
       'a name that resolves to a private address' => 'https://internal.example.test/',
       'IPv6 loopback' => 'http://[::1]/',
       'an IPv4-mapped IPv6 loopback address' => 'http://[::ffff:127.0.0.1]/',
+      'an IPv4-compatible metadata literal (::a9fe:a9fe)' => 'http://[::a9fe:a9fe]/',
+      'a name that resolves to IPv4-compatible metadata (::169.254.169.254)' => 'https://compat.example.test/',
       'a file URL' => 'file:///etc/passwd',
       'a gopher URL' => 'gopher://blog.example.test:70/_x',
       'an ftp URL' => 'ftp://blog.example.test/file'
@@ -285,7 +287,8 @@ RSpec.describe PublicPageFetcher do
         dns_table = { 'blog.example.test' => [public_ip], 'internal.example.test' => ['10.0.0.5'],
                       'localhost' => ['127.0.0.1'], '127.0.0.1' => ['127.0.0.1'],
                       '169.254.169.254' => ['169.254.169.254'], '::1' => ['::1'],
-                      '::ffff:127.0.0.1' => ['::ffff:127.0.0.1'] }
+                      '::ffff:127.0.0.1' => ['::ffff:127.0.0.1'],
+                      'compat.example.test' => ['::169.254.169.254'] }
         dns(dns_table)
         first = stub_request(:get, url).to_return(status: 302, headers: { 'Location' => location })
 
@@ -316,6 +319,13 @@ RSpec.describe PublicPageFetcher do
       'IPv6 link-local' => 'fe80::1',
       'IPv4-mapped loopback' => '::ffff:127.0.0.1',
       'IPv4-mapped private' => '::ffff:10.0.0.5',
+      'IPv4-compatible loopback (::127.0.0.1)' => '::127.0.0.1',
+      'IPv4-compatible metadata (::169.254.169.254)' => '::169.254.169.254',
+      'IPv4-compatible private (::10.0.0.1)' => '::10.0.0.1',
+      'IPv4-compatible public (::8.8.8.8)' => '::8.8.8.8',
+      'IPv4-translated loopback (::ffff:0:7f00:1)' => '::ffff:0:7f00:1',
+      'IPv4-translated metadata (::ffff:0:a9fe:a9fe)' => '::ffff:0:a9fe:a9fe',
+      'IPv4-translated public (::ffff:0:808:808)' => '::ffff:0:808:808',
       'NAT64 wrapping loopback' => '64:ff9b::7f00:1',
       '6to4 wrapping a private address' => '2002:0a00:0005::1',
       'something that is not an address' => 'not-an-ip'
@@ -325,6 +335,7 @@ RSpec.describe PublicPageFetcher do
 
         expect(fetch).to be_nil
         expect(described_class.public_host?('blog.example.test')).to be(false)
+        expect(described_class.new.public_address('blog.example.test')).to be_nil
         expect(a_request(:any, /.*/)).not_to have_been_made
       end
     end
@@ -391,6 +402,18 @@ RSpec.describe PublicPageFetcher do
       expect(a_request(:any, /.*/)).not_to have_been_made
     end
 
+    it 'refuses IPv4-compatible and IPv4-translated URL literals without looking anything up' do
+      allow(Resolv).to receive(:getaddresses).and_return([public_ip])
+      stub_request(:any, /.*/).to_return(status: 200, body: 'should not be fetched')
+
+      %w[http://[::127.0.0.1]/ http://[::a9fe:a9fe]/ http://[::ffff:0:a9fe:a9fe]/].each do |literal|
+        expect(fetch(literal)).to be_nil
+      end
+
+      expect(Resolv).not_to have_received(:getaddresses)
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+
     it 'refuses a URL with an empty host without looking anything up' do
       allow(Resolv).to receive(:getaddresses).and_return([public_ip])
       stub_request(:any, /.*/).to_return(status: 200, body: 'should not be fetched')
@@ -403,22 +426,11 @@ RSpec.describe PublicPageFetcher do
     end
 
     it 'accepts ordinary public addresses' do
-      %w[93.184.216.34 8.8.8.8 2606:4700:4700::1111].each do |address|
+      # ::ffff:8.8.8.8 is IPv4-mapped: unwrapped to 8.8.8.8, so it stays public.
+      %w[93.184.216.34 8.8.8.8 2606:4700:4700::1111 ::ffff:8.8.8.8].each do |address|
         dns('blog.example.test' => [address])
 
         expect(described_class.public_host?('blog.example.test')).to be(true)
-      end
-    end
-  end
-
-  describe 'known gap (I-118): IPv4-compatible ::/96 addresses are not blocked' do
-    # Pinned as it is; blocking ::/96 is I-118 (needs Scott). That card flips these expectations.
-    %w[::127.0.0.1 ::169.254.169.254].each do |address|
-      it "treats #{address} as public and returns it unchanged" do
-        dns('compat.example.test' => [address])
-
-        expect(described_class.public_host?('compat.example.test')).to be(true)
-        expect(described_class.new.public_address('compat.example.test')).to eq(address)
       end
     end
   end
