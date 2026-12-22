@@ -90,6 +90,8 @@
           <%= f.file_field :photo, accept: 'image/*', class: 'visually-hidden',
                            data: { file_preview_target: 'input', action: 'change->file-preview#preview' } %>
         </label>
+        <%# An unticked box sends nothing; without this 0 a shared catch could never be made private. %>
+        <%= hidden_field_tag 'catch[public]', '0', id: nil %>
         <%= f.md_checkbox :public, 'Share this catch with your crew' %>
       </div>
 
