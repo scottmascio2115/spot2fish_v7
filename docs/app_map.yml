@@ -259,6 +259,7 @@ features:
       - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
+      - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**

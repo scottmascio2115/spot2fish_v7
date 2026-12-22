@@ -1251,6 +1251,9 @@ RSpec.describe 'Catches', type: :request do
         expect(summary_text).to eq('Your species · 4')
         expect(rows.size).to eq(4)
         expect(section.ancestors('turbo-frame')).to be_empty
+        # Not the catch form's expander classes: the form opens on this page
+        # (new_catch frame) and its ".m3-catch-details__summary" must stay unique.
+        expect(page.css('.m3-catch-details, .m3-catch-details__summary')).to be_empty
         # Above the catch list.
         expect(response.body.index('id="your_species"')).to be < response.body.index('id="catches"')
       end

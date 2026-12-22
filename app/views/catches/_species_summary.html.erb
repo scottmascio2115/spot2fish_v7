@@ -2,13 +2,13 @@
     logbook only. Outside the catches frame, so paging the list never re-renders
     it. Rows come from PersonalBests#species_summary (no spot fields). %>
 <% number = ->(value) { number_with_precision(value, precision: 2, strip_insignificant_zeros: true) } %>
-<details id="your_species" class="m3-catch-details m3-species-summary">
-  <summary class="m3-catch-details__summary">
+<details id="your_species" class="m3-species-summary">
+  <summary class="m3-species-summary__summary">
     <%= m3_icon('emoji_events') %> Your species · <%= rows.size %>
   </summary>
-  <ul class="list-unstyled m3-catch-details__body mb-0">
+  <ul class="m3-species-summary__list">
     <% rows.each do |row| %>
-      <li class="m3-species-summary__row mb-2">
+      <li class="m3-species-summary__row">
         <strong class="m3-species-summary__name">
           <% if row.best? %>
             <%= link_to capitalize_name(row.name), catch_path(row.best_id) %>
@@ -16,7 +16,7 @@
             <%= capitalize_name(row.name) %>
           <% end %>
         </strong>
-        <span class="m3-catch-details__hint">· <%= pluralize(row.catch_count, 'catch') %></span>
+        <span class="m3-species-summary__count">· <%= pluralize(row.catch_count, 'catch') %></span>
         <p class="m3-spot-card__meta mb-0">
           <% if row.best? %>
             Best: <%= row.length ? "#{number.(row.length)} in" : '—' %> · <%= row.weight ? "#{number.(row.weight)} lb" : '—' %> · <%= row.caught_at.strftime('%b %-d, %Y') %>
