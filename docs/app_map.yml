@@ -1042,6 +1042,7 @@ features:
       - lib/tasks/spot_slugs.rake
     specs:
       - spec/controllers/home_controller_spec.rb
+      - spec/controllers/base_public_controller_spec.rb
       - spec/controllers/concerns/privacy_signal_spec.rb
       - spec/requests/analytics_signal_spec.rb
       - spec/models/spot_seo_spec.rb

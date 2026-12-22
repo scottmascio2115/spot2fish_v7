@@ -399,8 +399,9 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
     end
 
     it 'names the privacy signals in Vary' do
+      visitors = [{}, { 'DNT' => '1' }, { 'Sec-GPC' => '1' }]
       { faq_path => 'max-age=21600, public', public_spots_path => listing_cache_control }.each do |path, cache_control|
-        [{}, { 'DNT' => '1' }, { 'Sec-GPC' => '1' }].each do |headers|
+        visitors.each do |headers|
           get(path, headers:)
 
           expect(response).to have_http_status(:ok)

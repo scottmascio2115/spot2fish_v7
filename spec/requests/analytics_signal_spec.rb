@@ -9,25 +9,17 @@ require 'rails_helper'
 RSpec.describe 'Analytics and the privacy signals', type: :request do
   before { allow(Rails.env).to receive(:production?).and_return(true) }
 
-  signed_out_pages = {
-    'the landing page' => [-> { root_path }, :ok],
-    'a public page' => [-> { faq_path }, :ok],
-    'the public 404 page' => [-> { public_spot_path('no-such-spot') }, :not_found],
-    'sign-in' => [-> { new_user_session_path }, :ok]
-  }.freeze
+  # Yields each page's name after getting it, the signed-out pages first.
+  def each_page(headers)
+    { 'the landing page' => root_path, 'a public page' => faq_path,
+      'the public 404 page' => public_spot_path('no-such-spot'), 'sign-in' => new_user_session_path,
+      'a signed-in page' => catches_path }.each do |name, path|
+      sign_in create(:user) if name == 'a signed-in page'
+      get(path, headers:)
 
-  # Yields the page name after each GET, signed-out pages first.
-  def each_page(pages, headers)
-    pages.each do |name, (path, status)|
-      get(instance_exec(&path), headers:)
-      expect(response).to have_http_status(status), "#{name} answered #{response.status}"
+      expect(response).to have_http_status(name == 'the public 404 page' ? :not_found : :ok), name
       yield name
     end
-
-    sign_in create(:user)
-    get(catches_path, headers:)
-    expect(response).to have_http_status(:ok)
-    yield 'a signed-in page'
   end
 
   describe 'Google Analytics' do
@@ -35,16 +27,16 @@ RSpec.describe 'Analytics and the privacy signals', type: :request do
 
     %w[DNT Sec-GPC].each do |header|
       it "loads no Google Analytics with #{header}: 1" do
-        each_page(signed_out_pages, { header => '1' }) do |name|
+        each_page({ header => '1' }) do |name|
           expect(response.body).not_to match(/googletagmanager\.com|gtag|G-TEST/), "#{name} loads Google Analytics"
         end
       end
     end
 
     it 'loads analytics when the headers are present but off' do
-      each_page(signed_out_pages, { 'DNT' => '0', 'Sec-GPC' => '0' }) do |name|
-        expect(response.body).to include('https://www.googletagmanager.com/gtag/js?id=G-TEST', "gtag('config', 'G-TEST')"),
-                                 "#{name} lost Google Analytics"
+      each_page({ 'DNT' => '0', 'Sec-GPC' => '0' }) do |name|
+        expect(response.body).to include('https://www.googletagmanager.com/gtag/js?id=G-TEST',
+                                         "gtag('config', 'G-TEST')"), "#{name} lost Google Analytics"
       end
     end
   end
@@ -56,14 +48,14 @@ RSpec.describe 'Analytics and the privacy signals', type: :request do
 
     %w[DNT Sec-GPC].each do |header|
       it "loads no Plausible with #{header}: 1" do
-        each_page(signed_out_pages, { header => '1' }) do |name|
+        each_page({ header => '1' }) do |name|
           expect(response.body).not_to include('plausible.io'), "#{name} loads Plausible"
         end
       end
     end
 
     it 'loads Plausible when the headers are present but off' do
-      each_page(signed_out_pages, { 'DNT' => '0', 'Sec-GPC' => '0' }) do |name|
+      each_page({ 'DNT' => '0', 'Sec-GPC' => '0' }) do |name|
         expect(response.body).to include('https://plausible.io/js/script.js'), "#{name} lost Plausible"
       end
     end
