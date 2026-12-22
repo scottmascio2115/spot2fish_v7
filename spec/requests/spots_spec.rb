@@ -34,10 +34,10 @@ RSpec.describe 'Spots', type: :request do
         expect(response.body).not_to include('Someone Elses Spot')
       end
 
-      # Runtime env (S2F-125): the web layout builds the Maps script tag from
-      # ENV['GOOGLE_KEY'] || the :GOOGLE_KEY credential. A blank variable wins
-      # over the credential and leaves `key=` empty (known gap, see I-090 notes).
-      it 'puts GOOGLE_KEY (else the credential) into the Maps script tag' do
+      # Runtime env (S2F-125, S2F-139): the web layout builds the Maps script
+      # tag from ENV['GOOGLE_KEY'], else the :GOOGLE_KEY credential. A blank or
+      # whitespace-only variable counts as unset.
+      it 'puts GOOGLE_KEY (else the credential, also when blank) into the Maps script tag' do
         create(:spot, users: [user], name: 'Maps Key Lake')
         allow(ENV).to receive(:[]).and_call_original
         allow(Rails.application.credentials).to receive(:dig).and_call_original
@@ -53,7 +53,8 @@ RSpec.describe 'Spots', type: :request do
 
         expect(maps_src.call('test-maps-key')).to include('key=test-maps-key&')
         expect(maps_src.call(nil)).to include('key=test-credential-maps-key&')
-        expect(maps_src.call('')).to include('js?key=&libraries=places')
+        expect(maps_src.call('')).to include('key=test-credential-maps-key&')
+        expect(maps_src.call('  ')).to include('key=test-credential-maps-key&')
       end
 
       it 'filters by name and sorts via params' do
