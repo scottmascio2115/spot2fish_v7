@@ -1260,7 +1260,6 @@ RSpec.describe 'Catches', type: :request do
       end
     end
 
-    # S2F-151 (flag personal_bests): the owner's "Your species" list on the logbook.
     # S2F-162 (flag catch_share_link): the owner's Share button hands out the
     # link behind CatchShare, only where that link would open.
     describe 'the Share button' do
@@ -1268,7 +1267,7 @@ RSpec.describe 'Catches', type: :request do
 
       let(:walleye) { create(:fish, name: 'Walleye') }
       let(:turbo_stream) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
-      let(:checking) { 'Your photo is still being checked. The link shows it once it clears.' }
+      let(:checking) { 'The link shows your photo only after it passes an automatic check.' }
 
       around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
 
@@ -1444,6 +1443,7 @@ RSpec.describe 'Catches', type: :request do
       end
     end
 
+    # S2F-151 (flag personal_bests): the owner's "Your species" list on the logbook.
     describe 'Your species' do
       include ActiveSupport::Testing::TimeHelpers
 
