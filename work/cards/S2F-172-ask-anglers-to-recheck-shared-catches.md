@@ -1,7 +1,7 @@
 ---
 id: S2F-172
 title: Anglers with older shared catches are asked once to check what they share
-status: in_review
+status: in_dev
 idea: I-021
 branch: card/S2F-172-ask-anglers-to-recheck-shared-catches
 depends_on: []
@@ -28,8 +28,8 @@ catches people tried to hide are still public, and nothing records which. Scott 
 ## Acceptance criteria
 Each one is observable and has a Verify line naming the test that proves it.
 
-1. Given I have a catch logged before the fix that is still shared, when I open my feed or my logbook, on the web or in the iOS app, a note with the exact text below sits above the posts or the catches. It is there again on every fresh load of the "All" feed and of the logbook until I dismiss it or no longer share a catch from before the fix. It is not on filtered feed views, in pages loaded by scrolling, or on later logbook pages.
-   Verify: e2e: `e2e/journeys.spec.ts` "shared catch check: the note leads to my shared catches, one tap makes one private, dismissing lasts" (desktop and mobile) · integration: `spec/requests/share_recheck_note_spec.rb` "shows the note with its exact text", "shows it in the logbook", "shows it to the iOS app", "keeps it on the next load", "leaves it out of filtered and paged requests" · unit: `spec/services/share_recheck_spec.rb` "is due while a catch from before the fix is public"
+1. Given I have a catch logged before the fix that is still shared, when I open my feed or my logbook, on the web or in the iOS app, a note with the exact text below sits above the posts or the catches. It is there again on every fresh load of the "All" feed and of the logbook until I dismiss it or no longer share a catch from before the fix. It is not on filtered feed views, in pages loaded by scrolling, or on later logbook pages. A page showing the note has no serious accessibility violation, in the light or the dark theme, on a phone or a desktop.
+   Verify: e2e: `e2e/journeys.spec.ts` "shared catch check: the note leads to my shared catches, one tap makes one private, dismissing lasts" (desktop and mobile); `e2e/gates/accessibility.spec.ts` "the share re-check note has no serious accessibility violations" (each theme, `/feed` and `/catches`, both viewports) · integration: `spec/requests/share_recheck_note_spec.rb` "shows the note with its exact text", "shows it in the logbook", "shows it to the iOS app", "keeps it on the next load", "leaves it out of filtered and paged requests" · unit: `spec/services/share_recheck_spec.rb` "is due while a catch from before the fix is public"
 2. Anglers it cannot concern never see it, and it costs them nothing lasting: an account created after the fix causes no extra query; an older account with no shared catch from before the fix causes one lookup and one write on its first load of either page, then none. A shared catch counts whether or not it looks edited.
    Verify: integration: `spec/requests/share_recheck_note_spec.rb` "adds no query for an account created after the fix", "looks once for an older account with nothing shared, then never again", "adds no query after a dismissal" · unit: `spec/services/share_recheck_spec.rb` "counts a catch whose updated_at never moved", "ignores catches logged after the fix"
 3. "Check my shared catches" opens a list of all my public catches, newest first, and nobody else's. "Make private" on a row makes that catch private at once: the row says "Private now", a follower no longer sees the catch in the feed or by its address, and it gives up any Trophy Case record. With nothing shared, the page says so.
@@ -37,7 +37,7 @@ Each one is observable and has a Verify line naming the test that proves it.
 4. When I tap "Dismiss", the note goes away without a page reload and keyboard focus moves to the list below it. It stays away from both pages, on every device I sign in on, from the next load.
    Verify: e2e: the journey in criterion 1 (dismisses, reloads, then signs in from a second browser context) · integration: `spec/requests/shared_catches_spec.rb` "remembers the dismissal on the account"
 5. Refusals: another angler's catch id answers like one that does not exist and that catch stays public; signed-out visitors go to sign-in. With the flag off there is no note, no lookup and no list page, but "Make private" and "Dismiss" on a page already open still work.
-   Verify: integration: `spec/requests/shared_catches_spec.rb` "refuses another angler's catch", "sends signed-out visitors to sign in", "hides the list with the flag off", "still makes a catch private with the flag off" and `spec/requests/share_recheck_note_spec.rb` "does nothing with the flag off"
+   Verify: integration: `spec/requests/shared_catches_spec.rb` "refuses another angler's catch", "sends signed-out visitors to sign in", "hides the list with the flag off", "still makes a catch private with the flag off", "goes to the logbook, not the hidden list, with the flag off" and `spec/requests/share_recheck_note_spec.rb` "does nothing with the flag off"
 6. The migration only adds one empty column, changes no existing row, can be rolled back and can be run twice.
    Verify: unit: `spec/migrations/add_share_recheck_done_at_to_users_spec.rb` (same examples as `add_trip_forecast_seen_at_to_users_spec.rb`)
 
@@ -47,7 +47,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 **Exact text**
 - Note, icon `info`, title: `Please check which catches you share`
 - Note, body: `Until December 22, 2026, unticking "Share this catch with your crew" on a catch you had shared didn't work. We said the catch was updated, but other anglers could still see it. That was our bug. It's fixed, but we can't tell which catches it affected, so please check yours. We're sorry.`
-- Note, buttons: `Check my shared catches` (filled link), `Dismiss` (text button)
+- Note, buttons: `Check my shared catches` (filled link), `Dismiss` (`m3-btn m3-btn--tonal`)
 - List page, heading: `Your shared catches`
 - List page, intro: `Other anglers can see these catches. Choose "Make private" for any you want to keep to yourself. A private catch can't hold a Trophy Case record.`
 - List page, row: species (links to the catch), date, and weight/length when logged; button `Make private` with the accessible name `Make private: <species>, <date>`. Afterwards the button's place says `Private now`.
@@ -71,7 +71,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 **What the buttons do**
 - New `SharedCatchesController`: `GET /shared_catches` (list), `PATCH /shared_catches/:id` (make private), `DELETE /shared_catches/note` (dismiss). Only the list checks the flag; off, it raises `ActiveRecord::RecordNotFound`, handled as everywhere else.
 - Make private: find through `current_user.catches`, set `public` to false itself (never from params), `save!(validate: false)` so an old catch that fails a newer validation can still be hidden. Callbacks still run, so the trophy is re-awarded. Repeating it is harmless. No confirm dialog: the edit form can share it again.
-- Turbo replaces only that row, and the "Private now" text takes focus (`tabindex="-1" autofocus`). No snackbar per tap: they pile up over the buttons (I-026). Plain HTML redirects back to the list.
+- Turbo replaces only that row, and the "Private now" text takes focus (`tabindex="-1" autofocus`). No snackbar per tap: they pile up over the buttons (I-026). Plain HTML redirects back to the list, or to `catches_path` when the flag is off for the angler.
 - Dismiss: a `button_to` form whose `turbo:submit-end` calls the existing `dismissible#close` with the page's focus target; the action answers a Turbo request with `head :no_content`, plain HTML with a redirect back, or to the feed. If saving fails, the note comes back on the next load.
 - Opening the list does not dismiss the note: someone may leave halfway.
 - The list is not paged (rows would shift as catches go private); rows are text only, with `includes(:fish)`.
@@ -90,6 +90,12 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Judge: the text is shorter than the draft for phones, and it owns the fault plainly. It is fixed. A change of wording comes back to the judge.
 - Judge: the strategy asks for a number on `/admin`. It is its own small card, as with earlier flags: how many anglers still share a catch from before the fix and have no `share_recheck_done_at`. That is worked out from stored data, so nothing is lost if it ships later, and it does not hold up the rollout. It must be live before the note is removed, because it says whether removal is safe.
 - Judge: Scott's yes was to asking anglers, not to this text. The orchestrator shows him the exact note before the flag goes past admins.
+
+**Judge's rulings (after QA round 1)**
+- Judge: `Dismiss` is `m3-btn--tonal`, not a text button. The text button was the card's mistake: axe measured 3.95:1 and 3.77:1 where 4.5:1 is needed. On this note the tonal button has the note's own colours, so it still reads as the quieter of the two. No new CSS. `share_recheck_note_spec.rb` pins the new class.
+- Judge: the axe check is a test of its own in `e2e/gates/accessibility.spec.ts`, one per theme, with its own angler made by the `old_shared_catch` backdoor. It asserts that the note is visible before running axe, so it cannot pass on a page without it. Leave the shared gates world alone (other gates measure it), and add nothing to `EXCLUSIONS`. Show it red with the text button first.
+- Judge: reviewer's optional 1 is taken. With the flag off, plain-HTML "Make private" goes to `catches_path`, so hiding a catch never ends in "Record not found". The Turbo answer does not change.
+- Judge: reviewer's optional 2 stays as decided: a dismissal that fails to save brings the note back on the next load.
 
 ## Out of scope
 - The `/admin` count (its own card, above).
@@ -110,6 +116,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: PR #431 opened, head dcdea4a2; quick checks green, CI gate still running at hand-off
 - 2026-12-22 migration-guard: pass at dcdea4a2 (0 findings): one nullable column; round trip clean; previous release d7f2b7eb works on the new schema
 - 2026-12-22 reviewer: approve (round 1) at dcdea4a2, 0 findings, 2 optional; CI gate success on that head; main has moved to 6410a451, catch-up needed
+- 2026-12-22 qa: card-wrong (round 1) at dcdea4a2: criteria 1 to 6 pass; the "Dismiss" text button the card fixes has too little contrast on the note (3.95 light, 3.77 dark, needs 4.5), and the accessibility gate never shows the note
+- 2026-12-22 judge: agrees with QA, card amended: `Dismiss` becomes `m3-btn--tonal`, an axe check of the note in both themes joins criterion 1, and with the flag off plain-HTML "Make private" goes to the logbook (criterion 5). Still six criteria. The new head needs a review of the change, QA on criteria 1, 4 and 5, and a green `CI gate`. No tests run by the judge
 
 ## Dev
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head dcdea4a2b6449122378cc4562b64641dc735af0f, base d7f2b7eb = origin/main)
@@ -199,3 +207,30 @@ Head dcdea4a2b6449122378cc4562b64641dc735af0f. `db/migrate/20261222200000_add_sh
 - The pin in `db/rollback_safety.yml` and `DEPLOYED_SHA` in `bin/ci-upgrade-path` were not moved after later releases.
 - main is now 6410a451 (#427, no `db/` change), which `work/decisions.md` records as not released (release freeze). Merging this would put both in the next release; a rollback would then go to d7f2b7eb, checked above.
 - The later card that drops the column needs `ignored_columns` shipped in an earlier release first; the deferred note in Out of scope does not say so.
+
+## QA
+Verdict: card-wrong
+
+Round 1, 2026-12-22, head dcdea4a2. All six criteria pass. One thing is missing from the card: the button style it fixes for "Dismiss" fails the app's own accessibility rule.
+
+**Finding: "Dismiss" is too faint on the note.** `app/views/shared/_share_recheck_note.html.erb:18`. The card asks for a text button on `m3-next-step`. axe rates its contrast serious: 3.95:1 in light, 3.77:1 in dark, 4.5:1 needed; feed and logbook, desktop and phone. `e2e/gates/accessibility.spec.ts` fails a build on a serious violation, but its angler has no catch from before the fix, so it never sees the note and CI is green.
+- Repro: sign in as an older account with a public catch created before 2026-12-22 11:00 UTC, open `/feed`, run axe.
+- Suggested card change: `Dismiss` as `m3-btn--tonal`. Tried in the page: no contrast violation in either theme, no new CSS (`m3-btn--outlined` fails with the same figures). It needs the judge's yes, the class in `share_recheck_note_spec.rb` changed, and an axe check of a page that shows the note.
+- Not from this card: `shared/_next_step` ("Find anglers") on main puts the same text button on the same background; not measured.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1 Note on feed and logbook | pass | Named specs; the journey, desktop and phone. By hand: on `/`, `/feed`, `/catches` and in the iOS variant; not on filtered or later pages, Discover or Spots |
+| 2 Who never sees it | pass | Named specs. By hand: new account, private-only, only a catch from after the fix: no note; catch under review: note. The older accounts with nothing to check got `share_recheck_done_at`, the new one did not |
+| 3 List and "Make private" | pass | Named specs; the journey. By hand as a follower, before and after: gone from the feed, catches feed, profile, Trophy Case, both trophy pages (now the runner-up's) and its address ("Record not found"). Discover and the species page did not show it before either |
+| 4 Dismiss | pass | Named specs; the journey. By keyboard: no reload, focus on the list, stays away in a second browser |
+| 5 Refusals and flag off | pass | Named specs. By hand: another angler's id, a missing id and `abc` all answer 404 and that catch stays public; signed out goes to sign-in. Flag off: no note, no list, nothing written, buttons on open pages still work. `admins`: admin sees note and list, member neither |
+| 6 Migration | pass | `add_share_recheck_done_at_to_users_spec.rb`; `## Migrations` |
+
+**Also tried, no fault:** 150 shared catches with long names, no sideways scroll at 320 px, the last row keeps its place; no shared catches left; a catch with an invalid weight; a tap while offline does not claim "Private now"; the list has no serious axe violation in light or dark.
+
+**Ran:** the card's specs, 45 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; four route sweeps, 532, 0 failures; `bin/verify --fast` pass (3041 examples, 0 failures, 63 pending); `bin/spec-for --no-system` 614 examples and 30 Vitest, 0 failures. On GitHub at this head: `CI gate`, `Tests accompany code`, RSpec and Playwright are green. No file is a `config/mutation.yml` subject; mutations were the reviewer's, not repeated.
+
+**Not tested:** a real iPhone or a screen reader (the iOS variant was only opened in Chromium by user agent); the `pct:25` stage; system specs here (green in CI); the branch caught up with main (6410a451).
+
+No tests added, nothing pushed: a test for the finding would fail on this head. Screenshots: `/tmp/s172-qa/shots/` (`m1-feed-light-axe.png`, `m1-feed-dark-axe.png`, `tonal-light.png`, `tonal-dark.png`).

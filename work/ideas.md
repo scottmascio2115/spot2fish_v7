@@ -927,3 +927,23 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence: `CI gate` on merge `6410a451` failed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087330). The only failed job is `XCUITest (app + dev server)` (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087040), cancelled on attempt 2 because no hosted runner acquired it. Heroku stayed on v274 (`d7f2b7eb`). No Sentry issues (nothing was deployed).
 - Rollback: none; production never ran the change.
 - Proposal: no code fix and no revert: no defect was found, and iOS UI passed on the PR head `2d7a3a66`. Scott re-runs the failed iOS UI job, then `CI gate`, on `main` (loop sessions get 403 on re-runs), and the release watcher watches S2F-170 again. Changing how CI handles a missing runner touches the loop's gates, so it would be Scott's decision.
+
+## I-131: A saved link to a catch photo still opens after the catch is made private
+- Kind: health
+- Source: privacy-auditor (S2F-172, 2026-12-22), code read by the judge
+- Status: new
+- Problem: photos are served through Rails' standard signed file addresses. Those are not tied to the catch: they check no sign-in, do not expire, and do not ask whether the catch is still public. Someone who saved the photo's address while the catch was shared can still open it after the angler makes the catch private.
+- Evidence: from the code, not tested. No file in `config/` or `app/controllers/` changes who may open a stored file or sets an expiry (`config/initializers/active_storage_direct_uploads.rb` only closes direct uploads), and `ApplicationHelper#zoomable_image_tag` links the attachment directly. The address cannot be guessed, and the photo's GPS data is already removed.
+- Proposal: first prove it with a request spec (public catch, keep the photo address, make it private, open the address signed out). Then choose: serve catch photos through a route that asks `viewable_by?`, block and review rules on every request, as S2F-161 does for shared links, or replace the stored file when a catch goes private so that old addresses stop working.
+- Value: medium  ·  Effort: M (S for the proof)
+- Risks: every page with photos and the iOS app load these addresses, so speed and browser caching could suffer. Nothing can recall a copy somebody already downloaded.
+
+## I-132: "Find anglers" on the first-catch and first-spot note is probably too faint to read easily
+- Kind: health
+- Source: qa (S2F-172, 2026-12-22)
+- Status: new
+- Problem: `shared/_next_step` puts a text button ("Find anglers") on the same tinted background where QA measured a text button at 3.95:1 (light) and 3.77:1 (dark); 4.5:1 is needed. The note shows once, after an angler's first catch or spot, so the accessibility gate never sees it.
+- Evidence: same `m3-btn--text` class on the same `m3-next-step` background as S2F-172's note; this button itself was not measured.
+- Proposal: measure it, change it to `m3-btn--tonal` as S2F-172 does, and add an axe check of a page showing the note in both themes. Look at "Trophy Case" beside it, which is tonal already.
+- Value: low  ·  Effort: S
+- Risks: none known; no new CSS.

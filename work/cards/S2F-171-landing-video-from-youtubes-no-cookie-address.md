@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -90,6 +90,7 @@ from our server).
 - 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop; the content security policy only loses a host. Judge added criterion 4 (Vimeo `dnt=1`), kept the landing page's host budget to one swapped host, and added S2F-162, S2F-165 and S2F-167 to the overlaps. No tests run, and neither YouTube nor Vimeo was reachable
 - 2026-12-22 developer: built, PR 430 opened at `e4ea37b9`; quick checks pass; system specs not run here (ChromeDriver mismatch); `CI gate` not waited for
 - 2026-12-22 reviewer: approve (round 1) at `e4ea37b9`, 0 findings; `CI gate` green on that sha, system specs included; neither video was played
+- 2026-12-22 qa: pass (round 1) at `e4ea37b9`, no tests added; real playback of both videos and Vimeo's own page on `dnt` not checked (both sites refused from here)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -140,3 +141,23 @@ Optional (none blocks):
 2. `docs/app_map.yml:526` could record the rule that embeds use the no-cookie host and `dnt=1`. The current summary is still true.
 
 Review-only principles: 1 n/a, 2 n/a, 3 ok (no disabled checks), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (one guard passes either way and `## Dev` says so; the system example's red run was not seen, but its address check cannot match the old host), 10 n/a, 11 n/a (no new UI; the landing budget ran at both sizes), 12 ok.
+
+## QA
+Verdict: pass (round 1). Head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`. No tests added, so the head is unchanged.
+
+**Not tested: real playback.** The network here refuses `www.youtube-nocookie.com`, `player.vimeo.com` and Vimeo's developer site. In the browser checks a placeholder page stood in for each player. That shows our page requests the right address and the policy lets the frame load. It does not show that either video plays, that the no-cookie host sets no cookies, or that Vimeo honours `dnt=1`. Play the landing video and one Vimeo post on the live site after release, before PR 418.
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Landing video from the no-cookie address | pass | `home_spec.rb` and `e2e/pages.spec.ts` examples pass. Running app at 1280 px, 390 px and with the "Turbo Native" user agent: the only iframe is `https://www.youtube-nocookie.com/embed/VKieO1LZz6w?autoplay=0` (same video id), with no sideways scroll. |
+| 2 | `www.youtube.com` gone from `frame-src` | pass | `content_security_policy_spec.rb` exact-list example passes. The header served by the running app has the same five entries. A `www.youtube.com` frame added by hand was blocked at all three sizes. |
+| 3 | Nothing blocked; post videos still embed | pass | Landing performance test passes at both sizes. No policy violation on any page visited, apart from that deliberate frame. System specs: CI only (296 examples, 0 failures on this sha); all 18 in `landing_page_spec.rb` fail to start here because ChromeDriver 147 does not match Chrome 158. |
+| 4 | Vimeo gets `?dnt=1`; stored link and YouTube unchanged | pass | `embeddable_link_spec.rb` and `posts_spec.rb` examples pass. YouTube, Shorts and Vimeo links shared through the composer at all three sizes embed at the right address. |
+
+Also checked in the running app:
+- **Other link shapes:** `youtu.be`, `m.youtube.com`, `/live/` and `/embed/` all become no-cookie addresses. A Vimeo player link carrying `dnt=0`, a channel link and an upper-case host all get exactly `?dnt=1`. Stored links were unchanged. A Vimeo category page, a YouTube channel page and a look-alike host get no embed.
+- **No `www.youtube.com` frame** on the landing page, 9 other guest pages, the feed (all and videos), Discover, anglers, spots, trips, catches, a post, a profile, `/admin` and `/admin/reports`. The code has only two iframes, both covered. The Skipper chat page was not opened.
+- **Who sees it:** another angler and an admin see the same embeds; a signed-out visitor to a post or profile is sent to sign in. Blocked users were not retried: the card does not touch that code.
+- **Old posts:** post cards are not cached, so old Vimeo posts get the new address at once.
+
+Runs: the four request and model spec files (62 examples, 0 failures), again under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day; `bin/e2e` on `pages`, `gates/performance` and `gates/third_party` (88 passed); `bin/verify --fast` (2854 examples, 0 failures, 63 pending; Vitest 117 passed); `bin/spec-for --no-system` on the three app files (454 examples, 0 failures); `bin/tests-accompany-code` and `bin/changed-lines-coverage` ok. `CI gate` is green on this sha. No changed file is in `config/mutation.yml`. By reading, undoing any of the three changes would fail a named example. No flag, not iOS.
