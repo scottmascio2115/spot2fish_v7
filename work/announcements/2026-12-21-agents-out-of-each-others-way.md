@@ -1,6 +1,7 @@
 ---
-source: weekly
-status: approved
+source: blog:agents-out-of-each-others-way
+status: posted
+urn: urn:li:ugcPost:7541125712968302592
 approved_by: scott
 blog: content/blog/2026-12-21-agents-out-of-each-others-way.md
 images:
