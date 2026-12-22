@@ -73,7 +73,7 @@ Write `work/announcements/<YYYY-MM-DD>-<slug>.md`:
 
 ```markdown
 ---
-source: <weekly | card path | flag:<name> | PR #n | commit range>
+source: <blog:<slug> for a weekly post | card path | flag:<name> | PR #n | commit range>  (must be unique: bin/linkedin-post never posts a source twice)
 status: draft
 images:
   - path: work/announcements/images/<date>-<slug>/01-<what>.png
