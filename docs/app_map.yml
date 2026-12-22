@@ -1318,9 +1318,10 @@ features:
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
       smoke, and the agent-loop gate scripts.
-    routes: [/up, /up/revision, /smoke_test/signups, /sentry_test]
+    routes: [/up, /up/revision, /smoke_test/signups, /admin/sentry_test, /sentry_test]
     code:
       - app/controllers/application_controller.rb
+      - app/controllers/admin/sentry_tests_controller.rb
       - app/controllers/revisions_controller.rb
       - app/controllers/smoke_signups_controller.rb
       - app/models/application_record.rb
@@ -1402,3 +1403,6 @@ features:
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
       spec/agent_loop/flag_registry_spec.rb) and bin/flag moves it a stage.
+      The Sentry test error is raised by Admin::SentryTestsController#show at
+      /admin/sentry_test, behind Admin::BaseController's gate (S2F-184); the
+      old /sentry_test is a bare 301 there, with no controller behind it.

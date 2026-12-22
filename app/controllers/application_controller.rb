@@ -39,14 +39,6 @@ class ApplicationController < ActionController::Base
     turbo_native_app? ? new_user_session_path : super
   end
 
-  # Deliberately raises so an admin can confirm errors reach Sentry. Admin-only:
-  # otherwise any signed-in angler could flood Sentry with errors on demand.
-  def sentry_test
-    return head(:not_found) unless current_user&.admin?
-
-    raise 'This is a test error for Sentry.'
-  end
-
   protected
 
   # The iOS shell's stale-token case (spec/requests/native_stale_csrf_spec.rb).
