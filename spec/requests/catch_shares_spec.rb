@@ -287,6 +287,47 @@ RSpec.describe 'Shared catch page', type: :request do
     expect_open_link
   end
 
+  # QA, S2F-160: the flag's real values, not a stub of FeatureFlag, because the
+  # flag reads "on" in test when unset and "off" everywhere else.
+  it "follows the flag's stage by the angler's own account, for a signed-out visitor" do
+    stage = ''
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with('FEATURE_CATCH_SHARE_LINK', anything) { stage }
+    expect_dead_link
+
+    stage = 'admins'
+    expect_dead_link
+    angler.update_columns(admin: true)
+    expect_open_link
+
+    stage = 'off'
+    expect_dead_link
+    angler.update_columns(admin: false)
+    stage = 'on'
+    expect_open_link
+  end
+
+  it 'never answers "not modified" for a page seen before the catch was turned private' do
+    get link
+    seen = { 'If-None-Match' => response.headers['ETag'], 'If-Modified-Since' => 1.day.from_now.httpdate }.compact
+    shared_catch.update!(public: false)
+
+    get link, headers: seen
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).not_to include('Dan', 'Duluth')
+  end
+
+  it 'shows the same facts, and no more, in the iOS app layout' do
+    angler.update_columns(display_name: nil)
+    spot.update!(visibility: :private_spot)
+    get link, headers: { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+
+    expect(response).to have_http_status(:ok)
+    expect(page_text).to include('Walleye', '24 in', 'A Spot2fish angler', 'a secret spot')
+    expect(response.body).not_to match(/danforth|Honeyhole|SPOT-NOTES|Secret Lane|FREE-TEXT|Duluth|46\.78|92\.1/i)
+    expect(response.body).not_to include('CATCH-NOTES', 'SECRET-BAIT', 'FOGGY-DAWN')
+  end
+
   describe 'crawlers, caches, referrers and analytics' do
     it 'sends noindex, no-store and strict-origin on 200 and 404' do
       { link => 200, '/c/nope' => 404 }.each do |path, status|
@@ -383,6 +424,13 @@ RSpec.describe 'Shared catch page', type: :request do
 
     it 'records nothing for a browser that asks not to be tracked' do
       get link, headers: { 'DNT' => '1' }
+
+      expect(response).to have_http_status(:ok)
+      expect(sign_up).to be_nil
+    end
+
+    it 'records nothing under Global Privacy Control' do
+      get link, headers: { 'Sec-GPC' => '1' }
 
       expect(response).to have_http_status(:ok)
       expect(sign_up).to be_nil
