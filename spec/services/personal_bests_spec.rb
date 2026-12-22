@@ -112,11 +112,14 @@ RSpec.describe PersonalBests do
       expect(described_class.for_catches(user.catches.to_a, viewer: user).pb?(best)).to be(false)
     end
 
+    # S2F-154: the weight-only second catch now puts the species on weight, so
+    # it is the winner (was the 12 in one).
     it 'the winner is a PB once a second measured catch exists' do
-      first = log(length: 12)
-      log(weight: 1)
+      log(length: 12)
+      expect(pb).to be_nil
 
-      expect(pb).to eq(first)
+      weighed = log(weight: 1)
+      expect(pb).to eq(weighed)
     end
 
     it 'recomputes after an edit (nothing stored)' do
