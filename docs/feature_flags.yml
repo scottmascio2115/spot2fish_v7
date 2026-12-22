@@ -171,7 +171,6 @@ flags:
       - app/controllers/trips_controller.rb
       - app/views/trips/_forecast_card.html.erb
       - app/views/trips/forecast.html.erb
-      - app/assets/stylesheets/components/_trip_forecast.scss
     metric: none yet; /admin Trip forecast panel (S2F-082) is required before trip_forecast goes past admins
   smart_catch_form:
     added: "2026-12-18"

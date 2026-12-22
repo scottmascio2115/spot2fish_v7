@@ -12,7 +12,8 @@ module E2eBackdoor
     trip = Trip.create!(name: payload.fetch('name'), creator: creator, user_ids: [creator.id],
                         start_date: days_from_today(payload.fetch('start_in_days'), 9),
                         end_date: days_from_today(payload.fetch('end_in_days'), 17))
-    # In the payload's order: the trip page lists spots in the order they were added.
+    # Added in the payload's order, so a journey can add them out of name order;
+    # the trip page lists them by name (Trip#ordered_spots).
     payload.fetch('spots').each { |name| trip.spots << creator.spots.find_by!(name: name) }
     { id: trip.id }
   end
