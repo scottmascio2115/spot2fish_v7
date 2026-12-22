@@ -125,9 +125,14 @@ RSpec.describe 'Home', type: :request do
       end
       let(:signup_word) do
         'When you create an account, we may record one word for how you found us, such as a shared catch ' \
-          'link. We do not store the address of the page you came from, and we do not record this word when ' \
-          'your browser sends a Do Not Track or Global Privacy Control signal. We keep this word with your ' \
-          'account until the account is deleted.'
+          'link. We do not store the address of the page you came from with your account, and we do not record ' \
+          'this word when your browser sends a Do Not Track or Global Privacy Control signal. We keep this ' \
+          'word with your account until the account is deleted.'
+      end
+      let(:google_analytics) do
+        'We use Google Analytics to understand how people find and use Spot2fish. It sets cookies and ' \
+          'receives the address of the page you came from. We do not load it when your browser sends a Do ' \
+          'Not Track or Global Privacy Control signal.'
       end
       let(:policy) { response.parsed_body }
 
@@ -169,7 +174,11 @@ RSpec.describe 'Home', type: :request do
       end
 
       it 'privacy policy explains the signup source' do
-        expect(section('Automatically Collected Information').last).to eq(signup_word)
+        expect(section('Automatically Collected Information')[-2]).to eq(signup_word)
+      end
+
+      it 'privacy policy explains Google Analytics right after the signup source' do
+        expect(section('Automatically Collected Information').last).to eq(google_analytics)
       end
 
       it 'privacy policy shows the new last edited date' do
