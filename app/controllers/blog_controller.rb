@@ -17,8 +17,9 @@ class BlogController < BasePublicController
 
   def index
     cache_public 1.hour
-    @posts = BlogPost.published
+    @sort = BlogPost::SORTS.include?(params[:sort]) ? params[:sort] : BlogPost::DEFAULT_SORT
     @view_totals = BlogPageView.totals
+    @posts = BlogPost.sorted(BlogPost.published, @sort, @view_totals)
   end
 
   def show
