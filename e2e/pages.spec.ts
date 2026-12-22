@@ -113,6 +113,35 @@ test.describe('every public page, as a guest', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Technical lesson learned' })).toBeVisible();
   });
 
+  test('the blog index sorts by oldest, most viewed and newest', async ({ page }) => {
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const titles = () => page.locator('.blog-list__title').allTextContents();
+    const newest = await titles();
+    const sort = page.getByRole('navigation', { name: 'Sort posts' });
+
+    await sort.getByRole('link', { name: 'Oldest' }).click();
+    await expect(sort.locator('[aria-current]')).toHaveText('Oldest');
+    expect(await titles()).toEqual([...newest].reverse());
+
+    await sort.getByRole('link', { name: 'Most viewed' }).click();
+    await expect(sort.locator('[aria-current]')).toHaveText('Most viewed');
+    expect((await titles()).sort()).toEqual([...newest].sort());
+
+    await sort.getByRole('link', { name: 'Newest' }).click();
+    await expect(sort.locator('[aria-current]')).toHaveText('Newest');
+    await expect(page).toHaveURL(/\/blog$/);
+    expect(await titles()).toEqual(newest);
+  });
+
+  test('the blog sort control fits a phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const sort = page.getByRole('navigation', { name: 'Sort posts' });
+    for (const name of ['Newest', 'Oldest', 'Most viewed']) {
+      await expect(sort.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test('a species page renders from the species index', async ({ page }) => {
     await expectPage(page, '/fish', h1(/fish species/i));
     const href = await page.locator('a[href^="/fish/"]').first().getAttribute('href');

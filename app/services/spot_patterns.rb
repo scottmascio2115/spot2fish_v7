@@ -74,8 +74,8 @@ class SpotPatterns
                          .map(&:first)
   end
 
-  # The longest catch with a length (ties: heavier, then newer), else the
-  # heaviest with a weight (ties: newer), else nil. Built from the plucked
+  # The longest catch with a length (ties: heavier, then newer, then higher
+  # id), else the heaviest with a weight (ties: newer, then higher id), else nil. Built from the plucked
   # values, never re-loaded; name its species with #species_name.
   def personal_best
     return @personal_best if defined?(@personal_best)
@@ -89,11 +89,9 @@ class SpotPatterns
 
   private
 
+  # The same ranking as an angler's personal bests (PersonalBests.sort_key).
   def best_row
-    measured = rows.select(&:length)
-    return measured.max_by { |row| [row.length, row.weight || 0, row.caught_at] } if measured.any?
-
-    rows.select(&:weight).max_by { |row| [row.weight, row.caught_at] }
+    rows.select { |row| row.length || row.weight }.max_by { |row| PersonalBests.sort_key(row) }
   end
 
   def rows

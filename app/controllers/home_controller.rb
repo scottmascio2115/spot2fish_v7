@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 class HomeController < ApplicationController
+  include SignupRef
+
   skip_before_action :authenticate_user!
   skip_before_action :ensure_eula!
   layout 'home'
 
   def index
+    remember_signup_ref(params[:ref])
     @signup_resource ||= User.new
     @login_resource = User.new
   end

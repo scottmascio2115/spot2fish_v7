@@ -13,6 +13,10 @@ The stories are often about AI agents doing work, and that's fine to say plainly
 - Credit the agents matter-of-factly ("my release-watcher agent rolled it back"), without hype and without hiding it.
 - Leave a little roughness in: an aside, a small admission, a detail that isn't strictly needed but is true.
 
+## One story, post after post
+
+Scott (2026-12-21) wants the posts to build on each other. Start where the last post left off, the way he'd say "once compute was solved, the next problem was...", and don't re-explain what earlier posts covered. `series.md` has the order.
+
 ## What reads as AI-written (avoid)
 
 `bin/linkedin-post check` and `spec/models/blog_post_spec.rb` refuse the worst of these (`script/agent_loop/ai_tells.rb`). The rest need judgment.

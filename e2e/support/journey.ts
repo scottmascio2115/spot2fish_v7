@@ -13,6 +13,12 @@ export const PASSWORD = 'journey-Passw0rd!';
 // pixels tall (the app sends it a transcoded JPEG, so only pixels survive).
 export const UNSAFE_PHOTO_HEIGHT = 17;
 
+// The iOS shell's user agent (the same string e2e/gates/third_party.spec.ts
+// uses). "Turbo Native" in it makes Rails render the `:app` variant
+// (application.html+app.erb: no web app bar, no bottom nav).
+export const NATIVE_USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
+  + '(KHTML, like Gecko) Mobile/15E148 Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS;';
+
 export type Angler = { id: number; email: string; name: string };
 export type Seed = { anglers: Record<string, Angler>; fish?: { id: number; name: string; slug: string | null } };
 type AnglerSpec = { key: string; admin?: boolean; tour?: boolean; follows?: string[] };
