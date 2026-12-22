@@ -22,8 +22,9 @@ class CatchesController < ApplicationController
     @species_summary = PersonalBests.species_summary_for(current_user, @catches) unless turbo_frame_request?
   end
 
-  # The PB chip only on your own catch here; another angler's view is S2F-152.
-  def show = (@personal_bests = PersonalBests.for_owner(current_user, [@catch]))
+  # The PB chip for any viewer the catch is viewable to, ranked as that viewer
+  # may know it (S2F-152: others rank on public, not-under-review catches).
+  def show = (@personal_bests = PersonalBests.for_viewer(current_user, [@catch]))
 
   # "Log a catch here" (spot page) links to ?spot_id=<id>. Only one of your
   # own spots is preselected; any other id silently gives the plain form, so

@@ -78,6 +78,46 @@ RSpec.describe PublicPageFetcher do
       expect(last).not_to have_been_requested
     end
 
+    it 'follows exactly three redirects to a page' do
+      3.times do |hop|
+        stub_request(:get, "https://blog.example.test/hop#{hop}")
+          .to_return(status: 302, headers: { 'Location' => "https://blog.example.test/hop#{hop + 1}" })
+      end
+      stub_request(:get, 'https://blog.example.test/hop3').to_return(status: 200, body: 'three hops')
+
+      expect(fetch('https://blog.example.test/hop0'))
+        .to have_attributes(url: 'https://blog.example.test/hop3', body: 'three hops')
+      expect(a_request(:any, /.*/)).to have_been_made.times(4)
+    end
+
+    it 'returns nil for a 302 with no Location, after one request' do
+      first = stub_request(:get, url).to_return(status: 302)
+
+      expect(fetch).to be_nil
+
+      expect(first).to have_been_requested.once
+      expect(a_request(:any, /.*/)).to have_been_made.once
+    end
+
+    it 'does not follow a Location header on a 404 or a 500' do
+      dns('blog.example.test' => [public_ip], 'www.example.test' => ['93.184.216.35'])
+      target = 'https://www.example.test/elsewhere'
+      elsewhere = stub_request(:get, target).to_return(status: 200, body: 'elsewhere')
+
+      [404, 500].each do |status|
+        stub_request(:get, url).to_return(status: status, headers: { 'Location' => target })
+
+        expect(fetch).to be_nil
+      end
+      expect(elsewhere).not_to have_been_requested
+    end
+
+    it 'keeps exactly the first 1,000,000 bytes of a longer body' do
+      stub_request(:get, url).to_return(status: 200, body: 'x' * 1_000_001)
+
+      expect(fetch.body.bytesize).to eq(1_000_000)
+    end
+
     it 'stops reading at one megabyte' do
       stub_request(:get, url).to_return(status: 200, body: 'x' * (described_class::MAX_BYTES * 3))
 
@@ -101,6 +141,55 @@ RSpec.describe PublicPageFetcher do
 
       expect(fetch.body.bytesize).to eq(described_class::MAX_BYTES)
       expect(chunks_read).to eq(10)
+    end
+
+    it 'never reads the body of an error answer' do
+      response = Net::HTTPNotFound.new('1.1', '404', 'Not Found')
+      allow(response).to receive(:read_body)
+      http = instance_double(Net::HTTP, :ipaddr= => nil, :use_ssl= => nil, :open_timeout= => nil,
+                                        :read_timeout= => nil, :write_timeout= => nil, :max_retries= => nil)
+      allow(http).to receive(:start).and_yield(http)
+      allow(http).to receive(:request_get).and_yield(response)
+      allow(Net::HTTP).to receive(:new).and_return(http)
+
+      expect(fetch).to be_nil
+      expect(response).not_to have_received(:read_body)
+    end
+
+    # A path string, not the URI: given a URI, Net::HTTP takes the Host header
+    # from uri.hostname, which drops the brackets of an IPv6 literal.
+    it 'asks for the request path as a string, so Net::HTTP sets the Host header' do
+      response = Net::HTTPNotFound.new('1.1', '404', 'Not Found')
+      http = instance_double(Net::HTTP, :ipaddr= => nil, :use_ssl= => nil, :open_timeout= => nil,
+                                        :read_timeout= => nil, :write_timeout= => nil, :max_retries= => nil)
+      allow(http).to receive(:start).and_yield(http)
+      allow(http).to receive(:request_get).and_yield(response)
+      allow(Net::HTTP).to receive(:new).and_return(http)
+
+      fetch
+
+      expect(http).to have_received(:request_get)
+        .with('/redfish', hash_including('User-Agent' => described_class::USER_AGENT))
+    end
+
+    it 'opens each connection with 5 s timeouts and no retries' do
+      stub_request(:get, url).to_return(status: 200, body: 'ok')
+      connections = []
+      allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |http| connections << http }
+      end
+
+      fetch
+
+      expect(connections.size).to eq(1)
+      expect(connections.first).to have_attributes(open_timeout: 5, read_timeout: 5, write_timeout: 5, max_retries: 0)
+    end
+
+    it 'bounds the whole fetch at 15 seconds' do
+      stub_request(:get, url).to_return(status: 200, body: 'ok')
+      expect(Timeout).to receive(:timeout).with(15).and_call_original
+
+      expect(fetch.body).to eq('ok')
     end
 
     it 'gives up on a site that takes longer than the overall time limit' do
@@ -280,11 +369,56 @@ RSpec.describe PublicPageFetcher do
       expect(Resolv).not_to have_received(:getaddresses)
     end
 
+    it 'never looks up an IPv6 literal' do
+      allow(Resolv).to receive(:getaddresses).and_return([public_ip])
+
+      expect(fetch('http://[::1]/')).to be_nil
+      expect(fetch('http://[fd00::1]/')).to be_nil
+
+      expect(Resolv).not_to have_received(:getaddresses)
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+
+    it 'refuses IPv4-mapped private (::ffff:10.0.0.1) as a DNS answer and as a URL literal' do
+      dns('blog.example.test' => ['::ffff:10.0.0.1'])
+
+      expect(described_class.public_host?('blog.example.test')).to be(false)
+      expect(fetch).to be_nil
+
+      allow(Resolv).to receive(:getaddresses).and_return([public_ip])
+
+      expect(fetch('http://[::ffff:10.0.0.1]/')).to be_nil
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+
+    it 'refuses a URL with an empty host without looking anything up' do
+      allow(Resolv).to receive(:getaddresses).and_return([public_ip])
+      stub_request(:any, /.*/).to_return(status: 200, body: 'should not be fetched')
+
+      expect(fetch('http:///path')).to be_nil
+      expect(fetch('https://:443/x')).to be_nil
+
+      expect(Resolv).not_to have_received(:getaddresses)
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+
     it 'accepts ordinary public addresses' do
       %w[93.184.216.34 8.8.8.8 2606:4700:4700::1111].each do |address|
         dns('blog.example.test' => [address])
 
         expect(described_class.public_host?('blog.example.test')).to be(true)
+      end
+    end
+  end
+
+  describe 'known gap (I-118): IPv4-compatible ::/96 addresses are not blocked' do
+    # Pinned as it is; blocking ::/96 is I-118 (needs Scott). That card flips these expectations.
+    %w[::127.0.0.1 ::169.254.169.254].each do |address|
+      it "treats #{address} as public and returns it unchanged" do
+        dns('compat.example.test' => [address])
+
+        expect(described_class.public_host?('compat.example.test')).to be(true)
+        expect(described_class.new.public_address('compat.example.test')).to eq(address)
       end
     end
   end
