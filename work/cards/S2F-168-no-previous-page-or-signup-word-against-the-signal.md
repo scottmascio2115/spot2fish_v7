@@ -1,7 +1,7 @@
 ---
 id: S2F-168
 title: Signing up with Do Not Track or Global Privacy Control on records no signup word, and our error monitor never gets the previous page's address
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-168-no-previous-page-or-signup-word-against-the-signal
 depends_on: [S2F-163]
@@ -56,6 +56,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - No flag: nothing changes on screen, and a flag that starts off would leave the policy untrue. No edit to `docs/feature_flags.yml`.
 - No migration and no backfill: an account does not record whether the signal was on, so old rows cannot be told apart.
 - The policy wording is not changed here.
+- Judge: `flag: none` is an accepted exception to the flag guardrail: nothing changes on screen, and a flag that starts off would keep the leak.
+- Judge: `script/runtime_smoke/sentry_stage.rb` is a check CI runs, so its edit may only tighten it: "no Referer header" in place of the trimmed one, "no user is attached" kept, and the request still sends a Referer so the check can fail. Any other change to that file, or any `gate_integrity` path in the diff, comes back to the judge.
+- Judge: the branches of S2F-140 (`config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb`) and S2F-184 (`sentry_stage.rb`, `spec/sentry/request_reporting_spec.rb`) edit the same files, in other lines. Treat both as overlaps: whichever merges second catches up and keeps both changes.
 
 ## Out of scope
 - Google Analytics and Plausible (open note 1).
@@ -85,5 +88,6 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 
 ## Log
 - 2026-12-22 refiner: created from the two mismatches in S2F-165's `## Dev`; both reproduced, and a third (the redirect breadcrumb) found and added
+- 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop. Read in the code: `signup_ref` does not check the signal, the Sentry hook only trims the Referer, and sentry-rails 7.3.0 records `location` for redirects. Three design lines added; no tests run by the judge. This approves the code fixes only: it does not settle open notes 1 and 2, or whether S2F-165 may go live
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

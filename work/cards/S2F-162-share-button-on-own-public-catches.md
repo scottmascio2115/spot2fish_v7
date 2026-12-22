@@ -1,7 +1,7 @@
 ---
 id: S2F-162
 title: Anglers get a Share button on their own public catches
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-162-share-button-on-own-public-catches
 depends_on: [S2F-160, S2F-161, S2F-150, S2F-167]
@@ -51,6 +51,10 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - No edit to `docs/feature_flags.yml` (S2F-160's entry already lists these files).
 - Judge: do not start until S2F-150 (PR 386) has merged: criterion 4 and the helper pattern use its code. Treat it as a dependency, not only an overlap.
 - Judge: criterion 3 also covers any angler S2F-160 closes by age, once Scott has answered there. The button follows `find!`, so no separate rule here.
+- Judge (2026-12-22, criterion 3): no code change. "Any catch in the feed or on a profile" means as the page loads. A card the angler has just edited there may show Share until the next load: it is their own catch, only they see the button, and it appears only when the link opens. The refiner changes those words in criterion 3 to "any catch in the feed or on a profile when the page loads".
+- Judge (2026-12-22, flag entry): PR 415 still does not edit `docs/feature_flags.yml`, and the edit does not go into PR 408 either. The reason given above ("already lists these files") is no longer true: `app/services/catch_share/rules.rb`, `app/controllers/concerns/catch_cards.rb` and `app/javascript/controllers/share_controller.js` are missing. They are added by a follow-up card of its own, `hard_stop: [gate_integrity]`, that adds those three lines to the `code` list of `catch_share_link` and changes nothing else. It needs its own yes from Scott: his approval of 2026-12-21 was for the entry as S2F-160 adds it. It merges after PR 415 (the registry spec refuses paths that do not exist) and before the flag leaves `off`. It does not hold up PR 415.
+- Judge (2026-12-22, criterion 5): change now, the words only. The line becomes "The link shows your photo only after it passes an automatic check." That is true for a photo that is waiting, that could not be checked, or that was flagged and then allowed. When the line shows does not change, and the spec names stay. The refiner puts the new sentence in criterion 5; the developer changes `_catch.html.erb` and the text in `catches_spec.rb` and `list_preloads_query_growth_spec.rb`.
+- Judge (2026-12-22): an admin's "Allow" does not clear a photo for the link in this card. The policy text in S2F-165 says the shared page shows a photo only after it passed an automated check, so changing that is a separate idea and Scott's call.
 
 ## Out of scope
 - A share prompt on private catches ("make it public to share"), and Share on trophies, trips or posts.
@@ -68,6 +72,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 judge: approve stands with the new S2F-167 dependency: no link is handed out before both leaks are closed, there is no dependency cycle, and the "no `<a>` to the share page" line fits S2F-167's rule
 - 2026-12-22 developer: built on S2F-161's head with S2F-167 merged in; PR 415 opened with base card/S2F-161-shared-catch-photo-and-preview, head 2ed8ebb1; CI not waited for
 - 2026-12-22 reviewer: changes (round 1) on 2ed8ebb1: 1 finding, CI gate red only because no macOS runner was acquired for iOS UI; no code findings
+- 2026-12-22 judge: rulings on the points in `## Review` (details in Design decisions): criterion 3 reworded to "when the page loads", no code change; the flag's `code` list is corrected by its own `gate_integrity` card with its own yes from Scott, before the flag leaves `off`; the photo line gets new words in this PR. Next: refiner for the wording of criteria 3 and 5, then developer for the line. The next head needs a review of that change as well as a green `CI gate`
+- 2026-12-22 conflict-resolver: merged S2F-161 (f66c1f39) and S2F-167 (78af5e1d) in; conflicts in catch_share.rb and app_map.yml resolved keeping both sides; new head 272d1fa7; catch-up not clean; quick checks passed, CI not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -138,3 +144,31 @@ Review-only principles: 1 ok (title has size and species only); 2 n/a; 3 n/a (no
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, 8eaf767a..2ed8ebb1). HIGH 0 / MEDIUM 0 / LOW 0. Ran 287 Ruby specs and probes: no button or token for a closed catch, another angler, an under-18 account, or in the feed, profile or discover. Not tested with real analytics loaded, a real share sheet or the iOS app.
+
+## Conflicts
+
+Verdict: resolved (2026-12-22). New head `272d1fa713b4671aad1bbb9d1bff0660dcd6c1ba`, pushed; old head `2ed8ebb1`. `main` not merged, on purpose: the base cards are not on it yet.
+
+Catch-up: not clean
+
+**Merged in**
+- S2F-161 at `f66c1f39` (was `9f47f2ab`), merge commit `2a528afd`: conflicts in two files, below.
+- S2F-167 at `78af5e1d` (was `b115cbe5`), merge commit `272d1fa7`: no conflict, one new spec; the tree is exactly git's own merge.
+
+**Conflicts**
+- `app/services/catch_share.rb`. S2F-161 wanted a missing rendition stored again under the same row and key, never dropped (`photo_jpeg`, `download_or_restore`, `kept?`). S2F-162 wanted the sharing rules in `CatchShare::Rules`, `screened_safe` behind `photo`, and a `fish` helper for both titles. They only met where private methods sit side by side: S2F-161's three methods and S2F-162's code are both kept as written. `rendition_of` is gone, as in S2F-161; nothing calls it.
+- `docs/app_map.yml`. S2F-161's new rendition note is kept, then S2F-162's Share button note. S2F-161's line "No page hands out a link yet (S2F-162)" is left out, because this card makes it untrue.
+- `spec/services/catch_share_spec.rb` merged by itself; both cards' examples are there.
+
+**Quick checks on the new head**
+- `bin/verify --fast`: passed (3,634 examples, 0 failures, 64 pending; 200 JS tests). `bin/lint`: passed.
+- Request, service, job and helper specs of S2F-161, S2F-162 and S2F-167: 375 examples, 0 failures. `share_controller.test.js`: 9 passed.
+- Playwright, desktop and mobile, "shared catch", "share a catch" and "unticking share" journeys: 22 passed.
+- Not run: `spec/system`, the rest of Playwright; `CI gate` started by the push, not waited for.
+
+**`bin/catch-up-check`** has no answer for two stacked bases, so it was run on the S2F-161 merge with that branch as "main": old base `9f47f2ab`, old head `2ed8ebb1`, new main `f66c1f39`, new head `2a528afd`. Exit 1:
+- merging the old head with the new main conflicts
+- main changed `app/services/catch_share.rb` and `spec/services/catch_share_spec.rb`, which the card's diff touches
+- the card's diff of `app/services/catch_share.rb`, `docs/app_map.yml` and `spec/services/catch_share_spec.rb` differs after the catch-up
+
+History: 2026-12-22 S2F-161 and S2F-167 merged in, resolved.
