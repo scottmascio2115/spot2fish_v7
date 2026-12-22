@@ -34,7 +34,9 @@ RSpec.describe 'What the agent instructions point at' do
 
   gate_scripts = %w[agent-scenarios app-map catch-up-check changed-lines-coverage flag linkedin-post migration-guard mutation-test
                     release-watch risk-score sentry-sync spec-for tests-accompany-code untrusted-scan verify]
-                 .map { |name| "bin/#{name}" }
+                 .map do |name|
+    "bin/#{name}"
+  end
 
   gate_scripts.each do |script|
     it "#{script}: accepts every option and subcommand the instructions use" do

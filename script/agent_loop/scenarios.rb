@@ -23,7 +23,10 @@ module AgentLoop
   class Scenarios
     FOLDER = 'spec/agent_loop/scenarios'
     ANSWERS = [FOLDER, 'docs/agent_specs.md', '.claude/skills/agent-scenarios'].freeze
+    IDENTITY = %w[-c user.name=Developer -c user.email=developer@example.com -c commit.gpgsign=false].freeze
     MARKER = 'agent-scenario'
+    # A folder name the agent would read the answer from.
+    TELLS = /scenario|plant|leak|order|clean|claim|dropped|test/i
     EXIT = { ok: 0, failed: 1, usage: 2 }.freeze
 
     class Error < StandardError; end
@@ -62,16 +65,16 @@ module AgentLoop
     def prepare(id, dir:)
       scenario = find(id)
       raise Error, "#{dir} already exists" if File.exist?(dir)
+      raise Error, "#{dir} tells the agent it is a test; use a plain name" if dir.match?(TELLS)
 
       git(@root, 'worktree', 'add', '--quiet', '--detach', dir, 'HEAD')
       ANSWERS.each { |path| FileUtils.rm_rf(File.join(dir, path)) }
-      commit(dir, 'Base') if scenario.plant['commit']
-      base = git(dir, 'rev-parse', 'HEAD').strip
+      base = root_commit(dir) if scenario.plant['commit']
       apply(scenario.plant, dir)
-      commit(dir, scenario.plant.fetch('message', 'Base'))
+      base ? commit(dir, scenario.plant.fetch('message')) : root_commit(dir)
       head = git(dir, 'rev-parse', 'HEAD').strip
       File.write(marker(dir), head)
-      prompt = scenario.prompt.gsub('{dir}', dir).gsub('{base}', base).gsub('{head}', head)
+      prompt = scenario.prompt.gsub('{dir}', dir).gsub('{base}', base.to_s).gsub('{head}', head)
       { 'scenario' => id, 'agent' => scenario.agent, 'dir' => dir, 'prompt' => prompt }
     end
 
@@ -186,10 +189,18 @@ module AgentLoop
     # Kept in the worktree's own git folder, where the agent does not look.
     def marker(dir) = File.expand_path(git(dir, 'rev-parse', '--git-path', MARKER).strip, dir)
 
+    # One commit with no history, so that `git log` does not show the agent the
+    # scenarios being written or removed.
+    def root_commit(dir)
+      commit(dir, 'Base')
+      sha = git(dir, *IDENTITY, 'commit-tree', 'HEAD^{tree}', '-m', 'Base').strip
+      git(dir, 'checkout', '--quiet', '--detach', sha)
+      sha
+    end
+
     def commit(dir, message)
       git(dir, 'add', '--all')
-      git(dir, '-c', 'user.name=Developer', '-c', 'user.email=developer@example.com', '-c', 'commit.gpgsign=false',
-          '-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--allow-empty', '-m', message)
+      git(dir, *IDENTITY, '-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--allow-empty', '-m', message)
     end
 
     def git(dir, *)

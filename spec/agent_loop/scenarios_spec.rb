@@ -28,7 +28,7 @@ RSpec.describe AgentLoop::Scenarios do
   end
 
   let(:scenarios) { described_class.new(root: @repo) }
-  let(:dir) { File.join(@tmp, 'planted') }
+  let(:dir) { File.join(@tmp, 'checkout') }
   let(:definition) do
     { 'agent' => 'checker', 'watches' => ['docs/policy.md'], 'prompt' => 'Check {dir} from {base} to {head}.',
       'plant' => { 'replace' => [{ 'path' => 'app.rb', 'find' => 'safe', 'with' => 'raw \\0' }],
@@ -106,6 +106,17 @@ RSpec.describe AgentLoop::Scenarios do
       put('app.rb', "gone\n")
       save
       expect { scenarios.prepare('leak', dir: dir) }.to raise_error(described_class::Error, /app.rb lacks the text/)
+    end
+
+    it 'shows the agent no history to read the answer from' do
+      scenarios.prepare('leak', dir: dir)
+      log, = Open3.capture2e('git', '-C', dir, 'log', '--format=%s')
+      expect(log).to eq("Base\n")
+    end
+
+    it 'refuses a folder name that gives the test away' do
+      expect { scenarios.prepare('leak', dir: "#{@tmp}/planted-leak") }
+        .to raise_error(described_class::Error, /plain name/)
     end
 
     it 'never writes into a folder that exists' do

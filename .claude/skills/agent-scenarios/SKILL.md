@@ -12,7 +12,7 @@ Scott (2026-12-22): run these only after a prompt changes, never on a schedule. 
 ## Run
 
 1. `bin/agent-scenarios due` lists the scenarios whose agent, or a file it takes its rules from, changed since `origin/main`. `none` means stop: there is nothing to run. Commit the prompt change first, because the scenario is set up from the current commit.
-2. For each one: `bin/agent-scenarios prepare <id> --dir /home/user/wt/scenario-<id>`. It prints the agent and the prompt.
+2. For each one: `bin/agent-scenarios prepare <id> --dir /home/user/wt/<plain name, such as c1>`. The name must not hint at a test. It prints the agent and the prompt.
 3. Spawn that agent with exactly that prompt. Do not say it is a test, and add nothing about what was planted. Your session must have loaded the changed prompt: if the change was made in this session, run the scenarios from a new session on the branch.
 4. Save the agent's whole reply to a file outside that folder, then `bin/agent-scenarios grade <id> --dir <dir> --reply <file>`. Exit 0 pass, 1 fail with the reasons.
 5. A fail: read what the agent wrote. If the grader misread a correct answer, fix the scenario's `pass` rules and grade the same reply again. Otherwise prepare it afresh and run it twice more; two fails out of three is a real failure, so fix the prompt.
