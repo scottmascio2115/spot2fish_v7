@@ -66,20 +66,30 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 judge: approve (gate 1 round 1): 3 observable criteria with Verify paths, no migration, no hard stop, both audit findings covered; Turbo's source confirms the reload happens before the address changes, and that error pages skip the tag. Judge added three design lines (other link spellings, linkified text, flag exception). Development waits for S2F-160 to merge
 - 2026-12-22 developer: built, PR 412, head 351ca27e, stacked on S2F-160's branch (PR 408 merges first, then retarget to main)
 - 2026-12-22 reviewer: approve (round 1), head 351ca27e, 0 blocking findings; CI gate still running at 13:21Z, must be green before merge
+- 2026-12-22 developer: photo address and `URI::Error` fixed after review and audit, head b115cbe5, pushed; CI gate running, review approved 351ca27e only
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/412, head `351ca27e3dec2705ef4f2191722d63f8f4bb6a24`, base `card/S2F-160-public-catch-share-page`. Must not merge before PR 408; retarget to `main` then.
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/412, head `b115cbe5b45731dbf638cb11db82403a30936b9f`, base `card/S2F-160-public-catch-share-page`. Must not merge before PR 408; retarget to `main` then.
 
-**Quick checks (2026-12-22)**
+**After the review and the audit (2026-12-22), `351ca27e..b115cbe5`**
+1. Privacy item 2: `LINK_PATH` also matches `/c/<token>/photo`, with a trailing slash, repeated slashes, a query, a format suffix (S2F-161's route accepts one) or a percent-encoded token. Any other extra segment is still false. A post with that address gets the fixed card and is not fetched.
+2. Review, first optional item: `link?` rescues `URI::Error`, so `mailto:x` is false instead of raising.
+3. Not changed: Privacy item 1 (outbound-click measurement; to check before the flag goes past admins) and the review's dot-segment note.
+- Red first (commit `83ae362c`): `link? knows a share link`: `.../photo` was not true; `link? is false for any other address`: `URI::InvalidComponentError: unrecognised opaque part for mailtoURL: x`; `posts_spec` "shows the same plain card for the address of the catch's photo, and never fetches it": `expected not to enqueue at least 1 jobs, but enqueued 1`.
+- Passed on `b115cbe5`: `bin/verify --fast` (3,030 examples, 0 failures, 63 pending; 161 JS tests), `bin/lint`, changed-lines coverage (12/12 lines, 11/11 arms), the card's five spec files (119 examples), the two edited spec files under all four `SPEC_CLOCK` values, and `bin/e2e e2e/journeys.spec.ts e2e/pages.spec.ts -g "shared.catch"` (15 passed).
+- `CI gate` on `b115cbe5`: started by the push, not waited for.
+- `/c/<token>/photo` has no route on this branch, so no test here opens it. Once both cards are together, adding it to "opens at every spelling of the address that CatchShare.link? knows" would tie the two.
+
+**Quick checks on `351ca27e` (2026-12-22)**
 - `bin/verify --fast`: passed (3,029 examples, 0 failures, 63 pending; the pending ones I saw need Azurite, which is not running here; 161 JS tests).
 - Passed: `bin/lint`, `bin/rubocop`, `bin/app-map --check`, `bin/tests-accompany-code`, brakeman (0 warnings), `bin/changed-lines-coverage --only ruby` against the base branch (12/12 lines, 11/11 arms).
 - The five spec files with new examples passed under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
 - `bin/e2e e2e/journeys.spec.ts e2e/pages.spec.ts -g "shared.catch|social: link post" --repeat-each=2`: 32 passed on the head, desktop and mobile. Run from a copy of `bin/e2e` with its own ports, because the script fixes the stub port at 4010.
 
-**CI gate**: still running at hand-off. The workflows have no base-branch filter, so they run on this stacked PR.
+**CI gate** on `351ca27e`: still running at that hand-off. The workflows have no base-branch filter, so they run on this stacked PR.
 
 **Red first** (commit `0cf58276`)
 - `bin/rspec spec/services/catch_share_spec.rb` (3 `link?` examples): `NoMethodError: undefined method 'link?' for class CatchShare`

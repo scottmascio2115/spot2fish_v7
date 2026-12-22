@@ -66,22 +66,37 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 judge: approve (gate 1 round 1): 5 observable criteria with Verify paths, screened photos only, every rule re-checked per request, no storage URL exposed; judge added one design line
 - 2026-12-22 developer: built on S2F-160's head 64a2f73d; PR 413 opened with base card/S2F-160-public-catch-share-page, head fc6055e3; CI not waited for
 - 2026-12-22 reviewer: approve (round 1) on `fc6055e3`: 0 blocking findings, 4 optional; `CI gate` green on this head; `/privacy-audit` still to run
+- 2026-12-22 developer: the reviewer's 4 optional items done, tests first; head 9f47f2ab, CI not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/413, head `fc6055e3f8dbac4d1b18021099a1c076929daa14`. Base is `card/S2F-160-public-catch-share-page`: do not merge before PR 408, then retarget to `main`. Workflows here do not list the `edited` event, so retargeting alone starts no CI run; the catch-up merge push will.
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/413, head `9f47f2abe72b7b83f7385fa384be2df54fbead94`. Base is `card/S2F-160-public-catch-share-page`: do not merge before PR 408, then retarget to `main`. Workflows here do not list the `edited` event, so retargeting alone starts no CI run; the catch-up merge push will.
 
 **Quick checks (2026-12-22, this worktree, on the head)**
-- Passed: `bin/verify --fast` (2,842 examples, 0 failures, 64 pending), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (10/10 lines, 4/4 arms; the last two against the S2F-160 branch), brakeman (0 warnings).
+- Passed: `bin/verify --fast` (2,847 examples, 0 failures, 64 pending), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (20/20 lines, 10/10 arms; the last two against the S2F-160 branch), brakeman (0 warnings; run on `fc6055e3`, not again).
 - `catch_share_photos_spec`, `catch_shares_spec`, `catch_share_throttle_spec` and `catch_share_spec` passed under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
 - `bin/e2e e2e/pages.spec.ts e2e/journeys.spec.ts -g "shared.catch"`: 16 passed, desktop and mobile, run from a copy of the script with its own ports.
 - `azure_storage_flow_spec.rb`: 14 passed against a local Azurite, with a HEIC decoder this machine lacks unpacked to a temporary folder. In `bin/verify --fast` those examples are skipped; the `storage-azurite` workflow runs them.
 
-**CI gate**: still running at hand-off, not waited for.
+**CI gate**: green on `fc6055e3` (read by the reviewer). Running on `9f47f2ab` at hand-off, not waited for.
 
-**Red first** (commit `eff9bfb0`, before the code): 41 of 1,148 examples failed.
+**The reviewer's optional items (round 1)**
+1. Done. `CatchShare#photo_jpeg` makes a lost rendition again: when its file is missing and the original exists, it drops the row and rebuilds, once per request. Original gone: 404, row left alone.
+2. Done. `development.rb` uses mini_magick; `spec/config/development_environment_spec.rb` boots development and checks it.
+3. Done, in `CatchShare#photo` instead of the controller's rescue: a type no JPEG can be made from counts as no photo. So the photo address is the empty 404, and the page and preview leave the photo out too. A test holds that every type members may upload is still shown.
+4. Done. The comment is corrected.
+
+Red first for these (commit `2128b4a0`):
+- "is made again after the storage failed on the first request": expected 200, got 404
+- "is tried once per request, then a 404": `upload` expected 1 time, received 0 times
+- "404s a stored file of a type no picture can be made from ...": `ActiveStorage::InvariableError`
+- `catch_share_spec` "is there for every type a member may upload ...": expected nil, got the attachment
+- `development_environment_spec`: got `"processor" => "vips"`
+- Changed on purpose: the missing-file example and the end of the HEIC example expected a 404 for a lost rendition with its original still there. Both now expect the photo, and a 404 once the original is gone.
+
+**Red first**, first round (commit `eff9bfb0`, before the code): 41 of 1,148 examples failed.
 - `bin/rspec spec/requests/catch_share_photos_spec.rb`: every example failed. Those that open a real photo: `expected the response to have status code :ok (200) but it was :not_found (404)`; the "404s ..." ones: `expect(response.body).to be_empty` got an HTML error page; "the preview image is the share photo URL": got `.../assets/logo_black-...png`
 - `bin/rspec spec/requests/catch_share_throttle_spec.rb` "counts photo requests": expected 200, got 404. The existing throttle already matches everything under `/c/`, so this test pins it; no throttle code changed.
 - `bin/rspec spec/services/catch_share_spec.rb` (both `#photo` examples): `undefined method 'photo' for an instance of CatchShare`
@@ -90,16 +105,16 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/413, head `fc6055e3f8db
 - Changed after the red run: the metadata example first read `GPSLatitude` through ImageMagick, which finds none in `gps.png`; it now looks for the raw bytes and adds an XMP and comment case. Helpers were reshaped for rubocop. The HEIC example in `azure_storage_flow_spec.rb` was written after the code, so it has no red run.
 - Checked by breaking the code: without `strip`, the metadata and orientation examples fail; without the `safe` condition, 4 examples fail; with a 1600 px limit, 2 fail.
 
-**Files**: `app/services/catch_share.rb` (`#photo`, `PHOTO_RENDITION`), `app/controllers/catch_shares_controller.rb` (`#photo`), `app/views/catch_shares/show.html.erb`, `components/_catch-share.scss`, `config/routes.rb`, `config/environments/test.rb`, `docs/app_map.yml`, `e2e/` (specs, route coverage), specs, `spec/support/screened_photo.rb`.
+**Files**: `app/services/catch_share.rb` (`#photo`, `#photo_jpeg`, `PHOTO_RENDITION`), `app/controllers/catch_shares_controller.rb` (`#photo`), `app/views/catch_shares/show.html.erb`, `components/_catch-share.scss`, `config/routes.rb`, `config/environments/{test,development}.rb`, `docs/app_map.yml`, `e2e/` (specs, route coverage), specs, `spec/support/screened_photo.rb`.
 
 **For the reviewer**
 1. `config/environments/test.rb` now sets `variant_processor = :mini_magick`, as production does. The default (`:vips`, gem not bundled) can make no variant, so neither the specs nor the journeys could have served a photo. It applies to the whole suite.
-2. Development still has that default, so `/c/<token>/photo` for a screened photo raises there, as HEIC photos already do. Not changed: outside the card.
+2. Development has the same setting now (optional item 2).
 3. A `flagged` photo stays hidden on the share page even after an admin allows the report, because allowing it does not change the verdict. That is criterion 2 as written.
 4. A photo screened `safe` whose file is missing: the photo address is a 404, but the page still prints the `<img>` and the preview tag. Knowing would take a storage call on every page view.
-5. In the moment between saving the first rendition's row and storing its file, a second request can get a 404. It is not cached; the next request works.
+5. If two people open a brand-new photo at the same moment, the second request may find the row before its file and make the JPEG again. Both should get the photo; an unused stripped copy could stay in storage. Not tested.
 6. `strip` also drops the colour profile, so wide-gamut phone photos may look slightly different.
-7. `/privacy-audit` was not run: I cannot start subagents. I read the diff against the `spot-privacy` skill by hand; the audit is still to do.
+7. The privacy audit passed on `fc6055e3`; it has not read the two commits after it.
 
 ## Review
 
