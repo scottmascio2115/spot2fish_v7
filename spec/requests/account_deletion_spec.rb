@@ -264,6 +264,50 @@ RSpec.describe 'Account deletion', type: :request do
     expect(SpotReport.exists?(crew_report.id)).to be(true)
   end
 
+  # S2F-182 QA: the bulk deletes are scoped to the deleted angler. Every row on
+  # a delete_all table that belongs to two other anglers, including the
+  # follow, block, like and recast that the deleted angler's crew made with
+  # each other, survives by id.
+  it "bulk-deletes only the angler's own rows, never a bystander's" do
+    alice = create(:user)
+    bob = create(:user)
+    bystander_chat = create(:chat, user: alice)
+    bystander_messages = create_list(:message, 2, chat: bystander_chat)
+    bobs_post = create(:post, user: bob)
+    kept = [
+      create(:like, user: alice, likeable: bobs_post),
+      create(:recast, user: alice, post: bobs_post),
+      create(:device_token, user: alice),
+      create(:spot_share, user: alice, spot: create(:spot, :shared, users: [bob])),
+      UserSpot.find_by!(user: bob, spot: create(:spot, users: [bob, alice])),
+      Follow.create!(follower: alice, followed: bob),
+      Block.create!(blocker: bob, blocked: create(:user))
+    ]
+    # The angler's own rows on the same tables, tied to the same bystanders.
+    create(:message, chat: create(:chat, user: user))
+    create(:like, user: user, likeable: bobs_post)
+    create(:recast, user: user, post: bobs_post)
+    create(:device_token, user: user)
+    create(:spot_share, user: user, spot: create(:spot, :shared, users: [alice]))
+    create(:spot, users: [user, bob])
+    user.follow(alice)
+    bob.follow(user)
+    user.block(create(:user))
+
+    delete user_registration_path
+
+    expect(User.exists?(user.id)).to be(false)
+    expect(Chat.exists?(bystander_chat.id)).to be(true)
+    expect(Message.where(id: bystander_messages.map(&:id)).count).to eq(2)
+    kept.each { |row| expect(row.class.exists?(row.id)).to be(true), "#{row.class.name} #{row.id} was deleted" }
+    expect([Like, Recast, DeviceToken, SpotShare, Follow].map { |m| m.where(user_column(m) => user.id).count })
+      .to all(eq(0))
+  end
+
+  def user_column(model)
+    model == Follow ? :follower_id : :user_id
+  end
+
   it 'cascades blocks in both directions' do
     user.block(create(:user))
     create(:user).block(user)

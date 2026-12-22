@@ -213,6 +213,25 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # S2F-182 QA: delete_all also skips what Rails does in destroy_row rather
+  # than in a callback: decrementing a counter cache and touching the parent.
+  # A target that gains either would leave a stale count or timestamp behind.
+  describe 'delete_all cascade targets' do
+    it 'carry no counter caches and touch no parent' do
+      targets = [User, Chat].flat_map do |owner|
+        owner.reflect_on_all_associations.select { |assoc| assoc.options[:dependent] == :delete_all }.map(&:klass)
+      end.uniq
+      expect(targets).not_to be_empty
+
+      offending = targets.flat_map do |model|
+        model.reflect_on_all_associations(:belongs_to)
+             .select { |assoc| assoc.options[:counter_cache] || assoc.options[:touch] }
+             .map { |assoc| "#{model.name}##{assoc.name}" }
+      end
+      expect(offending).to be_empty
+    end
+  end
+
   context 'terms of service' do
     subject(:user) { build(:user, agreed_to_terms: false) }
 
