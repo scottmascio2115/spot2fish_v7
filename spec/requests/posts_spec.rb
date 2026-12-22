@@ -152,6 +152,17 @@ RSpec.describe 'Posts', type: :request do
       expect(response.parsed_body.at_css('.m3-post-card__link-card').to_html).to eq(before)
     end
 
+    it "shows the same plain card for the address of the catch's photo, and never fetches it" do
+      post posts_path, params: { post: { body: 'Just the photo', link_url: "#{url}/photo" } }
+      expect(UnfurlLinkJob).not_to have_been_enqueued
+      get post_path(user.posts.last)
+
+      expect(card['href']).to eq("#{url}/photo")
+      expect(card.at_css('.m3-post-card__link-title').text).to eq('A catch shared on Spot2fish')
+      expect(response.body).not_to include('Loading preview')
+      expect(response.body).not_to include('turbo-cable-stream-source')
+    end
+
     it 'never prints preview text a post already holds' do
       user.posts.last.update!(link_title: '24 in walleye', link_description: 'Caught in Duluth',
                               link_image_url: 'https://example.com/fish.jpg')

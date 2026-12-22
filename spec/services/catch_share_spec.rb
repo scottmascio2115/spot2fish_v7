@@ -67,7 +67,10 @@ RSpec.describe CatchShare do
       hosts = %w[https://spot2fish.com https://WWW.example.com http://127.0.0.1:3000]
       ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "/c/#{token}.json/", "/c/#{token}?utm_source=x#top",
        "//c/#{token}", "/c//#{token}", "///c///#{token}//", "/c/#{encoded}", "/c/#{all_encoded}",
-       "/c//#{encoded}.html?x=1"].each do |path|
+       "/c//#{encoded}.html?x=1",
+       # The catch's photo (S2F-161) sits under the same token.
+       "/c/#{token}/photo", "/c/#{token}/photo/", "/c/#{token}/photo.jpg", "/c/#{token}/photo?v=1#top",
+       "//c//#{token}//photo//", "/c/#{encoded}/photo", "/c/#{all_encoded}/photo"].each do |path|
         hosts.each do |host|
           expect(described_class.link?("#{host}#{path}")).to be(true), "#{host}#{path}"
         end
@@ -76,10 +79,12 @@ RSpec.describe CatchShare do
 
     it 'link? is false for any other address' do
       others = ['/c/', '/c', '/c/some-channel', "/c/#{token.chop}", "/c/#{token}x", "/c/#{shared_catch.signed_id}",
-                "/c/#{angler.signed_id(purpose: :catch_share)}", "/x/c/#{token}", "/c/#{token}/more", "/C/#{token}",
+                "/c/#{angler.signed_id(purpose: :catch_share)}", "/x/c/#{token}", "/c/#{token}/more",
+                "/c/#{token}/photos", "/c/#{token}/photo/more", "/c/#{token}/more/photo", '/c/some-channel/photo',
+                "/C/#{token}",
                 "/catches/#{token}", "/?next=/c/#{token}", '/c/%FF%FE', '/c/%', ''].map { |path| "https://example.com#{path}" }
 
-      [*others, nil, '', "https://exa mple.com/c/#{token}", 'mailto:dan@example.com'].each do |url|
+      [*others, nil, '', "https://exa mple.com/c/#{token}", 'mailto:dan@example.com', 'mailto:x'].each do |url|
         expect(described_class.link?(url)).to be(false), url.inspect
       end
     end
