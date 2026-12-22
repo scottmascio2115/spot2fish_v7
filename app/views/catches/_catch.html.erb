@@ -7,6 +7,9 @@
         <div class="col-md-4">
           <h5 class="m3-spot-card__title">
             <%= link_to capitalize_name(catch.fish.name), catch_path(catch), data: { turbo_frame: "_top" } %>
+            <% if personal_best_chip?(catch) %>
+              <span class="m3-chip m3-chip--primary" aria-label="Personal best <%= capitalize_name(catch.fish.name) %>"><%= m3_icon('emoji_events') %> PB</span>
+            <% end %>
           </h5>
           <p class="m3-spot-card__meta">
             <%= m3_icon('scale') %>

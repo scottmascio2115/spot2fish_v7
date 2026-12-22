@@ -17,6 +17,10 @@
 
 <div class="row">
   <div class="col-12">
+    <% if @species_summary %>
+      <%= render 'catches/species_summary', rows: @species_summary %>
+    <% end %>
+
     <%= turbo_frame_tag "new_catch" do %>
       <% if @catches.none? %>
         <%= render "catches/empty_state" %>
