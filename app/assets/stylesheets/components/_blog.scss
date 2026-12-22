@@ -1,6 +1,11 @@
 // Public engineering blog (/blog, BlogController). Reading width, plain type,
 // screenshots that fit the column.
 
+.blog-sort {
+  margin: 0 auto 0.5rem;
+  max-width: 44rem;
+}
+
 .blog-list {
   list-style: none;
   margin: 0 auto;
