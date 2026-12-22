@@ -160,6 +160,10 @@ RSpec.describe 'Account deletion', type: :request do
   # a longer history costs no more statements. An account can be deleted only
   # once, so each example deletes two anglers, a small and a large one.
   describe 'statement budget' do
+    # Drop the file-wide sign-in queued above: it would add its own Devise
+    # trackable UPDATE to whichever deletion comes first.
+    before { Warden.test_reset! }
+
     def statements_to_delete(angler)
       sign_in angler
       count_queries(cached: true) { delete user_registration_path }.tap do

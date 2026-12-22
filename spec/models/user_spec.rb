@@ -192,7 +192,7 @@ RSpec.describe User, type: :model do
         destroy_callbacks: model._destroy_callbacks.map(&:filter),
         commit_callbacks: model._commit_callbacks.map(&:filter),
         attachments: model.reflect_on_all_attachments.map(&:name),
-        reportable: model < Reportable,
+        reportable: model.include?(Reportable),
         dependents: model.reflect_on_all_associations.select { |assoc| assoc.options[:dependent] }.map(&:name)
       }
     end
