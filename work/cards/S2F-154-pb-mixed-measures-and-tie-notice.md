@@ -2,6 +2,7 @@
 id: S2F-154
 title: A heavier fish of the same length says what improved, and a length-only catch never beats a weighed-only best
 status: in_review
+status: ready_to_release
 idea: I-121             # the work/ideas.md entry this came from
 branch: card/S2F-154-pb-mixed-measures-and-tie-notice
 depends_on: []          # S2F-150/151/152/153 are all on main
@@ -16,6 +17,8 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
+risk: auto_merge/medium            # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 426
 ---
 
@@ -148,3 +151,92 @@ Untrusted input (Source: release): the diff only stops the two reported outcomes
 
 Review-only principles: 1 ok (the notice names species, values and month only; no spot or coordinates) · 2 n/a (no new signed-out data source; `measured_for` unchanged) · 3 ok (no disables) · 4 n/a · 5 n/a (no controller or form change) · 6 ok (the PB lookup stays after composition; no wall clock) · 7 n/a · 8 n/a · 9 finding (item 2: the criterion 4 non-owner assertions do not fail against a leaking ranking measure) · 10 ok (the non-owner scope keeps `shared_publicly.not_under_review`; Reportable unaffected) · 11 n/a (no new UI; the e2e runs at both viewports) · 12 ok
 - CI gate on head f0e9c1a2: **red**, and only from the known flake I-081 (open, status new). In CI run 51134006451, the `Playwright e2e` check failed on one test: `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile]. It hit the 2-minute test timeout while "waiting for locator('.nested-form-wrapper md-outlined-select').nth(1)", the same stall I-081 describes. The suite printed 1 failed, 223 passed (8.5m), so the S2F-154 journeys passed. This PR touches no trips code, and every other check is green. Per step 9 I did not re-run it; the next push gets a fresh run.
+- CI gate on head f0e9c1a2: **red**, and only from the known flake I-081 (open, status new). In CI run 51134006451, the `Playwright e2e` check failed on one test: `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile]. It hit the 2-minute test timeout while "waiting for locator('.nested-form-wrapper md-outlined-select').nth(1)", the same stall I-081 describes. The suite printed 1 failed, 223 passed (8.5m), so the S2F-154 journeys passed. This PR touches no trips code, and every other check is green. Per step 9 I did not re-run it; the next push gets a fresh run.
+
+## Review
+History: round 1 (base 95300df5, head aced6a0b): changes, 2 findings (CI gate red from a Playwright job timeout; the criterion 4 tests could not fail against a leaked ranking measure). Round 2 (this one).
+
+Verdict: changes
+
+Reviewed on explicit shas: merge-base 7d1dca60, head f0e9c1a2 (origin/main is now 5fca45fa, one commit ahead of the branch). New since round 1: catch-up merge 3374bd4c, test commits 0f53fefe (criterion 4) and f0e9c1a2 (direct PersonalBests::Announcement spec). The merge brought no change to the card's own lines. `bin/catch-up-check` says "not clean" only because main appended to e2e/journeys.spec.ts above the card's block: the card's added lines are the same, and only the hunk header and its context line moved. A full review was done anyway, so this does not matter.
+
+Round 1 finding 2 is resolved. The three criterion 4 tests now use a public 25 in length-only catch, a public 20 in / 4 lb catch and a private 2 lb weight-only catch, so the two measures pick different public winners. I checked this myself. I applied a deliberate leak in `PersonalBests.winners` (`by_weight` from an EXISTS over the owner's unscoped catches) and reverted it afterwards; `git status` is clean. Three examples failed: personal_bests_spec.rb:297, catches_spec.rb:1303 and feed_spec.rb:168. With the real code, the touched specs give 379 examples, 0 failures. The feed and unit specs also cover "public but under review" and "report dismissed", so the not-under-review half of the rule is pinned as well.
+
+1. CI gate is red on f0e9c1a2 (check run 157911912678). The only failing job is `Playwright e2e`, and only one test in it fails: e2e/journeys.spec.ts:662 "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile]. It hit the 2-minute timeout while "waiting for locator('.nested-form-wrapper md-outlined-select').nth(1)" (1 failed, 223 passed). Both S2F-154 journeys passed on desktop and mobile. I accept that this failure is not this card's. It is the same stall I-081 describes: the same test, the same locator and the same `chooseOption` frame, and I-081 is an open health idea (Status: new). The diff touches no trips code, form, view or JavaScript. Per docs/agent_workflow.md ("CI: one signal"), the developer named the check and the idea in `## Dev`, and nobody re-runs the red run. The same paragraph says the card still needs `CI gate` green on its head, and a red gate is never a pass (docs/ci.md). Done looks like: the next push (the catch-up merge with main 5fca45fa, which is due anyway) gives a green `CI gate` on the new head. No code or test change is needed. If the diff on that push is unchanged, a diff-identity re-check is enough to approve.
+
+Optional:
+- The `## Dev` line about the f0e9c1a2 CI run had landed below `## Review` (at the end of the file). I moved it word for word to the end of `## Dev`, after the round 1 fixes.
+- announcement_spec.rb "never names a spot or anything but species, values and the month" is a guard: Announcement never reads spot or bait, so this example fails only because the class is missing before the change. The other four examples pin real rules.
+
+Untrusted input (Source: release): there is nothing new since round 1. The new commits change only spec files, plus the main merge. There is no new host, route, env read, flag or permission. App map: the new spec maps to catches. There are no coverage skips and no mutation.yml change. Tests come before code: f0e9c1a2 adds a direct spec for a class whose rules were already red-first through `announcement_for` in 30abc26a.
+
+Review-only principles: 1 ok (the notice names species, values and month only; the new announcement spec asserts no spot or bait) · 2 n/a (no new signed-out data source; `measured_for` unchanged) · 3 ok (no disables) · 4 n/a · 5 n/a (no controller or form change) · 6 ok (the PB lookup stays after composition; no wall clock) · 7 n/a · 8 n/a · 9 ok (the criterion 4 tests now fail against a leaked measure, checked above) · 10 ok (the non-owner scope keeps `shared_publicly.not_under_review`, pinned by the reported and dismissed cases; Reportable unaffected) · 11 n/a (no new UI; the e2e runs at both viewports) · 12 ok
+
+## Conflicts
+- History: 2026-12-22 catch-up #1 with main 5fca45fa (clean, no conflicts).
+- Files: none conflicted. `git merge --no-edit origin/main` auto-merged; main brought in blog changes (blog controller/helper/model/view/SCSS, blog specs, e2e/pages.spec.ts) and a `docs/app_map.yml` edit that auto-merged with this branch's registry lines.
+- Quick check: `bin/verify --fast` passed (3465 examples, 0 failures; vitest 128 passed). CI gate on 72741193: success.
+- Catch-up: clean (old base 7d1dca60, old head f0e9c1a2, new main 5fca45fa, new head 72741193). bin/catch-up-check exit 0: "registry docs/app_map.yml changed on both sides: allowed".
+- Verdict: resolved
+
+## QA
+History: round 1 (2026-12-22, head 72741193): pass.
+
+Tested on head 72741193 in /home/user/wt/S2F-154 (`CI gate` success on that head; PR open). The proof plan was written from the criteria before reading the code. Every `Verify:` name exists, exercises its criterion and passes: the 7 touched spec files give 379 examples, 0 failures, and `bin/e2e e2e/journeys.spec.ts -g "personal bests"` gives 10 passed (both S2F-154 journeys plus the S2F-150/151/152 ones, desktop and mobile).
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Same length, heavier: both measures named; tie and longer lines unchanged | pass | Verify specs + e2e green. By hand (dev server :3054, `FEATURE_PERSONAL_BESTS=on`, dev login): 22 in / 6 lb (Dec 2) then 22 in / 7 lb showed "New personal best ...: 22 in, 7 lb (was 22 in, 6 lb, December 2026)."; chip moved to the 7 lb card (/tmp/qa154/c1-heavier-desktop.png). QA extras: PATCH to 22 in / 7 lb gives the same line and moves the chip; by weight, an equal weight that is longer reads "5 lb, 20 in (was 5 lb, 18 in, December 2026)."; same length with an unweighed old best reads "Ties ..." (on main it read "New personal best ... 22 in (was 22 in" — the reported bug). |
+| 2 | Length-only never beats weight-only | pass | Verify specs + e2e green. By hand: 9 in after a 5 lb weight-only: plain "Catch was successfully logged."; chip and Your species on 5 lb (/tmp/qa154/c2-length-only-desktop.png, logbook-mobile.png). QA extra: a 300 in length-only catch leaves the chip and "Your species" on the 5 lb. |
+| 3 | Rule holds for logbook chip, Your species, create/update/destroy streams | pass | Verify specs green. QA extras: logging the first weight-only catch (2 lb) streams replacements for both old cards and chips the 20 in / 4 lb, no line; PATCH adding a length to the last weight-only catch moves the chip back to the 25 in, no line. |
+| 4 | Crew chip decides the measure from public, not-under-review catches | pass | Verify specs green (the reviewer proved they fail against a leaked measure). QA extras: profile timeline (`profile_path(owner, type: 'catches')`) chips the public 9 in for the crew and never shows the private 5 lb, while the owner's logbook chips the 5 lb; a viewer the owner blocked sees neither card nor chip. |
+| 5 | One query each; Ruby `best_of` == SQL `winners` | pass | Verify specs green, incl. the feed N+1 example. QA extra: a seeded parity check over 40 generated groups (nil/tied/differing lengths, weights and dates) agrees, and it fails when `sort_key` drops its weight tie-break or `by_weight?` ignores the length check. |
+| 6 | SpotPatterns "Personal best here" names the ranking measure | pass | Verify specs green (`spec/requests/spot_patterns_spec.rb` weighed/inches examples and the existing ones at 56/69/290; unit `#personal_best uses PersonalBests.best_of`). |
+| flag | personal_bests off: nothing PB renders | pass | Existing off examples green; QA extra: a mixed-measures save with the flag stubbed off gives the plain notice, no chip and no Your species. |
+
+Other checks:
+- Unhappy paths: signed out and another angler's PATCH are covered by the existing personal_bests_qa_spec examples (green); blocked viewer and flag off were added above; mobile width covered by the e2e mobile project and the mobile logbook screenshot.
+- Clock: the touched specs plus QA additions (389 examples) were run under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day: 0 failures each. The specs freeze time (`travel_to`).
+- Test worth: the changed files are not in config/mutation.yml. Mentally flipped `>=`/`>` in Announcement: the tie and heavier examples would fail. CI's tests-accompany-code and changed-lines coverage are within the green `CI gate`.
+- QA tests: 9 request examples (new `describe 'Personal bests mixed measures (S2F-154 QA)'` at the end of spec/requests/personal_bests_qa_spec.rb) and 1 unit parity example (end of spec/services/personal_bests_spec.rb). 7 of the 9 request examples fail with main's app files restored; flag-off and blocked are guards. Committing them was blocked by the auto-mode permission check, so they are NOT on the branch: the patch is at /tmp/qa154/S2F-154-qa-tests.patch (rubocop clean, test hygiene clean) and the worktree is clean. No push, so the head is unchanged.
+- Observation, not a failure: an edit that measures the last weight-only catch can switch the group to length and announce against a previous best that has a length (e.g. "40 in (was 10 in, ...)" when the previous 5 lb / 10 in best ranked by weight). The card's DD4 only requires nil when the previous best lacks the measure, so this is within the card.
+- Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over the card's app files and spec files (904 examples, 0 failures; Vitest 75 passed). Not run: full `bin/verify` (CI gate covers it), spec/system locally.
+
+Verdict: pass
+
+## Visual
+History: round 1 (2026-12-22, main d7f2b7eb vs head 72741193): pass.
+
+Setup: scratch DB `spot2fish_visual_s2f_154` (seeded), port 3154, `FEATURE_PERSONAL_BESTS=on FEATURE_SPOT_PATTERNS=on`. The dev-login user (id 1) was also given three catches at its own spot 6: Largemouth Bass 22 in / 6 lb, Black Crappie 5 lb (weight only) and Black Crappie 9 in (length only). Pages: the default list plus `VISUAL_PATHS=/spots/6,/catches/64,/catches/65`, at desktop (Desktop Chrome) and mobile (Pixel 7). A scratch Playwright script, not committed, logged catches from /catches on both builds to capture the notice line, and opened "Your species" on the branch. The catches it logged were deleted after each run.
+
+Comparison: the branch ran twice against the main baseline; 26/26 passed both times, so nothing passed the 1% pixel threshold. The PB and panel changes are too small for that threshold, so I captured the branch screenshots too and compared them by eye with main's (`compare -metric AE`).
+- /catches (desktop, mobile): **intended**. The PB chip moves from the 9 in length-only crappie to the 5.0 lb weight-only one (criterion 2: "the 5 lb catch keeps (or gets ...) the chip"). Expanded "Your species" row reads "Best: — · 5 lb · Dec 2, 2026" (criterion 3). No horizontal overflow (scrollWidth ≤ clientWidth on both).
+- /catches/64 and /catches/65 (desktop, mobile): **intended**. The chip is now on the 5 lb catch page and gone from the 9 in one. Chip markup and card layout are unchanged.
+- /spots/6 "What works here" (desktop, mobile): **intended**. "Personal best here: 29 in Greater Amberjack" becomes "6 lb Largemouth Bass (Dec 1, 2026)": the spot has a weight-only catch, so it ranks by weight (criterion 6, design decision 5). The panel layout is unchanged.
+- Catch notice (desktop, mobile): **intended**. Main: "New personal best Largemouth Bass: 22 in (was 22 in, December 2026)." Branch: "... 22 in, 7 lb (was 22 in, 6 lb, December 2026)." (criterion 1). A 12 in length-only crappie after the 5 lb best: on main "New personal best Black Crappie: 12 in (was 9 in, ...)", on the branch the plain "Catch was successfully logged." (criterion 2). On the phone the longer notice wraps to three lines and stays inside the snackbar, with nothing clipped.
+- /profiles (desktop, mobile): **noise**. The same angler cards appear in a different order. The order comes from the per-login `RankingSeed` (`current_sign_in_at`), which changes with each dev login, and the card touches no profiles code.
+- Unchanged byte for byte: the feed, /spots, /trophies, /trips and /me/edit. The pages before login (/, /discover) and /admin passed both comparison runs.
+- Already on main, not caused by this card: fixed FABs and the bottom nav sit mid-page in full-page captures, and the snackbar covers the FABs on mobile.
+
+Screenshots (the scratch worktree was removed after review, so these files are gone): baseline tmp/visual/S2F-154/baseline/{desktop,mobile}/, branch tmp/visual/S2F-154-branch/baseline/, notices tmp/visual/S2F-154/notice/{main,branch}/.
+
+Verdict: pass
+
+## Risk
+History: round 1 (2026-12-22, head 72741193): auto_merge/medium.
+
+Verdict: auto_merge
+
+- Head 72741193, base origin/main d7f2b7eb (merge-base 5fca45fa; the one newer main commit, #428, touches only work/).
+- Tier medium, 40 structural points (the top of medium; high is over 40): spot_privacy +20 (app/views/spots/_patterns.html.erb), size +20 (784 lines, 15 files).
+- Changed-line coverage 100% (47/47); tier needs 90%. Request specs and a UI test (e2e/journeys.spec.ts) are present, and the new Ruby file has its own spec.
+- Gaps: none.
+- Hard stops: none.
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, system specs cannot start Chrome): 6062 examples, 0 failures, 63 pending. System specs rely on CI: `CI gate` success on 72741193, `RSpec (system)` and `Playwright e2e` included; no failed check.
+- Sanity check of the script, no raise: the spot_privacy hit is the own-spot "What works here" panel choosing which of the angler's own length or weight to print; no new data, route or coordinate output. The non-owner ranking measure is decided over the public, not-under-review scope and is pinned by unit and request specs.
+
+## Review (round 2 close-out)
+- 2026-12-22 orchestrator: round 2's only finding was the red CI gate on f0e9c1a2. The catch-up to 72741193 was clean (`bin/catch-up-check` exit 0, only docs/app_map.yml changed on both sides), the card's diff is unchanged, and CI gate is success on 72741193. Verdict: approve (diff-identity, per round 2's own done-condition).
+
+## Privacy
+- 2026-12-22 privacy-auditor on 72741193: 0 findings. Crew chip: `PersonalBests.measured_for` (personal_bests.rb:100) filters to own or public-and-not-under-review rows before `winners` computes by_weight (BOOL_OR window inside the filtered subquery); feed, profile and catch page go through `for_viewer`. SpotPatterns reads only the user's own catches at the spot. Notice names species, values and month only. Verdict: clean.
