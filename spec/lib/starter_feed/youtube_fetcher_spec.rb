@@ -31,6 +31,24 @@ RSpec.describe StarterFeed::YoutubeFetcher do
     expect { described_class.new(api_key: nil) }.to raise_error(ArgumentError)
   end
 
+  # Runtime env (S2F-125): the default api_key is ENV.fetch('YOUTUBE_API_KEY', nil).
+  it 'reads YOUTUBE_API_KEY by default and refuses to start without it' do
+    allow(ENV).to receive(:fetch).and_call_original
+
+    allow(ENV).to receive(:fetch).with('YOUTUBE_API_KEY', nil).and_return('test-youtube-key')
+    default_fetcher = described_class.new
+    expect(HTTParty).not_to have_received(:get) # construction makes no call
+    default_fetcher.run
+    expect(HTTParty).to have_received(:get).with(
+      described_class::SEARCH_URL, hash_including(query: hash_including(key: 'test-youtube-key'))
+    ).at_least(:once)
+
+    [nil, ''].each do |value|
+      allow(ENV).to receive(:fetch).with('YOUTUBE_API_KEY', nil).and_return(value)
+      expect { described_class.new }.to raise_error(ArgumentError, /YOUTUBE_API_KEY/)
+    end
+  end
+
   describe 'keyword fallback (no personalities)' do
     it 'maps API results to canonical watch URLs shaped for videos.yml' do
       video = fetcher.run.first
