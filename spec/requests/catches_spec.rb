@@ -808,6 +808,21 @@ RSpec.describe 'Catches', type: :request do
     end
 
     describe 'PATCH /catches/:id' do
+      # A browser sends nothing for an unticked box, so without a "0" before it
+      # an angler could never take a shared catch back (S2F-160).
+      it 'turns a shared catch private when the box is unticked on the edit form' do
+        record = create(:catch, :public, user: user)
+        get edit_catch_path(record)
+        fields = response.parsed_body.css('form [name="catch[public]"]')
+        expect(fields.map(&:name)).to eq(%w[input md-checkbox])
+        expect(fields.last.key?('checked')).to be(true)
+
+        # What the form sends with the box unticked: every other field of that name.
+        patch catch_path(record), params: { catch: { public: fields.first['value'], notes: 'Mine again' } }
+
+        expect(record.reload).to have_attributes(public: false, notes: 'Mine again')
+      end
+
       it 'updates the catch' do
         catch = create(:catch, user: user, fish: fish, spot: spot, notes: 'old')
         patch catch_path(catch), params: { catch: { notes: 'new notes' } }
@@ -882,6 +897,45 @@ RSpec.describe 'Catches', type: :request do
 
     # S2F-150 (flag personal_bests): the PB chip on the owner's own cards and
     # the "New personal best" line on save.
+    # S2F-166: the form sends a "0" before the share box, so only a box the
+    # angler touched may change who sees a catch.
+    describe 'who sees a catch after a save' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      # The body a browser posts from the new form: hidden fields always, the
+      # box only when ticked, both in page order (the last value wins).
+      def log_from_new_form(ticked:)
+        get new_catch_path
+        fields = response.parsed_body.css('form [name="catch[public]"]')
+        expect(fields.last.name).to eq('md-checkbox')
+        expect(fields.last.key?('checked')).to be(false)
+        sent = fields.select { |field| field.name == 'input' || ticked }
+        pairs = sent.map { |field| ['catch[public]', field['value']] }
+        pairs += [['catch[fish_id]', fish.id], ['catch[caught_at]', '2026-12-20T08:00']]
+        post catches_path, params: URI.encode_www_form(pairs)
+      end
+
+      it 'logs a private catch when the share box is left unticked' do
+        expect { log_from_new_form(ticked: false) }.to change(user.catches, :count).by(1)
+        expect(Catch.where(user: user).sole.public).to be(false)
+      end
+
+      it 'shares a catch when the box is ticked' do
+        expect { log_from_new_form(ticked: true) }.to change(user.catches, :count).by(1)
+        expect(Catch.where(user: user).sole.public).to be(true)
+      end
+
+      it 'keeps a shared catch shared when an update sends no public value' do
+        record = create(:catch, :public, user: user, fish: fish, spot: spot)
+        patch catch_path(record), params: { catch: { notes: 'Only the notes' } }
+
+        expect(response).to redirect_to(catches_path)
+        expect(record.reload).to have_attributes(public: true, notes: 'Only the notes')
+      end
+    end
+
     describe 'personal bests' do
       include ActiveSupport::Testing::TimeHelpers
 
