@@ -236,7 +236,8 @@ features:
       No invites and no AI: the switched-off invite jobs and trip summary email
       were deleted (S2F-071).
       NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
-      TripForecast (S2F-081): first 5 spots by name, periods on trip days in
+      TripForecast (S2F-081): first 5 spots by name (Trip#ordered_spots; the trip
+      page's spot cards use the same order, S2F-155), periods on trip days in
       the spot's local time, an 8 s NWS budget per frame and a stop after one
       slow unavailable answer; the frame shows spot names only, and 404s
       without calling NWS outside the 7-day window. GET and HEAD are throttled

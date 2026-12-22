@@ -7,6 +7,9 @@
 #   forecast.window   # => :soon (fetch), :later (say when), :ended (no card)
 #   forecast.entries  # => [#<data TripForecast::Entry spot=..., status=:ok, lines=[#<data Line ...>]>, ...]
 #
+# It covers the first MAX_SPOTS spots by name (Trip#ordered_spots); the trip
+# page's spot cards use the same order.
+#
 # NWS forecasts about 7 days ahead, so the card only fetches for a trip under
 # way or starting within today + 6. Positions go to NWS through NwsForecast,
 # which rounds them to 2 decimals first; nothing here renders a position.
@@ -66,7 +69,7 @@ class TripForecast
   def beyond_forecast? = last_day > last_forecast_day
 
   def spots
-    @spots ||= trip.spots.order(:name, :id).limit(MAX_SPOTS).to_a
+    @spots ||= trip.ordered_spots.limit(MAX_SPOTS).to_a
   end
 
   def more_spots? = trip.spots.count > MAX_SPOTS
