@@ -189,3 +189,6 @@ History: round 1 (this one), 2026-12-22, head db1a324b.
 - Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs): 6039 examples, 0 failures, 63 pending. System specs are covered by `CI gate` ("RSpec (system)" success). A first local run was cut off by the scorer's own 590 s timeout and was discarded.
 - `CI gate`: success on db1a324b.
 - Main has moved to 5fca45fa (#416, adds blog styles) since the branch's last merge. A trial merge is conflict-free and `script/bundle_budget.mjs` passes on the merged tree (application.css 21.1 kB of 21.1 kB). There is almost no headroom left, so any further CSS on main before this merges can turn the budget red.
+
+## Privacy
+- 2026-12-22 privacy-auditor on db1a324b: 0 findings. Forecast frame shows spot names, NWS period text and fixed copy only; `ordered_spots` is the same trip association ordered by name; viewer scoping and `spots/_spot` (display_lat/display_long) unchanged. Verdict: clean.

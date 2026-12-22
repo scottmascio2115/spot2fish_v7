@@ -1,7 +1,7 @@
 ---
 id: S2F-154
 title: A heavier fish of the same length says what improved, and a length-only catch never beats a weighed-only best
-status: in_checks
+status: ready_to_release
 idea: I-121             # the work/ideas.md entry this came from
 branch: card/S2F-154-pb-mixed-measures-and-tie-notice
 depends_on: []          # S2F-150/151/152/153 are all on main
@@ -15,7 +15,7 @@ release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap:
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
-risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
+risk: auto_merge/medium            # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 426
 ---
 
@@ -176,3 +176,40 @@ Other checks:
 - Ran: `bin/verify --fast` (passed), `bin/spec-for --no-system` over the card's app files and spec files (904 examples, 0 failures; Vitest 75 passed). Not run: full `bin/verify` (CI gate covers it), spec/system locally.
 
 Verdict: pass
+
+## Visual
+History: round 1 (2026-12-22, main d7f2b7eb vs head 72741193): pass.
+
+Setup: scratch DB `spot2fish_visual_s2f_154` (seeded), port 3154, `FEATURE_PERSONAL_BESTS=on FEATURE_SPOT_PATTERNS=on`. The dev-login user (id 1) was also given three catches at its own spot 6: Largemouth Bass 22 in / 6 lb, Black Crappie 5 lb (weight only) and Black Crappie 9 in (length only). Pages: the default list plus `VISUAL_PATHS=/spots/6,/catches/64,/catches/65`, at desktop (Desktop Chrome) and mobile (Pixel 7). A scratch Playwright script, not committed, logged catches from /catches on both builds to capture the notice line, and opened "Your species" on the branch. The catches it logged were deleted after each run.
+
+Comparison: the branch ran twice against the main baseline; 26/26 passed both times, so nothing passed the 1% pixel threshold. The PB and panel changes are too small for that threshold, so I captured the branch screenshots too and compared them by eye with main's (`compare -metric AE`).
+- /catches (desktop, mobile): **intended**. The PB chip moves from the 9 in length-only crappie to the 5.0 lb weight-only one (criterion 2: "the 5 lb catch keeps (or gets ...) the chip"). Expanded "Your species" row reads "Best: — · 5 lb · Dec 2, 2026" (criterion 3). No horizontal overflow (scrollWidth ≤ clientWidth on both).
+- /catches/64 and /catches/65 (desktop, mobile): **intended**. The chip is now on the 5 lb catch page and gone from the 9 in one. Chip markup and card layout are unchanged.
+- /spots/6 "What works here" (desktop, mobile): **intended**. "Personal best here: 29 in Greater Amberjack" becomes "6 lb Largemouth Bass (Dec 1, 2026)": the spot has a weight-only catch, so it ranks by weight (criterion 6, design decision 5). The panel layout is unchanged.
+- Catch notice (desktop, mobile): **intended**. Main: "New personal best Largemouth Bass: 22 in (was 22 in, December 2026)." Branch: "... 22 in, 7 lb (was 22 in, 6 lb, December 2026)." (criterion 1). A 12 in length-only crappie after the 5 lb best: on main "New personal best Black Crappie: 12 in (was 9 in, ...)", on the branch the plain "Catch was successfully logged." (criterion 2). On the phone the longer notice wraps to three lines and stays inside the snackbar, with nothing clipped.
+- /profiles (desktop, mobile): **noise**. The same angler cards appear in a different order. The order comes from the per-login `RankingSeed` (`current_sign_in_at`), which changes with each dev login, and the card touches no profiles code.
+- Unchanged byte for byte: the feed, /spots, /trophies, /trips and /me/edit. The pages before login (/, /discover) and /admin passed both comparison runs.
+- Already on main, not caused by this card: fixed FABs and the bottom nav sit mid-page in full-page captures, and the snackbar covers the FABs on mobile.
+
+Screenshots (the scratch worktree was removed after review, so these files are gone): baseline tmp/visual/S2F-154/baseline/{desktop,mobile}/, branch tmp/visual/S2F-154-branch/baseline/, notices tmp/visual/S2F-154/notice/{main,branch}/.
+
+Verdict: pass
+
+## Risk
+History: round 1 (2026-12-22, head 72741193): auto_merge/medium.
+
+Verdict: auto_merge
+
+- Head 72741193, base origin/main d7f2b7eb (merge-base 5fca45fa; the one newer main commit, #428, touches only work/).
+- Tier medium, 40 structural points (the top of medium; high is over 40): spot_privacy +20 (app/views/spots/_patterns.html.erb), size +20 (784 lines, 15 files).
+- Changed-line coverage 100% (47/47); tier needs 90%. Request specs and a UI test (e2e/journeys.spec.ts) are present, and the new Ruby file has its own spec.
+- Gaps: none.
+- Hard stops: none.
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, system specs cannot start Chrome): 6062 examples, 0 failures, 63 pending. System specs rely on CI: `CI gate` success on 72741193, `RSpec (system)` and `Playwright e2e` included; no failed check.
+- Sanity check of the script, no raise: the spot_privacy hit is the own-spot "What works here" panel choosing which of the angler's own length or weight to print; no new data, route or coordinate output. The non-owner ranking measure is decided over the public, not-under-review scope and is pinned by unit and request specs.
+
+## Review (round 2 close-out)
+- 2026-12-22 orchestrator: round 2's only finding was the red CI gate on f0e9c1a2. The catch-up to 72741193 was clean (`bin/catch-up-check` exit 0, only docs/app_map.yml changed on both sides), the card's diff is unchanged, and CI gate is success on 72741193. Verdict: approve (diff-identity, per round 2's own done-condition).
+
+## Privacy
+- 2026-12-22 privacy-auditor on 72741193: 0 findings. Crew chip: `PersonalBests.measured_for` (personal_bests.rb:100) filters to own or public-and-not-under-review rows before `winners` computes by_weight (BOOL_OR window inside the filtered subquery); feed, profile and catch page go through `for_viewer`. SpotPatterns reads only the user's own catches at the spot. Notice names species, values and month only. Verdict: clean.
