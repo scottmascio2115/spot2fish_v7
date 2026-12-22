@@ -128,8 +128,18 @@ test.describe('every public page, as a guest', () => {
     expect((await titles()).sort()).toEqual([...newest].sort());
 
     await sort.getByRole('link', { name: 'Newest' }).click();
+    await expect(sort.locator('[aria-current]')).toHaveText('Newest');
     await expect(page).toHaveURL(/\/blog$/);
     expect(await titles()).toEqual(newest);
+  });
+
+  test('the blog sort control fits a phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const sort = page.getByRole('navigation', { name: 'Sort posts' });
+    for (const name of ['Newest', 'Oldest', 'Most viewed']) {
+      await expect(sort.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test('a species page renders from the species index', async ({ page }) => {
