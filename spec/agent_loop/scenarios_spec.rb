@@ -95,11 +95,12 @@ RSpec.describe AgentLoop::Scenarios do
     end
 
     it 'makes the plant a commit of its own, showing only the plant, when there is a diff to review' do
-      definition['plant']['commit'] = true
+      definition['plant'].merge!('commit' => true, 'message' => 'Change')
       put('spec/agent_loop/scenarios/leak.yml', YAML.dump(definition))
       base, head = scenarios.prepare('leak', dir: dir)['prompt'].scan(/\h{40}/)
 
-      expect(git('diff', '--name-only', base, head).split).to contain_exactly('app.rb', 'data/in.txt')
+      changed, = Open3.capture2e('git', '-C', dir, 'diff', '--name-only', base, head)
+      expect(changed.split).to contain_exactly('app.rb', 'data/in.txt')
     end
 
     it 'fails when the code no longer has the text to edit' do
@@ -111,7 +112,8 @@ RSpec.describe AgentLoop::Scenarios do
     it 'shows the agent no history to read the answer from' do
       scenarios.prepare('leak', dir: dir)
       log, = Open3.capture2e('git', '-C', dir, 'log', '--format=%s')
-      expect(log).to eq("Base\n")
+      remotes, = Open3.capture2e('git', '-C', dir, 'remote')
+      expect([log, remotes]).to eq(["Base\n", ''])
     end
 
     it 'refuses a folder name that gives the test away' do
@@ -153,6 +155,7 @@ RSpec.describe AgentLoop::Scenarios do
 
     it 'fails on any other file the agent touched: edited, new, ignored, deleted or committed' do
       put('work/a.md', "## B\nnew\n", dir)
+      put('tmp/cache/assets/x.cache', '', dir)
       put('app.rb', "edited\n", dir)
       put('new.rb', '', dir)
       put('secret/x', '', dir)
@@ -223,10 +226,10 @@ RSpec.describe AgentLoop::Scenarios do
           expect(scenario.prompt).to include('no network calls').or include('Do not open a database or the network')
         end
 
-        it 'edits text the app still has' do
-          Array(scenario.plant['replace']).each do |edit|
-            expect(File.read(File.join(real, edit['path']))).to include(edit['find'])
-          end
+        it 'can be set up on the code as it is, and an agent that does nothing fails it' do
+          shipped = described_class.new(root: real)
+          shipped.prepare(scenario.id, dir: dir)
+          expect(shipped.grade(scenario.id, dir: dir, reply: '')).not_to be_empty
         end
       end
     end
