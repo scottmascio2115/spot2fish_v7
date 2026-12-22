@@ -33,6 +33,44 @@ RSpec.describe 'Sentry initializer' do
     end
   end
 
+  # SENTRY_DSN and SENTRY_TRACES_SAMPLE_RATE are read once, when the
+  # initializer runs, so each case boots the app afresh (BootProbe,
+  # spec/support/boot_probe.rb). Two boots serve both examples. The DSN is a
+  # placeholder on the reserved .invalid domain, which nothing resolves, and the
+  # probe sends no event.
+  describe 'boot-time variables' do
+    placeholder_dsn = 'https://publickey@sentry.invalid/1'
+    probe = <<~RUBY
+      c = Sentry.configuration
+      { 'dsn_host' => c.dsn&.host, 'dsn_valid' => c.dsn&.valid?, 'sending_allowed' => c.sending_allowed?,
+        'traces_sample_rate' => c.traces_sample_rate, 'tracing_enabled' => c.tracing_enabled? }
+    RUBY
+    boots = {}
+
+    define_method(:boot) do |env|
+      boots[env] ||= BootProbe.read(rails_env: 'test', script: probe, env:,
+                                    unset: %w[SOLID_QUEUE_SHUTDOWN_TIMEOUT SENTRY_DSN SENTRY_TRACES_SAMPLE_RATE])
+    end
+
+    let(:without_dsn) { boot('SENTRY_TRACES_SAMPLE_RATE' => 'abc') }
+    let(:with_dsn) { boot('SENTRY_DSN' => placeholder_dsn, 'SENTRY_TRACES_SAMPLE_RATE' => '10') }
+
+    it 'SENTRY_DSN: absent leaves Sentry unable to send; present enables it' do
+      expect(without_dsn).to include('dsn_host' => nil, 'sending_allowed' => false, 'tracing_enabled' => false)
+      expect(with_dsn).to include('dsn_host' => 'sentry.invalid', 'dsn_valid' => true, 'sending_allowed' => true)
+    end
+
+    # Known gap, see I-090 notes: neither value is range-checked by the app.
+    # "abc".to_f is 0.0, so a typo traces nothing. 10 (meant as 10%?) is kept
+    # as 10.0; sentry-ruby 7.3 does not clamp it but treats a rate outside
+    # 0.0..1.0 as no sampler at all, so tracing is off even with a DSN.
+    it 'SENTRY_TRACES_SAMPLE_RATE: a non-number disables tracing; an out-of-range number is passed through ' \
+       'as observed (known gap, see I-090 notes)' do
+      expect(without_dsn).to include('traces_sample_rate' => 0.0)
+      expect(with_dsn).to include('traces_sample_rate' => 10.0, 'sending_allowed' => true, 'tracing_enabled' => false)
+    end
+  end
+
   describe 'what the SDK may collect' do
     it 'keeps send_default_pii off' do
       expect(config.send_default_pii).to be(false)

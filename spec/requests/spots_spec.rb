@@ -34,6 +34,28 @@ RSpec.describe 'Spots', type: :request do
         expect(response.body).not_to include('Someone Elses Spot')
       end
 
+      # Runtime env (S2F-125): the web layout builds the Maps script tag from
+      # ENV['GOOGLE_KEY'] || the :GOOGLE_KEY credential. A blank variable wins
+      # over the credential and leaves `key=` empty (known gap, see I-090 notes).
+      it 'puts GOOGLE_KEY (else the credential) into the Maps script tag' do
+        create(:spot, users: [user], name: 'Maps Key Lake')
+        allow(ENV).to receive(:[]).and_call_original
+        allow(Rails.application.credentials).to receive(:dig).and_call_original
+        allow(Rails.application.credentials).to receive(:dig).with(:GOOGLE_KEY).and_return('test-credential-maps-key')
+        maps_src = lambda do |value|
+          allow(ENV).to receive(:[]).with('GOOGLE_KEY').and_return(value)
+          get spots_path
+          expect(response).to have_http_status(:ok)
+          tags = response.parsed_body.css('script[src*="maps.googleapis.com"]')
+          expect(tags.size).to eq(1)
+          tags.first['src']
+        end
+
+        expect(maps_src.call('test-maps-key')).to include('key=test-maps-key&')
+        expect(maps_src.call(nil)).to include('key=test-credential-maps-key&')
+        expect(maps_src.call('')).to include('js?key=&libraries=places')
+      end
+
       it 'filters by name and sorts via params' do
         create(:spot, users: [user], name: 'Bass Cove')
         create(:spot, users: [user], name: 'Trout Run')
