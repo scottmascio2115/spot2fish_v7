@@ -1,7 +1,7 @@
 ---
 id: S2F-170
 title: A browser that sends Do Not Track or Global Privacy Control loads no Google Analytics or Plausible
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-170-no-analytics-against-the-signal
 depends_on: []
@@ -36,8 +36,8 @@ Each one is observable and has a Verify line naming the test that proves it.
    Verify: integration: `spec/requests/analytics_signal_spec.rb` "loads no Plausible with DNT: 1", and the same for `Sec-GPC`
 3. With no signal, or with `DNT: 0` and `Sec-GPC: 0`, the configured tag loads as it does today.
    Verify: integration: `spec/requests/font_loading_spec.rb` "loads Google Analytics async", "loads Plausible deferred" (existing, unchanged); `spec/requests/analytics_signal_spec.rb` "loads analytics when the headers are present but off" · unit: `spec/controllers/concerns/privacy_signal_spec.rb` "is false without the headers, and for 0"
-4. A cached copy made for a browser without the signal is never used for one with it, or the reverse. Every page sent with `cache_public` or `cache_listing` names `DNT` and `Sec-GPC` in `Vary` and keeps the values Rails adds. A request with the signal that offers the no-signal `ETag` gets a full 200, not a 304, and the reverse; the same signal still gets a 304. `Cache-Control` values do not change.
-   Verify: integration: `spec/requests/public_pages_http_cache_spec.rb` "names the privacy signals in Vary" (`/faq` and `/fishing-spots`), "gives a browser with the signal its own validator" (`/fishing-spots`, both directions), "still answers 304 to the same signal"
+4. A cached copy made for a browser without the signal is never used for one with it, or the reverse, by address or by Back when the browser takes the page from its cache. Every page that can render analytics, publicly cached or not, names `DNT` and `Sec-GPC` in `Vary` and keeps the values Rails adds; so do a refused form shown again and a 304. A request with the signal that offers the no-signal `ETag` gets a full 200, not a 304, and the reverse; the same signal still gets a 304. `Cache-Control` values do not change.
+   Verify: integration: `spec/requests/analytics_signal_spec.rb` "names both headers in Vary on every page that can render analytics" (at least the landing page, sign-in, terms, the public 404 and `/catches`), "names them when a refused form is shown again", "names them on a 304 of a page that is not publicly cached"; `spec/requests/public_pages_http_cache_spec.rb` "names the privacy signals in Vary" (`/faq` and `/fishing-spots`), "gives a browser with the signal its own validator" (`/fishing-spots`, both directions), "still answers 304 to the same signal"
 5. When the signal is switched on in an open tab, the next in-app link is a full page load, so an analytics script loaded earlier is gone. Links after that are ordinary Turbo visits again, on every layout.
    Verify: e2e: `e2e/pages.spec.ts` "switching the privacy signal on reloads the next page once" · integration: `spec/requests/turbo_track_spec.rb` "tracks the privacy signal the same way on every layout" (with each header; none without)
 6. Blog views are still not counted for a browser that sends either signal.
@@ -59,6 +59,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Judge: if criterion 5 turns out to need more than that one tag, or to reload more than once per change of the signal, stop and send it back. It is the one part that can be split off, because the next full page load removes the script anyway.
 - Judge: `flag: none` is an accepted exception to the flag guardrail: nothing changes on screen, and a flag that starts off would keep loading analytics against the signal.
 - Judge: S2F-165 goes live at least 6 hours after this card's release, not together with it (this replaces "or together with it" in the release-order note). `cache_public` lets a browser reuse a page stored before the release for up to 6 hours, with the script in it, so until then the policy sentence is not yet true for everyone.
+- Judge (2026-12-22, after QA round 1): criterion 4 is widened, not split off. Its first sentence already promised this, and the gap came from the card's own design, which named only the publicly cached pages. `PrivacySignal` sets `Vary` in one `before_action` for every `ApplicationController` response, appending and never replacing. This replaces the "`Vary` in both `cache_public` and `cache_listing`" part of the `BasePublicController` line above; its `ETag` part stands. `Cache-Control` stays as it is: no `no-store`, no shorter lifetimes. It is still one PR and six criteria.
+- Judge: QA repeats its Back check by hand in a real browser on the new head, because Playwright's request guard turns the browser cache off and no committed test can show it.
+- Judge: accepted limits. Back to a page the browser still holds in memory brings back the script already running there, until the next link (criterion 5). A page that was not publicly cached and was stored before the release has no `DNT` in `Vary`, so Back may reuse it even after the 6 hours; nothing in the code can recall it. The 6-hour wait for S2F-165 stays as it is.
 
 ## Out of scope
 - The policy text (S2F-165).
@@ -88,11 +91,24 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: PR 427 opened at head `9477c2f4`; quick checks and the relevant e2e pass, `CI gate` not waited for
 - 2026-12-22 reviewer: approve (round 1) at head `9477c2f4`, 0 findings; 7 mutations caught, cached copies and the Turbo reload checked in a browser; `CI gate` still queued, so not yet a merge signal
 - 2026-12-22 qa: fail (round 1) on `9477c2f4`: criteria 1, 2, 3, 5 and 6 pass; 4 fails on pages outside `cache_public`/`cache_listing`: with the signal switched on, Back reuses the stored copy and loads analytics (no `DNT`/`Sec-GPC` in `Vary`). No tests added
+- 2026-12-22 developer: QA's finding on criterion 4 fixed and `origin/main` `5fca45fa` merged, local head `6c89dc07`, **not pushed** (coordinator's hold, macOS runners); quick checks, e2e and the Back check pass
+- 2026-12-22 judge: criterion 4 widened after QA round 1 to every page that can render analytics, not split off; three design lines added. Without it the approved policy sentence is untrue after a press of Back, and the fix is one shared `before_action` in place of two calls. The new head needs a review of that change, QA on criterion 4 and a green `CI gate`
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/427 (head `9477c2f4`, base `7d1dca60`)
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/427 (pushed head `9477c2f4`)
+Local head `6c89dc07`, with `origin/main` `5fca45fa` merged. **Not pushed**: held by the coordinator until PR 408 has its macOS runner. The PR body still describes `9477c2f4`; its `Vary` line needs an update with the push.
+
+Answer to QA round 1:
+1. Back reuses a stored copy (criterion 4): fixed. `PrivacySignal` now sets `Vary` in a `before_action`, so every response of `ApplicationController` names `DNT` and `Sec-GPC`; the two calls in `BasePublicController` are gone, so there is one place. It runs before the action, so the public 404, forms shown again after a refusal, and 304s carry it. It appends to a `Vary` already there, and Rails still adds its own names. The prepended Devise callbacks that run earlier only redirect. The static `public/*.html` error pages have no analytics. `Cache-Control`, the `ETag` rule and the 304 specs are unchanged.
+   - Specs, red in `994e31f6` before the fix: `analytics_signal_spec.rb` "names both headers in Vary on every page that can render analytics" (`the landing page with {}: Vary is ["Accept", "X-Requested-With"]`), "names them when a refused form is shown again" and "names them on a 304 of a page that is not publicly cached" (each `expected ["Accept", "X-Requested-With"] to include "DNT" and "Sec-GPC"`); `privacy_signal_spec.rb` "names both headers in Vary, after any the response already has".
+   - Browser check (Chromium, tag rendered with a made-up id, not committed): load, leave by a full load, switch the signal, Back. Ten pages: `/`, sign-in, terms, the public 404, `/faq`, `/fishing-spots`, `/blog`, `/catches`, `/trips`, `/feed`, each header. Before: 14 of 20 failed, the seven pages QA named. After: 0 of 20. Switching the signal off is right too, and with no change Back still uses the stored copy (0 bytes). Not committed as an e2e test: it needs the browser's cache, which Playwright turns off once `e2e/guard.ts` routes requests.
+   - The text of criterion 4 still names only `cache_public` and `cache_listing`; changing it is the judge's call. The design line that puts `Vary` in `BasePublicController` is superseded by this fix.
+
+Checks on `6c89dc07`, 2026-12-22, all passing: `bin/verify --fast` (2674 examples, 0 failures, 63 pending; Vitest 101 passed), `bin/lint`, brakeman (0 warnings), `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (14/14 lines, 4/4 branch arms), `yarn budget`, `bin/e2e e2e/pages.spec.ts e2e/turbo.spec.ts` (46 passed), and six spec files under the four `SPEC_CLOCK` values. `bin/risk-score`: auto_merge, tier medium, 32 points. `CI gate` has not run on this head.
+
+Round 1, on `9477c2f4`:
 
 Checks on 2026-12-22, all passing: `bin/verify --fast` (2665 examples, 0 failures, 63 pending; Vitest 101 passed), `bin/lint`, brakeman (0 warnings), `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (14/14 lines, 4/4 branch arms), `yarn budget`, and the five new or extended spec files under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
 `CI gate`: not waited for at hand-off. The full suite was not run. `gitleaks` is not installed here, so no local secret scan.

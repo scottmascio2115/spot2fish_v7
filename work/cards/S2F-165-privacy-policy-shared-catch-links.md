@@ -1,7 +1,7 @@
 ---
 id: S2F-165
 title: The privacy policy says what a shared catch link shows and that we note how a new angler found us
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-165-privacy-policy-shared-catch-links
 depends_on: [S2F-160, S2F-161, S2F-163, S2F-168, S2F-170]
@@ -77,21 +77,22 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 orchestrator: Scott chose "Keep it, respect the signal" on the Google Analytics card at 16:47Z. Two changes to the approved text, as quoted on that card: in final text 2 "We do not store the address of the page you came from" becomes "We do not store the address of the page you came from with your account"; and a new paragraph: "We use Google Analytics to understand how people find and use Spot2fish. It sets cookies and receives the address of the page you came from. We do not load it when your browser sends a Do Not Track or Global Privacy Control signal." The code that makes the last sentence true is S2F-170, which must be live first or ship together.
 - 2026-12-22 developer: Scott's two Google Analytics changes in place word for word; `origin/main` merged in; PR 418 now at head c87bb54f, to merge after PRs 408, 413 and 425 and at least 6 hours after S2F-170 (PR 427) is live, with "Last Edited on" set to that day; CI not waited for
 - 2026-12-22 orchestrator: Scott chose "Fix all three" at 18:25Z. Approved word for word: (1) "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish." becomes "We do not allow third-party advertising on Spot2fish. The only third-party tracking is Google Analytics, described under "Automatically Collected Information" above."; (2) the first sentence of the cookie section becomes "We use cookies and similar technologies to operate the service, such as keeping you signed in, and, through Google Analytics, to see how people use it."; (3) the provider list gains "Google Analytics, which measures how people find and use Spot2fish;".
+- 2026-12-22 developer: the three older sentences are fixed word for word, committed locally at da49d277 and not pushed (on the coordinator's word, CI runners); PR 418 on GitHub is still at c87bb54f, its body is already updated
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `c87bb54f06b088f3d1438fa8e7a0d520c4256c25`, base `main` (merged in at `db9457e2`).
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, local head `da49d277185961682a779690a269628f48aa2520`, **not pushed yet** (waiting for the coordinator; GitHub is at `c87bb54f`). Base `main`, merged in at `db9457e2`, one commit behind on 2026-12-22.
 
-**Release order**: after PRs 408, 413 and 425, and at least 6 hours after S2F-170 (PR 427) is live. "Last Edited on" must be the day this goes live: it says 2026-12-22, in the policy and in `spec/requests/home_spec.rb`. If S2F-170 is rolled back, the last sentence of the Google Analytics paragraph must come out.
+**Release order**: after PRs 408, 413 and 425, and at least 6 hours after S2F-170 (PR 427) is live. "Last Edited on" must be the day this goes live: it says 2026-12-22, in the policy and in `spec/requests/home_spec.rb`. If S2F-170 is rolled back, the last sentence of the Google Analytics paragraph must come out. After the push, remove the "held back" line from the PR body.
 
-**Quick checks (2026-12-22, second round)**
-- Passed: `bin/verify --fast` (223 Ruby examples, 20 JS tests), `bin/lint`, `bin/tests-accompany-code --base origin/main`.
-- `spec/requests/home_spec.rb`: 22 examples, 0 failures; the same under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
+**Quick checks (2026-12-22, third round, on the local head)**
+- Passed: `bin/verify --fast` (226 Ruby examples, 20 JS tests), `bin/lint`, `bin/tests-accompany-code --base origin/main`.
+- `spec/requests/home_spec.rb`: 25 examples, 0 failures; the same under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
 - `bin/e2e e2e/pages.spec.ts -g "privacy-policy"`: 3 passed (two sign-in setup tests and the existing page check). Run from a copy of the script with its own ports and Redis database.
 
-**CI gate**: started by the push, not waited for.
+**CI gate**: not run on the local head (not pushed).
 
 **Red first** (`bin/rspec spec/requests/home_spec.rb`)
 - Round 1, commit `6c1f4097` (20 examples, 5 failures):
@@ -103,6 +104,10 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `c87bb54f06b0
 - Round 2, commit `9138826c` (22 examples, 2 failures):
   - "privacy policy explains the signup source": expected the signup paragraph second to last in its section, got "In addition, the Application may collect..."
   - "privacy policy explains Google Analytics right after the signup source": expected "We use Google Analytics...", got "When you create an account..."
+- Round 3, commit `1de0f21b` (25 examples, 3 failures):
+  - "privacy policy names Google Analytics as the only third-party tracking": got "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish."
+  - "privacy policy says cookies are also used through Google Analytics": got "We use cookies and similar technologies that are necessary to operate the service..."
+  - "privacy policy lists Google Analytics among the service providers": got "Our cloud file-storage provider..." in the place before Sentry
 
 **Files**: `app/views/home/privacy_policy.html.erb`, `spec/requests/home_spec.rb`. No new e2e test: the card names the existing page check.
 
@@ -111,18 +116,18 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `c87bb54f06b0
 - Final text 2: the signup word sent against the signal is fixed by PR 425 (S2F-168), which also stops sending the previous page's address to Sentry. Read in its diff, not run.
 - "We do not load it when your browser sends..." becomes true with S2F-170 (PR 427). Read in its diff, not run.
 
-**Older sentences the Google Analytics paragraph makes doubtful** (not changed; for Scott)
-1. "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish": Google Analytics is a third party that records behaviour on the site.
-2. "We use cookies and similar technologies that are necessary to operate the service": analytics cookies are not necessary.
-3. The provider list ("These providers include") does not name Google. The text around it says providers use the data only to serve us and have no independent use of it; that depends on the Google Analytics data-sharing settings.
-4. COPPA, "We do not let third-parties, including ad networks or plug-ins, collect PII from children under 13": analytics loads on public pages before anyone's age is known, and COPPA counts cookie identifiers as personal information.
-5. "You can stop all collection of information by the Application by deleting your account or, on mobile, uninstalling": analytics also runs for visitors without an account.
-6. "Automatically Collected information for up to 24 months": depends on the retention setting in Google Analytics, not checked.
-7. "We honor Do Not Track signals and do not track, plant cookies...": S2F-170 covers analytics, but the app still sets its own session cookie, and `_ga` cookies from earlier visits stay. The section also does not mention Global Privacy Control.
-8. "Users can visit our site anonymously": without a signal, visitors get an analytics cookie identifier.
-9. "Blog view counts": "no cookie is set" and "visits cannot be linked to you or followed from one day to the next" are true of our own counter, but blog pages load Google Analytics too.
-10. "all of which activities will take place in the United States": Google may process data elsewhere; not checked.
-11. "When do we collect information?" lists only things a person does (registering, posting), not simply visiting a page.
+- "The only third-party tracking is Google Analytics" may not be fully true: the landing page (`app/views/home/index.html.erb`, line 165) embeds a video from `www.youtube.com`, which can set YouTube's own cookies. Videos in posts already use `www.youtube-nocookie.com` (`app/models/embeddable_link.rb`). Using that address on the landing page too would bring it closer. The approved text was not changed.
+
+**Older sentences the Google Analytics paragraph makes doubtful** (fixed on Scott's word: third-party tracking, cookies, Google missing from the provider list; the rest stay as they are)
+1. The text around the provider list says providers use the data only to serve us and have no independent use of it: depends on the Google Analytics data-sharing settings, not checked.
+2. COPPA, "We do not let third-parties, including ad networks or plug-ins, collect PII from children under 13": analytics loads on public pages before anyone's age is known, and COPPA counts cookie identifiers as personal information.
+3. "You can stop all collection of information by the Application by deleting your account or, on mobile, uninstalling": analytics also runs for visitors without an account.
+4. "Automatically Collected information for up to 24 months": depends on the retention setting in Google Analytics, not checked.
+5. "We honor Do Not Track signals and do not track, plant cookies...": S2F-170 covers analytics, but the app still sets its own session cookie, and `_ga` cookies from earlier visits stay. The section also does not mention Global Privacy Control.
+6. "Users can visit our site anonymously": without a signal, visitors get an analytics cookie identifier.
+7. "Blog view counts": "no cookie is set" and "visits cannot be linked to you or followed from one day to the next" are true of our own counter, but blog pages load Google Analytics too.
+8. "all of which activities will take place in the United States": Google may process data elsewhere; not checked.
+9. "When do we collect information?" lists only things a person does (registering, posting), not simply visiting a page.
 
 **For the reviewer**
 - The Share button that creates the links is S2F-162 (PR 415). Until it ships, nobody can create one. The age rule is enforced when the link is opened (404 for an angler under 18).

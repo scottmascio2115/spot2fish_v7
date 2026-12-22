@@ -98,6 +98,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 conflict-resolver: resolved (round 3): main `7d1dca60` merged as `51edae23` (both sides' journeys kept), plus `882c0f22`, one spec line naming the `catch_shares/ip` throttle for main's new guard; quick checks pass; catch-up not clean
 - 2026-12-22 reviewer: approve (round 5, code) on `882c0f22`: no app code changed since `9c3a1f43`, journeys conflict resolved with both sides intact, throttle assertion correct, 0 findings; `CI gate` still pending at 17:57Z (iOS UI queued, all else green), must be green before merge; `gate_integrity` stop still stands
 - 2026-12-22 risk-scorer: `882c0f22` against main `7d1dca60`: hard_stop/high (`gate_integrity`, the flag entry only), changed lines 62/62, 0 gaps; `CI gate` still running at 17:59Z (XCUITest queued, no failures)
+- 2026-12-22 conflict-resolver: resolved (round 4): main `5fca45fa` merged as `59c3df1c`, no textual conflicts, no hand edits; quick checks and journeys pass; catch-up not clean (`e2e/pages.spec.ts` changed on both sides)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -171,23 +172,22 @@ Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIU
 - Judge's Back-button note: closed for every link on the page and its 404 (read in code, not reproduced in a browser with real analytics).
 
 ## Conflicts
-Verdict: resolved (2026-12-22, main `7d1dca60` merged into the branch as `51edae23`, then one spec line in `882c0f22`; head `882c0f22`)
+Verdict: resolved (2026-12-22, main `5fca45fa` merged into the branch as `59c3df1c`)
 
-History: round 1, S2F-166 (PR 409), main `32868fd3` merged as `42110f1d`, resolved. Round 2, S2F-138, S2F-152 and PR 410, main `95300df5` merged as `9c3a1f43`, resolved, no hand edits. Round 3, this one: the batch of twelve test-only cards (PR 411). Catch-up not clean in all three.
+History: round 1, S2F-166 (PR 409), main `32868fd3` merged as `42110f1d`, resolved. Round 2, S2F-138, S2F-152 and PR 410, main `95300df5` merged as `9c3a1f43`, resolved, no hand edits. Round 3, test batch PR 411, main `7d1dca60` merged as `51edae23` (`e2e/journeys.spec.ts` conflicted, both sides kept) plus `882c0f22`, one spec line naming the `catch_shares/ip` throttle for main's new guard, resolved. Round 4, this one: blog sorting (PR 416). Catch-up not clean in all four.
 
-- `e2e/journeys.spec.ts` (textual conflict): main (S2F-131) and this card both added journeys at the end of the file. Both kept, main's two "iOS app variant" journeys first, then the three shared-catch ones. This card's 91 added lines are the same as before.
-- `spec/requests/catch_share_throttle_spec.rb` (no textual conflict, but red after the merge): main's new `spec/config/rack_attack_throttles_spec.rb` (S2F-143) requires a spec to name every throttle, and none named `catch_shares/ip`. Added one line to "throttles the 121st request in a minute", as S2F-143 did for the others: `expect(request.env['rack.attack.matched']).to eq('catch_shares/ip')`. A separate commit, `882c0f22`, the only change beyond the merge.
-- `docs/app_map.yml`: both sides' entries kept, merged by git.
-- The other new guards pass without changes: `docs/env_vars.yml` covers this card's flag with `FEATURE_*`. The batch changes no app code.
+Git merged every file without a conflict and nothing was edited by hand. Files both sides changed:
+- `e2e/pages.spec.ts`: main added the blog sorting tests, this card the invalid shared-catch link test. Both kept; this card's added lines are the same as before.
+- `docs/app_map.yml`: main changed the blog notes, this card added the `catch_share` feature. Both kept.
 
-Quick checks on `882c0f22`: `bin/verify --fast` pass (2,919 examples, 0 failures, 63 pending; 141 JS tests); `bin/lint` pass; this card's service, request, throttle, block and sitemap specs plus all of `spec/config`, `spec/initializers`, `spec/routing`, the other throttle specs, `hotwire_native_spec.rb` and the flag specs: 1,472 examples, 0 failures; `bin/e2e` shared-catch journeys and 404 page, "unticking share" and the iOS app variant journeys: 15 passed, setup included, desktop and phone. `yarn budget` pass (`application.css` 20.9 kB of 21.0 kB). `CI gate` on this head not read.
+Meaning: PR 416 wanted readers to sort `/blog`. It changes only blog code and `_blog.scss`, nothing `CatchShare` or its page uses.
+
+Quick checks on `59c3df1c`: `bin/verify --fast` pass (2,919 examples, 0 failures, 63 pending; 141 JS tests) before the push; after it, `bin/lint` pass; this card's specs plus the blog, throttle guard and routing specs: 1,226 examples, 0 failures; `bin/e2e` shared-catch journeys and 404 page, "unticking share" and the blog pages: 15 passed, setup included. `yarn budget` pass: `application.css` is about 20,740 of 21,000 bytes gzipped, both sides' styles included. `CI gate` on this head not read.
 
 Catch-up: not clean
-Old base `95300df524f95b09df3c9d2c93a631eac96033b9`, old head `9c3a1f436c738bacbe9e1337a6ba298290163f46`, new main `7d1dca60b457f8eb7ab7e8422cab02293bac6ecf`, new head `882c0f22f8369e989d17c89ade6fb21c6421b683`. Reasons from `bin/catch-up-check`:
-- merging the old head with the new main conflicts
-- main changed `e2e/journeys.spec.ts`, which the card's diff touches
-- the card's diff of `e2e/journeys.spec.ts` differs after the catch-up
-- the card's diff of `spec/requests/catch_share_throttle_spec.rb` differs after the catch-up
+Old base `7d1dca60b457f8eb7ab7e8422cab02293bac6ecf`, old head `882c0f22f8369e989d17c89ade6fb21c6421b683`, new main `5fca45fa99854271efbf3f36592885b9bf35b838`, new head `59c3df1c2ffb951dc9c730064c96b147eae5f481`. Reasons from `bin/catch-up-check`:
+- main changed `e2e/pages.spec.ts`, which the card's diff touches
+- the card's diff of `e2e/pages.spec.ts` differs after the catch-up
 - (registry `docs/app_map.yml` changed on both sides: allowed)
 
 ## QA
