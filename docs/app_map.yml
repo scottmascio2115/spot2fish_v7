@@ -1123,7 +1123,8 @@ features:
       Posts are Markdown files in content/blog/; the weekly LinkedIn post links
       the newest one. View counts (BlogPageView): one per visitor per day per
       page, posts and the index, shown under a post's title from 100 views and
-      on /admin always.
+      on /admin always. Readers can sort the index newest first (default),
+      oldest first or by most views (?sort=oldest, ?sort=views).
     routes: [/blog, /blog/:slug, /blog/views, /blog/:slug/views]
     code:
       - app/controllers/blog_controller.rb
@@ -1157,7 +1158,9 @@ features:
       never the IP, browser string or a cookie (privacy policy "Blog view
       counts"). The index count is admin-only; a post's count prints under its
       title from BlogPageView::PUBLIC_THRESHOLD (100, Scott 2026-12-21), up to
-      an hour stale behind cache_public. Admin panel: admin/dashboard/_blog_views
+      an hour stale behind cache_public. The most-views order uses every post's
+      true total, so it shows the ranking, not the number, of posts below the
+      threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
       (AdminMetrics#blog_view_stats).
 
   - id: starter_feed

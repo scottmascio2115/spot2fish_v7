@@ -18,11 +18,16 @@ require 'yaml'
 # /blog lists the most recent post first (Scott, 2026-12-21). Posts with the
 # same date go by the `position` front matter, the later one in the series
 # first (`position` is the post's number in the series, work/announcements/series.md).
+# Readers can also sort it oldest first or by most views (.sorted).
 class BlogPost
   DIR = Rails.root.join('content/blog')
   SECTIONS = ['Problem', 'Solution', 'Product lesson learned', 'Technical lesson learned'].freeze
   FRONT_MATTER = /\A---\s*\n(.*?)\n---\s*\n(.*)\z/m
   SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
+
+  # Orders /blog offers (?sort=); anything else is DEFAULT_SORT.
+  DEFAULT_SORT = 'newest'
+  SORTS = [DEFAULT_SORT, 'oldest', 'views'].freeze
 
   attr_reader :slug, :title, :date, :summary, :body, :cover, :cover_alt, :path, :position
 
@@ -33,6 +38,17 @@ class BlogPost
   end
 
   def self.published(dir = DIR) = all(dir).select(&:published?)
+
+  # `posts` in one of SORTS. `view_totals` is slug => views (BlogPageView.totals);
+  # posts with equally many views go newest first.
+  def self.sorted(posts, sort, view_totals = {})
+    newest = posts.sort_by(&:newest_first)
+    case sort
+    when 'oldest' then newest.reverse
+    when 'views' then newest.sort_by.with_index { |post, index| [-view_totals.fetch(post.slug, 0), index] }
+    else newest
+    end
+  end
 
   def self.find_published!(slug, dir = DIR)
     published(dir).find { |post| post.slug == slug } ||
