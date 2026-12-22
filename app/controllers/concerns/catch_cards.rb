@@ -18,7 +18,7 @@ module CatchCards
   def with_personal_best(notice) = @personal_bests ? @personal_bests.notice(notice, @catch) : notice
 
   # Which of the catches a response renders get the Share button, and which of
-  # those say their photo is still being checked.
+  # those say the link shows their photo only after an automatic check.
   def offer_share(catches)
     @shareable_ids = CatchShare.shareable_ids(current_user, catches)
     shareable = catches.select { |record| @shareable_ids.include?(record.id) }
