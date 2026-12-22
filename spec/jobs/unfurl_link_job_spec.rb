@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require 'turbo/broadcastable/test_helper'
+require 'webmock/rspec/matchers'
 
 RSpec.describe UnfurlLinkJob, type: :job do
   include Turbo::Broadcastable::TestHelper
@@ -115,6 +116,36 @@ RSpec.describe UnfurlLinkJob, type: :job do
 
         expect(PublicPageFetcher).to have_received(:fetch).once
         expect(preview).to all(be_nil)
+      end
+
+      # Through the real fetcher: the check needs the address it ended at, after
+      # every hop, not the one that was pasted or the one the redirect spelled.
+      context 'when real redirects are followed' do
+        include WebMock::API
+        include WebMock::Matchers
+
+        around do |example|
+          WebMock.enable!
+          WebMock.disable_net_connect!
+          example.run
+        ensure
+          WebMock.allow_net_connect!
+          WebMock.reset!
+          WebMock.disable!
+        end
+
+        it 'stores nothing when a chain of redirects ends at a shared catch' do
+          share_path = URI(share_url).path
+          stub_request(:get, post.link_url).to_return(status: 301, headers: { 'Location' => 'http://spot2fish.com/x' })
+          stub_request(:get, 'http://spot2fish.com/x')
+            .to_return(status: 302, headers: { 'Location' => "/x/..#{share_path}?utm_source=short" })
+          page = stub_request(:get, "http://spot2fish.com#{share_path}?utm_source=short").to_return(body: html)
+
+          described_class.new.perform(post.id)
+
+          expect(page).to have_been_requested.once
+          expect(preview).to all(be_nil)
+        end
       end
 
       it "still unfurls another site's /c/ page" do
