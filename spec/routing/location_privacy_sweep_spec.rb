@@ -33,6 +33,10 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'catch_shares#show' => lambda {
       [public_catch, honey_catch, private_catch].map { |record| catch_share_path(CatchShare.token_for(record)) }
     },
+    'catch_shares#photo' => lambda {
+      attach_screened_photo(public_catch)
+      [catch_share_photo_path(CatchShare.token_for(public_catch))]
+    },
     'catches#new' => -> { [new_catch_path] },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
     'bite_mode#show' => lambda {

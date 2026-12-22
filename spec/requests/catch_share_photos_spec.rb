@@ -1,0 +1,390 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# The photo of a shared catch, /c/<token>/photo, and its place on the page and
+# in the link preview (S2F-161). It answers anyone who holds the link, so it is
+# shown only once screened, asks every rule of the page again on each request,
+# and gives away neither where the file is stored nor what the camera wrote in it.
+RSpec.describe 'Shared catch photo', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
+  around { |example| freeze_time { example.run } }
+
+  let(:angler) { create(:user, display_name: 'Dan') }
+  let(:shared_catch) do
+    create(:catch, :public, user: angler, fish: create(:fish, name: 'Walleye'), spot: nil, length: 24.0)
+  end
+  let(:token) { shared_catch.signed_id(purpose: :catch_share) }
+  let(:link) { "/c/#{token}" }
+  let(:photo_link) { "#{link}/photo" }
+  let(:page_photo) { response.parsed_body.at_css('main img') }
+
+  def meta(name)
+    response.parsed_body.at_css("meta[property='#{name}'], meta[name='#{name}']")['content']
+  end
+
+  # The headers of the page (S2F-160), on every answer of the photo.
+  def expect_private_headers
+    expect(response.headers['X-Robots-Tag']).to eq('noindex, noarchive')
+    expect(response.headers['Cache-Control'].split(', ')).to include('no-store')
+    expect(response.headers['Cache-Control']).not_to include('public')
+    expect(response.headers['Referrer-Policy']).to eq('strict-origin')
+  end
+
+  def expect_photo
+    get photo_link
+
+    expect(response).to have_http_status(:ok)
+    expect(TestImages.jpeg?(response.body)).to be(true)
+  end
+
+  # Empty, whatever the reason.
+  def expect_no_photo(path = photo_link)
+    get path
+
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).to be_empty
+    expect_private_headers
+  end
+
+  def expect_page_without_photo
+    get link
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.at_css('main').text).to include('Walleye')
+    expect(page_photo).to be_nil
+    expect(response.body).not_to include('/photo')
+    expect([meta('og:image'), meta('twitter:image')]).to all(include('logo_black'))
+  end
+
+  describe 'a photo that passed screening' do
+    it 'serves a screened photo as a JPEG' do
+      attach_screened_photo(shared_catch, bytes: TestImages.png(width: 2400, height: 1600), filename: 'big.png')
+
+      expect_photo
+      expect(response.media_type).to eq('image/jpeg')
+      expect(TestImages.dimensions(response.body)).to eq([1200, 800])
+    end
+
+    it 'caps the longer side of an upright photo and never enlarges a small one' do
+      attach_screened_photo(shared_catch, bytes: TestImages.png(width: 700, height: 1400), filename: 'tall.png')
+      expect_photo
+      expect(TestImages.dimensions(response.body)).to eq([600, 1200])
+
+      attach_screened_photo(shared_catch, bytes: TestImages.png(width: 64, height: 48), filename: 'small.png')
+      expect_photo
+      expect(TestImages.dimensions(response.body)).to eq([64, 48])
+    end
+
+    it 'serves one still picture of an animated GIF' do
+      attach_screened_photo(shared_catch, bytes: TestImages.gif, filename: 'moving.gif')
+
+      expect_photo
+    end
+
+    it 'runs ImageMagick once per photo' do
+      attach_screened_photo(shared_catch)
+      allow(MiniMagick).to receive(:convert).and_call_original
+
+      2.times { expect_photo }
+
+      expect(MiniMagick).to have_received(:convert).once
+    end
+
+    it 'the preview image is the share photo URL' do
+      attach_screened_photo(shared_catch)
+
+      get link
+
+      expect([meta('og:image'), meta('twitter:image')]).to all(eq("http://www.example.com#{photo_link}"))
+      expect(page_photo['src']).to eq(photo_link)
+      expect(page_photo['alt']).to eq('Walleye caught by Dan')
+      expect(response.parsed_body.css('main a[href*="photo"], main .m3-zoomable')).to be_empty
+    end
+
+    it 'answers with the photo whatever format is asked for' do
+      attach_screened_photo(shared_catch)
+
+      ["#{photo_link}.png", "#{photo_link}.json"].each do |path|
+        get path
+        expect(response.media_type).to eq('image/jpeg')
+      end
+      head photo_link
+      expect(response).to have_http_status(:ok)
+      expect_private_headers
+    end
+
+    # The page is what says an angler came from a shared catch; chat apps and
+    # pages that embed the photo are not visits.
+    it 'does not count as arriving from a shared catch' do
+      attach_screened_photo(shared_catch)
+
+      expect_photo
+
+      expect(session[:signup_ref]).to be_nil
+    end
+  end
+
+  describe 'a photo that did not pass screening' do
+    it '404s an unscreened, failed or flagged photo' do
+      [nil, 'failed', 'flagged'].each do |verdict|
+        attach_screened_photo(shared_catch, verdict: verdict)
+        expect_no_photo
+      end
+    end
+
+    it '404s for a catch with no photo' do
+      expect_no_photo
+    end
+
+    it 'falls back to the logo' do
+      expect_page_without_photo
+
+      [nil, 'failed', 'flagged'].each do |verdict|
+        attach_screened_photo(shared_catch, verdict: verdict)
+        expect_page_without_photo
+      end
+    end
+
+    it 'shows it on the next load once the verdict is safe' do
+      blob = attach_screened_photo(shared_catch, verdict: 'failed')
+      expect_no_photo
+
+      PhotoScreening.record_verdict(blob.id, safe: true)
+
+      expect_photo
+      get link
+      expect(page_photo['src']).to eq(photo_link)
+    end
+
+    it 'hides a replaced photo until it is screened' do
+      attach_screened_photo(shared_catch, bytes: TestImages.png(width: 90, height: 60), filename: 'first.png')
+      expect_photo
+
+      second = attach_screened_photo(shared_catch, bytes: TestImages.png(width: 50, height: 70),
+                                                   filename: 'second.png', verdict: nil)
+      expect_no_photo
+      expect_page_without_photo
+
+      PhotoScreening.record_verdict(second.id, safe: true)
+      expect_photo
+      expect(TestImages.dimensions(response.body)).to eq([50, 70])
+    end
+
+    it '404s once the photo is removed' do
+      attach_screened_photo(shared_catch)
+      expect_photo
+
+      shared_catch.photo.purge
+
+      expect_no_photo
+      expect_page_without_photo
+    end
+
+    it '404s a file that is missing from storage, before and after the first request' do
+      blob = attach_screened_photo(shared_catch)
+      expect_photo
+      stored = blob.variant_records.sole.image.blob
+      stored.service.delete(stored.key)
+      expect_no_photo
+
+      blob = attach_screened_photo(shared_catch)
+      blob.service.delete(blob.key)
+      expect_no_photo
+    end
+  end
+
+  # Every rule of the page (S2F-160, criterion 2), asked again for the photo.
+  # Each starts from a photo that is served, so it is the rule that closes it.
+  describe 'when the link does not work' do
+    before do
+      attach_screened_photo(shared_catch)
+      expect_photo
+    end
+
+    it 'answers 404 when the catch is private from the start' do
+      private_catch = create(:catch, user: angler, spot: nil)
+      attach_screened_photo(private_catch)
+
+      expect_no_photo("/c/#{private_catch.signed_id(purpose: :catch_share)}/photo")
+    end
+
+    it 'answers 404 when the catch was turned private after sharing, for its own angler too' do
+      shared_catch.update!(public: false)
+      expect_no_photo
+
+      sign_in angler
+      expect_no_photo
+    end
+
+    it 'answers 404 when the catch was turned private, to someone who holds a copy of the photo' do
+      seen = { 'If-None-Match' => response.headers['ETag'] || '*', 'If-Modified-Since' => 1.day.from_now.httpdate }
+      shared_catch.update!(public: false)
+
+      get photo_link, headers: seen
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'answers 404 when the catch has a pending report' do
+      create(:report, reportable: shared_catch)
+      expect_no_photo
+    end
+
+    it 'answers 404 when the catch was deleted' do
+      shared_catch.destroy!
+      expect_no_photo
+    end
+
+    it 'answers 404 when the angler deleted their account' do
+      angler.destroy!
+      expect_no_photo
+    end
+
+    it 'answers 404 when the angler is suspended from posting' do
+      create_list(:post, 3, user: angler).each { |post| create(:report, reportable: post) }
+      expect(angler).to be_posting_suspended
+      expect_no_photo
+    end
+
+    it 'answers 404 when the angler is a smoke-test account' do
+      angler.update_columns(smoke_test: true)
+      expect_no_photo
+    end
+
+    it 'answers 404 when the angler is under 18' do
+      angler.update!(birthdate: 18.years.ago.to_date + 1)
+      expect_no_photo
+
+      angler.update!(birthdate: 18.years.ago.to_date)
+      expect_photo
+    end
+
+    it 'answers 404 when the viewer blocked the angler or the angler blocked the viewer' do
+      blocker = create(:user)
+      blocked = create(:user)
+      blocker.block(angler)
+      angler.block(blocked)
+
+      [blocker, blocked].each do |viewer|
+        sign_in viewer
+        expect_no_photo
+      end
+      sign_in create(:user)
+      expect_photo
+    end
+
+    it 'answers 404 when the flag is off for the angler' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:catch_share_link, angler).and_return(false)
+      expect_no_photo
+    end
+
+    it 'answers 404 when the token is malformed, altered or signed for another purpose' do
+      ['nope', shared_catch.id.to_s, "#{token}x", token.swapcase, shared_catch.signed_id,
+       shared_catch.signed_id(purpose: :other), '%00', '%FF', '%3Cscript%3E'].each do |bad|
+        expect_no_photo("/c/#{bad}/photo")
+      end
+    end
+  end
+
+  it 'works again once public or allowed, and for an angler with no birthdate' do
+    attach_screened_photo(shared_catch)
+    shared_catch.update!(public: false)
+    expect_no_photo
+    shared_catch.update!(public: true)
+    expect_photo
+
+    report = create(:report, reportable: shared_catch)
+    expect_no_photo
+    report.destroy!
+    expect_photo
+
+    angler.update_columns(birthdate: nil)
+    expect_photo
+  end
+
+  describe 'what it gives away' do
+    let(:filename) { 'Honeyhole-dock-46.78.jpg' }
+
+    it 'links to no storage URL' do
+      blob = attach_screened_photo(shared_catch, filename: filename)
+      expect_photo # makes the rendition, whose own key must stay out too
+      hidden = [blob, blob.variant_records.sole.image.blob].flat_map { |file| [file.key, file.signed_id] }
+      photo_headers = response.headers.to_h.to_s
+      expect(response.location).to be_nil
+
+      get link
+
+      [response.body, response.headers.to_h.to_s, photo_headers].each do |text|
+        expect(text).not_to include(*hidden, 'active_storage', 'blob.core.windows.net', 'Honeyhole', '46.78')
+      end
+    end
+
+    it 'names the file catch.jpg' do
+      attach_screened_photo(shared_catch, filename: filename)
+
+      expect_photo
+
+      expect(response.headers['Content-Disposition'])
+        .to eq(%(inline; filename="catch.jpg"; filename*=UTF-8''catch.jpg))
+    end
+
+    # Run by ImageMagick, as in production (config/environments/test.rb).
+    it 'serves no metadata from an original that carries GPS' do
+      { 'gps.jpg' => 'TestCam', 'gps.png' => nil }.each do |name, camera|
+        original = file_fixture(name).binread
+        blob = attach_screened_photo(shared_catch, bytes: original, filename: name)
+        # The stored file still has it all: only the rendition is clean.
+        expect(blob.download).to eq(original)
+        expect(MiniMagick::Image.read(original).exif.keys).to include('GPSLatitude', 'GPSLongitude')
+        expect(original).to include(camera) if camera
+
+        expect_photo
+
+        expect(PhotoMetadata.exif(response.body)).to be_nil
+        expect(MiniMagick::Image.read(response.body).exif).to be_empty
+        expect(response.body).not_to match(/exif|gps|xmp|adobe|photoshop|TestCam|Fixture/in)
+        expect(blob.variant_records.sole.image.download).to eq(response.body)
+      end
+    end
+
+    # The camera's orientation tag goes with the rest, so the picture itself is
+    # turned upright first. gps.jpg says "turn me a quarter" and is square; this
+    # one is not, so a lost turn shows in its size.
+    it 'turns a photo upright before dropping the tag that says how' do
+      sideways = sideways_jpeg
+      expect(PhotoMetadata.exif(sideways)).to include(orientation: 6)
+      attach_screened_photo(shared_catch, bytes: sideways)
+
+      expect_photo
+
+      expect(TestImages.dimensions(response.body)).to eq([40, 80])
+      expect(PhotoMetadata.exif(response.body)).to be_nil
+    end
+
+    # 80 x 40 pixels behind the EXIF block of gps.jpg (orientation 6).
+    def sideways_jpeg
+      gps = file_fixture('gps.jpg').binread
+      start = gps.index("\xFF\xE1".b)
+      exif_segment = gps[start, 2 + gps[start + 2, 2].unpack1('n')]
+      plain = MiniMagick::Image.read(TestImages.png(width: 80, height: 40)).format('jpg').to_blob
+      plain[0, 2] + exif_segment + plain[2..]
+    end
+
+    it 'keeps the token out of the logged path' do
+      attach_screened_photo(shared_catch)
+      expect_photo
+
+      expect(StructuredLog.scrub_path(request.path, request.path_parameters)).to eq('/c/[FILTERED]/photo')
+    end
+  end
+
+  it 'sends noindex and no-store on 200 and 404' do
+    attach_screened_photo(shared_catch)
+    expect_photo
+    expect_private_headers
+
+    expect_no_photo('/c/nope/photo')
+  end
+end

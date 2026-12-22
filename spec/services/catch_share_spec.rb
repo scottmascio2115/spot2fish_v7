@@ -162,6 +162,38 @@ RSpec.describe CatchShare do
     end
   end
 
+  describe '#photo' do
+    def photo
+      described_class.new(Catch.find(shared_catch.id)).photo
+    end
+
+    it 'photo is present only with a safe verdict for the current file' do
+      expect(photo).to be_nil
+
+      first = attach_screened_photo(shared_catch, verdict: nil)
+      expect(photo).to be_nil
+      %w[failed flagged].each do |status|
+        PhotoScreening.find_or_initialize_by(blob: first).update!(status: status)
+        expect(photo).to be_nil, status
+      end
+      PhotoScreening.record_verdict(first.id, safe: true)
+      expect(photo.blob).to eq(first)
+
+      # A verdict is about one file, not about the catch.
+      second = attach_screened_photo(shared_catch, verdict: nil)
+      expect(photo).to be_nil
+      PhotoScreening.record_verdict(second.id, safe: true)
+      expect(photo.blob).to eq(second)
+    end
+
+    it 'is not shown unscreened where moderation is switched off' do
+      expect(ContentModerationService).not_to be_enabled
+      attach_screened_photo(shared_catch, verdict: nil)
+
+      expect(photo).to be_nil
+    end
+  end
+
   describe 'the words on the page and in its preview' do
     it 'titles the catch by length, else by weight, else by species' do
       expect(share.title).to eq('24 in walleye, caught by Dan')
