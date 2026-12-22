@@ -549,6 +549,11 @@ features:
       - spec/javascript/controllers/composer_controller.test.js
       - spec/javascript/controllers/lightbox_controller.test.js
     skills: [frontend]
+    notes: >-
+      Post#previewable_link? decides who fetches, waits for and stores a link
+      preview: web links, never a shared catch (CatchShare.link?), whose card
+      has a fixed title. UnfurlLinkJob also stores nothing when a link
+      redirects to a shared catch.
 
   - id: comments
     name: Comments
@@ -1075,6 +1080,10 @@ features:
       200 and 404 are noindex, no-store, strict-origin and load no analytics;
       turbo-root /c (layouts/_turbo_meta) makes links from the page full page
       loads, so analytics on the landing page never sees the token via Back.
+      turbo-visit-control reload does the same for a Turbo visit into the page,
+      but not into a 404, so in-app links to /c/ need target=_blank or
+      data-turbo=false. CatchShare.link? spots a share link by its signature,
+      with no query; posts use it to keep no copy of the catch (S2F-167).
       A signed-out visit to a working link remembers signup ref catch_share.
       Throttled at 120 a minute per address (rack_attack.rb). No photo yet
       (S2F-161); no page hands out a link yet (S2F-162).

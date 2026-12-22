@@ -2455,6 +2455,7 @@ test.describe('angler journeys', () => {
       user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
     });
     const angler = await signedInPage(browser, anglers.angler);
+    await angler.goto('/feed'); // waits for the deferred bundle: an earlier click on the composer opens nothing
     const body = `Shared link ${run}`;
     await angler.locator('.m3-composer__trigger').click();
     await typeInto(angler, '#post_body', body);

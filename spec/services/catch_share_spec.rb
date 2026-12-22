@@ -64,10 +64,11 @@ RSpec.describe CatchShare do
     it 'link? knows a share link by its signed token, on any host, with a trailing slash, suffix or query' do
       encoded = token.sub('--', '%2D%2d')
       all_encoded = token.each_byte.map { |byte| format('%%%02X', byte) }.join
+      hosts = %w[https://spot2fish.com https://WWW.example.com http://127.0.0.1:3000]
       ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "/c/#{token}.json/", "/c/#{token}?utm_source=x#top",
        "//c/#{token}", "/c//#{token}", "///c///#{token}//", "/c/#{encoded}", "/c/#{all_encoded}",
        "/c//#{encoded}.html?x=1"].each do |path|
-        %w[https://spot2fish.com https://WWW.example.com http://127.0.0.1:3000].each do |host|
+        hosts.each do |host|
           expect(described_class.link?("#{host}#{path}")).to be(true), "#{host}#{path}"
         end
       end

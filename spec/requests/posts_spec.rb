@@ -119,7 +119,9 @@ RSpec.describe 'Posts', type: :request do
   # S2F-167: such a post keeps no copy of the catch, so its card says nothing
   # about it and never waits for a preview.
   describe 'a shared-catch link' do
-    let(:shared) { create(:catch, :public, user: create(:user, display_name: 'Dan Share'), fish: create(:fish, name: 'Walleye')) }
+    let(:shared) do
+      create(:catch, :public, user: create(:user, display_name: 'Dan Share'), fish: create(:fish, name: 'Walleye'))
+    end
     let(:url) { catch_share_url(CatchShare.token_for(shared)) }
     let(:card) { response.parsed_body.at_css('.m3-post-card__link-card') }
 
