@@ -95,6 +95,10 @@ RSpec.describe 'Sentry initializer' do
       end
     end
 
+    it 'keeps the redirect target out of redirect breadcrumbs' do
+      expect(items['redirect_to.action_controller']).to eq([:status])
+    end
+
     it 'keeps cache keys out of every cache and fragment breadcrumb' do
       cache_items = items.select { |name, _| name.start_with?('cache_') || name.include?('_fragment') }
 
@@ -132,11 +136,15 @@ RSpec.describe 'Sentry initializer' do
       expect(config.before_send_transaction).to be(config.before_send)
     end
 
-    it 'drops the Referer query string and returns the event itself' do
-      event = error_event('HTTP_REFERER' => 'https://www.example.com/discover?lat=27.95&lng=-82.45')
+    it 'removes the Referer and returns the event itself' do
+      event = error_event('HTTP_REFERER' => 'https://www.example.com/discover?lat=27.95&lng=-82.45',
+                          'HTTP_USER_AGENT' => 'SpecBrowser/1.0')
+      others = event.request.headers.except('Referer')
+      expect(event.request.headers).to have_key('Referer')
 
       expect(config.before_send.call(event, {})).to be(event)
-      expect(event.request.headers['Referer']).to eq('https://www.example.com/discover')
+      expect(event.request.headers).to eq(others)
+      expect(others).to include('User-Agent' => 'SpecBrowser/1.0')
     end
 
     it 'passes through an event with no Referer' do

@@ -123,10 +123,51 @@ RSpec.describe 'Sign-up source', type: :request do
     end
 
     it 'records the ref when the privacy headers are present but off' do
-      get root_path(ref: 'catch_share'), headers: { 'DNT' => '0', 'Sec-GPC' => '0' }
-      sign_up
+      off = { 'DNT' => '0', 'Sec-GPC' => '0' }
+      get root_path(ref: 'catch_share'), headers: off
+      sign_up(headers: off)
 
       expect(angler.signup_source).to eq('catch_share')
+    end
+
+    # S2F-168: the signal counts on every request that reads or sets the word,
+    # not only on the one that brings it.
+    it 'stores nothing when the sign-up itself sends Do Not Track or Global Privacy Control' do
+      %w[DNT Sec-GPC].each_with_index do |header, index|
+        reset!
+        get root_path(ref: 'catch_share')
+        expect(session[:signup_ref]).to eq('catch_share')
+
+        email = "angler#{index}@example.com"
+        expect { sign_up(email: email, headers: { header => '1' }) }.to change(User, :count).by(1)
+        expect(angler(email).signup_source).to be_nil, "#{header}: 1 stored the word"
+        expect(session[:signup_ref]).to be_nil
+      end
+    end
+
+    it 'forgets the word after a refused attempt with the signal on' do
+      %w[DNT Sec-GPC].each_with_index do |header, index|
+        reset!
+        get root_path(ref: 'catch_share')
+        email = "angler#{index}@example.com"
+        expect { sign_up(email: email, headers: { header => '1' }, password_confirmation: 'different') }
+          .not_to change(User, :count)
+        sign_up(email: email)
+
+        expect(angler(email).signup_source).to be_nil, "#{header}: 1 left the word behind"
+      end
+    end
+
+    it 'forgets the word when a later visit sends the signal' do
+      %w[DNT Sec-GPC].product(%i[root_path new_user_registration_path]).each_with_index do |(header, page), index|
+        reset!
+        get root_path(ref: 'catch_share')
+        get public_send(page), headers: { header => '1' }
+        expect(response).to have_http_status(:ok)
+        sign_up(email: "angler#{index}@example.com")
+
+        expect(angler("angler#{index}@example.com").signup_source).to be_nil, "#{header}: 1 on #{page} kept the word"
+      end
     end
 
     it 'signs the angler up without a source when the session holds a word this release does not know' do
