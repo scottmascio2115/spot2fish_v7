@@ -177,4 +177,131 @@ RSpec.describe 'Personal bests (QA)', type: :request do
       expect(page.at_css('[aria-label="Personal best Black Crappie"]').text).to include('PB')
     end
   end
+
+  # S2F-152 QA: the chip on other anglers' views (feed, profile, catch page),
+  # beyond the developer's examples in feed/profiles/catches request specs.
+  describe 'S2F-152: the chip for the crew' do
+    let(:crew_viewer) { create(:user) }
+
+    it 'signed out: GET /catches/:id of a public PB redirects to sign in and shows no chip' do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+
+      get catch_path(pb)
+
+      expect(response).to redirect_to(new_user_session_path)
+      expect(response.body).not_to include('Personal best')
+    end
+
+    it "a viewer the owner blocked cannot open the owner's public PB page" do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+      user.block(crew_viewer)
+      sign_in crew_viewer
+
+      get catch_path(pb)
+
+      # HTML answers a hidden record with the app's "Record not found" redirect.
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:alert]).to eq('Record not found')
+      expect(response.body).not_to include('Personal best')
+    end
+
+    it "a stranger (no follow) sees the chip on another angler's public PB page" do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+      sign_in crew_viewer
+
+      get catch_path(pb)
+
+      expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
+    end
+
+    it 'in the feed, the same public catch carries the chip for the crew but not for an owner ' \
+       'whose private catch beats it' do
+      log(length: 10, public: true)
+      shown = log(length: 15, public: true)
+      log(length: 22, public: false)
+      crew_viewer.follow(user)
+
+      sign_in crew_viewer
+      get feed_path(type: 'catches')
+      expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+      expect(response.body).not_to include('22.0 in')
+
+      sign_in user
+      get feed_path(type: 'catches')
+      expect(response.body).to include("catch_#{shown.id}")
+      expect(chip_frame_ids).to be_empty
+    end
+
+    it "a crew member's reported bigger catch is hidden from the feed and the chip sits on the next public best" do
+      log(length: 10, public: true)
+      next_best = log(length: 15, public: true)
+      reported = log(length: 25, public: true)
+      create(:report, reportable: reported, user: other)
+      crew_viewer.follow(user)
+      sign_in crew_viewer
+
+      get feed_path(type: 'catches')
+
+      expect(response.body).not_to include("catch_#{reported.id}")
+      expect(chip_frame_ids).to eq(["catch_#{next_best.id}"])
+    end
+
+    it 'unpublishing the public PB moves the chip for others to the next public best (Judge line)' do
+      log(length: 10, public: true)
+      runner_up = log(length: 15, public: true)
+      pb = log(length: 20, public: true)
+      pb.update!(public: false)
+      sign_in crew_viewer
+
+      get profile_path(user, type: 'catches')
+
+      expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
+      expect(response.body).not_to include("catch_#{pb.id}")
+    end
+
+    it 'unmeasured public catches do not count toward the two-catch minimum for others' do
+      shown = log(length: 15, public: true)
+      log(public: true)
+      sign_in crew_viewer
+
+      get profile_path(user, type: 'catches')
+
+      expect(response.body).to include("catch_#{shown.id}")
+      expect(chip_frame_ids).to be_empty
+    end
+
+    it 'the app (Turbo Native) feed shows the chip on a crew PB' do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+      crew_viewer.follow(user)
+      sign_in crew_viewer
+
+      get feed_path(type: 'catches'), headers: native_ua
+
+      expect(response).to have_http_status(:ok)
+      expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
+    end
+
+    it 'a later feed page (seed and anchor carried) marks a crew PB that sits there' do
+      pb = log(length: 30, public: true, at: 1.year.ago)
+      24.times { |i| log(length: 10 + (i % 5), public: true, at: i.hours.ago) }
+      crew_viewer.follow(user)
+      sign_in crew_viewer
+      anchor = Time.current.to_i
+
+      pages = [1, 2].map do |number|
+        get feed_path(type: 'catches', page: number, seed: 7, at: anchor)
+        expect(response).to have_http_status(:ok)
+        [page.css('turbo-frame[id^="catch_"]').pluck('id'), chip_frame_ids]
+      end
+
+      on_page = pages.find { |ids, _| ids.include?("catch_#{pb.id}") }
+      expect(on_page.last).to eq(["catch_#{pb.id}"])
+      expect(pages.sum { |_, chips| chips.size }).to eq(1)
+      expect(pages.flat_map(&:first).uniq.size).to eq(25)
+    end
+  end
 end
