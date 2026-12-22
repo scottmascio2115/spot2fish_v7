@@ -254,10 +254,13 @@ features:
       the page shows the bait each catch gets (a recent bait at the spot by
       default) and lets the angler change it for the session. Behind
       personal_bests the owner's logbook opens with a closed "Your species"
-      list (count of species, each with its catch count and best catch).
+      list (count of species, each with its catch count and best catch). Behind
+      catch_share_link the owner's own public catches carry a Share button (see
+      catch_share).
     routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
     code:
       - app/controllers/catches_controller.rb
+      - app/controllers/concerns/catch_cards.rb
       - app/controllers/bite_mode_controller.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
@@ -1062,13 +1065,18 @@ features:
     code:
       - app/controllers/catch_shares_controller.rb
       - app/services/catch_share.rb
+      - app/services/catch_share/*.rb
       - app/views/catch_shares/**
       - app/assets/stylesheets/components/_catch-share.scss
+      - app/assets/stylesheets/components/_share.scss
+      - app/javascript/controllers/share_controller.js
     specs:
       - spec/services/catch_share_spec.rb
       - spec/requests/catch_shares_spec.rb
       - spec/requests/catch_share_photos_spec.rb
       - spec/requests/catch_share_throttle_spec.rb
+      - spec/javascript/controllers/share_controller.test.js
+      - spec/requests/catches_spec.rb
     skills: [spot-privacy, frontend]
     notes: >-
       CatchShare holds every rule and is asked on each request: catch public and
@@ -1092,8 +1100,14 @@ features:
       means not shown. /c/<token>/photo asks every rule again and sends the
       bytes of one stripped JPEG variant as catch.jpg; never link or redirect to
       an Active Storage URL, which would outlive the link. A rendition whose file
-      is lost is made again, once per request, while the original exists. No page
-      hands out a link yet (S2F-162).
+      is lost is made again, once per request, while the original exists.
+      The angler gets the link from the Share button on their own public catches
+      (S2F-162): CatchesController (CatchCards) sets the ids from CatchShare.shareable_ids
+      (the rules of find!, batched) and .photo_pending_ids for every card its
+      logbook, catch page and save streams render; the card only reads them
+      (CatchesHelper#share_button?), so the feed and profiles show no button and
+      run no query. share_controller.js opens the share sheet, else copies, else
+      shows the link in a field; it calls no server. Never make it an <a>.
 
   - id: agentic_flow
     name: Agentic workflow showcase page

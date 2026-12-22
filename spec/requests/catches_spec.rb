@@ -1287,7 +1287,7 @@ RSpec.describe 'Catches', type: :request do
 
       # The ids of the catches whose card carries the button.
       def shared_ids
-        shares.map { |share| share.ancestors('turbo-frame').last['id'].delete_prefix('catch_').to_i }
+        shares.map { |share| share.ancestors('turbo-frame').first['id'].delete_prefix('catch_').to_i }
       end
 
       def card_text(record)
@@ -1309,8 +1309,7 @@ RSpec.describe 'Catches', type: :request do
                                        'class' => 'm3-btn m3-btn--outlined')
         expect(button.text).to include('Share')
         expect(share.at_css('[role="status"]').text).to be_blank
-        field = share.at_css('input')
-        expect(field.to_h).to include('readonly' => 'readonly', 'hidden' => 'hidden')
+        expect(share.css('input[readonly][hidden]').size).to eq(1)
         # The address is on the button only: a link here would be a Turbo visit into /c/.
         expect(page.css('a').pluck('href').grep(%r{/c/})).to be_empty
 

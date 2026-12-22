@@ -62,7 +62,10 @@ RSpec.describe 'Attachment preloads on list pages: query growth', type: :request
       log = lambda do |count|
         create_list(:catch, count, :public, :with_photo, user: viewer, spot: spot, fish: fish)
       end
-      visit = -> { count_queries(cached: true) { get catches_path } }
+      # A full page also makes the paginator count the logbook, once, with or
+      # without the buttons; every other statement must stay the same.
+      total = /\ASELECT COUNT\(\*\) FROM "catches" WHERE "catches"."user_id" = \$1\z/
+      visit = -> { sql_queries(cached: true) { get catches_path }.grep_v(total).size }
 
       log.call(2)
       visit.call # absorbs one-off costs

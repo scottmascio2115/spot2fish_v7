@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 # A catch shown to anyone who holds its link (S2F-160). Every rule about who may
-# open the link and what it may say lives here; CatchSharesController and its
-# views add none.
+# open the link and what it may say lives here (who may share, and the same
+# answers for a list of catches, in CatchShare::Rules); CatchSharesController
+# and its views add none.
 #
 # The link is a signed id with no expiry and no row of its own, so it can not be
 # revoked by itself: the rules in open_to? are asked again on every request, and
 # turning the catch private is the off switch.
 class CatchShare
+  extend Rules
+
   PURPOSE = :catch_share
   ADULT_AGE = 18
   SECRET_SPOT = 'a secret spot'
@@ -54,7 +57,7 @@ class CatchShare
 
   # viewer is nil for a signed-out visitor.
   def open_to?(viewer)
-    record.public? && !record.under_review? && angler_may_share? && !Block.between?(viewer, angler)
+    record.public? && !record.under_review? && self.class.may_share?(angler) && !Block.between?(viewer, angler)
   end
 
   # Never User#name, which falls back to a name made from the email address.
@@ -76,7 +79,7 @@ class CatchShare
     attachment = record.photo
     return unless attachment.attached? && attachment.variable?
 
-    attachment if PhotoScreening.exists?(blob_id: attachment.blob.id, status: 'safe')
+    attachment if self.class.screened_safe(attachment.blob.id).exists?
   end
 
   # The bytes of PHOTO_RENDITION, or nil when there is no photo to show. Raises
@@ -116,10 +119,13 @@ class CatchShare
 
   # "24 in walleye, caught by Dan"
   def title
-    size = length || weight
-    fish = size ? "#{size} #{species.downcase}" : species
     by = angler_name == UNNAMED_ANGLER ? UNNAMED_ANGLER.downcase_first : angler_name
     "#{fish}, caught by #{by}"
+  end
+
+  # What the angler's own share sheet offers (S2F-162): "24 in walleye on Spot2fish"
+  def share_title
+    "#{fish} on Spot2fish"
   end
 
   # "Caught in Duluth, Minnesota on Jun 3, 2026."
@@ -129,6 +135,12 @@ class CatchShare
 
   private
 
+  # "24 in walleye", by weight without a length, by species without either
+  def fish
+    size = length || weight
+    size ? "#{size} #{species.downcase}" : species
+  end
+
   # A new object each time: it remembers the row it found.
   def rendition_of(attachment)
     attachment.variant(**PHOTO_RENDITION)
@@ -136,18 +148,6 @@ class CatchShare
 
   def angler
     record.user
-  end
-
-  # The flag is asked about the angler, not the viewer: a signed-out visitor is
-  # only "in" at `on`, so every link sent at an earlier stage would be a 404.
-  # An angler with no birthdate may share (Scott, 2026-12-21).
-  def angler_may_share?
-    FeatureFlag.enabled?(:catch_share_link, angler) && !angler.smoke_test? && !minor? && !angler.posting_suspended?
-  end
-
-  def minor?
-    age = angler.age
-    age.present? && age < ADULT_AGE
   end
 
   def measure(value, unit)

@@ -1,0 +1,29 @@
+// The Share button on an angler's own catch card (S2F-162), with what it says
+// after a tap: "Link copied", or the link itself where copying failed.
+.m3-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+// Never hidden while empty: a live region has to be there before it speaks.
+.m3-share__status {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3-share__link {
+  flex: 1 1 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: transparent;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface);
+
+  &[hidden] { display: none; }
+}

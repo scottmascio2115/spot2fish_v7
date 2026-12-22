@@ -226,9 +226,11 @@ RSpec.describe CatchShare do
     end
 
     it 'asks nothing for no public catch, and the same number of queries for one catch as for many' do
-      expect(count_queries { expect(shareable_ids([], user: angler)).to be_empty }).to eq(0)
-
       one = [shared_catch]
+      hidden = [create(:catch, user: angler, fish: walleye)]
+      expect(count_queries { expect(shareable_ids([], user: angler)).to be_empty }).to eq(0)
+      expect(count_queries { expect(shareable_ids(hidden, user: angler)).to be_empty }).to eq(0)
+
       many = one + create_list(:catch, 4, :public, user: angler, fish: walleye, spot: spot)
       few = count_queries { expect(shareable_ids(one, user: angler).size).to eq(1) }
       expect(count_queries { expect(shareable_ids(many, user: angler).size).to eq(5) }).to eq(few)
