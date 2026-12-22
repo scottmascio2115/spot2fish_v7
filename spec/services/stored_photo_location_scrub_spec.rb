@@ -105,6 +105,27 @@ RSpec.describe StoredPhotoLocationScrub do
       expect(described_class.scrub_blob(clean)).to eq(:unchanged)
       expect { described_class.scrub_blob(missing) }.to raise_error(ActiveStorage::FileNotFoundError)
     end
+
+    it 'with repair: true, fixes a stale checksum and discards the variants of a photo that is already clean' do
+      blob = store_unscrubbed(create(:post, user: user), :photo, 'gps.jpg', 'image/jpeg')
+      described_class.scrub_blob(blob)
+      blob.update_columns(checksum: Digest::MD5.base64digest(fixture('gps.jpg')))
+      variant = blob.variant_records.create!(variation_digest: 'made-before-the-scrub')
+
+      expect(described_class.scrub_blob(blob, repair: true)).to eq(:unchanged)
+
+      expect(blob.reload.checksum).to eq(Digest::MD5.base64digest(blob.download))
+      expect(ActiveStorage::VariantRecord.exists?(variant.id)).to be(false)
+    end
+
+    it 'without repair (the rake path), leaves a clean photo and its variants alone' do
+      blob = store_unscrubbed(create(:catch, user: user), :photo, 'sample.png', 'image/png')
+      variant = blob.variant_records.create!(variation_digest: 'already-clean')
+
+      expect { described_class.scrub_blob(blob) }.not_to(change { blob.reload.checksum })
+
+      expect(ActiveStorage::VariantRecord.exists?(variant.id)).to be(true)
+    end
   end
 
   it 'leaves attachments that are not member photos alone' do

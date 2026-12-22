@@ -109,6 +109,118 @@ RSpec.describe ScrubPhotoLocationJob, type: :job do
     expect(ActiveStorage::VariantRecord.exists?(variant.id)).to be(false)
   end
 
+  # A run that rewrote the file and then failed part-way through its clean-up
+  # is retried. The retry finds the file already clean, but must still finish
+  # the clean-up: a checksum that matches the stored bytes and no variants
+  # made from the unscrubbed bytes.
+  describe 'when the clean-up after the rewrite fails once' do
+    let(:post_record) { create(:post, user: user) }
+    let!(:blob) { store_unscrubbed(post_record, :photo, 'gps.jpg', 'image/jpeg') }
+    let(:failures) { [] }
+
+    before do
+      blob.variant_records.create!(variation_digest: 'made-before-the-scrub')
+      allow(Sentry).to receive(:capture_exception)
+    end
+
+    def fail_once(klass, method)
+      allow_any_instance_of(klass).to receive(method).and_wrap_original do |original, *args, **options|
+        if failures.empty?
+          failures << method
+          raise IOError, 'connection dropped'
+        end
+        original.call(*args, **options)
+      end
+    end
+
+    def expect_cleaned_up
+      stored = blob.reload.download
+      expect(PhotoMetadata.exif(stored)).to include(gps_entries: 0, orientation: 6)
+      expect(blob.checksum).to eq(Digest::MD5.base64digest(stored))
+    end
+
+    after do
+      expect(Sentry).not_to have_received(:capture_exception)
+      expect(post_record.reload.photo.blob).to eq(blob)
+    end
+
+    it 'repairs the checksum and discards the variants on the retry when the checksum write raised' do
+      fail_once(ActiveStorage::Blob, :update_columns)
+
+      perform_enqueued_jobs(only: described_class) { described_class.perform_later(blob.id) }
+
+      expect(failures).to eq([:update_columns])
+      expect_cleaned_up
+      expect(ActiveStorage::VariantRecord.where(blob_id: blob.id)).to be_empty
+    end
+
+    it 'discards the variants on the retry when the variant discard raised' do
+      fail_once(ActiveStorage::VariantRecord, :destroy)
+
+      perform_enqueued_jobs(only: described_class) { described_class.perform_later(blob.id) }
+
+      expect(failures).to eq([:destroy])
+      expect(ActiveStorage::VariantRecord.where(blob_id: blob.id)).to be_empty
+      expect_cleaned_up
+    end
+  end
+
+  it 'leaves a clean photo whose checksum already matches as it is' do
+    blob = store_unscrubbed(create(:catch, user: user), :photo, 'sample.png', 'image/png')
+    writes = []
+    allow_any_instance_of(ActiveStorage::Blob).to receive(:update_columns).and_wrap_original do |original, *args|
+      writes << args
+      original.call(*args)
+    end
+
+    described_class.perform_now(blob.id)
+
+    expect(writes).to be_empty
+    expect(blob.reload.checksum).to eq(Digest::MD5.base64digest(fixture('sample.png')))
+  end
+
+  # A HEIC photo is shown through a variant. A request that read the
+  # unscrubbed bytes just before the rewrite can record its variant just after
+  # the job discarded the old ones, so the job queues a second discard of that
+  # blob's variants a minute later. It never rewrites the file.
+  describe 'the delayed variant discard' do
+    let(:blob) { store_unscrubbed(create(:catch, user: user), :photo, 'gps.heic', 'image/heic') }
+
+    def queued_followup
+      enqueued_jobs.find { |job| job[:job].name == 'DiscardPhotoVariantsJob' }
+    end
+
+    it 'is queued a minute after the scrub, with the blob id' do
+      described_class.perform_now(blob.id)
+
+      expect(queued_followup).to include(args: [blob.id])
+      expect(queued_followup[:at]).to be_within(1).of(1.minute.from_now.to_f)
+    end
+
+    it 'removes a variant recorded after the first discard, without rewriting the file' do
+      described_class.perform_now(blob.id)
+      late = blob.variant_records.create!(variation_digest: 'recorded-after-the-discard')
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_call_original
+      expect(queued_followup).not_to be_nil
+
+      ActiveJob::Base.execute(queued_followup.stringify_keys)
+
+      expect(ActiveStorage::VariantRecord.exists?(late.id)).to be(false)
+      expect(ActiveStorage::Blob.service).not_to have_received(:upload)
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
+    end
+
+    it 'is not queued when the blob is gone' do
+      missing_id = blob.id
+      ActiveStorage::Attachment.where(blob_id: missing_id).delete_all
+      ActiveStorage::Blob.where(id: missing_id).delete_all
+
+      described_class.perform_now(missing_id)
+
+      expect(queued_followup).to be_nil
+    end
+  end
+
   describe 'when every run fails' do
     let(:post_record) { create(:post, user: user) }
     let!(:blob) { store_unscrubbed(post_record, :photo, 'gps.jpg', 'image/jpeg') }

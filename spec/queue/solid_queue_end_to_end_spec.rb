@@ -171,6 +171,21 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
       expect_stored_then_run(ScrubPhotoLocationJob, post.photo.blob.id)
 
       expect(PhotoMetadata.exif(post.photo.blob.reload.download)[:gps_entries]).to eq(0)
+      followup = stored(DiscardPhotoVariantsJob).sole
+      expect(followup.arguments['arguments']).to eq([post.photo.blob.id])
+      expect(followup.scheduled_at).to be > Time.current
+    end
+
+    it 'DiscardPhotoVariantsJob removes the variant records of a re-scrubbed photo' do
+      post = create(:post)
+      post.photo.attach(io: Rails.root.join('spec/fixtures/files/gps.heic').open, filename: 'gps.heic',
+                        content_type: 'image/heic')
+      variant = post.photo.blob.variant_records.create!(variation_digest: 'recorded-during-the-scrub')
+
+      expect_stored_then_run(DiscardPhotoVariantsJob, post.photo.blob.id)
+
+      expect(ActiveStorage::VariantRecord.exists?(variant.id)).to be(false)
+      expect(post.photo.blob.reload.key).to be_present
     end
 
     it 'QueueSmokeJob runs, pausing for no longer than its cap' do
@@ -225,6 +240,7 @@ RSpec.describe 'Jobs through Solid Queue', :photo_moderation do
         UserWelcomeJob CommentNotificationJob FirstFollowerEmailJob ReportNotificationJob
         AvatarModerationNotificationJob SendPushNotificationJob GeocodeSpotJob UnfurlLinkJob ModeratePhotoJob
         QueueSmokeJob ConnectNewAnglerJob WinbackEmailJob TrophyBeatenNoticeJob ScrubPhotoLocationJob
+        DiscardPhotoVariantsJob
       ]
       defined = Rails.root.glob('app/jobs/*.rb').map { |file| file.basename('.rb').to_s.camelize } - ['ApplicationJob']
 
