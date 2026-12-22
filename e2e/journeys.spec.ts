@@ -895,6 +895,51 @@ test.describe('angler journeys', () => {
     await expect(crew.locator('.m3-trophy-card').filter({ hasText: species }).filter({ hasText: '9.9' })).toHaveCount(0);
   });
 
+  // S2F-166: an unticked md-checkbox sends nothing, so only a real browser
+  // proves that unticking the box on the edit form takes a shared catch back.
+  test('logbook: unticking share makes a shared catch private', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+
+    // Logged and shared: the follower sees it in the feed and by URL.
+    const notes = `Taken back ${run}`;
+    const photo = pngFixture(`taken back ${run}`, [90, 90, 200], { width: 48, height: 40 });
+    const catchPath = await logCatchThroughForm(angler, testInfo, { species, photo, weight: '3.1', length: '16', notes, share: true });
+    const inFeed = crew.locator('.m3-spot-card').filter({ hasText: species });
+    await crew.goto('/feed?type=catches');
+    await expect(inFeed.first()).toBeVisible();
+    await crew.goto(catchPath);
+    await expect(inFeed.first()).toBeVisible();
+
+    // Untick the box on the edit form and save.
+    await angler.goto(catchPath);
+    await angler.getByRole('link', { name: /edit/i }).first().click();
+    const share = angler.locator('md-checkbox[name="catch[public]"]');
+    await expect(share).toHaveJSProperty('checked', true);
+    await share.click();
+    await expect(share).toHaveJSProperty('checked', false);
+    await angler.locator('form md-filled-button[type="submit"]').click();
+    await expectFlash(angler, 'Catch was successfully updated.');
+
+    // Gone for the follower: the feed's list rendered without it, and its page
+    // answers like an id that does not exist.
+    await crew.goto('/feed?type=catches');
+    await expect(crew.locator('#feed_items')).toBeAttached();
+    await expect(inFeed).toHaveCount(0);
+    await crew.goto(catchPath);
+    await expect(crew).toHaveURL(/\/spots$/);
+    await expectFlash(crew, 'Record not found');
+
+    // Still in the angler's own logbook, and the box stays unticked.
+    await angler.goto(catchPath);
+    await expect(angler).toHaveURL(new RegExp(`${catchPath}$`));
+    await angler.getByRole('link', { name: /edit/i }).first().click();
+    await expect(share).toHaveJSProperty('checked', false);
+  });
+
   test('social: link post, like, comment, follow, report, block', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }]);

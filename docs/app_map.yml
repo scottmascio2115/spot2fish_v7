@@ -296,7 +296,9 @@ features:
       - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
-      catch_params never trusts a spot_id the user doesn't own. Species list is
+      catch_params never trusts a spot_id the user doesn't own. The form sends a
+      hidden public=0 before the share box, so unticking it makes a catch private
+      (S2F-166); an update without `public` leaves it as it was. Species list is
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
