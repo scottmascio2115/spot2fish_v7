@@ -731,7 +731,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-055: Trip forecast card: style it and keep it short on phone before it reaches members
 - Kind: health
 - Source: release
-- Status: new
+- Status: carded (S2F-155)
 - Problem: the flag-rollout anglers review of `trip_forecast` (off -> admins, 2026-12-18) found the card unstyled: no stylesheet defines the `trip-forecast__*` classes, so spot names render as small h6 text and periods as plain browser bullets. On a 390px phone, 2 spots over 3 days already make the card about 770px tall and push the trip's spot cards off screen; 5 spots over 7 days would be up to 70 lines. The forecast also lists spots in a different order (by name) from the spot cards below it.
 - Why anglers would use it: the forecast is the thing they check the night before; it has to be scannable at a glance on a phone without burying the spots.
 - Evidence: anglers reviewer screenshots in work/flag-reviews/trip_forecast/ (02-soon-phone.png, 03-soon-dark-phone.png), run against the e2e NWS stub. Break reviewer note: one slow NWS success near the 8s call budget can hold a request about 20s (budget is checked only before each call); check real timings before pct:25.
