@@ -186,6 +186,17 @@ RSpec.describe CatchShare do
       expect(photo.blob).to eq(second)
     end
 
+    it 'is there for every type a member may upload, and for no file a JPEG cannot be made from' do
+      blob = attach_screened_photo(shared_catch)
+      UploadedImage::ALLOWED_CONTENT_TYPES.each do |type|
+        blob.update_columns(content_type: type)
+        expect(photo).to be_present, type
+      end
+
+      blob.update_columns(content_type: 'application/octet-stream')
+      expect(photo).to be_nil
+    end
+
     it 'is not shown unscreened where moderation is switched off' do
       expect(ContentModerationService).not_to be_enabled
       attach_screened_photo(shared_catch, verdict: nil)

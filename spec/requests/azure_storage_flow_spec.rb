@@ -105,9 +105,8 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(served.body.b).to eq(png)
     end
 
-    # Analysed the way production analyses it: production.rb sets
-    # `variant_processor = :mini_magick`, whose analyzer records the size; the
-    # test environment's default (:vips, gem not bundled) records none.
+    # Analysed the way production analyses it: both environments set
+    # `variant_processor = :mini_magick`, whose analyzer records the size.
     it 'is analysed from storage by the background job (a ranged and a full read)' do
       original = ActiveStorage.variant_processor
       ActiveStorage.variant_processor = :mini_magick
@@ -235,7 +234,12 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(response.body).not_to match(/exif|gps/in)
       expect(response.headers.to_h.to_s).not_to include(blob.key, 'IMG_0001', service.container)
 
+      # A lost rendition is made again; a lost original is a 404.
       service.delete(blob.variant_records.sole.image.blob.key)
+      get photo_path
+      expect(TestImages.jpeg?(response.body)).to be(true)
+      service.delete(blob.variant_records.sole.image.blob.key)
+      service.delete(blob.key)
       get photo_path
       expect(response).to have_http_status(:not_found)
     end

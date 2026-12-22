@@ -55,6 +55,11 @@ RSpec.describe 'Shared catch photo', type: :request do
     expect(preview_images).to match([/logo_black/, /logo_black/])
   end
 
+  def lose_rendition(blob)
+    stored = blob.variant_records.sole.image.blob
+    stored.service.delete(stored.key)
+  end
+
   describe 'a photo that passed screening' do
     it 'serves a screened photo as a JPEG' do
       attach_screened_photo(shared_catch, bytes: TestImages.png(width: 2400, height: 1600), filename: 'big.png')
@@ -179,16 +184,53 @@ RSpec.describe 'Shared catch photo', type: :request do
       expect_page_without_photo
     end
 
-    it '404s a file that is missing from storage, before and after the first request' do
-      blob = attach_screened_photo(shared_catch)
-      expect_photo
-      stored = blob.variant_records.sole.image.blob
-      stored.service.delete(stored.key)
-      expect_no_photo
-
+    it '404s a file that is missing from storage, whether or not a rendition was ever made' do
       blob = attach_screened_photo(shared_catch)
       blob.service.delete(blob.key)
       expect_no_photo
+
+      blob = attach_screened_photo(shared_catch)
+      expect_photo
+      lose_rendition(blob)
+      blob.service.delete(blob.key)
+      expect { expect_no_photo }.not_to(change { blob.variant_records.pluck(:id) })
+    end
+
+    it '404s a stored file of a type no picture can be made from, and leaves it off the page' do
+      # Uploads are refused such a type today, so only an old row can have one.
+      attach_screened_photo(shared_catch).update_columns(content_type: 'application/octet-stream')
+
+      expect_no_photo
+      expect_page_without_photo
+    end
+  end
+
+  # Active Storage saves the rendition's row before its file, and from then on
+  # trusts the row: a file that never arrived would be a 404 for good.
+  describe 'a rendition whose file is missing while the original is still there' do
+    let!(:blob) { attach_screened_photo(shared_catch) }
+
+    it 'is made again after the storage failed on the first request' do
+      allow(blob.service).to receive(:upload).and_raise(IOError, 'storage is down')
+      expect { get photo_link }.to raise_error(IOError)
+      broken = blob.variant_records.sole
+      allow(blob.service).to receive(:upload).and_call_original
+
+      expect_photo
+      expect(blob.variant_records.sole).not_to eq(broken)
+
+      # Kept: the next request makes nothing.
+      expect { expect_photo }.not_to(change { blob.variant_records.pluck(:id) })
+    end
+
+    it 'is tried once per request, then a 404' do
+      expect_photo
+      lose_rendition(blob)
+      allow(blob.service).to receive(:upload) # accepted, and lost
+
+      expect_no_photo
+
+      expect(blob.service).to have_received(:upload).once
     end
   end
 
