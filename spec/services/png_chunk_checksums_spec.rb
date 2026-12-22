@@ -154,4 +154,21 @@ RSpec.describe PngChunkChecksums do
     expect(chunks(repaired).map(&:first)).to eq(%w[IEND tEXt IEND])
     chunks(repaired).each { |type, data, crc| expect(crc).to eq(Zlib.crc32(type + data)) }
   end
+
+  it 'leaves data that does not start with the signature alone, even when a chunk follows' do
+    input = "\xFF\xD8\xFF\xE1JPEG".b + chunk('tEXt', 'stale', crc: 0)
+    original = input.dup
+
+    expect(described_class.repair(input)).to eq(original)
+  end
+
+  it 'leaves a last chunk alone when one byte of its CRC is missing' do
+    whole = signature + chunk('IHDR', [1, 1, 8, 0, 0, 0, 0].pack('NNCCCCC')) + chunk('tEXt', 'edited', crc: 0)
+    short = whole.byteslice(0, whole.bytesize - 1)
+
+    result = described_class.repair(short.dup)
+
+    expect(result.bytesize).to eq(short.bytesize)
+    expect(result.byteslice(-3, 3)).to eq("\x00\x00\x00".b)
+  end
 end
