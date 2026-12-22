@@ -126,6 +126,7 @@ features:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
       - spec/models/spot_visibility_spec.rb
+      - spec/models/concerns/location_refresh_spec.rb
       - spec/models/spot_share_spec.rb
       - spec/controllers/spots_controller_spec.rb
       - spec/requests/spots_spec.rb
@@ -722,6 +723,7 @@ features:
       - spec/models/concerns/photo_moderatable_spec.rb
       - spec/requests/photo_uploads_spec.rb
       - spec/services/photo_location_scrubber_spec.rb
+      - spec/services/png_chunk_checksums_spec.rb
       - spec/services/stored_photo_location_scrub_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
@@ -1023,6 +1025,7 @@ features:
     specs:
       - spec/controllers/home_controller_spec.rb
       - spec/models/spot_seo_spec.rb
+      - spec/lib/us_states_spec.rb
       - spec/services/public_spot_search_spec.rb
       - spec/services/moon_phase_spec.rb
       - spec/services/winter_species_notes_spec.rb
@@ -1349,6 +1352,7 @@ features:
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
       - spec/models/user_smoke_test_spec.rb
+      - spec/models/concerns/smoke_account_spec.rb
       - spec/models/join_table_constraints_spec.rb
       - spec/migrations/**
       - spec/queue/**
