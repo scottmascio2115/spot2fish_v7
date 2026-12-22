@@ -58,9 +58,12 @@ module CoverageFloor
     'app/controllers/sitemap_controller.rb' => { line: 100, branch: 50 },
     'app/controllers/spots_controller.rb' => { line: 100, branch: 94 },
     'app/models/spot.rb' => { line: 100, branch: 95 },
+    'app/models/concerns/location_refresh.rb' => { line: 100, branch: 100 },
+    'app/services/png_chunk_checksums.rb' => { line: 100, branch: 100 },
     'app/services/public_spot_search.rb' => { line: 100, branch: 100 },
     'app/helpers/spots_helper.rb' => { line: 100, branch: 83 },
     'app/helpers/seo_helper.rb' => { line: 100, branch: 71 },
+    'app/services/feed_sources.rb' => { line: 100, branch: 83 },
 
     # Moderation and blocking
     'app/controllers/blocks_controller.rb' => { line: 100 },
@@ -80,7 +83,9 @@ module CoverageFloor
     'app/controllers/ai_controller.rb' => { line: 100, branch: 95 },
     'lib/azure_service.rb' => { line: 100, branch: 100 },
 
-    # Fetching a member-supplied URL from inside the network (SSRF guard)
+    # Fetching a member-supplied URL from inside the network: the SSRF guard (PublicPageFetcher)
+    # and the job that calls it
+    'app/services/public_page_fetcher.rb' => { line: 100, branch: 100 },
     'app/jobs/unfurl_link_job.rb' => { line: 100, branch: 100 },
 
     # Outbound push

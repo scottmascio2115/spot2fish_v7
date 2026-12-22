@@ -65,6 +65,25 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe 'signup_source' do
+    it 'accepts nil or a known signup source and refuses others' do
+      expect(build(:user, signup_source: nil)).to be_valid
+      expect(described_class::SIGNUP_SOURCES).to eq(%w[catch_share])
+      described_class::SIGNUP_SOURCES.each { |word| expect(build(:user, signup_source: word)).to be_valid }
+
+      ['', 'direct', 'unknown', 'Catch_Share', ' catch_share', "catch_share\n"].each do |word|
+        user = build(:user, signup_source: word)
+        expect(user).not_to be_valid, "#{word.inspect} was accepted"
+        expect(user.errors).to include(:signup_source)
+      end
+    end
+
+    it 'fits every known word in the column' do
+      limit = described_class.columns_hash.fetch('signup_source').limit
+      expect(described_class::SIGNUP_SOURCES.map(&:length)).to all(be <= limit)
+    end
+  end
+
   describe '#name' do
     it 'returns the display_name when present' do
       user = create(:user, display_name: 'Reel Big Fish')
