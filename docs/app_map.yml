@@ -1367,6 +1367,7 @@ features:
       - lib/allowed_hosts.rb
       - lib/app_revision.rb
       - lib/cache_error_reporter.rb
+      - lib/env_number.rb
       - lib/feature_flag.rb
       - lib/redis_config.rb
       - lib/smoke_gate.rb
@@ -1385,6 +1386,7 @@ features:
       - spec/jobs/retry_policy_spec.rb
       - spec/lib/allowed_hosts_spec.rb
       - spec/lib/cache_error_reporter_spec.rb
+      - spec/lib/env_number_spec.rb
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
       - spec/lib/db_integrity/safe_constraints_spec.rb
@@ -1434,6 +1436,11 @@ features:
       explicit gems (bundled, not default, since 3.4). spec/support/ruby_deprecation_guard.rb
       turns on Ruby deprecation warnings in the suite and raises on one located in
       our code (spec/config/ruby_deprecation_guard_spec.rb).
+      Numeric boot variables (SOLID_QUEUE_SHUTDOWN_TIMEOUT, SENTRY_TRACES_SAMPLE_RATE,
+      JOB_THREADS, JOB_CONCURRENCY) go through EnvNumber (lib/env_number.rb, loaded
+      by config/application.rb before queue.yml and database.yml render): a blank
+      value is the default, a non-number or out-of-range one falls back to the
+      default with a one-line stderr warning naming the variable, never the value.
       Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
