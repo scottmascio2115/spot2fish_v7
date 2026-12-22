@@ -57,6 +57,46 @@ RSpec.describe CatchShare do
     end
   end
 
+  # Decides whether a post may fetch and keep a preview of an address (S2F-167).
+  describe '.link?' do
+    let(:token) { described_class.token_for(shared_catch) }
+
+    it 'link? knows a share link by its signed token, on any host, with a trailing slash, suffix or query' do
+      encoded = token.sub('--', '%2D%2d')
+      all_encoded = token.each_byte.map { |byte| format('%%%02X', byte) }.join
+      ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "/c/#{token}.json/", "/c/#{token}?utm_source=x#top",
+       "//c/#{token}", "/c//#{token}", "///c///#{token}//", "/c/#{encoded}", "/c/#{all_encoded}",
+       "/c//#{encoded}.html?x=1"].each do |path|
+        %w[https://spot2fish.com https://WWW.example.com http://127.0.0.1:3000].each do |host|
+          expect(described_class.link?("#{host}#{path}")).to be(true), "#{host}#{path}"
+        end
+      end
+    end
+
+    it 'link? is false for any other address' do
+      others = ['/c/', '/c', '/c/some-channel', "/c/#{token.chop}", "/c/#{token}x", "/c/#{shared_catch.signed_id}",
+                "/c/#{angler.signed_id(purpose: :catch_share)}", "/x/c/#{token}", "/c/#{token}/more", "/C/#{token}",
+                "/catches/#{token}", "/?next=/c/#{token}", '/c/%FF%FE', '/c/%', ''].map { |path| "https://example.com#{path}" }
+
+      [*others, nil, '', "https://exa mple.com/c/#{token}", 'mailto:dan@example.com'].each do |url|
+        expect(described_class.link?(url)).to be(false), url.inspect
+      end
+    end
+
+    it 'still counts a catch that is private or deleted, without a query' do
+      url = "https://spot2fish.com/c/#{token}"
+      shared_catch.update!(public: false)
+      expect(described_class.link?(url)).to be(true)
+
+      shared_catch.destroy!
+      queries = []
+      ActiveSupport::Notifications.subscribed(->(event) { queries << event.payload[:sql] }, 'sql.active_record') do
+        expect(described_class.link?(url)).to be(true)
+      end
+      expect(queries).to be_empty
+    end
+  end
+
   describe '#open_to?' do
     it 'is open only when every rule holds' do
       expect(open_to?).to be(true)

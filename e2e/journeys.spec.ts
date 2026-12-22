@@ -2447,6 +2447,89 @@ test.describe('angler journeys', () => {
     await expect(visitor.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
   });
 
+  // S2F-167: the post keeps no copy of the catch, which may turn private later.
+  test('shared catch: a link pasted into a post shows a plain card and keeps nothing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const angler = await signedInPage(browser, anglers.angler);
+    const body = `Shared link ${run}`;
+    await angler.locator('.m3-composer__trigger').click();
+    await typeInto(angler, '#post_body', body);
+    await typeInto(angler, '#post_link_url', new URL(path, angler.url()).href);
+    await angler.locator('#post_composer md-filled-button[type="submit"]').click();
+
+    const post = angler.locator('.m3-post-card').filter({ hasText: body });
+    const card = post.locator('a.m3-post-card__link-card');
+    const expectPlainCard = async () => {
+      await expect(card.locator('.m3-post-card__link-title')).toHaveText('A catch shared on Spot2fish');
+      await expect(card.locator('img, .m3-post-card__link-desc')).toHaveCount(0);
+      await expect(post).not.toContainText('Loading preview');
+      await expect(post).not.toContainText(fish!.name);
+    };
+    // Tapping the card leaves the feed where it is and opens a tab of its own.
+    const openCard = async () => {
+      const [tab] = await Promise.all([angler.context().waitForEvent('page'), card.click()]);
+      await expect(tab).toHaveURL(new RegExp(`${path}$`));
+      return tab;
+    };
+    await expectPlainCard();
+    const open = await openCard();
+    await expect(open.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+    await open.close();
+
+    await angler.goto(`/catches/${id}/edit`);
+    const box = angler.locator('md-checkbox[name="catch[public]"]');
+    await expect(box).toHaveJSProperty('checked', true);
+    await box.click();
+    await expect(box).toHaveJSProperty('checked', false);
+    await submitForm(angler, angler.locator(`form[action="/catches/${id}"] md-filled-button[type="submit"]`));
+    await expectFlash(angler, 'Catch was successfully updated.');
+
+    await angler.goto('/feed?type=posts');
+    await expectPlainCard();
+    const closed = await openCard();
+    await expect(closed.getByRole('heading', { level: 1, name: /couldn.t find that page/i })).toBeVisible();
+  });
+
+  // S2F-167: scripts of the app page (analytics) must not live on to see the
+  // link's address. The page asks Turbo for a full load before it is shown.
+  test('shared catch: a Turbo visit into the page is a full page load', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { path } = await backdoor<{ path: string }>('shared_catch', { user_id: anglers.angler.id, fish_id: fish!.id });
+    const page = await signedInPage(browser, anglers.angler);
+    await page.goto('/feed'); // waits for the deferred bundle that sets window.Turbo
+    type AppWindow = Window & { appPage?: boolean; Turbo: { visit: (url: string) => void } };
+    const seen: string[] = [];
+    await page.exposeFunction('reportAddress', (address: string) => { seen.push(address); });
+    const visit = (to: string) => page.evaluate((url) => { (window as unknown as AppWindow).Turbo.visit(url); }, to);
+    const marked = () => page.evaluate(() => (window as unknown as AppWindow).appPage);
+
+    // What an analytics script does: report each address this document takes.
+    await page.evaluate(() => {
+      (window as unknown as AppWindow).appPage = true;
+      const report = (window as unknown as { reportAddress: (address: string) => void }).reportAddress;
+      for (const name of ['pushState', 'replaceState'] as const) {
+        const original = history[name].bind(history);
+        history[name] = (state, title, url) => { original(state, title, url); report(window.location.pathname); };
+      }
+    });
+    // An ordinary visit keeps the document, so the marker can tell the two apart.
+    await visit('/catches');
+    await expect(page).toHaveURL(/\/catches$/);
+    expect(await marked()).toBe(true);
+    await expect.poll(() => seen).toContain('/catches');
+
+    await visit(path);
+    await expect(page.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    expect(await marked(), 'the visit was a full page load').toBeUndefined();
+    expect(seen.filter((address) => address.startsWith('/c/')), 'the app page never held the address').toEqual([]);
+  });
+
   test('shared catch: a private spot is only ever a secret spot', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });

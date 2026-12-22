@@ -52,6 +52,17 @@ RSpec.describe 'Shared catch page', type: :request do
     expect(page_text).to include('Walleye')
   end
 
+  # CatchShare.link? must not miss an address that opens this page (S2F-167).
+  it 'opens at every spelling of the address that CatchShare.link? knows' do
+    token = CatchShare.token_for(shared_catch)
+    encoded = token.each_byte.map { |byte| format('%%%02X', byte) }.join
+    ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "//c/#{token}", "/c//#{token}", "/c/#{encoded}"].each do |path|
+      get "http://www.example.com#{path}"
+      expect(response).to have_http_status(:ok), path
+      expect(CatchShare.link?("http://www.example.com#{path}")).to be(true), path
+    end
+  end
+
   describe 'what it shows' do
     it 'shows a public catch to a signed-out visitor' do
       get link
@@ -382,6 +393,21 @@ RSpec.describe 'Shared catch page', type: :request do
 
       get faq_path
       expect(response.body).not_to include('turbo-root')
+    end
+
+    # turbo-root covers the way out; this covers the way in (S2F-167). Turbo
+    # sees the tag before it changes the address, so the app page's analytics
+    # are gone by the time the link's address appears.
+    it 'asks Turbo for a full page load on 200 and 404' do
+      native = { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+      { link => :ok, '/c/nope' => :not_found }.to_a.product([{}, native]).each do |(path, status), headers|
+        get path, headers: headers
+        expect(response).to have_http_status(status)
+        expect(response.parsed_body.css('head meta[name="turbo-visit-control"]').pluck('content')).to eq(['reload'])
+      end
+
+      get faq_path
+      expect(response.body).not_to include('turbo-visit-control')
     end
 
     it 'is linked from no public page and not disallowed in robots.txt' do
