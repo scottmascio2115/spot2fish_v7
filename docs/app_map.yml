@@ -27,10 +27,12 @@ features:
     code:
       - app/controllers/users/**
       - app/controllers/concerns/native_form_csrf.rb
+      - app/controllers/concerns/signup_ref.rb
       - app/controllers/dev_sessions_controller.rb
       - app/models/user.rb
       - app/models/concerns/account_change_notices.rb
       - app/models/concerns/sign_in_lock.rb
+      - db/migrate/20261221120000_add_signup_source_to_users.rb
       - app/services/turnstile_verifier.rb
       - app/javascript/controllers/turnstile_controller.js
       - app/javascript/controllers/auth_toggle_controller.js
@@ -47,7 +49,10 @@ features:
       - spec/requests/account_*_spec.rb
       - spec/requests/login_throttle_spec.rb
       - spec/requests/forwarded_header_throttle_spec.rb
+      - spec/controllers/concerns/signup_ref_spec.rb
+      - spec/requests/signup_source_spec.rb
       - spec/requests/signup_throttle_spec.rb
+      - spec/migrations/add_signup_source_to_users_spec.rb
       - spec/requests/password_minimum_length_spec.rb
       - spec/requests/registrations_spec.rb
       - spec/requests/native_account_recovery_spec.rb
@@ -66,6 +71,10 @@ features:
       confirms an unconfirmed account. Sign-up enqueues ConnectNewAnglerJob
       for the house-account follows (new angler follows the official accounts,
       founder follows back) instead of following inline; smoke accounts skip it.
+      users.signup_source (S2F-163) holds one word of User::SIGNUP_SOURCES or
+      NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
+      / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
+      RegistrationsController sets it on the new account, never from a form.
 
   - id: spots
     name: Fishing spots ("honey holes")
@@ -287,7 +296,9 @@ features:
       - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
-      catch_params never trusts a spot_id the user doesn't own. Species list is
+      catch_params never trusts a spot_id the user doesn't own. The form sends a
+      hidden public=0 before the share box, so unticking it makes a catch private
+      (S2F-166); an update without `public` leaves it as it was. Species list is
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
