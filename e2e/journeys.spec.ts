@@ -1347,11 +1347,47 @@ test.describe('angler journeys', () => {
     const smartForm = admin.locator('#smart-catch-form');
     await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();
     await expect(smartForm).toContainText('Prefill kept');
+    // S2F-153: the personal bests panel (counts only) shows whatever the personal_bests flag stage.
+    const personalBests = admin.locator('#personal-bests');
+    await expect(personalBests.getByRole('heading', { name: 'Personal bests', exact: true })).toBeVisible();
+    await expect(personalBests).toContainText('Share with a size');
+    await expect(personalBests.getByRole('heading', { name: 'By week', exact: true })).toBeVisible();
     // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
     const biteReports = admin.locator('#bite-reports');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
     await expect(biteReports).toContainText('Anglers who posted one');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports per week', exact: true })).toBeVisible();
+    // S2F-153: a wide panel table scrolls inside its card; the page itself
+    // never scrolls sideways on a phone. Compared with the configured
+    // viewport, not window.innerWidth: a mobile browser widens its layout
+    // viewport to fit content that overflows. Polled: Chart.js redraws its
+    // canvases a moment after a resize, and an old canvas can stick out
+    // briefly. A miss names the parts of the page whose removal makes it fit
+    // (each is hidden and restored in the same task, so a retry sees the
+    // same page).
+    const pageFits = (width: number) => admin.evaluate((limit) => {
+      const scrollWidth = document.documentElement.scrollWidth;
+      if (scrollWidth <= limit) return 'fits';
+      const name = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].map((c) => `.${c}`).join('')}`;
+      const culprits = [...document.querySelectorAll('.admin__main > *, .admin > *, body > *')].filter((el) => {
+        const html = el as HTMLElement;
+        const before = html.style.display;
+        html.style.display = 'none';
+        const fits = document.documentElement.scrollWidth <= limit;
+        html.style.display = before;
+        return fits;
+      }).map(name);
+      return `${scrollWidth}px wide; fits without: ${culprits.join(', ') || 'no single part'}`;
+    }, width);
+    // Phones only: the panel overflow was a phone bug (the stacked layout
+    // under 900px). On the CI desktop runner the shared top app bar, not an
+    // admin panel, makes the page 4px too wide; that is outside this check.
+    const configured = admin.viewportSize() ?? { width: 1280, height: 720 };
+    const widths = configured.width < 900 ? [360, 390, configured.width] : [];
+    for (const width of widths) {
+      await admin.setViewportSize({ width, height: configured.height });
+      await expect.poll(() => pageFits(width), { message: `/admin scroll width at a ${width}px viewport` }).toBe('fits');
+    }
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
