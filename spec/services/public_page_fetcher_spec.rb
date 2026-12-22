@@ -156,6 +156,22 @@ RSpec.describe PublicPageFetcher do
       expect(response).not_to have_received(:read_body)
     end
 
+    # A path string, not the URI: given a URI, Net::HTTP takes the Host header
+    # from uri.hostname, which drops the brackets of an IPv6 literal.
+    it 'asks for the request path as a string, so Net::HTTP sets the Host header' do
+      response = Net::HTTPNotFound.new('1.1', '404', 'Not Found')
+      http = instance_double(Net::HTTP, :ipaddr= => nil, :use_ssl= => nil, :open_timeout= => nil,
+                                        :read_timeout= => nil, :write_timeout= => nil, :max_retries= => nil)
+      allow(http).to receive(:start).and_yield(http)
+      allow(http).to receive(:request_get).and_yield(response)
+      allow(Net::HTTP).to receive(:new).and_return(http)
+
+      fetch
+
+      expect(http).to have_received(:request_get)
+        .with('/redfish', hash_including('User-Agent' => described_class::USER_AGENT))
+    end
+
     it 'opens each connection with 5 s timeouts and no retries' do
       stub_request(:get, url).to_return(status: 200, body: 'ok')
       connections = []
