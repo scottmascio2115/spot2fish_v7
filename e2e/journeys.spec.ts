@@ -2452,13 +2452,17 @@ test.describe('trip forecast card layout', () => {
     const { anglers } = await seedAnglers(run, [{ key: 'creator' }]);
     // Run-unique exact US positions (digits 1-4, so rounding never carries)
     // and a spot south of the equator, which the NWS stand-in answers
-    // "outside coverage", as in the forecast journey above.
+    // "outside coverage", as in the forecast journey above. 29/-82, not that
+    // journey's 28/-81: a cached NWS answer for a shared position would hide
+    // the call it asserts on.
     const digits = [...run.slice(-4)].map((digit) => (Number(digit) % 4) + 1);
-    const lat = `28.${digits[0]}${digits[1]}`;
-    const long = `-81.${digits[2]}${digits[3]}`;
+    const lat = `29.${digits[0]}${digits[1]}`;
+    const long = `-82.${digits[2]}${digits[3]}`;
     const zander = `Zander Bend ${run}`;
     const abbot = `Abbot Cove ${run}`;
-    const reef = `Zephyr ${run}`;
+    // Short and without the run id, so its line fits a phone in any font: the
+    // creator is new each run and the backdoor finds spots among theirs only.
+    const reef = 'Zephyr Reef';
     await backdoor('spot', { user_id: anglers.creator.id, name: zander, lat: `${lat}2345`, long: `${long}2345`,
       visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
     await backdoor('spot', { user_id: anglers.creator.id, name: abbot, lat: `${lat}3456`, long: `${long}3456`,
