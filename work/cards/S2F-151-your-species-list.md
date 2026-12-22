@@ -91,7 +91,8 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
   - Overlap with S2F-152: my `personal_bests.rb` additions are a self-contained block at the end of the class. My `catches_spec.rb` examples are a new `describe 'Your species'` just before `GET /catches/:id (visibility)`.
 
 ## Review
-- History: round 1 (this one).
+- History: round 1 (2026-12-22): approve on 2f39b84b, no blocking findings (details below). Round 2 (2026-12-22): diff identity after catch-up merge.
+- Round 2: Diff identity: same. Old range d3538ca7677d6da275c182aa143786fc2b5f39a0..98a8c4df21b84c43c86a79e4279bf3655aa193a0, new range e59ede238f6a59613e74a6f288757f516c62436a..2bee734f318b69f3cc6bfd3a35f4ab6ff1661fb7. `bin/catch-up-check` printed "Catch-up: clean" (docs/app_map.yml changed on both sides and the card's own lines match). The other 11 files are identical apart from `index` lines. CI gate: success on 2bee734f. The earlier verdict stands.
 - Verdict: approve
 - Reviewed: `git diff d3538ca7 2f39b84b` (merge-base = origin/main d3538ca7, head 2f39b84b, PR 403). CI gate: success on 2f39b84b.
 
@@ -146,14 +147,25 @@ Verdict: pass
 - Verdict: pass
 
 ## Risk
-- History: round 1 (2026-12-22): auto_merge/medium on 98a8c4df.
+- History: round 1 (2026-12-22): auto_merge/medium on 98a8c4df; round 2 (2026-12-22, after catch-up 1): auto_merge/medium on 2bee734f.
 - Verdict: auto_merge
-- Head: 98a8c4df21b84c43c86a79e4279bf3655aa193a0 (PR 403; includes the QA test-only commit).
+- Head: 2bee734f318b69f3cc6bfd3a35f4ab6ff1661fb7 (PR 403), scored against origin/main e59ede238f6a59613e74a6f288757f516c62436a.
 - Tier: medium, 20 structural points (size 20; 12 files, 658 changed lines). No other factors.
 - Changed-line coverage: 100% (12/12, none uncovered); medium needs 90%.
 - Gaps: none.
 - Hard stops: none.
-- Local run (worktree, DB spot2fish_test_s2f151_risk): 5750 examples, 0 failures, 63 pending. System specs were excluded (cloud session, no Chrome); `CI gate` covers them.
-- CI gate: success on 98a8c4df (RSpec, RSpec (system) and Playwright e2e check runs all success).
-- Sanity check of the script, no raise: the list is built from `Catch.where(user_id: @user.id)` with `current_user` (`app/services/personal_bests.rb:128`), selects no spot column, and renders only in `app/views/catches/index.html.erb`; no migration, route or new param.
-- Note for release: origin/main is now e59ede23 (S2F-137), ahead of this branch. The only file both touch is `docs/app_map.yml`. This verdict is for 98a8c4df; a catch-up merge needs a re-score on the new head.
+- Local run (worktree, DB spot2fish_test_s2f151_risk): 5771 examples, 0 failures, 63 pending. System specs were excluded (cloud session, no Chrome); `CI gate` covers them.
+- CI gate: success on 2bee734f (RSpec, RSpec (system) and Playwright e2e check runs all success; no failed check).
+- Sanity check, no raise: `git show --remerge-diff 2bee734f` is empty (no hand edits in the merge), and the branch's diff against main is the same 12 files as round 1.
+
+## Conflicts
+- History: catch-up 1 (2026-12-22): merged origin/main e59ede23 (S2F-137), clean, resolved.
+- Merge: `git merge --no-edit origin/main` in /home/user/wt/S2F-151, no conflicts. Commit 2bee734f ("Merge origin/main into card/S2F-151-your-species-list"), pushed. No rebase and no force-push.
+- Files: none conflicted. Git auto-merged `docs/app_map.yml`, the only file both sides changed. Main added its HiddenAuthors/feed entries and this branch updated the `catches` summary and notes. Both sides' entries are kept.
+- Checks (TEST_DATABASE_NAME=spot2fish_test_s2f151_cu): the card's specs (personal_bests_spec, catches_spec, profiles_spec, personal_bests_qa_spec) ran 216 examples with 0 failures. `bin/verify --fast` passed. `bin/lint` was not needed because no view or JS file conflicted.
+- Catch-up: clean (`bin/catch-up-check` exit 0: "registry docs/app_map.yml changed on both sides: allowed"). Old base d3538ca7677d6da275c182aa143786fc2b5f39a0, old head 98a8c4df21b84c43c86a79e4279bf3655aa193a0, new main e59ede238f6a59613e74a6f288757f516c62436a, new head 2bee734f318b69f3cc6bfd3a35f4ab6ff1661fb7.
+- Verdict: resolved
+
+## Release
+- 2026-12-22 releaser: live before merge (rollback target): Heroku v265, commit e59ede238f6a59613e74a6f288757f516c62436a.
+- 2026-12-22 releaser: PR 403 (head 2bee734f318b69f3cc6bfd3a35f4ab6ff1661fb7) squash-merged as 4623cd2a06cf14458b5b807decff653e52b8c79f at 2026-12-22T08:23:22Z. Checks re-verified on that head: QA pass, Risk auto_merge/medium, no hard stops, CI gate success, Visual pass, catch-up diff identity approved. Waiting for the release-watcher.
