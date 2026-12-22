@@ -66,7 +66,8 @@ RSpec.describe 'Shared catches', type: :request do
     end
 
     it 'names no spot, place or coordinate' do
-      spot = create(:spot, users: [angler], name: 'Honey Hole Flats', lat: 27.123456, long: -82.654321, city: 'Crewville')
+      spot = create(:spot, users: [angler], name: 'Honey Hole Flats', lat: 27.123456, long: -82.654321,
+                           city: 'Crewville')
       log_catch('snook', spot: spot)
       sign_in angler
 
@@ -159,7 +160,8 @@ RSpec.describe 'Shared catches', type: :request do
       shared = log_catch('snook', notes: 'mine')
       sign_in angler
 
-      patch shared_catch_path(shared), params: { public: '1', catch: { public: '1', notes: 'changed' } }, as: :turbo_stream
+      patch shared_catch_path(shared), params: { public: '1', catch: { public: '1', notes: 'changed' } },
+                                       as: :turbo_stream
 
       expect(shared.reload).to have_attributes(public: false, notes: 'mine')
     end

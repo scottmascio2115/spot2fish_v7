@@ -305,6 +305,7 @@ features:
       - spec/requests/personal_bests_qa_spec.rb
       - spec/services/personal_bests/*_spec.rb
       - spec/helpers/catches_helper_spec.rb
+      - spec/helpers/share_recheck_helper_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
