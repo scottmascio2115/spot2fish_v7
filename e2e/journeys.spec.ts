@@ -993,6 +993,9 @@ test.describe('angler journeys', () => {
     // Opening the list dismissed nothing: one old catch is still shared.
     await angler.getByRole('link', { name: 'Go to my catches' }).click();
     await expect(angler).toHaveURL(/\/catches$/);
+    // Turbo first shows its cached copy of the logbook, then swaps in the new
+    // page; a click watched on the copy's form would be missed.
+    await expect(angler.locator('html')).not.toHaveAttribute('aria-busy');
     await expect(note).toBeVisible();
 
     // Dismissed in place: the page is not reloaded, focus moves to the list.

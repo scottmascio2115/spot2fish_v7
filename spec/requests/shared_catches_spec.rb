@@ -129,7 +129,7 @@ RSpec.describe 'Shared catches', type: :request do
       expect(response).to have_http_status(:ok)
       expect(shared.reload.public).to be(false)
       expect(kept.reload.public).to be(true)
-      stream = response.parsed_body.css('turbo-stream')
+      stream = Nokogiri::HTML5.fragment(response.body).css('turbo-stream')
       expect(stream.map { |node| [node['action'], node['target']] }).to eq([['replace', "shared_catch_#{shared.id}"]])
       row = Nokogiri::HTML5.fragment(stream.first.inner_html)
       expect(row.css('button, form')).to be_empty
