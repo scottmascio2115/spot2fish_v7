@@ -1372,6 +1372,7 @@ features:
       - spec/requests/smoke_signup_spec.rb
       - spec/lib/smoke_gate_spec.rb
       - spec/requests/application_guards_spec.rb
+      - spec/requests/admin/sentry_tests_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
