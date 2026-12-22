@@ -13,9 +13,9 @@ class CatchShare
   SECRET_SPOT = 'a secret spot'
   UNNAMED_ANGLER = 'A Spot2fish angler'
 
-  # The path the route opens at, in every spelling it accepts: repeated slashes,
-  # a trailing one, a format suffix.
-  LINK_PATH = %r{\A/+c/+([^/.]+)(?:\.[^/]+)?/*\z}
+  # The paths of the page and of its photo (S2F-161), in every spelling the
+  # routes accept: repeated slashes, a trailing one, a format suffix.
+  LINK_PATH = %r{\A/+c/+([^/.]+)(?:/+photo)?(?:\.[^/]+)?/*\z}
   private_constant :LINK_PATH
 
   attr_reader :record
@@ -32,7 +32,7 @@ class CatchShare
 
     Catch.signed_id_verifier
          .verified(Rack::Utils.unescape_path(token), purpose: Catch.combine_signed_id_purposes(PURPOSE)).present?
-  rescue URI::InvalidURIError
+  rescue URI::Error
     false
   end
 
