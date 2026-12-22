@@ -1,0 +1,89 @@
+---
+id: S2F-168
+title: Signing up with Do Not Track or Global Privacy Control on records no signup word, and our error monitor never gets the previous page's address
+status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-021
+branch: card/S2F-168-no-previous-page-or-signup-word-against-the-signal
+depends_on: [S2F-163]
+touches_schema: false
+ios: false
+flag: none
+hard_stop: []
+overlaps: []            # no shared code; must be live before or together with S2F-165 (PR 418)
+fixes_release: null
+release_attempt: 0
+sentry_issues: []
+skills: [test]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+risk: null
+pr: null
+---
+
+## Why
+Scott approved this policy wording on 2026-12-22 (S2F-165, final text 2): "We do not store the
+address of the page you came from, and we do not record this word when your browser sends a Do Not
+Track or Global Privacy Control signal." The wording is fixed and the code does not match it yet.
+The refiner reproduced three gaps in a throwaway spec on 2026-12-22:
+
+1. `SignupRef` checks the signal only when the word arrives. A visit to `/?ref=catch_share` without
+   it, then a sign-up with `DNT: 1` or `Sec-GPC: 1`, stored `catch_share`.
+2. Sentry events keep the `Referer` header without its query string. An error sent
+   `https://other.example/some/private/page`. Traced requests (10% by default) send it too.
+3. New: sentry-rails records each redirect's `location` as a breadcrumb, and `redirect_back_or_to`
+   (follow, like, recast, report) redirects to the previous page. Following an angler from
+   `/discover?lat=..&lng=..` sent that address, with only the values of `lat` and `lng` filtered.
+
+## Acceptance criteria
+Each one is observable and has a Verify line naming the test that proves it.
+
+1. A visitor who arrives with `ref=catch_share` and no signal, then sends the sign-up form with `DNT: 1` or `Sec-GPC: 1`, gets an account with no `signup_source`. The sign-up works as before.
+   Verify: integration: `spec/requests/signup_source_spec.rb` "stores nothing when the sign-up itself sends Do Not Track or Global Privacy Control" (one sign-up per header) · e2e: `e2e/journeys.spec.ts` "new angler: ..." (existing, stays green)
+2. Once a request that reads or sets the word carries either signal, a word remembered earlier is forgotten. A sign-up refused with errors while the signal is on, then sent again without it, stores nothing, and so does a visit to `/` with the signal between arrival and sign-up. With no signal, or with `DNT: 0` and `Sec-GPC: 0`, the word is recorded as today.
+   Verify: integration: `spec/requests/signup_source_spec.rb` "forgets the word after a refused attempt with the signal on", "forgets the word when a later visit sends the signal", "records the ref when the privacy headers are present but off" (existing; add the headers to its sign-up) · unit: `spec/controllers/concerns/signup_ref_spec.rb` "forgets a remembered word on a request with DNT: 1", and the same for `Sec-GPC`
+3. A Sentry error event for a request that came from another page has no `Referer` header, and that page's address appears nowhere in what is sent. The other headers are unchanged.
+   Verify: integration: `spec/sentry/request_reporting_spec.rb` "sends no Referer", "sends only this fixed set of request headers" (existing, without `Referer`) · unit: `spec/initializers/sentry_spec.rb` "removes the Referer and returns the event itself" · CI: `Runtime smoke` (the `sentry` stage) under `CI gate`
+4. A traced request that sends the angler back to the page they came from (following an angler from a page with a query string) sends no `Referer` and no address of that page anywhere in the transaction. The redirect breadcrumb keeps its status only.
+   Verify: integration: `spec/sentry/request_reporting_spec.rb` "keeps the previous page's address out of a transaction that redirects back" · unit: `spec/initializers/sentry_spec.rb` "keeps the redirect target out of redirect breadcrumbs"
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+- One card, not two: each fix is a few lines, both make the same two approved sentences true, and S2F-165 needs both.
+- `SignupRef` gets one private predicate for the signal (`DNT` or `Sec-GPC` equal to `'1'`, the test it has today). When it is true, `remember_signup_ref` and `signup_ref` both delete `session[:signup_ref]` and return nil. `take_signup_ref` goes through `signup_ref`. The check stays in the helper so that S2F-160's page and I-075 get it; `RegistrationsController` needs no change.
+- `config/initializers/sentry.rb`: the hook deletes the `Referer` header instead of trimming it. Remove `:location` from the `redirect_to.action_controller` breadcrumb items, the way `:path` is removed from the controller items, and keep `:status`. This drops every redirect target, not only the ones that go back: a breadcrumb cannot tell them apart. Keep the rest of the hook, including `strip_query` for span paths.
+- Update the initializer's header comment, which says the Referer is sent.
+- `script/runtime_smoke/sentry_stage.rb` checks today that the Referer equals `https://example.test/discover`, so CI goes red without an edit. Change that check to "no Referer header", keep its "no user is attached" half, and loosen nothing else.
+- No flag: nothing changes on screen, and a flag that starts off would leave the policy untrue. No edit to `docs/feature_flags.yml`.
+- No migration and no backfill: an account does not record whether the signal was on, so old rows cannot be told apart.
+- The policy wording is not changed here.
+
+## Out of scope
+- Google Analytics and Plausible (open note 1).
+- Events already stored in Sentry (open note 2).
+- The policy text and its specs (S2F-165).
+- `BlogController#countable_view?`, which has the same header test and is already correct.
+
+## Open notes
+Neither stops this card. Note 1 bears on whether S2F-165's first sentence is true.
+
+1. For Scott: Google Analytics is live. On 2026-12-22 the public home page (`www.spot2fish.com`) loaded `gtag.js` with a measurement ID; Plausible was not on it (the layout loads one or the other).
+   - The code: `layouts/_analytics.html.erb` loads the script without checking Do Not Track or Global Privacy Control. By default Google Analytics collects the referring page's address and sets cookies.
+   - The policy today: "We honor Do Not Track signals and do not track, plant cookies, or use advertising when a Do Not Track (DNT) browser mechanism is in place", and "We do not allow third-party behavioral tracking". It does not name Google Analytics or Plausible among the service providers.
+   - To check: in the Google Analytics property, whether the page referrer is collected and for how long it is kept. Then decide whether "We do not store the address of the page you came from" may go live while that runs. Stopping the script for either signal, or for everyone, would be its own card (`hard_stop: [product]`); so would naming Google Analytics in the policy.
+2. For Scott: events Sentry stored before this ships keep their `Referer` until Sentry's retention period removes them. To check: that period, under the Sentry plan.
+
+## Notes for the developer
+- Files: `app/controllers/concerns/signup_ref.rb`, `config/initializers/sentry.rb`, `script/runtime_smoke/sentry_stage.rb`, the four spec files above, `docs/app_map.yml` (the `signup_source` note under `accounts`), `docs/operations.md` ("Every Sentry event": no previous page, no redirect target).
+- Replace the two existing examples that expect a trimmed Referer: "drops the Referer query string and returns the event itself" and "drops the query string from the Referer".
+- In the Sentry specs, give the previous page a path that appears nowhere else and assert that `everything_sent` does not include it. Criterion 4 needs `sentry_traces: 1.0` and a same-host Referer, since other hosts fall back to the default page.
+- Checked, nothing to change:
+  - Production's JSON request log carries no referrer, and `StructuredLog` detaches Rails' "Redirected to ..." line. `LOG_FORMAT=plain`, the emergency switch, would bring that line back; whether production sets it was not checked.
+  - No column in `db/schema.rb` is for a referrer. `throttle_logs.path` is the request's own path, and `blog_page_views` keeps the page read and a daily one-way code.
+- Never log the referrer or the word. `users.signup_source` still comes only from the session.
+- `docs/app_map.yml` is also edited on the S2F-160, 161, 162, 164 and 167 branches, in other entries.
+- Release order: before PR 418 (S2F-165) or together with it, never after.
+
+## Log
+- 2026-12-22 refiner: created from the two mismatches in S2F-165's `## Dev`; both reproduced, and a third (the redirect breadcrumb) found and added
+
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

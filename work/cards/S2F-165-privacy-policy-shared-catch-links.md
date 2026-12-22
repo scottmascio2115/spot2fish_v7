@@ -1,10 +1,10 @@
 ---
 id: S2F-165
 title: The privacy policy says what a shared catch link shows and that we note how a new angler found us
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-165-privacy-policy-shared-catch-links
-depends_on: [S2F-160, S2F-161, S2F-163]   # the text describes what these shipped
+depends_on: [S2F-160, S2F-161, S2F-163, S2F-168]
 touches_schema: false
 ios: false
 flag: none
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 418
 ---
 
 ## Why
@@ -73,5 +73,33 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 refiner: gate 1 fixes 1 to 4 applied; the final text is in Design decisions, with one age sentence per possible answer to S2F-160 question 1
 - 2026-12-21 judge: approve (gate 1 round 2): fixes 1 to 4 all applied; 3 criteria with Verify paths. Conditional: no development until Scott approves the final wording, including new question 3 (how long the signup word is kept, missed in round 1), and answers S2F-160 question 1 and the email question
 - 2026-12-22 orchestrator: Scott chose "Approve, and draft the email" on the decision card at 14:32Z. Approved word for word: final text 1 with age sentence 1a-no/1b-yes ("If the birth date on your account shows that you are under 18, you cannot create these links."), final text 2 ending with "We keep this word with your account until the account is deleted.", and the new date. The member email is a separate draft he sees before anything is sent.
+- 2026-12-22 developer: approved text in place word for word; PR 418 opened against main, head 89d0df76, to merge after PRs 408 and 413; two signup sentences do not fully match the code (see ## Dev); CI not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `89d0df76843c23488a9e87a721f52126ed92245a`, base `main` at `95300df5`. Merge after PRs 408 and 413.
+
+**Quick checks (2026-12-22, on the head)**
+- Passed: `bin/verify --fast` (218 Ruby examples, 20 JS tests), `bin/lint`, `bin/tests-accompany-code --base origin/main`.
+- `spec/requests/home_spec.rb`: 20 examples, 0 failures; the same under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
+- `bin/e2e e2e/pages.spec.ts -g "privacy-policy"`: 3 passed (two sign-in setup tests and the existing page check). Run from a copy of the script with its own ports and Redis database.
+
+**CI gate**: started by the push, not waited for.
+
+**Red first** (`bin/rspec spec/requests/home_spec.rb`, commit `6c1f4097`, 20 examples, 5 failures)
+- "privacy policy explains shared catch links": expected "If you share one of your public catches...", got "Spot2fish is a social platform..."
+- "privacy policy limits the photo check to shared pages": expected to include "That applies to the shared page and its preview only"
+- "privacy policy states the age rule for shared links": expected to include "If the birth date on your account shows that you are under 18, you cannot create these links."
+- "privacy policy explains the signup source": expected "When you create an account...", got "In addition, the Application may collect..."
+- "privacy policy shows the new last edited date": expected "Last Edited on 2026-12-22", got "Last Edited on 2026-06-15"
+
+**Files**: `app/views/home/privacy_policy.html.erb`, `spec/requests/home_spec.rb`. No new e2e test: the card names the existing page check.
+
+**Text against the code** (S2F-160 at `64a2f73d`, S2F-161 at `184bafe3`, S2F-163 on `main`). Final text 1 matches. Two parts of final text 2 do not fully match; the approved text was not changed:
+1. "we do not record this word when your browser sends a Do Not Track or Global Privacy Control signal": `SignupRef#remember_signup_ref` checks the signal only on the request that brings the word. `RegistrationsController#build_resource` does not check it again. In a throwaway spec, a visit to `/?ref=catch_share` without the signal, then a sign-up with `DNT: 1` and `Sec-GPC: 1`, stored `catch_share`. A small code fix would make the sentence true: skip `signup_source` when the sign-up request carries either signal.
+2. "We do not store the address of the page you came from": true of the account and our database. But the comments in `config/initializers/sentry.rb` say error events carry the `Referer` header, and its hook removes only the query string. Google Analytics or Plausible, if configured in production, may also receive the referring page. Not checked: whether either is configured.
+
+**For the reviewer**
+- The Share button that creates the links is S2F-162 (PR 415). Until it ships, "we create a link" describes something nobody can do yet. The age rule is enforced when the link is opened (404 for an angler under 18).

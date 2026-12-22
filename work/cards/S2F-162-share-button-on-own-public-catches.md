@@ -67,6 +67,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 refiner: now depends on S2F-167 (new), which holds the two LOW findings from S2F-160's privacy audit; criteria unchanged
 - 2026-12-22 judge: approve stands with the new S2F-167 dependency: no link is handed out before both leaks are closed, there is no dependency cycle, and the "no `<a>` to the share page" line fits S2F-167's rule
 - 2026-12-22 developer: built on S2F-161's head with S2F-167 merged in; PR 415 opened with base card/S2F-161-shared-catch-photo-and-preview, head 2ed8ebb1; CI not waited for
+- 2026-12-22 reviewer: changes (round 1) on 2ed8ebb1: 1 finding, CI gate red only because no macOS runner was acquired for iOS UI; no code findings
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -105,3 +106,35 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `2ed8ebb150b1
 6. After a tap on a narrow card, "Link copied" does not fit on the row, so the button moves to the next line together with it.
 7. `application.css` is 20,972 bytes of its 21,000-byte budget (20,922 before). The next stylesheet change will probably go over.
 8. `bin/rails fonts:material_symbols` is broken: Google's font address no longer ends in `.woff2`, which its pattern expects. I built the font with the task's own steps and a corrected pattern, outside the repo. The task needs a small fix of its own.
+
+## Review
+
+Verdict: changes
+
+Round 1, 2026-12-22, head `2ed8ebb150b169ce58ce208749493c73cf105493`, card diff `8eaf767a..2ed8ebb1` (PR 415). One finding, the red `CI gate`. No code findings: the code needs no change for this verdict to become an approve.
+
+1. **`CI gate` is red on this head**, and the reviewer rules count that as `changes` whatever the cause (`docs/ci.md`). The only cause is iOS UI, run 51079367318: job "XCUITest (app + dev server)" was cancelled in both attempts after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts" (macOS capacity). No step ran, so it says nothing about the code. The other eight workflows that apply succeeded, including RSpec with system specs, Playwright e2e, Lint, PR gates and Runtime smoke. Done looks like: `CI gate` green on the next head, and that head's card diff the same as this one apart from the merged S2F-161 fix.
+
+**What I ran** (scratch copy, own database, since removed)
+- The card's Ruby specs on this head: 299 examples, 0 failures. `share_controller.test.js`: 9 passed.
+- 16 Ruby faults, one at a time (each sharing rule dropped, ids not set on index or show, replaced cards left out, a lookup per card, the photo rule inverted): 15 failed a spec. The survivor is Optional 2. 6 JS faults: all failed a test.
+- Not run here: Playwright. I relied on the green CI job for the three journeys.
+
+**Points the developer raised**
+- Edit inside a feed card shows Share until the next load (by reading, not run): not a finding. The design decisions tell `update` to set the ids for every card it re-renders, and nothing in that answer says which page asked. It is the angler's own catch and only when its link opens, so nothing leaks. Criterion 3's wording and that decision do disagree, though: the judge should record "on load" in criterion 3, or ask for a follow-up.
+- Criterion 6: accepted. I measured 22 queries for 2 and for 19 catches, 23 for 20; with the flag off 18, 18 and 19. The extra one is the paginator's `COUNT(*)`, there without this card. The test's filter matches only that exact statement, and a lookup per card fails it.
+- New files missing from the flag's `code` list: not a finding, the card forbids the edit. See Optional 1.
+- Sheet refused for another reason: copying is right. The angler still gets the link, and a refused clipboard shows the field. Unit-tested.
+- `application.css` 28 bytes under budget: within the gate. The next stylesheet card has to trim or raise it.
+- Icon font built by hand: accepted. Comparing both files, the new one has the same revision and axes, all 108 old icon names, and only `share` added. The broken rake task needs its own card.
+
+**Optional**
+1. `docs/feature_flags.yml:213`: the card assumed the entry already lists the files, but the flag check itself moved to `app/services/catch_share/rules.rb:30`, and `concerns/catch_cards.rb` and `share_controller.js` are new. This is a `privacy` flag and `code` is what its reviewers read first, so add all three before it moves to admins, with the judge's OK.
+2. `app/services/personal_bests/change.rb:50`: no spec fails when the "loaded once" memo is removed; the save would just load the cards twice.
+3. `spec/requests/catches_spec.rb:1263`: the S2F-151 comment now sits above the Share block instead of "Your species".
+4. A photo flagged by screening and then allowed by an admin says "still being checked" for good. That follows criterion 5 as written; worth an idea, since the line is untrue there.
+
+Review-only principles: 1 ok (title has size and species only); 2 n/a; 3 n/a (none added); 4 n/a; 5 ok (failure paths unchanged); 6 n/a (feed code unchanged); 7 n/a; 8 n/a; 9 ok (one untested memo, Optional 2); 10 ok (`not_under_review`, own catches only; blocks still asked when the link opens); 11 ok (journeys run at phone and desktop width with an overflow check; no system spec); 12 ok
+
+## Privacy
+Verdict: pass (privacy-auditor, 2026-12-22, 8eaf767a..2ed8ebb1). HIGH 0 / MEDIUM 0 / LOW 0. Ran 287 Ruby specs and probes: no button or token for a closed catch, another angler, an under-18 account, or in the feed, profile or discover. Not tested with real analytics loaded, a real share sheet or the iOS app.

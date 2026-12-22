@@ -69,30 +69,42 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: the reviewer's 4 optional items done, tests first; head 9f47f2ab, CI not waited for
 - 2026-12-22 reviewer: approve (round 2) on `9f47f2ab`: 0 blocking findings, 1 optional; `CI gate` green on this head; the race was run and heals itself
 - 2026-12-22 qa: pass (round 1), 5 of 5 criteria on `9f47f2ab`; specs-only commit pushed, new head `184bafe3`, `CI gate` running, risk to be scored on it
+- 2026-12-22 developer: orphaned rendition fixed (stored again in place, never dropped), tests first; head f66c1f39, CI not waited for
+- 2026-12-22 reviewer: approve (round 3) on `f66c1f39`: 0 blocking findings, 2 optional; `CI gate` green on this head; the orphaned rendition is closed, a rarer leftover original is optional 1
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/413, head `9f47f2abe72b7b83f7385fa384be2df54fbead94`. Base is `card/S2F-160-public-catch-share-page`: do not merge before PR 408, then retarget to `main`. Workflows here do not list the `edited` event, so retargeting alone starts no CI run; the catch-up merge push will.
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/413, head `f66c1f39ccb847113a56d17a12f238abeb22d82c`. Base is `card/S2F-160-public-catch-share-page`: do not merge before PR 408, then retarget to `main`. Workflows here do not list the `edited` event, so retargeting alone starts no CI run; the catch-up merge push will.
 
 **Quick checks (2026-12-22, this worktree, on the head)**
-- Passed: `bin/verify --fast` (2,847 examples, 0 failures, 64 pending), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (20/20 lines, 10/10 arms; the last two against the S2F-160 branch), brakeman (0 warnings; run on `fc6055e3`, not again).
+- Passed: `bin/verify --fast` (2,854 examples, 0 failures, 64 pending), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (28/28 lines, 20/20 arms; the last two against the S2F-160 branch), brakeman (0 warnings).
 - `catch_share_photos_spec`, `catch_shares_spec`, `catch_share_throttle_spec` and `catch_share_spec` passed under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
 - `bin/e2e e2e/pages.spec.ts e2e/journeys.spec.ts -g "shared.catch"`: 16 passed, desktop and mobile, run from a copy of the script with its own ports.
 - `azure_storage_flow_spec.rb`: 14 passed against a local Azurite, with a HEIC decoder this machine lacks unpacked to a temporary folder. In `bin/verify --fast` those examples are skipped; the `storage-azurite` workflow runs them.
 
-**CI gate**: green on `fc6055e3` (read by the reviewer). Running on `9f47f2ab` at hand-off, not waited for.
+**CI gate**: not waited for on `f66c1f39`.
+
+**The orphaned rendition (privacy LOW 1, review round 2 optional 1): fixed, by neither option (a) nor (b)**
+- `CatchShare#photo_jpeg` no longer drops the row. When the rendition's file is missing it makes the JPEG and stores it under the same row and key. If the file was lost, it is back. If another request was still uploading it, both write the same picture to the same place. Every file keeps a row, so deleting the catch or account removes it.
+- After every rendition is made or read, it checks that the row still exists. If the catch was deleted during the upload, the purge may have run first, so the late file is removed and the answer is a 404. A purge deletes the row before the file, so a row still there means the purge is yet to come. This also closes the same gap in the very first upload.
+- Why not (a): it guesses from a clock, and concurrent first requests would still get 404s. Why not (b): Active Storage uploads after the commit, so a row lock is released too early; an advisory lock needs a wait limit and what to do when it runs out. Writing in place needs no lock, wait or clock. Its cost: each request that finds no file runs ImageMagick once.
+- Forced ordering, in `catch_share_spec.rb` "#photo_jpeg while a rendition is being uploaded": a second request, with its purge jobs, runs inside the first one's upload; the catch is deleted inside the first upload; and inside a repair.
+- Also run with real threads on local disk storage, up to 200 ms of upload delay, purges live, 25 photos and 4 requests each. Old code: 58 of 100 got the photo and 25 files were left after deletion. New code: 100 of 100, and 0 left. Deleting the catch in the middle: 0 left.
+- Not covered: a process killed between the end of an upload and the check, with the catch deleted in that same moment, could still leave a file. A catch deleted while ImageMagick is still working gives that one request a 500 (`InvalidForeignKey`, 5 of 100 in the deletion run); no file is stored. That was so before this fix.
+
+Red first (commit `aa0a3e7b`), 6 failed: the second-request example found two files where one was expected; both deletion examples got the photo instead of nil; the checksum example got `1` for the size; the two request examples got a new row, and a 404. "shows nothing for a rendition whose file record was just removed" passed before the fix too, so it is a guard.
 
 **The reviewer's optional items (round 1)**
-1. Done. `CatchShare#photo_jpeg` makes a lost rendition again: when its file is missing and the original exists, it drops the row and rebuilds, once per request. Original gone: 404, row left alone.
+1. Done, then replaced by the fix above. Original gone: 404, row left alone.
 2. Done. `development.rb` uses mini_magick; `spec/config/development_environment_spec.rb` boots development and checks it.
 3. Done, in `CatchShare#photo` instead of the controller's rescue: a type no JPEG can be made from counts as no photo. So the photo address is the empty 404, and the page and preview leave the photo out too. A test holds that every type members may upload is still shown.
 4. Done. The comment is corrected.
 
 Red first for these (commit `2128b4a0`):
 - "is made again after the storage failed on the first request": expected 200, got 404
-- "is tried once per request, then a 404": `upload` expected 1 time, received 0 times
+- "is tried once per request, then a 404" (now "is made once per request, and shown even when storage loses it again"): `upload` expected 1 time, received 0 times
 - "404s a stored file of a type no picture can be made from ...": `ActiveStorage::InvariableError`
 - `catch_share_spec` "is there for every type a member may upload ...": expected nil, got the attachment
 - `development_environment_spec`: got `"processor" => "vips"`
@@ -114,35 +126,33 @@ Red first for these (commit `2128b4a0`):
 2. Development has the same setting now (optional item 2).
 3. A `flagged` photo stays hidden on the share page even after an admin allows the report, because allowing it does not change the verdict. That is criterion 2 as written.
 4. A photo screened `safe` whose file is missing: the photo address is a 404, but the page still prints the `<img>` and the preview tag. Knowing would take a storage call on every page view.
-5. If two people open a brand-new photo at the same moment, the second request may find the row before its file and make the JPEG again. Both should get the photo; an unused stripped copy could stay in storage. Not tested.
+5. Two people opening a brand-new photo at the same moment both get it (see the orphan fix above).
 6. `strip` also drops the colour profile, so wide-gamut phone photos may look slightly different.
-7. The privacy audit passed on `fc6055e3`; it has not read the two commits after it.
+7. The privacy audit and review have read up to `9f47f2ab`, not the orphan fix.
 
 ## Review
 
-Verdict: approve (round 2, 2026-12-22, head `9f47f2abe72b7b83f7385fa384be2df54fbead94`, delta `fc6055e3..9f47f2ab`)
+Verdict: approve (round 3, 2026-12-22, head `f66c1f39ccb847113a56d17a12f238abeb22d82c`, delta `9f47f2ab..f66c1f39`)
 
-History: round 1 approved `fc6055e3` with 4 optional items; all 4 are done in this delta.
+History: round 1 approved `fc6055e3` with 4 optional items, all done. Round 2 approved `9f47f2ab` with 1 optional (a rendition dropped mid-upload could be orphaned), fixed in this delta.
 
-`CI gate`: success on this exact head, read 14:15Z. 0 blocking findings.
+`CI gate`: success on this exact head, read 15:55Z. 0 blocking findings.
 
-Checked in a scratch copy with its own database: 105 examples of the card's specs and the new development spec, 0 failures. Four mutations each failed at least one example: no `variable?` check, no check that the original exists, no drop of the broken row, no `strip`. The HEIC example ran and passed in the `Storage specs (Azurite)` job, lost original included.
+Checked in a scratch copy with its own database: 112 examples, 0 failures. Six mutations each failed at least one example: no row check afterwards, no removal of the late file, no save of checksum and size, no upload on restore, no nil check, no `strip`. The two QA specs are sound.
 
 Judgements:
-- Changed test expectations: accepted, not loosened. A lost rendition whose original exists now gives the photo (criterion 1); a lost original is still a 404, and a new example holds one rebuild attempt per request.
-- `InvariableError` handled in `CatchShare#photo`: accepted, better than the rescue, because the page and preview leave the photo out too. Every type a member may upload is still shown (tested).
-- The race, run with real threads, a 150 ms upload delay and purge jobs live (25 photos per case):
-  - Two requests: all 50 got the photo, at the same moment and 50 ms apart. The old code gave one of the two a 404 every time.
-  - Four at the same moment: 42 of 100 got a 404 (old code: 75). Four, 100 ms apart: 1 of 100 (old: 35). So the developer's "both should get the photo" holds for two, not for a burst.
-  - No wrong, cut-off or unstripped image and no 500. One row was left each time and every later request got the photo.
-  - No loop: one rebuild per request by construction. A request can drop a rendition another is still uploading, so a burst can redo work; it settles when the burst ends, and the 120-a-minute limit per address applies.
+- Orphaned rendition: closed for the case reported. Real threads, slow uploads, purges live, 25 photos per case: 2, 4 and 8 requests at once all got the photo (350 of 350) and no rendition was left after deletion. Deleting the catch in the middle (4 requests): none left either. Optional 1 is a different, rarer leftover.
+- Wrong, partial or unstripped file: no. The key written is the rendition's own, never the original's, and the bytes always come from `PHOTO_RENDITION`. Azure replaces a file in one step (files under 128 MB go up in a single request). Only the disk storage of development and test writes in place, so a cut-off read is possible there under simultaneous writes; the runs above gave the disk service an atomic write.
+- Checksum and size: right. They are recomputed from the new bytes and saved after the upload. If two different ImageMagick versions wrote the same rendition at once, the row could describe the other copy; nothing checks a rendition's checksum when serving it.
+- 500 (`InvalidForeignKey`) when the catch is deleted while ImageMagick works: accepted. Reproduced; nothing is stored or shown, and it was so before this delta. See optional 2.
 
 Optional (not blocking):
-1. `app/services/catch_share.rb:78`: a rendition dropped while its upload is still running can leave a file with no row, which deleting the catch or account will not remove. It is stripped, has a random key and no page links to it. Making the rendition under a lock on the photo's blob would end this and the burst 404s.
+1. `app/services/catch_share.rb:124-132`: the comment "a row still there means the purge is yet to come" is not always true. If the catch is deleted in the milliseconds while the first rendition's row is being saved, the database refuses to delete the original, Active Storage swallows that error (`Blob#purge`) and never tries again. The member's original upload and the rendition then stay in storage for good. Reproduced: 5 of 5 with that moment held open; 6 of 150 when the deletion was aimed at the first open, so far rarer in real use. It is an Active Storage flaw that HEIC photos already have, and it was in the earlier heads too; I missed it then. The share link itself is a 404. Done looks like: after the work, if the original has no attachment left, purge it again (a second purge removed everything in the test), or a recurring sweep of unattached blobs, which would also cover a killed process. Worth doing before the flag is widened.
+2. `app/controllers/catch_shares_controller.rb:26`: add `ActiveRecord::InvalidForeignKey` to the rescue, so the 500 above is the usual 404.
 
-Outside this review: the privacy audit read `fc6055e3`, not this delta. The delta adds no new data to a response, but whether to re-run it is the orchestrator's call.
+Outside this review: the privacy audit has not read this delta.
 
-Review-only principles (whole card): 1 ok (metadata stripped, tested), 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (the storage stubs only simulate an outage), 10 ok (blocks and reports re-asked per request), 11 ok (journey runs at desktop and phone width; no system spec), 12 ok
+Review-only principles (whole card): 1 ok (metadata stripped, tested), 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (stubs only time or fail the storage call), 10 ok (blocks and reports re-asked per request), 11 ok (journey runs at desktop and phone width; no system spec), 12 ok
 
 ## QA
 Round 1, 2026-12-22, app code of `9f47f2ab`. QA then pushed `184bafe3` (specs only): risk needs scoring on that head.
@@ -165,6 +175,8 @@ Verdict: pass. Not a merge signal: `CI gate` was green on `9f47f2ab`, still runn
 - Screenshots (seeded data, drawn picture): `/mnt/project-files/catch-share-link/share-page-photo-phone.png`, `share-page-photo-desktop.png`.
 
 ## Privacy
+Delta 9f47f2ab..f66c1f39: pass, 0/0/0. The orphaned rendition is closed (four forced orderings, 0 files left).
+
 Delta fc6055e3..9f47f2ab: pass, LOW 1 (`app/services/catch_share.rb:71-78`: a rendition dropped while another request is still uploading it can leave a stripped copy in storage that deleting the catch does not remove; reproduced with a forced ordering). Fix before release.
 
 Verdict: pass (privacy-auditor, 2026-12-22, 64a2f73d...fc6055e3). HIGH 0 / MEDIUM 0 / LOW 0.

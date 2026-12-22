@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 2, refine: 1 }
 risk: hard_stop/high
 pr: 408
 ---
@@ -92,6 +92,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 
 - 2026-12-21 orchestrator: Scott 20:41Z chose "Yes, adults only" (decision card): under-18s by birthdate have no working link and no button; accounts with no birthdate may share (the card said so); the privacy flag entry catch_share_link is approved, starting off. Every rollout stage still asks him.
 - 2026-12-22 reviewer: approve (round 3) on `64a2f73d`: only specs changed since `42110f1d`, `CI gate` green on this head, 0 findings; `gate_integrity` stop still stands
+- 2026-12-22 conflict-resolver: resolved (round 2): main `95300df5` merged as `9c3a1f43`, no textual conflicts, no hand edits; quick checks pass; catch-up not clean (`e2e/journeys.spec.ts` changed on both sides)
+- 2026-12-22 reviewer: approve (round 4, code) on `9c3a1f43`: same patch as `64a2f73d`, no interaction with S2F-138 or S2F-152, 0 findings; `CI gate` still pending at 15:38Z (Playwright, iOS UI attempt 2), must be green before merge; `gate_integrity` stop still stands
+- 2026-12-22 risk-scorer: `9c3a1f43` against main `95300df5`: hard_stop/high (`gate_integrity`, the `catch_share_link` flag entry only), changed lines 62/62, 0 gaps; `CI gate` still running at 15:46Z (XCUITest queued, no failures)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -135,34 +138,29 @@ Unticking "Share this catch with your crew" on the edit form did nothing: the fo
 
 ## Review
 
-Round 3, 2026-12-22, head `64a2f73d09a24eab4cb76e025c555faa86213854`, base `origin/main` `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab` (still main's tip).
-History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`, after the catch-up merge), changes: `CI gate` red, trips journey failed on mobile; no code problem.
+Round 4, 2026-12-22, head `9c3a1f436c738bacbe9e1337a6ba298290163f46`, base `origin/main` `95300df524f95b09df3c9d2c93a631eac96033b9` (main's tip when read).
+History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`), changes: `CI gate` red, trips journey failed on mobile; no code problem. Round 3 (`32868fd3..64a2f73d`), approve, gate green.
 
-Verdict: approve
+Verdict: approve (code). **`CI gate` was still pending on this head at 15:38Z; do not merge until it is `success` on `9c3a1f43`.**
 
 No blocking findings.
 
-**Earlier findings, both closed**
-- Round 1, iOS UI not run: it passed on this head (run 51051250176).
-- Round 2, red gate: QA recorded what it tried on the trips journey (`## QA`), and `CI gate` is `success` on this exact head (run 51051250279, completed 12:26:15Z), read through the GitHub API. Its log lists 12 workflows passed, each on attempt 1, and 7 not applicable. This was a new commit's run, not a re-run of the failed one. The cause of the trips failure is still unknown; a green run does not show it is gone.
+**The card's diff**: the same patch as the one approved in round 3. `git diff 32868fd3 64a2f73d` and `git diff 95300df5 9c3a1f43` have the same `git patch-id`; the only differences are two hunk positions (`docs/app_map.yml`, `e2e/journeys.spec.ts`), because main added lines above them. `bin/catch-up-check` says "not clean" because main also changed `e2e/journeys.spec.ts`, so this is a review, not a `Diff identity: same` pass. I read the card's app, config, docs and e2e diff again at this head, and most of its spec diff.
 
-**What changed since round 2** (`42110f1d..64a2f73d`): one commit, one file, `spec/requests/catch_shares_spec.rb`, 48 lines added, none removed. Nothing outside specs changed. I also read the card's whole diff against main again and found nothing new.
+**What the merge could have changed** (`32868fd3..95300df5`, read in the code)
+- S2F-138: changes `FeedSources` and `HiddenAuthors` only. The share page calls neither. What its closing rules use (the models, `Block.between?`, `Spot.publicly_listed`, `under_review?`, `BasePublicController`, `SignupRef`) has no change on main.
+- S2F-152: every caller of `PersonalBests.for_catches` passes `viewer:`, and the card calls it nowhere. The share page renders its own markup, not the catch card, so it shows no PB chip.
+- The flag entry's `code` list includes `catches_controller.rb`, which S2F-152 changed; the entry itself is unchanged and still true.
 
-**The four new examples** test the card's rules. In a scratch copy of the head, the service, request and throttle specs passed (64 examples, 0 failures). I then broke one rule at a time; each time the example that covers it failed:
-- flag stages: flag asked without the angler; flag check removed
-- "not modified": a conditional GET answered before the rules (got 304)
-- iOS layout: email-derived name used; `Spot.publicly_listed` dropped
-- Global Privacy Control: the check removed
-
-They were written after the code, as QA's additions; the developer's red-first commits (`9437ad95`, `558f7634`) still come before it.
+**CI on this head** (GitHub API, 15:38Z): RSpec (system and non-system), Vitest, RuboCop, Lint, PR gates, Brakeman and the other finished workflows are green. Still open: Playwright (running) and iOS UI (queued, attempt 2). iOS UI's attempt 1 got no macOS runner and ran no step; attempt 2 is the one re-run `docs/ci.md` allows for that. If it gets no runner either, the gate goes red: re-run iOS UI by hand, then the gate. I ran no tests locally this round.
 
 **Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (appended, no other edit). This approval does not clear it. The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
 
-**Optional**
-- The trips journey needs its own change: use `submitForm` for that Save, as QA suggests, so a repeat shows whether the request was sent.
+**Optional** (carried over)
+- The trips journey needs its own change: use `submitForm` for that Save, as QA suggests. The cause of its round 2 failure is still unknown.
 - For S2F-162: in-app links to a share page should be full page loads, and `/c/` links should not be unfurled (Privacy items 1 and 2).
 
-Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (new examples checked as above; guards that were green from the start are declared in `## Dev`); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width; no system spec); 12 ok.
+Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (same tests as round 3, checked there by breaking rules; not repeated); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width; no system spec); 12 ok.
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).
@@ -171,24 +169,24 @@ Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIU
 - Judge's Back-button note: closed for every link on the page and its 404 (read in code, not reproduced in a browser with real analytics).
 
 ## Conflicts
-Verdict: resolved (2026-12-22, main `32868fd3` merged into the branch as `42110f1d`)
+Verdict: resolved (2026-12-22, main `95300df5` merged into the branch as `9c3a1f43`)
 
-History: round 1, 2026-12-22, S2F-166 (PR 409) merged first.
+History: round 1, S2F-166 (PR 409) merged first, main `32868fd3` merged as `42110f1d`, resolved, catch-up not clean. Round 2, this one: S2F-138 (PR 406), S2F-152 (PR 404) and records/blog PR 410 merged first.
 
 Git merged every file without a conflict and nothing was edited by hand. Files both sides changed:
-- `app/views/catches/_form.html.erb`: both added the same hidden `0` lines before the share box. One copy, now main's, so the file has left this card's diff.
-- `spec/requests/catches_spec.rb`: both added "turns a shared catch private when the box is unticked on the edit form". One copy, plus S2F-166's criterion 2 specs. Also out of this card's diff.
-- `e2e/journeys.spec.ts`: main added the "unticking share" journey, this card the shared-catch journeys. Both kept.
-- `docs/app_map.yml`: main changed the catches notes, this card added the `catch_share` feature. Both kept.
+- `e2e/journeys.spec.ts`: main added the "personal bests: crew sees the PB chip" journey, this card the three shared-catch journeys. Both kept.
+- `docs/app_map.yml`: main changed the catches, feed and profile notes, this card added the `catch_share` feature. Both kept.
 
-Quick checks on `42110f1d`: `bin/verify --fast` and `bin/lint` pass; the card's request, service, throttle, block, sitemap and routing specs plus `catches_spec.rb`: 1,327 examples, 0 failures. The shared-catch, "unticking share" and trips journeys also pass locally on desktop and phone (`bin/e2e`, 10 of 10; Chromium 1243, CI uses 1255).
+Meaning, read in the code:
+- S2F-138 wanted feed hydration to re-check catch privacy, spot visibility and blocks. It changes `FeedSources` and `HiddenAuthors` only, which `CatchShare` does not call; `Block.between?`, `Spot.publicly_listed`, `under_review?` and the models are unchanged. The closing rules hold as reviewed.
+- S2F-152 wanted the PB chip shown to other viewers on the feed, profile and catch page. The share page does not render the catch card or call `PersonalBests` (whose `for_catches` now needs `viewer:`), so it shows no chip and needs no change.
 
-`CI gate`: **red on `42110f1d`** (run 51039654283). iOS UI (run 51039654153) got a macOS runner this time and passed. The one failure is Playwright in CI run 51039654242: `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile], "expected flash Trip was successfully created. is not on the page" (path /trips, no flash, no form errors); 220 passed. The merge changed no app code compared with `073741f5`, where Playwright was green, and the test touches nothing of this card. Cause not found: the trace could not be downloaded here. I-081 is about the same test but a different stall (second spot row), so it does not clearly cover this. Not re-run, per `docs/ci.md`.
+Quick checks on `9c3a1f43`: `bin/verify --fast` pass (2,796 examples, 0 failures, 63 pending; 141 JS tests); `bin/lint` pass; this card's specs plus the feed, profile, catch and personal-best specs from main: 1,550 examples, 0 failures; `bin/e2e` shared-catch journeys and 404 page, "unticking share" and the new crew PB journey: 13 passed, setup included, desktop and phone. `yarn budget` pass, but `application.css` is 20.9 kB of 21.0 kB gzipped: about 270 bytes left for the next card that adds styles. `CI gate` on this head not read.
 
 Catch-up: not clean
-Old base `f5ff5f3b681201018b1ea96ef9b90713f18943f9`, old head `073741f5f03a9c771f714febc487b61a6d0978c7`, new main `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab`, new head `42110f1da717cf0b2853f346bc56551724e9a0a9`. Reasons from `bin/catch-up-check`:
-- main changed `app/views/catches/_form.html.erb`, `e2e/journeys.spec.ts` and `spec/requests/catches_spec.rb`, which the card's diff touches
-- the card's diff of those three files differs after the catch-up
+Old base `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab`, old head `64a2f73d09a24eab4cb76e025c555faa86213854`, new main `95300df524f95b09df3c9d2c93a631eac96033b9`, new head `9c3a1f436c738bacbe9e1337a6ba298290163f46`. Reasons from `bin/catch-up-check`:
+- main changed `e2e/journeys.spec.ts`, which the card's diff touches
+- the card's diff of `e2e/journeys.spec.ts` differs after the catch-up
 - (registry `docs/app_map.yml` changed on both sides: allowed)
 
 ## QA
@@ -238,18 +236,18 @@ Verdict: pass
 Screenshots: `tmp/visual/S2F-160/` (`baseline/`, `branch/`, `guest-main/`, `guest-branch/`), and `/mnt/project-files/catch-share-link/share-page-desktop.png` and `share-page-phone.png` (2x).
 
 ## Risk
-Round 1, 2026-12-22, head `64a2f73d09a24eab4cb76e025c555faa86213854`, base `origin/main` `32868fd3`. No earlier rounds.
+Round 2, 2026-12-22, head `9c3a1f436c738bacbe9e1337a6ba298290163f46`, base `origin/main` `95300df524f95b09df3c9d2c93a631eac96033b9`.
+History: round 1 (`64a2f73d`, base `32868fd3`): hard_stop/high, 65 points, coverage 100% (62/62), `gate_integrity` only, `CI gate` success.
 
 Verdict: hard_stop
 
 - Tier high, 65 structural points: auth 20 and config 15 (`config/initializers/rack_attack.rb`), routes 5 (`config/routes.rb`), size 25 (1,209 lines, 27 files).
 - Changed-line coverage 100% (62/62), tier needs 95%. Branch arms 16/16 (`bin/changed-lines-coverage --only ruby`).
-- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml`. The diff appends one entry, `catch_share_link` (`class: privacy`), after `personal_bests` and edits no other line. No other gate file is in the diff (`spec/support/route_access.rb` and `docs/app_map.yml` are not gate files to the script). This is the expected stop: `## Log` records Scott's approval of the entry on 2026-12-21, starting off, with every rollout stage still asking him. The releaser re-checks it; this score does not clear it.
-- Test gaps: none (the script lists none while a hard stop stands; checked by hand against the diff and the card's six criteria, no raise).
-- CI on the head: `CI gate` success (26 check runs succeeded, 8 skipped as "already passed", none failed), RSpec (system and non-system), Playwright, XCUITest and Storage specs included.
-- Local run: non-system specs only (system specs left to CI), 3 parallel groups, 5,884 examples, merged coverage 97.87% lines and 91.29% branches. One failure, `spec/redis/tls_spec.rb:18`, came from my setup (I gave the group its own Redis database, the spec's TLS URL is fixed at 15); it passed 4 of 4 rerun with the default. 63 examples pending here for want of Azurite; CI's storage job passed.
+- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml`. The diff appends one entry, `catch_share_link` (`class: privacy`), and edits no other line. This is the expected stop: `## Log` records Scott's approval of the entry on 2026-12-21, starting off, with every rollout stage still asking him. The releaser re-checks it; this score does not clear it.
+- Test gaps: none. The added and removed lines against main are the same as in round 1, so no raise.
+- CI on the head, read 2026-12-22 15:46Z: `CI gate` **still running**, not green. `XCUITest (app + dev server)` is queued; no check has failed; RSpec (system and non-system), Playwright, Storage and the other applicable checks succeeded. Do not release until `CI gate` reads success on this head; a failed gate makes this `red`.
+- Local run: a subset, not the full suite (the card's service, request, throttle, block and sitemap specs, `catches_spec.rb`, `spec/routing`): 1,337 examples, 0 failures. It is enough for every changed line; the whole suite is left to CI.
 
 Not gaps, still open:
-- `## Review` still reads `changes` (round 2, on `42110f1d`; its finding was the red gate, now green on this head). `64a2f73d` adds 48 lines to `spec/requests/catch_shares_spec.rb` after that review.
-- The trips journey failure seen on `42110f1d` did not recur on this head; its cause is still unknown (`## QA`).
-- The two LOW privacy findings are due before or with S2F-162 (`## Privacy`). `app/`, `config/` and `lib/` are unchanged since the audited `073741f5`.
+- Catch-up is not clean (`## Conflicts`: `e2e/journeys.spec.ts` changed on both sides) and `## Review` approved `64a2f73d`, not this head. Playwright passed on this head.
+- The two LOW privacy findings are due before or with S2F-162 (`## Privacy`).
