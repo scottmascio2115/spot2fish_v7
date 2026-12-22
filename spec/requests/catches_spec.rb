@@ -897,6 +897,46 @@ RSpec.describe 'Catches', type: :request do
 
     # S2F-150 (flag personal_bests): the PB chip on the owner's own cards and
     # the "New personal best" line on save.
+    # S2F-166: the form sends a "0" before the share box, so only a box the
+    # angler touched may change who sees a catch.
+    describe 'who sees a catch after a save' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      # What a browser sends for the share box: hidden fields always, the box
+      # only when ticked, both in page order (the last value wins).
+      def share_pairs(ticked:)
+        fields = response.parsed_body.css('form [name="catch[public]"]')
+        expect(fields.last.to_html).to start_with('<md-checkbox').and(satisfy { |html| html.exclude?('checked') })
+        fields.select { |field| field.name == 'input' || ticked }.map { |field| ['catch[public]', field['value']] }
+      end
+
+      def log_from_new_form(ticked:)
+        get new_catch_path
+        details = [['catch[fish_id]', fish.id], ['catch[caught_at]', '2026-12-20T08:00']]
+        post catches_path, params: URI.encode_www_form(share_pairs(ticked: ticked) + details)
+      end
+
+      it 'logs a private catch when the share box is left unticked' do
+        expect { log_from_new_form(ticked: false) }.to change(user.catches, :count).by(1)
+        expect(Catch.where(user: user).sole.public).to be(false)
+      end
+
+      it 'shares a catch when the box is ticked' do
+        expect { log_from_new_form(ticked: true) }.to change(user.catches, :count).by(1)
+        expect(Catch.where(user: user).sole.public).to be(true)
+      end
+
+      it 'keeps a shared catch shared when an update sends no public value' do
+        record = create(:catch, :public, user: user, fish: fish, spot: spot)
+        patch catch_path(record), params: { catch: { notes: 'Only the notes' } }
+
+        expect(response).to redirect_to(catches_path)
+        expect(record.reload).to have_attributes(public: true, notes: 'Only the notes')
+      end
+    end
+
     describe 'personal bests' do
       include ActiveSupport::Testing::TimeHelpers
 
