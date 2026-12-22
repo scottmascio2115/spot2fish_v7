@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 430
 ---
 
 ## Why
@@ -88,5 +88,34 @@ from our server).
 ## Log
 - 2026-12-22 refiner: created from Scott's 18:25Z wording; read on `origin/main` at `5fca45fa`, no spec run, YouTube not reachable from here
 - 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop; the content security policy only loses a host. Judge added criterion 4 (Vimeo `dnt=1`), kept the landing page's host budget to one swapped host, and added S2F-162, S2F-165 and S2F-167 to the overlaps. No tests run, and neither YouTube nor Vimeo was reachable
+- 2026-12-22 developer: built, PR 430 opened at `e4ea37b9`; quick checks pass; system specs not run here (ChromeDriver mismatch); `CI gate` not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/430 (head `e4ea37b9`, base `d7f2b7eb`)
+
+Checks on 2026-12-22, all passing: `bin/verify --fast` (2854 examples, 0 failures, 63 pending; Vitest 117 passed), `bin/lint`, brakeman (0 warnings), `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (1/1 lines, 2/2 branch arms), and the four request and model spec files under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+`CI gate`: not waited for at hand-off. The full suite was not run.
+**Not run: system specs.** ChromeDriver 147 does not match Chrome 158 here, so CI is the first run of `landing_page_spec.rb` (new example included) and `feed_spec.rb`.
+
+Red first (before any app code):
+- `bin/rspec spec/requests/home_spec.rb`, "embeds the demo video from YouTube's no-cookie address": `got: ["https://www.youtube.com/embed/VKieO1LZz6w?autoplay=0"]`
+- `bin/rspec spec/requests/content_security_policy_spec.rb`, "allows frames only from the hosts the pages embed": `the extra elements were: ["https://www.youtube.com"]`
+- `bin/rspec spec/models/embeddable_link_spec.rb`, "recognizes a vimeo link" and "asks for no tracking on a vimeo player link too, whatever its own query says": `got: "https://player.vimeo.com/video/123456789"`
+- `bin/rspec spec/requests/posts_spec.rb`, "embeds a Vimeo link with Vimeo's tracking turned off": `got: ["https://player.vimeo.com/video/123456789"]`
+- `bin/e2e e2e/pages.spec.ts`, "the landing page embeds its video from the no-cookie address": `Received string: "https://www.youtube.com/embed/VKieO1LZz6w?autoplay=0"`
+- `bin/e2e e2e/gates/performance.spec.ts`, "landing stays within its performance budget", both viewports: `requests to hosts that are not on this page's list`, `"www.youtube.com"`
+- No red run for `landing_page_spec.rb` "shows the demo video without the browser blocking it": the browser did not start (see above).
+- Green from the start, as a guard: "ignores a vimeo path it cannot extract an id from" (the other arm of the changed line).
+
+e2e: `bin/e2e` on `pages.spec.ts`, `smoke.spec.ts`, `gates/performance.spec.ts` and `gates/third_party.spec.ts`, all passing (109 passed, including 2 runs of the temporary check below). The landing page contacted only `www.youtube-nocookie.com` in the performance test.
+Temporary Playwright check, not committed, both viewports: the browser's policy blocked neither the landing video nor an added `player.vimeo.com` frame, and blocked an added `www.youtube.com` frame.
+
+Files: `app/views/home/index.html.erb`, `config/initializers/content_security_policy.rb`, `app/models/embeddable_link.rb`; `e2e/pages.spec.ts`, `e2e/gates/performance.spec.ts`; `home_spec.rb`, `content_security_policy_spec.rb`, `posts_spec.rb`, `embeddable_link_spec.rb`, `landing_page_spec.rb`. No new files, so `docs/app_map.yml` is unchanged.
+
+For the reviewer and QA:
+- Not checked: that either video plays, and Vimeo's own page on `dnt`. Neither site is reachable from here.
+- The performance test refuses all third-party requests, so it does not show what YouTube's player loads.
+- Overlap: PRs 408, 412, 413, 415 and 427 edit `e2e/pages.spec.ts`; 412, 415 and 417 edit `posts_spec.rb`; 418 edits `home_spec.rb`. Trial merges had no conflict in this PR's files.
+- Release before PR 418.

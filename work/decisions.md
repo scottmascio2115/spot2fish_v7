@@ -542,3 +542,5 @@ the bottom. Format:
 - 2026-12-22 orchestrator: S2F-160 caught up at 59c3df1c (main 5fca45fa). S2F-170 (6c89dc07) and S2F-165 (da49d277) held back locally so PR 408 gets the next macOS runner. The landing page video comes from www.youtube.com, which would make "The only third-party tracking is Google Analytics" untrue: S2F-171.
 - 2026-12-22 orchestrator: Scott said yes (19:22Z, project chat) to an in-app note asking anglers to re-check shared catches: S2F-172. Scott chose the fuller third-party wording (19:38Z).
 - 2026-12-22 judge: S2F-171 approved with Vimeo dnt=1 added.
+- 2026-12-22 judge: S2F-172 approved: note on the All feed and the first logbook page, shorter wording, admin count split off to S2F-173 (before the note is removed). Scott sees the exact text before the flag passes admins.
+- 2026-12-22 orchestrator: S2F-170 passed every check at 6c89dc07; released ahead of PR 408, whose iOS UI job got no runner.

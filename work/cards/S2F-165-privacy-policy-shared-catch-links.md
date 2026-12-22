@@ -79,21 +79,22 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 orchestrator: Scott chose "Fix all three" at 18:25Z. Approved word for word: (1) "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish." becomes "We do not allow third-party advertising on Spot2fish. The only third-party tracking is Google Analytics, described under "Automatically Collected Information" above."; (2) the first sentence of the cookie section becomes "We use cookies and similar technologies to operate the service, such as keeping you signed in, and, through Google Analytics, to see how people use it."; (3) the provider list gains "Google Analytics, which measures how people find and use Spot2fish;".
 - 2026-12-22 developer: the three older sentences are fixed word for word, committed locally at da49d277 and not pushed (on the coordinator's word, CI runners); PR 418 on GitHub is still at c87bb54f, its body is already updated
 - 2026-12-22 orchestrator: Scott chose "Use the fuller wording" at 19:38Z. The answer under "Does our site allow third-party behavioral tracking?" is now, word for word: "We do not allow third-party advertising on Spot2fish. We use Google Analytics, described under "Automatically Collected Information" above. Embedded videos, maps and link preview images load from other companies, such as YouTube, Vimeo and Google Maps, which may receive your IP address and set their own cookies." It replaces the 18:25Z text (1).
+- 2026-12-22 developer: the fuller third-party answer is in place word for word; `origin/main` merged in and everything pushed; PR 418 at head 14f95686, to merge once PRs 408, 413, 425 and 430 (S2F-171) are live and at least 6 hours after S2F-170 (PR 427); CI not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, local head `da49d277185961682a779690a269628f48aa2520`, **not pushed yet** (waiting for the coordinator; GitHub is at `c87bb54f`). Base `main`, merged in at `db9457e2`, one commit behind on 2026-12-22.
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `14f9568639a9a144da855933bfd7be90e0e93bc8`, base `main` (merged in at `206837de`).
 
-**Release order**: after PRs 408, 413 and 425, and at least 6 hours after S2F-170 (PR 427) is live. "Last Edited on" must be the day this goes live: it says 2026-12-22, in the policy and in `spec/requests/home_spec.rb`. If S2F-170 is rolled back, the last sentence of the Google Analytics paragraph must come out. After the push, remove the "held back" line from the PR body.
+**Release order**: after PRs 408, 413, 425 and 430 (S2F-171) are live, and at least 6 hours after S2F-170 (PR 427) is live. "Last Edited on" must be the day this goes live: it says 2026-12-22, in the policy and in `spec/requests/home_spec.rb`. If S2F-170 is rolled back, the last sentence of the Google Analytics paragraph must come out.
 
-**Quick checks (2026-12-22, third round, on the local head)**
+**Quick checks (2026-12-22, fourth round, on the head)**
 - Passed: `bin/verify --fast` (226 Ruby examples, 20 JS tests), `bin/lint`, `bin/tests-accompany-code --base origin/main`.
 - `spec/requests/home_spec.rb`: 25 examples, 0 failures; the same under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
 - `bin/e2e e2e/pages.spec.ts -g "privacy-policy"`: 3 passed (two sign-in setup tests and the existing page check). Run from a copy of the script with its own ports and Redis database.
 
-**CI gate**: not run on the local head (not pushed).
+**CI gate**: started by the push, not waited for.
 
 **Red first** (`bin/rspec spec/requests/home_spec.rb`)
 - Round 1, commit `6c1f4097` (20 examples, 5 failures):
@@ -106,9 +107,11 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, local head `da49d2
   - "privacy policy explains the signup source": expected the signup paragraph second to last in its section, got "In addition, the Application may collect..."
   - "privacy policy explains Google Analytics right after the signup source": expected "We use Google Analytics...", got "When you create an account..."
 - Round 3, commit `1de0f21b` (25 examples, 3 failures):
-  - "privacy policy names Google Analytics as the only third-party tracking": got "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish."
+  - "privacy policy names Google Analytics as the only third-party tracking" (replaced in round 4): got "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish."
   - "privacy policy says cookies are also used through Google Analytics": got "We use cookies and similar technologies that are necessary to operate the service..."
   - "privacy policy lists Google Analytics among the service providers": got "Our cloud file-storage provider..." in the place before Sentry
+- Round 4, commit `c22a54e9` (25 examples, 1 failure):
+  - "privacy policy says which third parties a visit reaches": expected "...We use Google Analytics, described under...", got "...The only third-party tracking is Google Analytics..."
 
 **Files**: `app/views/home/privacy_policy.html.erb`, `spec/requests/home_spec.rb`. No new e2e test: the card names the existing page check.
 
@@ -117,7 +120,7 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, local head `da49d2
 - Final text 2: the signup word sent against the signal is fixed by PR 425 (S2F-168), which also stops sending the previous page's address to Sentry. Read in its diff, not run.
 - "We do not load it when your browser sends..." becomes true with S2F-170 (PR 427). Read in its diff, not run.
 
-- "The only third-party tracking is Google Analytics" may not be fully true: the landing page (`app/views/home/index.html.erb`, line 165) embeds a video from `www.youtube.com`, which can set YouTube's own cookies. Videos in posts already use `www.youtube-nocookie.com` (`app/models/embeddable_link.rb`). Using that address on the landing page too would bring it closer. The approved text was not changed.
+- The third-party answer (19:38Z text) matches the code: posts embed YouTube and Vimeo videos and load link preview images from the linked site, and the signed-in map pages load Google Maps. S2F-171 (PR 430) moves the landing video to the no-cookie address and adds `dnt=1` for Vimeo. Read in its diff, not run.
 
 **Older sentences the Google Analytics paragraph makes doubtful** (fixed on Scott's word: third-party tracking, cookies, Google missing from the provider list; the rest stay as they are)
 1. The text around the provider list says providers use the data only to serve us and have no independent use of it: depends on the Google Analytics data-sharing settings, not checked.
