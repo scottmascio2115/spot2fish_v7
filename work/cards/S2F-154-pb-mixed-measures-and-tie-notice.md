@@ -1,7 +1,7 @@
 ---
 id: S2F-154
 title: A heavier fish of the same length says what improved, and a length-only catch never beats a weighed-only best
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review
 idea: I-121             # the work/ideas.md entry this came from
 branch: card/S2F-154-pb-mixed-measures-and-tie-notice
 depends_on: []          # S2F-150/151/152/153 are all on main
@@ -16,7 +16,7 @@ sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- S
 skills: [spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null              # last bin/risk-score verdict/tier, set by the risk scorer
-pr: null
+pr: 426
 ---
 
 ## Why
@@ -82,3 +82,32 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - 2026-12-22 judge: approve (gate 1, round 1 re-check). All 4 fixes in: 6 criteria each with Verify, 20 in / 4 lb over 25 in side effect pinned (DD1, criterion 3, class comment), DD6 says spot_patterns shares the ranking and changes with it, Notes tie the merge to PR 405 (I-121). One PR, no schema/route/flag/host; invariants named.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/426 (branch `card/S2F-154-pb-mixed-measures-and-tie-notice`, from origin/main 95300df5). PR body says idea I-121 lives in open PR #405.
+- Quick checks (2026-12-22, worktree /home/user/wt/S2F-154): `bin/verify --fast` passed; `bin/lint` passed; `bin/tests-accompany-code --base origin/main` ok; `bin/changed-lines-coverage --only ruby --base origin/main` 47/47 lines, 22/22 arms; `bin/app-map --check` OK; mapped specs `bin/spec-for --no-system` 3261 examples, 0 failures. Touched spec files green under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day (374 examples each).
+- CI gate on head aced6a0b: **red**, from infrastructure only. Its only failing workflow is CI run 51121297109, and in it only the `Playwright e2e` job, which GitHub cancelled at its 15-minute job limit ("The job has exceeded the maximum execution time of 15m0s"). That job's own steps all succeeded: `Run Playwright suite` printed `220 passed (6.8m)`, 1 skipped, the new S2F-154 journeys included. The time went to `Install Playwright OS dependencies`, which took 6m46s here and 10s on S2F-183's run a minute earlier. S2F-168's run 51108639939 was cancelled at the same limit. Every other check is green: RSpec system and non-system plus the aggregate RSpec (floor and changed-lines coverage), RuboCop, Vitest, lint, Tests accompany code, Changed JS lines, Brakeman, runtime smoke, Heroku build, storage, Redis and Puma jobs. No open health idea covers this timeout in work/ideas.md, so per step 9 I did not re-run it. The next push gets a fresh run.
+- Red first (commit 30abc26a, before any app code):
+  - `bin/rspec spec/services/personal_bests_spec.rb` "#announcement_for names both measures when the lengths tie and the new catch is heavier" (and every #announcement_for example): `unknown keyword: :by_weight`
+  - `bin/rspec spec/services/personal_bests/change_spec.rb:87` same length heavier: `expected "...22 in, 7 lb (was 22 in, 6 lb, December 2026)." got "New personal best Largemouth Bass: 22 in (was 22 in, December 2026)."`
+  - `bin/rspec spec/services/personal_bests/change_spec.rb:99` length-only after weight-only: `expected: nil got: "New personal best Black Crappie: 9 in (was 5 lb, December 2026)."`
+  - `bin/rspec spec/services/personal_bests/change_spec.rb:110` delete weight-only: chip moved list did not match ([25 in] expected)
+  - `bin/rspec spec/requests/personal_bests_qa_spec.rb:184` same length and heavier: body had `...Largemouth Bass: 22 in (was 22 in, December 2026`
+  - `bin/rspec spec/requests/personal_bests_qa_spec.rb:200` length-only after weight-only: body had `...Black Crappie: 9 in (was 5 lb, December 2026`
+  - `bin/rspec spec/requests/catches_spec.rb:1468` Your species: `expected "Black Crappie · 3 catches Best: 25 in · — · Dec 20, 2026" to include "Best: — · 5 lb · Dec 2, 2026"`
+  - `bin/rspec spec/requests/catches_spec.rb:1170` DELETE weight-only best: `expected: ["catch_22"] got: ["catch_24"]` (chip on the 25 in, not the 5 lb, before the delete)
+  - `bin/rspec spec/requests/catches_spec.rb:1301` private weight-only crew chip: `expected: ["catch_27"] got: ["catch_26"]` (the owner's logbook)
+  - `bin/rspec spec/requests/feed_spec.rb:168` crew chip measure: `expected: ["catch_33"] got: ["catch_32"]`
+  - `bin/rspec spec/requests/spot_patterns_spec.rb:74` weighed best here: panel read `Personal best here: 9 in Bluegill (Jun 13, 2026)`
+  - `bin/rspec spec/services/personal_bests_spec.rb` ".for_catches ranks weighed catches above length-only ones...": `expected Set{45} got Set{47}`; "...non-owner viewer decides the ranking measure...": `expected Set{44} got Set{43}`; one-query example: `expected: 11 got: 15`; "#winners_for ranks by weight...": got the 25 in catch; "#winners_for puts the chip on the 20 in / 4 lb...": `expected: 85 got: 86`; "#species_summary uses the mixed-measures rule": got length=25.0, weight=nil; "#species_summary is one query": got `["Black Crappie", nil, 25.0]`; ".best_of ..." (4 examples): `undefined method 'best_of'` / `expected PersonalBests not to respond to :sort_key`; "ranks a weight-only catch above any length-only one": got the 10 in catch
+  - `bin/rspec spec/services/spot_patterns_spec.rb` "#personal_best uses PersonalBests.best_of": `PersonalBests does not implement: best_of`; personal_best_measure examples: `undefined method 'personal_best_measure'`; "ranks by weight and names the weight...": `expected: 12 got: 13`
+  - `bin/e2e e2e/journeys.spec.ts -g "a heavier fish of the same length"`: `expected flash /New personal best ...: 22 in, 7 lb \(was 22 in, 6 lb, .../ is not on the page` (desktop and mobile)
+  - `bin/e2e e2e/journeys.spec.ts -g "length-only catch never"`: newest snackbar read `Catch was successfully logged. New personal best Runfish ...: 9 in (was 5 lb, December 2026).` (desktop and mobile)
+  - Not red (already true, kept as guards the card lists): spot_patterns request "personal best here reads in inches when every measured catch has a length", and the existing feed N+1 example.
+- bin/e2e: `bin/e2e e2e/journeys.spec.ts -g "personal bests"` 10 passed (the 2 new journeys and the 3 existing S2F-150/151/152 ones, desktop and mobile).
+- Files: `app/services/personal_bests.rb` (class comment with the rule and the 2 lb / 20 in / 4 lb / 25 in consequence, `ORDER_SQL` with `CASE WHEN catches.by_weight`, `BY_WEIGHT_SQL` window in `winners`, `best_of`, `by_weight?`, private `sort_key(row, by_weight:)`, `announcement_for(..., by_weight:)` delegating), new `app/services/personal_bests/announcement.rb` (notice rules, design decision 4; extracted to keep RuboCop's class length and complexity limits without disables), `app/services/personal_bests/change.rb` (passes the after-winner's `by_weight`), `app/services/spot_patterns.rb` (`best_of`, new `#personal_best_measure`, `best_row` removed), `app/views/spots/_patterns.html.erb`, `docs/app_map.yml` (catches and spots notes), specs: `spec/services/personal_bests_spec.rb`, `spec/services/personal_bests/change_spec.rb`, `spec/services/spot_patterns_spec.rb`, `spec/requests/personal_bests_qa_spec.rb`, `spec/requests/catches_spec.rb`, `spec/requests/feed_spec.rb`, `spec/requests/spot_patterns_spec.rb`, `e2e/journeys.spec.ts` (own top-level `test.describe('personal bests mixed measures (S2F-154)')` at the end of the file, apart from S2F-155's edits).
+- For the reviewer:
+  - Beyond the three pins the card names, three more existing examples contradicted the new rule and were edited in place with a comment saying why: personal_bests_spec "ranks any length above a heavier catch without one" (renamed, now the weight-only catch wins), "the winner is a PB once a second measured catch exists" (its second catch is weight-only, so it is now the winner), and spot_patterns_spec "takes the longest catch with a length, even when another one is heavier" (its 12 lb catch now has a length, since a weight-only one would put the spot on weight).
+  - SpotPatterns' group is all the angler's catches at the spot (design decision 1), across species: one weight-only catch of any species puts "Personal best here" on weight.
+  - `announcement_for` now takes a required `by_weight:`; its only caller is `Change`.
+  - `spec/system` could not run locally (the Chrome download is blocked by the sandbox proxy); CI runs it.

@@ -1,7 +1,7 @@
 ---
 id: S2F-155
 title: The trip Forecast card is styled, short on a phone and lists spots in the same order as the trip's spot cards
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review
 idea: I-055
 branch: card/S2F-155-trip-forecast-compact-style
 depends_on: []          # S2F-080/081/082 (NwsForecast, TripForecast, the card, mark_shown!) are already on main
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test, spot-privacy]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 424
 ---
 
 ## Why
@@ -85,27 +85,34 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 judge: blocked -> re-refine, option (b): criterion 3 rewritten to one shared name order (`order(:name, :id)`) for the forecast and the spot cards, no schema; Spot order design decision updated; status approved, back to the developer on card/S2F-155-trip-forecast-compact-style (56e2b66a) to re-point the 11 order specs.
 
 ## Dev
-**BLOCKED on criterion 3 (spot order). No PR opened.** Branch pushed: `card/S2F-155-trip-forecast-compact-style`, head 56e2b66a.
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/424 (branch `card/S2F-155-trip-forecast-compact-style`, head bb37917d).
+`CI gate`: **green** on bb37917d (2026-12-22). The first head (47d59f9c) went red on two things, both fixed in bb37917d: `application.css` was 0.1 kB over its bundle budget, and the mobile journey's unavailable line wrapped on CI's font.
 
-Blocker: the "Spot order" design decision asks for `Trip#ordered_spots` = `spots.order(SpotTrip.arel_table[:id])`. But `spot_trips` has no `id` column (`create_table :spot_trips, id: false`, 20230703163615; db/schema.rb has only `spot_id`, `trip_id`, a unique (trip_id, spot_id) index and FKs) and no timestamps. Running it raises `PG::UndefinedColumn: column spot_trips.id does not exist`. Without a schema change, nothing records the order spots were added. `ctid` is not a dependable stand-in (a row inserted after a delete can reuse an earlier slot). I did not pick an alternative, because the card says not to invent one and `touches_schema: false`. Options for the refiner or judge:
-  (a) An additive migration: give `spot_trips` a `bigserial id` primary key, or `created_at`. That makes it `touches_schema: true` and brings in migration-guard. Existing rows would get ids in heap order, so "order added" is only true for rows added after the migration.
-  (b) Order both lists by name, `order(:name, :id)`, which is what TripForecast uses today. The spot cards would then match the forecast with no schema change, but criterion 3's "order the spots were added" would need rewording.
-  When one is chosen, the remaining work is small: `Trip#ordered_spots`, `TripForecast#spots` using it, `trips/show.html.erb` iterating it, and the trips note in app_map ("first 5 spots by name"). The specs for it are already on the branch.
+The first attempt was blocked on "order added" (`spot_trips` has no id or timestamps). The judge chose option (b): one name order. `Trip#ordered_spots` = `spots.order(:name, :id)` feeds the trip page's spot cards and `TripForecast#spots`. `touches_schema` stays false.
 
-Done on the branch (criteria 1, 2, 4, 5):
-- `TripForecast::Line` (name, details) and a public `details_for`. `line_for` returns the same String. `Entry#lines` holds Lines.
-- `trips/forecast.html.erb`: a `<details>` title row per `:ok` spot, only the first open; an unavailable spot is a one-line `div`; `li.trip-forecast__period` holds when + details spans (li text unchanged); note and source `<p>`s; no h6 and no card-text.
-- `trips/_forecast_card.html.erb`: same `.card.mb-2.trip-forecast` and header text and icon. The `card-header`/`card-body` classes are swapped for `trip-forecast__header`/`__body`, and the `:later` and Loading sentences use `trip-forecast__note`.
-- New `app/assets/stylesheets/components/_trip_forecast.scss` (tokens only, CSS-only chevron since `expand_more` is not in the subset, 44px summary, 0.75rem/1rem body padding), wired in `application.scss` after species_summary. `docs/app_map.yml` (trips code + note) and `docs/feature_flags.yml` (`trip_forecast.code`) are updated.
-- `e2e/support/backdoor/trip.rb` adds spots in payload order.
+Quick checks (2026-12-22): `bin/verify --fast` passed. `bin/lint` passed. `bin/tests-accompany-code --base origin/main` passed (5 behaviour files, 5 test files). `bin/app-map --check` passed. The changed specs pass under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day (134 examples, 0 failures each). `spec/system/trips_spec.rb` does not run on this machine (local ChromeDriver 147 does not match Chrome) but is green in CI's "RSpec (system)".
+`bin/e2e e2e/journeys.spec.ts -g "trip forecast"`: 4 passed (new journey and the existing forecast journey, desktop and mobile), including the 400px height on Pixel 7 and axe in light and dark.
 
-Red first (commit 80a079dc, before any app code):
-- `bin/rspec spec/models/trip_spec.rb` "#ordered_spots ..." -> `NoMethodError` (undefined method `ordered_spots`)
-- `bin/rspec spec/services/trip_forecast_spec.rb` "splits a period into its name and details ..." -> `NoMethodError` (`details_for`); "gives each entry its periods as lines ..." -> `expected "Sunday Night: ..." to respond to :name, :details`; "takes the first 5 spots in trip order" -> `expected: [8, 4, 2, 7, 5] got: [5, 8, 3, 7, 6]`
-- `bin/rspec spec/requests/trip_forecast_spec.rb` "renders each spot as a title row ..." -> `expected [h6 ...].empty? to be truthy`; "ends with the National Weather Service credit line" -> `got: [["card-text", ...], ["card-text trip-forecast__source", ...]]`; "opens only the first spot ..." -> `got: []`; "opens the first spot with a forecast when the first spot has none" -> `got: ["Lake Harriet", "Mississippi Bend", "Sydney Harbour"]`; "shows an unavailable spot as one line ..." -> `NoMethodError` (no `.trip-forecast__spot-name` in div); "lists spots in the order of the trip's spot cards" -> `expected: ["Mississippi Bend", "Lake Harriet"] got: ["Lake Harriet", "Mississippi Bend"]`; "says the forecast covers the first 5 spots on a 6-spot trip" -> `got: ["Alpha", "Bass", "Cedar", "Delta", "Echo"]`; "shows when the forecast will appear ..." -> `NoMethodError` (no `p.trip-forecast__note`)
-- `bin/rspec spec/requests/trips_spec.rb` "shows the spot cards in the order they were added with trip_forecast off" -> `expected: ["Bravo", "Alpha"] got: ["Alpha", "Bravo"]`
-- `bin/e2e e2e/journeys.spec.ts -g "compact card"` -> both projects fail at `expect(names).toEqual([zander, abbot, reef])` (received Abbot, Reef, Zander)
+Red first:
+- 80a079dc (criteria 1, 2, 4): `bin/rspec spec/services/trip_forecast_spec.rb`:
+  - "splits a period into its name and details ..." -> `NoMethodError` (`details_for`)
+  - "gives each entry its periods as lines ..." -> `expected "Sunday Night: ..." to respond to :name, :details`
+- 80a079dc, `bin/rspec spec/requests/trip_forecast_spec.rb`:
+  - "renders each spot as a title row ..." -> `expected [h6 ...].empty? to be truthy`
+  - "ends with the National Weather Service credit line" -> `got: [["card-text", ...], ["card-text trip-forecast__source", ...]]`
+  - "opens only the first spot ..." -> `got: []`
+  - "shows an unavailable spot as one line ..." -> `NoMethodError` (no name span)
+  - "shows when the forecast will appear ..." -> `NoMethodError` (no `p.trip-forecast__note`)
+- 4a135bca (criterion 3):
+  - `bin/rspec spec/models/trip_spec.rb` "#ordered_spots returns the trip's spots by name, ties by id" -> `NoMethodError` (`ordered_spots`)
+  - `bin/rspec spec/requests/trips_spec.rb` "shows the trip's spot cards in name order" -> `expected: ["Alpha", "Bravo", "Charlie"] got: ["Charlie", "Alpha", "Bravo"]` (the flag-off twin fails the same way)
+  - `bin/rspec spec/requests/trip_forecast_spec.rb` "lists spots in the order of the trip's spot cards" -> `expected: ["Lake Harriet", "Mississippi Bend"] got: ["Mississippi Bend", "Lake Harriet"]`
+  - `bin/e2e e2e/journeys.spec.ts -g "compact card"` -> both projects fail at `expect(titles).toEqual(names)` (spot cards Zander first, forecast Abbot first)
 
-State now (2026-12-22): every spec for criteria 1, 2, 4 and 5 is green. The 11 order specs are still red because of the blocker: trip_spec ordered_spots x3, trip_forecast_spec "trip order", trips_spec x2, and trip_forecast_spec "lists spots in the order", "first 5 spots on a 6-spot trip", "renders the periods ..." (now expects trip order), "opens only the first ..." and "opens the first ... when the first spot has none" (both build trips whose added order differs from name order). The query-growth spec is green. `bin/lint` and rubocop on the changed files pass. `bin/app-map --check` passes. I ran `bin/e2e --no-build e2e/journeys.spec.ts -g "trip forecast"` with a temporary local-only `order(:id)` in place of the blocked order (not committed): all 4 runs passed (new journey and the existing forecast journey, desktop and mobile). That covers the 400px height on Pixel 7, axe in light and dark, the computed styles, closed then opened rows and the one-line unavailable spot. `CI gate`: not watched, since the branch is red on purpose and has no PR. I did not run `bin/verify --fast` or the SPEC_CLOCK passes.
+Files: `app/models/trip.rb`, `app/services/trip_forecast.rb`, `app/views/trips/{show,_forecast_card,forecast}.html.erb`, `app/assets/stylesheets/components/_trip_forecast.scss` (new), `app/assets/stylesheets/application.scss`, `script/bundle_budget.mjs`, `e2e/journeys.spec.ts` (own describe "trip forecast card layout", appended at the end of the file), `e2e/support/backdoor/trip.rb`, `spec/models/trip_spec.rb`, `spec/services/trip_forecast_spec.rb`, `spec/requests/trip_forecast_spec.rb`, `spec/requests/trips_spec.rb`, `docs/app_map.yml`, `docs/feature_flags.yml` (only the scss added to `trip_forecast.code`).
 
-For the reviewer: trips#show already has an N+1 on main across its spot cards (user_spots, owner, likes per spot, from spots/_spot). I did not touch it. The three request specs that render a multi-spot trip page carry `:allow_n_plus_one` with a comment saying why. It may be worth a health idea.
+For the reviewer:
+- **Bundle budget raised.** `application.css` budget goes from 21_000 to 21_100 (script/bundle_budget.mjs, reason on the line). Main was at 20,793 B and the partial adds about 260 B gzipped after trimming from about 320 (shared title-medium rules, inline spans for the unavailable row). About 46 B of headroom is left, so the next card that adds CSS will hit it.
+- **Journey spot names and positions.** The abroad spot is called "Zephyr Reef", with no run id, so its one-line check holds on any phone font. The creator is new each run and the backdoor finds spots among that creator's only. The new journey's US spots use 29/-82, not 28/-81, so they never share a cached NWS answer with the existing forecast journey, which asserts on the call. Locally, NWS answers stay cached in Redis between `bin/e2e` runs; I cleared only the `nws*` keys.
+- **N+1 on the trip page.** trips#show already has an N+1 on main across its spot cards (spots/_spot). Three request specs that render a trip page with several spots carry `:allow_n_plus_one` with a comment saying why.
+- The chevron is drawn in CSS (no `expand_more` in the icon subset). The `:later` and Loading sentences use `trip-forecast__note`, and the shell swaps `card-header`/`card-body` for `trip-forecast__header`/`__body`.
