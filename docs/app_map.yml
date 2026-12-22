@@ -468,6 +468,11 @@ features:
       and smoke-test accounts other than the viewer, including a recast's
       original author and the owner of a shared spot; read-side only, a follow
       or share that outlived a block is filtered, never deleted.
+      FeedSources#hydrate (the page's last gate, S2F-138) is never weaker than
+      its pools: it re-applies HiddenAuthors#exclude_from, not_under_review,
+      catch privacy and Spot.visible_to(viewer) as WHERE clauses on its one
+      query per type, so an item reported, made private or blocked mid-scroll
+      drops (a short page; never refilled, never duplicated).
       @personal_bests sits next to @comment_preload; computed after
       composition, from the page's Catch items only, so it never changes the
       page or its order (S2F-152, flag personal_bests for the viewer).
