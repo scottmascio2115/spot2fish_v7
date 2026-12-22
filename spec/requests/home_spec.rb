@@ -181,10 +181,12 @@ RSpec.describe 'Home', type: :request do
         expect(section('Automatically Collected Information').last).to eq(google_analytics)
       end
 
-      it 'privacy policy names Google Analytics as the only third-party tracking' do
+      it 'privacy policy says which third parties a visit reaches' do
         expect(section('Does our site allow third-party behavioral tracking?')).to eq(
-          ['We do not allow third-party advertising on Spot2fish. The only third-party tracking is Google ' \
-           'Analytics, described under "Automatically Collected Information" above.']
+          ['We do not allow third-party advertising on Spot2fish. We use Google Analytics, described under ' \
+           '"Automatically Collected Information" above. Embedded videos, maps and link preview images load ' \
+           'from other companies, such as YouTube, Vimeo and Google Maps, which may receive your IP address ' \
+           'and set their own cookies.']
         )
       end
 
