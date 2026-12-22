@@ -8,7 +8,8 @@ RSpec.describe 'Engineering blog' do
   it 'lists the published posts for a signed-out visitor' do
     get blog_path
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include('<h1>Engineering Blog</h1>', post_record.title, blog_post_path(post_record.slug))
+    expect(response.body).to include('<h1>Engineering Blog</h1>', ERB::Util.html_escape(post_record.title),
+                                     blog_post_path(post_record.slug))
   end
 
   it 'shows a post with its four sections, images and structured data' do

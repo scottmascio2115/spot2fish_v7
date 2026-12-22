@@ -7,6 +7,9 @@
 #
 # `anchor_time` freezes pool membership for the load (see FeedController's
 # :at param); pool queries are bounded to the newest WINDOW candidates.
+#
+# Every pool and scope leaves out HiddenAuthors (either side of a block with
+# the viewer, smoke-test accounts other than the viewer).
 class FeedSources
   WINDOW = 300
 
@@ -21,19 +24,19 @@ class FeedSources
   def candidate_pools
     { videos: pool('Post', video_scope),
       authored: authored_pool,
-      spots: pool('Spot', Spot.where(id: feed_spot_ids).not_under_review) }
+      spots: pool('Spot', hidden.exclude_owners(Spot.where(id: feed_spot_ids)).not_under_review) }
   end
 
   # --- Full scopes for the filtered views ------------------------------------
 
   def posts
-    post_includes(Post.where(user_id: followed_author_ids))
+    post_includes(hidden.exclude(Post.where(user_id: followed_author_ids)))
   end
 
   # Recasts by anglers you follow, for the "Posts" filter tab (a recast is a
   # reposted post). recast_includes applies the :visible scope + eager loads.
   def recasts
-    recast_includes(Recast.where(user_id: followed_author_ids))
+    recast_includes(crew_recasts(followed_author_ids))
   end
 
   # Platform-wide video posts (the Videos filter and the blend's video pool
@@ -42,23 +45,24 @@ class FeedSources
     post_includes(video_scope.order(created_at: :desc).limit(@window))
   end
 
-  # The feed's "My Spots" tab: the viewer's own spots plus ones shared
-  # directly with them. (The "All" blend's spot pool stays shared + followed
-  # public — see feed_spot_ids.)
+  # The feed's "My Spots" tab: the viewer's own spots (always kept) plus ones
+  # shared directly with them by an owner who is not a hidden author. (The
+  # "All" blend's spot pool stays shared + followed public — see
+  # feed_spot_ids.)
   def my_spots
-    spot_includes(Spot.where(id: @viewer.spots.select(:id))
-                      .or(Spot.where(id: @viewer.shared_spots.select(:id))))
+    shared_with_me = hidden.exclude_owners(Spot.where(id: @viewer.shared_spots.select(:id)))
+    spot_includes(Spot.where(id: @viewer.spots.select(:id)).or(shared_with_me))
   end
 
   def catches
-    catch_includes(Catch.where(user_id: followed_author_ids).shared_publicly)
+    catch_includes(hidden.exclude(Catch.where(user_id: followed_author_ids)).shared_publicly)
   end
 
   # Trophies won by you or anglers you follow. Eager-load species, the winning
   # catch + its photo and the angler so the trophy card (and its private-spot
   # redaction) renders without N+1s.
   def trophies
-    trophy_includes(Trophy.joins(:catch).where(catches: { user_id: followed_author_ids }))
+    trophy_includes(crew_trophies(followed_author_ids))
   end
 
   # --- Hydration --------------------------------------------------------------
@@ -107,12 +111,19 @@ class FeedSources
   # Recast join another table, so their columns are qualified to disambiguate.
   def crew_scopes
     ids = followed_author_ids
-    [['Post',   Post.non_videos.where(user_id: ids).not_under_review, %i[id created_at]],
-     ['Catch',  Catch.where(user_id: ids).shared_publicly.not_under_review, %i[id created_at]],
-     ['Trophy', Trophy.joins(:catch).where(catches: { user_id: ids }).visible,
-      %w[trophies.id trophies.created_at]],
-     ['Recast', Recast.visible.where(user_id: ids), %w[recasts.id recasts.created_at]]]
+    [['Post',   hidden.exclude(Post.non_videos.where(user_id: ids)).not_under_review, %i[id created_at]],
+     ['Catch',  hidden.exclude(Catch.where(user_id: ids)).shared_publicly.not_under_review, %i[id created_at]],
+     ['Trophy', crew_trophies(ids).visible, %w[trophies.id trophies.created_at]],
+     ['Recast', crew_recasts(ids).visible, %w[recasts.id recasts.created_at]]]
   end
+
+  # Trophies won by these anglers, minus hidden authors (filtered on the
+  # winning catch's angler through the join).
+  def crew_trophies(ids) = hidden.exclude(Trophy.joins(:catch).where(catches: { user_id: ids }), :catches)
+
+  # Recasts by these anglers, minus hidden recasters and recasts of a post by a
+  # hidden author (the join is the one Recast.visible makes).
+  def crew_recasts(ids) = hidden.exclude(hidden.exclude(Recast.joins(:post).where(user_id: ids)), :posts)
 
   # Freezes a pool query to the load's anchor and bounds it to the newest
   # WINDOW candidates (id tiebreaker keeps the window itself stable).
@@ -122,11 +133,10 @@ class FeedSources
 
   # --- Scoping + eager loading -------------------------------------------------
 
-  # The video pool is platform-wide (not follow-gated), so blocked authors must
-  # be excluded here explicitly (`where.not(user_id: [])` is a no-op).
+  # The video pool is platform-wide (not follow-gated), so hidden authors must
+  # be excluded here explicitly.
   def video_scope
-    Post.videos.not_under_review
-        .where.not(user_id: User.smoke_accounts.select(:id)).where.not(user_id: @viewer.blocked_user_ids)
+    hidden.exclude(Post.videos.not_under_review)
   end
 
   def post_includes(scope)
@@ -156,6 +166,8 @@ class FeedSources
                            post: [:likes, :recasts, { user: { avatar_attachment: :blob }, photo_attachment: :blob }])
   end
 
+  def hidden = (@hidden ||= HiddenAuthors.new(@viewer))
+
   def following_ids
     @following_ids ||= @viewer.following.ids
   end
@@ -164,12 +176,12 @@ class FeedSources
     @followed_author_ids ||= following_ids + [@viewer.id]
   end
 
+  # Shared-with-me plus followed anglers' public spots. Hidden owners are left
+  # out by candidate_pools (HiddenAuthors#exclude_owners), which also catches a
+  # share or follow row that outlived a block.
   def feed_spot_ids
     followed_public_ids = Spot.public_spots.joins(:user_spots)
                               .where(user_spots: { user_id: following_ids }).ids
-    # Blocking severs the follow, but a spot the blocked angler shared with
-    # the viewer earlier would otherwise still surface via shared_spots.
-    (@viewer.shared_spots.ids + followed_public_ids).uniq -
-      Spot.joins(:user_spots).where(user_spots: { user_id: @viewer.blocked_user_ids }).ids
+    (@viewer.shared_spots.ids + followed_public_ids).uniq
   end
 end
