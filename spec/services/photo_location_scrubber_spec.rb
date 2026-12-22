@@ -268,6 +268,57 @@ RSpec.describe PhotoLocationScrubber do
       expect(scrubbed.byteslice(-24, 24)).to eq(zeros.call(24))
     end
 
+    %i[little big].each do |order|
+      it "zeroes every byte of an out-of-line GPS value of each TIFF type (#{order}-endian)" do
+        PhotoMetadata::TIFF_TYPE_BYTES.each do |type, size|
+          count = (5.0 / size).ceil # the fewest values longer than the 4-byte field
+          value = (1..(count * size)).map { |index| 0x40 + index }.pack('C*')
+          block = PhotoMetadata.gps_block([entry(2, type, count, value)], order: order, tail: 'T' * 16)
+          range = block.value_ranges[0]
+
+          scrubbed = described_class.scrub(block.data)
+
+          expect(range.size).to be > 4
+          expect(bytes_at(scrubbed, range)).to eq(zeros.call(range.size)), "type #{type}"
+          expect(bytes_at(scrubbed, block.gps_directory)).to eq(zeros.call(2 + 12)), "type #{type}"
+          expect(scrubbed.byteslice(range.end..)).to eq(block.data.byteslice(range.end..)), "type #{type}"
+          expect(changed_offsets(block.data, scrubbed))
+            .to all(satisfy { |index| block.gps_directory.cover?(index) || range.cover?(index) }), "type #{type}"
+        end
+      end
+    end
+
+    it 'zeroes an entry of an unknown type but leaves the bytes it points at' do
+      [0, 13].product(%i[little big]).each do |type, order|
+        block = PhotoMetadata.gps_block([entry(2, type, 5, pointer: :tail)], order: order,
+                                                                             tail: 'image data a pointer would hit')
+
+        scrubbed = described_class.scrub(block.data)
+
+        expect(bytes_at(scrubbed, block.gps_directory)).to eq(zeros.call(2 + 12)), "type #{type}, #{order}"
+        expect(scrubbed.byteslice(block.tail..)).to eq('image data a pointer would hit'), "type #{type}, #{order}"
+        expect(changed_offsets(block.data, scrubbed)).to all(be_in(block.gps_directory)), "type #{type}, #{order}"
+      end
+    end
+
+    it 'scrubs GPS found through a pointer entry that ends at the last byte' do
+      # Header, then the GPS directory and its latitude, then the first
+      # directory (IFD0) as the very last 14 bytes, with no next-directory
+      # offset after it.
+      latitude = [27, 1, 7, 1, 2444, 100].pack('V*')
+      gps = [1].pack('v') + [2, PhotoMetadata::RATIONAL, 3].pack('vvV') + [26].pack('V') + [0].pack('V')
+      ifd0 = [1].pack('v') + [PhotoMetadata::GPS_TAG, 4, 1].pack('vvV') + [8].pack('V')
+      tiff = "II*\x00".b + [8 + gps.bytesize + latitude.bytesize].pack('V') + gps + latitude + ifd0
+      photo = "Exif\x00\x00".b + tiff
+      expect(photo.byteslice(-4, 4).unpack1('V')).to eq(8) # the pointer's value field is the last 4 bytes
+
+      scrubbed = described_class.scrub(photo)
+
+      expect(scrubbed.byteslice(6 + 8, gps.bytesize - 4)).to eq(zeros.call(2 + 12))
+      expect(scrubbed.byteslice(6 + 8 + gps.bytesize, 24)).to eq(zeros.call(24))
+      expect(scrubbed.byteslice(-ifd0.bytesize..)).to eq(ifd0)
+    end
+
     it 'returns a block whose GPS directory is already empty as is' do
       block = PhotoMetadata.gps_block([], next_ifd: 0x0102_0304)
 
@@ -302,6 +353,24 @@ RSpec.describe PhotoLocationScrubber do
 
         expect(described_class.scrub_file!(file.path)).to eq(:scrubbed)
         expect(PhotoMetadata.exif(File.binread(file.path))[:gps_entries]).to eq(0)
+      end
+    end
+
+    it 'scrubs a file of exactly 25 MiB and leaves one byte more alone' do
+      original_entries = PhotoMetadata.exif(fixture('gps.jpg'))[:gps_entries]
+      expect(original_entries).to be_positive
+
+      { 26_214_400 => :scrubbed, 26_214_401 => :unchanged }.each do |size, result|
+        Tempfile.create(['catch', '.jpg'], binmode: true) do |file|
+          file.write(fixture('gps.jpg'))
+          file.flush
+          allow(File).to receive(:size).and_call_original
+          allow(File).to receive(:size).with(file.path).and_return(size)
+
+          expect(described_class.scrub_file!(file.path)).to eq(result), "#{size} bytes"
+          left = PhotoMetadata.exif(File.binread(file.path))[:gps_entries]
+          expect(left).to eq(result == :scrubbed ? 0 : original_entries)
+        end
       end
     end
 
