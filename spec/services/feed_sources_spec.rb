@@ -83,6 +83,23 @@ RSpec.describe FeedSources, type: :service do
     Block.create!(blocker: blocker, blocked: blocked)
   end
 
+  # A follow row that outlives a block (a follow request racing the block, or
+  # any write that skips Follow's not_blocked validation). Written after the
+  # block, so Block#sever_followships never saw it.
+  def surviving_follow!(follower, followed)
+    Follow.new(follower: follower, followed: followed).save!(validate: false)
+  end
+
+  # Every crew-pool and filtered-scope ref FeedSources hands out for the
+  # authored types, so one expectation covers the pool and each scope.
+  def crew_refs(feed = sources)
+    { authored: refs(feed.candidate_pools[:authored]),
+      posts: feed.posts.map { |record| ref(record) },
+      catches: feed.catches.map { |record| ref(record) },
+      trophies: feed.trophies.map { |record| ref(record) },
+      recasts: feed.recasts.map { |record| ref(record) } }
+  end
+
   context 'with the shared world (A followed, B blocked, C stranger, S smoke)' do
     # B's content exists before the block, while the viewer still followed B,
     # so every exclusion below is the block's doing.
@@ -265,6 +282,138 @@ RSpec.describe FeedSources, type: :service do
         expect(my_spots).to include(own_private, own_public, shared_with_me)
         expect(my_spots).not_to include(a_public, own_reported, shared_reported, c_public,
                                         b_public_spot, b_spot_shared_before_block)
+      end
+    end
+
+    # S2F-137: a "hidden author" is an angler on either side of a block with
+    # the viewer, or a smoke-test account other than the viewer. D is the
+    # other direction of B: D blocked the viewer.
+    describe 'hidden authors' do
+      let(:angler_d) { create(:user) }
+
+      it 'a crew recast of a post by an author on either side of a block, or by a smoke account, is left out ' \
+         'of the authored pool and #recasts' do
+        # The originals exist before the blocks, as a recast would.
+        b_original = text_post(angler_b, created_at: at(7200))
+        d_original = text_post(angler_d, created_at: at(7200))
+        smoke_original = text_post(smoke, created_at: at(7200))
+        block!(angler_d, viewer)
+
+        recast_of_b = create(:recast, user: angler_a, post: b_original, created_at: at(1800))
+        recast_of_d = create(:recast, user: angler_a, post: d_original, created_at: at(1800))
+        recast_of_smoke = create(:recast, user: angler_a, post: smoke_original, created_at: at(1800))
+        kept = create(:recast, user: angler_a, post: text_post(stranger), created_at: at(1800))
+
+        feed = sources
+        hidden = [ref(recast_of_b), ref(recast_of_d), ref(recast_of_smoke)]
+
+        [refs(feed.candidate_pools[:authored]), feed.recasts.map { |recast| ref(recast) }].each do |list|
+          expect(list).to include(ref(kept))
+          expect(list).not_to include(*hidden)
+        end
+      end
+
+      it 'a follow that outlives a block, either direction, brings none of the blocked angler\'s posts, ' \
+         'catches, trophies or recasts into the crew pools or filtered scopes' do
+        d_post = text_post(angler_d)
+        d_catch = public_catch(angler_d)
+        d_trophy = trophy_on(public_catch(angler_d))
+        d_recast = create(:recast, user: angler_d, post: text_post(stranger), created_at: at(1800))
+        block!(angler_d, viewer)
+
+        surviving_follow!(viewer, angler_b) # viewer blocked B, then a follow row slipped in
+        surviving_follow!(viewer, angler_d) # D blocked the viewer, then a follow row slipped in
+        a_post = text_post(angler_a)
+        expect(viewer.reload.following).to include(angler_b, angler_d)
+
+        lists = crew_refs
+
+        expect(lists[:authored]).to include(ref(a_post))
+        hidden = [b_text_post, b_catch, b_trophy, b_recast, d_post, d_catch, d_trophy, d_recast].map { ref(it) }
+        lists.each_value { |list| expect(list).not_to include(*hidden) }
+      end
+
+      it "a followed smoke-test account's posts, catches, trophies, recasts and spots stay out of every crew " \
+         'pool and scope' do
+        follow!(viewer, smoke)
+        smoke_post = text_post(smoke)
+        smoke_catch = public_catch(smoke)
+        smoke_trophy = trophy_on(public_catch(smoke))
+        smoke_recast = create(:recast, user: smoke, post: text_post(stranger), created_at: at(1800))
+        smoke_spot = spot_of(smoke, :public)
+        a_post = text_post(angler_a)
+        a_spot = spot_of(angler_a, :public)
+
+        feed = sources
+        lists = crew_refs(feed)
+        spots = refs(feed.candidate_pools[:spots])
+
+        expect(lists[:authored]).to include(ref(a_post))
+        expect(spots).to include(ref(a_spot))
+        hidden = [smoke_post, smoke_catch, smoke_trophy, smoke_recast].map { ref(it) }
+        lists.each_value { |list| expect(list).not_to include(*hidden) }
+        expect(spots).not_to include(ref(smoke_spot))
+      end
+
+      context 'when the viewer is a smoke-test account' do
+        let(:viewer) { create(:user, :smoke_test) }
+
+        it 'a smoke-test viewer still sees their own items' do
+          own_post = text_post(viewer)
+          own_catch = public_catch(viewer)
+          own_trophy = trophy_on(public_catch(viewer))
+          own_recast = create(:recast, user: viewer, post: text_post(stranger), created_at: at(1800))
+          own_spot = spot_of(viewer)
+
+          feed = sources
+          lists = crew_refs(feed)
+
+          expect(lists[:authored]).to include(ref(own_post), ref(own_catch), ref(own_trophy), ref(own_recast))
+          expect(lists[:posts]).to include(ref(own_post))
+          expect(lists[:catches]).to include(ref(own_catch))
+          expect(lists[:trophies]).to include(ref(own_trophy))
+          expect(lists[:recasts]).to include(ref(own_recast))
+          expect(feed.my_spots).to include(own_spot)
+        end
+      end
+
+      it 'videos and spot pools leave out an angler who blocked the viewer' do
+        d_video = video_post(angler_d)
+        d_public_spot = spot_of(angler_d, :public)
+        block!(angler_d, viewer)
+        d_spot_shared_after_block = spot_of(angler_d, :shared).tap { |spot| share!(spot, with: viewer) }
+        surviving_follow!(viewer, angler_d)
+        stranger_video = video_post(stranger)
+        a_spot = spot_of(angler_a, :public)
+
+        feed = sources
+        videos = [refs(feed.candidate_pools[:videos]), feed.videos.map { |post| ref(post) }]
+        spots = refs(feed.candidate_pools[:spots])
+
+        videos.each do |list|
+          expect(list).to include(ref(stranger_video))
+          expect(list).not_to include(ref(d_video))
+        end
+        expect(spots).to include(ref(a_spot))
+        expect(spots).not_to include(ref(d_spot_shared_after_block), ref(d_public_spot))
+      end
+
+      it 'my_spots leaves out a spot shared by an angler on either side of a block or by a smoke account, ' \
+         'and keeps own spots' do
+        own_private = spot_of(viewer)
+        own_public = spot_of(viewer, :public)
+        shared_by_a = spot_of(angler_a, :shared).tap { |spot| share!(spot, with: viewer) }
+        block!(angler_d, viewer)
+        # Shares written after the blocks, so Block#sever_spot_shares never saw them.
+        b_shared = spot_of(angler_b, :shared).tap { |spot| share!(spot, with: viewer) }
+        d_shared = spot_of(angler_d, :shared).tap { |spot| share!(spot, with: viewer) }
+        smoke_shared = spot_of(smoke, :shared).tap { |spot| share!(spot, with: viewer) }
+
+        my_spots = sources.my_spots
+
+        expect(viewer.shared_spots).to include(b_shared, d_shared, smoke_shared)
+        expect(my_spots).to include(own_private, own_public, shared_by_a)
+        expect(my_spots).not_to include(b_shared, d_shared, smoke_shared)
       end
     end
   end

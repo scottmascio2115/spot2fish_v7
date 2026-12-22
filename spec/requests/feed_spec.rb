@@ -332,6 +332,178 @@ RSpec.describe 'Feed', type: :request do
       end
     end
 
+    # S2F-137: a block hides the pair's content from each other, whichever
+    # side blocked, even where a follow or share row outlives the block.
+    describe 'anglers behind a block' do
+      let(:blocker) { create(:user) }
+
+      it 'does not show a crew recast of a post by an angler who blocked the viewer, ' \
+         'on the Posts tab or the All feed' do
+        user.follow(followed)
+        create(:recast, user: followed, post: create(:post, user: blocker, body: 'BLOCKER-RECAST-BODY'))
+        create(:recast, user: followed, post: create(:post, user: stranger, body: 'CONTROL-RECAST-BODY'))
+        Block.create!(blocker: blocker, blocked: user)
+
+        [feed_path(type: 'posts'), feed_path].each do |path|
+          get path
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include('CONTROL-RECAST-BODY')
+          expect(response.body).not_to include('BLOCKER-RECAST-BODY')
+        end
+      end
+
+      it 'does not show posts of an angler behind a block even if a follow row survives the block' do
+        user.follow(followed)
+        create(:post, user: followed, body: 'CREW-CONTROL-POST')
+        create(:post, user: stranger, body: 'BLOCKED-BY-VIEWER-POST')
+        create(:post, user: blocker, body: 'BLOCKED-THE-VIEWER-POST')
+        Block.create!(blocker: user, blocked: stranger)
+        Block.create!(blocker: blocker, blocked: user)
+        Follow.new(follower: user, followed: stranger).save!(validate: false)
+        Follow.new(follower: user, followed: blocker).save!(validate: false)
+
+        get feed_path(type: 'posts')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('CREW-CONTROL-POST')
+        expect(response.body).not_to include('BLOCKED-BY-VIEWER-POST')
+        expect(response.body).not_to include('BLOCKED-THE-VIEWER-POST')
+      end
+
+      it 'does not show a video by an angler who blocked the viewer on the Videos tab' do
+        create(:post, user: blocker, body: 'BLOCKER-VIDEO', link_url: 'https://youtu.be/blockervid')
+        create(:post, user: stranger, body: 'STRANGER-VIDEO', link_url: 'https://youtu.be/strangervid')
+        Block.create!(blocker: blocker, blocked: user)
+
+        get feed_path(type: 'videos')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('STRANGER-VIDEO')
+        expect(response.body).not_to include('BLOCKER-VIDEO')
+      end
+
+      it 'My Spots tab does not list a spot shared by an angler behind a block' do
+        create(:spot, users: [user], name: 'Ownspot Control Reef')
+        Block.create!(blocker: blocker, blocked: user)
+        Block.create!(blocker: user, blocked: stranger)
+        # Shares written after the blocks, so Block#sever_spot_shares never saw them.
+        SpotShare.create!(user: user, spot: create(:spot, :shared, users: [blocker], name: 'Blockercove Ledge'))
+        SpotShare.create!(user: user, spot: create(:spot, :shared, users: [stranger], name: 'Blockedcove Ledge'))
+
+        get feed_path(type: 'my_spots')
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Ownspot Control Reef')
+        expect(response.body).not_to include('Blockercove Ledge')
+        expect(response.body).not_to include('Blockedcove Ledge')
+      end
+
+      # QA (S2F-137): the rendered tabs the unit examples cover but the request
+      # examples above do not.
+      describe 'QA: every rendered surface' do
+        def photo_catch(angler, fish_name)
+          create(:catch, :with_photo, user: angler, fish: create(:fish, name: fish_name), length: 40, weight: nil,
+                                      public: true, spot: create(:spot, :public, users: [angler]))
+        end
+
+        it 'keeps the catch and trophy of an angler behind a surviving follow off the Catches tab and the All feed' do
+          user.follow(followed)
+          photo_catch(followed, 'Crewcontrol Snapper')
+          photo_catch(blocker, 'Blockerfish Pike')
+          photo_catch(stranger, 'Blockedfish Gar')
+          Block.create!(blocker: blocker, blocked: user)
+          Block.create!(blocker: user, blocked: stranger)
+          Follow.new(follower: user, followed: blocker).save!(validate: false)
+          Follow.new(follower: user, followed: stranger).save!(validate: false)
+          expect(Trophy.joins(:catch).where(catches: { user_id: [blocker.id, stranger.id] })).to exist
+
+          [feed_path(type: 'catches'), feed_path].each do |path|
+            get path
+
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include('Crewcontrol Snapper')
+            expect(response.body).not_to include('Blockerfish Pike')
+            expect(response.body).not_to include('Blockedfish Gar')
+          end
+        end
+
+        it 'keeps a recast of a post by an angler the viewer blocked, or by a smoke account, off both surfaces' do
+          smoke = create(:user, :smoke_test)
+          user.follow(followed)
+          create(:recast, user: followed, post: create(:post, user: stranger, body: 'BLOCKED-ORIGINAL-BODY'))
+          create(:recast, user: followed, post: create(:post, user: smoke, body: 'SMOKE-ORIGINAL-BODY'))
+          create(:recast, user: followed, post: create(:post, user: blocker, body: 'CONTROL-ORIGINAL-BODY'))
+          Block.create!(blocker: user, blocked: stranger)
+
+          [feed_path(type: 'posts'), feed_path].each do |path|
+            get path
+
+            expect(response.body).to include('CONTROL-ORIGINAL-BODY')
+            expect(response.body).not_to include('BLOCKED-ORIGINAL-BODY')
+            expect(response.body).not_to include('SMOKE-ORIGINAL-BODY')
+          end
+        end
+
+        it "keeps a followed smoke account's post and public spot off the Posts tab and the All feed" do
+          smoke = create(:user, :smoke_test)
+          user.follow(followed)
+          user.follow(smoke)
+          create(:post, user: followed, body: 'CREW-CONTROL-POST')
+          create(:post, user: smoke, body: 'SMOKE-CREW-POST')
+          create(:spot, :public, users: [followed], name: 'Crewcontrol Flats')
+          create(:spot, :public, users: [smoke], name: 'Smokeowned Flats')
+
+          get feed_path(type: 'posts')
+          expect(response.body).to include('CREW-CONTROL-POST')
+          expect(response.body).not_to include('SMOKE-CREW-POST')
+
+          get feed_path
+          expect(response.body).to include('CREW-CONTROL-POST', 'Crewcontrol Flats')
+          expect(response.body).not_to include('SMOKE-CREW-POST')
+          expect(response.body).not_to include('Smokeowned Flats')
+        end
+
+        it "lets a smoke-test viewer read their own post and spot (the post-deploy smoke run's own feed)" do
+          smoke_viewer = create(:user, :smoke_test)
+          create(:post, user: smoke_viewer, body: 'SMOKE-OWN-POST')
+          create(:spot, users: [smoke_viewer], name: 'Smokeown Private Cove')
+          sign_in smoke_viewer
+
+          get feed_path(type: 'posts')
+          expect(response.body).to include('SMOKE-OWN-POST')
+
+          get feed_path(type: 'my_spots')
+          expect(response.body).to include('Smokeown Private Cove')
+        end
+
+        it "keeps a blocker's video, shared spot and still-followed public spot off the All feed" do
+          create(:post, user: blocker, body: 'BLOCKER-ALL-VIDEO', link_url: 'https://youtu.be/blockerall')
+          create(:post, user: stranger, body: 'STRANGER-ALL-VIDEO', link_url: 'https://youtu.be/strangerall')
+          create(:spot, :public, users: [blocker], name: 'Blockerpublic Point')
+          Block.create!(blocker: blocker, blocked: user)
+          SpotShare.create!(user: user, spot: create(:spot, :shared, users: [blocker], name: 'Blockershared Point'))
+          Follow.new(follower: user, followed: blocker).save!(validate: false)
+
+          get feed_path
+
+          expect(response.body).to include('STRANGER-ALL-VIDEO')
+          expect(response.body).not_to include('BLOCKER-ALL-VIDEO')
+          expect(response.body).not_to include('Blockerpublic Point')
+          expect(response.body).not_to include('Blockershared Point')
+        end
+
+        it 'keeps a spot the viewer co-owns with an angler they blocked on the My Spots tab' do
+          create(:spot, users: [user, stranger], name: 'Coowned Private Reef')
+          Block.create!(blocker: user, blocked: stranger)
+
+          get feed_path(type: 'my_spots')
+
+          expect(response.body).to include('Coowned Private Reef')
+        end
+      end
+    end
+
     it 'hides reported posts and spots until they are reviewed' do
       user.follow(followed)
       reported_post = create(:post, user: followed, body: 'Reported angler post')

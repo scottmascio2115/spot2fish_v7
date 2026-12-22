@@ -367,4 +367,29 @@ RSpec.describe 'Profiles', type: :request do
       expect(response.body).to include('Not following anyone yet.')
     end
   end
+
+  # S2F-151: the species list is the owner's logbook only.
+  describe 'GET /profiles/:id and Your species' do
+    it 'profile of another angler has no Your species section' do
+      fish = create(:fish, name: 'Profile Pike')
+      create(:catch, user: other, fish: fish, length: 30, public: true)
+      create(:catch, user: other, fish: fish, length: 20, public: true)
+
+      get profile_path(other, type: 'catches')
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Profile Pike')
+      expect(response.body).not_to include('Your species')
+      expect(response.body).not_to include('your_species')
+    end
+
+    it 'own profile has no Your species section' do
+      create(:catch, user: user, fish: create(:fish, name: 'Own Profile Pike'), length: 30, public: true)
+
+      get profile_path(user, type: 'catches')
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('your_species')
+    end
+  end
 end

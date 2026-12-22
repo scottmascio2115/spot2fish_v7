@@ -17,6 +17,9 @@ class CatchesController < ApplicationController
                            .ordered
                            .page(params[:page]).per(20)
     @personal_bests = PersonalBests.for_owner(current_user, @catches)
+    # S2F-151: never on a frame request (paging the catches frame): Turbo keeps
+    # only that frame, and the Your species list sits outside it.
+    @species_summary = PersonalBests.species_summary_for(current_user, @catches) unless turbo_frame_request?
   end
 
   # The PB chip for any viewer the catch is viewable to, ranked as that viewer
@@ -82,9 +85,7 @@ class CatchesController < ApplicationController
   def with_personal_best(notice) = @personal_bests ? @personal_bests.notice(notice, @catch) : notice
 
   # Editing/deleting a catch is always scoped to the current user.
-  def set_catch
-    @catch = current_user.catches.find(params[:id])
-  end
+  def set_catch = (@catch = current_user.catches.find(params[:id]))
 
   # Viewing: the owner, or anyone if the catch is public. A reported catch is
   # hidden from everyone but its owner and admins until reviewed. A public

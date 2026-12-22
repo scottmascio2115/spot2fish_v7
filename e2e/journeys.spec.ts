@@ -2029,6 +2029,63 @@ test.describe('angler journeys', () => {
     await expect(chip(angler.locator('.m3-spot-card'))).toBeVisible();
   });
 
+  // S2F-151 (personal_bests): the logbook's "Your species" list counts every
+  // species the angler logged and names the best of each.
+  test('personal bests: Your species lists each species with its best catch', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+    const section = angler.locator('details#your_species');
+
+    const logCatch = async (name: string, length: string | null, count: number) => {
+      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(name);
+      await picker.locator('[role="option"]').filter({ hasText: name }).first().click();
+      if (length) {
+        await angler.locator('.m3-catch-details__summary').click();
+        await typeInto(angler, '#catch_length', length);
+      }
+      await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+      await expectFlash(angler, 'Catch was successfully logged.');
+      await expect(cards).toHaveCount(count);
+    };
+
+    // No catches: the empty state, no section.
+    await navigate(angler, testInfo, '/catches');
+    await expect(angler.getByText('No catches logged yet')).toBeVisible();
+    await expect(section).toHaveCount(0);
+
+    await logCatch(species, '14', 1);
+    await logCatch(species, null, 2);
+    await logCatch('Walleye', null, 3);
+
+    // A fresh load: closed, two species, then each row once opened.
+    await angler.reload();
+    await expect(section.locator('summary')).toHaveText(/Your species · 2/);
+    await expect(section).not.toHaveAttribute('open', /.*/);
+    await section.locator('summary').click();
+    await expect(section).toHaveAttribute('open', /.*/);
+    const rows = section.locator('li.m3-species-summary__row');
+    await expect(rows).toHaveCount(2);
+    const measured = rows.filter({ hasText: species });
+    await expect(measured).toContainText('2 catches');
+    await expect(measured).toContainText(/Best: 14 in · — · [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+    const walleye = rows.filter({ hasText: 'Walleye' });
+    await expect(walleye).toContainText('1 catch');
+    await expect(walleye).toContainText('No size logged yet');
+    await expect(walleye.locator('a')).toHaveCount(0);
+
+    // The measured row opens its best catch.
+    await measured.getByRole('link', { name: species }).click();
+    await expect(angler).toHaveURL(/\/catches\/\d+$/);
+    await expect(angler.locator('.m3-spot-card')).toContainText('14');
+    await expect(angler.locator('details#your_species')).toHaveCount(0);
+  });
+
   // S2F-152 (personal_bests): a follower sees the PB chip on the angler's
   // public personal best in the feed, on the profile and on the catch page,
   // ranked on public catches only, and nothing of a private catch.
