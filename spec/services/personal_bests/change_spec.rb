@@ -82,6 +82,43 @@ RSpec.describe PersonalBests::Change do
     expect(change.pb?(runner_up)).to be(true)
   end
 
+  # S2F-154: the notice and the chip follow the mixed-measures rule.
+  describe 'mixed measures' do
+    it 'names both measures when a heavier fish of the same length takes the chip' do
+      log(fish: bass, length: 18)
+      old = log(fish: bass, length: 22, weight: 6, at: Time.zone.local(2026, 12, 2))
+      heavier = user.catches.build(fish: bass, length: 22, weight: 7, caught_at: 1.hour.ago)
+
+      change = around_save([bass.id]) { heavier.save! }
+
+      expect(change.announcement(heavier))
+        .to eq('New personal best Largemouth Bass: 22 in, 7 lb (was 22 in, 6 lb, December 2026).')
+      expect(change.changed_catches(except: heavier)).to eq([old])
+    end
+
+    it 'a length-only catch after a weight-only best: no line, the chip goes to the weighed catch' do
+      weighed = log(weight: 5)
+      long = user.catches.build(fish: crappie, length: 9, caught_at: 1.hour.ago)
+
+      change = around_save([crappie.id]) { long.save! }
+
+      expect(change.announcement(long)).to be_nil
+      expect(change.pb?(long)).to be(false)
+      expect(change.changed_catches(except: long)).to eq([weighed])
+    end
+
+    it 'deleting the weight-only best moves the chip back to the longest catch, with no line' do
+      weighed = log(weight: 5)
+      log(length: 20, weight: 4)
+      longest = log(length: 25)
+
+      change = around_save([crappie.id]) { weighed.destroy! }
+
+      expect(change.announcement(longest)).to be_nil
+      expect(change.changed_catches(except: weighed)).to eq([longest])
+    end
+  end
+
   it 'ignores a nil species and repeats' do
     change = described_class.new(user, [nil, crappie.id, crappie.id])
     change.capture_before

@@ -169,7 +169,10 @@ features:
       the panel and whether SpotsController#show records the viewer as shown
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
-      state's link carries from=spot_patterns.
+      state's link carries from=spot_patterns. "Personal best here" ranks with
+      PersonalBests.best_of over the angler's catches at the spot (S2F-154:
+      by weight when one of them is weight-only) and names the measure
+      SpotPatterns#personal_best_measure says ranked.
       want_to_try (S2F-083): owner-only mark, all flag reads in WantToTry;
       chip only where callers pass want_to_try_chip: true (My Spots, spot page,
       create/update streams; never the feed, trips or public pages). The form
@@ -342,7 +345,14 @@ features:
       list!"); update, undo and the spot form's catch pinning never do.
       Personal bests (S2F-150): PersonalBests ranks an angler's measured
       catches of a species (length, weight, newer, id), computed at render
-      time, never stored; SpotPatterns uses the same sort key. Behind
+      time, never stored. Mixed-measures rule (S2F-154): a species with a
+      weight-only catch ranks by weight (weight, length, newer, id), so a
+      length-only catch never takes the chip from or announces over a
+      weighed one; the measure is decided per (angler, species) over the
+      rows the viewer may rank (BOOL_OR window in PersonalBests.winners,
+      still one query) and ORDER_SQL's Ruby twin is PersonalBests.best_of,
+      which SpotPatterns uses. A heavier fish of the same length names both
+      measures (PersonalBests::Announcement). Behind
       personal_bests: catches#index and catches#show set @personal_bests (one
       query a page) and the card shows a PB chip
       (CatchesHelper#personal_best_chip?, never a lookup of its own);
