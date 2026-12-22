@@ -41,6 +41,48 @@ RSpec.describe 'Engineering blog' do
     expect(response.body).to include(blog_url, *BlogPost.published.map { |post| blog_post_url(post.slug) })
   end
 
+  describe 'sorting the index' do
+    let(:newest) { BlogPost.published.map(&:slug) }
+
+    def listed = response.parsed_body.css('.blog-list__title a').map { |link| link['href'].delete_prefix('/blog/') }
+    def active_sort = response.parsed_body.css('.blog-sort [aria-current]').map { |link| link.text.strip }
+
+    it 'offers newest (the default, at plain /blog), oldest and most viewed' do
+      get blog_path
+      links = response.parsed_body.css('.blog-sort a').to_h { |link| [link.text.strip, link['href']] }
+      expect(links).to eq('Newest' => '/blog', 'Oldest' => '/blog?sort=oldest', 'Most viewed' => '/blog?sort=views')
+      expect(listed).to eq(newest)
+      expect(active_sort).to eq(['Newest'])
+    end
+
+    it 'lists the oldest first, with /blog still the canonical address' do
+      get blog_path(sort: 'oldest')
+      expect(listed).to eq(newest.reverse)
+      expect(active_sort).to eq(['Oldest'])
+      expect(response.parsed_body.at_css('link[rel=canonical]')['href']).to eq(blog_url)
+    end
+
+    it 'lists the most viewed first without printing counts below the threshold' do
+      rows = Array.new(2) do |i|
+        { page: newest.last, viewed_on: Time.zone.today, visitor_digest: format('%064x', i), created_at: Time.current }
+      end
+      BlogPageView.insert_all(rows)
+
+      get blog_path(sort: 'views')
+      expect(listed).to eq([newest.last, *newest[0..-2]])
+      expect(active_sort).to eq(['Most viewed'])
+      expect(response.parsed_body.css('.blog-views')).to be_empty
+    end
+
+    it 'falls back to newest for an unknown or malformed sort' do
+      ['/blog?sort=nope', '/blog?sort[]=oldest', '/blog?sort[a]=views'].each do |path|
+        get path
+        expect(listed).to eq(newest)
+        expect(active_sort).to eq(['Newest'])
+      end
+    end
+  end
+
   describe 'view counts' do
     let(:browser) { 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15' }
     let(:headers) { { 'User-Agent' => browser } }
