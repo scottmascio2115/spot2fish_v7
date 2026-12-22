@@ -91,6 +91,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 judge: approve (gate 1 round 2): fixes 1 to 5 all applied; 6 criteria with Verify paths. Conditional: no development until Scott answers question 1 (a and b) and approves the `catch_share_link` privacy flag entry, and PR 386 has merged. An answer other than the defaults changes criterion 2 and its examples first. Judge added one audit note
 
 - 2026-12-21 orchestrator: Scott 20:41Z chose "Yes, adults only" (decision card): under-18s by birthdate have no working link and no button; accounts with no birthdate may share (the card said so); the privacy flag entry catch_share_link is approved, starting off. Every rollout stage still asks him.
+- 2026-12-22 reviewer: approve (round 3) on `64a2f73d`: only specs changed since `42110f1d`, `CI gate` green on this head, 0 findings; `gate_integrity` stop still stands
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -134,36 +135,34 @@ Unticking "Share this catch with your crew" on the edit form did nothing: the fo
 
 ## Review
 
-Round 2, 2026-12-22, after the catch-up merge: `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab..42110f1da717cf0b2853f346bc56551724e9a0a9`.
-History: round 1 (`f5ff5f3b..073741f5`), changes: 1 finding, `CI gate` red because iOS UI got no macOS runner; no code problem. Closed: iOS UI passed on `42110f1d` (run 51039654153).
+Round 3, 2026-12-22, head `64a2f73d09a24eab4cb76e025c555faa86213854`, base `origin/main` `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab` (still main's tip).
+History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`, after the catch-up merge), changes: `CI gate` red, trips journey failed on mobile; no code problem.
 
-Verdict: changes
+Verdict: approve
 
-One finding, and it asks for no change to this card's code. I found no blocking problem in the diff.
+No blocking findings.
 
-1. **`CI gate` is red on the head** (run 51039654283). A red gate is `changes` whatever the cause. The one failed test is `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile], at line 701, right after the click on Save (CI run 51039654242, job 157584294128).
-   Done looks like: QA records the cause, or what was tried to find it, and `CI gate` is `success` on the head that will merge. `docs/ci.md` rules out re-running a failed test in the hope of green; a flaky test is fixed or quarantined in its own change. If this head has not moved, only the gate needs checking again.
+**Earlier findings, both closed**
+- Round 1, iOS UI not run: it passed on this head (run 51051250176).
+- Round 2, red gate: QA recorded what it tried on the trips journey (`## QA`), and `CI gate` is `success` on this exact head (run 51051250279, completed 12:26:15Z), read through the GitHub API. Its log lists 12 workflows passed, each on attempt 1, and 7 not applicable. This was a new commit's run, not a re-run of the failed one. The cause of the trips failure is still unknown; a green run does not show it is gone.
 
-**Could this diff cause that failure?** I found no way it could, from reading the code; the cause itself is not known.
-- The diff changes no trips code, no JavaScript, no form builder and nothing in `ApplicationController`.
-- Four changes do reach a trips page or its test. `layouts/_turbo_meta` prints its tag only when a page sets `turbo_root`, and only the share page and its 404 do. The new throttle matches only paths under `/c/`. The new styles are all under `.m3-catch-share`. The e2e backdoor gains one command, which that journey does not call.
-- Timing in the CI log: the same journey passed on desktop in that run. The desktop shared-catch journeys had ended by 10:59:40 and the mobile ones reported from 11:01:00; the trips journey failed at 11:00:24 after 19.8 s, so none ran beside it.
-- For QA: the form opens in a frame on `/trips`, so "path /trips, no flash, no form errors" does not show that the trip was created. A Save click that never submitted would look the same. The test clicks Save soon after choosing the second spot, so a click lost to the closing menu (I-081's unproven theory) is possible. The same journey failed on S2F-089, S2F-084 and S2F-153, none with this card's code, but at an earlier step (no second spot row).
+**What changed since round 2** (`42110f1d..64a2f73d`): one commit, one file, `spec/requests/catch_shares_spec.rb`, 48 lines added, none removed. Nothing outside specs changed. I also read the card's whole diff against main again and found nothing new.
 
-**What the merge changed**
-- Diff identity: not the same (old base `f5ff5f3b681201018b1ea96ef9b90713f18943f9`, old head `073741f5f03a9c771f714febc487b61a6d0978c7`, new main and head as above), so I read the new diff in full. Files that differ: `app/views/catches/_form.html.erb` and `spec/requests/catches_spec.rb` left the card's diff, because S2F-166 put the same lines on main; in `e2e/journeys.spec.ts` only line numbers moved. `docs/app_map.yml` moved too, with the card's own lines unchanged. Everything else is identical.
-- The merge commit has no hand edits (`git show --remerge-diff` is empty). The form has one hidden `0` before the share box, not two, and main keeps the request spec for it, so criterion 2's off switch is still covered.
-- No test was deleted, skipped or loosened. Every other workflow the gate expects passed on this head; iOS UI finished after the gate had stopped waiting.
+**The four new examples** test the card's rules. In a scratch copy of the head, the service, request and throttle specs passed (64 examples, 0 failures). I then broke one rule at a time; each time the example that covers it failed:
+- flag stages: flag asked without the angler; flag check removed
+- "not modified": a conditional GET answered before the rules (got 304)
+- iOS layout: email-derived name used; `Spot.publicly_listed` dropped
+- Global Privacy Control: the check removed
 
-I ran no specs myself this round. Round 1's leak checks and rule-removal checks (17 of 17 caught) were on `073741f5`; the code they covered is unchanged.
+They were written after the code, as QA's additions; the developer's red-first commits (`9437ad95`, `558f7634`) still come before it.
 
-**Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (appended, no other edit). The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
+**Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (appended, no other edit). This approval does not clear it. The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
 
 **Optional**
-- For S2F-162: `turbo-root` covers links leaving `/c/`, not links into it, so in-app links to a share page should be full page loads (also Privacy item 2).
-- The token's payload decodes to the catch id. The id opens nothing without the signature, so I accept it.
+- The trips journey needs its own change: use `submitForm` for that Save, as QA suggests, so a repeat shows whether the request was sent.
+- For S2F-162: in-app links to a share page should be full page loads, and `/c/` links should not be unfurled (Privacy items 1 and 2).
 
-Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (guards that were green from the start are declared in `## Dev`); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width; no system spec); 12 ok.
+Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (new examples checked as above; guards that were green from the start are declared in `## Dev`); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width; no system spec); 12 ok.
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).

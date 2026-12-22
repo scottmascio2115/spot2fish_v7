@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 407
 ---
 
@@ -54,6 +54,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-21 refiner: created
 - 2026-12-21 judge: approve (gate 1 round 1): 3 observable criteria with Verify paths, counts only, the smallest metric strategy asks for; judge added one hint line
+- 2026-12-22 risk: auto_merge/low on d2d97d5c (11 points, changed-line coverage 7/7, 0 gaps, no hard stops, CI gate success); re-score after catch-up
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -133,3 +134,16 @@ Pages, desktop 1280 and phone Pixel 7 412: `/`, `/discover`, `/feed`, `/spots`, 
 
 - Also looked at with non-zero figures, light and dark, at 1280, 412 and 320 px: `tmp/visual/S2F-164/branch/panel-*.png`. Tiles: four in a row on desktop, two by two on a phone, one column at 320 px. 40 px gaps above and below, like its neighbours; no overlap, clipping or low contrast; no sideways scroll at 1280 or 412.
 - Seen, not caused by this card: at 320 px `/admin` is 12 px wider than the screen. Main measures the same.
+
+## Risk
+Verdict: auto_merge
+
+Round 1, 2026-12-22. Head `d2d97d5ca049d42fa34a565221fcfed4fed0e078`, base `origin/main` `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab` (merge base `f5ff5f3b`).
+
+- `bin/risk-score`: exit 0, tier low, 11 structural points (admin +5: `app/services/admin_metrics.rb`, the new partial, `dashboard/index.html.erb`; size +6: 7 files, 267 lines).
+- Changed-line coverage: 100% (7 of 7); the tier needs 80%. `bin/changed-lines-coverage --only ruby` agrees; no conditionals changed.
+- Hard stops: none. Gaps: none.
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (system specs cannot start Chrome here): 5816 examples, 0 failures, 63 pending (those seen in the output need Azurite). System and Azurite specs rely on CI.
+- `CI gate` on the exact head: success (2026-12-22T10:38:41Z). RSpec (system and non-system), Playwright e2e and storage checks: success.
+- Sanity check, no raise: two aggregate queries returning counts only, values bound; no new route, controller, public page, schema change or coordinates; the admin gate is untouched.
+- Release queue: this card goes last, so re-score after its catch-up. The head is one commit behind main (S2F-166, #409), which also edits `docs/app_map.yml` and `e2e/journeys.spec.ts`; a trial merge (`git merge-tree`) has no conflicts.

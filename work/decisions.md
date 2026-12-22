@@ -527,3 +527,4 @@ the bottom. Format:
 - 2026-12-22 orchestrator: S2F-160 QA pass, head 64a2f73d; trips failure not reproduced (I-121). S2F-167 approved, waits for S2F-160 to merge. Order after 05:00Z 12-23: S2F-138, PR 404, PR 408, test-suite queue, PR 407. I-121 to I-124 added.
 - 2026-12-22 orchestrator: S2F-160 at 64a2f73d: CI gate success, visual pass, risk hard_stop/high only for the flag entry Scott approved 12-21 (100% coverage, 0 gaps). S2F-164 at d2d97d5c: visual pass. Both wait for 12-23 slots; catch-up, review, risk and privacy (160) then. I-125 added.
 - 2026-12-22 orchestrator: Scott 12:47Z lifted the release cap ("bypass all release quotas") and asked to finish work in flight. S2F-161 and S2F-167 start now on branches stacked on S2F-160 (64a2f73d) instead of waiting for its merge; neither may merge before PR 408.
+- 2026-12-22 orchestrator: S2F-160 review approve at 64a2f73d; S2F-164 risk auto_merge/low at d2d97d5c; S2F-161 (PR 413) and S2F-167 (PR 412) to review.
