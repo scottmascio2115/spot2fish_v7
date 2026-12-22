@@ -1,7 +1,7 @@
 ---
 id: S2F-163
 title: Remember that a new angler came from a shared catch link
-status: deploying               # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released                # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-163-signup-source-column
 depends_on: []
@@ -249,3 +249,8 @@ Quick checks on the merge: the card's `Verify:` specs plus the home, registratio
 - Previous release (rollback target): Heroku v266, commit 4623cd2a06cf14458b5b807decff653e52b8c79f.
 - Pre-merge re-check: CI gate success on the head (with "Old release on the new schema" and "Deployed schema migrates to this commit"), risk-score hard_stops empty, PR mergeable and up to date, slot free (4 of 6 code releases today before this one).
 - Note: "Rollback safety" boots the release named in db/rollback_safety.yml (954fc19c), not v266. The migration only adds a nullable column.
+- 2026-12-22 release-watcher: Heroku v267 (commit f5ff5f3b681201018b1ea96ef9b90713f18943f9) succeeded, live 2026-12-22T09:06:17Z; previous v266 (4623cd2a06cf14458b5b807decff653e52b8c79f).
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51018086342 (started by the deployment status).
+- Sentry watch: healthy, four 8-minute foreground windows with `--since 2026-12-22T09:06:17Z` (5 checks each, ending 09:15:13Z, 09:23:20Z, 09:31:27Z, 09:39:34Z); no reasons. `monitor.yml` latest run 2026-12-21T20:26Z (before the release), green.
+- Undone: nothing. Fix idea: none.
+- Status: released

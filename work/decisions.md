@@ -509,3 +509,6 @@ the bottom. Format:
 - 2026-12-22 orchestrator: S2F-163 clean catch-up at 7facec67 (main e59ede23): identity same, risk auto_merge/high 100%, CI gate success; ready_to_release. Slot given by the test-suite thread (v265 watch healthy 08:18Z).
 - 2026-12-22 orchestrator: S2F-163 clean catch-up at 1cf2706a (main 4623cd2a, PR 403 merged first): identity same, risk auto_merge/high 100%, CI gate success; to the releaser.
 - 2026-12-22 releaser: S2F-163 (PR 397) merged as f5ff5f3b; rollback target Heroku v266 (4623cd2a); to the release-watcher.
+- 2026-12-22 orchestrator: S2F-163 merged f5ff5f3b (rollback target v266 4623cd2a); release-watcher spawned. S2F-160 and S2F-164 in_dev (dependencies merged).
+- 2026-12-22 release-watcher: S2F-163 released as Heroku v267 (f5ff5f3b): post-deploy gate run 51018086342 success, Sentry watch healthy to 09:39:34Z; nothing undone.
+- 2026-12-22 orchestrator: S2F-163 released v267, healthy. S2F-164 PR 407 and S2F-160 PR 408 in_review (408 CI gate red only because no macOS runner was acquired for iOS UI). I-120 (catch cannot be made private from the edit form, confirmed on main) picked ahead of features; card S2F-166, takes the last slot of 12-22 by agreement with the test-suite thread.

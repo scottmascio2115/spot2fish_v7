@@ -1,7 +1,7 @@
 ---
 id: S2F-160
 title: A shared catch link opens a no-login page for that catch, and stops working the moment the catch should be hidden
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-160-public-catch-share-page
 depends_on: [S2F-150, S2F-163]   # S2F-150 (PR 386) adds app/helpers/catches_helper.rb, named in the flag entry; S2F-163 adds remember_signup_ref
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 408
 ---
 
 ## Why
@@ -93,3 +93,41 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 orchestrator: Scott 20:41Z chose "Yes, adults only" (decision card): under-18s by birthdate have no working link and no button; accounts with no birthdate may share (the card said so); the privacy flag entry catch_share_link is approved, starting off. Every rollout stage still asks him.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/408, head `073741f5f03a9c771f714febc487b61a6d0978c7`.
+
+**Quick checks (2026-12-22, this worktree)**
+- `bin/verify --fast`: 1 failure in 3,152 (`template_digests_spec.rb:32`, caused by the new 404 view). Fixed in `073741f5`; that spec and `catch_shares_spec.rb` then passed (40 examples). `bin/verify --fast` was not run again; CI's whole suite passed on the head.
+- Passed: `bin/rubocop`, `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (62/62 lines, 16/16 arms), brakeman (0 warnings), `yarn test` (315).
+- The new service, request and throttle specs, plus the sitemap and block visibility specs, passed under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
+- `bin/e2e e2e/pages.spec.ts e2e/journeys.spec.ts -g "shared.catch"`: 9 passed on the head (Playwright's setup included; three journeys at desktop and mobile, and the 404 page). The older `logbook: a private catch` and `smart catch form` journeys passed with the form fix, before the last commit.
+
+**CI gate**: **red on `073741f5`, and only because of iOS UI.** GitHub gave its macOS job no runner on either attempt ("The job was not acquired by Runner of type hosted"), so no iOS test ran. Every other workflow that applies is green, the full RSpec suite and Playwright included. `docs/ci.md` ("No macOS runner") says to re-run iOS UI by hand, then the gate. I tried; my GitHub access refused it (HTTP 403). To do: re-run run 51022636556, then gate run 51022636713. Gate 2 waits for that.
+
+**Red first** (commits `9437ad95` and `558f7634`, before the code)
+- `bin/rspec spec/services/catch_share_spec.rb`: `NameError: uninitialized constant CatchShare` (the file did not load, so its examples share this line)
+- `bin/rspec spec/requests/catch_shares_spec.rb`: the examples that open a real link: `undefined method 'catch_share_path'`; the header, turbo-root and analytics-on-404 examples also failed, with no `/c/` route
+- `bin/rspec spec/requests/catch_share_throttle_spec.rb`: `expect(response).to have_http_status(:too_many_requests)` failed in "throttles the 121st" and "counts suffix, slash and HEAD variants"
+- `bin/rspec spec/requests/block_visibility_spec.rb`: `Failure/Error: get catch_share_path(CatchShare.token_for(record))`
+- `bin/rspec spec/routing`: the location, native, access-list and e2e-coverage sweeps failed on `catch_shares#show`
+- `bin/rspec spec/requests/catches_spec.rb -e 'box is unticked'`: `expected: ["input", "md-checkbox"] got: ["md-checkbox"]`
+- `bin/e2e ... -g "shared.catch"`: journeys `NameError: uninitialized constant E2eBackdoor::CatchShare`; the 404 page `Expected: "noindex, noarchive" Received: undefined`
+- Green from the start, so guards and not proof of new behaviour: `sitemap_spec` "lists no shared catch", the throttle spec's logbook example, and the turbo-root test in `turbo_runtime.test.js` (it pins Turbo itself).
+- Changed after the red run: `expect_dead_link` in `catch_shares_spec.rb` first searched the 404 for telltale words and tripped on the footer's Privacy link. It now requires the page to be byte for byte the one a made-up token gets.
+
+**A bug found on the way, fixed here, not behind the flag**
+Unticking "Share this catch with your crew" on the edit form did nothing: the form sent no value for an unticked box, so the catch stayed public while the notice said "Catch was successfully updated." The journey "turning the catch private kills the link" found it. `catches/_form` now sends a hidden `0` first, as the spot form does for want_to_try. Catches anglers tried to make private before this ships are still public, and nothing records which ones.
+
+**Files**: `app/services/catch_share.rb`, `app/controllers/catch_shares_controller.rb`, `app/views/catch_shares/`, `app/views/catches/_form.html.erb`, `app/views/layouts/_turbo_meta.html.erb`, `components/_catch-share.scss`, `config/routes.rb`, `config/initializers/rack_attack.rb`, `docs/feature_flags.yml` (one entry appended), `docs/app_map.yml`, `e2e/` (specs, route coverage, a `shared_catch` backdoor command), specs.
+
+**For the reviewer**
+1. Back button (judge's audit note): not reproduced with a real analytics script. By reading Turbo, a visit from `/c/` keeps one document, so analytics loaded on the landing page could report the `/c/` address on Back. The page and its 404 set `turbo-root` to `/c`, which makes every link from them a full page load; the journey proves that for the button.
+2. A signed-in admin on either side of a block gets the 404 too. Other permalinks exempt admins; the card does not, so I took the stricter reading.
+3. A listed spot with only a city or only a state shows the one it has.
+4. The token is signed, not encrypted: the catch id can be decoded from the link. The id does not appear as a number in the HTML.
+5. `//c/<token>` reaches the same page (Rails squeezes slashes), so this throttle counts it. The exact-path throttles (sign-in, sign-up, password reset) compare the unsqueezed path, so they look open to that dodge. I did not test or change them; it may deserve a health idea.
+6. `registration_request?` in `rack_attack.rb` became a one-line method only to stay under the class length limit.
+7. `/privacy-audit` was not run: I cannot start subagents. I checked the diff against the `spot-privacy` skill's rules by hand; the audit is still to do at gate 2.
+8. `catch_share.rb` is not in `CRITICAL_FILES` (`spec/coverage/floor.rb`) or `config/mutation.yml`: the card rules out other gate files.

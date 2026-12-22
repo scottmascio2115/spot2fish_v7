@@ -828,3 +828,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: treat the spot_reports create re-render like spots#show for the FAB and the nav highlight; request spec for the body class and the active tab.
 - Value: low  ·  Effort: S
 
+
+## I-120: Unticking "Share this catch with your crew" does not make a catch private
+- Kind: health
+- Source: developer (found building S2F-160, 2026-12-22)
+- Status: picked (orchestrator 2026-12-22: privacy bug live in production, strategy theme 1)
+- Problem: on the catch edit form an angler unticks "Share this catch with your crew" and saves. The page says "Catch was successfully updated." but the catch stays public, because `md-checkbox` sends nothing when unticked and `app/views/catches/_form.html.erb` has no hidden 0 (the spot form's `want_to_try` box has one).
+- Why anglers would use it: turning a catch private has to work the first time.
+- Evidence: read on main f5ff5f3b: `md_checkbox` (app/builders/material_form_builder.rb:33) renders only the box; `CatchesController#update` keeps `public` when the param is missing. A failing request spec exists on PR 408.
+- Proposal: send `catch[public]=0` before the box, as the spot form does, with a request spec and a browser journey. Not flagged: it is a bug fix.
+- Value: high  ·  Effort: S
+- Risks: the create form must still log a private catch by default; bite mode and other partial updates must not change `public`.
