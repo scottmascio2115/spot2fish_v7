@@ -27,10 +27,12 @@ features:
     code:
       - app/controllers/users/**
       - app/controllers/concerns/native_form_csrf.rb
+      - app/controllers/concerns/signup_ref.rb
       - app/controllers/dev_sessions_controller.rb
       - app/models/user.rb
       - app/models/concerns/account_change_notices.rb
       - app/models/concerns/sign_in_lock.rb
+      - db/migrate/20261221120000_add_signup_source_to_users.rb
       - app/services/turnstile_verifier.rb
       - app/javascript/controllers/turnstile_controller.js
       - app/javascript/controllers/auth_toggle_controller.js
@@ -47,7 +49,10 @@ features:
       - spec/requests/account_*_spec.rb
       - spec/requests/login_throttle_spec.rb
       - spec/requests/forwarded_header_throttle_spec.rb
+      - spec/controllers/concerns/signup_ref_spec.rb
+      - spec/requests/signup_source_spec.rb
       - spec/requests/signup_throttle_spec.rb
+      - spec/migrations/add_signup_source_to_users_spec.rb
       - spec/requests/password_minimum_length_spec.rb
       - spec/requests/registrations_spec.rb
       - spec/requests/native_account_recovery_spec.rb
@@ -66,6 +71,10 @@ features:
       confirms an unconfirmed account. Sign-up enqueues ConnectNewAnglerJob
       for the house-account follows (new angler follows the official accounts,
       founder follows back) instead of following inline; smoke accounts skip it.
+      users.signup_source (S2F-163) holds one word of User::SIGNUP_SOURCES or
+      NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
+      / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
+      RegistrationsController sets it on the new account, never from a form.
 
   - id: spots
     name: Fishing spots ("honey holes")
@@ -243,7 +252,9 @@ features:
       trophies. Bite mode (flag bite_mode, from a spot's page) logs a private
       catch per tap at one of your own spots, with a session tally and Undo;
       the page shows the bait each catch gets (a recent bait at the spot by
-      default) and lets the angler change it for the session.
+      default) and lets the angler change it for the session. Behind
+      personal_bests the owner's logbook opens with a closed "Your species"
+      list (count of species, each with its catch count and best catch).
     routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
     code:
       - app/controllers/catches_controller.rb
@@ -257,6 +268,7 @@ features:
       - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
+      - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**
@@ -329,6 +341,13 @@ features:
       wrap the save in PersonalBests::Change for the "New personal best" /
       "Ties your personal best" notice line and stream-replace the cards
       whose PB status changed.
+      Your species (S2F-151): catches#index sets @species_summary
+      (PersonalBests#species_summary, one ranking query over all of
+      current_user's catches with species names joined in, ordered by name)
+      only with the flag on, a catch on the page and no Turbo-Frame header;
+      catches/_species_summary renders it outside the catches frame. Rows
+      carry no spot field; the best is the same ranking winner even with one
+      measured catch, and links to /catches/:id.
 
   - id: trophies
     name: Trophy Case

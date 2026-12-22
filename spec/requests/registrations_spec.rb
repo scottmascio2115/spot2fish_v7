@@ -153,4 +153,44 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(new_user.following).to contain_exactly(founder, guide)
     expect(founder.following?(new_user)).to be(true)
   end
+
+  describe 'arriving at the sign-up page from a shared catch link' do
+    let(:birthdate) { 20.years.ago.to_date.to_s }
+
+    before { get new_user_registration_path(ref: 'catch_share') }
+
+    it 'stores the source, uses up the word and still welcomes the new angler' do
+      create(:user, :founder)
+      ActionMailer::Base.deliveries.clear
+
+      expect do
+        post user_registration_path, params: sign_up_params(birthdate: birthdate)
+      end.to change(User, :count).by(1)
+
+      new_user = User.find_by!(email: 'angler@example.com')
+      expect(new_user.signup_source).to eq('catch_share')
+      expect(session[:signup_ref]).to be_nil
+      expect(ConnectNewAnglerJob).to have_been_enqueued.with(new_user.id).exactly(:once)
+      expect(ActionMailer::Base.deliveries.last.to).to eq(['angler@example.com'])
+    end
+
+    it 'creates no account for an under-13 applicant and keeps the word' do
+      expect do
+        post user_registration_path, params: sign_up_params(birthdate: 10.years.ago.to_date.to_s)
+      end.not_to change(User, :count)
+
+      expect(response).to redirect_to(root_path)
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
+
+    it 'creates no account for an invalid form and keeps the word' do
+      params = sign_up_params(birthdate: birthdate)
+      params[:user][:password_confirmation] = 'different'
+
+      expect { post user_registration_path, params: params }.not_to change(User, :count)
+
+      expect(response.body).to include('match Password')
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
+  end
 end
