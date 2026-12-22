@@ -638,6 +638,28 @@ RSpec.describe 'Spots', type: :request do
       end
     end
 
+    # Owner CRUD goes through set_spot (current_user.spots), unlike show's
+    # viewability guard: another angler's spot, even a public one they can
+    # view, answers as not found to edit, update and destroy.
+    describe "another angler's public spot" do
+      let!(:theirs) { create(:spot, :public, users: [create(:user)], name: 'Their Reef', text: 'kept') }
+
+      it 'can be viewed but not edited, updated or destroyed' do
+        get spot_path(theirs)
+        expect(response).to have_http_status(:ok)
+
+        get edit_spot_path(theirs)
+        expect(flash[:alert]).to eq('Record not found')
+
+        patch spot_path(theirs), params: { spot: { name: 'Mine Now', text: 'taken' } }
+        expect(flash[:alert]).to eq('Record not found')
+        expect(theirs.reload).to have_attributes(name: 'Their Reef', text: 'kept')
+
+        expect { delete spot_path(theirs) }.not_to change(Spot, :count)
+        expect(flash[:alert]).to eq('Record not found')
+      end
+    end
+
     describe 'moderation' do
       it 'blocks a suspended user from creating a spot' do
         3.times { create(:report, reportable: create(:post, user: user)) }
