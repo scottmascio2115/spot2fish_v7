@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import {
   NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
@@ -2564,5 +2565,113 @@ test.describe('angler journeys', () => {
     await owner.goto(`/spots/${hidden.id}`);
     await expectNativeChrome(owner, '/spots/:id (owner)');
     await expect(owner.getByText(hiddenName).first()).toBeVisible();
+  });
+});
+
+// S2F-155: the trip Forecast card is short on a phone, styled with the
+// Material tokens in both themes, and lists spots in the trip's own order.
+test.describe('trip forecast card layout', () => {
+  async function seriousForecastViolations(page: Page): Promise<string[]> {
+    const results = await new AxeBuilder({ page }).include('.trip-forecast').analyze();
+    return results.violations
+      .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+      .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
+  }
+
+  test('trip forecast: a compact card with spots in trip order, readable on a phone', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }]);
+    // Run-unique exact US positions (digits 1-4, so rounding never carries)
+    // and a spot south of the equator, which the NWS stand-in answers
+    // "outside coverage", as in the forecast journey above. 29/-82, not that
+    // journey's 28/-81: a cached NWS answer for a shared position would hide
+    // the call it asserts on.
+    const digits = [...run.slice(-4)].map((digit) => (Number(digit) % 4) + 1);
+    const lat = `29.${digits[0]}${digits[1]}`;
+    const long = `-82.${digits[2]}${digits[3]}`;
+    const zander = `Zander Bend ${run}`;
+    const abbot = `Abbot Cove ${run}`;
+    // Short and without the run id, so its line fits a phone in any font: the
+    // creator is new each run and the backdoor finds spots among theirs only.
+    const reef = 'Zephyr Reef';
+    await backdoor('spot', { user_id: anglers.creator.id, name: zander, lat: `${lat}2345`, long: `${long}2345`,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    await backdoor('spot', { user_id: anglers.creator.id, name: abbot, lat: `${lat}3456`, long: `${long}3456`,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    await backdoor('spot', { user_id: anglers.creator.id, name: reef, lat: -33.86, long: 151.21,
+      visibility: 'private_spot', city: 'Sydney', state: 'New South Wales' });
+    // Added to the trip in an order that is not name order (Zander before Abbot).
+    const trip = await backdoor<{ id: number }>('trip', { name: `Compact Forecast ${run}`,
+      creator_id: anglers.creator.id, spots: [zander, abbot, reef], start_in_days: 0, end_in_days: 1 });
+
+    const page = await signedInPage(browser, anglers.creator);
+    await page.goto(`/trips/${trip.id}`);
+    const card = page.locator('.trip-forecast');
+    await expect(card.getByText('Forecast', { exact: true })).toBeVisible();
+    await card.scrollIntoViewIfNeeded();
+    const frame = card.locator('turbo-frame#trip_forecast[complete]');
+    const spots = frame.locator('.trip-forecast__spot');
+    await expect(spots).toHaveCount(3);
+    await expectNoBrokenFrame(page);
+
+    // Same order as the spot cards below: by name.
+    const names = (await frame.locator('.trip-forecast__spot-name').allTextContents()).map((name) => name.trim());
+    const titles = (await page.locator('turbo-frame#spots .m3-spot-card__title').allTextContents()).map((title) => title.trim());
+    expect(names).toEqual([abbot, zander, reef]);
+    expect(titles).toEqual(names);
+
+    // The first spot is open; the second is a closed row; the third has no forecast.
+    const [first, second, third] = [spots.nth(0), spots.nth(1), spots.nth(2)];
+    await expect(first.locator('li.trip-forecast__period')).toHaveCount(4);
+    await expect(first.locator('li.trip-forecast__period').first()).toBeVisible();
+    await expect(second.locator('li.trip-forecast__period')).toHaveCount(4);
+    for (const row of await second.locator('li.trip-forecast__period').all()) await expect(row).toBeHidden();
+    await expect(third).toHaveText(new RegExp(`^\\s*${reef}\\s*Forecast unavailable\\s*$`));
+    await expect(third.locator('details, summary, li')).toHaveCount(0);
+    const reefName = await third.locator('.trip-forecast__spot-name').boundingBox();
+    const reefNote = await third.locator('.trip-forecast__note').boundingBox();
+    expect(Math.abs(reefName!.y + reefName!.height - (reefNote!.y + reefNote!.height)),
+      'the unavailable note sits on the name\'s line').toBeLessThan(6);
+
+    // Rows: no bullets; the period name and its details start on one line.
+    expect(await frame.locator('.trip-forecast__periods').first()
+      .evaluate((list) => getComputedStyle(list).listStyleType)).toBe('none');
+    const when = await first.locator('.trip-forecast__when').first().boundingBox();
+    const details = await first.locator('.trip-forecast__details').first().boundingBox();
+    expect(Math.abs(when!.y - details!.y), 'details start on the period name\'s line').toBeLessThan(6);
+    await expect(first.locator('li.trip-forecast__period').first()).toContainText(': 68°F · NW 10 to 15 mph, gusts to 25 mph');
+    // Spot names are title rows (title-medium), not h6 headings.
+    const nameStyle = await first.locator('.trip-forecast__spot-name').evaluate((name) => {
+      const style = getComputedStyle(name);
+      return { size: style.fontSize, weight: style.fontWeight };
+    });
+    expect(nameStyle).toEqual({ size: '16px', weight: '500' });
+    await expect(card.locator('h6')).toHaveCount(0);
+    await expect(frame.locator('.trip-forecast__source')).toHaveText('Forecast from the National Weather Service');
+
+    // Short on a phone, with the first spot card in view below it.
+    if (isMobile(testInfo)) {
+      const box = await card.boundingBox();
+      expect(box!.height, 'the filled Forecast card on a phone').toBeLessThanOrEqual(400);
+      await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const viewport = page.viewportSize()!;
+      const scrolled = await card.boundingBox();
+      expect(scrolled!.y + scrolled!.height).toBeLessThanOrEqual(viewport.height);
+      await expect(page.locator('turbo-frame#spots .m3-spot-card__title').first()).toBeInViewport({ ratio: 1 });
+    }
+
+    expect(await seriousForecastViolations(page), 'axe on the Forecast card, light theme').toEqual([]);
+
+    // A closed spot opens on tap.
+    await second.locator('summary.trip-forecast__summary').click();
+    for (const row of await second.locator('li.trip-forecast__period').all()) await expect(row).toBeVisible();
+
+    // Dark theme, as the app bar's toggle stores it.
+    await page.context().addInitScript(() => localStorage.setItem('theme', 'dark'));
+    await page.reload();
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+    await card.scrollIntoViewIfNeeded();
+    await expect(frame.locator('.trip-forecast__spot')).toHaveCount(3);
+    expect(await seriousForecastViolations(page), 'axe on the Forecast card, dark theme').toEqual([]);
   });
 });
