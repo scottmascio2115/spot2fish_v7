@@ -1,7 +1,7 @@
 ---
 id: S2F-150
 title: Saving your biggest fish of a species says "New personal best" and your own catch card carries a PB chip
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-150-personal-best-chip-and-notice
 depends_on: []          # card ids that must be merged first
@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 2, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 3, refine: 1 }
 risk: auto_merge/medium
 pr: 386
 ---
@@ -100,6 +100,7 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - 2026-12-21 refiner: round 2: 6 criteria (ranking + two-catch rule; create notice incl. flag off; edit rules; owner-only chip incl. flag off and "no chip elsewhere yet"; stream replacements; one query + zero-query helper); e2e moved to one CI-only journey (pages.spec.ts also runs against production as the smoke account, flag off). Chip on other views split to S2F-152; admin metric carded as S2F-153 and named in the registry entry; entry pre-lists all S2F-150/151/152 files via brace globs that match at merge (discover_controller.rb left out: Discover renders no catches); shared sort key with the reasons the spot_patterns examples stay green; before/after bookkeeping in `PersonalBests::Change` to keep the controller under ClassLength.
 - 2026-12-21 judge: approve (gate 1 round 2): round-1 fixes 1 to 5 landed (6 criteria; owner-only slice; S2F-153 carded and named in the entry's metric line; entry pre-lists S2F-151/152 files with brace globs that match at merge, checked with Dir.glob; shared sort key reproduces best_row exactly because weight > 0 and caught_at NOT NULL). Flag class ruled `ui` (Judge: line added); hard_stop [] holds; personal_bests stays at admins until S2F-153 is released.
 - 2026-12-21 merge-resolver: caught up with main 42aab0e3, new head b197b3ab, no conflicts (e2e/journeys.spec.ts auto-merged); Catch-up: not clean; Verdict: resolved
+- 2026-12-22 judge: blocked -> back through review, QA and risk on head 64aae395520041dc03c139e93eff9453dddc1eb8 (not re-refine/split/drop/needs-scott): the card is right; all 3 counted catch-ups were not clean only because main auto-merged into e2e/journeys.spec.ts (plus catches_spec.rb once) with no conflicts and no hand edits, and the app diff (all files but e2e/ and docs/app_map.yml) is identical between 5382eb65..b009fd6a and fd4f6f30..64aae395 (judge re-checked, index lines aside). Conditions: CI gate green on 64aae395; reviewer, QA and risk-scorer each re-run on that head; Visual and Privacy carry over (no app file changed); merge only once S2F-153's release watch is over and bin/release-watch slot allows; this card is next to release so no other card catches up first. One-time ruling, the cap is not changed: if any further catch-up is not clean for an app file, or the app diff differs, the card goes to needs_scott.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -131,14 +132,14 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
   6. No new SCSS: the chip uses the existing `m3-chip m3-chip--primary` and the `emoji_events` icon, already in the font subset. I did not take a phone screenshot; the mobile journey passes.
 
 ## Review
-History: round 1 (ce8941a7): approve, no findings. Round 2 (c2307611): approve after QA's test-only commit and two catch-up merges. Round 3 (this one): catch-up 3, merging main 88bf2926 (S2F-130), approve.
+History: round 1 (ce8941a7): approve, no findings. Round 2 (c2307611): approve after QA's test-only commit and two catch-up merges. Round 3 (eea104ad, catch-up of main 88bf2926): diff identity same, approve, CI gate success. Round 4 (this one): catch-up of main 5382eb65.
 
-Diff identity: same. Old range c112038eee7e07169ea358981cc66b07f8f5ed9d..c5edfa05e3065505caa35e01539d329fa5a7b67d (approved + QA); new range 88bf2926b8b8dea2a57407c26581fe18eaa25f47..eea104ad0996b85ff1908279b5047c5e7beebcc1.
-- `bin/catch-up-check` says "not clean" only because main's S2F-130 also edited `e2e/journeys.spec.ts` and `spec/requests/catches_spec.rb` (`docs/app_map.yml` is reported as allowed). The two diffs have the same per-file stat (18 files, +1281/-19). With `index` and `@@` lines ignored, every added and removed line is identical. The only difference is two unchanged context lines in one `spec/requests/catches_spec.rb` hunk, where S2F-130's new example now sits next to the card's block.
-- Both sides of the shared files are intact. `git diff 88bf2926 eea104ad` on the two files removes 0 lines, so none of main's lines are edited or dropped. `git diff c5edfa05 eea104ad` on them matches main's own `git diff c112038e 88bf2926` line for line, so S2F-130's journey and request specs arrive unedited. For the whole tree, the +/- lines of `git diff c5edfa05 eea104ad` equal those of `git diff c112038e 88bf2926`, so nothing besides main's changes has entered the branch since approval. The commits since c5edfa05 are only the merges b197b3ab, c2307611 and eea104ad.
-- CI gate on eea104ad0996b85ff1908279b5047c5e7beebcc1: completed, success (REST check-runs; polled until it finished).
+Diff identity: same (old base 88bf2926, old head eea104ad0996b85ff1908279b5047c5e7beebcc1, new main 5382eb65, new head b009fd6a213cf4fa7dc11ec073ab455312a64fa2).
+- `bin/catch-up-check` exits 0 ("Catch-up: clean").
+- Checked by hand: `git diff 88bf2926 eea104ad` and `git diff 5382eb65 b009fd6a` are identical apart from `index` lines (same 18 files, +1281/-19, the hunk headers included). Main's 88bf2926..5382eb65 touches blog, LinkedIn and Gemfile.lock files only, none of the card's.
+- `CI gate` on b009fd6a: in_progress at the time of review. It must finish green before merge (docs/ci.md). Pending is not a pass.
 
-Verdict: approve
+Verdict: approve (earlier verdict stands)
 
 Findings: none blocking.
 
@@ -255,16 +256,16 @@ Material 3: the chip reuses the existing `m3-chip m3-chip--primary` + icon patte
 Verdict: pass
 
 ## Risk
-History: round 1 auto_merge/medium at c5edfa05; round 2 (this one) re-scored after catch-up 3.
+History: round 1 auto_merge/medium at c5edfa05; round 2 auto_merge/medium at eea104ad (after catch-up 3); round 3 (this one) re-scored after clean catch-up 4.
 
-Scored head eea104ad0996b85ff1908279b5047c5e7beebcc1 (PR 386, after catch-up 3).
+Scored head b009fd6a213cf4fa7dc11ec073ab455312a64fa2 (PR 386, after merging main 5382eb65).
 
 Verdict: auto_merge
 - Tier medium, 20 structural points (size: 18 files, 1300 lines), no other factors, no hard stops.
 - Changed-line coverage 100.0% (86/86) vs 90% needed.
-- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5698 examples, 0 failures, 63 pending (Azurite and similar services unavailable). System specs rely on CI gate.
-- CI gate: success on eea104ad (RSpec non-system and system, Playwright e2e, Tests accompany code, RuboCop, Brakeman, gitleaks, Vitest, all success).
-- Sanity check: flag `personal_bests` is `class: ui`, starts off, owner-only surfaces; no raise. Gaps: none.
+- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 5698 examples, 0 failures, 63 pending (the listed ones need Azurite). System specs rely on CI gate.
+- CI gate: success on b009fd6a; no failed check (RSpec system and non-system, Playwright e2e, Tests accompany code, RuboCop, Brakeman, gitleaks, Vitest all success).
+- Sanity check: the card's diff against main is unchanged by the catch-up apart from index and hunk-offset lines; no raise. Gaps: none.
 
 ## Privacy
 
@@ -275,12 +276,11 @@ privacy-auditor, 2026-12-21, PR 386 head c5edfa05e3065505caa35e01539d329fa5a7b67
 - Forward note: S2F-152 relaxes `for_owner`; it needs its own audit and must rank only public, not-under-review catches for non-owners.
 
 ## Conflicts
-- History: 2026-12-21 catch-up 1 (main 42aab0e3, merge b197b3ab: journeys auto-merged; not clean). 2026-12-21 catch-up 2 (main 3cf160cb, merge c2307611: registry only; clean). 2026-12-21 catch-up 3 (this entry).
-- Merge of origin/main 88bf2926 (S2F-130 #387: catch deletion journey, turbo-stream/refusal/cascade specs) into card/S2F-150-personal-best-chip-and-notice: no textual conflicts, git auto-merged; no hand edits.
-  - e2e/journeys.spec.ts: main added/reworked "logbook: delete a catch, it leaves the logbook, the crew's feed and the Trophy Case"; the card added "personal bests: a bigger crappie ...". Both kept unchanged.
-  - spec/requests/catches_spec.rb: main added DELETE turbo-stream, refusal and cascade examples; the card added the personal-bests examples (incl. "DELETE /catches/:id (turbo_stream) gives the chip to the runner-up"). Both kept unchanged.
-  - spec/models/catch_spec.rb: main only.
-- Quick check: catches_spec, catch_spec, personal_bests, personal_bests/change, catches_helper, feed_spec, personal_bests_qa, spot_patterns: 265 examples, 0 failures. `bin/e2e e2e/journeys.spec.ts -g "personal bests: a bigger crappie|logbook: delete a catch"`: 4 passed (desktop + mobile) — the PB code and main's deletion journey agree. `bin/verify --fast` passed. No view/JS file conflicted, so no `bin/lint`.
-- Merge commit eea104ad ("Merge origin/main into card/S2F-150-personal-best-chip-and-notice"). Pushed, no force.
-- Catch-up: not clean (old base 3cf160cb, old head c2307611, new main 88bf2926, new head eea104ad). bin/catch-up-check: "main changed e2e/journeys.spec.ts, which the card's diff touches"; "main changed spec/requests/catches_spec.rb, which the card's diff touches"; "the card's diff of e2e/journeys.spec.ts differs after the catch-up"; "the card's diff of spec/requests/catches_spec.rb differs after the catch-up".
+- History: 2026-12-21 catch-up 1 (main 42aab0e3, merge b197b3ab: journeys auto-merged; not clean). 2026-12-21 catch-up 2 (main 3cf160cb, merge c2307611: registry only; clean). 2026-12-21 catch-up 3 (main 88bf2926, merge eea104ad: journeys + catches_spec auto-merged; not clean). 2026-12-22 catch-up 4 (main 5382eb65, merge b009fd6a: no shared files; clean). 2026-12-22 catch-up 5 (this entry).
+- Merge of origin/main fd4f6f30 (S2F-153: admin dashboard personal-bests panel, AdminMetrics, admin specs, docs/app_map.yml, e2e/journeys.spec.ts admin journey) into card/S2F-150-personal-best-chip-and-notice: no conflicts, git auto-merged docs/app_map.yml and e2e/journeys.spec.ts; no hand edits (only the merge commit message was reworded before push).
+- Main wanted: an admin personal-bests panel and its steps in the admin journey. This branch wanted: the PB chip/notice and its own personal-bests journey. Both kept as git merged them.
+- Quick check: `npx tsc -p e2e --noEmit` passed; personal_bests, personal_bests/change, catches_helper, catches_spec, feed_spec, spot_patterns_spec, admin_spec, admin_metrics_spec: 401 examples, 0 failures. `bin/e2e e2e/journeys.spec.ts -g "personal bests|admin: dashboard"`: 4 passed (desktop + mobile). `bin/verify --fast` passed. No view/JS file conflicted, so no `bin/lint`.
+- Merge commit 64aae395 ("Merge origin/main into card/S2F-150-personal-best-chip-and-notice"). Pushed, no force.
+- Catch-up: not clean (old base 5382eb65, old head b009fd6a, new main fd4f6f30, new head 64aae395). bin/catch-up-check exit 1: "main changed e2e/journeys.spec.ts, which the card's diff touches"; "the card's diff of e2e/journeys.spec.ts differs after the catch-up" (registry docs/app_map.yml changed on both sides: allowed).
 - Verdict: resolved
+

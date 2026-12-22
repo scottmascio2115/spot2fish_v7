@@ -1,7 +1,7 @@
 ---
 id: S2F-153
 title: Admins see the share of new catches saved with a length or weight, week by week, next to catches per angler who logged
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-153-personal-bests-admin-metric
 depends_on: []          # counts existing catches columns only; no code from S2F-150 needed, and landing first gives the flag review a "before" baseline
@@ -197,3 +197,5 @@ Head scored: 03e7caeb51416f7ce22d48bb75f5da32540f6d12 (clean catch-up of origin/
 ## Release
 - 2026-12-22 releaser: live before merge (rollback target): Heroku v261, commit 5382eb65c4084ba13ff225f4c5814f427b39576b. Head 03e7caeb51416f7ce22d48bb75f5da32540f6d12; hard_stops [], CI gate success, slot free.
 - 2026-12-22 releaser: squash-merged PR 385 as fd4f6f30bd27f6d807e0cf321f1bf970d6fb0b8b (2026-12-22T05:33:09Z). The merge is the deploy; release-watcher next.
+- 2026-12-22 release-watcher: merge fd4f6f30bd27f6d807e0cf321f1bf970d6fb0b8b released as Heroku v262 (live 2026-12-22T05:36:47Z; previous v261, 5382eb65). Gate run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/50982589711: success. Sentry watch, three foreground windows with --since 05:36:47Z: healthy (6 checks, ended 05:48:28Z), healthy (5 checks, ended 05:57:32Z), healthy (6 checks, ended 06:07:41Z); no reasons. Latest monitor.yml run (2026-12-21T20:26Z, before the release) green. Nothing undone; personal_bests flag not touched. No fix idea.
+- Status: released
