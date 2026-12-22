@@ -1101,6 +1101,33 @@ RSpec.describe 'Admin', type: :request do
         expect(tiles(section).values).to all(match(/\A\d+\z/))
       end
 
+      # The whole path: the word the shared link stores is the word the panel
+      # reads, and what a new account gets by itself (the crew follow) is not activity.
+      it 'shared catch signups counts a real signup from a shared link, active once it logs a catch' do
+        create(:user, :founder)
+        sign_out admin
+        get root_path(ref: 'catch_share')
+        perform_enqueued_jobs do
+          post user_registration_path, params: {
+            user: { email: 'linked@example.com', password: 'password', password_confirmation: 'password',
+                    agreed_to_terms: '1', birthdate: '1990-01-15' }
+          }
+        end
+        angler = User.find_by!(email: 'linked@example.com')
+        expect(angler.following).to be_present
+        sign_out :user
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section).values).to eq(%w[1 1 1 0])
+
+        create(:catch, :spotless, user: angler)
+        get admin_root_path
+
+        expect(tiles(section).values).to eq(%w[1 1 1 1])
+      end
+
       it 'refuses the dashboard, shared catch signups included, to a member' do
         sign_out admin
         sign_in create(:user)
