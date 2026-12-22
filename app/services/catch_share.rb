@@ -53,10 +53,31 @@ class CatchShare
   end
 
   # The photo, once screening found the current file safe; else nil. Stricter
-  # than the feed, which shows a photo while it waits for its verdict.
+  # than the feed, which shows a photo while it waits for its verdict. Also nil
+  # for an old file of a type no JPEG can be made from.
   def photo
     attachment = record.photo
-    attachment if attachment.attached? && PhotoScreening.exists?(blob_id: attachment.blob.id, status: 'safe')
+    return unless attachment.attached? && attachment.variable?
+
+    attachment if PhotoScreening.exists?(blob_id: attachment.blob.id, status: 'safe')
+  end
+
+  # The bytes of PHOTO_RENDITION, or nil when there is no photo to show. Raises
+  # ActiveStorage::FileNotFoundError when the file is gone from storage.
+  def photo_jpeg
+    shown = photo
+    return if shown.nil?
+
+    begin
+      rendition_of(shown).processed.download
+    rescue ActiveStorage::FileNotFoundError
+      # Active Storage saves the rendition's row before its file, then trusts the
+      # row. If the file never arrived, make it again, once.
+      raise unless shown.blob.service.exist?(shown.blob.key)
+
+      rendition_of(shown).destroy
+      rendition_of(shown).processed.download
+    end
   end
 
   def species
@@ -90,6 +111,11 @@ class CatchShare
   end
 
   private
+
+  # A new object each time: it remembers the row it found.
+  def rendition_of(attachment)
+    attachment.variant(**PHOTO_RENDITION)
+  end
 
   def angler
     record.user

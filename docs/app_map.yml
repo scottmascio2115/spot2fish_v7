@@ -1082,8 +1082,9 @@ features:
       Photo: only with a `safe` PhotoScreening row for the current file, no row
       means not shown. /c/<token>/photo asks every rule again and sends the
       bytes of one stripped JPEG variant as catch.jpg; never link or redirect to
-      an Active Storage URL, which would outlive the link. No page hands out a
-      link yet (S2F-162).
+      an Active Storage URL, which would outlive the link. A rendition whose file
+      is lost is made again, once per request, while the original exists. No page
+      hands out a link yet (S2F-162).
 
   - id: agentic_flow
     name: Agentic workflow showcase page

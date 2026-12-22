@@ -19,11 +19,10 @@ class CatchSharesController < BasePublicController
   # The bytes themselves, never a redirect: a storage URL is permanent, so it
   # would outlive the link, and it carries the uploaded file's name.
   def photo
-    photo = CatchShare.find!(params[:token], viewer: current_user).photo
-    return head(:not_found) if photo.nil?
+    jpeg = CatchShare.find!(params[:token], viewer: current_user).photo_jpeg
+    return head(:not_found) if jpeg.nil?
 
-    send_data photo.variant(**CatchShare::PHOTO_RENDITION).processed.download,
-              type: 'image/jpeg', disposition: 'inline', filename: 'catch.jpg'
+    send_data jpeg, type: 'image/jpeg', disposition: 'inline', filename: 'catch.jpg'
   rescue ActiveRecord::RecordNotFound, ActiveStorage::FileNotFoundError
     head :not_found
   end
