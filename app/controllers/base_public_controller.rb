@@ -21,9 +21,9 @@ class BasePublicController < ApplicationController
   # Request specs that cover the caching switch it on for themselves.
   class_attribute :http_caching_enabled, default: Rails.configuration.x.public_http_caching != false
 
-  # Part of every ETag this controller family sends: the two things the shared
+  # Part of every ETag this controller family sends: the three things the shared
   # layout varies on besides the action's own data.
-  etag { [user_signed_in?, public_layout_version] if http_caching_enabled }
+  etag { [user_signed_in?, privacy_signal?, public_layout_version] if http_caching_enabled }
 
   # Override ApplicationController#record_not_found (which redirects to the
   # auth-gated spots_path): anonymous visitors get a branded, crawlable 404 —
@@ -53,6 +53,7 @@ class BasePublicController < ApplicationController
   def cache_public(duration)
     return unless http_caching_enabled
 
+    vary_on_privacy_signal
     expires_in duration, public: true
   end
 
@@ -77,11 +78,20 @@ class BasePublicController < ApplicationController
     # (private, revalidate every time) in place.
     return if !http_caching_enabled || flash.any?
 
+    vary_on_privacy_signal
     shareable = !user_signed_in?
     expires_in LISTING_MAX_AGE, public: shareable, must_revalidate: true
     options = { etag: Digest::SHA256.hexdigest(rendered.to_json), public: shareable }
     options[:template] = template unless template.nil?
     fresh_when(**options)
+  end
+
+  # The layout leaves analytics out for a browser that sends a privacy signal,
+  # so a stored copy only serves requests that agree on it. Vary keeps the
+  # copies apart; the ETag above stops a 304 from keeping the wrong one.
+  # Appends: Rails adds its own names when it renders.
+  def vary_on_privacy_signal
+    response.headers['Vary'] = [response.headers['Vary'].presence, *PrivacySignal::HEADERS].compact.join(', ')
   end
 
   # Digest of the rows a spot list prints through public_spots/_spot_link (and
