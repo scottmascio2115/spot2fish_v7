@@ -842,6 +842,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: after a successful post, scroll the own-list section into view (turbo_stream replace of the card + list, or a small Stimulus scroll on the flash), e2e on journeys-mobile.
 - Value: medium  ·  Effort: S. Not a hold for admins; worth fixing before pct:25.
 
+## I-123: Retire flag smart_catch_form
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `smart_catch_form` ("Log a catch" opens with your usual species on top, the spot of your catch from the last 12 hours and its recent bait) has been on for everyone since 2026-12-19T12:57:14Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-22 15:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 95300df: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop `smart_catch_form?` and its three uses in app/controllers/catches_controller.rb (`new`, `create`, the usual-species list; keep the new/create action check there); drop the flag wording in the comments of app/services/smart_catch_defaults.rb, app/javascript/controllers/catch_prefill_controller.js and app/views/admin/dashboard/_smart_catch_form.html.erb, and in docs/app_map.yml; remove flag-off examples and `FeatureFlag` stubs for it in spec/requests/catches_spec.rb and spec/requests/admin_spec.rb and keep the "on" examples and the e2e journey green; delete its `docs/feature_flags.yml` entry. Keep the feature, the `logged_via` prefill markers and the /admin panel (`smart_catch_form_stats`), which are not flags.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); the form must still read only the angler's own catches and spots. Touches schema: no. iOS: no.
+
 ## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
 - Kind: polish
 - Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
