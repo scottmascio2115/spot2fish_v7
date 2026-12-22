@@ -81,7 +81,9 @@ module CoverageFloor
     'app/controllers/ai_controller.rb' => { line: 100, branch: 95 },
     'lib/azure_service.rb' => { line: 100, branch: 100 },
 
-    # Fetching a member-supplied URL from inside the network (SSRF guard)
+    # Fetching a member-supplied URL from inside the network: the SSRF guard (PublicPageFetcher)
+    # and the job that calls it
+    'app/services/public_page_fetcher.rb' => { line: 100, branch: 100 },
     'app/jobs/unfurl_link_job.rb' => { line: 100, branch: 100 },
 
     # Outbound push
