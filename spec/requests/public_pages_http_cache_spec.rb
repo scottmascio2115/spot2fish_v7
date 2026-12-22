@@ -391,6 +391,63 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
     end
   end
 
+  # S2F-170: a page differs with Do Not Track or Global Privacy Control on (no
+  # analytics), so a copy made for one kind of browser is never used for the other.
+  describe 'the privacy signals' do
+    def vary
+      response.headers['Vary'].to_s.split(/,\s*/)
+    end
+
+    it 'names the privacy signals in Vary' do
+      { faq_path => 'max-age=21600, public', public_spots_path => listing_cache_control }.each do |path, cache_control|
+        [{}, { 'DNT' => '1' }, { 'Sec-GPC' => '1' }].each do |headers|
+          get(path, headers:)
+
+          expect(response).to have_http_status(:ok)
+          expect(vary).to include('DNT', 'Sec-GPC', 'Accept'), "#{path} with #{headers}: Vary is #{vary}"
+          expect(vary).to eq(vary.uniq)
+          expect(response.headers['Cache-Control']).to eq(cache_control)
+        end
+      end
+    end
+
+    it 'names them on a 304 as well' do
+      get public_spots_path
+      conditional_get(public_spots_path, response.headers['ETag'])
+
+      expect(response).to have_http_status(:not_modified)
+      expect(vary).to include('DNT', 'Sec-GPC')
+    end
+
+    %w[DNT Sec-GPC].each do |header|
+      it "gives a browser with the signal its own validator (#{header})" do
+        get public_spots_path
+        plain_etag = response.headers['ETag']
+        get public_spots_path, headers: { header => '1' }
+        signal_etag = response.headers['ETag']
+        expect(signal_etag).not_to eq(plain_etag)
+
+        get public_spots_path, headers: { header => '1', 'If-None-Match' => plain_etag }
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(pier.slug)
+
+        conditional_get(public_spots_path, signal_etag)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(pier.slug)
+      end
+
+      it "still answers 304 to the same signal (#{header})" do
+        get public_spots_path, headers: { header => '1' }
+        etag = response.headers['ETag']
+
+        get public_spots_path, headers: { header => '1', 'If-None-Match' => etag }
+
+        expect(response).to have_http_status(:not_modified)
+        expect(response.headers['Cache-Control']).to eq(listing_cache_control)
+      end
+    end
+  end
+
   describe 'pages that list no spots' do
     it 'keep their long public lifetime' do
       get faq_path

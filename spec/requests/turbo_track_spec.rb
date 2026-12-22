@@ -60,6 +60,29 @@ RSpec.describe 'Turbo-tracked head assets', type: :request do
     expect(tracked).to eq(tracked.keys.index_with { landing })
   end
 
+  # S2F-170: the tag appears with the signal, so Turbo reloads once when the
+  # signal changes (dropping an analytics script loaded before it) and never
+  # between two pages that agree. Every layout must therefore render the same.
+  it 'tracks the privacy signal the same way on every layout' do
+    native = { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }
+    tag = '<meta name="privacy-signal" content="on" data-turbo-track="reload">'
+    angler = create(:user, agreed_to_terms: true)
+    admin = create(:user, admin: true, agreed_to_terms: true)
+
+    { {} => [], { 'DNT' => '0', 'Sec-GPC' => '0' } => [],
+      { 'DNT' => '1' } => [tag], { 'Sec-GPC' => '1' } => [tag] }.each do |signal, expected|
+      [[nil, root_path, {}], [nil, faq_path, {}], [nil, faq_path, native],
+       [angler, spots_path, {}], [angler, spots_path, native], [admin, admin_root_path, {}]].each do |user, path, agent|
+        user ? sign_in(user) : sign_out(:user)
+        get path, headers: signal.merge(agent)
+
+        expect(response).to have_http_status(:ok)
+        tags = response.parsed_body.css('head meta[name="privacy-signal"]').map(&:to_html)
+        expect(tags).to eq(expected), "#{path} with #{signal} #{agent}: #{tags}"
+      end
+    end
+  end
+
   it 'loads the tour runtime on the feed untracked and without defer, ahead of the application bundle' do
     sign_in create(:user, agreed_to_terms: true)
     get feed_path
