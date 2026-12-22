@@ -808,6 +808,21 @@ RSpec.describe 'Catches', type: :request do
     end
 
     describe 'PATCH /catches/:id' do
+      # A browser sends nothing for an unticked box, so without a "0" before it
+      # an angler could never take a shared catch back (S2F-160).
+      it 'turns a shared catch private when the box is unticked on the edit form' do
+        record = create(:catch, :public, user: user)
+        get edit_catch_path(record)
+        fields = response.parsed_body.css('form [name="catch[public]"]')
+        expect(fields.map(&:name)).to eq(%w[input md-checkbox])
+        expect(fields.last.key?('checked')).to be(true)
+
+        # What the form sends with the box unticked: every other field of that name.
+        patch catch_path(record), params: { catch: { public: fields.first['value'], notes: 'Mine again' } }
+
+        expect(record.reload).to have_attributes(public: false, notes: 'Mine again')
+      end
+
       it 'updates the catch' do
         catch = create(:catch, user: user, fish: fish, spot: spot, notes: 'old')
         patch catch_path(catch), params: { catch: { notes: 'new notes' } }
