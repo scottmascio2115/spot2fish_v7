@@ -16,10 +16,27 @@ class CatchShare
   # wrote in the file (EXIF, GPS, XMP); the picture is turned upright first.
   PHOTO_RENDITION = { format: :jpg, resize_to_limit: [1200, 1200], strip: true }.freeze
 
+  # The paths of the page and of its photo (S2F-161), in every spelling the
+  # routes accept: repeated slashes, a trailing one, a format suffix.
+  LINK_PATH = %r{\A/+c/+([^/.]+)(?:/+photo)?(?:\.[^/]+)?/*\z}
+  private_constant :LINK_PATH
+
   attr_reader :record
 
   def self.token_for(record)
     record.signed_id(purpose: PURPOSE)
+  end
+
+  # Is this address a share link, open or closed? Only the token's signature is
+  # checked: no query, and no host, because the app answers on several.
+  def self.link?(url)
+    token = URI.parse(url.to_s).path.to_s[LINK_PATH, 1]
+    return false unless token
+
+    Catch.signed_id_verifier
+         .verified(Rack::Utils.unescape_path(token), purpose: Catch.combine_signed_id_purposes(PURPOSE)).present?
+  rescue URI::Error
+    false
   end
 
   # Raises the same RecordNotFound for a bad token and for a closed link.
