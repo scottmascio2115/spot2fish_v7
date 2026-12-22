@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 430
 ---
 
@@ -91,6 +91,8 @@ from our server).
 - 2026-12-22 developer: built, PR 430 opened at `e4ea37b9`; quick checks pass; system specs not run here (ChromeDriver mismatch); `CI gate` not waited for
 - 2026-12-22 reviewer: approve (round 1) at `e4ea37b9`, 0 findings; `CI gate` green on that sha, system specs included; neither video was played
 - 2026-12-22 qa: pass (round 1) at `e4ea37b9`, no tests added; real playback of both videos and Vimeo's own page on `dnt` not checked (both sites refused from here)
+- 2026-12-22 visual: pass (round 1) at `e4ea37b9` against `d7f2b7eb`: no visible change on the landing page or video posts, desktop and phone, light and dark; a placeholder stood in for both players on both sides, real players not seen
+- 2026-12-22 risk-scorer: `e4ea37b9`: auto_merge/low (15 points), changed lines 1/1, 0 gaps, no hard stop, `CI gate` success; behind main `87f9f6b2`, catch up and re-score before release
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -161,3 +163,43 @@ Also checked in the running app:
 - **Old posts:** post cards are not cached, so old Vimeo posts get the new address at once.
 
 Runs: the four request and model spec files (62 examples, 0 failures), again under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day; `bin/e2e` on `pages`, `gates/performance` and `gates/third_party` (88 passed); `bin/verify --fast` (2854 examples, 0 failures, 63 pending; Vitest 117 passed); `bin/spec-for --no-system` on the three app files (454 examples, 0 failures); `bin/tests-accompany-code` and `bin/changed-lines-coverage` ok. `CI gate` is green on this sha. No changed file is in `config/mutation.yml`. By reading, undoing any of the three changes would fail a named example. No flag, not iOS.
+
+## Visual
+Round 1, 2026-12-22. Head `e4ea37b9`, baseline `d7f2b7eb` (the PR's base; `main` has moved on since). Same scratch database and port for both.
+
+Verdict: pass
+
+**Real players not seen.** The network refuses YouTube and Vimeo. In the player captures the same plain blue "PLACEHOLDER PLAYER" page stood in for them on both sides, so this covers the frame's place, size and styling, and that the policy lets it load. It does not cover how the real players look or whether they play.
+
+Viewports: desktop (1280) and phone (Pixel 7, 412). Seeded data has no video posts, so I added three (YouTube, YouTube Short, Vimeo).
+
+| Check | Pages | Result |
+| --- | --- | --- |
+| Each player scrolled into view, light and dark | landing, the three posts, all three in the feed's Videos tab | Placeholder visible in all 28 captures; branch files byte-identical to main; two comparison runs passed |
+| Full page, light and dark | the same, plus the feed's All tab | 24 of 24 passed twice, no pixel difference allowed; no policy violation; no sideways scroll; frame sizes equal |
+| Standard suite (1% threshold; frames, maps and charts masked) | `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, the three posts, the Videos tab | 28 of 28 passed twice |
+
+- Control: on the landing page a frame from a host the policy does not list shows as an empty box, so a blocked player would have been noticed.
+- The full-page captures leave players below the fold blank on both sides (including the landing one), so the scrolled captures are the evidence for the players.
+- The onboarding tour was hidden in the scrolled captures; it covers the first feed post in the others, on both sides.
+
+Differences (all under the suite's threshold, found by comparing files; no intended change, no breakage):
+- noise: `/profiles`, both viewports: anglers of equal rank swap places. The order is seeded from the sign-in time, which differs per run; the layout is the same.
+- noise: `/trips`, phone: 8 pixels. Cause not traced; the card does not touch that page.
+
+Screenshots (this checkout, not committed): `tmp/visual/S2F-171/` with `frames/` (players), `embeds/` (full page), `main/` and `branch/` (standard suite), `control/`, `scripts/`.
+
+## Risk
+Round 1, 2026-12-22, head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, against `origin/main` `87f9f6b296f01441b917320ab5036e1f4314d8a1` (merge base `d7f2b7eb`). No earlier rounds.
+
+Verdict: auto_merge (for this head; catch up with main and score again before release)
+
+- Tier low, 15 structural points: config 15 (`config/initializers/content_security_policy.rb`, which only loses a `frame-src` host). 71 lines, 10 files.
+- Changed-line coverage 100% (1/1), tier needs 80%. Branch arms 2/2.
+- Gaps: none. Hard stops: none. No raise (app and config diff read).
+- CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
+- Local run: a subset (`embeddable_link`, content security policy, `home` and `posts` request specs): 62 examples, 0 failures. System specs are left to CI.
+
+Not gaps, for the releaser:
+- The branch is behind main by two commits, `6410a451` (PR 427) and `87f9f6b2` (PR 417). A trial merge has no conflict.
+- Neither video has been played (`## QA`): play them on the live site after release and before PR 418.

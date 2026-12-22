@@ -1,7 +1,7 @@
 ---
 id: S2F-172
 title: Anglers with older shared catches are asked once to check what they share
-status: in_dev
+status: in_checks
 idea: I-021
 branch: card/S2F-172-ask-anglers-to-recheck-shared-catches
 depends_on: []
@@ -118,13 +118,22 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: approve (round 1) at dcdea4a2, 0 findings, 2 optional; CI gate success on that head; main has moved to 6410a451, catch-up needed
 - 2026-12-22 qa: card-wrong (round 1) at dcdea4a2: criteria 1 to 6 pass; the "Dismiss" text button the card fixes has too little contrast on the note (3.95 light, 3.77 dark, needs 4.5), and the accessibility gate never shows the note
 - 2026-12-22 judge: agrees with QA, card amended: `Dismiss` becomes `m3-btn--tonal`, an axe check of the note in both themes joins criterion 1, and with the flag off plain-HTML "Make private" goes to the logbook (criterion 5). Still six criteria. The new head needs a review of the change, QA on criteria 1, 4 and 5, and a green `CI gate`. No tests run by the judge
+- 2026-12-22 developer: round 2 pushed, head 7cfb89f3: tonal "Dismiss", axe check of the note, flag-off redirect to the logbook; quick checks green, CI gate still running at hand-off, main not merged in
+- 2026-12-22 reviewer: approve (round 2) at 7cfb89f3, 0 findings; axe test fails with the text button and without the note; CI gate success on that head; catch-up with main 6410a451 still needed
+- 2026-12-22 qa: pass (round 2) at 7cfb89f3: criteria 1, 4 and 5 re-tested; "Dismiss" contrast 6.78 light, 5.71 dark; no visual breakage against main d7f2b7eb; catch-up with main (87f9f6b2) still needed
 
 ## Dev
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head dcdea4a2b6449122378cc4562b64641dc735af0f, base d7f2b7eb = origin/main)
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head 7cfb89f3cc8e5f5371d96222be990c8885f512e5, base d7f2b7eb; main not merged in yet, as asked)
 
-**Checks (2026-12-22):** `bin/verify --fast` pass (3041 examples, 0 failures, 63 pending); `bin/lint` pass; `bin/migration-guard` pass; brakeman 0 warnings; `bin/tests-accompany-code` pass; `bin/changed-lines-coverage --only ruby` 32/32 lines, 10/10 arms; bundle budget pass (application.css 20.8 of 21.0 kB, no CSS added); `bin/risk-score` auto_merge, tier high, no hard stop. The service, request and migration specs also pass at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day.
+**Round 2 (after QA round 1 and the judge's amendment, 2026-12-22):**
+- QA finding (faint "Dismiss"): `Dismiss` is now `m3-btn m3-btn--tonal`, pinned in `share_recheck_note_spec.rb`. New axe test, one per theme, in `e2e/gates/accessibility.spec.ts`: own angler from `old_shared_catch`, `/feed` and `/catches`, note asserted visible first. Shared gates world and `EXCLUSIONS` untouched.
+- Reviewer's optional 1: with the flag off, plain-HTML "Make private" goes to `catches_path`. The Turbo answer is unchanged.
+- Reviewer's optional 2: left as the judge ruled.
+- The note screenshots in `/mnt/project-files/share-recheck/` are retaken.
+
+**Checks (2026-12-22, round 2 head):** `bin/verify --fast` pass (3131 examples, 0 failures, 63 pending); `bin/lint` pass; `bin/migration-guard` pass; brakeman 0 warnings; `bin/tests-accompany-code` pass; `bin/changed-lines-coverage --only ruby` 34/34 lines, 12/12 arms; bundle budget pass (application.css 20.8 of 21.0 kB, no CSS added); `bin/risk-score` auto_merge, tier high, no hard stop. The card's five spec files (46 examples) also pass at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day.
 **CI gate:** still running at hand-off.
-**`bin/e2e`:** the journey passes on desktop and mobile, 12 of 12 with `--repeat-each 6`, and again on the final views; accessibility (light, dark) and page hygiene pass with `/shared_catches` added to their page list.
+**`bin/e2e`, round 2:** 12 passed: the journey, the new note test (both themes, both viewports), the angler accessibility pages and page hygiene.
 **Not run:** system specs (this machine's chromedriver 147 does not fit its Chrome 158), `bin/ci-upgrade-path`, the full suite. CI runs them.
 
 **Red first** (commit 1, before any code):
@@ -135,12 +144,13 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head dcdea4a2b6449
 - route sweeps and coverage: ``expected `["shared_catches#index"].empty?` to be truthy``, ``expected `["shared_catches#update"].empty?` to be truthy``
 - `bin/rspec spec/upgrade_path/verify_data_spec.rb`: `users: unexpected new column(s) share_recheck_done_at`
 - `bin/e2e e2e/journeys.spec.ts -g "shared catch check"`: 2 failed, `getByRole('region', { name: 'Please check which catches you share' })` element(s) not found
+- Round 2, `bin/rspec spec/requests/share_recheck_note_spec.rb spec/requests/shared_catches_spec.rb`: 2 failures: `expected: [["Dismiss", "m3-btn m3-btn--tonal"]] got: [["Dismiss", "m3-btn m3-btn--text"]]`; `Expected response to be a redirect to <.../catches> but was a redirect to <.../shared_catches>`
+- Round 2, `bin/e2e e2e/gates/accessibility.spec.ts -g "share re-check note"` with the text button: 4 failed, `insufficient color contrast of 3.95` (light) and `3.77` (dark), on both pages
 - Not red first: `spec/helpers/share_recheck_helper_spec.rb`, written after the code to close a `bin/risk-score` gap.
 
 **Files:** new `SharedCatchesController`, `ShareRecheck`, `ShareRecheckHelper`, `shared/_share_recheck_note`, `shared_catches/*`, the migration, `e2e/support/backdoor/old_shared_catch.rb` and five specs. Changed: `feed/index`, `catches/index`, `routes.rb`, `schema.rb`, `script/upgrade_path/verify_data.rb` (the new column), `feature_flags.yml`, `app_map.yml`, `e2e/route_coverage.yml`, `e2e/support/gates.ts`, the journeys, the backdoor and the route sweeps.
 
 **For the reviewer:**
-- Plain-HTML "Make private" with the flag off hides the catch, then redirects to the list, which answers "Record not found". Both halves are the card's text, so I kept them.
 - After a dismissal, Back can show Turbo's saved copy of a page with the note still on it; the next load is without it.
 - The note does not stop at catches edited before the fix, as decided. It also shows to anglers who never tried to unshare.
 - Interpreted: "newest first" and the row's date use the catch date (`caught_at`), like the logbook. Any `?page=`, page 1 included, counts as a paged request.
@@ -150,31 +160,28 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head dcdea4a2b6449
 ## Review
 Verdict: approve
 
-Round 1, 2026-12-22. Range `d7f2b7eb..dcdea4a2` (PR 431).
+Round 2, 2026-12-22. Range `dcdea4a2..7cfb89f3` (PR 431), against the amended card (criteria 1 and 5, the judge's rulings after QA round 1).
+History: round 1 approve at `dcdea4a2`, 0 findings, 2 optional (the flag-off redirect, now done; a dismissal that fails to save, left as the judge ruled). It covered the rest of the branch, `d7f2b7eb..dcdea4a2`: owner scoping, who gets the note, the write on a GET, the migration, "Make private" matching the edit form, 20 of 20 mutations caught. This round changes none of that.
 
 Findings: none.
 
-CI: `CI gate` is success on `dcdea4a2b6449122378cc4562b64641dc735af0f` (20:55:20Z), no failed or cancelled check. `main` has since moved to `6410a451` (S2F-170); a trial merge has no conflicts, but the catch-up still has to run.
+CI: `CI gate` is success on `7cfb89f3cc8e5f5371d96222be990c8885f512e5` (22:23:48Z), no failed or cancelled check. The branch is still based on `d7f2b7eb`; `main` is at `6410a451`. A trial merge has no conflicts, but the catch-up still has to run.
 
 What was checked:
-- **Only the caller's own catches.** The list and "Make private" both start from `current_user.catches`; another angler's id answers like a missing one, and nothing but the id is read from the request.
-- **Who gets the note.** Any catch public now and created before 11:00 UTC on 2026-12-22, under review included, edited or not. Nobody the old form could have affected is left out, unless they dismissed the note.
-- **Same as the edit form.** A scratch spec did both on identical data: same result for the follower's feed, catches feed, Discover, the angler's profile, the Trophy Case page, the catch's address and the personal-best chip (it moves to the next public catch), and the same number of queued jobs. The record is handed on by the same model callback ("hands on its trophy"). Catches have no broadcasts.
-- **Write on a GET.** One `update_column` for an older account with nothing to check, then never again. New and dismissed accounts add no query. With the flag off nothing is looked up or written.
-- **Migration.** Down and up again run clean on a scratch database.
-- **Text.** The note and list match the card's wording.
+- **"Dismiss" is `m3-btn--tonal`** and `share_recheck_note_spec.rb` pins it. No new CSS, wording unchanged.
+- **The axe test, run by the reviewer with `bin/e2e`** (feed and logbook, both themes, both viewports):
+  - as pushed: 4 passed;
+  - with the text button back: 4 failed, on both pages, contrast 3.95 in light and 3.77 in dark, only on "Dismiss";
+  - with the note never rendered: 4 failed with "the note is on /feed", before axe runs. The same check is made on `/catches`, so the test cannot pass without the note on either page.
+  - It has its own angler. The shared gates world is untouched, `EXCLUSIONS` is still empty, and CI's Playwright job runs the file.
+- **Flag off, "Make private" without JavaScript** hides the catch and goes to `catches_path`, which loads with no alert. Always redirecting to the list, or always to the logbook, each fails a spec. The Turbo answer and the owner-scoped lookup are unchanged, and `index` keeps the same flag check through `list_available?`.
+- **Order:** failing tests (`eeb93aed`) come before the code (`7cfb89f3`). The one edited assertion follows the judge's ruling; nothing is loosened. `docs/app_map.yml` describes both changes.
 
-Flag off, "Make private" without JavaScript (reproduced): the catch is private, then the page says "Record not found". Not blocking: it takes a flag change while the page is open plus no JavaScript, the catch does end up hidden, and the card fixes both halves. See Optional 1.
+Also run in a scratch copy with its own databases (since removed): the card's specs with the ownership sweep, 79 examples, 0 failures; RuboCop on the controller and its spec, clean. The journey was not run by the reviewer; it is green in CI.
 
-Run by the reviewer in a scratch copy with its own database (both removed): the card's specs with the ownership sweep, 78 examples, 0 failures; `spec/routing`, `verify_data_spec.rb` and `catches_spec.rb`, 1275 examples, 0 failures; 20 mutations of the controller, service, helper and views, each caught by at least one spec. Not run: the Playwright journey, only read; it is green in CI.
+Optional: none.
 
-Failing tests (`8d242db0`) are committed before the code (`552d7686`); later edits to them loosen nothing. The helper spec came after the code, as `## Dev` says; the request specs written first already covered its rules.
-
-Optional:
-1. `app/controllers/shared_catches_controller.rb:26`: with the flag off, redirect plain HTML to `catches_path` instead of the hidden list, so hiding a catch never ends in an error message. The card's wording would need the judge's yes.
-2. `app/views/shared/_share_recheck_note.html.erb:18`: a dismissal that fails to save still removes the note with no message; it returns on the next load. As the card decides.
-
-Review-only principles: 1 ok (no spot or place on the note or list), 2 n/a, 3 n/a (no disabled checks), 4 n/a, 5 n/a (no form inside a turbo-frame), 6 ok (feed seed, anchor and items untouched), 7 n/a, 8 ok (no backfill, no callbacks), 9 ok (20 of 20 mutations caught), 10 ok (own catches only; visibility only narrows; reported catches are listed to their owner), 11 ok (journey runs on desktop and mobile; no system spec added), 12 ok (diff and commits; the PR body has the standard requester line)
+Review-only principles: 1 ok (no spot or place on the note or list), 2 n/a, 3 n/a (no disabled checks), 4 n/a, 5 n/a (no form inside a turbo-frame), 6 ok (feed seed, anchor and items untouched), 7 n/a, 8 ok (no backfill, no callbacks), 9 ok (each new test fails without its change), 10 ok (own catches only; visibility only narrows), 11 ok (journey and axe test run on desktop and mobile), 12 ok (diff and commits; the PR body has the standard requester line)
 
 ## Migrations
 Verdict: pass
@@ -209,28 +216,27 @@ Head dcdea4a2b6449122378cc4562b64641dc735af0f. `db/migrate/20261222200000_add_sh
 - The later card that drops the column needs `ignored_columns` shipped in an earlier release first; the deferred note in Out of scope does not say so.
 
 ## QA
-Verdict: card-wrong
+Verdict: pass
 
-Round 1, 2026-12-22, head dcdea4a2. All six criteria pass. One thing is missing from the card: the button style it fixes for "Dismiss" fails the app's own accessibility rule.
-
-**Finding: "Dismiss" is too faint on the note.** `app/views/shared/_share_recheck_note.html.erb:18`. The card asks for a text button on `m3-next-step`. axe rates its contrast serious: 3.95:1 in light, 3.77:1 in dark, 4.5:1 needed; feed and logbook, desktop and phone. `e2e/gates/accessibility.spec.ts` fails a build on a serious violation, but its angler has no catch from before the fix, so it never sees the note and CI is green.
-- Repro: sign in as an older account with a public catch created before 2026-12-22 11:00 UTC, open `/feed`, run axe.
-- Suggested card change: `Dismiss` as `m3-btn--tonal`. Tried in the page: no contrast violation in either theme, no new CSS (`m3-btn--outlined` fails with the same figures). It needs the judge's yes, the class in `share_recheck_note_spec.rb` changed, and an axe check of a page that shows the note.
-- Not from this card: `shared/_next_step` ("Find anglers") on main puts the same text button on the same background; not measured.
+Round 2, 2026-12-22, head 7cfb89f3, against the amended card. Re-tested: criteria 1, 4 and 5, plus a visual comparison with main d7f2b7eb.
+History: round 1 card-wrong at dcdea4a2: all six criteria passed, but the text button the card asked for made "Dismiss" too faint (3.95 light, 3.77 dark, needs 4.5). Fixed in this head.
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
-| 1 Note on feed and logbook | pass | Named specs; the journey, desktop and phone. By hand: on `/`, `/feed`, `/catches` and in the iOS variant; not on filtered or later pages, Discover or Spots |
-| 2 Who never sees it | pass | Named specs. By hand: new account, private-only, only a catch from after the fix: no note; catch under review: note. The older accounts with nothing to check got `share_recheck_done_at`, the new one did not |
-| 3 List and "Make private" | pass | Named specs; the journey. By hand as a follower, before and after: gone from the feed, catches feed, profile, Trophy Case, both trophy pages (now the runner-up's) and its address ("Record not found"). Discover and the species page did not show it before either |
-| 4 Dismiss | pass | Named specs; the journey. By keyboard: no reload, focus on the list, stays away in a second browser |
-| 5 Refusals and flag off | pass | Named specs. By hand: another angler's id, a missing id and `abc` all answer 404 and that catch stays public; signed out goes to sign-in. Flag off: no note, no list, nothing written, buttons on open pages still work. `admins`: admin sees note and list, member neither |
-| 6 Migration | pass | `add_share_recheck_done_at_to_users_spec.rb`; `## Migrations` |
+| 1 Note on feed and logbook, readable | pass | "Dismiss" contrast is 6.78:1 in light and 5.71:1 in dark; axe finds nothing serious on `/feed`, `/catches` or `/shared_catches`, both themes, desktop and phone. New gate test and the journey pass (6 of 6). The note stays off the catches filter and logbook page 2 |
+| 2 Who never sees it | pass | Card's specs re-run; by hand in round 1 |
+| 3 List and "Make private" | pass | Card's specs and the journey re-run; follower's view by hand in round 1 |
+| 4 Dismiss | pass | By keyboard, Enter on the feed and Space in the logbook, desktop and phone: visible focus ring, no reload, focus lands on the list, gone from both pages here and in a second browser |
+| 5 Refusals and flag off | pass | Flag off, on pages opened before: with JavaScript the row says "Private now" and has focus; without it the browser ends on the logbook with no error; the catch is private both times, and "Dismiss" without JavaScript is remembered. Flag on without JavaScript: back to the list. Another angler's id answers like a missing one and that catch stays public; signed out goes to sign-in; no note or list with the flag off |
+| 6 Migration | pass | Its spec re-run; no change since round 1 |
 
-**Also tried, no fault:** 150 shared catches with long names, no sideways scroll at 320 px, the last row keeps its place; no shared catches left; a catch with an invalid weight; a tap while offline does not claim "Private now"; the list has no serious axe violation in light or dark.
+**Visual: no breakage.** Same data on main and the branch, feed and logbook, light and dark, desktop and phone:
+- Angler who is not due: identical, 0 pixels differ (8 of 8).
+- Angler who is due: the note is the only difference; with it removed from the page, 0 pixels differ (8 of 8). Intended, criterion 1.
+- `/shared_catches` does not exist on main (404). Looked at on its own: rows and buttons line up, nothing clipped, no sideways scroll.
 
-**Ran:** the card's specs, 45 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; four route sweeps, 532, 0 failures; `bin/verify --fast` pass (3041 examples, 0 failures, 63 pending); `bin/spec-for --no-system` 614 examples and 30 Vitest, 0 failures. On GitHub at this head: `CI gate`, `Tests accompany code`, RSpec and Playwright are green. No file is a `config/mutation.yml` subject; mutations were the reviewer's, not repeated.
+**Ran:** the card's specs, 46 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; `bin/verify --fast` pass (3131 examples, 0 failures, 63 pending); `bin/spec-for --no-system` on the controller and the note, 433 examples and 20 Vitest, 0 failures. `CI gate` is green on this head.
 
-**Not tested:** a real iPhone or a screen reader (the iOS variant was only opened in Chromium by user agent); the `pct:25` stage; system specs here (green in CI); the branch caught up with main (6410a451).
+**Not tested:** a real iPhone or a screen reader; the `pct:25` stage; the note and the welcome-back card together by eye (a spec covers their order); system specs here (green in CI); the branch caught up with main, now 87f9f6b2.
 
-No tests added, nothing pushed: a test for the finding would fail on this head. Screenshots: `/tmp/s172-qa/shots/` (`m1-feed-light-axe.png`, `m1-feed-dark-axe.png`, `tonal-light.png`, `tonal-dark.png`).
+No tests added, nothing pushed. Screenshots: `/tmp/s172-qa/vis/` (overviews `phone.png`, `desk-light.png`, `desk-dark.png`).
