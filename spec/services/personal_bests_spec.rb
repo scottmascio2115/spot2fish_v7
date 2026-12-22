@@ -152,8 +152,8 @@ RSpec.describe PersonalBests do
       small = log(length: 10)
       big = log(length: 16)
       lone_bass = log(length: 20, fish: bass)
-      theirs_small = log(length: 30, user: other)
-      theirs_big = log(length: 31, user: other)
+      theirs_small = log(length: 30, user: other, public: true)
+      theirs_big = log(length: 31, user: other, public: true)
 
       result = described_class.for_catches([small, big, lone_bass, theirs_small, theirs_big], viewer: user)
 
@@ -183,13 +183,15 @@ RSpec.describe PersonalBests do
 
       result = nil
       expect(count_queries { result = described_class.for_catches(page, viewer: user) }).to eq(1)
-      expect(page.count { |c| result.pb?(c) }).to eq(9)
+      # The viewer's own crappie PB is their private 30 in; the others' is their public 12 in.
+      expect(page.count { |c| result.pb?(c) }).to eq(11)
       expect(hidden.map { |c| result.pb?(c) }).to eq([true, false, false, false])
     end
 
     it 'queries nothing for an empty page' do
       result = nil
-      expect(count_queries { result = described_class.for_catches([], viewer: user) }).to eq(0)
+      viewer = user
+      expect(count_queries { result = described_class.for_catches([], viewer: viewer) }).to eq(0)
       expect(result.pb?(log(length: 1))).to be(false)
     end
   end

@@ -193,7 +193,8 @@ RSpec.describe 'Feed', type: :request do
 
         expect(chip_frame_ids).to be_empty
         expect(without_flag).to eq(with_flag)
-        expect(with_flag).to include(*Catch.where(fish: pike).map { |record| "catch_#{record.id}" })
+        expect(with_flag).to include(*Catch.where(fish: pike).map { |record| "catch_#{record.id}" },
+                                     a_string_matching(/\Apost_\d+\z/), a_string_matching(/\Aspot_\d+\z/))
       end
     end
 

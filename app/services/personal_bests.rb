@@ -9,6 +9,10 @@
 # the higher id. With no length in the species, the heaviest wins. The winner
 # is a PB only once the angler has MIN_MEASURED such catches of the species.
 #
+# To a viewer who is not the catch's owner (S2F-152), only the owner's public,
+# not-under-review measured catches rank, for the winner and the count alike:
+# the chip then tells others nothing the public cards do not already show.
+#
 # Computed at render time, never stored. SpotPatterns ranks with the same
 # rule (.sort_key); S2F-151/152 build on this interface.
 class PersonalBests
@@ -29,21 +33,36 @@ class PersonalBests
 
   def self.enabled?(user) = FeatureFlag.enabled?(:personal_bests, user)
 
-  # For the owner's own pages (logbook, own catch page): the PBs among the
-  # viewer's own catches in `catches`, or nil with personal_bests off for the
-  # viewer (no chip). Another angler's catches never get one here (S2F-152).
+  # For the owner's own pages (logbook): the PBs among the viewer's own
+  # catches in `catches`, or nil with personal_bests off for the viewer (no
+  # chip). Another angler's catches never get one here.
   def self.for_owner(viewer, catches)
-    for_catches(catches.select { |record| record.user_id == viewer.id }) if enabled?(viewer)
+    for_catches(catches.select { |record| record.user_id == viewer.id }, viewer: viewer) if enabled?(viewer)
   end
 
-  # The PBs among `catches` (any anglers, any species), in one query.
-  def self.for_catches(catches)
+  # For pages others see too (feed, profile timeline, catch page, S2F-152):
+  # the PBs among `catches` as `viewer` may know them, or nil with
+  # personal_bests off for the viewer (no chip, no query).
+  def self.for_viewer(viewer, catches)
+    for_catches(catches, viewer: viewer) if enabled?(viewer)
+  end
+
+  # The PBs among `catches` (any anglers, any species), in one query. The
+  # viewer's own catches rank in full; anyone else's on what `viewer` may see.
+  def self.for_catches(catches, viewer:)
     pairs = catches.map { |record| [record.user_id, record.fish_id] }.uniq
     return Result.new(Set.new) if pairs.empty?
 
-    Result.new(winners(Catch.where(MEASURED_SQL).where(pairs_sql(pairs)))
-                 .where('ranked.measured >= ?', MIN_MEASURED).pluck('ranked.id').to_set)
+    ranked = winners(measured_for(viewer).where(pairs_sql(pairs)))
+    Result.new(ranked.where('ranked.measured >= ?', MIN_MEASURED).pluck('ranked.id').to_set)
   end
+
+  # The measured catches that rank for `viewer`: their own, and everyone's
+  # public catches not under review.
+  def self.measured_for(viewer)
+    Catch.where(MEASURED_SQL).merge(Catch.where(user_id: viewer&.id).or(Catch.shared_publicly.not_under_review))
+  end
+  private_class_method :measured_for
 
   def self.pairs_sql(pairs)
     tuples = (['(?, ?)'] * pairs.size).join(', ')
