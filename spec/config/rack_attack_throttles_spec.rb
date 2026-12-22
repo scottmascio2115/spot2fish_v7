@@ -13,8 +13,8 @@ RSpec.describe 'Rack::Attack throttle coverage' do
   this_file = File.expand_path(__FILE__)
 
   def spec_sources(except:)
-    Rails.root.glob('spec/**/*_spec.rb').map(&:to_s).reject { |path| File.expand_path(path) == except }
-                                         .map { |path| File.read(path) }
+    paths = Rails.root.glob('spec/**/*_spec.rb').map(&:to_s)
+    paths.reject { |path| File.expand_path(path) == except }.map { |path| File.read(path) }
   end
 
   # The names no source mentions as a quoted literal ('name' or "name").

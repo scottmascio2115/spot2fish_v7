@@ -8,7 +8,9 @@ require 'rails_helper'
 # "no Azure request" means no outbound call was made, and nothing is spent.
 RSpec.describe 'Skipper network rate limits', type: :request do
   include WebMock::API
+
   include_context 'at the start of a throttle window'
+
   RSpec::Matchers.define_negated_matcher :not_change, :change
 
   let(:azure_url) { 'https://skipper.example.test/openai/deployments/skipper/chat/completions' }
@@ -42,7 +44,9 @@ RSpec.describe 'Skipper network rate limits', type: :request do
     allow(ENV).to receive(:fetch).with('azure_api_key', nil).and_return('test-azure-key')
     stub_request(:post, TurnstileVerifier::VERIFY_URL).to_return(status: 200, body: { success: true }.to_json)
     body = { choices: [{ message: { role: 'assistant', content: 'Reds bite at dawn.' } }] }.to_json
-    stub_request(:post, azure_url).with { |request| azure_requests << request }.to_return(status: 200, body:, headers: { 'Content-Type' => 'application/json' })
+    stub_request(:post, azure_url)
+      .with { |request| azure_requests << request }
+      .to_return(status: 200, body:, headers: { 'Content-Type' => 'application/json' })
   end
 
   def ask(path = ai_fishing_guide_path, env: {}, **params)
@@ -55,10 +59,11 @@ RSpec.describe 'Skipper network rate limits', type: :request do
     expect(request.env['rack.attack.matched']).to be_nil
   end
 
+  # The responder's plain-text answer, from the named throttle: the request
+  # never reached AiController.
   def expect_throttled_by(name)
-    expect(response).to have_http_status(:too_many_requests)
     expect(request.env['rack.attack.matched']).to eq(name)
-    expect(response.media_type).to eq('text/plain')
+    expect(response).to have_attributes(status: 429, media_type: 'text/plain')
     expect(response.body).to include(breather)
   end
 
