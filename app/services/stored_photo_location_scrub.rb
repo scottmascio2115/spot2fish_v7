@@ -2,6 +2,8 @@
 
 # Removes the GPS position from photos that were stored before uploads were
 # scrubbed on the way in (UploadedImage). Run by `rake photos:scrub_locations`.
+# `scrub_blob` does the same for one stored file; ScrubPhotoLocationJob uses it
+# when an upload's own scrub failed.
 #
 # For every post photo, catch photo and avatar: download the file, run it
 # through PhotoLocationScrubber and, only when that changed something, write
@@ -22,6 +24,21 @@ class StoredPhotoLocationScrub
     new.call(&)
   end
 
+  # Rewrites one stored file when it carries a position, under the same key
+  # with its new checksum, and discards its variants. Returns :scrubbed or
+  # :unchanged; raises when the file cannot be read or written.
+  def self.scrub_blob(blob)
+    original = blob.download
+    scrubbed = PhotoLocationScrubber.scrub(original)
+    return :unchanged if scrubbed.equal?(original)
+
+    checksum = Digest::MD5.base64digest(scrubbed)
+    blob.service.upload(blob.key, StringIO.new(scrubbed), checksum: checksum, content_type: blob.content_type)
+    blob.update_columns(checksum: checksum)
+    blob.variant_records.each(&:destroy)
+    :scrubbed
+  end
+
   def call(&)
     result = Result.new(0, 0, 0)
     blobs.find_each { |blob| tally(result, blob, &) }
@@ -40,7 +57,7 @@ class StoredPhotoLocationScrub
 
   def tally(result, blob)
     result.checked += 1
-    return unless scrub(blob) == :scrubbed
+    return unless self.class.scrub_blob(blob) == :scrubbed
 
     result.scrubbed += 1
     yield "scrubbed blob #{blob.id}" if block_given?
@@ -48,19 +65,5 @@ class StoredPhotoLocationScrub
     result.failed += 1
     Sentry.capture_exception(e, extra: { blob_id: blob.id })
     yield "FAILED blob #{blob.id}: #{e.class}" if block_given?
-  end
-
-  # Rewrites the stored file when it carries a position. Returns :scrubbed or
-  # :unchanged.
-  def scrub(blob)
-    original = blob.download
-    scrubbed = PhotoLocationScrubber.scrub(original)
-    return :unchanged if scrubbed.equal?(original)
-
-    checksum = Digest::MD5.base64digest(scrubbed)
-    blob.service.upload(blob.key, StringIO.new(scrubbed), checksum: checksum, content_type: blob.content_type)
-    blob.update_columns(checksum: checksum)
-    blob.variant_records.each(&:destroy)
-    :scrubbed
   end
 end

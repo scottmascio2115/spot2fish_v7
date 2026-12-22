@@ -11,7 +11,10 @@
 #
 # On assignment, an uploaded file has the position it was taken at removed
 # from its metadata (PhotoLocationScrubber), before Active Storage reads it,
-# so what is stored and served never carried it.
+# so what is stored and served never carried it. When that scrub fails the
+# upload still goes ahead, and once the save has committed (so Active Storage
+# has stored the file) ScrubPhotoLocationJob is enqueued to scrub the stored
+# file instead.
 #
 # On validation, a newly assigned file must be one of ALLOWED_CONTENT_TYPES and
 # at most MAX_BYTES. The type is the one Active Storage identified from the
@@ -25,16 +28,34 @@ module UploadedImage
   ALLOWED_CONTENT_TYPES = %w[image/jpeg image/png image/gif image/webp image/heic image/heif].freeze
   MAX_BYTES = PhotoLocationScrubber::MAX_BYTES
 
+  included do
+    # Set on a class once its re-scrub callback is registered, so a class that
+    # accepts two images registers it once.
+    class_attribute :location_rescrub_scheduled, instance_writer: false, default: false
+  end
+
   class_methods do
     def accepts_image(name)
       name = name.to_s
 
       define_method("#{name}=") do |attachable|
-        UploadedImage.scrub_location(attachable)
+        failed = UploadedImage.scrub_location(attachable) == :failed
+        unscrubbed_attachment_names.delete(name)
+        unscrubbed_attachment_names << name if failed
         super(attachable)
       end
 
       validate { validate_uploaded_image(name) }
+      register_location_rescrub
+    end
+
+    private
+
+    def register_location_rescrub
+      return if location_rescrub_scheduled
+
+      self.location_rescrub_scheduled = true
+      after_save :schedule_location_rescrub
     end
   end
 
@@ -48,6 +69,7 @@ module UploadedImage
   rescue StandardError => e
     Rails.logger.error("[uploads] Location scrub failed: #{e.class}")
     Sentry.capture_exception(e)
+    :failed
   end
 
   def self.problems_with(blob)
@@ -58,6 +80,32 @@ module UploadedImage
   end
 
   private
+
+  # Names of attachments assigned a file whose upload-time scrub failed.
+  def unscrubbed_attachment_names
+    @unscrubbed_attachment_names ||= []
+  end
+
+  # Same timing as PhotoModeratable#schedule_photo_moderation: Active Storage
+  # uploads the file from the record's own after_commit, and a transaction
+  # callback runs after all of those, so the job never looks for a file that
+  # is not stored yet. A name only counts while its file is still a pending
+  # change: a refused file has been dropped by validate_uploaded_image, and a
+  # later save that does not touch the photo has none. Every save in the
+  # transaction registers a callback; the first one to run enqueues.
+  def schedule_location_rescrub
+    @location_rescrub_pending = unscrubbed_attachment_names & attachment_changes.keys
+    return if @location_rescrub_pending.empty?
+
+    self.class.current_transaction.after_commit { enqueue_location_rescrub }
+  end
+
+  def enqueue_location_rescrub
+    pending = @location_rescrub_pending
+    @location_rescrub_pending = []
+    @unscrubbed_attachment_names -= pending
+    pending.each { |name| ScrubPhotoLocationJob.perform_later(public_send(name).blob.id) }
+  end
 
   def validate_uploaded_image(name)
     blob = attachment_changes[name].try(:blob)

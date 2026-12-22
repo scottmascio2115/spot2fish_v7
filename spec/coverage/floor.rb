@@ -62,6 +62,8 @@ module CoverageFloor
     'app/helpers/spots_helper.rb' => { line: 100, branch: 83 },
     'app/helpers/seo_helper.rb' => { line: 100, branch: 71 },
     'app/services/feed_sources.rb' => { line: 100, branch: 83 },
+    'app/models/concerns/uploaded_image.rb' => { line: 100, branch: 95 },
+    'app/jobs/scrub_photo_location_job.rb' => { line: 100, branch: 100 },
 
     # Moderation and blocking
     'app/controllers/blocks_controller.rb' => { line: 100 },

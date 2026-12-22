@@ -6,6 +6,8 @@ require 'rails_helper'
 # removes the GPS position from the stored file, retrying until it can, and
 # never deletes the photo.
 RSpec.describe ScrubPhotoLocationJob, type: :job do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { create(:user) }
 
   def fixture(name)
@@ -20,6 +22,11 @@ RSpec.describe ScrubPhotoLocationJob, type: :job do
   end
 
   around { |example| freeze_time { example.run } }
+
+  # Saving the records enqueues other jobs (photo moderation); only this one counts.
+  def queued_rescrubs
+    enqueued_jobs.select { |job| job[:job] == described_class }
+  end
 
   it 'removes the GPS from the stored file and keeps its key' do
     blob = store_unscrubbed(create(:post, user: user), :photo, 'gps.jpg', 'image/jpeg')
@@ -69,12 +76,15 @@ RSpec.describe ScrubPhotoLocationJob, type: :job do
     it 'when the blob row no longer exists' do
       blob = store_unscrubbed(create(:post, user: user), :photo, 'gps.jpg', 'image/jpeg')
       missing_id = blob.id
-      blob.attachments.each(&:delete)
-      blob.delete
+      # Blob#delete only removes the stored file; remove the rows themselves.
+      ActiveStorage::Attachment.where(blob_id: missing_id).delete_all
+      ActiveStorage::Blob.where(id: missing_id).delete_all
+      allow(ActiveStorage::Blob).to receive(:find_by).and_call_original
 
       expect { described_class.perform_now(missing_id) }.not_to raise_error
 
-      expect(enqueued_jobs).to be_empty
+      expect(ActiveStorage::Blob).to have_received(:find_by).with(id: missing_id)
+      expect(queued_rescrubs).to be_empty
       expect(Sentry).not_to have_received(:capture_exception)
     end
 
@@ -84,7 +94,7 @@ RSpec.describe ScrubPhotoLocationJob, type: :job do
 
       expect { described_class.perform_now(blob.id) }.not_to raise_error
 
-      expect(enqueued_jobs).to be_empty
+      expect(queued_rescrubs).to be_empty
       expect(Sentry).not_to have_received(:capture_exception)
       expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
     end
@@ -117,7 +127,7 @@ RSpec.describe ScrubPhotoLocationJob, type: :job do
       perform_enqueued_jobs { described_class.perform_later(blob.id) }
 
       expect(attempts).to eq([blob.id] * 5)
-      expect(enqueued_jobs).to be_empty
+      expect(queued_rescrubs).to be_empty
       expect(Sentry).to have_received(:capture_exception).once
       expect(Sentry).to have_received(:capture_exception)
         .with(an_instance_of(IOError), extra: { unscrubbed_photo_blob_id: blob.id })
@@ -134,9 +144,10 @@ RSpec.describe ScrubPhotoLocationJob, type: :job do
       waits = []
 
       4.times do
-        job = enqueued_jobs.shift
+        job = queued_rescrubs.sole
+        enqueued_jobs.delete(job)
         ActiveJob::Base.execute(job.stringify_keys)
-        waits << (enqueued_jobs.first.fetch(:at) - Time.current.to_f)
+        waits << (queued_rescrubs.sole.fetch(:at) - Time.current.to_f)
       end
 
       expect(waits).to all(be > 0)

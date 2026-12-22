@@ -643,7 +643,8 @@ features:
     summary: >-
       Any feed item (bite reports included) can be reported and is hidden
       until an admin reviews it. Uploaded photos must be images, have their GPS position stripped, and are
-      screened by Azure Content Safety.
+      screened by Azure Content Safety. A failed upload scrub is retried by ScrubPhotoLocationJob, so the
+      stored photo loses its location seconds after upload.
     routes: [POST /reports, /admin/reports]
     code:
       - app/controllers/reports_controller.rb
@@ -658,6 +659,7 @@ features:
       - lib/tasks/photos.rake
       - app/jobs/report_notification_job.rb
       - app/jobs/moderate_photo_job.rb
+      - app/jobs/scrub_photo_location_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
       - app/services/content_moderation_service.rb
       - app/services/content_moderation_service/*.rb
@@ -675,12 +677,14 @@ features:
     specs:
       - spec/models/report_spec.rb
       - spec/models/concerns/photo_moderatable_spec.rb
+      - spec/models/concerns/uploaded_image_spec.rb
       - spec/requests/photo_uploads_spec.rb
       - spec/services/photo_location_scrubber_spec.rb
       - spec/services/stored_photo_location_scrub_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
       - spec/jobs/moderate_photo_job_edges_spec.rb
+      - spec/jobs/scrub_photo_location_job_spec.rb
       - spec/jobs/photo_moderation_chain_spec.rb
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
@@ -702,6 +706,12 @@ features:
       ModeratePhotoJob retries 429/5xx and network errors (ATTEMPTS), but
       records a PermanentError (any other 4xx, unreadable image) once, with no
       retry; logs and Sentry carry Azure's status/code/message, never the image.
+      A failed upload scrub is retried by ScrubPhotoLocationJob: UploadedImage
+      keeps the upload (fail-open) and enqueues it with the blob id from a
+      transaction after_commit (after Active Storage stored the file); it runs
+      StoredPhotoLocationScrub.scrub_blob (same key, new checksum, variants
+      discarded), retries 5 times, then reports unscrubbed_photo_blob_id once.
+      It never deletes the photo or its record.
 
   - id: admin
     name: Admin dashboard and analytics

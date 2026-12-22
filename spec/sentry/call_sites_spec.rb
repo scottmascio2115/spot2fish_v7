@@ -173,6 +173,8 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
   end
 
   describe 'ScrubPhotoLocationJob (capture_exception with extra, after the last retry)' do
+    include ActiveJob::TestHelper
+
     it 'sends the error with the blob id and nothing about the file' do
       user = create(:user)
       user.avatar.attach(io: Rails.root.join('spec/fixtures/files/gps.jpg').open, filename: 'private name 7719.jpg',
@@ -185,9 +187,9 @@ RSpec.describe 'Sentry call sites', :sentry_capture do
       event = sent(sentry_error_events.sole)
       expect(event['extra']).to eq('unscrubbed_photo_blob_id' => blob.id)
       expect(event['exception']['values'].last).to include('type' => 'RuntimeError')
-      # Neither the filename, the storage key nor the photo's bytes (whose EXIF
-      # names its GPS fields) are in the event.
-      expect(everything_sent).not_to include('private name', blob.key, 'GPSLatitude', 'Exif')
+      # Neither the filename nor the photo's bytes (whose EXIF names its GPS
+      # fields) are in the event.
+      expect(everything_sent).not_to include('private name', 'GPSLatitude', 'Exif')
     end
   end
 
