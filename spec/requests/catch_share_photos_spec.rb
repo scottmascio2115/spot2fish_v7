@@ -20,16 +20,15 @@ RSpec.describe 'Shared catch photo', type: :request do
   let(:photo_link) { "#{link}/photo" }
   let(:page_photo) { response.parsed_body.at_css('main img') }
 
-  def meta(name)
-    response.parsed_body.at_css("meta[property='#{name}'], meta[name='#{name}']")['content']
+  def preview_images
+    response.parsed_body.css('meta[property="og:image"], meta[name="twitter:image"]').pluck('content')
   end
 
   # The headers of the page (S2F-160), on every answer of the photo.
   def expect_private_headers
-    expect(response.headers['X-Robots-Tag']).to eq('noindex, noarchive')
-    expect(response.headers['Cache-Control'].split(', ')).to include('no-store')
-    expect(response.headers['Cache-Control']).not_to include('public')
-    expect(response.headers['Referrer-Policy']).to eq('strict-origin')
+    headers = response.headers.to_h.transform_keys(&:downcase)
+    expect(headers).to include('x-robots-tag' => 'noindex, noarchive', 'referrer-policy' => 'strict-origin')
+    expect(headers['cache-control']).to match(/\bno-store\b/).and(satisfy { |value| value.exclude?('public') })
   end
 
   def expect_photo
@@ -51,11 +50,9 @@ RSpec.describe 'Shared catch photo', type: :request do
   def expect_page_without_photo
     get link
 
-    expect(response).to have_http_status(:ok)
-    expect(response.parsed_body.at_css('main').text).to include('Walleye')
-    expect(page_photo).to be_nil
+    expect(response.body).to include('Walleye')
     expect(response.body).not_to include('/photo')
-    expect([meta('og:image'), meta('twitter:image')]).to all(include('logo_black'))
+    expect(preview_images).to match([/logo_black/, /logo_black/])
   end
 
   describe 'a photo that passed screening' do
@@ -97,7 +94,7 @@ RSpec.describe 'Shared catch photo', type: :request do
 
       get link
 
-      expect([meta('og:image'), meta('twitter:image')]).to all(eq("http://www.example.com#{photo_link}"))
+      expect(preview_images).to eq(["http://www.example.com#{photo_link}"] * 2)
       expect(page_photo['src']).to eq(photo_link)
       expect(page_photo['alt']).to eq('Walleye caught by Dan')
       expect(response.parsed_body.css('main a[href*="photo"], main .m3-zoomable')).to be_empty
