@@ -258,6 +258,50 @@ RSpec.describe 'Trips', type: :request do
       end
     end
 
+    # S2F-072 QA: the stored rows only go with a delete that actually happens,
+    # and a stray trip[emails] of any shape is ignored, never a 400 or 500.
+    describe 'stored invite emails: QA unhappy paths' do
+      let(:creator) { create(:user) }
+
+      it 'keeps the stored rows when a member who did not create the trip is refused' do
+        trip = create(:trip, users: [creator, user], creator: creator)
+        store_invite_email(trip, 'pal@example.com')
+
+        expect { delete trip_path(trip) }.not_to change(Trip, :count)
+        expect(response).to redirect_to(trip_path(trip))
+        expect(stored_invite_email_count(trip)).to eq(1)
+      end
+
+      it "keeps the stored rows when a non-member tries to delete someone else's trip" do
+        trip = create(:trip, users: [creator], creator: creator)
+        store_invite_email(trip, 'pal@example.com')
+
+        expect { delete trip_path(trip) }.not_to change(Trip, :count)
+        expect(response).to redirect_to(spots_path)
+        expect(stored_invite_email_count(trip)).to eq(1)
+      end
+
+      it 'keeps the stored rows when a signed-out visitor tries to delete the trip' do
+        trip = create(:trip, users: [user], creator: user)
+        store_invite_email(trip, 'pal@example.com')
+        sign_out user
+
+        expect { delete trip_path(trip) }.not_to change(Trip, :count)
+        expect(response).to redirect_to(new_user_session_path)
+        expect(stored_invite_email_count(trip)).to eq(1)
+      end
+
+      it 'ignores trip[emails] sent as an array or a hash: trip created, nothing stored' do
+        [%w[a@example.com b@example.com], { '0' => 'a@example.com' }].each do |emails|
+          expect { post trips_path, params: { trip: base_attrs.merge(emails: emails) } }
+            .to change(user.trips, :count).by(1)
+          expect(response).to redirect_to(trips_path)
+        end
+        expect(stored_invite_email_count).to eq(0)
+        expect(User.where(email: 'a@example.com')).to be_empty
+      end
+    end
+
     describe 'GET /trips/:id' do
       let(:creator) { create(:user) }
 

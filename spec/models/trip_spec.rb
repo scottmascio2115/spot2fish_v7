@@ -103,5 +103,31 @@ RSpec.describe Trip, type: :model do
       expect { trip.destroy! }.not_to raise_error
       expect(described_class.exists?(trip.id)).to be(false)
     end
+
+    # S2F-072 QA: a schema cache that still lists trip_emails (a dyno booted
+    # before S2F-074's release phase dropped it) must not make destroy query it.
+    it 'destroys a trip when the schema cache still lists the dropped trip_emails table' do
+      trip = create(:trip)
+      expect(connection.schema_cache.data_source_exists?('trip_emails')).to be(true)
+      connection.execute('DROP TABLE trip_emails')
+
+      expect { trip.destroy! }.not_to raise_error
+      expect(described_class.exists?(trip.id)).to be(false)
+    end
+
+    # S2F-072 QA: the rows are removed in the destroy's transaction, so a
+    # destroy that rolls back leaves them in place.
+    it 'keeps its stored invite emails when the destroy is rolled back' do
+      trip = create(:trip)
+      store_invite_email(trip, 'a@example.test')
+
+      described_class.transaction do
+        trip.destroy!
+        raise ActiveRecord::Rollback
+      end
+
+      expect(described_class.exists?(trip.id)).to be(true)
+      expect(stored_invite_emails).to eq([[trip.id, 'a@example.test']])
+    end
   end
 end
