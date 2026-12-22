@@ -65,6 +65,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 refiner: created from the two LOW findings in S2F-160's `## Privacy`
 - 2026-12-22 judge: approve (gate 1 round 1): 3 observable criteria with Verify paths, no migration, no hard stop, both audit findings covered; Turbo's source confirms the reload happens before the address changes, and that error pages skip the tag. Judge added three design lines (other link spellings, linkified text, flag exception). Development waits for S2F-160 to merge
 - 2026-12-22 developer: built, PR 412, head 351ca27e, stacked on S2F-160's branch (PR 408 merges first, then retarget to main)
+- 2026-12-22 reviewer: approve (round 1), head 351ca27e, 0 blocking findings; CI gate still running at 13:21Z, must be green before merge
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -97,3 +98,34 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/412, head `351ca27e3dec
 2. `Post#previewable_link?` is the one predicate for the enqueue, the job and both views. `posts/_link` also asks `CatchShare.link?` to choose the fixed card, so a title already stored on such a post is never shown.
 3. `link?` ignores dot segments (`/x/../c/<token>`): a browser resolves them when the card is tapped, but the card does not recognise the address. By reading the code, our fetch sends the path as typed, which should be a 404 and so store nothing. I did not test it.
 4. Nothing I added logs the pasted address or the token.
+
+## Review
+
+Verdict: approve
+
+Round 1, head `351ca27e3dec2705ef4f2191722d63f8f4bb6a24`, diff from `64a2f73d09a24eab4cb76e025c555faa86213854` (S2F-160's head). This is a verdict on the code: `CI gate` on this head was still in progress at 13:21Z, with no failed check so far. It must be green on this head before merge.
+
+No blocking findings.
+
+**What I ran** (scratch copy, own databases, Redis db and ports)
+- The five changed spec files and `turbo_prefetch_spec`: 124 examples, 0 failures.
+- 12 single-line faults, one at a time: enqueue guard, job guard, redirect guard, stream guard, loading branch, fixed card, card `target`, reload tag, repeated slashes, percent-decoding, token purpose, URI rescue. Each made at least one spec fail.
+- The "shared catch" and "social: link post" journeys, 3 times each on desktop and mobile: 42 passed. With the reload tag and the fixed card both removed, both new journeys fail on both viewports. The browser was the installed Chromium build 1243, not the 1255 this Playwright version asks for.
+- brakeman 0 warnings, rubocop and `bin/app-map --check` clean.
+
+**The four points raised by the developer**
+1. Reload tag printed by `layouts/_turbo_meta`, a file not in the card's list: accepted. The card's file list is a note, the tag has to be in the head, and `turbo-root` already goes through there. It prints only when a page sets it; the spec covers 200, 404 and the iOS layout, and that `/faq` has none.
+2. `posts/_link` also calls `CatchShare.link?`: accepted. `Post#previewable_link?` still decides the fetch, the store and the wait. The extra call picks the title, and also hides preview text a post already holds. No query.
+3. Dot segments: the claim holds, now tested. I sent 20 spellings through `PublicPageFetcher`'s own request code to a real Puma. The four with `/../` or `/./` before the token answered 404, which the fetcher drops, so nothing is stored. No spelling answered 200 while `link?` said false. A redirect to such an address is resolved by `URI.join` first, so the job recognises it. This relies on nothing in front of the app rewriting paths; I found no such proxy in the repo.
+4. The journey that failed once on mobile: loading `/feed` first is sound. It waits for the script the composer needs and loosens no assertion. No failure in my 3 runs per viewport.
+
+**Optional**
+- `app/services/catch_share.rb:35`: rescue `URI::Error` instead of `URI::InvalidURIError`, so every kind of unparseable address is false. No caller can reach the difference today, because `Post` accepts only http(s) links.
+- A dot-segment link pasted into a post shows "Loading preview…" for good, like any link that fails to load.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no disabled check), 4 n/a, 5 n/a, 6 ok (feed order untouched), 7 n/a, 8 n/a, 9 ok, 10 ok (the card shows nothing of the catch; the share page keeps its own block and report rules), 11 ok (journeys run at phone width; no new system spec), 12 ok
+
+## Privacy
+Verdict: pass (privacy-auditor, 2026-12-22, 64a2f73d...351ca27e). HIGH 0 / MEDIUM 0 / LOW 2. Both S2F-160 findings are closed for working links; no test ran with real analytics loaded.
+1. LOW `app/views/posts/_link.html.erb:22`, `app/helpers/posts_helper.rb:23`: if production uses Google Analytics 4 with outbound-click measurement, a tap on a share link on another host sends the link, token included. Unverified: the provider and its settings are unknown. To check before the flag goes past admins.
+2. LOW `app/services/catch_share.rb:18`: `link?` does not recognise `/c/<token>/photo` (S2F-161), so a pasted photo address shows "Loading preview" for good. Nothing is copied today.

@@ -65,6 +65,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 refiner: created
 - 2026-12-21 judge: approve (gate 1 round 1): 5 observable criteria with Verify paths, screened photos only, every rule re-checked per request, no storage URL exposed; judge added one design line
 - 2026-12-22 developer: built on S2F-160's head 64a2f73d; PR 413 opened with base card/S2F-160-public-catch-share-page, head fc6055e3; CI not waited for
+- 2026-12-22 reviewer: approve (round 1) on `fc6055e3`: 0 blocking findings, 4 optional; `CI gate` green on this head; `/privacy-audit` still to run
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -99,3 +100,33 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/413, head `fc6055e3f8db
 5. In the moment between saving the first rendition's row and storing its file, a second request can get a 404. It is not cached; the next request works.
 6. `strip` also drops the colour profile, so wide-gamut phone photos may look slightly different.
 7. `/privacy-audit` was not run: I cannot start subagents. I read the diff against the `spot-privacy` skill by hand; the audit is still to do.
+
+## Review
+
+Verdict: approve (round 1, 2026-12-22, head `fc6055e3f8dbac4d1b18021099a1c076929daa14`, range `64a2f73d..fc6055e3`)
+
+`CI gate`: success on this exact head, read 13:19Z. 0 blocking findings.
+
+Checked in a scratch copy with its own database: the card's specs, `catch_shares_spec` and `spec/routing` passed (1,192 examples, 0 failures). Eight mutations each failed at least one example: no `strip`, no `safe` condition, no blob match, no limit on the height, viewer ignored, no missing-file rescue, no fixed filename, and no `og:image`. Playwright and the HEIC-through-Azurite example were not run here; their CI jobs passed.
+
+Judgement on the developer's points:
+- mini_magick for the whole test suite: accepted. It matches production, loosens no test, and the default can make no variant.
+- Page still prints the image and preview tags when the stored file is missing: accepted. The card asks only for a 404 on the photo; checking would cost a storage call per page view. See optional 1 for the lasting case.
+- 404 for a simultaneous first request: accepted. Standard Active Storage behaviour, short, never cached, gone on reload.
+- Development keeps the old variant processor: accepted as outside the card. See optional 2.
+
+Optional (not blocking):
+1. `app/controllers/catch_shares_controller.rb:25`: if the upload of the first rendition fails after its row is saved (storage error, dyno restart), the photo is a 404 for good, not just once, while the page keeps advertising it. Reproduced: one failed upload, then 404 on every later request. Done looks like: when the rendition's file is missing but the original exists, drop the variant record and make it again. Worth a follow-up card before the flag goes wide; HEIC display has the same weakness.
+2. `config/environments/development.rb`: set `variant_processor = :mini_magick` in a follow-up, so the photo works in development.
+3. `app/controllers/catch_shares_controller.rb:27`: a stored file whose type Active Storage cannot transform raises `InvariableError` (a 500, reproduced with `application/octet-stream`). Uploads are limited to transformable types today, so only an odd old file could hit it. Adding it to the rescue would close it.
+4. `spec/requests/azure_storage_flow_spec.rb:109-110`: the comment says the test environment defaults to `:vips`; that is no longer true.
+
+Still to do outside this review: `/privacy-audit`, which the card asks for, has not been run.
+
+Review-only principles: 1 ok (metadata stripped, tested), 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 ok (blocks and reports re-asked per request), 11 ok (journey runs at desktop and phone width and checks for sideways overflow; no system spec), 12 ok
+
+## Privacy
+Verdict: pass (privacy-auditor, 2026-12-22, 64a2f73d...fc6055e3). HIGH 0 / MEDIUM 0 / LOW 0.
+- Ran: the branch's specs (100 examples), a JPEG with EXIF, XMP, IPTC, a comment and trailing GPS text, a GIF and a PNG: no marker, filename or storage URL reached the response. Responses are `private, no-store`. Variant, original and screening rows are gone after a catch or account is destroyed.
+- Not verified by the auditor: HEIC input, the Azure adapter, the Playwright journeys.
+- Not counted: Sentry `request.url` carries the token on photo requests (accepted on S2F-160).
