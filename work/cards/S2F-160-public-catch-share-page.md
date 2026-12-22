@@ -131,3 +131,31 @@ Unticking "Share this catch with your crew" on the edit form did nothing: the fo
 6. `registration_request?` in `rack_attack.rb` became a one-line method only to stay under the class length limit.
 7. `/privacy-audit` was not run: I cannot start subagents. I checked the diff against the `spot-privacy` skill's rules by hand; the audit is still to do at gate 2.
 8. `catch_share.rb` is not in `CRITICAL_FILES` (`spec/coverage/floor.rb`) or `config/mutation.yml`: the card rules out other gate files.
+
+## Review
+
+Round 1, 2026-12-22, `f5ff5f3b..073741f5f03a9c771f714febc487b61a6d0978c7`.
+
+Verdict: changes
+
+One finding, and it needs no code change. I found no blocking problem in the diff.
+
+1. **`CI gate` is red on the head** (run 51022636713; the failing workflow is iOS UI, run 51022636556). A red gate is `changes` whatever the cause (`docs/ci.md`, `docs/agent_workflow.md` "CI: one signal"). The cause is confirmed as no macOS runner: both attempts of `XCUITest (app + dev server)` ended `cancelled` with 0 steps and no runner name, and the latest attempt's annotation reads "The job was not acquired by Runner of type hosted even after multiple attempts". The gate's own table lists iOS UI as the only FAIL and 11 workflows as pass. So no iOS UI test has run on this diff, which edits the catch form and a head partial the app layouts use.
+   Done looks like: someone with Actions write access re-runs iOS UI run 51022636556, then gate run 51022636713, and `CI gate` is `success` on `073741f5`. If the head has not moved, only the gate needs checking again, not the code. If an iOS test runs and fails, that is a new finding.
+
+**Leak checks** (scratch clone of the head)
+- Private spot, no display name, opened as guest, member, owner and admin, in web and iOS layouts: no email-derived name, spot name, notes, address, free-text location, city, state, coordinates or plain record ids in the HTML.
+- Removing each rule in turn (public, under review, block, smoke account, under 18, the age boundary, suspension, display name, `publicly_listed`, token purpose, `no-store`, `Referrer-Policy`, forced HTML, signed-out-only ref, `skip_analytics`, `turbo-root`, the form's hidden 0) made at least one spec fail: 17 of 17.
+- Throttle: `/%63/`, `/C/`, `/c%2F` and `/./c/` do not reach the page; `//c/` and `/c//` do and are counted.
+- The card's specs, `catches_spec`, the block and sitemap specs and `spec/routing`: 1,324 examples, 0 failures. Brakeman 0 warnings, app map OK. Playwright was not run here; it is green in CI.
+
+**Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (appended, no stage field, no other edit). The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
+
+**Scope**: the `catches/_form` lines are needed for criterion 2 (turning a catch private must work) and are not behind the flag. S2F-166 carries the same lines and merges first, so this PR then needs a catch-up. The `layouts/_turbo_meta` change follows the judge's audit note.
+
+**Optional**
+- For S2F-162: `turbo-root` covers links leaving `/c/`, not links into it. A Turbo visit from an app page that already loaded analytics could report the `/c/` address, so any in-app link to a share page should be a full page load (`data-turbo="false"`). Read from the code, not reproduced; no page links there yet.
+- The token's payload decodes to the catch id, and the token is in the canonical and `og:url` tags. The plain id is not in the HTML and the id opens nothing without the signature, so I accept it.
+- `/privacy-audit` has not been run yet; it is due at gate 2.
+
+Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (guards that were green from the start are declared in `## Dev`); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width, with an overflow check; no system spec); 12 ok (tokens filtered from logs; only the repo's usual dated decision notes name the owner).

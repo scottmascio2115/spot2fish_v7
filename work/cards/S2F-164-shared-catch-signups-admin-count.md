@@ -1,7 +1,7 @@
 ---
 id: S2F-164
 title: Admins see how many signups came from shared catch links
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-164-shared-catch-signups-admin-count
 depends_on: [S2F-163]
@@ -78,3 +78,44 @@ For the reviewer:
 - The hint says "Counting started on December 22, 2026" instead of a card id. That is the day PR 397 (S2F-163) was merged; if that release is rolled back and ships on another day, the date in the partial and its spec must change.
 - "Active" means active at any time, not only in the last 7 days, as the card says "of that total".
 - No existing panel-order assertion had to move: the new panel sits between bite reports and blog views, and the new spec pins it right before blog views.
+
+## Review
+Verdict: approve
+
+Round 1, 2026-12-22. Base `f5ff5f3b681201018b1ea96ef9b90713f18943f9` (`origin/main`), head `8a3c60f0f97a4696f99d4dc1d0b058898b9b0386`. `CI gate` on the head: success.
+
+Findings: none.
+
+Checked by running, in a separate export of the head with its own database:
+- `spec/services/admin_metrics_spec.rb` and `spec/requests/admin_spec.rb`: 181 examples, 0 failures. RuboCop on the three changed Ruby files: clean.
+- With `admin_metrics.rb` put back to `main`: 9 of the 11 new examples fail. The other two are the member and signed-out refusals, which guard existing behaviour (disclosed in `## Dev`).
+- Faults put in one at a time, each caught: 7-day boundary `>=` made `>`, smoke/official exclusion removed, "active" not limited to shared-link signups, panel not rendered.
+
+Read, not run here: the e2e journey and the full suite (CI green), and the red e2e run (from `## Dev`; the test commit does precede the code commit).
+
+Judgement calls:
+- The hint gives a date, not the S2F-163 card id. The date is true: S2F-163 went live 2026-12-22T09:06Z (v267) and its release watch ended healthy.
+- No system spec with `across_viewports`: the card names none, the markup is the existing metric grid, and the admin journey runs at desktop and mobile.
+
+Optional:
+- `spec/requests/admin_spec.rb` "shared catch signups shows zeros" stubs `catch_share_link` off, but no code reads that flag yet, so the stub has no effect today. It only guards against someone gating the panel later.
+
+Review-only principles: 1 ok (counts only) · 2 n/a · 3 n/a (no disabled checks added) · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 n/a · 9 ok · 10 n/a (counts only, no content shown) · 11 ok (see judgement calls) · 12 ok
+
+## QA
+Verdict: pass
+
+Round 1, 2026-12-22. App code tested: `8a3c60f0` (`CI gate` green, all checks listed there success). QA pushed one test-only commit, `d2d97d5c`: that is the new head, so risk needs re-scoring and `CI gate` must go green on it.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. Panel with four figures, zeros when none | pass | Named unit and request specs pass; they pin the 7-day edge (exactly 7 days in, one second more out), all three activity types and one angler with several events. New request spec "shared catch signups counts a real signup from a shared link, active once it logs a catch". Browser: panel read 0/23/0/0, then 1/24/1/0 after signing up at `/users/sign_up?ref=catch_share`; 24 matches the database. Screenshots `/tmp/qa164/desktop.png`, `/tmp/qa164/mobile.png` (390 px, no sideways scroll). e2e journey: green in CI, not rerun by QA. |
+| 2. Smoke-test and official accounts left out | pass | Unit "catch_share_signup_stats leaves out smoke and official accounts": smoke, official and founder accounts, each with a catch, a spot and a bite report, change none of the four figures. |
+| 3. Counts only; members refused | pass | Request "shared catch signups shows counts only" and the member and signed-out refusals pass. Browser: member sent to `/` with no panel, signed out sent to sign-in. e2e "admin pages are refused to a member": green in CI, not rerun by QA. |
+
+- Ran: both spec files (181 examples, 0 failures) with no `SPEC_CLOCK` and with utc-midnight, month-end, year-end and leap-day, before the new spec was added; the 7 "shared catch signups" request examples, new one included, with the same four clocks; `bin/verify --fast` with the new spec (2434 examples, 0 failures, 63 pending; those seen in the output need Azurite). `bin/spec-for` was used with `--list` only: `bin/verify --fast` runs the mapped specs.
+- Test strength, checked by reading: a changed boundary, source word, exclusion or activity source would fail a named example. The diff touches no file in `config/mutation.yml`, so no mutation run applies.
+- No flag on this card. Block and invalid-input paths do not apply: the panel takes no input and shows no angler.
+- Findings: none.
+
+QA history: round 1 pass (2026-12-22).

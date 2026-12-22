@@ -832,7 +832,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-120: Unticking "Share this catch with your crew" does not make a catch private
 - Kind: health
 - Source: developer (found building S2F-160, 2026-12-22)
-- Status: picked (orchestrator 2026-12-22: privacy bug live in production, strategy theme 1)
+- Status: carded (S2F-166; picked by orchestrator 2026-12-22: privacy bug live in production, strategy theme 1)
 - Problem: on the catch edit form an angler unticks "Share this catch with your crew" and saves. The page says "Catch was successfully updated." but the catch stays public, because `md-checkbox` sends nothing when unticked and `app/views/catches/_form.html.erb` has no hidden 0 (the spot form's `want_to_try` box has one).
 - Why anglers would use it: turning a catch private has to work the first time.
 - Evidence: read on main f5ff5f3b: `md_checkbox` (app/builders/material_form_builder.rb:33) renders only the box; `CatchesController#update` keeps `public` when the param is missing. A failing request spec exists on PR 408.
