@@ -136,6 +136,48 @@ RSpec.describe 'Photo uploads', type: :request do
       expect(blobs.map { |blob| [blob.key, blob.filename.to_s, blob.content_type] }).to eq(before)
     end
 
+    # QA (S2F-145): the edit path assigns through the same setter, and the
+    # photo it replaces may be purged before its own re-scrub runs.
+    it 're-scrubs a replacement photo on edit, and the replaced photo leaves nothing to report' do
+      create_catch(upload('gps.jpg', 'image/jpeg'))
+      catch_record = user.catches.last
+      old_blob_id = catch_record.photo.blob.id
+
+      patch catch_path(catch_record), params: { catch: { photo: upload('gps.heic', 'image/heic') } }
+
+      new_blob = catch_record.reload.photo.blob
+      expect(new_blob.id).not_to eq(old_blob_id)
+      expect(ScrubPhotoLocationJob).to have_been_enqueued.with(new_blob.id)
+
+      perform_enqueued_jobs
+
+      expect(PhotoMetadata.exif(new_blob.reload.download)).to include(gps_entries: 0, orientation: 6)
+      expect(Sentry).not_to have_received(:capture_exception).with(anything, hash_including(:extra))
+    end
+
+    # QA (S2F-145): a resized variant built while the stored file still had
+    # its GPS is a copy of the location; after the re-scrub the variant that is
+    # served must be rebuilt from the clean file. Variants are made the way
+    # production makes them (mini_magick, production.rb).
+    it 'serves a resized variant without GPS once the re-scrub has run' do
+      original = [ActiveStorage.variant_processor, ActiveStorage.variant_transformer]
+      ActiveStorage.variant_processor = :mini_magick
+      ActiveStorage.variant_transformer = ActiveStorage::Transformers::ImageMagick
+      create_post(upload('gps.jpg', 'image/jpeg'))
+      photo = user.posts.last.photo
+      leaked = photo.variant(resize_to_limit: [8, 8]).processed
+      expect(PhotoMetadata.exif(leaked.download)[:gps_entries]).to be > 0
+
+      perform_enqueued_jobs
+
+      photo = Post.find(user.posts.last.id).photo
+      expect(photo.blob.variant_records).to be_empty
+      rebuilt = photo.variant(resize_to_limit: [8, 8]).processed
+      expect(PhotoMetadata.exif(rebuilt.download)[:gps_entries]).to eq(0)
+    ensure
+      ActiveStorage.variant_processor, ActiveStorage.variant_transformer = original
+    end
+
     it 'queues no re-scrub for a refused file' do
       create_post(forged_upload('<svg xmlns="http://www.w3.org/2000/svg"/>', 'catch.svg', 'image/svg+xml'))
       expect(flash[:alert]).to include('Photo must be a JPEG')
