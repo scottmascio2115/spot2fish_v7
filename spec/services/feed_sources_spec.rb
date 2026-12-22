@@ -575,5 +575,80 @@ RSpec.describe FeedSources, type: :service do
     it 'returns nothing for an empty page' do
       expect(sources.hydrate([])).to eq([])
     end
+
+    # S2F-138: each example builds the pools, changes a record (or adds a
+    # block), then hydrates the pool's refs on a fresh FeedSources for a freshly
+    # loaded viewer, as the next page request of the same load would
+    # (Blocking#blocked_either_way_ids is memoized on the user instance and
+    # survives #reload).
+    def next_page_sources
+      described_class.new(User.find(viewer.id), anchor_time: anchor_time)
+    end
+
+    def pool_refs(feed = sources)
+      feed.candidate_pools.values.flat_map { |pool| refs(pool) }
+    end
+
+    it 'hydrate drops a catch made private after the pool was built' do
+      kept = public_catch(angler_a)
+      made_private = public_catch(angler_a)
+      trophy = trophy_on(made_private)
+      page = pool_refs
+      expect(page).to include(ref(kept), ref(made_private), ref(trophy))
+
+      # update_column: a normal save re-runs TrophyAwarder, which could delete
+      # the photo-less trophy; the read-side filter is what must drop both.
+      made_private.update_column(:public, false)
+
+      hydrated = next_page_sources.hydrate(page)
+
+      expect(hydrated).to include(kept)
+      expect(hydrated).not_to include(made_private, trophy)
+      expect(Trophy.exists?(trophy.id)).to be(true)
+    end
+
+    it 'hydrate drops a spot made private after the pool was built ' \
+       'unless the viewer owns it or it is shared with them' do
+      kept = spot_of(angler_a, :public)
+      made_private = spot_of(angler_a, :public)
+      shared = spot_of(stranger, :shared).tap { |spot| share!(spot, with: viewer) }
+      own = spot_of(viewer) # private by default
+      page = pool_refs
+      expect(page).to include(ref(kept), ref(made_private), ref(shared))
+
+      made_private.update_column(:visibility, Spot.visibilities[:private_spot])
+      shared.update_column(:visibility, Spot.visibilities[:private_spot])
+
+      hydrated = next_page_sources.hydrate(page + [ref(own)])
+
+      expect(hydrated).to include(kept, shared, own)
+      expect(hydrated).not_to include(made_private)
+      expect(SpotShare.where(spot: shared, user: viewer)).to exist
+    end
+
+    it 'hydrate drops every item of an angler blocked mid-scroll, ' \
+       'in either direction, including a crew recast of their post' do
+      kept = [text_post(angler_a), public_catch(angler_a), spot_of(angler_a, :public),
+              create(:recast, user: angler_a, post: text_post(create(:user)), created_at: at(1800))]
+      # angler_b is blocked by the viewer, stranger blocks the viewer.
+      blocked = [angler_b, stranger].flat_map do |angler|
+        follow!(viewer, angler)
+        post = text_post(angler)
+        [post, video_post(angler), public_catch(angler), trophy_on(public_catch(angler)), spot_of(angler, :public),
+         create(:recast, user: angler, post: text_post(angler_a), created_at: at(1800)),
+         create(:recast, user: angler_a, post: post, created_at: at(1700))]
+      end
+      page = pool_refs
+      expect(page).to include(*(kept + blocked).map { ref(it) })
+
+      block!(viewer, angler_b)
+      block!(stranger, viewer)
+
+      hydrated = next_page_sources.hydrate(page)
+
+      expect(hydrated).to include(*kept)
+      expect(hydrated & blocked).to eq([])
+      expect(hydrated.map { ref(it) }).to eq(page & hydrated.map { ref(it) })
+    end
   end
 end
