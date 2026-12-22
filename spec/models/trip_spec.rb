@@ -4,6 +4,8 @@ require 'rails_helper'
 
 RSpec.describe Trip, type: :model do
   describe '#ordered_spots' do
+    include QueryCounter
+
     let(:owner) { create(:user) }
 
     it "#ordered_spots returns the trip's spots in the order they were added" do

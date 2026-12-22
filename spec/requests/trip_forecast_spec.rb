@@ -162,7 +162,8 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       get forecast_trip_path(trip_with([river, lake]))
 
       spots = frame.css('details.trip-forecast__spot')
-      expect(spots.map { |spot| spot.at_css('.trip-forecast__spot-name').text }).to eq(['Mississippi Bend', 'Lake Harriet'])
+      names = spots.map { |spot| spot.at_css('.trip-forecast__spot-name').text }
+      expect(names).to eq(['Mississippi Bend', 'Lake Harriet'])
       expect(spots.map { |spot| spot.key?('open') }).to eq([true, false])
       expect(spots.last.css('li.trip-forecast__period').size).to eq(2)
     end

@@ -357,8 +357,8 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).to include('Delete Legacy Trip')
       end
 
-        # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query per spot on main; this
-        # card (S2F-155) only orders them and leaves the partial alone.
+      # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query per spot on main; this
+      # card (S2F-155) only orders them and leaves the partial alone.
       it "shows the trip's spot cards in the order they were added", :allow_n_plus_one do
         trip = create(:trip, users: [user], creator: user, name: 'Ordered')
         alpha, bravo, charlie = %w[Alpha Bravo Charlie].map { |name| create(:spot, users: [user], name: name) }
@@ -370,8 +370,8 @@ RSpec.describe 'Trips', type: :request do
         expect(titles).to eq(%w[Charlie Alpha Bravo])
       end
 
-        # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query per spot on main; this
-        # card (S2F-155) only orders them and leaves the partial alone.
+      # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query per spot on main; this
+      # card (S2F-155) only orders them and leaves the partial alone.
       it 'shows the spot cards in the order they were added with trip_forecast off', :allow_n_plus_one do
         allow(FeatureFlag).to receive(:enabled?).and_call_original
         allow(FeatureFlag).to receive(:enabled?).with(:trip_forecast, anything).and_return(false)
