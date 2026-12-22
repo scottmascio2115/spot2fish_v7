@@ -872,3 +872,11 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: the hint under "Share this catch with your crew" lays its icon, text and link out as flex columns.
 - Proposal: wrap the text and link in one element.
 - Value: low  ·  Effort: S
+
+## I-125: On phones the signed-out header squeezes the logo and wraps "Get started"
+- Kind: health
+- Source: visual-reviewer (S2F-160, 2026-12-22)
+- Status: new
+- Problem: on public pages (`/faq`, `/fish`, and soon shared catch links) the phone header draws the logo as a 34 x 40 px oval and breaks "Get started" over two lines. It is the first thing a new visitor sees.
+- Proposal: keep the logo's shape and the button on one line at 320 to 412 px; visual check on three public pages.
+- Value: medium  ·  Effort: S

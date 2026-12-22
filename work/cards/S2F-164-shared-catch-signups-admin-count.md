@@ -119,3 +119,17 @@ Round 1, 2026-12-22. App code tested: `8a3c60f0` (`CI gate` green, all checks li
 - Findings: none.
 
 QA history: round 1 pass (2026-12-22).
+
+## Visual
+Round 1, 2026-12-22. Baseline `origin/main` `32868fd3`, branch `d2d97d5c`, same scratch database. Compared twice, same result both times. The branch is one release behind main (S2F-166, a hidden field on the catch form, nothing visible).
+
+Verdict: pass
+
+Pages, desktop 1280 and phone Pixel 7 412: `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`. 18 of 20 passed; the two that differ are `/admin` at each width.
+
+| Page | Viewport | Class | Notes |
+| --- | --- | --- | --- |
+| `/admin` | desktop, phone | intended | Criterion 1: "`/admin` shows a "Shared catch signups" panel". It sits between Bite reports and Blog views and makes the page 266 px (desktop) and 460 px (phone) taller. Everything above it is pixel-identical. Everything below is the same content moved down (compared side by side; some lines land 1 px higher or lower, because the panel's height is not a whole number of pixels). `tmp/visual/S2F-164/run1/visual-admin-admin-admin-{desktop,mobile}/admin-{expected,actual,diff}.png` |
+
+- Also looked at with non-zero figures, light and dark, at 1280, 412 and 320 px: `tmp/visual/S2F-164/branch/panel-*.png`. Tiles: four in a row on desktop, two by two on a phone, one column at 320 px. 40 px gaps above and below, like its neighbours; no overlap, clipping or low contrast; no sideways scroll at 1280 or 412.
+- Seen, not caused by this card: at 320 px `/admin` is 12 px wider than the screen. Main measures the same.

@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
-risk: null
+risk: hard_stop/high
 pr: 408
 ---
 
@@ -218,3 +218,39 @@ Verdict: pass (the card's criteria). This is not a merge signal: `CI gate` was r
 - The job log's Postgres output shows no error from a trip insert. Other journeys finished during the 10-second wait, so the whole server was not stalled.
 - The trace and server log are in artifact 17537998905 (run 51039654242, kept 7 days); its host is blocked here. `log/test.log` in it would show whether `POST /trips` arrived.
 - Test left unchanged. Suggested for its own card: use `submitForm` for this Save. I-081 is the same journey with a different stall.
+
+## Visual
+Round 1, 2026-12-22. Baseline `origin/main` `32868fd3`, branch `64a2f73d`, same scratch database, `FEATURE_CATCH_SHARE_LINK=on`. Compared twice.
+
+Verdict: pass
+
+**Against main** (desktop 1280, phone Pixel 7 412): `/`, `/discover` signed out; `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/fish`, `/faq`, `/fishing-spot-finder`, `/blog`, `/email_enroll` signed in; `/admin`. 30 of 30 passed in both runs (threshold 1% of pixels). Because the shared head partial changed, `/faq`, `/fish`, `/fishing-spot-finder` and the ordinary 404 (`/fish/no-such-fish`) were also compared signed out: 0 pixels differ. No differences to classify. Maps, charts and `time` elements are masked by the suite.
+
+**New page, no baseline** (`/c/<token>`), at 1280, 412 and 320 px, light and dark, looked at in screenshots and measured:
+- Normal catch, no size and no display name, a long species, angler and city name, and a 100-letter angler name with no spaces: all wrap inside the column; no overlap, clipping or sideways scroll at any width (measured on all 30 captures).
+- The button is a filled Material pill, 48 px high (60 px at 320 px, where its label takes two lines). Text and borders follow the theme in dark mode.
+- The 404: same layout as the ordinary 404, light and dark.
+- Phone width only: a signed-in member's header, and the page under the iOS app's user agent (no web header or footer). Neither shows a problem. Not run in the real iOS app.
+
+**Seen, not caused by this card**: on a phone, the signed-out public header wraps "Get started" to a second line against the logo and squeezes the logo to an oval (34 x 40 px). `/faq` and `/fish` on main measure exactly the same. It is the first thing a visitor with a shared link sees, so it may deserve its own idea.
+
+**Wording, optional**: an unnamed angler reads "Caught by A Spot2fish angler", capital A mid-sentence. The card gives that name; the preview title already lowercases it.
+
+Screenshots: `tmp/visual/S2F-160/` (`baseline/`, `branch/`, `guest-main/`, `guest-branch/`), and `/mnt/project-files/catch-share-link/share-page-desktop.png` and `share-page-phone.png` (2x).
+
+## Risk
+Round 1, 2026-12-22, head `64a2f73d09a24eab4cb76e025c555faa86213854`, base `origin/main` `32868fd3`. No earlier rounds.
+
+Verdict: hard_stop
+
+- Tier high, 65 structural points: auth 20 and config 15 (`config/initializers/rack_attack.rb`), routes 5 (`config/routes.rb`), size 25 (1,209 lines, 27 files).
+- Changed-line coverage 100% (62/62), tier needs 95%. Branch arms 16/16 (`bin/changed-lines-coverage --only ruby`).
+- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml`. The diff appends one entry, `catch_share_link` (`class: privacy`), after `personal_bests` and edits no other line. No other gate file is in the diff (`spec/support/route_access.rb` and `docs/app_map.yml` are not gate files to the script). This is the expected stop: `## Log` records Scott's approval of the entry on 2026-12-21, starting off, with every rollout stage still asking him. The releaser re-checks it; this score does not clear it.
+- Test gaps: none (the script lists none while a hard stop stands; checked by hand against the diff and the card's six criteria, no raise).
+- CI on the head: `CI gate` success (26 check runs succeeded, 8 skipped as "already passed", none failed), RSpec (system and non-system), Playwright, XCUITest and Storage specs included.
+- Local run: non-system specs only (system specs left to CI), 3 parallel groups, 5,884 examples, merged coverage 97.87% lines and 91.29% branches. One failure, `spec/redis/tls_spec.rb:18`, came from my setup (I gave the group its own Redis database, the spec's TLS URL is fixed at 15); it passed 4 of 4 rerun with the default. 63 examples pending here for want of Azurite; CI's storage job passed.
+
+Not gaps, still open:
+- `## Review` still reads `changes` (round 2, on `42110f1d`; its finding was the red gate, now green on this head). `64a2f73d` adds 48 lines to `spec/requests/catch_shares_spec.rb` after that review.
+- The trips journey failure seen on `42110f1d` did not recur on this head; its cause is still unknown (`## QA`).
+- The two LOW privacy findings are due before or with S2F-162 (`## Privacy`). `app/`, `config/` and `lib/` are unchanged since the audited `073741f5`.
