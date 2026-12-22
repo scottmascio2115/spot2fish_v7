@@ -336,10 +336,14 @@ features:
       Personal bests (S2F-150): PersonalBests ranks an angler's measured
       catches of a species (length, weight, newer, id), computed at render
       time, never stored; SpotPatterns uses the same sort key. Behind
-      personal_bests: catches#index and the owner's own catches#show set
-      @personal_bests (one query a page) and the card shows a PB chip
-      (CatchesHelper#personal_best_chip?, never a lookup of its own, so no
-      chip and no query in the feed or on profiles); create/update/destroy
+      personal_bests: catches#index and catches#show set @personal_bests (one
+      query a page) and the card shows a PB chip
+      (CatchesHelper#personal_best_chip?, never a lookup of its own);
+      S2F-152: the feed, the profile timeline and catches#show show the chip
+      to other viewers too, via PersonalBests.for_viewer /
+      for_catches(catches, viewer:), where a non-owner ranks only the owner's
+      public, not-under-review measured catches (winner and two-catch count),
+      the owner the full ranking; create/update/destroy
       wrap the save in PersonalBests::Change for the "New personal best" /
       "Ties your personal best" notice line and stream-replace the cards
       whose PB status changed.
@@ -469,6 +473,9 @@ features:
       catch privacy and Spot.visible_to(viewer) as WHERE clauses on its one
       query per type, so an item reported, made private or blocked mid-scroll
       drops (a short page; never refilled, never duplicated).
+      @personal_bests sits next to @comment_preload; computed after
+      composition, from the page's Catch items only, so it never changes the
+      page or its order (S2F-152, flag personal_bests for the viewer).
       WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
       card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
       ?type= or paged requests, and it never touches seed/at/sources/items;
@@ -634,6 +641,8 @@ features:
     skills: [frontend]
     notes: >-
       Render avatars with avatar_tag. Uploads go through photo moderation.
+      The timeline sets @personal_bests after @comment_preload (PB chip on
+      public catches, one query a page, none for a blocked angler; S2F-152).
       The Emails fieldset posts user[email_preferences][<type>] = "0"/"1"
       (hidden "0" first). EmailPreferences::SWITCH_FLAGS maps each type
       to the flag that shows its switch (winback -> winback_email,

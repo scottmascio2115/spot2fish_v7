@@ -107,7 +107,7 @@ RSpec.describe PersonalBests do
 
       expect(best).to be_present
       expect(pb).to be_nil
-      expect(described_class.for_catches(user.catches.to_a).pb?(best)).to be(false)
+      expect(described_class.for_catches(user.catches.to_a, viewer: user).pb?(best)).to be(false)
     end
 
     it 'the winner is a PB once a second measured catch exists' do
@@ -152,10 +152,10 @@ RSpec.describe PersonalBests do
       small = log(length: 10)
       big = log(length: 16)
       lone_bass = log(length: 20, fish: bass)
-      theirs_small = log(length: 30, user: other)
-      theirs_big = log(length: 31, user: other)
+      theirs_small = log(length: 30, user: other, public: true)
+      theirs_big = log(length: 31, user: other, public: true)
 
-      result = described_class.for_catches([small, big, lone_bass, theirs_small, theirs_big])
+      result = described_class.for_catches([small, big, lone_bass, theirs_small, theirs_big], viewer: user)
 
       expect([small, big, lone_bass, theirs_small, theirs_big].map { |c| result.pb?(c) })
         .to eq([false, true, false, false, true])
@@ -165,28 +165,95 @@ RSpec.describe PersonalBests do
       small = log(length: 10)
       big = log(length: 16)
 
-      result = described_class.for_catches([small])
+      result = described_class.for_catches([small], viewer: user)
 
       expect(result.pb?(small)).to be(false)
       expect(result.pb?(big)).to be(true)
     end
 
-    it 'uses one query for a page of catches across anglers and species' do
-      anglers = create_list(:user, 3)
+    # S2F-152 extends S2F-150's one-query example: the viewer is one of the
+    # anglers (full ranking) and the others are ranked on public catches only.
+    it '.for_catches(catches, viewer:) answers pb? for several anglers in one query' do
+      anglers = [user] + create_list(:user, 3)
       fishes = [crappie, bass, create(:fish)]
-      page = anglers.product(fishes).flat_map do |angler, fish|
-        [log(user: angler, fish: fish, length: 10), log(user: angler, fish: fish, length: 12)]
+      page = anglers.product(fishes, [10, 12]).map do |angler, fish, length|
+        log(user: angler, fish: fish, length: length, public: true)
       end
+      hidden = anglers.map { |angler| log(user: angler, length: 30) }
 
       result = nil
-      expect(count_queries { result = described_class.for_catches(page) }).to eq(1)
-      expect(page.count { |c| result.pb?(c) }).to eq(9)
+      expect(count_queries { result = described_class.for_catches(page, viewer: user) }).to eq(1)
+      # The viewer's own crappie PB is their private 30 in; the others' is their public 12 in.
+      expect(page.count { |c| result.pb?(c) }).to eq(11)
+      expect(hidden.map { |c| result.pb?(c) }).to eq([true, false, false, false])
     end
 
     it 'queries nothing for an empty page' do
       result = nil
-      expect(count_queries { result = described_class.for_catches([]) }).to eq(0)
+      viewer = user
+      expect(count_queries { result = described_class.for_catches([], viewer: viewer) }).to eq(0)
       expect(result.pb?(log(length: 1))).to be(false)
+    end
+  end
+
+  # S2F-152: to a viewer who is not the owner, only the owner's public,
+  # not-under-review measured catches rank (winner and two-catch count alike).
+  describe '.for_catches with a viewer' do
+    let(:viewer) { create(:user) }
+
+    it '.for_catches with a non-owner viewer ranks only public, not-under-review catches' do
+      log(length: 10, public: true)
+      shown = log(length: 15, public: true)
+      log(length: 20, public: false)
+      reviewed = log(length: 25, public: true)
+      create(:report, reportable: reviewed)
+
+      result = described_class.for_catches([shown], viewer: viewer)
+
+      expect(result.pb?(shown)).to be(true)
+      expect(result.ids).to eq(Set[shown.id])
+    end
+
+    it '.for_catches with a non-owner viewer counts only public, not-under-review catches ' \
+       'toward the two-catch minimum' do
+      shown = log(length: 15, public: true)
+      log(length: 9, public: false)
+      reviewed = log(length: 8, public: true)
+      create(:report, reportable: reviewed)
+
+      expect(described_class.for_catches([shown], viewer: viewer).ids).to be_empty
+
+      second = log(length: 12, public: true)
+      expect(described_class.for_catches([shown, second], viewer: viewer).ids).to eq(Set[shown.id])
+    end
+
+    it '.for_catches with a nil viewer ranks like any other non-owner' do
+      shown = log(length: 15, public: true)
+      log(length: 12, public: true)
+      log(length: 20, public: false)
+
+      expect(described_class.for_catches([shown], viewer: nil).ids).to eq(Set[shown.id])
+    end
+
+    it '.for_catches with the owner as viewer keeps the full ranking (S2F-150 results unchanged)' do
+      shown = log(length: 15, public: true)
+      private_best = log(length: 20, public: false)
+      reviewed = log(length: 25, public: true)
+      create(:report, reportable: reviewed)
+
+      result = described_class.for_catches([shown, private_best], viewer: user)
+
+      expect(result.ids).to eq(Set[reviewed.id])
+      expect(result.ids).to eq(described_class.new(user).pb_for(crappie.id).then { |pb| Set[pb.id] })
+    end
+
+    it 'a resolved report no longer hides a catch from the ranking' do
+      shown = log(length: 15, public: true)
+      log(length: 12, public: true)
+      cleared = log(length: 25, public: true)
+      create(:report, reportable: cleared, status: :dismissed)
+
+      expect(described_class.for_catches([shown], viewer: viewer).ids).to eq(Set[cleared.id])
     end
   end
 
