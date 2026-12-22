@@ -86,7 +86,7 @@ RSpec.describe RuboCop::Cop::Spot2fish::DisableNeedsReason, :config do
     expect_offense(<<~RUBY)
       # Safe: viewable_by? on the next line refuses a spot the user cannot see.
       Spot.find(params[:spot_id]) # rubocop:disable Spot2fish/UnscopedParamsFinder
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{msg}
     RUBY
   end
 
