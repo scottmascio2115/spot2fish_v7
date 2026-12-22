@@ -54,7 +54,7 @@ RSpec.describe 'Share re-check note', type: :request do
     expect(check.map { |link| [link.text.squish, link['href'], link['class']] })
       .to eq([['Check my shared catches', shared_catches_path, 'm3-btn m3-btn--filled']])
     dismiss = note.css('button')
-    expect(dismiss.map { |button| [button.text.squish, button['class']] }).to eq([['Dismiss', 'm3-btn m3-btn--text']])
+    expect(dismiss.map { |button| [button.text.squish, button['class']] }).to eq([['Dismiss', 'm3-btn m3-btn--tonal']])
     form = note.at_css('form')
     expect(form['action']).to eq(note_shared_catches_path)
     expect(form.at_css('input[name="_method"]')['value']).to eq('delete')

@@ -241,6 +241,21 @@ RSpec.describe 'Shared catches', type: :request do
       expect(response.body).to include('Private now')
       expect(shared.reload.public).to be(false)
     end
+
+    it 'goes to the logbook, not the hidden list, with the flag off' do
+      flag_off
+      shared = log_catch('snook')
+      sign_in angler
+
+      patch shared_catch_path(shared)
+
+      expect(response).to redirect_to(catches_path)
+      expect(response).to have_http_status(:see_other)
+      expect(shared.reload.public).to be(false)
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(flash[:alert]).to be_nil
+    end
   end
 
   describe 'DELETE /shared_catches/note' do
