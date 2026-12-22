@@ -221,6 +221,19 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
       expect(sentry_error_events).to be_empty
     end
 
+    it 'sends no error event when a signed-in non-admin tries the Sentry test endpoint, old or new address' do
+      sign_in create(:user)
+
+      expect { get '/sentry_test?lat=27.951234', headers: headers }.not_to raise_error
+      expect(response).to have_http_status(:moved_permanently)
+      expect { follow_redirect!(headers: headers) }.not_to raise_error
+      expect(response).to redirect_to(root_path)
+
+      transactions = sentry_transactions.map { |t| sent(t)['transaction'] }
+      expect(transactions).to include('Admin::SentryTestsController#show')
+      expect(sentry_error_events).to be_empty
+    end
+
     it 'sends events and transactions only: no logs, metrics or sessions' do
       fail_request
       Sentry.get_current_client.flush
