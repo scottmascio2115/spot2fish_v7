@@ -255,4 +255,80 @@ RSpec.describe PersonalBests do
       expect(announce(log(length: 15), nil)).to be_nil
     end
   end
+
+  # S2F-151: the logbook's "Your species" list.
+  describe '#species_summary' do
+    def summary = described_class.new(user).species_summary
+
+    it '#species_summary counts each species once, private catches included' do
+      log(length: 12, public: true)
+      log(length: nil, public: false)
+      log(weight: 1, fish: bass, public: false)
+      log(length: 40, user: create(:user))
+
+      rows = summary
+
+      expect(rows.size).to eq(2)
+      expect(rows.to_h { |row| [row.name, row.catch_count] }).to eq('Black Crappie' => 2, 'Largemouth Bass' => 1)
+    end
+
+    it '#species_summary uses the shared ranking' do
+      log(length: 14, weight: 9)
+      log(length: 15, weight: 1, at: 3.days.ago)
+      heavier = log(length: 15, weight: 2.5, at: Time.zone.local(2026, 3, 4, 9, 0, 0))
+      log(length: nil, weight: nil, at: 1.minute.ago)
+
+      row = summary.sole
+
+      expect(row).to have_attributes(fish_id: crappie.id, catch_count: 4, best_id: heavier.id, length: 15.0,
+                                     weight: 2.5, caught_at: heavier.caught_at)
+      expect(row.best_id).to eq(described_class.new(user).best_for(crappie.id).id)
+      expect(row.best?).to be(true)
+    end
+
+    it '#species_summary shows a best with a single measured catch' do
+      only = log(weight: 2.4)
+
+      expect(summary.sole).to have_attributes(best_id: only.id, length: nil, weight: 2.4, best?: true)
+    end
+
+    it '#species_summary has no best for a species without a length or weight' do
+      log(length: nil, weight: nil)
+      log(length: nil, weight: nil, at: 2.days.ago)
+
+      expect(summary.sole).to have_attributes(catch_count: 2, best_id: nil, length: nil, weight: nil,
+                                              caught_at: nil, best?: false)
+    end
+
+    it '#species_summary orders by species name' do
+      walleye = create(:fish, name: 'Walleye')
+      bluegill = create(:fish, name: 'bluegill')
+      log(length: 1, fish: walleye)
+      log(length: 1, fish: bass)
+      log(length: 1, fish: bluegill)
+      log(length: 1)
+
+      expect(summary.map(&:name)).to eq(['Black Crappie', 'bluegill', 'Largemouth Bass', 'Walleye'])
+    end
+
+    it '#species_summary is empty without catches' do
+      log(length: 10, user: create(:user))
+
+      expect(summary).to eq([])
+    end
+
+    it '#species_summary runs at most two queries' do
+      fishes = [crappie, bass] + create_list(:fish, 4)
+      fishes.each_with_index do |fish, i|
+        log(fish: fish, length: 10 + i)
+        log(fish: fish, weight: i + 1)
+        log(fish: fish)
+      end
+
+      rows = nil
+      expect(count_queries { rows = summary }).to be <= 2
+      expect(rows.size).to eq(6)
+      expect(rows.map(&:catch_count).uniq).to eq([3])
+    end
+  end
 end

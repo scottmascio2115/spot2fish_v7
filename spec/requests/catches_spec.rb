@@ -1204,6 +1204,193 @@ RSpec.describe 'Catches', type: :request do
       end
     end
 
+    # S2F-151 (flag personal_bests): the owner's "Your species" list on the logbook.
+    describe 'Your species' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:crappie) { create(:fish, name: 'black crappie') }
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      def log(length: nil, weight: nil, at: 1.day.ago, **attrs)
+        create(:catch, user: user, fish: crappie, spot: nil, length: length, weight: weight, caught_at: at, **attrs)
+      end
+
+      def page = Nokogiri::HTML(response.body)
+
+      def section = page.at_css('details#your_species')
+
+      def rows = section.css('li.m3-species-summary__row')
+
+      def row_for(name) = rows.find { |row| row.text.include?(name) }
+
+      def flag_off!
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, anything).and_return(false)
+      end
+
+      it 'GET /catches shows Your species with the count of distinct species across all pages' do
+        species = create_list(:fish, 3)
+        21.times { |i| log(fish: species[i % 3], length: 5 + i, at: (i + 1).days.ago) }
+        log(fish: crappie, public: false, at: 30.days.ago)
+
+        get catches_path
+
+        expect(response).to have_http_status(:ok)
+        expect(page.css('turbo-frame#catches turbo-frame[id^="catch_"]').size).to eq(20)
+        expect(section).to be_present
+        expect(section['open']).to be_nil
+        expect(section.at_css('summary').text.squish).to eq('Your species · 4')
+        expect(rows.size).to eq(4)
+        expect(section.ancestors('turbo-frame')).to be_empty
+        # Above the catch list.
+        expect(response.body.index('id="your_species"')).to be < response.body.index('id="catches"')
+      end
+
+      it 'GET /catches with no catches has no Your species section' do
+        create(:catch, user: create(:user), fish: crappie)
+
+        queries = sql_queries { get catches_path }
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_nil
+        expect(response.body).not_to include('Your species')
+        expect(response.body).to include('No catches logged yet')
+        expect(queries.grep(/ROW_NUMBER/)).to be_empty
+      end
+
+      it 'Your species rows show count, best length/weight and date; unmeasured species say No size logged yet' do
+        bass = fish
+        walleye = create(:fish, name: 'Walleye')
+        log(length: 12, weight: 1.5, at: 5.days.ago)
+        log(length: 15, at: Time.zone.local(2026, 3, 4, 9, 0, 0))
+        log(length: nil, weight: nil)
+        log(weight: 2.4, fish: bass, at: Time.zone.local(2026, 11, 2, 9, 0, 0))
+        log(fish: walleye)
+        log(fish: walleye)
+
+        get catches_path
+
+        expect(rows.map { |row| row.at_css('.m3-species-summary__name').text.squish })
+          .to eq(['Black Crappie', 'Largemouth Bass', 'Walleye'])
+        expect(row_for('Black Crappie').text.squish).to include('3 catches', 'Best: 15 in · — · Mar 4, 2026')
+        expect(row_for('Largemouth Bass').text.squish).to include('1 catch', 'Best: — · 2.4 lb · Nov 2, 2026')
+        expect(row_for('Largemouth Bass').text).not_to include('1 catches')
+        expect(row_for('Walleye').text.squish).to include('2 catches', 'No size logged yet')
+        expect(row_for('Walleye').text).not_to include('Best:')
+        expect(row_for('Black Crappie').text).not_to include('No size logged yet')
+      end
+
+      it 'Your species rows print length and weight together on a fully measured best' do
+        log(length: 18.5, weight: 3.25, at: Time.zone.local(2026, 2, 28, 9, 0, 0))
+
+        get catches_path
+
+        expect(rows.sole.text.squish).to include('1 catch', 'Best: 18.5 in · 3.25 lb · Feb 28, 2026')
+      end
+
+      it 'Your species row links to the best catch' do
+        log(length: 12)
+        best = log(length: 15)
+        walleye = create(:fish, name: 'Walleye')
+        log(fish: walleye)
+
+        get catches_path
+
+        expect(row_for('Black Crappie').css('a').pluck('href')).to eq([catch_path(best)])
+        expect(row_for('Walleye').css('a')).to be_empty
+      end
+
+      it "Your species only lists current_user's catches" do
+        other = create(:user)
+        log(length: 10)
+        create(:catch, user: other, fish: fish, length: 40, public: true)
+        create(:catch, user: other, fish: crappie, length: 50, public: true)
+
+        get catches_path
+
+        expect(section.at_css('summary').text.squish).to eq('Your species · 1')
+        expect(rows.sole.text).to include('Best: 10 in')
+        expect(response.body).not_to include('Largemouth Bass')
+      end
+
+      it 'Your species never names a spot' do
+        own_spot = create(:spot, users: [user], name: 'Honey Hole Cove')
+        log(length: 10, spot: own_spot)
+
+        get catches_path
+
+        expect(section.text).not_to include('Honey Hole Cove')
+      end
+
+      it 'GET /catches/:id has no Your species section' do
+        best = log(length: 15)
+
+        get catch_path(best)
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_nil
+        expect(response.body).not_to include('Your species')
+      end
+
+      it 'the feed and discover have no Your species section' do
+        log(length: 15, public: true)
+        log(length: 12, public: true)
+
+        %w[/feed /discover].each do |path|
+          get path
+
+          expect(response).to have_http_status(:ok)
+          expect(section).to be_nil
+          expect(response.body).not_to include('Your species')
+        end
+      end
+
+      it 'GET /catches?page=2 as a frame request of the catches frame skips the section and its query' do
+        21.times { |i| log(length: i + 1, at: (i + 1).hours.ago) }
+
+        queries = sql_queries { get catches_path(page: 2), headers: { 'Turbo-Frame' => 'catches' } }
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_nil
+        # The PB chips' ranking still runs; the summary's (it joins the species names) does not.
+        expect(queries.grep(/ROW_NUMBER/).grep(/fishes/)).to be_empty
+
+        get catches_path(page: 2)
+
+        expect(section.at_css('summary').text.squish).to eq('Your species · 1')
+      end
+
+      it 'GET /catches with many species raises no N+1' do
+        species = create_list(:fish, 8)
+        species.each_with_index do |kind, i|
+          log(fish: kind, length: 10 + i)
+          log(fish: kind, weight: i + 1)
+          log(fish: kind)
+        end
+
+        queries = sql_queries { get catches_path }
+
+        expect(response).to have_http_status(:ok)
+        expect(rows.size).to eq(8)
+        # One for the PB chips, one for the summary (species names joined in).
+        expect(queries.grep(/ROW_NUMBER/).size).to eq(2)
+      end
+
+      it 'with personal_bests off: no Your species section' do
+        flag_off!
+        log(length: 15)
+
+        queries = sql_queries { get catches_path }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Black Crappie')
+        expect(section).to be_nil
+        expect(response.body).not_to include('Your species')
+        expect(queries.grep(/ROW_NUMBER/)).to be_empty
+      end
+    end
+
     describe 'GET /catches/:id (visibility)' do
       it 'GET /catches/:id of a deleted catch redirects with Record not found' do
         mine = create(:catch, user: user, fish: fish, spot: spot)
