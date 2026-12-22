@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
-  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -2694,9 +2694,22 @@ test.describe('angler journeys', () => {
     await angler.goto('/catches');
     const card = shareCard(angler, id);
     const link = new URL(path, angler.url()).href;
+    // Where each button of the card sits, measured from the card's own corner:
+    // what a tap shows must not move one from under the finger.
+    const buttonPlaces = () => card.evaluate((frame) => {
+      const corner = frame.querySelector('.m3-spot-card')!.getBoundingClientRect();
+      return [...frame.querySelectorAll('.m3-spot-card__actions .m3-btn')].map((button) => {
+        const box = button.getBoundingClientRect();
+        return { text: button.textContent!.trim(), left: Math.round(box.left - corner.left), top: Math.round(box.top - corner.top) };
+      });
+    });
+    await fontsReady(angler);
+    const before = await buttonPlaces();
+    expect(before).toHaveLength(3);
 
     await shareButton(card, fish!.name).click();
     await expect(card.getByRole('status')).toHaveText('Link copied');
+    expect(await buttonPlaces(), '"Link copied" moves no button').toEqual(before);
     expect(await angler.evaluate(() => navigator.clipboard.readText())).toBe(link);
     await expect(card.getByRole('textbox')).toHaveCount(0);
 
@@ -2708,6 +2721,7 @@ test.describe('angler journeys', () => {
     const field = card.getByRole('textbox', { name: 'Link to this catch' });
     await expect(field).toBeVisible();
     await expect(field).toBeFocused();
+    expect(await buttonPlaces(), 'the link field moves no button').toEqual(before);
     await expect(field).toHaveValue(link);
     await expect(field).not.toBeEditable();
     expect(await field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0))).toBe(link);
