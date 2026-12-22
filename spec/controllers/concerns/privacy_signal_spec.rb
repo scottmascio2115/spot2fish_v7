@@ -7,6 +7,7 @@ require 'rails_helper'
 # spec/requests/analytics_signal_spec.rb.
 RSpec.describe PrivacySignal, type: :controller do
   controller(ActionController::Base) do
+    before_action { response.headers['Vary'] = params[:vary] if params[:vary] }
     include PrivacySignal
 
     def index
@@ -48,6 +49,14 @@ RSpec.describe PrivacySignal, type: :controller do
     request.headers['DNT'] = '1'
     get :index
     expect(response.body).to eq('true')
+  end
+
+  it 'names both headers in Vary, after any the response already has' do
+    get :show, params: { id: 1 }
+    expect(response.headers['Vary']).to start_with('DNT, Sec-GPC')
+
+    get :show, params: { id: 1, vary: 'Accept-Encoding' }
+    expect(response.headers['Vary']).to start_with('Accept-Encoding, DNT, Sec-GPC')
   end
 
   it 'is not an action of the controllers that include it' do

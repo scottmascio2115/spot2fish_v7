@@ -4,8 +4,8 @@ require 'rails_helper'
 
 # A browser that sends Do Not Track or Global Privacy Control loads no
 # analytics (S2F-170; the privacy policy says so). The tags render in
-# production only, so it is stubbed, as in font_loading_spec.rb. Stored copies
-# are in public_pages_http_cache_spec.rb.
+# production only, so it is stubbed, as in font_loading_spec.rb. The publicly
+# cached pages' stored copies are in public_pages_http_cache_spec.rb.
 RSpec.describe 'Analytics and the privacy signals', type: :request do
   before { allow(Rails.env).to receive(:production?).and_return(true) }
 
@@ -19,6 +19,47 @@ RSpec.describe 'Analytics and the privacy signals', type: :request do
 
       expect(response).to have_http_status(name == 'the public 404 page' ? :not_found : :ok), name
       yield name
+    end
+  end
+
+  # Back may reuse a stored copy without asking the server, even one sent as
+  # "private, revalidate": only Vary stops it when the signal has changed since.
+  describe 'a copy the browser stored' do
+    def vary
+      response.headers['Vary'].to_s.split(/,\s*/)
+    end
+
+    it 'names both headers in Vary on every page that can render analytics' do
+      [{}, { 'DNT' => '1' }, { 'Sec-GPC' => '1' }].each do |headers|
+        each_page(headers) do |name|
+          expect(vary).to include('DNT', 'Sec-GPC'), "#{name} with #{headers}: Vary is #{vary}"
+          expect(vary).to eq(vary.uniq)
+        end
+        sign_out :user
+      end
+
+      get terms_and_conditions_path
+      expect(vary).to include('DNT', 'Sec-GPC')
+    end
+
+    it 'names them when a refused form is shown again' do
+      post user_session_path, params: { user: { email: 'nobody@example.test', password: 'wrong-password' } }
+      follow_redirect! if response.redirect?
+      expect(response.body).to include('user[password]')
+      expect(vary).to include('DNT', 'Sec-GPC')
+
+      post user_registration_path, params: { user: { email: 'not-an-address', password: 'x' } }
+      follow_redirect! if response.redirect?
+      expect(response.body).to include('user[password]')
+      expect(vary).to include('DNT', 'Sec-GPC')
+    end
+
+    it 'names them on a 304 of a page that is not publicly cached' do
+      get terms_and_conditions_path
+      get terms_and_conditions_path, headers: { 'If-None-Match' => response.headers['ETag'] }
+
+      expect(response).to have_http_status(:not_modified)
+      expect(vary).to include('DNT', 'Sec-GPC')
     end
   end
 
