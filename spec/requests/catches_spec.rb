@@ -880,6 +880,330 @@ RSpec.describe 'Catches', type: :request do
       end
     end
 
+    # S2F-150 (flag personal_bests): the PB chip on the owner's own cards and
+    # the "New personal best" line on save.
+    describe 'personal bests' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:crappie) { create(:fish, name: 'Black Crappie') }
+      let(:turbo_stream) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      # attrs may name another user: or fish:.
+      def log(length: nil, weight: nil, at: 1.day.ago, **attrs)
+        create(:catch, user: user, fish: crappie, spot: nil, length: length, weight: weight, caught_at: at, **attrs)
+      end
+
+      def catch_form(length: nil, weight: nil, fish: crappie)
+        { catch: { fish_id: fish.id, length: length.to_s, weight: weight.to_s,
+                   caught_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M') } }
+      end
+
+      # Turbo stream bodies come back as a String from parsed_body.
+      def page
+        Nokogiri::HTML(response.parsed_body.to_s)
+      end
+
+      def chips
+        page.css('[aria-label^="Personal best"]')
+      end
+
+      def chip_frame_ids
+        chips.map { |chip| chip.ancestors('turbo-frame').first['id'] }
+      end
+
+      def flag_off!
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, anything).and_return(false)
+      end
+
+      def stream_replacements
+        page.css('turbo-stream[action="replace"]').pluck('target')
+      end
+
+      describe 'POST /catches' do
+        it 'POST /catches announces a new personal best with the old value and month' do
+          log(length: 12, at: Time.zone.local(2026, 3, 14))
+          log(length: 9)
+
+          post catches_path, params: catch_form(length: 15)
+
+          expect(response).to redirect_to(catches_path)
+          expect(flash[:notice])
+            .to eq('Catch was successfully logged. New personal best Black Crappie: 15 in (was 12 in, March 2026).')
+        end
+
+        it 'POST /catches announces a weight record when no catch of the species has a length' do
+          log(weight: 2, at: Time.zone.local(2025, 11, 2))
+
+          post catches_path, params: catch_form(weight: 2.4)
+
+          expect(flash[:notice]).to end_with('New personal best Black Crappie: 2.4 lb (was 2 lb, November 2025).')
+        end
+
+        it 'POST /catches announces a tie' do
+          log(length: 15)
+
+          post catches_path, params: catch_form(length: 15)
+
+          expect(flash[:notice]).to eq('Catch was successfully logged. Ties your personal best Black Crappie: 15 in.')
+        end
+
+        it 'POST /catches says nothing for a smaller catch, a catch without a size ' \
+           'or the first measured catch of a species' do
+          post catches_path, params: catch_form(length: 12)
+          expect(flash[:notice]).to eq('Catch was successfully logged.')
+
+          post catches_path, params: catch_form(length: 10)
+          expect(flash[:notice]).to eq('Catch was successfully logged.')
+
+          post catches_path, params: catch_form
+          expect(flash[:notice]).to eq('Catch was successfully logged.')
+        end
+
+        it "POST /catches ignores another angler's bigger and smaller catches" do
+          log(length: 30, user: create(:user))
+          log(length: 5, user: create(:user))
+
+          post catches_path, params: catch_form(length: 12)
+
+          expect(flash[:notice]).to eq('Catch was successfully logged.')
+        end
+
+        it 'POST /catches with personal_bests off adds no personal best line' do
+          flag_off!
+          log(length: 12)
+
+          post catches_path, params: catch_form(length: 15)
+          expect(flash[:notice]).to eq('Catch was successfully logged.')
+
+          post catches_path, params: catch_form(length: 20), headers: turbo_stream
+          expect(response.body).not_to include('personal best')
+          expect(stream_replacements).to be_empty
+          expect(chips).to be_empty
+        end
+
+        it 'POST /catches (turbo_stream) replaces the previous PB card' do
+          log(length: 9)
+          previous = log(length: 12)
+
+          post catches_path, params: catch_form(length: 15), headers: turbo_stream
+
+          created = user.catches.order(:id).last
+          expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+          expect(response.body).to include('New personal best Black Crappie: 15 in')
+          expect(stream_replacements).to eq(["catch_#{previous.id}"])
+          replaced = page.at_css(%(turbo-stream[target="catch_#{previous.id}"]))
+          expect(replaced.to_html).not_to include('Personal best')
+          expect(chip_frame_ids).to eq(["catch_#{created.id}"])
+          expect(chips.first['aria-label']).to eq('Personal best Black Crappie')
+        end
+
+        it 'POST /catches (turbo_stream) gives the first catch its chip when a smaller second one arrives' do
+          first = log(length: 12)
+
+          post catches_path, params: catch_form(length: 10), headers: turbo_stream
+
+          expect(stream_replacements).to eq(["catch_#{first.id}"])
+          expect(chip_frame_ids).to eq(["catch_#{first.id}"])
+        end
+
+        it 'a failed save announces nothing' do
+          log(length: 12)
+
+          post catches_path, params: { catch: catch_form(length: 15)[:catch].merge(caught_at: '') }
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.body).not_to include('personal best')
+        end
+      end
+
+      describe 'PATCH /catches/:id' do
+        it 'PATCH /catches/:id announces a catch edited up to a personal best' do
+          log(length: 12, at: Time.zone.local(2026, 6, 1))
+          small = log(length: 10)
+
+          patch catch_path(small), params: { catch: { length: '16' } }
+
+          expect(flash[:notice])
+            .to eq('Catch was successfully updated. New personal best Black Crappie: 16 in (was 12 in, June 2026).')
+        end
+
+        it 'PATCH /catches/:id announces a catch edited up to a tie' do
+          log(length: 12, at: 2.days.ago)
+          small = log(length: 10, at: 1.day.ago)
+
+          patch catch_path(small), params: { catch: { length: '12' } }
+
+          expect(flash[:notice]).to eq('Catch was successfully updated. Ties your personal best Black Crappie: 12 in.')
+        end
+
+        it 'PATCH /catches/:id editing the PB and keeping it the winner says nothing' do
+          log(length: 12)
+          best = log(length: 15)
+
+          patch catch_path(best), params: { catch: { length: '18', notes: 'bigger than I thought' } }
+
+          expect(flash[:notice]).to eq('Catch was successfully updated.')
+        end
+
+        it 'PATCH /catches/:id editing the PB down moves the chip to the runner-up' do
+          runner_up = log(length: 12)
+          best = log(length: 15)
+
+          patch catch_path(best), params: { catch: { length: '10' } }, headers: turbo_stream
+
+          expect(response.body).not_to include('personal best')
+          expect(stream_replacements).to contain_exactly("catch_#{best.id}", "catch_#{runner_up.id}")
+          expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
+        end
+
+        it 'PATCH /catches/:id (turbo_stream) replaces the runner-up card when the PB is edited down' do
+          runner_up = log(length: 12)
+          best = log(length: 15)
+
+          patch catch_path(best), params: { catch: { length: '10' } }, headers: turbo_stream
+
+          runner_stream = page.at_css(%(turbo-stream[action="replace"][target="catch_#{runner_up.id}"]))
+          expect(runner_stream.to_html).to include('aria-label="Personal best Black Crappie"')
+        end
+
+        it 'PATCH /catches/:id removing the PB sizes or changing its species ' \
+           'gives the runner-up the chip, with no line' do
+          runner_up = log(length: 12)
+          best = log(length: 15)
+
+          patch catch_path(best), params: { catch: { length: '', weight: '' } }, headers: turbo_stream
+          expect(response.body).not_to include('personal best')
+          expect(chip_frame_ids).to eq([])
+          expect(stream_replacements).to contain_exactly("catch_#{best.id}")
+
+          best.reload.update!(length: 15)
+          log(length: 11)
+          patch catch_path(best), params: { catch: { fish_id: fish.id } }, headers: turbo_stream
+          expect(response.body).not_to include('personal best')
+          expect(stream_replacements).to contain_exactly("catch_#{best.id}", "catch_#{runner_up.id}")
+          expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
+        end
+
+        it 'PATCH /catches/:id with personal_bests off adds no personal best line' do
+          flag_off!
+          log(length: 12)
+          small = log(length: 10)
+
+          patch catch_path(small), params: { catch: { length: '16' } }, headers: turbo_stream
+
+          expect(response.body).not_to include('personal best')
+          expect(chips).to be_empty
+        end
+      end
+
+      describe 'DELETE /catches/:id' do
+        it 'DELETE /catches/:id (turbo_stream) gives the chip to the runner-up' do
+          log(length: 9)
+          runner_up = log(length: 12)
+          best = log(length: 15)
+
+          delete catch_path(best), headers: turbo_stream
+
+          expect(response.body).to include(%(<turbo-stream action="remove" target="catch_#{best.id}">))
+          expect(stream_replacements).to eq(["catch_#{runner_up.id}"])
+          expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
+        end
+
+        it 'DELETE /catches/:id with personal_bests off replaces nothing' do
+          flag_off!
+          log(length: 9)
+          log(length: 12)
+          best = log(length: 15)
+
+          delete catch_path(best), headers: turbo_stream
+
+          expect(stream_replacements).to be_empty
+        end
+      end
+
+      describe 'GET /catches' do
+        it 'GET /catches marks only the personal best with the PB chip' do
+          log(length: 9)
+          best = log(length: 15)
+          log(length: 12)
+          log(length: 20, fish: fish)
+
+          get catches_path
+
+          expect(chip_frame_ids).to eq(["catch_#{best.id}"])
+          expect(chips.first['aria-label']).to eq('Personal best Black Crappie')
+          expect(chips.first.ancestors('h5').first.text).to include('Black Crappie', 'PB')
+        end
+
+        it 'GET /catches with personal_bests off shows no PB chip' do
+          flag_off!
+          log(length: 9)
+          log(length: 15)
+
+          get catches_path
+
+          expect(response.body).to include('Black Crappie')
+          expect(chips).to be_empty
+        end
+
+        it 'GET /catches with 20 catches across 5 species raises no N+1' do
+          species = [crappie, fish] + create_list(:fish, 3)
+          20.times { |i| log(fish: species[i % 5], length: 10 + i) }
+
+          queries = sql_queries { get catches_path }
+
+          expect(response).to have_http_status(:ok)
+          expect(chips.size).to eq(5)
+          expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
+        end
+      end
+
+      describe 'GET /catches/:id' do
+        it "GET /catches/:id shows the PB chip on the owner's personal best" do
+          log(length: 9)
+          best = log(length: 15)
+
+          get catch_path(best)
+
+          expect(chip_frame_ids).to eq(["catch_#{best.id}"])
+        end
+
+        it 'GET /catches/:id shows no chip on a catch that is not the PB' do
+          small = log(length: 9)
+          log(length: 15)
+
+          get catch_path(small)
+
+          expect(chips).to be_empty
+        end
+
+        it "GET /catches/:id of another angler's public PB shows no chip yet" do
+          other = create(:user)
+          log(length: 9, user: other, public: true)
+          theirs = log(length: 15, user: other, public: true)
+
+          queries = sql_queries { get catch_path(theirs) }
+
+          expect(response).to have_http_status(:ok)
+          expect(chips).to be_empty
+          expect(queries.grep(/ROW_NUMBER/)).to be_empty
+        end
+
+        it 'GET /catches/:id with personal_bests off shows no PB chip' do
+          flag_off!
+          log(length: 9)
+          best = log(length: 15)
+
+          get catch_path(best)
+
+          expect(chips).to be_empty
+        end
+      end
+    end
+
     describe 'GET /catches/:id (visibility)' do
       it 'GET /catches/:id of a deleted catch redirects with Record not found' do
         mine = create(:catch, user: user, fish: fish, spot: spot)

@@ -8,15 +8,19 @@ class CatchesController < ApplicationController
   before_action :set_viewable_catch, only: %i[show]
   before_action :load_form_collections, only: %i[new create edit update]
   before_action :block_suspended_poster, only: %i[create]
+  # S2F-150: the species' PB winners before the save or delete (PersonalBests::Change).
+  before_action :track_personal_bests, only: %i[create update destroy]
 
   def index
     @catches = current_user.catches
                            .includes(:fish, :spot, :likes).with_attached_photo
                            .ordered
                            .page(params[:page]).per(20)
+    @personal_bests = PersonalBests.for_owner(current_user, @catches)
   end
 
-  def show; end
+  # The PB chip only on your own catch here; another angler's view is S2F-152.
+  def show = (@personal_bests = PersonalBests.for_owner(current_user, [@catch]))
 
   # "Log a catch here" (spot page) links to ?spot_id=<id>. Only one of your
   # own spots is preselected; any other id silently gives the plain form, so
@@ -47,7 +51,7 @@ class CatchesController < ApplicationController
       notice = 'Catch was successfully logged.'
       # S2F-084: the first catch at a spot from the "Want to try" list says so.
       notice += ' First catch at a spot from your list!' if WantToTry.clear_for_catch!(@catch)
-      refresh_or_respond_with_success catches_path, notice
+      refresh_or_respond_with_success catches_path, with_personal_best(notice)
     else
       render :new, status: :unprocessable_content
     end
@@ -55,7 +59,7 @@ class CatchesController < ApplicationController
 
   def update
     if @catch.update(catch_params)
-      refresh_or_respond_with_success catches_path, 'Catch was successfully updated.'
+      refresh_or_respond_with_success catches_path, with_personal_best('Catch was successfully updated.')
     else
       render :edit, status: :unprocessable_content
     end
@@ -63,10 +67,18 @@ class CatchesController < ApplicationController
 
   def destroy
     @catch.destroy
-    refresh_or_respond_with_success catches_path, 'Catch was successfully deleted.'
+    refresh_or_respond_with_success catches_path, with_personal_best('Catch was successfully deleted.')
   end
 
   private
+
+  # The species the catch has and the one the form sends (nil when the flag is off).
+  def track_personal_bests
+    @personal_bests = PersonalBests::Change.start(current_user, @catch&.fish_id, params[:catch].try(:dig, :fish_id))
+  end
+
+  # The success notice, plus "New personal best ..." when the save made one.
+  def with_personal_best(notice) = @personal_bests ? @personal_bests.notice(notice, @catch) : notice
 
   # Editing/deleting a catch is always scoped to the current user.
   def set_catch
@@ -92,9 +104,7 @@ class CatchesController < ApplicationController
 
   # Came from the "Log a catch here" link on the spot page (S2F-062). Set by
   # the server from the top-level `from`, never from catch_params.
-  def from_spot_patterns?
-    params[:from] == 'spot_patterns' && FeatureFlag.enabled?(:spot_patterns, current_user)
-  end
+  def from_spot_patterns? = params[:from] == 'spot_patterns' && FeatureFlag.enabled?(:spot_patterns, current_user)
 
   # The catch being created is marked for the admin count, and a failed save's
   # re-render keeps the hidden field.
@@ -133,13 +143,9 @@ class CatchesController < ApplicationController
     @catch.spot = current_user.spots.find_by(id: params[:spot_id])
   end
 
-  def smart_catch_form?
-    FeatureFlag.enabled?(:smart_catch_form, current_user)
-  end
+  def smart_catch_form? = FeatureFlag.enabled?(:smart_catch_form, current_user)
 
-  def smart_defaults
-    @smart_defaults ||= SmartCatchDefaults.new(current_user)
-  end
+  def smart_defaults = (@smart_defaults ||= SmartCatchDefaults.new(current_user))
 
   # The spot from the angler's catch in the last 12 hours, unless the spot
   # page link chose one, then that spot's recent own bait. @prefill_baits

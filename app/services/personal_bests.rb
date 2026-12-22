@@ -1,0 +1,104 @@
+# frozen_string_literal: true
+
+# Personal bests (S2F-150): an angler's best measured catch of each species.
+#
+# The ranking rule, the one place it lives: among one angler's catches of one
+# species that have a length or a weight (private, public and under review
+# alike: the record is the angler's own), the longest wins; ties go to the
+# heavier (no weight ranks below any weight), then the newer caught_at, then
+# the higher id. With no length in the species, the heaviest wins. The winner
+# is a PB only once the angler has MIN_MEASURED such catches of the species.
+#
+# Computed at render time, never stored. SpotPatterns ranks with the same
+# rule (.sort_key); S2F-151/152 build on this interface.
+class PersonalBests
+  ORDER_SQL = 'catches.length DESC NULLS LAST, catches.weight DESC NULLS LAST, ' \
+              'catches.caught_at DESC, catches.id DESC'
+  MEASURED_SQL = 'catches.length IS NOT NULL OR catches.weight IS NOT NULL'
+  MIN_MEASURED = 2
+
+  # Which of a page's catches are PBs: answers #pb? without asking again.
+  Result = Struct.new(:ids) do
+    def pb?(record) = ids.include?(record.id)
+  end
+
+  # The ORDER_SQL ranking as a Ruby key, for `max_by` over measured rows
+  # (anything answering id, length, weight and caught_at). A stored weight is
+  # always > 0, so counting a missing one as 0 matches NULLS LAST.
+  def self.sort_key(row) = [row.length ? 1 : 0, row.length || 0, row.weight || 0, row.caught_at, row.id]
+
+  def self.enabled?(user) = FeatureFlag.enabled?(:personal_bests, user)
+
+  # For the owner's own pages (logbook, own catch page): the PBs among the
+  # viewer's own catches in `catches`, or nil with personal_bests off for the
+  # viewer (no chip). Another angler's catches never get one here (S2F-152).
+  def self.for_owner(viewer, catches)
+    for_catches(catches.select { |record| record.user_id == viewer.id }) if enabled?(viewer)
+  end
+
+  # The PBs among `catches` (any anglers, any species), in one query.
+  def self.for_catches(catches)
+    pairs = catches.map { |record| [record.user_id, record.fish_id] }.uniq
+    return Result.new(Set.new) if pairs.empty?
+
+    Result.new(winners(Catch.where(MEASURED_SQL).where(pairs_sql(pairs)))
+                 .where('ranked.measured >= ?', MIN_MEASURED).pluck('ranked.id').to_set)
+  end
+
+  def self.pairs_sql(pairs)
+    tuples = (['(?, ?)'] * pairs.size).join(', ')
+    Catch.sanitize_sql_array(["(catches.user_id, catches.fish_id) IN (#{tuples})", *pairs.flatten])
+  end
+  private_class_method :pairs_sql
+
+  # The winner of each (angler, species) in `scope`, with its count of
+  # measured catches as `measured`: a FROM (subquery) AS ranked relation.
+  def self.winners(scope)
+    partition = 'PARTITION BY catches.user_id, catches.fish_id'
+    ranked = scope.select("catches.*, ROW_NUMBER() OVER (#{partition} ORDER BY #{ORDER_SQL}) AS rank, " \
+                          "COUNT(*) OVER (#{partition}) AS measured")
+    Catch.from(ranked, :ranked).select('ranked.*').where('ranked.rank = 1')
+  end
+
+  # The notice line for `record`, the ranking winner after its save, when
+  # `previous_best` was the winner before it; nil without one. Names only the
+  # species, the values and the old record's month, never a spot.
+  def self.announcement_for(record, previous_best:)
+    return unless previous_best
+
+    measure = record.length ? :length : :weight
+    species = record.fish.name.titleize
+    value = measurement(record, measure)
+    if record.length == previous_best.length && record.weight == previous_best.weight
+      return "Ties your personal best #{species}: #{value}."
+    end
+
+    "New personal best #{species}: #{value} " \
+      "(was #{measurement(previous_best, measure)}, #{previous_best.caught_at.strftime('%B %Y')})."
+  end
+
+  # "15 in", "2.4 lb": the preferred measure, else the one the catch has.
+  def self.measurement(record, measure)
+    measure = :weight if record.length.nil?
+    unit = measure == :length ? Catch::LENGTH_UNIT : Catch::WEIGHT_UNIT
+    number = ActiveSupport::NumberHelper.number_to_rounded(record.public_send(measure),
+                                                           precision: 2, strip_insignificant_zeros: true)
+    "#{number} #{unit}"
+  end
+  private_class_method :measurement
+
+  def initialize(user)
+    @user = user
+  end
+
+  # The ranking winner of the angler's catches of each species in `fish_ids`
+  # (with `measured`), in one query: { fish_id => Catch }.
+  def winners_for(fish_ids)
+    scope = Catch.where(user_id: @user.id, fish_id: fish_ids).where(MEASURED_SQL)
+    self.class.winners(scope).index_by(&:fish_id)
+  end
+
+  def best_for(fish_id) = winners_for([fish_id])[fish_id]
+
+  def pb_for(fish_id) = best_for(fish_id)&.then { |winner| winner if winner.measured >= MIN_MEASURED }
+end

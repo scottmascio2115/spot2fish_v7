@@ -252,6 +252,9 @@ features:
       - app/services/bite_mode_session.rb
       - app/services/smart_catch_defaults.rb
       - app/services/smart_catch_prefill.rb
+      - app/services/personal_bests.rb
+      - app/services/personal_bests/*.rb
+      - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/models/catch.rb
@@ -271,6 +274,10 @@ features:
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
       - spec/services/smart_catch_prefill_spec.rb
+      - spec/services/personal_bests_spec.rb
+      - spec/requests/personal_bests_qa_spec.rb
+      - spec/services/personal_bests/*_spec.rb
+      - spec/helpers/catches_helper_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
@@ -312,6 +319,16 @@ features:
       WantToTry.clear_for_catch! (S2F-084: one conditional UPDATE, no
       updated_at bump; the notice adds "First catch at a spot from your
       list!"); update, undo and the spot form's catch pinning never do.
+      Personal bests (S2F-150): PersonalBests ranks an angler's measured
+      catches of a species (length, weight, newer, id), computed at render
+      time, never stored; SpotPatterns uses the same sort key. Behind
+      personal_bests: catches#index and the owner's own catches#show set
+      @personal_bests (one query a page) and the card shows a PB chip
+      (CatchesHelper#personal_best_chip?, never a lookup of its own, so no
+      chip and no query in the feed or on profiles); create/update/destroy
+      wrap the save in PersonalBests::Change for the "New personal best" /
+      "Ties your personal best" notice line and stream-replace the cards
+      whose PB status changed.
 
   - id: trophies
     name: Trophy Case

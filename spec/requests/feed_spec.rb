@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe 'Feed', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user)     { create(:user) }
   let(:followed) { create(:user) }
   let(:stranger) { create(:user) }
@@ -77,6 +79,26 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).to include('Crew Pike')
       expect(response.body).not_to include('Crew Private Bass')
       expect(response.body).not_to include('Stranger Trout')
+    end
+
+    # S2F-150: the PB chip is owner-only in this slice (other views: S2F-152),
+    # and the shared catch card asks for no PB lookup of its own here.
+    it 'a public personal best shows no PB chip in the feed yet' do
+      travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) do
+        user.follow(followed)
+        pike = create(:fish, name: 'Crew Pike')
+        walleye = create(:fish, name: 'My Walleye')
+        [10, 20].each do |length|
+          create(:catch, :public, user: followed, fish: pike, length: length)
+          create(:catch, :public, user: user, fish: walleye, length: length)
+        end
+
+        queries = sql_queries { get feed_path(type: 'catches') }
+
+        expect(response.body).to include('Crew Pike', 'My Walleye')
+        expect(response.body).not_to include('Personal best')
+        expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+      end
     end
 
     it 'hides a reported public catch until it is reviewed' do
