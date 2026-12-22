@@ -35,6 +35,7 @@ RSpec.describe 'Geocode search rate limiting', type: :request do
     get feed_path(type: 'public_spots', q: 'one-town-too-many')
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('geocode/ip')
   end
 
   # /feed.html reaches the same action, so it must share the plain path's counter.
@@ -47,12 +48,34 @@ RSpec.describe 'Geocode search rate limiting', type: :request do
     get "#{feed_path}.html", params: { type: 'public_spots', q: 'one-town-too-many' }
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('geocode/ip')
   end
 
   it 'does not count public-spot browsing without a query' do
     31.times do
       get feed_path(type: 'public_spots')
       expect(response).not_to have_http_status(:too_many_requests)
+    end
+  end
+
+  context 'across many addresses' do
+    include_context 'at the start of a throttle window'
+
+    def searcher_address(index) = "10.9.0.#{index + 1}"
+
+    # One search per address, so geocode/ip (30 per address) never trips:
+    # only the app-wide minute cap can refuse the 61st.
+    it '429s the 61st location search in a minute across many addresses' do
+      60.times do |i|
+        get feed_path(type: 'public_spots', q: "town-#{i}"), env: { 'REMOTE_ADDR' => searcher_address(i) }
+        expect(response).to have_http_status(:ok)
+        expect(request.env['rack.attack.matched']).to be_nil
+      end
+
+      get feed_path(type: 'public_spots', q: 'one-town-too-many'), env: { 'REMOTE_ADDR' => searcher_address(60) }
+
+      expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq('geocode/global')
     end
   end
 end

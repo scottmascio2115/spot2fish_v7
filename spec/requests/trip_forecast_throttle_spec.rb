@@ -43,6 +43,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
 
     get forecast_trip_path(trip)
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/user')
 
     # The trip page itself is not counted.
     get trip_path(trip)
@@ -58,6 +59,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
     get forecast_trip_path(trip)
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/user')
   end
 
   it 'counts a forecast path with a trailing slash against the same limit' do
@@ -69,6 +71,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
     get forecast_trip_path(trip)
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/user')
   end
 
   # Rails answers HEAD with the GET action, so a HEAD runs the frame (and NWS) too.
@@ -84,8 +87,10 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
 
     head forecast_trip_path(trip)
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/user')
     get forecast_trip_path(trip)
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/user')
     expect(NwsForecast).to have_received(:for).exactly(30).times
   end
 
@@ -103,6 +108,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
 
     head forecast_trip_path(trip_for(sixth))
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/global')
   end
 
   it 'two anglers on one IP each get their own 30' do
@@ -115,6 +121,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
     30.times { get forecast_trip_path(first_trip) }
     get forecast_trip_path(first_trip)
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/user')
 
     sign_out first
     sign_in second
@@ -130,6 +137,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
 
     get forecast_trip_path(trip)
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/user')
   end
 
   it 'the global cap 429s the 121st in a minute' do
@@ -149,6 +157,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
 
     get forecast_trip_path(trip_for(sixth))
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/global')
   end
 
   # The admin Trip forecast panel (S2F-082): rack-attack answers before the
@@ -167,6 +176,7 @@ RSpec.describe 'Trip forecast rate limiting', type: :request do
     get forecast_trip_path(trip_for(sixth))
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('trip_forecast/global')
     expect(sixth.reload.trip_forecast_seen_at).to be_nil
     expect(anglers.first.reload.trip_forecast_seen_at).to be_present
   end

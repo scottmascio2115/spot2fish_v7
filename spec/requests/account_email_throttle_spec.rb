@@ -37,6 +37,7 @@ RSpec.describe 'Account email rate limiting', type: :request do
       post path, params: email_params('rate-final@example.com')
 
       expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq(ip_throttle)
       expect(response.body).to include('Skipper needs a breather')
     end
 
@@ -50,6 +51,7 @@ RSpec.describe 'Account email rate limiting', type: :request do
       post path, params: email_params(' Angler@Example.com '), headers: { 'REMOTE_ADDR' => '10.0.0.99' }
 
       expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq(email_throttle)
     end
 
     it 'counts format-suffixed requests against the same per-IP limit' do
@@ -61,11 +63,14 @@ RSpec.describe 'Account email rate limiting', type: :request do
       post "#{path}.json", params: email_params('rate-final@example.com')
 
       expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq(ip_throttle)
     end
   end
 
   describe 'requesting a password reset' do
     let(:path) { user_password_path }
+    let(:ip_throttle) { 'password_resets/ip' }
+    let(:email_throttle) { 'password_resets/email' }
 
     it_behaves_like 'a throttled account-email endpoint'
 
@@ -79,6 +84,8 @@ RSpec.describe 'Account email rate limiting', type: :request do
 
   describe 'resending confirmation instructions' do
     let(:path) { user_confirmation_path }
+    let(:ip_throttle) { 'confirmations/ip' }
+    let(:email_throttle) { 'confirmations/email' }
 
     it_behaves_like 'a throttled account-email endpoint'
   end

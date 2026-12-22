@@ -108,5 +108,34 @@ RSpec.describe 'Engineering blog' do
       get blog_path
       expect(response.parsed_body.css('.blog-views')).to be_empty
     end
+
+    context 'with Rack::Attack counting' do
+      include_context 'at the start of a throttle window'
+
+      # Rack::Attack counts in Rails.cache, a :null_store in test: give this
+      # example its own memory store and put the original back afterwards.
+      around do |example|
+        original = Rack::Attack.cache.store
+        Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+        example.run
+      ensure
+        Rack::Attack.cache.store = original
+      end
+
+      it '429s the 31st beacon in a minute from one address and stores nothing' do
+        30.times do
+          post(blog_post_views_path(post_record.slug), headers:)
+          expect(response).to have_http_status(:no_content)
+        end
+        expect(BlogPageView.totals).to eq(post_record.slug => 1)
+
+        # The index has not been counted for this reader yet, so had the beacon
+        # reached the app it would have stored a row.
+        expect { post(blog_views_path, headers:) }.not_to change(BlogPageView, :count)
+
+        expect(response).to have_http_status(:too_many_requests)
+        expect(request.env['rack.attack.matched']).to eq('blog_views/ip')
+      end
+    end
   end
 end
