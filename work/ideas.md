@@ -917,3 +917,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Scott chooses. Keep it (nothing to build), or let "Allow" clear the photo, which also means changing the policy sentence that the shared page shows a photo only after it "has passed an automated check".
 - Value: low  ·  Effort: S
 - Risks: privacy and moderation: a mistaken "Allow" would show the photo to people without an account. An "Allow" on a text report must not clear a photo.
+
+## I-130: S2F-170 never deployed because iOS UI got no macOS runner on `main`
+- Kind: health
+- Source: release
+- Status: picked
+- Fixes: S2F-170
+- Release attempt: 1
+- Evidence: `CI gate` on merge `6410a451` failed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087330). The only failed job is `XCUITest (app + dev server)` (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087040), cancelled on attempt 2 because no hosted runner acquired it. Heroku stayed on v274 (`d7f2b7eb`). No Sentry issues (nothing was deployed).
+- Rollback: none; production never ran the change.
+- Proposal: no code fix and no revert: no defect was found, and iOS UI passed on the PR head `2d7a3a66`. Scott re-runs the failed iOS UI job, then `CI gate`, on `main` (loop sessions get 403 on re-runs), and the release watcher watches S2F-170 again. Changing how CI handles a missing runner touches the loop's gates, so it would be Scott's decision.

@@ -108,6 +108,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 refiner: created
 - 2026-12-22 judge: approve (gate 1 round 1): 6 observable criteria with Verify paths, one PR, one additive migration, no hard stop. Changed by the judge: the note also shows in the logbook, through a helper instead of a concern; shorter text; the `/admin` count is a card of its own. No tests run by the judge
 - 2026-12-22 developer: PR #431 opened, head dcdea4a2; quick checks green, CI gate still running at hand-off
+- 2026-12-22 migration-guard: pass at dcdea4a2 (0 findings): one nullable column; round trip clean; previous release d7f2b7eb works on the new schema
+- 2026-12-22 reviewer: approve (round 1) at dcdea4a2, 0 findings, 2 optional; CI gate success on that head; main has moved to 6410a451, catch-up needed
 
 ## Dev
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head dcdea4a2b6449122378cc4562b64641dc735af0f, base d7f2b7eb = origin/main)
@@ -136,3 +138,64 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head dcdea4a2b6449
 - Interpreted: "newest first" and the row's date use the catch date (`caught_at`), like the logbook. Any `?page=`, page 1 included, counts as a paged request.
 - "Make private" and the sizes use no-break spaces so they stay on one line on a phone (no utility class for it, no new CSS allowed).
 - The journey waits for Turbo to finish replacing its cached logbook before tapping "Dismiss"; without that it failed once, clicking the copy.
+
+## Review
+Verdict: approve
+
+Round 1, 2026-12-22. Range `d7f2b7eb..dcdea4a2` (PR 431).
+
+Findings: none.
+
+CI: `CI gate` is success on `dcdea4a2b6449122378cc4562b64641dc735af0f` (20:55:20Z), no failed or cancelled check. `main` has since moved to `6410a451` (S2F-170); a trial merge has no conflicts, but the catch-up still has to run.
+
+What was checked:
+- **Only the caller's own catches.** The list and "Make private" both start from `current_user.catches`; another angler's id answers like a missing one, and nothing but the id is read from the request.
+- **Who gets the note.** Any catch public now and created before 11:00 UTC on 2026-12-22, under review included, edited or not. Nobody the old form could have affected is left out, unless they dismissed the note.
+- **Same as the edit form.** A scratch spec did both on identical data: same result for the follower's feed, catches feed, Discover, the angler's profile, the Trophy Case page, the catch's address and the personal-best chip (it moves to the next public catch), and the same number of queued jobs. The record is handed on by the same model callback ("hands on its trophy"). Catches have no broadcasts.
+- **Write on a GET.** One `update_column` for an older account with nothing to check, then never again. New and dismissed accounts add no query. With the flag off nothing is looked up or written.
+- **Migration.** Down and up again run clean on a scratch database.
+- **Text.** The note and list match the card's wording.
+
+Flag off, "Make private" without JavaScript (reproduced): the catch is private, then the page says "Record not found". Not blocking: it takes a flag change while the page is open plus no JavaScript, the catch does end up hidden, and the card fixes both halves. See Optional 1.
+
+Run by the reviewer in a scratch copy with its own database (both removed): the card's specs with the ownership sweep, 78 examples, 0 failures; `spec/routing`, `verify_data_spec.rb` and `catches_spec.rb`, 1275 examples, 0 failures; 20 mutations of the controller, service, helper and views, each caught by at least one spec. Not run: the Playwright journey, only read; it is green in CI.
+
+Failing tests (`8d242db0`) are committed before the code (`552d7686`); later edits to them loosen nothing. The helper spec came after the code, as `## Dev` says; the request specs written first already covered its rules.
+
+Optional:
+1. `app/controllers/shared_catches_controller.rb:26`: with the flag off, redirect plain HTML to `catches_path` instead of the hidden list, so hiding a catch never ends in an error message. The card's wording would need the judge's yes.
+2. `app/views/shared/_share_recheck_note.html.erb:18`: a dismissal that fails to save still removes the note with no message; it returns on the next load. As the card decides.
+
+Review-only principles: 1 ok (no spot or place on the note or list), 2 n/a, 3 n/a (no disabled checks), 4 n/a, 5 n/a (no form inside a turbo-frame), 6 ok (feed seed, anchor and items untouched), 7 n/a, 8 ok (no backfill, no callbacks), 9 ok (20 of 20 mutations caught), 10 ok (own catches only; visibility only narrows; reported catches are listed to their owner), 11 ok (journey runs on desktop and mobile; no system spec added), 12 ok (diff and commits; the PR body has the standard requester line)
+
+## Migrations
+Verdict: pass
+Head dcdea4a2b6449122378cc4562b64641dc735af0f. `db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb` (the only one).
+
+**Script:** `bin/migration-guard --base d7f2b7eb` and `--base origin/main` (6410a451): `Migration guard: pass (1 migration(s))`, exit 0 both.
+
+**Findings:** none. Read by hand:
+- Expand only: `users.share_recheck_done_at`, datetime, nullable, no default, no index, no backfill, no row written by the migration. Old code ignores it, so a code rollback is safe.
+- Lock: `with_lock_retries` + `disable_ddl_transaction!` + `if_not_exists` / `if_exists`, the house pattern.
+- Version 20261222200000 is newer than main's 20261221120000; no other remote branch adds a newer or equal one. `db/schema.rb` changes by the version and that column only.
+
+**Round trip** (scratch `spot2fish_guard_s2f172`, dropped afterwards):
+
+| Step | Result |
+| --- | --- |
+| load main's schema | ok |
+| `db:migrate` | ok |
+| committed `db/schema.rb` matches | ok |
+| `db:rollback STEP=1` | ok |
+| rolled-back schema equals main's (version line aside) | ok, empty diff |
+| `db:migrate` again, schema matches | ok |
+| `up` again with the column already there (version row deleted) | ok, schema matches |
+
+**Against production's release:**
+- `db/rollback_safety.yml` pins 954fc19c (schema 20260705222036). CI on dcdea4a2 is green for "Old release on the new schema", "Deployed schema migrates to this commit" and "CI gate". Not repeated here: that release's gems are not installed on this machine.
+- The pin is old. `work/decisions.md` (2026-12-22) has production on v274, d7f2b7eb. Its code booted against the migrated scratch database and created, read, updated and destroyed a user (rolled back). This is a model-level check, not the HTTP and mixed-release run CI does.
+
+**Notes, not findings against this PR:**
+- The pin in `db/rollback_safety.yml` and `DEPLOYED_SHA` in `bin/ci-upgrade-path` were not moved after later releases.
+- main is now 6410a451 (#427, no `db/` change), which `work/decisions.md` records as not released (release freeze). Merging this would put both in the next release; a rollback would then go to d7f2b7eb, checked above.
+- The later card that drops the column needs `ignored_columns` shipped in an earlier release first; the deferred note in Out of scope does not say so.

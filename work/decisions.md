@@ -546,3 +546,4 @@ the bottom. Format:
 - 2026-12-22 orchestrator: S2F-170 passed every check at 6c89dc07; released ahead of PR 408, whose iOS UI job got no runner.
 - 2026-12-22 releaser: S2F-170 PR 427 squash merged 6410a451 (head 2d7a3a66, 20:48Z); rollback target v274 d7f2b7eb; CI gate success, own hard-stop check empty, slot free (cap 99). S2F-165 waits at least 6 hours from the release.
 - 2026-12-22 orchestrator: S2F-170 merged 20:48Z (6410a451), deploying. Releaser refused S2F-160: any hard stop means no merge at full autonomy, even with a recorded approval; Scott will be asked to merge PR 408 after a catch-up and QA re-run.
+- 2026-12-22 release-watcher: S2F-170 (6410a451) not released: CI gate red on main only because iOS UI got no macOS runner; production stays on v274, nothing rolled back; release freeze; I-130 (attempt 1); needs_scott to re-run; PR 418's 6-hour clock has not started.

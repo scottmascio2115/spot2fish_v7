@@ -1,7 +1,7 @@
 ---
 id: S2F-170
 title: A browser that sends Do Not Track or Global Privacy Control loads no Google Analytics or Plausible
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-170-no-analytics-against-the-signal
 depends_on: []
@@ -101,6 +101,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: `Diff identity: same` on `2d7a3a66` (was `6c89dc07`) after the clean catch-up with main `d7f2b7eb`; approve stands; `CI gate` must be green on this head
 - 2026-12-22 risk-scorer: `2d7a3a66` against main `d7f2b7eb`: auto_merge/medium, changed lines 14/14, 0 gaps; `CI gate` still running at 20:16Z (no failures), must be green before merge
 - 2026-12-22 releaser: merged PR 427 (squash, head `2d7a3a66`) as `6410a451` at 20:48:14Z; rollback target Heroku v274, `d7f2b7eb`. Re-checked: `CI gate` success, QA pass, Risk auto_merge, hard stops none, PR clean and up to date, slot free (`--cap 99`). No `## Visual` or `## Privacy` section: neither check ran. S2F-165 (PR 418) not live before 2026-12-23 02:48Z at the earliest
+- 2026-12-22 release-watcher: **not released**. Heroku held `6410a451`: `CI gate` on `main` failed at 21:20Z only because iOS UI got no macOS runner (both attempts). Production stays on v274 (`d7f2b7eb`), nothing rolled back, no code defect found. Fix idea I-130; needs Scott to re-run iOS UI and then `CI gate`
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -243,4 +244,12 @@ Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `6c89dc0764d496bb3
 - Live before the merge (rollback target): Heroku v274, commit `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`.
 - S2F-165 (PR 418) must not go live before 6 hours after this release is live (not before 2026-12-23 02:48Z; count from the Heroku release time, which is later than the merge).
 - If this release is rolled back after PR 418 is live, the policy sentence about Do Not Track and Global Privacy Control must come out too.
-- Release: pending (release-watcher).
+- Release: **failed, never deployed** (release-watcher, 2026-12-22). There is no Heroku release time, so the 6-hour clock for PR 418 has **not started**; "not before 02:48Z" above no longer holds.
+  - Heroku: no release of `6410a451` by 21:23Z (35 minutes from merge); at 21:24Z still v274, commit `d7f2b7eb`. No new release version.
+  - `CI gate` on `main`: failure, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087330. The one failed job is `XCUITest (app + dev server)` (iOS UI, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087040): cancelled on attempt 2, "not acquired by Runner of type hosted". iOS UI had passed on the PR head `2d7a3a66`.
+  - Post-deploy gate: not run (none was started by hand). Sentry watch: not run (nothing new was live).
+  - Live-site signal checks: **not done**. This session's network policy refuses `spot2fish.com` (HTTP 403 from the proxy), and the release is not live anyway.
+  - Undone: nothing; production never ran the change.
+  - `main` holds code production does not run: release freeze (workflow rule 8). A later merge that does not trigger iOS UI could pass `CI gate` and deploy this change with it.
+  - Fix idea: I-130 (release attempt 1).
+  - Status: needs_scott.

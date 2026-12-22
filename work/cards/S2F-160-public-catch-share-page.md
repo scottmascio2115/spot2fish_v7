@@ -105,6 +105,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: `Diff identity: same` on `baa0291e` (was `59c3df1c`) after the clean catch-up with main `d7f2b7eb`; approve (code) stands; `CI gate` must be green on this head; `gate_integrity` stop still stands
 - 2026-12-22 risk-scorer: `baa0291e` against main `d7f2b7eb`: hard_stop/high (`gate_integrity`, the flag entry only), changed lines 62/62, 0 gaps; `CI gate` still running at 20:16Z (no failures)
 - 2026-12-22 releaser: **not merged** at `baa0291e`. My own `bin/risk-score` returns `gate_integrity` (the `catch_share_link` entry), `## Risk` says `hard_stop` and the card carries `hard_stop`; in `Autonomy: full` the releaser rule has no path that merges this on a recorded approval. `CI gate` success, PR clean and up to date, slot free. Also: QA ran on `42110f1d`, Visual on `64a2f73d` and Privacy on `073741f5`, before catch-ups that were not clean. Rollback target if merged before anything else deploys: Heroku v274, commit `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`
+- 2026-12-22 conflict-resolver: resolved (round 6): main `6410a451` (S2F-170) merged as `5bb9f466`, no textual conflicts, no hand edits; no-store and turbo-root kept, no reload loop in Chromium; quick checks and journeys pass; catch-up not clean (`_turbo_meta`, `e2e/pages.spec.ts`)
+- 2026-12-22 reviewer: changes (round 7) on `5bb9f466`, 1 finding: `CI gate` red at 21:27Z only because iOS UI got no macOS runner on both attempts; re-run iOS UI by hand, then the gate. Code approved, no edit needed: S2F-170 does not weaken no-store, turbo-root or the analytics skip; the dead-link reload gap is latent and must be settled in S2F-162 (`data-turbo="false"`); `gate_integrity` stop still stands
+- 2026-12-22 qa: pass (round 2) on `5bb9f466`: all 6 criteria by specs, e2e and the running app, desktop and phone; no tests added, head unchanged; one minor phone layout note (very long one-word city), not blocking; `CI gate` still red at 21:46Z (iOS UI cancelled)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -147,28 +150,35 @@ Unticking "Share this catch with your crew" on the edit form did nothing: the fo
 8. `catch_share.rb` is not in `CRITICAL_FILES` (`spec/coverage/floor.rb`) or `config/mutation.yml`: the card rules out other gate files.
 
 ## Review
-Diff identity: same (2026-12-22, clean catch-up with main `d7f2b7eb`, PR 428). The round 6 verdict below stands: approve (code). The `gate_integrity` hard stop is unchanged.
-Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, new main `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, new head `baa0291efe4c01474b432310e0519125043136f0`. `bin/catch-up-check` exits 0. The new head's tree equals an automatic merge of the old head and main, and only files under `work/` differ from the old head. No tests were run again.
-`CI gate`: must be green on `baa0291e` before merge; it was still running at hand-off of this check.
 
-Round 6, 2026-12-22, head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, base `origin/main` `5fca45fa99854271efbf3f36592885b9bf35b838` (main's tip when read).
-History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`), changes: `CI gate` red, trips journey failed on mobile; no code problem. Round 3 (`32868fd3..64a2f73d`), approve, gate green. Round 4 (`95300df5..9c3a1f43`), approve (code), gate pending when read; no interaction with S2F-138 or S2F-152. Round 5 (`7d1dca60..882c0f22`), approve (code), gate pending when read; journeys conflict resolved correctly, throttle assertion correct.
+Round 7, 2026-12-22, head `5bb9f46659877067274673a3ed57f4c3155866fb`, base `origin/main` `6410a45136fefe575df89ca0803b29acdd0b323e` (main's tip when read).
+History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`), changes: `CI gate` red, trips journey failed on mobile; no code problem. Round 3 (`32868fd3..64a2f73d`), approve, gate green. Rounds 4 to 6 (`95300df5..9c3a1f43`, `7d1dca60..882c0f22`, `5fca45fa..59c3df1c`), approve (code), gate pending when read. Then `Diff identity: same` on `baa0291e` (main `d7f2b7eb`).
 
-Verdict: approve (code). **`CI gate` was still pending on this head at 19:20Z; do not merge until it is `success` on `59c3df1c`.**
+Verdict: changes. The only reason is the red `CI gate`; the code is approved as it stands and needs no edit.
 
-No blocking findings.
+1. **`CI gate` is `failure` on this head** (run 51167691702, completed 21:27:48Z). Its log names one cause: iOS UI (run 51167691694). Both attempts were cancelled with "The job was not acquired by Runner of type hosted", with no step run, so the iOS tests have no result for this head. The other 11 workflows that apply passed on attempt 1. The one automatic re-run is used up.
+   Done: iOS UI re-run by hand and green, then the gate re-run and `success` on `5bb9f466` (`docs/ci.md`, "No macOS runner"). If the head has not changed, this finding then closes with no new code review.
 
-**The card's diff**: unchanged. `git diff 7d1dca60 882c0f22` and `git diff 5fca45fa 59c3df1c` have the same `git patch-id`; the only difference is one hunk position in `e2e/pages.spec.ts`, where main added two blog tests above the card's 404 test. The merge has no hand edits. `bin/catch-up-check` says "not clean" because both sides changed that file, so this is a review, not a `Diff identity: same` pass.
+**The card's diff**: its added and removed lines are the same as in round 6. Only the context around the hunk in `layouts/_turbo_meta.html.erb` and one position in `docs/app_map.yml` moved. The merge has no hand edits.
 
-**PR 416 (blog sorting)**: does not touch the share page. It changes `BlogController`, `BlogHelper`, `BlogPost`, the blog index view, blog-only classes in `_blog.scss`, the blog notes in `docs/app_map.yml`, and tests. `BasePublicController`, the public layout, the routes and `rack_attack.rb` are not in it.
+**Interaction with S2F-170** (read in the code and in Turbo 8.0.23's source; I ran no tests or browser)
+- `no-store`: kept on the page and its 404. `PrivacySignal` runs first and only appends to `Vary`; `keep_out_of_indexes_and_caches` does not touch `Vary`. `BasePublicController`'s ETag now includes the signal, which changes nothing here, since nothing of these answers is stored.
+- Analytics: `skip_analytics` still leaves it out on both, with or without a signal. The two conditions are joined with "and", so neither weakens the other.
+- `turbo-root`: independent of the tracked tag. Turbo reads the root from the page being left, so links from `/c/` to other pages are full page loads, as before, and drop any old script.
+- Tracked tag: rendered by the shared partial on the share page and its 404 like everywhere else, so it differs only when the signal itself changed. That gives one full load, after which the tags agree: no loop. This matches what the resolver saw in Chromium.
 
-**CI on this head** (GitHub API, 19:20Z): every workflow that has finished is green, among them CI (RSpec, Playwright, Vitest, RuboCop), Lint, PR gates and Secret scan. Only iOS UI is open: attempt 1 got no macOS runner and ran no step, and attempt 2, the one automatic re-run, has been queued since 19:19Z. If it gets no runner either, the gate goes red: re-run iOS UI by hand, then the gate (`docs/ci.md`). I ran no tests locally this round.
+**The resolver's gap (Turbo visit to a dead link just after the signal changed)**: real, not blocking, not caused by this card.
+- Cause: Turbo compares tracked tags only when it renders a successful page (`PageRenderer`). A 404 goes through `ErrorRenderer`, which swaps the page without that check. So it applies to every 404 in the app and belongs to S2F-170.
+- Limit here: the 404's head carries `turbo-root` `/c`, so the next link out of `/c/` is a full page load and drops the script.
+- Not reachable from the app today: nothing in `app/` or `lib/` links to `/c/`, and opening a link from a message is a full page load.
+- **It must be settled in S2F-162.** An analytics script already loaded in the tab could report the `/c/` address, token included. The `turbo-visit-control` tag suggested in Privacy item 2 is not enough: Turbo skips that check on a 404 too. Use the item's other option, `data-turbo="false"` on every link to `/c/`.
 
-**Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (unchanged). This approval does not clear it. The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
+**Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (unchanged). This review does not clear it. The recorded approval is the orchestrator's log line of 2026-12-21.
 
-**Optional** (carried over)
+**Optional**
+- A health idea for S2F-170's gap on 404 pages in general.
 - The trips journey needs its own change: use `submitForm` for that Save, as QA suggests. The cause of its round 2 failure is still unknown.
-- For S2F-162: in-app links to a share page should be full page loads, and `/c/` links should not be unfurled (Privacy items 1 and 2).
+- For S2F-162: `/c/` links should not be unfurled (Privacy item 1).
 
 Review-only principles (the card's diff is unchanged, so these stand from rounds 4 and 5): 1 ok; 2 ok; 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok; 12 ok.
 
@@ -179,43 +189,53 @@ Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIU
 - Judge's Back-button note: closed for every link on the page and its 404 (read in code, not reproduced in a browser with real analytics).
 
 ## Conflicts
-Verdict: resolved (2026-12-22, main `d7f2b7eb` merged into the branch as `baa0291e`)
+Verdict: resolved (2026-12-22, main `6410a451` merged into the branch as `5bb9f466`)
 
-History: round 1, main `32868fd3` merged as `42110f1d`. Round 2, main `95300df5` as `9c3a1f43`. Round 3, main `7d1dca60` as `51edae23` (`e2e/journeys.spec.ts` conflicted, both sides kept) plus `882c0f22`, one spec line naming the `catch_shares/ip` throttle for main's new guard. Round 4, main `5fca45fa` as `59c3df1c`. All resolved, catch-up not clean in those four. Round 5, this one.
+History: round 1, main `32868fd3` merged as `42110f1d`. Round 2, main `95300df5` as `9c3a1f43`. Round 3, main `7d1dca60` as `51edae23` (`e2e/journeys.spec.ts` conflicted, both sides kept) plus `882c0f22`, one spec line naming the `catch_shares/ip` throttle for main's new guard. Round 4, main `5fca45fa` as `59c3df1c`. Round 5, main `d7f2b7eb` as `baa0291e`, catch-up clean. All resolved; 1 to 4 not clean. Round 6, this one: S2F-170 (PR 427).
 
-No conflict and no hand edits. Main brought in only PR 428, records under `work/`; no file of this card changed on both sides.
+Git merged every file without a conflict and nothing was edited by hand. This card's added and removed lines are the same before and after in all three files both sides changed:
+- `app/views/layouts/_turbo_meta.html.erb`: main added the tracked `privacy-signal` tag, this card the `turbo-root` tag. Both kept.
+- `e2e/pages.spec.ts`: main added the privacy signal tests, this card the invalid shared-catch link test. Both kept.
+- `docs/app_map.yml`: both sides' notes kept.
 
-Quick checks on `baa0291e`, after the push: `bin/app-map --check` pass; the card's service, request, throttle, block, sitemap and routing specs: 1,197 examples, 0 failures. `bin/verify --fast`, `bin/lint` and `bin/e2e` were not run again, since only `work/` files came in. `CI gate` on this head not read.
+Meaning: S2F-170 wanted no analytics for a browser that sends DNT or GPC, and stored copies kept apart by those headers.
+- Headers: `PrivacySignal` only appends to `Vary`; the share page and its 404 still send `no-store`, now with `Vary` naming both headers. They set no ETag of their own through `cache_listing`. The share page skips analytics with or without a signal.
+- Reload loop: none. Checked in Chromium with a temporary test (not committed), counting requests for a live and a dead link, each header, desktop and phone. With the signal on, opening the link, leaving by a link and pressing Back make one full page request each, and a Turbo visit into `/c/` makes one fetch. If the signal changed since the last page, a Turbo visit to a live link makes one fetch and one full load, then stops.
+- Seen, not changed: a Turbo visit to a dead link (404) does not do that extra reload when the signal has changed, so an analytics script loaded earlier in that tab would stay until the next full load. No page links to `/c/` yet; S2F-162 making those links full page loads (Privacy item 2) covers it here.
 
-Catch-up: clean
-Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, new main `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, new head `baa0291efe4c01474b432310e0519125043136f0` (`bin/catch-up-check`, exit 0, no reasons).
+Quick checks on `5bb9f466`: `bin/verify --fast` pass (2,946 examples, 0 failures, 63 pending; 141 JS tests); `bin/lint` pass; this card's specs plus S2F-170's, routing, font loading and blog: 1,356 examples, 0 failures; `bin/e2e` shared-catch journeys and 404 page, "unticking share" and S2F-170's privacy signal tests: 16 passed, setup included, plus the 8 temporary runs. `yarn budget` pass for `application.css` (20.9 kB of 21.0 kB). `CI gate` on this head not read.
+
+Catch-up: not clean
+Old base `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, old head `baa0291efe4c01474b432310e0519125043136f0`, new main `6410a45136fefe575df89ca0803b29acdd0b323e`, new head `5bb9f46659877067274673a3ed57f4c3155866fb`. Reasons from `bin/catch-up-check`:
+- main changed `app/views/layouts/_turbo_meta.html.erb`, which the card's diff touches
+- main changed `e2e/pages.spec.ts`, which the card's diff touches
+- the card's diff of `app/views/layouts/_turbo_meta.html.erb` differs after the catch-up
+- (registry `docs/app_map.yml` changed on both sides: allowed)
 
 ## QA
-Round 1, 2026-12-22, on `42110f1d`; QA then pushed `64a2f73d` (specs only), so risk needs scoring on the new head.
+Round 2, 2026-12-22, on `5bb9f46659877067274673a3ed57f4c3155866fb` (main `6410a451` in). No tests added, nothing pushed: the head has not moved.
+History: round 1 (`42110f1d`), pass; QA then pushed `64a2f73d` (specs only). It also looked for the cause of the trips journey failure (`e2e/journeys.spec.ts`, mobile) and did not find it; suggestion for its own card: use `submitForm` for that Save.
 
-Verdict: pass (the card's criteria). This is not a merge signal: `CI gate` was red on `42110f1d` and had not been read on `64a2f73d`.
+Verdict: pass (the card's criteria). Not a merge signal: `CI gate` read `failure` on this head at 21:46Z, with iOS UI (`XCUITest`) cancelled. Every other check that ran is green.
 
-| # | Result | Evidence |
+"Live" is the app served by Puma on a scratch database with Redis, checked over HTTP and in Chromium; the servers and database were removed afterwards.
+
+| # | Result | Evidence on this head |
 | --- | --- | --- |
-| 1 page and preview | pass | `catch_shares_spec.rb` "what it shows"; `catch_share_spec.rb` names and titles; e2e "a signed-out visitor opens the link and reaches sign-up", desktop and mobile; screenshots looked at: mobile page, desktop 404 |
-| 2 one 404 for every closed state | pass | "answers 404 when ..." (body compared with a made-up token's), "works again once public or allowed", block spec, age boundary in the service spec; e2e "turning the catch private kills the link"; new: real flag values, revalidation after going private |
-| 3 place | pass | request and service spot matrices, `location_privacy_sweep_spec.rb`; e2e "a private spot is only ever a secret spot"; new: contents of the iOS layout |
-| 4 headers, analytics, crawlers | pass | header, analytics, robots and sitemap specs; e2e 404 page test. No real analytics script was loaded in a browser |
-| 5 throttle | pass | `catch_share_throttle_spec.rb`: 121st request, suffix, slash, double slash, HEAD |
-| 6 sign-up source | pass | "a sign-up after opening the page is recorded as catch_share", dead link, DNT, signed-in member; new: Global Privacy Control |
+| 1 page and preview | pass | Named specs; e2e "a signed-out visitor opens the link and reaches sign-up", desktop and phone. Live: 12 working links, all 200, none with notes, bait, weather, time, email, spot name or address in the HTML; preview tags, unnamed angler, no size and a name with HTML in it all correct |
+| 2 one 404 for every closed state | pass | Named specs, block spec; e2e "turning the catch private kills the link", desktop and phone. Live: 13 dead links (private, reported, deleted, account deleted, suspended, smoke, one day under 18, six bad tokens) return the same HTML as a made-up token; both sides of a block get the 404, another member and the angler get the page; flag `on`, `admins` and `off` as designed. "Works again" after an admin allows the report: request spec only |
+| 3 place | pass | Named specs, `location_privacy_sweep_spec.rb`; e2e "a private spot is only ever a secret spot". Live: private, shared, reported, deleted, missing and city-less spots all read "a secret spot"; the owner reads the same for their private spot. Smoke-owned spot: specs only |
+| 4 headers, analytics, crawlers | pass | Named specs; e2e 404 page and S2F-170's privacy signal tests. Live: headers right on every 200 and 404, with DNT and GPC too. New: with the analytics tag switched on and a local stand-in for Google's script, the page and its 404 load none, and leaving by a link, Back and Forward never report a `/c/` address (desktop and phone). With `turbo-root` removed the stand-in does see it, so the check can fail |
+| 5 throttle | pass | `catch_share_throttle_spec.rb`. Live through Redis: 120 mixed `.html`, slash, HEAD and plain requests pass, the next four get 429, another address is not affected |
+| 6 sign-up source | pass | Named specs. Live, four real sign-ups through the header's "Get started": working link `catch_share`; dead link, GPC and DNT nothing |
 
-- Added to `spec/requests/catch_shares_spec.rb`: the flag's real stages (unset, admins, off, on), no "not modified" after the catch goes private, iOS layout contents, GPC. Each failed when the rule it covers was removed.
-- Ran: the card's service, request, throttle, sitemap and block specs on the real clock and under `utc-midnight`, `month-end`, `year-end`, `leap-day` (110 examples each, before the new ones; `catch_shares_spec.rb` again under all four with them, 42 each); `spec/routing` 1,083; shared-catch e2e 13 passed, setup and a temporary screenshot test included; `bin/verify --fast` pass; `bin/spec-for --no-system` 64 examples, 0 failures.
-- `Tests accompany code`, `RSpec` (holds the changed-lines gate) and `Changed JS lines are tested` were green on `42110f1d`. No mutation check appears there; the diff touches no file in `config/mutation.yml`.
-- Flag off: every link is the same 404. The iOS app itself was not run (`ios: false`).
+- Ran: the card's service, request, throttle, sitemap and block specs, 114 examples, 0 failures on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`; routing and related specs 1,282, 0 failures; `bin/e2e` 16 passed, setup included; `bin/verify --fast` pass; `bin/spec-for --no-system` 2,946 examples, 0 failures, 63 pending; changed lines 62/62, arms 16/16. No file in `config/mutation.yml` is touched.
 
-### Trips journey failure on `42110f1d` (`e2e/journeys.spec.ts:662`, mobile): cause not found
-- Not reproduced: the journey 15 of 15 (4 workers), an instrumented copy 18 of 18 at 1x, 4x and 8x CPU throttling, and 444 cycles of choose spot, Add Spot, choose spot, Save with the submission stopped in the page (1x to 10x): no lost click.
-- A used-up flash or a cached page does not fit the code: on the web `TripsController#create` answers the POST with a Turbo Stream that carries its own `flash.now`. There is no redirect and no second request; the logged runs showed one POST, 200, then the streams.
-- "Path /trips" does not show that the trip was saved: the new-trip form opens in a frame on `/trips`, so the path is the same before Save. The failure cannot tell a click that sent nothing from a request with a failed, late or missing answer. The test uses a bare `click()` there, not `submitForm`, which would tell them apart.
-- The job log's Postgres output shows no error from a trip insert. Other journeys finished during the 10-second wait, so the whole server was not stalled.
-- The trace and server log are in artifact 17537998905 (run 51039654242, kept 7 days); its host is blocked here. `log/test.log` in it would show whether `POST /trips` arrived.
-- Test left unchanged. Suggested for its own card: use `submitForm` for this Save. I-081 is the same journey with a different stall.
+**Fresh look against Visual (`64a2f73d`)**: the card's own page, styles and 404 have not changed since. Page and 404 at 1280, 412 and 320 px, light and dark: same layout as that verdict, the 404 matches the ordinary 404, text contrast at least 4.5:1, button 48 px high (60 at 320), no script errors. Visual's pass stands, with one correction:
+- Minor, not blocking, no criterion covers it: on a phone a very long one-word city runs out of the card and makes the page scroll sideways (38 letters: 4 px at 412, 56 at 360, 96 at 320). Words up to 27, 21 and 17 letters fit; names with spaces wrap. Fix when the file is next open: `overflow-wrap: anywhere` on `dd` in `components/_catch-share.scss`.
+- The journey's "nothing is wider than the screen" check compares with `window.innerWidth`, which grows with the content on an emulated phone, so it would not catch this. Compare with the device width instead, in the same change.
+
+Not tested: the real iOS app (only its user agent, page and 404 fine), Safari and Firefox, Google's real analytics script, and link previews in real chat apps.
 
 ## Visual
 Round 1, 2026-12-22. Baseline `origin/main` `32868fd3`, branch `64a2f73d`, same scratch database, `FEATURE_CATCH_SHARE_LINK=on`. Compared twice.
