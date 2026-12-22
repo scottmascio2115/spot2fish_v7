@@ -63,21 +63,14 @@ class CatchShare
   end
 
   # The bytes of PHOTO_RENDITION, or nil when there is no photo to show. Raises
-  # ActiveStorage::FileNotFoundError when the file is gone from storage.
+  # ActiveStorage::FileNotFoundError when the original is gone from storage.
   def photo_jpeg
-    shown = photo
-    return if shown.nil?
+    rendition = photo&.variant(**PHOTO_RENDITION)&.processed
+    stored = rendition&.image&.blob
+    return if stored.nil?
 
-    begin
-      rendition_of(shown).processed.download
-    rescue ActiveStorage::FileNotFoundError
-      # Active Storage saves the rendition's row before its file, then trusts the
-      # row. If the file never arrived, make it again, once.
-      raise unless shown.blob.service.exist?(shown.blob.key)
-
-      rendition_of(shown).destroy
-      rendition_of(shown).processed.download
-    end
+    jpeg = download_or_restore(rendition, stored)
+    jpeg if kept?(stored)
   end
 
   def species
@@ -112,9 +105,30 @@ class CatchShare
 
   private
 
-  # A new object each time: it remembers the row it found.
-  def rendition_of(attachment)
-    attachment.variant(**PHOTO_RENDITION)
+  # Active Storage saves a rendition's row before it uploads the file. A missing
+  # file is therefore either lost or still on its way from another request, and
+  # nothing tells which. So the row is never dropped: that would leave the late
+  # file in storage with no row to remove it by. The same picture is stored again
+  # under the same key, which is right in both cases and waits for nobody.
+  def download_or_restore(rendition, stored)
+    stored.download
+  rescue ActiveStorage::FileNotFoundError
+    jpeg = rendition.blob.open do |original|
+      rendition.variation.transform(original) { |file| File.binread(file.path) }
+    end
+    stored.upload(StringIO.new(jpeg), identify: false)
+    stored.save!
+    jpeg
+  end
+
+  # Asked after any upload. If the catch was deleted meanwhile, its purge may have
+  # run before the file arrived, so the file is removed here. A purge deletes the
+  # row first and the file second: a row still there means the purge is yet to come.
+  def kept?(stored)
+    return true if ActiveStorage::Blob.exists?(stored.id)
+
+    stored.delete
+    false
   end
 
   def angler

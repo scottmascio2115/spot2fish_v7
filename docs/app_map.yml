@@ -1083,8 +1083,9 @@ features:
       means not shown. /c/<token>/photo asks every rule again and sends the
       bytes of one stripped JPEG variant as catch.jpg; never link or redirect to
       an Active Storage URL, which would outlive the link. A rendition whose file
-      is lost is made again, once per request, while the original exists. No page
-      hands out a link yet (S2F-162).
+      is missing is stored again under the same row and key; never drop the row,
+      another request may still be uploading and its file would be orphaned. No
+      page hands out a link yet (S2F-162).
 
   - id: agentic_flow
     name: Agentic workflow showcase page
