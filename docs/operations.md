@@ -110,6 +110,10 @@ a job). `lib/sentry_context.rb` adds these around the scrubbing hooks in
 every literal in SQL text (breadcrumbs and query spans), because the "near me"
 search writes the angler's position into its SQL.
 
+No event carries the page the visitor came from: the hooks remove the
+`Referer` header, and a redirect breadcrumb has its status but not its target
+(which can be that page). We do not store that address (S2F-168).
+
 To go from an alert to the log lines of the request that raised it: take the
 event's `request_id` tag and filter the logs for it.
 
