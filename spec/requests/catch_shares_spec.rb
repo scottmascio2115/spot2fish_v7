@@ -54,9 +54,12 @@ RSpec.describe 'Shared catch page', type: :request do
 
   # CatchShare.link? must not miss an address that opens this page (S2F-167).
   it 'opens at every spelling of the address that CatchShare.link? knows' do
+    attach_screened_photo(shared_catch)
     token = CatchShare.token_for(shared_catch)
     encoded = token.each_byte.map { |byte| format('%%%02X', byte) }.join
-    ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "//c/#{token}", "/c//#{token}", "/c/#{encoded}"].each do |path|
+    ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "//c/#{token}", "/c//#{token}", "/c/#{encoded}",
+     "/c/#{token}/photo", "/c/#{token}/photo/", "/c/#{token}/photo.jpg", "//c//#{token}//photo",
+     "/c/#{encoded}/photo"].each do |path|
       get "http://www.example.com#{path}"
       expect(response).to have_http_status(:ok), path
       expect(CatchShare.link?("http://www.example.com#{path}")).to be(true), path

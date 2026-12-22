@@ -4,6 +4,7 @@ require 'rails_helper'
 
 RSpec.describe CatchShare do
   include ActiveSupport::Testing::TimeHelpers
+  include QueryCounter
 
   around { |example| freeze_time { example.run } }
 
@@ -170,6 +171,97 @@ RSpec.describe CatchShare do
     end
   end
 
+  describe '.shareable_ids' do
+    def shareable_ids(catches = [Catch.find(shared_catch.id)], user: User.find(angler.id))
+      described_class.shareable_ids(user, catches)
+    end
+
+    def opens?
+      described_class.find!(described_class.token_for(shared_catch), viewer: nil).present?
+    rescue ActiveRecord::RecordNotFound
+      false
+    end
+
+    it 'shareable_ids agrees with find! for every closed case' do
+      cases = {
+        'open' => [true, -> {}],
+        'by an angler with no birthdate' => [true, -> { angler.update_columns(birthdate: nil) }],
+        'by an angler with two reported posts' => [true, -> { report_posts(2) }],
+        'reported, then allowed' => [true, -> { create(:report, reportable: shared_catch, status: :dismissed) }],
+        'private' => [false, -> { shared_catch.update!(public: false) }],
+        'reported' => [false, -> { create(:report, reportable: shared_catch) }],
+        'by a smoke-test account' => [false, -> { angler.update_columns(smoke_test: true) }],
+        'by a suspended angler' => [false, -> { report_posts(3) }],
+        'by an angler under 18' => [false, -> { angler.update_columns(birthdate: 17.years.ago.to_date) }],
+        'flagged off' => [false, -> { allow(FeatureFlag).to receive(:enabled?).and_return(false) }]
+      }
+      shared_catch
+      cases.each do |reason, (open, change)|
+        ActiveRecord::Base.transaction(requires_new: true) do
+          change.call
+          expect(opens?).to be(open), "find! when the catch is #{reason}"
+          expect(shareable_ids).to eq(Set.new(open ? [shared_catch.id] : [])), "shareable_ids when it is #{reason}"
+          raise ActiveRecord::Rollback
+        end
+        shared_catch.reload
+        angler.reload
+      end
+    end
+
+    it 'leaves out a deleted catch' do
+      stale = Catch.find(shared_catch.id)
+      shared_catch.destroy!
+
+      expect(opens?).to be(false)
+      expect(shareable_ids([stale])).to be_empty
+    end
+
+    it "never lists another angler's catch, and asks the flag about the angler" do
+      other = create(:user)
+      theirs = create(:catch, :public, user: other, fish: walleye)
+      allow(FeatureFlag).to receive(:enabled?) { |name, user| name == :catch_share_link && user == angler }
+
+      expect(shareable_ids([shared_catch, theirs])).to eq(Set[shared_catch.id])
+      expect(shareable_ids([shared_catch, theirs], user: other)).to be_empty
+    end
+
+    it 'asks nothing for no public catch, and the same number of queries for one catch as for many' do
+      expect(count_queries { expect(shareable_ids([], user: angler)).to be_empty }).to eq(0)
+
+      one = [shared_catch]
+      many = one + create_list(:catch, 4, :public, user: angler, fish: walleye, spot: spot)
+      few = count_queries { expect(shareable_ids(one, user: angler).size).to eq(1) }
+      expect(count_queries { expect(shareable_ids(many, user: angler).size).to eq(5) }).to eq(few)
+    end
+  end
+
+  describe '.photo_pending_ids' do
+    it 'lists a catch while its current photo has no safe verdict, never one without a photo' do
+      pending_ids = -> { described_class.photo_pending_ids([Catch.find(shared_catch.id)]) }
+      expect(pending_ids.call).to be_empty
+
+      blob = attach_screened_photo(shared_catch, verdict: nil)
+      expect(pending_ids.call).to eq(Set[shared_catch.id])
+      PhotoScreening.record_failure(blob.id)
+      expect(pending_ids.call).to eq(Set[shared_catch.id])
+      PhotoScreening.record_verdict(blob.id, safe: true)
+      expect(pending_ids.call).to be_empty
+
+      attach_screened_photo(shared_catch, verdict: nil)
+      expect(pending_ids.call).to eq(Set[shared_catch.id])
+    end
+
+    it 'answers for many catches in one query over loaded photos' do
+      safe = create(:catch, :public, user: angler, fish: walleye, spot: spot)
+      attach_screened_photo(safe)
+      attach_screened_photo(shared_catch, verdict: nil)
+      loaded = Catch.where(id: [safe.id, shared_catch.id]).with_attached_photo.to_a
+
+      expect(count_queries { expect(described_class.photo_pending_ids(loaded)).to eq(Set[shared_catch.id]) }).to eq(1)
+      expect(count_queries { described_class.photo_pending_ids([]) }).to eq(0)
+    end
+  end
+
   describe '#angler_name' do
     it 'names the angler by display name only' do
       expect(share.angler_name).to eq('Dan')
@@ -266,6 +358,17 @@ RSpec.describe CatchShare do
       angler.update_columns(display_name: nil)
 
       expect(described_class.new(shared_catch.reload).title).to eq('24 in walleye, caught by a Spot2fish angler')
+    end
+
+    # What the angler's own share sheet says (S2F-162).
+    it 'titles the share sheet by size and species, never by spot or angler' do
+      expect(share.share_title).to eq('24 in walleye on Spot2fish')
+
+      shared_catch.length = nil
+      expect(share.share_title).to eq('5.25 lb walleye on Spot2fish')
+
+      shared_catch.weight = nil
+      expect(share.share_title).to eq('Walleye on Spot2fish')
     end
 
     it 'gives length and weight with their units, nil when not logged' do

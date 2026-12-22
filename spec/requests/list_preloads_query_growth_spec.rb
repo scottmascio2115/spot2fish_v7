@@ -54,5 +54,27 @@ RSpec.describe 'Attachment preloads on list pages: query growth', type: :request
       expect(large.scan('m3-zoomable').size).to eq(4)
       expect(large.scan(/id="edit_catch_\d+"/).size).to eq(6)
     end
+
+    # S2F-162: the button and the "photo is still being checked" line.
+    it 'logbook share buttons add no query per catch' do
+      spot = create(:spot, users: [viewer])
+      fish = create(:fish)
+      log = lambda do |count|
+        create_list(:catch, count, :public, :with_photo, user: viewer, spot: spot, fish: fish)
+      end
+      visit = -> { count_queries(cached: true) { get catches_path } }
+
+      log.call(2)
+      visit.call # absorbs one-off costs
+      two = visit.call
+      expect(response.body.scan('data-controller="share"').size).to eq(2)
+      expect(response.body.scan('still being checked').size).to eq(2)
+
+      log.call(18)
+      twenty = visit.call
+      expect(response.body.scan('data-controller="share"').size).to eq(20)
+      expect(response.body.scan('still being checked').size).to eq(20)
+      expect(twenty).to eq(two)
+    end
   end
 end
