@@ -90,6 +90,77 @@ RSpec.describe 'Home', type: :request do
       expect(response.body).not_to include('You are responsible for removing any metadata')
     end
 
+    # The wording Scott approved for S2F-165, compared as a reader sees it: the
+    # template wraps lines, so whitespace is collapsed.
+    describe 'the privacy policy on shared catch links and sign-ups' do
+      let(:shared_links) do
+        'If you share one of your public catches, we create a link that anyone can open, including people ' \
+          'without a Spot2fish account. The page behind the link shows the species, size, date and your ' \
+          'display name, and the city and state only if the spot is public. It never shows the spot\'s name, ' \
+          'coordinates or map. If the birth date on your account shows that you are under 18, you cannot ' \
+          'create these links. The page and its link preview show the catch\'s photo only after the photo has ' \
+          'passed an automated check. That applies to the shared page and its preview only: elsewhere in ' \
+          'Spot2fish, photos appear without waiting for a check, as described in "How content is moderated" ' \
+          'and "Images and Photos" below. The link stops working if you make the catch private, if it is ' \
+          'reported and under review, or if it is deleted. Apps that already loaded a preview may keep their ' \
+          'own copy.'
+      end
+      let(:signup_word) do
+        'When you create an account, we may record one word for how you found us, such as a shared catch ' \
+          'link. We do not store the address of the page you came from, and we do not record this word when ' \
+          'your browser sends a Do Not Track or Global Privacy Control signal. We keep this word with your ' \
+          'account until the account is deleted.'
+      end
+      let(:policy) { response.parsed_body }
+
+      before { get '/privacy-policy' }
+
+      # The text of each paragraph under a heading, up to the next heading.
+      def section(title)
+        heading = policy.css('h4').find { |node| node.text.squish == title }
+        paragraphs = []
+        node = heading
+        while (node = node.next_element) && node.name != 'h4'
+          paragraphs << node.text.squish if node.name == 'p'
+        end
+        paragraphs.compact_blank
+      end
+
+      it 'privacy policy explains shared catch links' do
+        expect(section('Information You Share Publicly or With Other Users').last).to eq(shared_links)
+      end
+
+      it 'privacy policy limits the photo check to shared pages' do
+        expect(section('Information You Share Publicly or With Other Users').last)
+          .to include('That applies to the shared page and its preview only')
+        expect(section('How content is moderated').first).to start_with(
+          'We do not proactively screen, pre-approve or review posts, photos, spots or other User Content ' \
+          'before they appear.'
+        )
+        expect(section('Images and Photos').last)
+          .to start_with('We do not proactively review images before they appear.')
+      end
+
+      it 'privacy policy states the age rule for shared links' do
+        text = policy.text.squish
+        expect(text).to include(
+          'If the birth date on your account shows that you are under 18, you cannot create these links.'
+        )
+        expect(text).not_to include('Anglers aged 13 to 17 can create these links too.')
+        expect(text).not_to include('You can create these links only if')
+      end
+
+      it 'privacy policy explains the signup source' do
+        expect(section('Automatically Collected Information').last).to eq(signup_word)
+      end
+
+      it 'privacy policy shows the new last edited date' do
+        expect(policy.text.squish).to include('Last Edited on 2026-12-22')
+        expect(policy.text).not_to include('2026-06-15')
+        expect(section('Contacting Us').last).to end_with('Last Edited on 2026-12-22')
+      end
+    end
+
     it 'renders the unsubscribe page' do
       get '/email_enroll'
       expect(response).to have_http_status(:ok)
