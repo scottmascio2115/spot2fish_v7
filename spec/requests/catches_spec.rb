@@ -1157,7 +1157,8 @@ RSpec.describe 'Catches', type: :request do
 
           expect(response).to have_http_status(:ok)
           expect(chips.size).to eq(5)
-          expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
+          # The chips' one ranking query (S2F-151's Your species adds its own, joined to fishes).
+          expect(queries.grep(/ROW_NUMBER/).grep_v(/JOIN fishes/).size).to eq(1)
         end
       end
 
@@ -1216,13 +1217,20 @@ RSpec.describe 'Catches', type: :request do
         create(:catch, user: user, fish: crappie, spot: nil, length: length, weight: weight, caught_at: at, **attrs)
       end
 
-      def page = Nokogiri::HTML(response.body)
+      def page = response.parsed_body
 
       def section = page.at_css('details#your_species')
 
       def rows = section.css('li.m3-species-summary__row')
 
       def row_for(name) = rows.find { |row| row.text.include?(name) }
+
+      # What the summary says, without its aria-hidden icon ligature.
+      def summary_text
+        summary = section.at_css('summary').dup
+        summary.css('[aria-hidden="true"]').each(&:remove)
+        summary.text.squish
+      end
 
       def flag_off!
         allow(FeatureFlag).to receive(:enabled?).and_call_original
@@ -1240,7 +1248,7 @@ RSpec.describe 'Catches', type: :request do
         expect(page.css('turbo-frame#catches turbo-frame[id^="catch_"]').size).to eq(20)
         expect(section).to be_present
         expect(section['open']).to be_nil
-        expect(section.at_css('summary').text.squish).to eq('Your species · 4')
+        expect(summary_text).to eq('Your species · 4')
         expect(rows.size).to eq(4)
         expect(section.ancestors('turbo-frame')).to be_empty
         # Above the catch list.
@@ -1309,7 +1317,7 @@ RSpec.describe 'Catches', type: :request do
 
         get catches_path
 
-        expect(section.at_css('summary').text.squish).to eq('Your species · 1')
+        expect(summary_text).to eq('Your species · 1')
         expect(rows.sole.text).to include('Best: 10 in')
         expect(response.body).not_to include('Largemouth Bass')
       end
@@ -1358,7 +1366,7 @@ RSpec.describe 'Catches', type: :request do
 
         get catches_path(page: 2)
 
-        expect(section.at_css('summary').text.squish).to eq('Your species · 1')
+        expect(summary_text).to eq('Your species · 1')
       end
 
       it 'GET /catches with many species raises no N+1' do

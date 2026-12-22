@@ -317,6 +317,30 @@ RSpec.describe PersonalBests do
       expect(summary).to eq([])
     end
 
+    describe '.species_summary_for' do
+      it "is the owner's rows when their logbook page has a catch" do
+        log(length: 10)
+
+        expect(described_class.species_summary_for(user, user.catches).map(&:name)).to eq(['Black Crappie'])
+      end
+
+      it 'is nil, without a ranking query, for an empty page' do
+        log(length: 10)
+        queries = nil
+
+        expect(count_queries { queries = described_class.species_summary_for(user, user.catches.none) }).to eq(0)
+        expect(queries).to be_nil
+      end
+
+      it 'is nil with personal_bests off for the owner' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, user).and_return(false)
+        log(length: 10)
+
+        expect(described_class.species_summary_for(user, user.catches)).to be_nil
+      end
+    end
+
     it '#species_summary runs at most two queries' do
       fishes = [crappie, bass] + create_list(:fish, 4)
       fishes.each_with_index do |fish, i|
