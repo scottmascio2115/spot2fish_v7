@@ -58,17 +58,7 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - 2026-12-21 refiner: created (round 2 of I-028; the metric card the judge required with S2F-150)
 - 2026-12-21 judge: approve (gate 1 round 1): 4 observable criteria with real Verify paths (spec/services/admin_metrics_spec.rb, spec/requests/admin_spec.rb, e2e/journeys.spec.ts:1173 admin journey, e2e/pages.spec.ts:249 existing refusal test); counts only, aggregate queries, same population as bite_mode_counts and same week boundaries as weekly_active_anglers; no migration, no docs/feature_flags.yml edit; may land before S2F-150 (gives a before baseline). hard_stop [].
 
-<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk
-History: round 1 auto_merge/medium on 1af08bd6.
-Verdict: auto_merge
-Head scored: 1cb2cd0837f101e516c6d4fb078ea883b89a1712 (after visual fix and main merge)
-- Tier medium, 32 structural points: +5 admin (admin_metrics.rb, _personal_bests.html.erb, index.html.erb), +15 raw_coordinates (script regex hit the word "coordinates" in the partial's comment; the panel renders counts only, asserted by the request spec), +12 size (8 files, 490 lines).
-- Changed-line coverage 100.0% (17/17); tier needs 90%.
-- Specs: bin/rspec excluding system specs (cloud session, no Chrome): 5548 examples, 0 failures, 63 pending. A first run reported "1 error outside of examples" with 0 failures; a clean rerun with a fresh coverage dir had none (flaky, not reproduced). System specs rely on CI.
-- CI gate on 1cb2cd08: completed success; all check runs green (RSpec system, Playwright e2e, Tests accompany code, Brakeman, gitleaks).
-- Hard stops: none. Gaps: 0. No raise (no route, flag read, migration or feature_flags.yml edit).
-- Note: origin/main (3cf160cb) is not an ancestor of this head; main moved after the merge, so the releaser must re-check catch-up (bin/catch-up-check).
-
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk -->
 ## Dev
 Round 2 (2026-12-21) fixes the ## Visual findings. Head 1cb2cd0837f101e516c6d4fb078ea883b89a1712 on PR https://github.com/scottmascio2115/spot2fish_v7/pull/385. The branch was brought up to date with a plain merge of origin/main (a5f380db, no force-push).
 
@@ -108,22 +98,20 @@ Round 1:
   - `docs/feature_flags.yml` is not touched, as the card asks.
 
 ## Review
-History: round 1 (2026-12-21), head 9129acb0: approve, 0 findings. Round 2 (2026-12-21), base 42aab0e3, head 1cb2cd08: approve, 0 findings (phone overflow fix, width check written first).
+History: round 1 (2026-12-21), head 9129acb0: approve, 0 findings. Round 2 (2026-12-21), base 42aab0e3, head 1cb2cd08: approve, 0 findings (phone overflow fix). Round 3 (2026-12-21), catch-up 50943779 of main 88bf2926: diff identity same, approve.
 
-Round 3 (2026-12-21): catch-up merge 50943779 of main 88bf2926.
+Round 4 (2026-12-22): catch-up 03e7caeb of main 5382eb65.
 
-Diff identity: same (old base 42aab0e3, old head 1cb2cd08, new main 88bf2926, new head 50943779).
-- `bin/catch-up-check` exits 1. Its only reason is e2e/journeys.spec.ts, which main (S2F-130) also edited. docs/app_map.yml is allowed as a shared registry.
-- For every file, the card's diff is identical apart from line offsets: `git diff 42aab0e3 1cb2cd08` against `git diff 88bf2926 50943779`, with `index` and `@@` lines left out. That covers _admin.scss, admin_metrics.rb, _personal_bests.html.erb, index.html.erb, both spec files, and the card's added and removed lines in app_map.yml and journeys.spec.ts. The journeys hunks are byte-identical apart from moving from @@ -1266 to @@ -1347.
-- Main's side of journeys.spec.ts is intact. Main's own diff to the file (`git diff 42aab0e3 88bf2926`) has exactly the same +/- lines as what the merge brought into the branch (`git diff 1cb2cd08 50943779`). The merged file has the `logCatchThroughForm` helper (line 26) and its 2 call sites, the "logbook: delete a catch" journey (line 1238), and no conflict markers. `git show --remerge-diff 50943779` is empty, so nothing was resolved by hand.
+Diff identity: same (old base 88bf2926, old head 509437798625fac58795f6113849f6b667713c44, new main 5382eb65, new head 03e7caeb51416f7ce22d48bb75f5da32540f6d12).
+- `bin/catch-up-check` exits 0 ("Catch-up: clean").
+- Checked by hand: `git diff 88bf2926 50943779` and `git diff 5382eb65 03e7caeb` are identical apart from `index` lines (same 8 files, +489/-1, the hunk headers included). Main's 88bf2926..5382eb65 touches blog, LinkedIn and Gemfile.lock files only, none of the card's.
+- `CI gate` on 03e7caeb: in_progress at the time of review. It must finish green before merge (docs/ci.md). Pending is not a pass.
 
-Verdict: approve (round 2's verdict stands)
+Verdict: approve (earlier verdict stands)
 
 No blocking findings.
 
-- `CI gate` on 50943779: in_progress at the time of review. It must finish green before merge, per docs/ci.md. Pending is not a pass.
-
-Review-only principles: 1 ok · 2 n/a · 3 ok · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 n/a · 9 ok · 10 n/a · 11 ok · 12 ok (all unchanged from round 2: the diff is identical)
+Review-only principles: 1 ok · 2 n/a · 3 ok · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 n/a · 9 ok · 10 n/a · 11 ok · 12 ok (unchanged from round 2; the diff is identical)
 
 ## QA
 History: round 1 (2026-12-21), head 9129acb0 + QA test-only commit 1af08bd6: pass. Round 2 (2026-12-21), head 1cb2cd08 (phone overflow fix; all 11 admin pages checked at 360/390/412): pass. Round 3 (2026-12-21) below, head 50943779 (catch-up merge of main's S2F-130). QA pushed no commits this round.
@@ -190,19 +178,22 @@ Screenshots: /mnt/project-files/feature-loop-2026-12-21/S2F-153/round2/
 Verdict: pass
 
 ## Risk
-History: round 1 auto_merge/medium on 1af08bd6; round 2 auto_merge/medium on 1cb2cd08; round 3 below.
+History: round 1 auto_merge/medium on 1af08bd6; round 2 auto_merge/medium on 1cb2cd08; round 3 auto_merge/medium on 50943779; round 4 below.
 Verdict: auto_merge
-Head scored: 509437798625fac58795f6113849f6b667713c44 (catch-up merge of main)
-- Tier medium, 32 structural points: +5 admin (admin_metrics.rb, _personal_bests.html.erb, index.html.erb), +15 raw_coordinates (script regex hit the word "coordinates" in the partial; the panel renders counts only, asserted by the request spec), +12 size (8 files, 490 lines).
+Head scored: 03e7caeb51416f7ce22d48bb75f5da32540f6d12 (clean catch-up of origin/main 5382eb65)
+- Tier medium, 32 structural points: +5 admin (admin_metrics.rb, _personal_bests.html.erb, index.html.erb), +15 raw_coordinates (script regex hit the word "coordinates" in the partial's comment; the panel renders counts only, asserted by the request spec), +12 size (8 files, 490 lines).
 - Changed-line coverage 100.0% (17/17); tier needs 90%.
-- Specs: bin/rspec excluding system specs (cloud session, no Chrome): 5638 examples, 0 failures, 63 pending (Azurite etc.). System specs rely on CI.
-- CI gate on 50943779: completed success; every check run green (RSpec system and non-system, Playwright e2e, Brakeman, Tests accompany code, gitleaks, runtime smoke, and the rest).
+- Specs: bin/rspec excluding system specs (cloud session, no Chrome): 5638 examples, 0 failures, 63 pending. System specs rely on CI.
+- CI gate on 03e7caeb: completed success; no failed check run (RSpec system and non-system, Playwright e2e, Brakeman + bundle-audit, Tests accompany code, gitleaks, runtime smoke, Heroku buildpacks; the only skips are "Already passed on its pull request?").
 - Hard stops: none. Gaps: 0. No raise (no route, flag read, migration or feature_flags.yml edit).
 
 ## Conflicts
-- 2026-12-21 catch-up 1 (merge 50943779): no textual conflicts. `git merge origin/main` auto-merged two files both sides touched:
-  - `docs/app_map.yml` (shared registry): card added the personal-bests panel files to admin; main (S2F-126, S2F-132, S2F-130) added `spec/services/feed_sources_spec.rb` and `spec/routing/native_variant_sweep_spec.rb`. Both sides' entries are kept.
-  - `e2e/journeys.spec.ts`: card added the "Personal bests" check to the admin journey; main (S2F-130, #387) pulled the logbook's catch form into the file-level `logCatchThroughForm` helper and added the "logbook: delete a catch" journey. Hunks don't overlap, and both are kept unchanged.
-- Quick check: `spec/services/admin_metrics_spec.rb` + `spec/requests/admin_spec.rb` 170 examples, 0 failures; `bin/verify --fast` passed (2419 examples, 0 failures, 63 pending: Azurite/env skips); `yarn typecheck` clean; `bin/e2e e2e/journeys.spec.ts -g "admin: dashboard|logbook: delete a catch|logbook: a private catch stays private"` (PORT=3062) 6/6 passed, desktop + mobile.
-- Catch-up: not clean (old base 42aab0e3, old head 1cb2cd08, new main 88bf2926, new head 50943779). `bin/catch-up-check` reasons: "main changed e2e/journeys.spec.ts, which the card's diff touches"; "the card's diff of e2e/journeys.spec.ts differs after the catch-up"; (registry docs/app_map.yml changed on both sides: allowed).
+- History: 2026-12-21 catch-up 1 (merge 50943779): no textual conflicts (docs/app_map.yml, e2e/journeys.spec.ts auto-merged), not clean, resolved.
+- 2026-12-22 catch-up 2 (merge 03e7caeb, origin/main 5382eb65): no conflicted files. Main since 88bf2926 changed only blog/announcement content, `spec/models/blog_post_spec.rb`, `spec/requests/blog_spec.rb` and a one-line `Gemfile.lock` change (bundle install run); none overlap the card's 8 files. Plain `git merge --no-edit origin/main`, no hand edits.
+- Quick check: `spec/services/admin_metrics_spec.rb` + `spec/requests/admin_spec.rb` 170 examples, 0 failures; `bin/verify --fast` exit 0 (2419 examples, 0 failures, 63 pending).
+- Catch-up: clean (old base 88bf2926, old head 50943779, new main 5382eb65, new head 03e7caeb). `bin/catch-up-check` exit 0.
 - Verdict: resolved
+
+## Release
+- 2026-12-22 releaser: live before merge (rollback target): Heroku v261, commit 5382eb65c4084ba13ff225f4c5814f427b39576b. Head 03e7caeb51416f7ce22d48bb75f5da32540f6d12; hard_stops [], CI gate success, slot free.
+- 2026-12-22 releaser: squash-merged PR 385 as fd4f6f30bd27f6d807e0cf321f1bf970d6fb0b8b (2026-12-22T05:33:09Z). The merge is the deploy; release-watcher next.
