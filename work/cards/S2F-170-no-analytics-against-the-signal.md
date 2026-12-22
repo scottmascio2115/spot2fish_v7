@@ -1,7 +1,7 @@
 ---
 id: S2F-170
 title: A browser that sends Do Not Track or Global Privacy Control loads no Google Analytics or Plausible
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-170-no-analytics-against-the-signal
 depends_on: []
@@ -96,6 +96,11 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: approve (round 2) at local head `6c89dc07`, 0 findings; `Vary` on every response, Back checked in Chromium on 12 pages with each header, caching and 304s as on `main`; round 1 had missed the Back case. `CI gate` pending: the head is not pushed
 - 2026-12-22 qa: pass (round 2) on `6c89dc07`: the Back failure is gone on all 7 pages and 4 more, for each signal and both tools; criteria 1 to 3, 5 and 6 and public page caching unchanged; `CI gate` green; no tests added
 - 2026-12-22 risk-scorer: `6c89dc07` against main `5fca45fa`: auto_merge/medium (32 points), changed lines 14/14, 0 gaps, `CI gate` success; updated the `Vary` line of the PR 427 body
+- 2026-12-22 releaser: **not merged**. PR 427 head `6c89dc07` is one records-only merge behind `main` (`d7f2b7eb`, PR 428), so the up-to-date check fails; a clean catch-up (workflow step 7) is needed. Every other check passed at 20:11Z (`CI gate` success, no hard stops, slot free with `--cap 99`). Rollback target if merged before anything else deploys: Heroku v274, commit `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`. For the release: S2F-165 (PR 418) not live before 6 hours after it; if it is rolled back once 418 is live, the policy sentence comes out too
+- 2026-12-22 conflict-resolver: main `d7f2b7eb` (PR 428, `work/` only) merged as `2d7a3a66` and pushed; catch-up clean; app map check and the card's specs pass
+- 2026-12-22 reviewer: `Diff identity: same` on `2d7a3a66` (was `6c89dc07`) after the clean catch-up with main `d7f2b7eb`; approve stands; `CI gate` must be green on this head
+- 2026-12-22 risk-scorer: `2d7a3a66` against main `d7f2b7eb`: auto_merge/medium, changed lines 14/14, 0 gaps; `CI gate` still running at 20:16Z (no failures), must be green before merge
+- 2026-12-22 releaser: merged PR 427 (squash, head `2d7a3a66`) as `6410a451` at 20:48:14Z; rollback target Heroku v274, `d7f2b7eb`. Re-checked: `CI gate` success, QA pass, Risk auto_merge, hard stops none, PR clean and up to date, slot free (`--cap 99`). No `## Visual` or `## Privacy` section: neither check ran. S2F-165 (PR 418) not live before 2026-12-23 02:48Z at the earliest
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -142,6 +147,10 @@ For the reviewer:
 - Release at least 6 hours before PR 418.
 
 ## Review
+Diff identity: same (2026-12-22, clean catch-up with main `d7f2b7eb`, PR 428). The round 2 verdict below stands: approve.
+Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `6c89dc0764d496bb3af694b2c04fb1781dce2018`, new main `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, new head `2d7a3a6683194c2109ccbafc2eb13b5a3367e4e8`. `bin/catch-up-check` exits 0. The new head's tree equals an automatic merge of the old head and main, and only files under `work/` differ from the old head. No tests were run again.
+`CI gate`: must be green on `2d7a3a66` before merge; it was still running at hand-off of this check.
+
 Verdict: approve (round 2). Local head `6c89dc0764d496bb3af694b2c04fb1781dce2018`, base `5fca45fa`, PR 427. No blocking findings.
 `CI gate`: **pending**. This head is not pushed, so no check has run on it. The card must not merge until `CI gate` is green on the pushed sha, and that sha must be this one.
 Earlier: round 1 approved `9477c2f4` with 0 findings. That round missed QA's Back finding: it tested stored copies by address on public pages only, and took "private, revalidate" to be enough for the rest.
@@ -202,16 +211,36 @@ History: round 1, fail on `9477c2f4`: with the signal switched on, Back reused t
 **Not tested**: Safari, Firefox, a browser that sends Sec-GPC by itself (the header was added by the test tool), the real Google script, a restart with restored tabs. The judge's accepted limits (a page still held in memory; copies stored before the release) were not tested again.
 
 ## Risk
-Round 1, 2026-12-22, head `6c89dc0764d496bb3af694b2c04fb1781dce2018`, base `origin/main` `5fca45fa99854271efbf3f36592885b9bf35b838`. No earlier rounds.
+Round 2, 2026-12-22, head `2d7a3a6683194c2109ccbafc2eb13b5a3367e4e8`, base `origin/main` `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`.
+History: round 1 (`6c89dc07`, base `5fca45fa`): auto_merge/medium, 14/14, `CI gate` success.
 
-Verdict: auto_merge
+Verdict: auto_merge (on the score; not to be merged until `CI gate` is green on this head)
 
 - Tier medium, 32 structural points: auth 20 (`app/controllers/application_controller.rb`, `app/controllers/concerns/privacy_signal.rb`), size 12 (423 lines, 13 files).
 - Changed-line coverage 100% (14/14), tier needs 90%. Branch arms 4/4.
 - Gaps: none. Hard stops: none. No raise: the diff was read, and the only analytics tags in `app/` are in `layouts/_analytics`.
-- CI on the head: `CI gate` **success** (completed 19:57:53Z, read 20:09Z), no failed check.
+- CI on the head, read 2026-12-22 20:16Z: `CI gate` **still running**, not green. No check has failed; RSpec (system and non-system), Playwright, XCUITest and the four mutation shards have not finished. A failed gate makes this `red`.
 - Local run: a subset (the card's seven spec files): 153 examples, 0 failures. The whole suite is left to CI.
 
 Not gaps, for the releaser:
-- `origin/main` is now `d7f2b7eb` (PR 428, `work/` files only). The merge base is still `5fca45fa` and a trial merge has no conflict.
+- Catch-up with `d7f2b7eb` (`work/` files only): the added and removed lines against main are the same as in round 1.
 - Release order: at least 6 hours before PR 418 (S2F-165).
+
+## Conflicts
+Verdict: resolved (2026-12-22, main `d7f2b7eb` merged into the branch as `2d7a3a66`)
+
+History: first catch-up recorded here; the developer merged main `5fca45fa` earlier (`## Dev`).
+
+No conflict and no hand edits. Main brought in only PR 428, records under `work/`; no file of this card changed on both sides.
+
+Quick checks on `2d7a3a66`, after the push: `bin/app-map --check` pass; the card's specs (privacy signal, analytics, HTTP cache, Turbo tracking, font loading, base public controller, blog): 153 examples, 0 failures. `bin/verify --fast`, `bin/lint` and `bin/e2e` were not run again, since only `work/` files came in. `CI gate` on this head not read.
+
+Catch-up: clean
+Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `6c89dc0764d496bb3af694b2c04fb1781dce2018`, new main `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, new head `2d7a3a6683194c2109ccbafc2eb13b5a3367e4e8` (`bin/catch-up-check`, exit 0, no reasons).
+
+## Release
+- 2026-12-22 merged: PR 427, squash `6410a45136fefe575df89ca0803b29acdd0b323e`, 20:48:14Z (head `2d7a3a6683194c2109ccbafc2eb13b5a3367e4e8`).
+- Live before the merge (rollback target): Heroku v274, commit `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`.
+- S2F-165 (PR 418) must not go live before 6 hours after this release is live (not before 2026-12-23 02:48Z; count from the Heroku release time, which is later than the merge).
+- If this release is rolled back after PR 418 is live, the policy sentence about Do Not Track and Global Privacy Control must come out too.
+- Release: pending (release-watcher).

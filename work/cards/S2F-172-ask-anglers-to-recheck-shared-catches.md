@@ -1,7 +1,7 @@
 ---
 id: S2F-172
 title: Anglers with older shared catches are asked once to check what they share
-status: in_dev
+status: in_review
 idea: I-021
 branch: card/S2F-172-ask-anglers-to-recheck-shared-catches
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [migration, frontend, feed, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 431
 ---
 
 ## Why
@@ -107,3 +107,32 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-22 refiner: created
 - 2026-12-22 judge: approve (gate 1 round 1): 6 observable criteria with Verify paths, one PR, one additive migration, no hard stop. Changed by the judge: the note also shows in the logbook, through a helper instead of a concern; shorter text; the `/admin` count is a card of its own. No tests run by the judge
+- 2026-12-22 developer: PR #431 opened, head dcdea4a2; quick checks green, CI gate still running at hand-off
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head dcdea4a2b6449122378cc4562b64641dc735af0f, base d7f2b7eb = origin/main)
+
+**Checks (2026-12-22):** `bin/verify --fast` pass (3041 examples, 0 failures, 63 pending); `bin/lint` pass; `bin/migration-guard` pass; brakeman 0 warnings; `bin/tests-accompany-code` pass; `bin/changed-lines-coverage --only ruby` 32/32 lines, 10/10 arms; bundle budget pass (application.css 20.8 of 21.0 kB, no CSS added); `bin/risk-score` auto_merge, tier high, no hard stop. The service, request and migration specs also pass at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day.
+**CI gate:** still running at hand-off.
+**`bin/e2e`:** the journey passes on desktop and mobile, 12 of 12 with `--repeat-each 6`, and again on the final views; accessibility (light, dark) and page hygiene pass with `/shared_catches` added to their page list.
+**Not run:** system specs (this machine's chromedriver 147 does not fit its Chrome 158), `bin/ci-upgrade-path`, the full suite. CI runs them.
+
+**Red first** (commit 1, before any code):
+- `bin/rspec spec/migrations/add_share_recheck_done_at_to_users_spec.rb`: LoadError on `require ... 20261222200000_add_share_recheck_done_at_to_users.rb`
+- `bin/rspec spec/services/share_recheck_spec.rb`: NameError while loading (no `ShareRecheck`)
+- `bin/rspec spec/requests/share_recheck_note_spec.rb`: 12 examples, 12 failures (``expected `nil.present?` to be truthy, got false``)
+- `bin/rspec spec/requests/shared_catches_spec.rb`: 18 examples, 18 failures (NameError / NoMethodError on `shared_catches_path`, `shared_catch_path`)
+- route sweeps and coverage: ``expected `["shared_catches#index"].empty?` to be truthy``, ``expected `["shared_catches#update"].empty?` to be truthy``
+- `bin/rspec spec/upgrade_path/verify_data_spec.rb`: `users: unexpected new column(s) share_recheck_done_at`
+- `bin/e2e e2e/journeys.spec.ts -g "shared catch check"`: 2 failed, `getByRole('region', { name: 'Please check which catches you share' })` element(s) not found
+- Not red first: `spec/helpers/share_recheck_helper_spec.rb`, written after the code to close a `bin/risk-score` gap.
+
+**Files:** new `SharedCatchesController`, `ShareRecheck`, `ShareRecheckHelper`, `shared/_share_recheck_note`, `shared_catches/*`, the migration, `e2e/support/backdoor/old_shared_catch.rb` and five specs. Changed: `feed/index`, `catches/index`, `routes.rb`, `schema.rb`, `script/upgrade_path/verify_data.rb` (the new column), `feature_flags.yml`, `app_map.yml`, `e2e/route_coverage.yml`, `e2e/support/gates.ts`, the journeys, the backdoor and the route sweeps.
+
+**For the reviewer:**
+- Plain-HTML "Make private" with the flag off hides the catch, then redirects to the list, which answers "Record not found". Both halves are the card's text, so I kept them.
+- After a dismissal, Back can show Turbo's saved copy of a page with the note still on it; the next load is without it.
+- The note does not stop at catches edited before the fix, as decided. It also shows to anglers who never tried to unshare.
+- Interpreted: "newest first" and the row's date use the catch date (`caught_at`), like the logbook. Any `?page=`, page 1 included, counts as a paged request.
+- "Make private" and the sizes use no-break spaces so they stay on one line on a phone (no utility class for it, no new CSS allowed).
+- The journey waits for Turbo to finish replacing its cached logbook before tapping "Dismiss"; without that it failed once, clicking the copy.

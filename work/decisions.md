@@ -544,3 +544,5 @@ the bottom. Format:
 - 2026-12-22 judge: S2F-171 approved with Vimeo dnt=1 added.
 - 2026-12-22 judge: S2F-172 approved: note on the All feed and the first logbook page, shorter wording, admin count split off to S2F-173 (before the note is removed). Scott sees the exact text before the flag passes admins.
 - 2026-12-22 orchestrator: S2F-170 passed every check at 6c89dc07; released ahead of PR 408, whose iOS UI job got no runner.
+- 2026-12-22 releaser: S2F-170 PR 427 squash merged 6410a451 (head 2d7a3a66, 20:48Z); rollback target v274 d7f2b7eb; CI gate success, own hard-stop check empty, slot free (cap 99). S2F-165 waits at least 6 hours from the release.
+- 2026-12-22 orchestrator: S2F-170 merged 20:48Z (6410a451), deploying. Releaser refused S2F-160: any hard stop means no merge at full autonomy, even with a recorded approval; Scott will be asked to merge PR 408 after a catch-up and QA re-run.

@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -89,6 +89,7 @@ from our server).
 - 2026-12-22 refiner: created from Scott's 18:25Z wording; read on `origin/main` at `5fca45fa`, no spec run, YouTube not reachable from here
 - 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop; the content security policy only loses a host. Judge added criterion 4 (Vimeo `dnt=1`), kept the landing page's host budget to one swapped host, and added S2F-162, S2F-165 and S2F-167 to the overlaps. No tests run, and neither YouTube nor Vimeo was reachable
 - 2026-12-22 developer: built, PR 430 opened at `e4ea37b9`; quick checks pass; system specs not run here (ChromeDriver mismatch); `CI gate` not waited for
+- 2026-12-22 reviewer: approve (round 1) at `e4ea37b9`, 0 findings; `CI gate` green on that sha, system specs included; neither video was played
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -119,3 +120,23 @@ For the reviewer and QA:
 - The performance test refuses all third-party requests, so it does not show what YouTube's player loads.
 - Overlap: PRs 408, 412, 413, 415 and 427 edit `e2e/pages.spec.ts`; 412, 415 and 417 edit `posts_spec.rb`; 418 edits `home_spec.rb`. Trial merges had no conflict in this PR's files.
 - Release before PR 418.
+
+## Review
+Verdict: approve (round 1). Head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, base `d7f2b7eb`, PR 430.
+`CI gate`: green on that exact sha (11 applicable workflows passed). `RSpec (system)` ran all of `spec/system`: 296 examples, 0 failures, so `landing_page_spec.rb` and `feed_spec.rb` have now run in a browser. Playwright: 223 passed, 1 skipped (`bundle_budget.spec.ts` on the mobile project, unrelated); the new landing test and the landing budget at both sizes passed.
+
+Findings: none.
+
+What I checked:
+- **Anything still framing `www.youtube.com`:** nothing. The app has two iframes: `app/views/home/index.html.erb:165` and `app/views/posts/_link.html.erb:3`. The second only uses `EmbeddableLink#embed_url`, computed on each render, so stored YouTube links (posts, starter feed, founder posts) become no-cookie addresses. No embed in admin, the onboarding tour or `ios/`; the app's web view gets the same policy and pages.
+- **`dnt=1` on each Vimeo shape:** ran 15 through the class (plain, unlisted with hash, channel, group, showcase, album, on demand, event, manage, player with its own query, fragment, trailing slash, `www`, upper-case host). The address is rebuilt from the numeric id, so the author's query never carries over and `?dnt=1` is always the only query.
+- **Tests fail without the change** (scratch copy, own database, since dropped): removing `dnt=1` fails 3 examples, the old landing host 1, the old `frame-src` entry 1. Unmodified: 62 examples, 0 failures. The failing-tests commit `18c15fc6` precedes the code.
+- **Judge's lines:** only the host changed in the landing iframe; one `frame-src` host removed and nothing else in the policy; one budget host swapped; no flag, no migration, no other third party.
+
+Not checked: that either video plays, and what Vimeo's documentation says about `dnt`. Neither was checked in development either; QA has both in its notes.
+
+Optional (none blocks):
+1. Already so before this card: `app/models/embeddable_link.rb:73` takes the first number in the path, so showcase and album links (`/showcase/99/video/123`) embed 99, and an unlisted link loses the hash its player needs. Worth a separate card.
+2. `docs/app_map.yml:526` could record the rule that embeds use the no-cookie host and `dnt=1`. The current summary is still true.
+
+Review-only principles: 1 n/a, 2 n/a, 3 ok (no disabled checks), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (one guard passes either way and `## Dev` says so; the system example's red run was not seen, but its address check cannot match the old host), 10 n/a, 11 n/a (no new UI; the landing budget ran at both sizes), 12 ok.

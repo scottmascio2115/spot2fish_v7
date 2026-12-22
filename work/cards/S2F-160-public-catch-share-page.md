@@ -101,6 +101,10 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 conflict-resolver: resolved (round 4): main `5fca45fa` merged as `59c3df1c`, no textual conflicts, no hand edits; quick checks and journeys pass; catch-up not clean (`e2e/pages.spec.ts` changed on both sides)
 - 2026-12-22 reviewer: approve (round 6, code) on `59c3df1c`: same patch as `882c0f22`, PR 416 does not touch the share page, 0 findings; `CI gate` still pending at 19:20Z (iOS UI attempt 2 queued, all else green), must be green before merge; `gate_integrity` stop still stands
 - 2026-12-22 risk-scorer: `59c3df1c` against main `5fca45fa`: hard_stop/high (`gate_integrity`, the flag entry only), changed lines 62/62, 0 gaps; `CI gate` still running at 19:22Z (XCUITest queued, no failures)
+- 2026-12-22 conflict-resolver: round 5: main `d7f2b7eb` (PR 428, `work/` only) merged as `baa0291e` and pushed; catch-up clean; app map check and the card's specs pass
+- 2026-12-22 reviewer: `Diff identity: same` on `baa0291e` (was `59c3df1c`) after the clean catch-up with main `d7f2b7eb`; approve (code) stands; `CI gate` must be green on this head; `gate_integrity` stop still stands
+- 2026-12-22 risk-scorer: `baa0291e` against main `d7f2b7eb`: hard_stop/high (`gate_integrity`, the flag entry only), changed lines 62/62, 0 gaps; `CI gate` still running at 20:16Z (no failures)
+- 2026-12-22 releaser: **not merged** at `baa0291e`. My own `bin/risk-score` returns `gate_integrity` (the `catch_share_link` entry), `## Risk` says `hard_stop` and the card carries `hard_stop`; in `Autonomy: full` the releaser rule has no path that merges this on a recorded approval. `CI gate` success, PR clean and up to date, slot free. Also: QA ran on `42110f1d`, Visual on `64a2f73d` and Privacy on `073741f5`, before catch-ups that were not clean. Rollback target if merged before anything else deploys: Heroku v274, commit `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -143,6 +147,9 @@ Unticking "Share this catch with your crew" on the edit form did nothing: the fo
 8. `catch_share.rb` is not in `CRITICAL_FILES` (`spec/coverage/floor.rb`) or `config/mutation.yml`: the card rules out other gate files.
 
 ## Review
+Diff identity: same (2026-12-22, clean catch-up with main `d7f2b7eb`, PR 428). The round 6 verdict below stands: approve (code). The `gate_integrity` hard stop is unchanged.
+Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, new main `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, new head `baa0291efe4c01474b432310e0519125043136f0`. `bin/catch-up-check` exits 0. The new head's tree equals an automatic merge of the old head and main, and only files under `work/` differ from the old head. No tests were run again.
+`CI gate`: must be green on `baa0291e` before merge; it was still running at hand-off of this check.
 
 Round 6, 2026-12-22, head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, base `origin/main` `5fca45fa99854271efbf3f36592885b9bf35b838` (main's tip when read).
 History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`), changes: `CI gate` red, trips journey failed on mobile; no code problem. Round 3 (`32868fd3..64a2f73d`), approve, gate green. Round 4 (`95300df5..9c3a1f43`), approve (code), gate pending when read; no interaction with S2F-138 or S2F-152. Round 5 (`7d1dca60..882c0f22`), approve (code), gate pending when read; journeys conflict resolved correctly, throttle assertion correct.
@@ -172,23 +179,16 @@ Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIU
 - Judge's Back-button note: closed for every link on the page and its 404 (read in code, not reproduced in a browser with real analytics).
 
 ## Conflicts
-Verdict: resolved (2026-12-22, main `5fca45fa` merged into the branch as `59c3df1c`)
+Verdict: resolved (2026-12-22, main `d7f2b7eb` merged into the branch as `baa0291e`)
 
-History: round 1, S2F-166 (PR 409), main `32868fd3` merged as `42110f1d`, resolved. Round 2, S2F-138, S2F-152 and PR 410, main `95300df5` merged as `9c3a1f43`, resolved, no hand edits. Round 3, test batch PR 411, main `7d1dca60` merged as `51edae23` (`e2e/journeys.spec.ts` conflicted, both sides kept) plus `882c0f22`, one spec line naming the `catch_shares/ip` throttle for main's new guard, resolved. Round 4, this one: blog sorting (PR 416). Catch-up not clean in all four.
+History: round 1, main `32868fd3` merged as `42110f1d`. Round 2, main `95300df5` as `9c3a1f43`. Round 3, main `7d1dca60` as `51edae23` (`e2e/journeys.spec.ts` conflicted, both sides kept) plus `882c0f22`, one spec line naming the `catch_shares/ip` throttle for main's new guard. Round 4, main `5fca45fa` as `59c3df1c`. All resolved, catch-up not clean in those four. Round 5, this one.
 
-Git merged every file without a conflict and nothing was edited by hand. Files both sides changed:
-- `e2e/pages.spec.ts`: main added the blog sorting tests, this card the invalid shared-catch link test. Both kept; this card's added lines are the same as before.
-- `docs/app_map.yml`: main changed the blog notes, this card added the `catch_share` feature. Both kept.
+No conflict and no hand edits. Main brought in only PR 428, records under `work/`; no file of this card changed on both sides.
 
-Meaning: PR 416 wanted readers to sort `/blog`. It changes only blog code and `_blog.scss`, nothing `CatchShare` or its page uses.
+Quick checks on `baa0291e`, after the push: `bin/app-map --check` pass; the card's service, request, throttle, block, sitemap and routing specs: 1,197 examples, 0 failures. `bin/verify --fast`, `bin/lint` and `bin/e2e` were not run again, since only `work/` files came in. `CI gate` on this head not read.
 
-Quick checks on `59c3df1c`: `bin/verify --fast` pass (2,919 examples, 0 failures, 63 pending; 141 JS tests) before the push; after it, `bin/lint` pass; this card's specs plus the blog, throttle guard and routing specs: 1,226 examples, 0 failures; `bin/e2e` shared-catch journeys and 404 page, "unticking share" and the blog pages: 15 passed, setup included. `yarn budget` pass: `application.css` is about 20,740 of 21,000 bytes gzipped, both sides' styles included. `CI gate` on this head not read.
-
-Catch-up: not clean
-Old base `7d1dca60b457f8eb7ab7e8422cab02293bac6ecf`, old head `882c0f22f8369e989d17c89ade6fb21c6421b683`, new main `5fca45fa99854271efbf3f36592885b9bf35b838`, new head `59c3df1c2ffb951dc9c730064c96b147eae5f481`. Reasons from `bin/catch-up-check`:
-- main changed `e2e/pages.spec.ts`, which the card's diff touches
-- the card's diff of `e2e/pages.spec.ts` differs after the catch-up
-- (registry `docs/app_map.yml` changed on both sides: allowed)
+Catch-up: clean
+Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, new main `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, new head `baa0291efe4c01474b432310e0519125043136f0` (`bin/catch-up-check`, exit 0, no reasons).
 
 ## QA
 Round 1, 2026-12-22, on `42110f1d`; QA then pushed `64a2f73d` (specs only), so risk needs scoring on the new head.
@@ -237,19 +237,18 @@ Verdict: pass
 Screenshots: `tmp/visual/S2F-160/` (`baseline/`, `branch/`, `guest-main/`, `guest-branch/`), and `/mnt/project-files/catch-share-link/share-page-desktop.png` and `share-page-phone.png` (2x).
 
 ## Risk
-Round 4, 2026-12-22, head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, base `origin/main` `5fca45fa99854271efbf3f36592885b9bf35b838` (PR 416).
-History: round 1 (`64a2f73d`): hard_stop/high, 62/62, `gate_integrity` only, gate success; rounds 2 and 3 (`9c3a1f43`, `882c0f22`): same score, gate still running.
+Round 5, 2026-12-22, head `baa0291efe4c01474b432310e0519125043136f0`, base `origin/main` `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22` (`work/` files only).
+History: round 1 (`64a2f73d`): hard_stop/high, 62/62, `gate_integrity` only, gate success; rounds 2 to 4 (`9c3a1f43`, `882c0f22`, `59c3df1c`): same score, gate still running when read.
 
 Verdict: hard_stop
 
 - Tier high, 65 structural points: auth 20 and config 15 (`config/initializers/rack_attack.rb`), routes 5 (`config/routes.rb`), size 25 (1,210 lines, 27 files).
 - Changed-line coverage 100% (62/62), tier needs 95%. Branch arms 16/16.
 - Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml`, the one appended `catch_share_link` entry (`class: privacy`). `## Log` records Scott's approval on 2026-12-21; the releaser re-checks it, this score does not clear it.
-- Test gaps: none. The added and removed lines against main are the same as in round 3.
-- CI on the head, read 2026-12-22 19:22Z: `CI gate` **still running**, not green. `XCUITest (app + dev server)` is queued; no check has failed; the other applicable checks succeeded. Do not release until `CI gate` reads success on this head; a failed gate makes this `red`.
+- Test gaps: none. The added and removed lines against main are the same as in round 4.
+- CI on the head, read 2026-12-22 20:16Z: `CI gate` **still running**, not green. No check has failed; RSpec (system and non-system), Playwright, XCUITest and some others have not finished. Do not release until `CI gate` reads success on this head; a failed gate makes this `red`.
 - Local run: a subset (card specs, `catches_spec.rb`, `rack_attack_throttles_spec.rb`, `spec/routing`): 1,339 examples, 0 failures. The whole suite is left to CI.
 
 Not gaps, still open:
-- Catch-up is not clean (`## Conflicts`); `## Review` round 6 approved this head.
+- Catch-up is not clean (`## Conflicts`); `## Review` round 6 approved `59c3df1c`, the same patch as this head.
 - The two LOW privacy findings are due before or with S2F-162 (`## Privacy`).
-
