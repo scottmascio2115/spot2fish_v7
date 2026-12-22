@@ -313,6 +313,12 @@ test.describe('the privacy signals, as a guest', () => {
     await follow('Engineering Blog', '/blog', h1(/engineering blog/i));
     await expect(marked).toHaveCount(1);
 
+    // The bundle arrives late for the reloaded page, as it can on the live site.
+    await page.route(/\/assets\/application-[^/]*\.js$/, async (route) => {
+      // sleep-ok: late scripts are the condition under test
+      await new Promise((resolve) => { setTimeout(resolve, 1000); });
+      await route.fallback();
+    });
     await page.setExtraHTTPHeaders({ DNT: '1' });
     await follow('Fishing Spot Finder', '/fishing-spot-finder', h1(/fishing spot finder/i));
     await expect(marked).toHaveCount(0);
