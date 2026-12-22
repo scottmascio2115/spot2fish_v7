@@ -1012,6 +1012,7 @@ features:
     routes: [/, /fishing-spots, /fishing-spots/map, /fishing-spots/state/:state, /fishing-spots/:slug, /fish, /fish/:slug, /fishing-spot-finder, /best-times-to-fish, /faq, /sitemap.xml, /terms-and-conditions, /privacy-policy]
     code:
       - app/controllers/base_public_controller.rb
+      - app/controllers/concerns/privacy_signal.rb
       - app/controllers/home_controller.rb
       - app/controllers/public_spots_controller.rb
       - app/controllers/fish_controller.rb
@@ -1041,6 +1042,9 @@ features:
       - lib/tasks/spot_slugs.rake
     specs:
       - spec/controllers/home_controller_spec.rb
+      - spec/controllers/base_public_controller_spec.rb
+      - spec/controllers/concerns/privacy_signal_spec.rb
+      - spec/requests/analytics_signal_spec.rb
       - spec/models/spot_seo_spec.rb
       - spec/lib/us_states_spec.rb
       - spec/services/public_spot_search_spec.rb
@@ -1065,6 +1069,12 @@ features:
     notes: >-
       Every public surface must build on Spot.publicly_listed and fuzzed
       coordinates. Copy refresh: /seo-refresh (work/seo/).
+      A browser that sends DNT: 1 or Sec-GPC: 1 (PrivacySignal#privacy_signal?,
+      on every controller and view) gets no Google Analytics or Plausible, as
+      the privacy policy says. So every response names both headers in Vary
+      (Back reuses even a private stored copy), the public pages' ETag includes
+      the signal, and layouts/_turbo_meta adds a tracked tag so Turbo reloads
+      once when the signal changes.
 
   - id: agentic_flow
     name: Agentic workflow showcase page
