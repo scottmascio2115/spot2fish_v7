@@ -1,0 +1,38 @@
+<%# "How was it?" (S2F-090): post a bite report for this spot. Rendered from
+    spots/show only with spot_bite_reports on. `spot_report` holds the errors
+    when SpotReportsController#create re-renders the page. Never renders
+    coordinates, a map, or another angler's name. %>
+<div id="bite_reports" class="card mb-2 m3-bite-reports">
+  <div class="card-header"><h2 class="m3-bite-reports__title"><%= m3_icon('phishing') %> How was it?</h2></div>
+  <div class="card-body">
+    <%= form_with model: spot_report, scope: :spot_report, url: spot_bite_reports_path(spot), method: :post,
+                  builder: MaterialFormBuilder, html: { class: 'm3-form m3-bite-reports__form' } do |f| %>
+      <% bite_errors = spot_report.errors.full_messages_for(:bite) %>
+      <fieldset class="m3-bite-choices<%= ' m3-bite-choices--error' if bite_errors.any? %>">
+        <legend class="visually-hidden">How was the bite?</legend>
+        <div class="m3-bite-choices__row">
+          <% SpotReport::BITE_LABELS.each do |bite, label| %>
+            <label class="m3-bite-choice">
+              <%= f.radio_button :bite, bite, class: 'm3-bite-choice__input visually-hidden' %>
+              <span class="m3-bite-choice__label m3-chip"><%= label %></span>
+            </label>
+          <% end %>
+        </div>
+        <% if bite_errors.any? %>
+          <p class="m3-bite-reports__error" role="alert">Choose how the bite was.</p>
+        <% end %>
+      </fieldset>
+
+      <%= f.md_text_field :note, label: 'Note (optional)', maxlength: SpotReport::NOTE_MAX %>
+      <%= f.md_text_field :ice_thickness_in, label: 'Ice thickness (inches)', type: 'number',
+                                             step: 0.5, min: 0.5, max: SpotReport::ICE_MAX_IN, inputmode: 'decimal' %>
+
+      <% spot_report.errors.full_messages_for(:base).each do |message| %>
+        <p class="m3-bite-reports__error" role="alert"><%= message %></p>
+      <% end %>
+
+      <p class="m3-bite-reports__who">Seen for 7 days by this spot's owners and anglers who follow you.</p>
+      <%= f.button 'Post report', type: 'submit', name: nil, class: 'm3-btn m3-btn--filled' %>
+    <% end %>
+  </div>
+</div>

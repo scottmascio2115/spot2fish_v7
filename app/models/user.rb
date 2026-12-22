@@ -20,6 +20,7 @@ class User < ApplicationRecord
   has_many :reports, dependent: :destroy
   has_many :comments, dependent: :destroy
   has_many :catches, dependent: :destroy
+  has_many :spot_reports, dependent: :destroy
   has_many :device_tokens, dependent: :destroy
   has_one_attached :avatar
   moderates_photo :avatar
@@ -52,6 +53,11 @@ class User < ApplicationRecord
 
   EXPERIENCE_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Pro / Guide'].freeze
 
+  # Where a new angler came from (signup_source), set once at sign-up from the
+  # session (SignupRef), never from a form. NULL means "not recorded". At most
+  # 30 characters each (the column's limit).
+  SIGNUP_SOURCES = %w[catch_share].freeze
+
   # Set on self-service sign-up to enforce the age gate. System-created
   # accounts (e.g. trip invites) leave this false and are exempt from the
   # birthdate requirement; the minimum-age check still runs whenever a
@@ -63,6 +69,7 @@ class User < ApplicationRecord
   validates :birthdate, presence: true, if: :age_gated
   validate :meets_minimum_age
   validates :experience_level, inclusion: { in: EXPERIENCE_LEVELS }, allow_blank: true
+  validates :signup_source, inclusion: { in: SIGNUP_SOURCES }, allow_nil: true
 
   # Include default devise modules. Others available are:
   # :timeoutable and :omniauthable
@@ -96,16 +103,8 @@ class User < ApplicationRecord
   # review is blocked from posting until an admin clears them below the line.
   POSTING_SUSPENSION_THRESHOLD = 3
 
-  def self.official_accounts
-    official.order(:id)
-  end
-
   def name
     display_name.presence || fallback_name
-  end
-
-  def liked?(likeable)
-    likes.exists?(likeable: likeable)
   end
 
   def age
@@ -121,13 +120,6 @@ class User < ApplicationRecord
   # flagged. Auto-lifts once an admin resolves reports below the threshold.
   def posting_suspended?
     under_review_content_count >= POSTING_SUSPENSION_THRESHOLD
-  end
-
-  # Whether the angler has filled in any of the optional profile details, used
-  # to decide if the "About this angler" block is worth rendering.
-  def angler_details?
-    bio.present? || experience_level.present? || favorite_species.present? ||
-      home_water.present? || fishing_styles.present?
   end
 
   private

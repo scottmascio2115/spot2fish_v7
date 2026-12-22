@@ -10,6 +10,16 @@ module FishHelper
     'both' => 'found in both freshwater and saltwater'
   }.freeze
 
+  WINTER_HEADING = {
+    'ice' => 'In winter and through the ice',
+    'cold_water' => 'In winter and cold water'
+  }.freeze
+
+  # Heading of the winter section (fish/_winter) for a WinterSpeciesNotes note.
+  def winter_heading(note)
+    WINTER_HEADING.fetch(note.setting)
+  end
+
   def species_intro(fish)
     return fish.description if fish.description.present?
 

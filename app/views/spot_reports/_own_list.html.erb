@@ -1,0 +1,30 @@
+<%# "Your bite reports here" (S2F-090): the viewer's own reports at this spot,
+    all ages, newest first, at most 10. Not rendered without any. Never renders
+    coordinates, a map, or another angler's name. %>
+<% reports, under_review = own_bite_reports(spot) %>
+<% if reports.any? %>
+  <section id="own_bite_reports" class="card mb-2 m3-bite-reports">
+    <div class="card-header"><h2 class="m3-bite-reports__title">Your bite reports here</h2></div>
+    <ul class="m3-bite-reports__list">
+      <% reports.each do |report| %>
+        <li class="m3-bite-report">
+          <div class="m3-bite-report__head">
+            <strong class="m3-bite-report__bite"><%= bite_label(report) %></strong>
+            <span class="m3-bite-report__date"><%= bite_report_date(report) %></span>
+            <% if under_review.include?(report.id) %>
+              <span class="m3-chip m3-chip--error">Under review</span>
+            <% end %>
+            <%= button_to 'Delete', spot_bite_report_path(spot, report), method: :delete,
+                                                                        class: 'm3-btn m3-btn--text',
+                                                                        form_class: 'm3-bite-report__delete',
+                                                                        form: { data: { turbo_confirm: 'Delete this bite report?' } } %>
+          </div>
+          <% if report.note.present? %>
+            <p class="m3-bite-report__note"><%= report.note %></p>
+          <% end %>
+          <%= ice_line(report) %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

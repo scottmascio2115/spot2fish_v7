@@ -7,6 +7,9 @@ import { application } from "./application"
 import AuthToggleController from "./auth_toggle_controller"
 application.register("auth-toggle", AuthToggleController)
 
+import BlogViewController from "./blog_view_controller"
+application.register("blog-view", BlogViewController)
+
 import Bridge__GeolocationController from "./bridge/geolocation_controller"
 application.register("bridge--geolocation", Bridge__GeolocationController)
 
@@ -21,6 +24,9 @@ application.register("bridge--push-token", Bridge__PushTokenController)
 
 import Bridge__SessionController from "./bridge/session_controller"
 application.register("bridge--session", Bridge__SessionController)
+
+import CatchPrefillController from "./catch_prefill_controller"
+application.register("catch-prefill", CatchPrefillController)
 
 import ComboboxController from "./combobox_controller"
 application.register("combobox", ComboboxController)

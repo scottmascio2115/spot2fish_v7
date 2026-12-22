@@ -13,6 +13,12 @@ export const PASSWORD = 'journey-Passw0rd!';
 // pixels tall (the app sends it a transcoded JPEG, so only pixels survive).
 export const UNSAFE_PHOTO_HEIGHT = 17;
 
+// The iOS shell's user agent (the same string e2e/gates/third_party.spec.ts
+// uses). "Turbo Native" in it makes Rails render the `:app` variant
+// (application.html+app.erb: no web app bar, no bottom nav).
+export const NATIVE_USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
+  + '(KHTML, like Gecko) Mobile/15E148 Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS;';
+
 export type Angler = { id: number; email: string; name: string };
 export type Seed = { anglers: Record<string, Angler>; fish?: { id: number; name: string; slug: string | null } };
 type AnglerSpec = { key: string; admin?: boolean; tour?: boolean; follows?: string[] };
@@ -91,8 +97,11 @@ export async function newVisitor(browser: Browser, options: VisitorOptions = {})
 //
 // `expected` is what the field must hold when that differs from the keys
 // typed: a date field typed as 01151990 holds 1990-01-15.
+//
+// `clear` empties the field first (a form that arrives pre-filled, such as the
+// catch form's bait from the last catch, S2F-100).
 export async function typeInto(page: Page, selector: string, text: string,
-  options: { expected?: string } = {}): Promise<void> {
+  options: { expected?: string; clear?: boolean } = {}): Promise<void> {
   const field = page.locator(selector);
   await field.evaluate(async (element) => {
     const name = element.localName;
@@ -101,6 +110,13 @@ export async function typeInto(page: Page, selector: string, text: string,
     await (element as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
   });
   await field.click();
+  if (options.clear) {
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await expect.poll(() => field.evaluate((element) => String((element as HTMLInputElement).value ?? '')), {
+      message: `${selector} was not emptied before typing`,
+    }).toBe('');
+  }
   await field.pressSequentially(text);
   const label = (await field.getAttribute('name')) ?? selector;
   const { expected } = options;
@@ -278,7 +294,7 @@ export async function expectNoBrokenFrame(page: Page): Promise<void> {
 
 type StubCall = Record<string, string | number | boolean>;
 
-export async function stubCalls(kind: 'azure' | 'moderation' | 'geocode'): Promise<StubCall[]> {
+export async function stubCalls(kind: 'azure' | 'moderation' | 'geocode' | 'nws'): Promise<StubCall[]> {
   const response = await fetch(`${STUBS}/__calls?kind=${kind}`);
   return (await response.json()) as StubCall[];
 }

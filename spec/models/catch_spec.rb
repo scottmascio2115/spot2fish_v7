@@ -38,10 +38,13 @@ RSpec.describe Catch, type: :model do
       expect(create(:catch).reload.logged_via).to be_nil
     end
 
-    it 'accepts bite_mode, spot_patterns and nil, and rejects any other value' do
-      expect(Catch::LOGGED_VIA).to eq(%w[bite_mode spot_patterns])
+    it 'accepts bite_mode, spot_patterns, smart_form_kept, smart_form_changed and nil, and rejects any other value' do
+      expect(Catch::LOGGED_VIA).to eq(%w[bite_mode spot_patterns smart_form_kept smart_form_changed])
       expect(build(:catch, logged_via: 'bite_mode')).to be_valid
       expect(build(:catch, logged_via: 'spot_patterns')).to be_valid
+      expect(build(:catch, logged_via: 'smart_form_kept')).to be_valid
+      expect(build(:catch, logged_via: 'smart_form_changed')).to be_valid
+      expect(build(:catch, logged_via: 'smart_form')).not_to be_valid
       expect(build(:catch, logged_via: 'spots_list')).not_to be_valid
       expect(build(:catch, logged_via: nil)).to be_valid
       expect(build(:catch, logged_via: 'skipper')).not_to be_valid
@@ -107,6 +110,17 @@ RSpec.describe Catch, type: :model do
     it 'is destroyed when its owner is destroyed' do
       catch = create(:catch)
       expect { catch.user.destroy }.to change(described_class, :count).by(-1)
+    end
+
+    # S2F-130: a deleted catch leaves no trophy row or like behind.
+    it 'destroys its trophies and likes when it is destroyed' do
+      catch = create(:catch, :public, :with_photo, length: 30, weight: 5)
+      create(:like, likeable: catch)
+      expect(Trophy.where(catch: catch).count).to eq(2)
+
+      expect { catch.destroy }.to change(Trophy, :count).by(-2).and change(Like, :count).by(-1)
+      expect(Trophy.where(catch_id: catch.id)).to be_empty
+      expect(Like.where(likeable_type: 'Catch', likeable_id: catch.id)).to be_empty
     end
 
     it 'survives when its spot is destroyed, with its spot_id nullified' do

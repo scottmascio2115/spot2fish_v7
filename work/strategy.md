@@ -9,7 +9,9 @@ merges any PR that does. Plan for Q1 2027; revisit at the start of April.
 **A polished app that anglers come back to, with 5,000 active anglers and 10,000
 spots saved**, by the end of 2027.
 
-- **Active angler:** logged a catch or saved a spot in the last 30 days. (The
+- **Active angler:** logged a catch, saved a spot or posted a bite report on a
+  spot in the last 30 days (bite reports added 2026-12-17, see
+  work/decisions.md; they count once that feature ships). (The
   quarterly goal below tracks the weekly version of the same thing, which moves
   faster and shows progress sooner.)
 - **Spots:** total spots saved, public and private, excluding the seeded
@@ -37,8 +39,8 @@ saltwater charters, first-time anglers who need a how-to course.
 
 ## The goal for Q1 2027 (January to March)
 
-**Grow weekly active anglers**: people who log a catch or save a spot in a given
-week. This is the quarter's step toward the north star's 5,000 active anglers,
+**Grow weekly active anglers**: people who log a catch, save a spot or post a
+bite report on a spot in a given week. This is the quarter's step toward the north star's 5,000 active anglers,
 and every catch-or-spot week also adds to the 10,000 spots. Everything else
 serves this number. A feature earns its place by making
 one of these more likely:
@@ -98,8 +100,13 @@ All of it free: no paid ads, sponsored posts, paid influencers or paid SEO tools
   (at most one reminder).
 - **App Store listing.** Screenshots, keywords, description: the judge cards it
   with `hard_stop: [app_store]` and Scott ships it.
-- **Content for social.** `/announce` drafts posts about shipped features; Scott
-  posts them. The loop never posts anywhere itself.
+- **Content for social.** Scott posts once a week, Tuesday morning, on his own
+  LinkedIn profile: a modest, technical "problem solved" post with screenshots
+  that also points to Spot2Fish. The full story is a post on the engineering
+  blog (/blog: Problem, Solution, Product and Technical lesson learned) and the
+  LinkedIn post links it. A weekly session drafts both on Monday and posts
+  only after Scott says so (`linkedin-weekly` skill). The feature loop never
+  drafts or posts anything, anywhere (Scott, 2026-12-19).
 - **Measure it.** Growth cards name their signup source (SEO page, share link,
   invite, App Store) and make it visible on `/admin` (for example a signup-source
   field or UTM capture), so the judge can cite it later.

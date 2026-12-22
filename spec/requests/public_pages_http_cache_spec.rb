@@ -251,6 +251,146 @@ RSpec.describe 'Public pages HTTP caching', type: :request do
     end
   end
 
+  # S2F-086: the winter section is not spot data, but it is page content the
+  # validator must cover: a cache holding the page from before the flag went on,
+  # or before the copy was edited, must get the new page at its next revalidation.
+  describe 'the species page winter section' do
+    let(:path) { fish_page_path(walleye.slug) }
+
+    def winter_notes(text)
+      allow(YAML).to receive(:safe_load_file).with(WinterSpeciesNotes::PATH).and_return(
+        [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => text, 'sources' => ['https://www.dnr.state.mn.us/'] }]
+      )
+      WinterSpeciesNotes.reset!
+    end
+
+    before do
+      allow(YAML).to receive(:safe_load_file).and_call_original
+      winter_notes('Walleye hold on deep breaks under the ice.')
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    it 'a species page revalidates to a fresh 200 when its winter section appears or changes' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'off'))
+      get path
+      flag_off_etag = response.headers['ETag']
+      expect(response.body).not_to include('id="winter"')
+
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'on'))
+      conditional_get(path, flag_off_etag)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('id="winter"', 'Walleye hold on deep breaks under the ice.')
+      flag_on_etag = response.headers['ETag']
+
+      conditional_get(path, flag_on_etag)
+      expect(response).to have_http_status(:not_modified)
+
+      winter_notes('Walleye roam the flats at last light late in the season.')
+      conditional_get(path, flag_on_etag)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Walleye roam the flats at last light late in the season.')
+    end
+
+    # QA (S2F-086): at the admins stage the flagged page is one admin's view.
+    # It must never be shared-cached, and a guest revalidating with the admin's
+    # validator (same browser, after sign-out) must get the guest page.
+    it "keeps an admin's flagged page private and gives a guest with its ETag the page without the section" do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+      admin = create(:user, :admin)
+
+      sign_in admin
+      get path
+      expect(response.body).to include('id="winter"')
+      expect(response.headers['Cache-Control']).to include('private')
+      expect(response.headers['Cache-Control']).not_to include('public')
+      admin_etag = response.headers['ETag']
+
+      sign_out admin
+      conditional_get(path, admin_etag)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('id="winter"')
+      expect(response.headers['Cache-Control']).to include('public')
+      expect(response.headers['ETag']).not_to eq(admin_etag)
+    end
+  end
+
+  # S2F-087: the best-times page's winter line. While anonymous visitors don't
+  # see it (admins or pct:25 stage), a response that shows it is one member's
+  # view and must not go into a shared cache; anonymous responses keep 3 hours.
+  describe 'the best-times page winter line' do
+    let(:best_times_cache_control) { 'max-age=10800, public' }
+
+    before do
+      allow(YAML).to receive(:safe_load_file).and_call_original
+      allow(YAML).to receive(:safe_load_file).with(WinterSpeciesNotes::PATH).and_return(
+        [{ 'name' => 'Walleye', 'setting' => 'ice', 'text' => 'Walleye under the ice.',
+           'sources' => ['https://www.dnr.state.mn.us/'] }]
+      )
+      WinterSpeciesNotes.reset!
+    end
+
+    after { WinterSpeciesNotes.reset! }
+
+    it 'best-times page is not shared-cached when it shows the winter line to an admin only' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'admins'))
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+
+      sign_in create(:user)
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+
+      sign_in create(:user, :admin)
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).not_to include('public')
+      expect(response.headers['Cache-Control']).not_to include('max-age=10800')
+    end
+
+    it 'best-times page keeps its three-hour public cache when anonymous visitors see the winter line' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'on'))
+
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+    end
+
+    it 'best-times page is not shared-cached for a member in the percentage bucket (QA)' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'pct:100'))
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+
+      sign_in create(:user)
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).not_to include('public')
+    end
+
+    it 'best-times page keeps its public cache for an admin once every visitor sees the line (QA)' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'on'))
+      sign_in create(:user, :admin)
+
+      get best_times_to_fish_path
+      expect(response.body).to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+    end
+
+    it 'best-times page keeps its three-hour public cache when the flag is off' do
+      stub_const('ENV', ENV.to_h.merge('FEATURE_WINTER_SPECIES_CONTENT' => 'off'))
+      sign_in create(:user, :admin)
+
+      get best_times_to_fish_path
+      expect(response.body).not_to include('Fishing this winter?')
+      expect(response.headers['Cache-Control']).to eq(best_times_cache_control)
+    end
+  end
+
   describe 'pages that list no spots' do
     it 'keep their long public lifetime' do
       get faq_path

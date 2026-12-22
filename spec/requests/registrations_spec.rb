@@ -153,4 +153,103 @@ RSpec.describe 'User registration COPPA age gate', type: :request do
     expect(new_user.following).to contain_exactly(founder, guide)
     expect(founder.following?(new_user)).to be(true)
   end
+
+  describe 'arriving at the sign-up page from a shared catch link' do
+    let(:birthdate) { 20.years.ago.to_date.to_s }
+
+    before { get new_user_registration_path(ref: 'catch_share') }
+
+    it 'stores the source, uses up the word and still welcomes the new angler' do
+      create(:user, :founder)
+      ActionMailer::Base.deliveries.clear
+
+      expect do
+        post user_registration_path, params: sign_up_params(birthdate: birthdate)
+      end.to change(User, :count).by(1)
+
+      new_user = User.find_by!(email: 'angler@example.com')
+      expect(new_user.signup_source).to eq('catch_share')
+      expect(session[:signup_ref]).to be_nil
+      expect(ConnectNewAnglerJob).to have_been_enqueued.with(new_user.id).exactly(:once)
+      expect(ActionMailer::Base.deliveries.last.to).to eq(['angler@example.com'])
+    end
+
+    it 'creates no account for an under-13 applicant and keeps the word' do
+      expect do
+        post user_registration_path, params: sign_up_params(birthdate: 10.years.ago.to_date.to_s)
+      end.not_to change(User, :count)
+
+      expect(response).to redirect_to(root_path)
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
+
+    it 'creates no account for an invalid form and keeps the word' do
+      params = sign_up_params(birthdate: birthdate)
+      params[:user][:password_confirmation] = 'different'
+
+      expect { post user_registration_path, params: params }.not_to change(User, :count)
+
+      expect(response.body).to include('match Password')
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
+  end
+
+  # QA (S2F-125): the CAPTCHA end to end from the TURNSTILE_* variables alone,
+  # with no stub of TurnstileVerifier.verify/secret_key/site_key. A renamed or
+  # blank variable must show up here as "widget gone, token-less sign-up let in".
+  describe 'Turnstile driven by the TURNSTILE_* environment variables' do
+    before do
+      allow(Rails.application.credentials).to receive(:dig).and_call_original
+      allow(Rails.application.credentials).to receive(:dig).with(:turnstile, anything).and_return(nil)
+      allow(ENV).to receive(:fetch).and_call_original
+    end
+
+    def stub_turnstile_env(secret:, site:)
+      allow(ENV).to receive(:fetch).with('TURNSTILE_SECRET_KEY', nil).and_return(secret)
+      allow(ENV).to receive(:fetch).with('TURNSTILE_SITE_KEY', nil).and_return(site)
+    end
+
+    def sign_up(email, extra = {})
+      params = sign_up_params(birthdate: 20.years.ago.to_date.to_s)
+      params[:user][:email] = email
+      post user_registration_path, params: params.merge(extra)
+    end
+
+    it 'renders the widget with the env site key, refuses a token-less sign-up ' \
+       'and sends the env secret to Cloudflare' do
+      stub_turnstile_env(secret: 'test-env-secret', site: 'test-site-key')
+      cloudflare_ok = instance_double(HTTParty::Response, success?: true, body: '{"success":true}')
+      allow(TurnstileVerifier).to receive(:post).and_return(cloudflare_ok)
+
+      get root_path
+      widget = response.parsed_body.css('div.cf-turnstile')
+      expect(widget.size).to be >= 1
+      expect(widget.pluck('data-turnstile-sitekey-value').uniq).to eq(['test-site-key'])
+      expect(response.body).to include('challenges.cloudflare.com/turnstile/v0/api.js')
+
+      expect { sign_up('no-token@example.com') }.not_to change(User, :count)
+      expect(response.body).to include('verification challenge')
+      expect(TurnstileVerifier).not_to have_received(:post)
+
+      expect { sign_up('with-token@example.com', 'cf-turnstile-response' => 'test-token') }
+        .to change(User, :count).by(1)
+      expect(TurnstileVerifier).to have_received(:post).with(
+        TurnstileVerifier::VERIFY_URL,
+        hash_including(body: hash_including(secret: 'test-env-secret', response: 'test-token'))
+      )
+    end
+
+    it 'with both variables blank, renders no widget and lets a token-less sign-up through ' \
+       '(today\'s test/dev behaviour)' do
+      stub_turnstile_env(secret: '', site: '')
+      allow(TurnstileVerifier).to receive(:post)
+
+      get root_path
+      expect(response.parsed_body.css('div.cf-turnstile')).to be_empty
+      expect(response.body).not_to include('challenges.cloudflare.com/turnstile/v0/api.js')
+
+      expect { sign_up('blank-env@example.com') }.to change(User, :count).by(1)
+      expect(TurnstileVerifier).not_to have_received(:post)
+    end
+  end
 end

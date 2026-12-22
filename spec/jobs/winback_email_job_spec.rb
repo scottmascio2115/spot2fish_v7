@@ -274,4 +274,28 @@ RSpec.describe WinbackEmailJob, type: :job do
     expect(Rails.logger).to have_received(:info)
       .with({ event: 'winback_email.run', sent: 0, failed: 0, skipped_flag: 0 }).once
   end
+
+  # QA (S2F-092): the send itself, flag on. A bite report in the last 30 days
+  # (even one under review) keeps a lapsed angler out; an older one does not;
+  # a bite-report-only angler is never sent the recap.
+  describe 'bite reports (QA S2F-092)' do
+    def post_bite_report(user, at:)
+      create(:spot_report, user: user, spot: create(:spot, :public), created_at: at)
+    end
+
+    it 'sends only to the lapsed angler without a recent bite report' do
+      recent = lapsed_angler.tap { |user| post_bite_report(user, at: now - 5.days) }
+      under_review = lapsed_angler.tap do |user|
+        create(:report, reportable: post_bite_report(user, at: now - 2.days), user: create(:user))
+      end
+      old_report = lapsed_angler.tap { |user| post_bite_report(user, at: now - 45.days) }
+      create(:user, created_at: now - 1.year).tap { |user| post_bite_report(user, at: now - 45.days) }
+      with_flag('on')
+
+      described_class.perform_now
+
+      expect(recipients).to eq([old_report.email])
+      expect(User.where(id: [recent.id, under_review.id]).pluck(:winback_email_sent_at)).to all(be_nil)
+    end
+  end
 end

@@ -12,6 +12,7 @@ class SitemapController < ApplicationController
     @states = @spots.filter_map { |spot| spot.state.presence }.uniq
     @cities = geo_pairs(@spots)
     @fish = Fish.ordered.to_a
+    @blog_posts = BlogPost.published
 
     respond_to(&:xml)
   end

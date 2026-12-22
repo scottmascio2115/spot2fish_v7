@@ -283,6 +283,166 @@ RSpec.describe 'Trips', type: :request do
 
         expect(response.body).to include('Delete Legacy Trip')
       end
+
+      it 'still redirects a non-member to Spots with Record not found' do
+        trip = create(:trip, users: [creator], creator: creator, name: 'Not Yours')
+        get trip_path(trip)
+
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
+      end
+    end
+
+    # S2F-081 risk gap: TripsController#forecast, its record_not_found override
+    # and set_trip's new `only:`. NWS is faked at the client boundary.
+    describe 'GET /trips/:id/forecast' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:today) { Date.new(2026, 6, 12) }
+      let(:spot) { create(:spot, users: [user], name: 'Lake Harriet', lat: 44.987654, long: -93.123456) }
+      let(:period) do
+        starts = Time.new(2026, 6, 13, 6, 0, 0, '-05:00')
+        NwsForecast::Period.new(name: 'Saturday', starts_at: starts, ends_at: starts + 12.hours,
+                                temperature_f: 72, wind_speed: '10 to 15 mph', wind_direction: 'NW',
+                                gust_mph: 25, precip_pct: 20, short_forecast: 'Partly Sunny')
+      end
+
+      before do
+        travel_to Time.utc(2026, 6, 12, 15, 0, 0)
+        allow(NwsForecast).to receive(:for).and_return(NwsForecast::Result.new(status: :ok, periods: [period]))
+      end
+
+      def trip_on(first_day, last_day = first_day, users: [user])
+        create(:trip, name: 'Lake weekend', users: users, creator: users.first,
+                      start_date: first_day.to_time(:utc) + 8.hours, end_date: last_day.to_time(:utc) + 17.hours)
+          .tap { |trip| trip.spots << spot }
+      end
+
+      def stub_trip_forecast(enabled)
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:trip_forecast, anything).and_return(enabled)
+      end
+
+      it 'renders the frame to a member, without the application layout' do
+        get forecast_trip_path(trip_on(today + 1))
+
+        expect(response).to have_http_status(:ok)
+        frame = response.parsed_body.at_css('turbo-frame#trip_forecast')
+        expect(frame).to be_present
+        expect(frame.text).to include('Lake Harriet',
+                                      'Saturday: 72°F · NW 10 to 15 mph, gusts to 25 mph · 20% rain · Partly Sunny',
+                                      'Forecast from the National Weather Service')
+        expect(response.body).not_to include('<html', '44.987654', '-93.123456')
+        expect(NwsForecast).to have_received(:for).once
+      end
+
+      it 'renders the frame to a member who did not create the trip' do
+        trip = trip_on(today, users: [create(:user), user])
+
+        get forecast_trip_path(trip)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Lake Harriet')
+      end
+
+      it 'answers a non-member with a plain 404, not the Spots redirect, and calls nobody' do
+        owner = create(:user)
+        trip = trip_on(today, users: [owner])
+
+        get forecast_trip_path(trip)
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.location).to be_nil
+        expect(response.body).to be_empty
+        expect(flash[:alert]).to be_nil
+        expect(NwsForecast).not_to have_received(:for)
+      end
+
+      it 'answers a trip id that does not exist with a plain 404' do
+        get forecast_trip_path(id: Trip.maximum(:id).to_i + 1000)
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.location).to be_nil
+      end
+
+      it '404s without calling NWS when trip_forecast is off for the viewer' do
+        stub_trip_forecast(false)
+
+        get forecast_trip_path(trip_on(today))
+
+        expect(response).to have_http_status(:not_found)
+        expect(NwsForecast).not_to have_received(:for)
+      end
+
+      it 'keeps the trip page as before when trip_forecast is off: no card, no frame' do
+        stub_trip_forecast(false)
+
+        get trip_path(trip_on(today))
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Lake Weekend', 'Lake Harriet')
+        expect(response.parsed_body.at_css('turbo-frame#trip_forecast')).to be_nil
+        expect(response.body).not_to include('Loading forecast', 'Forecast from the National Weather Service')
+      end
+
+      it '404s without calling NWS for a trip starting 7 days from now (just past the window)' do
+        get forecast_trip_path(trip_on(today + 7, today + 8))
+
+        expect(response).to have_http_status(:not_found)
+        expect(NwsForecast).not_to have_received(:for)
+      end
+
+      it 'renders the frame for a trip starting 6 days from now (last day in the window)' do
+        get forecast_trip_path(trip_on(today + 6))
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it '404s without calling NWS for a trip that ended yesterday' do
+        get forecast_trip_path(trip_on(today - 2, today - 1))
+
+        expect(response).to have_http_status(:not_found)
+        expect(NwsForecast).not_to have_received(:for)
+      end
+
+      it 'renders the frame for a trip that ends today' do
+        get forecast_trip_path(trip_on(today - 2, today))
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it 'redirects a signed-out visitor to sign in without calling NWS' do
+        trip = trip_on(today)
+        sign_out user
+
+        get forecast_trip_path(trip)
+
+        expect(response).to redirect_to(new_user_session_path)
+        expect(NwsForecast).not_to have_received(:for)
+      end
+
+      it 'sends a member without terms to the EULA page without calling NWS' do
+        trip = trip_on(today)
+        user.update_column(:agreed_to_terms, false)
+
+        get forecast_trip_path(trip)
+
+        expect(response).to redirect_to('/')
+        expect(flash[:alert]).to eq('Please agree to terms and conditions.')
+        expect(NwsForecast).not_to have_received(:for)
+      end
+
+      it 'leaves show and destroy redirecting a non-member to Spots' do
+        trip = trip_on(today, users: [create(:user)])
+
+        get trip_path(trip)
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
+
+        expect { delete trip_path(trip) }.not_to change(Trip, :count)
+        expect(response).to redirect_to(spots_path)
+        expect(flash[:alert]).to eq('Record not found')
+      end
     end
   end
 end

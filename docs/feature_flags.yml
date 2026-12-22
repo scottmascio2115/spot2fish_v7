@@ -121,3 +121,78 @@ flags:
       - app/views/spots/show.html.erb
       - app/controllers/catches_controller.rb
     metric: none yet; /admin What works here panel (anglers shown the panel, catches logged from its link) is the I-018 metric card, required before spot_patterns goes past admins
+
+  want_to_try_spots:
+    added: "2026-12-19"
+    summary: "Want to try mark on own spots: form checkbox, owner-only chip, My Spots filter; cleared on the first catch (S2F-083, S2F-084)."
+    class: ui
+    code:
+      - app/services/want_to_try.rb
+      - app/controllers/spots_controller.rb
+      - app/views/spots/_form.html.erb
+      - app/views/spots/_spot.html.erb
+      - app/views/spots/index.html.erb
+      - app/controllers/catches_controller.rb
+      - app/controllers/bite_mode_controller.rb
+    metric: /admin Want to try panel (S2F-085), required before want_to_try_spots goes past admins
+
+  winter_species_content:
+    added: "2026-12-17"
+    summary: '"In winter and through the ice" section and fixed ice notice on species pages, from db/data/fish_winter.yml (I-052 Slice 1: S2F-086, S2F-087, S2F-088). Anonymous visitors, most readers of these pages, see it only at on: admins and pct:25 reach signed-in members only.'
+    class: ui
+    code:
+      - app/services/winter_species_notes.rb
+      - db/data/fish_winter.yml
+      - app/views/fish/_winter.html.erb
+      - app/views/fish/show.html.erb
+      - app/controllers/fish_controller.rb
+      - app/controllers/base_public_controller.rb
+      - app/helpers/fish_helper.rb
+      - app/controllers/marketing_controller.rb
+      - app/views/marketing/best_times_to_fish.html.erb
+    metric: none yet; weekly signups on /admin
+  trip_forecast:
+    added: "2026-12-18"
+    summary: Forecast card on the trip page, NWS periods per trip spot for members, 7 days out (S2F-080, S2F-081).
+    class: ui
+    code:
+      - app/services/trip_forecast.rb
+      - app/services/nws_forecast.rb
+      - app/controllers/trips_controller.rb
+      - app/views/trips/_forecast_card.html.erb
+      - app/views/trips/forecast.html.erb
+    metric: none yet; /admin Trip forecast panel (S2F-082) is required before trip_forecast goes past admins
+  smart_catch_form:
+    added: "2026-12-18"
+    summary: Catch form opens with your usual species on top, the spot of your catch from the last 12 hours and its recent bait (S2F-100).
+    class: ui
+    code:
+      - app/controllers/catches_controller.rb
+      - app/services/smart_catch_defaults.rb
+      - app/views/catches/_form.html.erb
+      - app/javascript/controllers/catch_prefill_controller.js
+    metric: /admin Smart catch form panel (share of prefilled form catches saved unchanged, catches per active angler), S2F-101; required before smart_catch_form goes past admins
+  spot_bite_reports:
+    added: "2026-12-18"
+    summary: Bite reports on a spot page (bite, short note, optional angler-reported ice thickness), the reporter's own list, and the crew panel seen by the spot's owners and the reporter's followers for 7 days (S2F-090, S2F-091).
+    class: privacy
+    code:
+      - app/controllers/spot_reports_controller.rb
+      - app/models/spot_report.rb
+      - app/helpers/spot_reports_helper.rb
+      - app/views/spot_reports/**
+      - app/views/spots/show.html.erb
+    metric: /admin Bite reports section (S2F-092); weekly active anglers include bite reports
+  personal_bests:
+    added: "2026-12-21"
+    summary: PB chip on an angler's best measured catch of each species and a New personal best line on save (S2F-150), the owner-only Your species list on the logbook (S2F-151), and the chip on public catches other anglers see in the feed, on profiles and on the catch's page (S2F-152).
+    class: ui
+    code:
+      - "app/services/personal_bests{.rb,/*.rb}"
+      - app/helpers/catches_helper.rb
+      - app/controllers/catches_controller.rb
+      - app/views/catches/_catch.html.erb
+      - "app/views/catches/{create,update,destroy}.turbo_stream.erb"
+      - "app/views/catches/{index,_species_summary}.html.erb"
+      - "app/controllers/{feed,profiles}_controller.rb"
+    metric: /admin Personal bests panel (share of new catches saved with a length or weight, week by week before and after the flag, next to catches per angler who logged), S2F-153; required before personal_bests goes past admins

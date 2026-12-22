@@ -500,6 +500,48 @@ RSpec.describe 'Bite mode', type: :request do
     end
   end
 
+  # S2F-084: the first fish logged at a spot from the "Want to try" list
+  # takes the spot off the list and says so on the last-action line.
+  describe 'want to try' do
+    let(:spot) { create(:spot, users: [user], name: 'Dawn Cove', lat: 27.123456, long: -82.654321, want_to_try: true) }
+
+    before { sign_in user }
+
+    it 'the first bite-mode catch at a marked spot clears it and says so' do
+      post bite_catches_path, params: bite_params(bass), headers: turbo
+
+      expect(user.catches.sole.spot).to eq(spot)
+      expect(spot.reload.want_to_try).to be(false)
+      expect(last_action_lines).to eq(['Logged Largemouth Bass. First catch at a spot from your list!'])
+
+      travel 5.seconds
+      post bite_catches_path, params: bite_params(gill), headers: turbo
+      expect(last_action_lines).to eq(['Logged Bluegill.'])
+    end
+
+    it 'undo does not re-mark the spot' do
+      post bite_catches_path, params: bite_params(bass), headers: turbo
+      travel 5.seconds
+
+      delete bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i }, headers: turbo
+
+      expect(user.catches.count).to eq(0)
+      expect(last_action_lines).to eq(['Removed the last catch.'])
+      expect(spot.reload.want_to_try).to be(false)
+    end
+
+    it 'flag off: bite mode leaves the mark' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:want_to_try_spots, anything).and_return(false)
+
+      post bite_catches_path, params: bite_params(bass), headers: turbo
+
+      expect(user.catches.sole.spot).to eq(spot)
+      expect(spot.reload.want_to_try).to be(true)
+      expect(last_action_lines).to eq(['Logged Largemouth Bass.'])
+    end
+  end
+
   describe 'refusals' do
     let(:stranger) { create(:user) }
     let(:their_public) { create(:spot, :public, users: [stranger]) }

@@ -34,6 +34,28 @@ RSpec.describe 'Spots', type: :request do
         expect(response.body).not_to include('Someone Elses Spot')
       end
 
+      # Runtime env (S2F-125): the web layout builds the Maps script tag from
+      # ENV['GOOGLE_KEY'] || the :GOOGLE_KEY credential. A blank variable wins
+      # over the credential and leaves `key=` empty (known gap, see I-090 notes).
+      it 'puts GOOGLE_KEY (else the credential) into the Maps script tag' do
+        create(:spot, users: [user], name: 'Maps Key Lake')
+        allow(ENV).to receive(:[]).and_call_original
+        allow(Rails.application.credentials).to receive(:dig).and_call_original
+        allow(Rails.application.credentials).to receive(:dig).with(:GOOGLE_KEY).and_return('test-credential-maps-key')
+        maps_src = lambda do |value|
+          allow(ENV).to receive(:[]).with('GOOGLE_KEY').and_return(value)
+          get spots_path
+          expect(response).to have_http_status(:ok)
+          tags = response.parsed_body.css('script[src*="maps.googleapis.com"]')
+          expect(tags.size).to eq(1)
+          tags.first['src']
+        end
+
+        expect(maps_src.call('test-maps-key')).to include('key=test-maps-key&')
+        expect(maps_src.call(nil)).to include('key=test-credential-maps-key&')
+        expect(maps_src.call('')).to include('js?key=&libraries=places')
+      end
+
       it 'filters by name and sorts via params' do
         create(:spot, users: [user], name: 'Bass Cove')
         create(:spot, users: [user], name: 'Trout Run')
@@ -52,6 +74,36 @@ RSpec.describe 'Spots', type: :request do
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('page=2')
+      end
+
+      # "Want to try" filter (S2F-083), read per angler through WantToTry.
+      describe '?filter=want_to_try' do
+        before do
+          create(:spot, users: [user], name: 'Marked Inlet', want_to_try: true)
+          create(:spot, users: [user], name: 'Proven Jetty')
+        end
+
+        it 'narrows My Spots to the marked spots when the flag is on' do
+          get spots_path, params: { filter: 'want_to_try' }
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include('Marked Inlet')
+          expect(response.body).not_to include('Proven Jetty')
+        end
+
+        it 'leaves the default listing unchanged when the flag is off for this angler' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:want_to_try_spots, user).and_return(false)
+
+          get spots_path, params: { filter: 'want_to_try' }
+          filtered_body = response.body
+          get spots_path
+
+          expect(response).to have_http_status(:ok)
+          expect(filtered_body).to include('Marked Inlet', 'Proven Jetty')
+          expect(response.body).to include('Marked Inlet', 'Proven Jetty')
+          expect(filtered_body).not_to match(/want.to.try/i)
+        end
       end
 
       describe 'Public Spots tab (?tab=public)' do
@@ -276,8 +328,14 @@ RSpec.describe 'Spots', type: :request do
 
         get edit_spot_path(spot)
 
-        pinned_box = response.body[/<md-checkbox[^>]*value="#{pinned.id}"[^>]*>/]
-        spotless_box = response.body[/<md-checkbox[^>]*value="#{spotless.id}"[^>]*>/]
+        # Only the catch boxes: the "want to try" box (S2F-083) also has value="1".
+        catch_box = lambda do |id|
+          response.body[/<md-checkbox(?=[^>]*name="spot\[catch_ids\]\[\]")[^>]*value="#{id}"[^>]*>/]
+        end
+        pinned_box = catch_box.call(pinned.id)
+        spotless_box = catch_box.call(spotless.id)
+        expect(pinned_box).not_to be_nil
+        expect(spotless_box).not_to be_nil
         expect(pinned_box).to include('checked')
         expect(spotless_box).not_to include('checked')
       end
@@ -399,6 +457,17 @@ RSpec.describe 'Spots', type: :request do
         get new_spot_path
 
         expect(response.body).not_to include('Mark Spot')
+        expect(response.body).not_to include('has-mark-spot-fab')
+      end
+
+      # S2F-112: the body class reserves room under the page so its last line
+      # scrolls clear of the button (the bite report ice disclaimer on phones).
+      it 'marks the body so the end of the page clears the button, on the web and in the app' do
+        get spots_path
+        expect(response.body).to match(/<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/)
+
+        get spots_path, headers: { 'User-Agent' => native_ua }
+        expect(response.body).to match(/<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/)
       end
 
       it 'hides the FAB for a suspended poster even in the app' do
@@ -407,6 +476,58 @@ RSpec.describe 'Spots', type: :request do
         get spots_path, headers: { 'User-Agent' => native_ua }
 
         expect(response.body).not_to include('bridge--geolocation#mark')
+        expect(response.body).not_to include('has-mark-spot-fab')
+      end
+
+      # S2F-112 QA: the body class must travel with the button itself, page by
+      # page and on both layouts, so no FAB page ends under it and no form page
+      # gains the extra bottom room.
+      describe 'the has-mark-spot-fab body class follows the button' do
+        let(:body_class) { /<body[^>]*class="[^"]*\bhas-mark-spot-fab\b/ }
+        let(:own_spot) { create(:spot, users: [user]) }
+        let(:own_catch) { create(:catch, user: user) }
+
+        def expect_class_with_fab(path, fab:, headers: {})
+          body = page_body(path, headers)
+          expect(body.include?('m3-fab--mark-spot')).to eq(fab), "FAB on #{path}"
+          expect(body.match?(body_class)).to eq(fab), "body class on #{path}"
+        end
+
+        def page_body(path, headers)
+          get path, headers: headers
+          expect(response).to have_http_status(:ok), "GET #{path} was #{response.status}"
+          response.body
+        end
+
+        it 'is on every list and detail page that shows the button, web and app' do
+          [{}, { 'User-Agent' => native_ua }].each do |headers|
+            [feed_path, spots_path, spot_path(own_spot), catches_path, trophies_path, profiles_path].each do |path|
+              expect_class_with_fab(path, fab: true, headers: headers)
+            end
+          end
+        end
+
+        it 'is off the form pages and Skipper chat, web and app' do
+          [{}, { 'User-Agent' => native_ua }].each do |headers|
+            [new_spot_path, edit_spot_path(own_spot), new_catch_path, edit_catch_path(own_catch),
+             edit_my_profile_path, ai_fishing_guide_path].each do |path|
+              expect_class_with_fab(path, fab: false, headers: headers)
+            end
+          end
+        end
+
+        it 'is off for a suspended poster on the web too' do
+          3.times { create(:report, reportable: create(:post, user: user)) }
+
+          expect_class_with_fab(spots_path, fab: false)
+        end
+
+        it 'is off for a signed-out visitor on the public spots page' do
+          sign_out user
+
+          expect_class_with_fab(public_spots_path, fab: false)
+          expect_class_with_fab(public_spots_path, fab: false, headers: { 'User-Agent' => native_ua })
+        end
       end
     end
 
@@ -495,6 +616,29 @@ RSpec.describe 'Spots', type: :request do
 
         expect(response).to redirect_to(spots_path)
         expect(spot.reload.text).to eq('updated notes')
+      end
+
+      it 'saves want_to_try when the flag is on' do
+        spot = create(:spot, users: [user])
+
+        patch spot_path(spot), params: { spot: { want_to_try: '1' } }
+
+        expect(response).to redirect_to(spots_path)
+        expect(spot.reload.want_to_try).to be(true)
+      end
+
+      it 'ignores want_to_try when the flag is off for this angler, still saving the rest' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:want_to_try_spots, user).and_return(false)
+        marked = create(:spot, users: [user], want_to_try: true)
+        plain = create(:spot, users: [user], text: 'old')
+
+        patch spot_path(plain), params: { spot: { text: 'new notes', want_to_try: '1' } }
+        patch spot_path(marked), params: { spot: { want_to_try: '0' } }
+
+        expect(response).to redirect_to(spots_path)
+        expect(plain.reload).to have_attributes(text: 'new notes', want_to_try: false)
+        expect(marked.reload.want_to_try).to be(true)
       end
 
       it 'pins a spot-less catch and detaches an unchecked one' do

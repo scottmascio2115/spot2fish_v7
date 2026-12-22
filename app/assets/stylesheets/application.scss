@@ -32,6 +32,7 @@
 @use 'components/chat';
 @use 'components/progress';
 @use 'components/forms';
+@use 'components/species_summary';
 @use 'components/avatar-picker';
 @use 'components/photo-upload';
 @use 'components/combobox';
@@ -45,6 +46,7 @@
 @use 'shepherd.js/dist/css/shepherd';
 @use 'components/tour';
 @use 'components/bite_mode';
+@use 'components/bite-reports';
 
 @use 'flatpickr/dist/flatpickr';
 @use 'vendor/flatpickr-theme';
@@ -54,3 +56,4 @@
 @use 'leaflet.markercluster/dist/MarkerCluster.Default' as marker-cluster-default;
 @use 'components/spot-map';
 @use 'components/us-map';
+@use 'components/blog';

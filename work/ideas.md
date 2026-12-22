@@ -234,7 +234,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-021: Share a catch outside the app with a public brag link
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: picked (Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: catch pages need a login (`CatchesController#set_viewable_catch`), and every page shares the same logo as its preview image (`SeoHelper#og_image_url`). When an angler texts or posts a big fish, the people who see it get a login wall and no picture, so the best word-of-mouth moment brings in no signups.
 - Why anglers would use it: you land a personal best and tap "Share", and your crew chat gets a link that previews the fish photo with "24 in walleye, caught by Dan in Lake County, MN". Non-members who open it see the catch and a "Log your own catches on Spot2fish" sign-up button.
 - Evidence: creative bet. Strategy theme 5 (fit 4) growth playbook: "Share loops. Make a catch, trophy or trip worth sharing outside the app: a public share link with a good preview image and an 'open in Spot2Fish / sign up' landing". No signup-source tracking exists today (no `signup_source`/UTM in the schema).
@@ -278,7 +278,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-025: A catch form that knows your usual fish and lure
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded (S2F-100 smart catch form, S2F-101 admin metric; refiner 2026-12-18). Was: picked (judge 2026-12-18 Friday feature loop, score 4.1; slice 1 only)
 - Problem: the regular catch form lists every species in the catalog in alphabetical order, starts with an empty bait field, and has no spot selected. An angler who catches the same three species at the same spot on the same lure re-enters all of it each time. Bite mode solves this for a session at one spot, but most catches are logged through the normal form.
 - Why anglers would use it: you land a fish, open "Log a catch", and the spot you were last at is selected, your most-caught species are at the top of the list, and the bait field already holds the lure you last used there. You save in two taps. Pillar: standout features, theme 2 (fewer taps to log a catch). Behaviour 1.
 - Evidence: market: ANGLR (wishes to hide species you never catch and to carry the default lure over between catches), Fishbrain (logging friction and weak stats filters), MyCatch (fast logging as its selling point). See work/market/2026-12-15.md. Our code: `CatchesController#load_form_collections` uses `Fish.ordered` and `current_user.spots.ordered` with no defaults; `BiteModeSession#last_bait` already computes the last bait at a spot.
@@ -427,7 +427,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-039: Invite a buddy to your trip with a link, and they land in it after signing up
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: picked (Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: trips are the one place a crew plans together, but you can only add people who are already members, and the email field on the trip form does nothing: `Trip::INVITES_ENABLED = false`, the typed addresses are stored in `trip_emails` and nobody is invited (app/models/trip.rb). So the moment an angler most wants a friend on Spot2fish ("you coming Saturday?") brings in no one, and the crew stays in a group text.
 - Why anglers would use it: you set up "Opening weekend at Leech", tap "Invite a buddy", and text the link to two friends from your own phone. They open it, see "Dan invited you to Opening weekend, Apr 12-13, 3 spots", sign up, and land on the trip page already a member, following Dan. Next weekend they're logging catches there.
 - Evidence: creative bet, matching the strategy's growth playbook exactly: theme 5 (fit 4) "Invite loops. An angler invites their crew from a trip ... and the invitee lands in that crew after signing up. Invites go only to people the angler picks one at a time ... at most one reminder", plus behaviour 3 (a signup who lands in a trip has a spot to log against in week one). No invite or signup-source path exists today (no `signup_source` in db/schema.rb; `AddUserToTrip` is parked).
@@ -511,3 +511,320 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: replace the gem and Shepherd with a small in-house tour. A Stimulus `tour` controller shows the existing steps from `config/tours/feed/index.en.yml` in a Material 3 popover anchored to each step's target, skips steps whose target is hidden (today's mobile rule in `_abraham.html.erb`), and records completion in the existing `abraham_histories` table (keep the table and its rows; rename later if wanted). Load it as a deferred, lazily imported module only when `show_onboarding_tour?` is true, and delete `abraham.js`, the `abraham`/`shepherd.js`/`js-cookie` dependencies if nothing else uses them, and the `_tour.scss` Shepherd skin. Keep `config.x.onboarding_tour_enabled` and the `:onboarding` system spec and the first e2e journey as the proof.
 - Value: medium (removes an unmaintained dependency and a render-blocking script from every page)  ·  Effort: M
 - Risks: the tour is the first thing a new angler sees, so the visual diff (`playwright.visual.config.ts`) and both viewports must pass, and the iOS `:app` variant must still skip or show it as today. No data is lost: completion history stays in `abraham_histories`. Check `js-cookie` and the `Cookies` global for other users before removing them. Touches schema: no. iOS: indirectly (web layout inside the shell), run `bin/ios-test` once.
+
+## I-050: The weekend's weather on the trip page: wind, gusts, temperature and rain at each trip spot
+- Kind: feature
+- Source: market
+- Status: carded
+- Problem: an angler planning a trip with their crew opens a separate weather app to check wind, gusts and pressure. Fishing apps either charge for that detail or hide it behind a "bite score" that reviewers say doesn't match the day. A Spot2fish trip already has dates, spots and members, but it says nothing about the weather.
+- Why anglers would use it: the evening before, or midweek, a trip member opens the trip to see whether Saturday blows 20 mph at the lake. Every member has a reason to open the app between trips (behaviour 2, crew and comeback), and they're already in the app where they log the catch the next day (behaviour 1). Theme 4, with theme 2's useful context at a spot. It beats the competition by putting the forecast where the crew plans, free, with plain weather and no made-up score.
+- Evidence: market: The Weather Channel and Google Earth (sources.yml), BoatTEST weather-apps roundup (wind, gusts and pressure checked in separate apps, detail often paid), onX first-ice guide (the wind forecast decides where and when to go), Fishing Points reviews (forecast didn't match the day, see work/market/2026-12-16.md); see work/market/2026-12-17.md. Own data: `trips` has `start_date`/`end_date` and spots through `spot_trips`.
+- Proposal: Slice 1 (M): a "Forecast" card on `trips#show`, for trip members only, when the trip starts within the next 7 days. For each trip spot (at most 5), it shows the National Weather Service 12-hour periods that cover the trip days: temperature, wind speed and direction (the forecast text carries gusts), chance of rain and the short forecast. The card loads in a lazy turbo-frame so the trip page never waits on the API. The server calls `api.weather.gov/points/{lat},{lon}` with the spot's coordinates **rounded to 2 decimals** (about 1 km, finer than the 2.5 km NWS grid, so nothing is lost), caches the gridpoint for 30 days and the forecast for 1 hour in Redis, and shows "Forecast unavailable" for spots outside the US or on any API error. No migration, no key. Slice 2 (S): add the pressure trend from `forecastGridData` and an hourly wind strip for the first trip day. Share the NWS client with I-017 if that ships first. Flag `trip_forecast`.
+- Value: medium  ·  Effort: M
+- Risks: third-party API: NWS is free and keyless but needs a User-Agent with a generic app name and contact address (never a user's), has unpublished rate limits (back off and retry after about 5 s), covers the US only and forecasts 7 days. Add a per-user rack-attack limit on the frame route. Privacy: only rounded coordinates ever leave our servers, and the card shows no coordinates or map, only the spot names members can already see. Not a bite prediction, so it makes no claim it can't keep. Touches schema: no. iOS: no (web card in the shell).
+
+## I-051: "Want to try" spots: a scouting list you build from home in the off-season
+- Kind: feature
+- Source: market
+- Status: carded
+- Problem: in winter most open-water anglers aren't fishing. It's when they scout new water from satellite imagery and mark a short, named list of places to try. In Spot2fish every saved spot looks like a place you've fished, with no way to say "not fished yet". So anglers either don't save scouting pins, or mix them in with proven spots, which also muddies "What works here" and the last-fished view (I-040).
+- Why anglers would use it: on a winter evening at home, an angler drops pins on the web spot form's satellite map (already hybrid) and marks them "Want to try". Each one is a saved spot (behaviour 1's "saves a spot", in the quarter when fewer people are on the water). A new signup who isn't fishing yet gets an easy first spot (behaviour 3). The first catch at a listed spot is a small moment worth having. Themes 2 and 6. No app checked separates "proven" from "to try"; onX's guide asks anglers to keep this list in their heads or in waypoint names.
+- Evidence: market: onX first-ice scouting guide (mark 5 to 8 ranked, named spots per lake from imagery before the season), Google Earth (sources.yml, scouting from imagery), Wired2Fish (late ice in 2026 leaves a gap of weeks between seasons), ASA/OIA participation (fishing is becoming occasional, see work/market/2026-12-16.md); see work/market/2026-12-17.md. Own code: the web spot form's Google map uses `mapTypeId: 'hybrid'` (`app/javascript/application.js`).
+- Proposal: Slice 1 (S): one additive migration, `spots.want_to_try` (boolean, default false, not null). The spot form gets a "Haven't fished it yet (want to try)" switch. The owner's own spot cards show a "Want to try" chip, and the Mine tab gets a "Want to try" filter chip. When the owner logs a catch at the spot, the mark clears and the catch create Turbo Stream says "First catch at a spot from your list". The mark is owner-only: never shown to crew, on public pages or in the feed. Add a "spots saved as want-to-try" count to /admin. Slice 2 (S): "Plan a trip from your list": pick want-to-try spots and land on a new trip with them pre-selected. Flag `want_to_try_spots`.
+- Value: medium  ·  Effort: S
+- Risks: one additive migration; with the flag off the column is simply unused. A want-to-try spot is a saved spot, so it counts toward the 10,000-spot north star. The split is worth showing separately, which the /admin count covers. No new data source, no AI. The iOS MapKit picker is unchanged and the switch works in the shell. Touches schema: yes (additive). iOS: no.
+
+## I-052: Winter and ice fishing sections on the public species pages, then an ice-fishing hub
+- Kind: feature
+- Source: market
+- Status: carded
+- Problem: from December to March the most-read fishing stories are about ice and cold water, but our public species pages, best-times page and state hubs say nothing about winter. Among the species in `db/data/fish_species.yml`, only Yellow Perch mentions ice fishing. A northern angler searching for winter perch, walleye or crappie has no reason to land on Spot2fish.
+- Why anglers would use it: brings signups (the second number) from the anglers we want: repeat freshwater anglers in ice states, reading in the season they plan. Each page's call to action leads to saving a first spot (behaviour 3; it pairs with I-051's "want to try"). Theme 5. Our version is short, specific, per-species cold-water advice on pages that already rank for the species, not another gear list.
+- Evidence: market: Wired2Fish ("Where is the ice", winter sections), In-Fisherman (ice lures, Montana ice trout, cold-water catfish), Field & Stream and Outdoor Life ice stories (work/market/2026-12-16.md), onX early, mid and late-ice guides, lake.com ice-app roundup; see work/market/2026-12-17.md. Own data: `db/data/fish_species.yml` (no winter content).
+- Proposal: Slice 1 (S): a hand-written, committed `db/data/fish_winter.yml` with 3 or 4 plain sentences per ice-relevant freshwater species (yellow perch, bluegill, pumpkinseed, black crappie, walleye, northern pike, lake trout, rainbow and brook trout, and cold-water notes for largemouth and smallmouth bass and channel catfish): where they hold in cold water and under the ice, early versus late ice, common baits. A helper reads the file (no migration), and `/fish/:slug` renders an "In winter and through the ice" section with an anchor, plus a line on the best-times page. The copy makes no safety claims: it says we don't judge ice and points readers to their state agency (I-030's links if shipped). Slice 2 (S): a public `/ice-fishing` hub that links the winter species sections and the northern-state hubs that have `Spot.publicly_listed` spots, with FAQPage structured data, a sitemap entry and a sign-up call to action with `?ref=ice_fishing` landing on "save your first spot". Run `/seo-refresh` over the copy. Flag `winter_species_content`.
+- Value: medium  ·  Effort: S
+- Risks: thin-content risk: every species entry must be real, specific copy, or the species is left out. Liability: never say ice is safe or give thickness rules; point readers to official sources. Seasonal: the section stays useful year-round as "cold water" content. No AI spend if the copy is written in the card (if Skipper is used to draft it, a person checks every line). Touches schema: no. iOS: no.
+
+## I-053: Crew bite reports on a spot: "fished it today: hot, slow or skunked"
+- Kind: feature
+- Source: market
+- Status: carded
+- Problem: anglers value fresh, dated word from someone who was just there. Ice and forum report threads are short and vague about place on purpose, and an ice-report app's reviewers asked for "are they biting" notes. In Spot2fish, a trip that ends with no fish leaves no trace, and the crew only sees catches someone chose to make public. Journal keepers mostly don't record blank days (about 1 of 22 in a BassResource thread does on purpose), so their log only remembers the good days.
+- Why anglers would use it: walking off the water, one tap: "Bite: none, slow, good or hot", plus an optional short note, on a spot they can see. Their crew sees "slow bite, 2 days ago" on the spot page and has a reason to come back and to plan (behaviour 2, theme 4). A skunked day still gets recorded, so their own patterns stay honest. It beats crowd-sourced report maps by staying inside the crew: no public map of who was where.
+- Evidence: market: Ice Report app (App Store listing, 4 reviews: wish for bite notes, report later when there's no signal; pins fade after 3 days), fishingminnesota forum thread (fresh local reports valued because bait shops stopped sharing), Lake-Link first-ice thread (short, dated, deliberately vague), BassResource journal thread (blank days rarely logged); see work/market/2026-12-17.md.
+- Proposal: Slice 1 (M): one additive table `spot_reports` (spot_id, user_id, bite enum none/slow/good/hot, note up to 140 characters, timestamps), `Reportable` so a reported one is hidden until an admin reviews it, and blocks respected both ways. A "How was it?" form on `spots#show` for anyone who can see the spot. The spot page shows the last 3 reports from the last 7 days to the owner and to viewers who follow the reporter (crew), never to strangers, never on public SEO pages, with no coordinates and no map. Older reports drop off the page but stay in the reporter's own list. Slice 2 (S): a crew feed item for a "hot" report, and bite mode's Done offering the report when the session logged no fish. Flag `spot_bite_reports`. An optional ice-thickness field (inches, angler-reported, shown with the date and a plain "not a safety guarantee, check with your state agency" line) is in scope: see work/decisions.md 2026-12-17. Count bite reports in `AnglerActivity` so a report makes the angler active (work/strategy.md definition, 2026-12-17).
+- Value: medium  ·  Effort: M
+- Risks: a new kind of user content, so moderation load (it reuses `Reportable` and the admin queue; the note is short and optional). A report says when someone was at a spot, so it is crew-only and needs a privacy-auditor pass. A bite report counts toward active anglers (work/strategy.md, 2026-12-17), so `AnglerActivity` and the admin active-angler numbers must include `spot_reports`; the card also adds a bite-reports-per-week count on /admin. Ice thickness is angler-reported and must never be presented as safe or verified. One additive table, unused when the flag is off. Touches schema: yes (additive). iOS: no.
+
+## I-065: Find out why the database dropped for 3 minutes on 12-17 and make the app survive the next one
+- Kind: health
+- Source: triager
+- Status: new
+- Problem: on 2026-12-17 from about 17:18 to 17:21 UTC every page and job failed: the daily production monitor was red on `ready` ("not ready: database") and Sentry logged over 400 connection errors plus a failed job enqueue. It is the third database connection outage in 5 months (12-05 earlier this month), so anglers hit error pages and background jobs enqueued then may be lost.
+- Evidence: work/triage/2026-12-18.md (Production health), monitor run 50112337821; Sentry connection-error issues 3S, 3T, 3V (claimed by the weekly Sentry run, not repeated here), 444 events/0 users, 12-17.
+- Proposal: first get the cause from the platform's database events and connection counts for that window (Scott's access needed; no code change until known). Then check pool size against the connection limit and that the app reconnects after a failover, and whether a job enqueue lost in the window can be recovered or re-run by a recurring sweep.
+- Value: high  ·  Effort: S
+- Risks: core flows down (sign in, save spot, feed); lost enqueues (welcome email, geocode, photo moderation). Any fix touching `config/database.yml` pool settings is a runtime config change; platform or billing changes (a larger database plan) are a hard stop for Scott.
+
+## I-060: Crew Cup: a weekly scoreboard among your crew, built only from public catches
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the crew feed shows each public catch on its own, but nothing adds up a week. The "who caught the most this weekend" ribbing happens in a group text, so a crew member who saw a buddy's catch has no reason to open the app again and no nudge to log their own fish. I-020 (trip board) covers only a trip with dates and members; most weeks there's no trip.
+- Why anglers would use it: Sunday night, you open the app and the Crew Cup card says "This week: Dan 7 fish, Mike 4 species, longest is your 19 in walleye". Mike is one species behind you, so Saturday morning on the ice he logs every perch. Pillar: standout features, theme 4 (friendly comparison inside a crew). Behaviour 2 (come back because your crew did something) and behaviour 1 (a reason to log every fish, with a length). Bold: fishing apps run public, platform-wide leaderboards and tournaments; a scoreboard only among anglers who follow each other, fed only by catches they already chose to make public, is the small-crew version the strategy is built around.
+- Evidence: creative bet. Strategy theme 4 names "friendly comparison inside a crew". work/market/2026-12-15.md rejected public tournaments and leaderboards as out of strategy; this is crew-only and is not a tournament (no entry, no prizes, no public ranking). Data exists: `catches` (`public`, `caught_at`, `created_at`, `length`, `fish_id`, indexed on `user_id`), `follows`, `blocks`, `users.official`/`smoke_test`.
+- Proposal: Slice 1 (S): a `CrewCup` service and a compact card at the top of the crew feed plus `GET /crew-cup` (this week and last week). Players are the viewer and the anglers they follow who follow them back, minus `official` house accounts, smoke accounts and anyone blocked in either direction. It counts only public catches that aren't hidden by a report, with both `caught_at` and `created_at` inside the week (Monday to Sunday, app time zone), so back-dated logs can't stack a week. Three lines: most fish, most species, longest single fish (species and length). It shows no spot, place or map, only names, avatars, counts and sizes. The card hides itself until a second player has a public catch that week; until then it says "Nobody in your crew has logged a public catch this week". One additive column `users.crew_cup_opt_out` (boolean, default false, not null) with a switch on /me/edit drops an angler from every cup. Slice 2 (S): Monday's card shows last week's results ("Dan took most species") and the empty state links to bite mode or a new catch. Flag `crew_cup`.
+- Value: high  ·  Effort: S (each slice)
+- Risks: privacy is low but real. Only mutual follows see you, they already see these public catches in the feed, private catches never count, and no location appears; the opt-out covers anglers who don't want ranking. Excluding house personas is essential (they follow every new signup), or every cup is won by a persona. One grouped query per page (mind prosopite). No email or push in these slices ("you've been passed" would be a new push type needing an opt-out: a later idea). Admin metric: public catches per week by anglers with at least one mutual follow, and anglers shown a cup with 2 or more players.
+
+## I-061: Spot alarms: "remind me when it's time to fish here", set from your own history
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: anglers know their waters run on a calendar (the crappie move shallow the third week of April, first safe ice on the back bay in early January), but the knowledge sits in their head or an old notebook, and the window slips by. Spot2fish holds the history that shows the window (SpotPatterns already finds an angler's best months at a spot) and does nothing with it before the window opens.
+- Why anglers would use it: in January, on the couch, you open your crappie spot and see "Your best month here is April (11 catches). Remind me April 10?" You add a note ("north bank, small jigs, 6 ft"). On April 10 you get one email: "It's crappie time at Miller's Pond. Last April here: 11 catches, best on a 1/16 oz jig", with a button to the spot. You go, and you log. Pillar: standout features (theme 2 and 7: smarter suggestions from your own history) and theme 4 (a reason to come back between trips). Behaviour 1, and it lets winter planning, when anglers aren't on the water, set up spring catches. Bold: fishing apps tell you about the weather today; none remembers your own seasonal windows for you and calls you back for them.
+- Evidence: creative bet. work/market/2026-12-17.md: anglers scout and plan in the off-season gap and keep journals to remember what worked; strategy "Who it's for": repeat anglers who "want to remember what worked (where, when ...)". Code: `SpotPatterns#best_months` and `#top_baits` already compute the suggestion; `EmailPreferences::TYPES` takes a new email type with no migration; `Catch::LOGGED_VIA` can record catches that came from the email link.
+- Proposal: Slice 1 (M): one additive table `spot_alarms` (user_id, spot_id, month, day, note up to 140 characters, last_sent_on, timestamps; unique on user, spot, month, day; at most 20 per angler). On `spots#show`, for the owner of the spot only, a "Remind me" card offers the SpotPatterns best month as a one-tap suggestion when the angler has 3 or more catches there, or a free month-and-day pick. A daily recurring job finds alarms due today and sends each angler at most one email bundling all their alarms for that day (new type `spot_alarm` in `EmailPreferences::TYPES`, with its switch on /me/edit and the existing signed one-click unsubscribe). The email names the owner's own spot and their own stats there, links to the spot and to a new catch with the spot preselected (`logged_via = spot_alarm`), and has no coordinates or map. Alarms repeat yearly until deleted. Slice 2 (S): a push through `PushNotifier` for anglers with a device token, behind its own settings switch. Flag `spot_alarms`.
+- Value: medium  ·  Effort: M (slice 1), S (slice 2)
+- Risks: a new email type: opt-out in settings, one send per angler per day, and per the flag-rollout rules the first production send waits for Scott. Privacy: the owner's own spot name goes only to the owner's own inbox, never coordinates, and only for spots they own (not shared or public spots in slice 1). Additive migration, safe for rollback. No outside API, no AI. Admin metric: alarms set, alarm emails sent, and catches logged with `logged_via = spot_alarm` within 14 days of a send.
+
+## I-062: "Join my crew" link: a buddy signs up from your link and you follow each other
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: an angler who likes Spot2fish has no good way to bring their fishing buddies in. They can say "download Spot2fish and search for me", and the buddy has to sign up, find them in the Anglers directory and follow, while the new account's feed is full of house personas instead of the friend who invited them. I-039 covers inviting someone to one trip; there's no invite from the angler's own profile, the most common case ("you should log your fish here too").
+- Why anglers would use it: in the group chat, you tap "Invite my crew" and paste the link. Your buddy opens it and sees your name and avatar and "Dan keeps his fishing log on Spot2fish and wants you in his crew. Your spots stay private." They sign up, and their first feed already has your public catches; you get the existing "new follower" email. Pillar: marketing (theme 5 invite loops) and theme 4. New signups (second number), arriving with a crew already, so behaviour 2 works from day one.
+- Evidence: creative bet. Strategy growth playbook: "An angler invites their crew from a trip, a spot share or their profile, and the invitee lands in that crew after signing up". `ConnectNewAnglerJob` shows new accounts start following only house accounts, and there's no signup-source field in `users` (db/schema.rb), so today no admin can see where signups come from.
+- Proposal: Slice 1 (M): an "Invite my crew" button on the angler's own profile and in the Anglers directory. It mints a link to `GET /join/:token` from one additive table `crew_invites` (inviter_id, token_digest, expires_at at 30 days, uses_count, max 10 sign-ups per link), and the angler can see and cancel open links. Web Share is used where the browser offers it, otherwise copy. The no-login, `noindex` landing shows only the inviter's display name and avatar, what a crew member sees (public catches and posts) and what stays private (spots), plus Sign up and Log in buttons. The token rides the session through Devise sign-up and confirmation (the same mechanism I-039 needs; build it once), and on first sign-in the two follow each other through the existing follow path. A logged-in member opening the link gets a plain "Follow Dan" button instead, one-way, their choice. One additive column `users.signup_source` (string, nullable; shared with I-021 and I-024 slice 2, whichever lands first adds it) records `crew_invite`, and /admin shows signups by source and how many reached a first spot or catch within 7 days. Slice 2 (S): after the invite sign-up, land the new angler on the I-063 "Start your logbook" card. Flag `crew_invite_link`.
+- Value: high  ·  Effort: M (slice 1), S (slice 2)
+- Risks: never-list. The app sends nothing: no email or SMS to the invitee, no address-book access, no reminders; the angler shares the link themselves. A link posted publicly could pull strangers into a mutual follow, which is why each link caps at 10 sign-ups, expires, can be cancelled, and a follow grants only public content (spots are shared one person at a time via `SpotShare`, never by following). Blocks still apply through the follow path. Rate-limit `/join/:token` in rack-attack; sign-up keeps Turnstile. The landing shows no spot, place, home water or catch. Additive migrations.
+
+## I-063: "Start your logbook": a first-week card that ends in a saved spot and a first catch, even in winter
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a new angler signs up, lands on a feed of house-persona videos and the Shepherd tour, and nothing asks them to save a spot or log a fish. The "First spot saved" nudge (`shared/_next_step`) appears only after their first one. In December to March most new signups aren't on the water, so "log a catch" feels like it has to wait until spring, and by then they've forgotten the app.
+- Why anglers would use it: you sign up on a January evening. At the top of the feed is a three-step card: "Save the water you fish most" (the spot form opens with your profile's home water as the name and the map near you), "Log the last good fish you remember" (the catch form opens with that spot picked and the date left for you to set, "last September is fine"), and "Bring your crew". Two minutes later you have a private spot and last season's best walleye in your logbook, and the app is yours. Pillar: marketing, theme 6 (first week). Behaviour 3 directly, and the quarter's goal (each step is a counted weekly action).
+- Evidence: creative bet, with market support: work/market/2026-12-17.md notes late, patchy ice and a gap of weeks when nobody fishes, which is when this quarter's signups arrive. Code: `users.home_water` is collected on the profile but never used to create anything; `AdminMetrics#activation_funnel` (signed up, saved a spot, used Skipper, posted) already measures the step this card moves; `shared/_next_step` covers only the moment after the first create.
+- Proposal: Slice 1 (S): a "Start your logbook" card at the top of the crew feed and in the spots and catches empty states, for anglers in their first 14 days who have no own spot or no catch. Step 1 links to the new spot form with the name prefilled from `home_water` when set and visibility private. Step 2 links to the new catch form with their newest spot preselected and the date and time field open and empty, so an old fish is easy to log. Step 3 links to the Anglers directory, or to I-062's invite when that flag is on. Each step shows a check once done (from existing counts, one query), and the card disappears when all three are done or the angler taps "Hide" (one additive column `users.getting_started_hidden_at`). It must not cover the onboarding tour's feed targets. Slice 2 (S): add "spots and catches within 7 days" for signups since the flag went on to the existing activation funnel on /admin, split by whether the card was shown. Flag `start_logbook_card`.
+- Value: high  ·  Effort: S
+- Risks: low. Own data only; the prefilled spot is private by default and the map centring uses the existing spot form behaviour, never storing the browser's location beyond the pin the angler places. Back-dated catches are real history but could skew "this week" counts: I-060 already counts only catches created and caught in the week. The card must not show for house accounts or smoke accounts. Additive migration. No email, no push, no AI.
+
+## I-064: Weeks on the water: a private streak of weeks you logged a catch, saved a spot or posted a report
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: an angler's activity comes in bursts: a great week of logging, then nothing for a month, and nothing in the app notices either. The quarter's goal is weekly activity, yet the angler can't see their own weeks, so there's no gentle pull to log the one fish they caught on Tuesday evening or to save the spot they scouted from the truck.
+- Why anglers would use it: you save a catch and the confirmation says "6 weeks on the water in a row". The logbook header shows the streak and your best one. In a slow January week you remember to save the bay you scouted, because it keeps the run alive, and when the ice is bad the streak pauses for a week instead of resetting. Pillar: standout features, theme 2 (each counted action feels worth a tap) and theme 4. Behaviour 1, measured the same way the quarter's goal is.
+- Evidence: creative bet. The streak's rule is word for word the strategy's weekly-active definition (catch, spot, or bite report from I-053 once it ships). The BassResource journal thread in work/market/2026-12-17.md says anglers stop logging when it feels like effort with no payoff ("keep it simple or you'll stop"). `AdminMetrics#weekly_active_anglers` already computes the platform version; I-037's year-in-review mentions a longest weekly streak after the fact, not a live one.
+- Proposal: Slice 1 (S): a `WeekStreak` service that, from one grouped query each over the angler's own catches and own spots (`user_spots`) by `created_at` week (Monday to Sunday, app time zone) for the last 52 weeks, works out the current streak and the best one. One empty week pauses the streak (shown as "paused, log this week to keep it"); two in a row end it. Show it in the logbook header and in the catch and spot create Turbo Streams, owner only, cached per angler until their next create. Slice 2 (S): count I-053 bite reports once that ships, and add the share of weekly active anglers with a streak of 3 or more to /admin. No migration. Flag `week_streak`.
+- Value: medium  ·  Effort: S
+- Risks: a streak can push fake activity (junk spots saved to keep it alive), which would pollute the 10,000-spots number. Keep it private (never on profiles, feed or crew views), give no reward beyond the number, send no email or push about it, and have the admin panel show spots deleted within 7 days of creation for anglers with a streak, so Scott can kill it if it breeds junk. Deleted spots and catches drop out of the count because it's computed, not stored. No privacy exposure; no outside API or AI.
+
+## I-070: crass 1.0.9 has a published CSS-sanitizer bypass, and the next CI run's bundle-audit step will turn the CI gate red
+- Kind: health
+- Source: maintainer
+- Status: carded (S2F-110)
+- Problem: `bundle exec bundle-audit check --update` (run 2026-12-19, ruby-advisory-db updated 2026-12-18 16:38 UTC) reports one advisory: crass 1.0.9, GHSA-r354-rvfx-wqvc "Incorrect serialization of adjacent tokens enables CSS sanitizer bypass", CVSS v4 5.3 (medium), fixed in crass >= 1.0.10 (1.0.10 is on rubygems.org). crass is not in the Gemfile: it comes in through `rails-html-sanitizer 1.7.2 -> loofah 2.25.3 -> crass (~> 1.0.2)` (Gemfile.lock:132, :227-228, :342-343), so `bundle update --conservative crass` moves only that line. Brakeman reports 0 warnings and `yarn audit` 0 vulnerabilities, so this is the only open advisory. The `Brakeman + bundle-audit` job (`.github/workflows/ci.yml:85-103`) runs `bin/bundle-audit check --update`; the last CI run (2026-12-18 13:50 UTC, PR #350) finished before the advisory reached the database, so every CI run from now on fails that job, and with it `CI gate`, until the lockfile moves. That includes the four open card PRs (#347-#350) on their next push. No Dependabot security PR has been opened for it (none in the PR list; the alerts API is not readable from here).
+- Risk if ignored: real exposure is low. The advisory says Loofah and rails-html-sanitizer can emit fused `url()` tokens but the reporter found no way to make a browser load them, and our one `sanitize` call (`app/helpers/ai_helper.rb:12`, Skipper replies) allows no attributes, so no `style` reaches the CSS path. The delivery risk is high: every PR stays red until this is fixed, which stops the whole loop, and the temptation is to ignore the advisory in CI instead of fixing it.
+- Proposal: one lockfile-only change: `bundle update --conservative crass` (1.0.9 -> 1.0.10, nothing else moves), then `bundle exec bundle-audit check --update` shows no vulnerabilities and `bin/verify` passes. No Gemfile, code or CI edit, and no ignore entry. Merge it before the open card PRs are rebased, so they pick it up.
+- Value: high (unblocks CI for every PR; closes the only open advisory)  ·  Effort: S
+- Risks: crass 1.0.10 changes output only for trees whose tokens would fuse ("Unmodified trees serialize exactly as before", per its notes), so sanitizer output for ordinary HTML is unchanged. The Skipper helper specs and the full suite cover the sanitize path. Touches schema: no. iOS: no. Not a hard stop and not gate_integrity (Gemfile.lock is the `dependencies` area in bin/risk-score).
+
+## I-071: Get ready for json 3.0, which turns today's one duplicate-key warning into an error and is already allowed by the lockfile
+- Kind: health
+- Source: maintainer
+- Status: new
+- Problem: `bundle outdated --strict` lists json 2.21.2 -> 3.3.1, and nothing in Gemfile.lock caps it (only `rubocop: json (>= 2.3)` and an unconstrained `json` under a Rails gem, Gemfile.lock:77, :211, :400), so the next broad `bundle update` takes a new major. json 3.0.0 (changelog in the 3.3.1 gem) rejects duplicate keys by default "for both parsing and generating", removes `create_additions`, `JSON.load_default_options`, `JSON.fast_generate`/`unparse` and `Kernel#j`, and raises `ArgumentError` on unknown options. A run of every non-system spec with `RUBYOPT=-W:deprecated bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (5192 examples, 0 failures, 2026-12-19) prints exactly one warning of ours, twice: `activesupport-8.1.4.1/lib/active_support/json/encoding.rb:198: warning: detected duplicate key "priority" in {"job_class" => "ActionMailer::MailDeliveryJob", ... "priority" => nil, ..., priority: nil}. This will raise an error in json 3.0 unless enabled via allow_duplicate_key: true`. A Warning hook traced it to `spec/jobs/trophy_beaten_notice_job_spec.rb:129`, which calls `mail_job.to_json` on an ActiveJob test-adapter hash that has both `"priority"` and `:priority`. `spec/support/ruby_deprecation_guard.rb` does not catch it because it only raises when the warning's location is inside the app, and this one is reported from inside activesupport. App code only uses `JSON.parse` (for example `lib/azure_service.rb:68`) and no removed API (grep of app/, lib/, config/, script/).
+- Risk if ignored: Dependabot ignores majors, so json 3 arrives either through a hand `bundle update` or as a requirement of a Rails or Sentry patch release; the spec then fails in someone else's card, and any production code path that serialises a hash with mixed string and symbol keys (job payloads, structured logs, Sentry context) starts raising instead of warning. Today the suite says nothing about the second kind because the guard ignores gem-located warnings.
+- Proposal: one card, json 3 as its own upgrade. (1) Fix the spec: serialise `mail_job['arguments']` (already done on line 122) and `mail_job.except(:job, :args, :queue, :priority)` instead of the whole mixed-key hash, so the secret check still covers the full payload. (2) Run the whole suite, including system specs, with `JSON` duplicate keys made fatal (a temporary `Warning` hook or json 3 itself) to find any production path that generates mixed keys, and fix each. (3) `bundle update --conservative json` to 3.x, run `bin/verify`, runtime smoke and the queue-in-Puma workflow (job payloads go through JSON), and check that sentry-ruby, solid_queue and rubocop accept json 3.
+- Value: medium (removes a known break before it lands in an unrelated card)  ·  Effort: S
+- Risks: json is used by every job payload, log line and API response, so the suite plus runtime smoke must pass on 3.x before merge; if a gem pins json < 3, stop after step 1 and record which. Widening `ruby_deprecation_guard.rb` to gem-located warnings triggered from our specs is a useful follow-up but a separate change. Touches schema: no. iOS: no. Not a hard stop; not gate_integrity.
+
+## I-072: Two JS packages left behind by an old advisory fix are direct dependencies that nothing uses
+- Kind: health
+- Source: maintainer
+- Status: new
+- Problem: `package.json:19` `"immutable": "^4.3.8"` and `package.json:23` `"picomatch": "^2.3.2"` are runtime `dependencies`, but no file in `app/javascript`, `esbuild.config.mjs`, `script/*.mjs`, `e2e/` or the stylesheets imports them, and no package in `yarn.lock` asks for those majors any more: sass now pulls `immutable "^5.1.5"` (yarn.lock:1864) and every picomatch user asks for `^4` (yarn.lock:475, :1964, :2051, :2076). History: commit 5dbfb8cf (2026-07-05) added them as yarn `resolutions` to force patched sass-toolchain transitives (ReDoS, prototype pollution); dd5a8ce1 (2026-12-10) also copied them into `dependencies`; the resolutions have since gone, leaving the two direct entries. `yarn outdated` lists both as majors (immutable 4.3.9 -> 5.2.1, picomatch 2.3.2 -> 4.0.7), and `yarn audit` (0 vulnerabilities, 327 packages today) keeps auditing two copies.
+- Risk if ignored: small but steady. They look like real runtime dependencies, so a maintainer reading `yarn outdated` plans two needless major upgrades, and a future advisory in immutable 4 or picomatch 2 (both old majors) would flag the app for code it never runs. Two copies of each package sit in node_modules and CI installs.
+- Proposal: remove both lines from `package.json`, run `yarn install` so `yarn.lock` drops `immutable@^4.3.8` and `picomatch@^2.3.2`, then `yarn build`, `yarn build:css`, `yarn test`, `yarn lint`, `yarn budget` and `bin/verify`. Nothing else changes. Lockfile-only bumps that `yarn outdated` already shows as wanted (`@playwright/test` 1.65.2 -> 1.66.1, `typescript-eslint` 8.75.0 -> 8.76.0, `sass` 1.108.2 -> 1.109.0) can ride in the same PR if Dependabot's weekly group has not taken them by then; `@material/web` stays pinned at 2.4.1 on purpose.
+- Value: low-medium (removes dead dependencies and false upgrade work)  ·  Effort: S
+- Risks: if the sass CLI still resolved one of them through hoisting, `yarn build:css` fails at once, which is the check. A Playwright bump changes the cached browser key in CI (ci.yml:482-492), which is expected. Touches schema: no. iOS: no. Not a hard stop; not gate_integrity (package.json/yarn.lock are the `dependencies` area).
+
+## I-073: Three User methods nothing in the app calls, one of them a per-item query waiting to become an N+1
+- Kind: health
+- Source: maintainer
+- Status: carded (S2F-111; Scott approved deleting the tests 2026-12-19)
+- Problem: a scan of every `def` in app/models, app/services and app/helpers for names with no caller in app/, lib/, config/ or script/ finds three in `app/models/user.rb`: `User.official_accounts` (:100, `official.order(:id)`; the only official-account code, `FollowGraph#follow_official_accounts` in app/models/concerns/follow_graph.rb:38, uses `User.official` directly), `User#liked?(likeable)` (:108, `likes.exists?(likeable:)`, one query per call; card lists batch like state elsewhere), and `User#angler_details?` (:129, its comment says it decides whether the "About this angler" block renders, but no view contains that block any more). Only specs call them: `spec/models/user_profile_spec.rb:34-46`, and `spec/system/feed_spec.rb:295` and `:351` use `me.liked?` as an assertion helper.
+- Risk if ignored: `User` is the auth area in bin/risk-score (20 points), so every card that touches it carries dead lines that reviewers and the mutation tester still have to reason about. `liked?` is the dangerous one: it reads like the right helper for a card's like button, and calling it per card is exactly the N+1 that prosopite then has to catch in review.
+- Proposal: delete the three methods and their unit examples in `spec/models/user_profile_spec.rb`; in `spec/system/feed_spec.rb` replace `me.liked?(x)` with `Like.exists?(user: me, likeable: x)` (or `me.likes.exists?(likeable: x)`), so the system assertions stay identical. Run `bin/spec-for app/models/user.rb`, the feed system spec and `bin/rubocop`. No behaviour change.
+- Value: low-medium (smaller auth-area model, one N+1 trap removed)  ·  Effort: S
+- Risks: none for users. Before deleting, grep `ios/` and `docs/` once more for a caller outside Ruby (none found in app/, lib/, config/, script/, db/). Touches schema: no. iOS: no. Not a hard stop; not gate_integrity (user.rb is scored as auth, so expect the higher risk tier and its required tests).
+
+## I-074: Runtime smoke fails when the 10-minute OperationsCheck cron check-in lands in its Sentry window
+- Kind: health
+- Source: orchestrator (tech-debt loop thread, 2026-12-17)
+- Status: new
+- Problem: `script/runtime_smoke/sentry_stage.rb` fails "only events, transactions, sessions and client reports were sent (check_in, event, transaction)" whenever the `OperationsCheck` recurring task (every 10 minutes, Sentry cron `operations-check`) fires during the Sentry stage. Seen three times: S2F-036 (8eafcc7), S2F-038 (3c4a113, 14:40Z) and main 7f84162d (21:30:05Z, 2026-12-17, run 50161497713), which left `CI gate` red on main although the same code passed on 0aaf07f5 a minute earlier.
+- Risk if ignored: about one push in ten gets a red `CI gate` for nothing; on main that blocks the releaser's CI check and invites re-runs.
+- Evidence: the three logs above; `ALLOWED_ITEM_TYPES` in sentry_stage.rb lacks `check_in`; the failures line up with :x0 minutes.
+- Proposal: either allow `check_in` items in that check (cron check-ins carry a monitor slug and status, no user data; the "no secret leaked" check still covers them) or stop the recurring-task scheduler for the smoke run. Prefer allowing check_in, with a spec that a check_in envelope passes and an unknown type still fails.
+- Value: medium · Effort: S
+- Risks: `script/runtime_smoke/` is a CI check, so this may be gate_integrity (Scott merges).
+
+## I-075: Know where each signup came from, on /admin
+- Kind: feature
+- Source: scott
+- Status: picked (Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
+- Problem: nothing records how a new angler found Spot2Fish (no `signup_source`, UTM or referrer in the schema), so we can't tell whether SEO pages, share links, invites or the App Store bring signups, and the judge can't cite growth results (strategy theme 5, "Measure it").
+- Why anglers would use it: they don't see it; it tells us which free marketing works so we spend effort there.
+- Evidence: Scott asked for it 2026-12-19. Q1 metric is new signups per week (work/strategy.md).
+- Proposal: an additive `users.signup_source` (plus landing path) captured at sign-up from, in order: a `ref` param carried from share/invite links (`catch_share`, `trip_invite`), `utm_source`, the first public landing page in the session (`/fishing-spots/*`, `/fish/*`, FAQ and other marketing pages = `seo`), the Turbo Native UA (`ios_app`), else `direct`. Store only a short source word and the path without query string; never a full referrer URL or an email. Show signups per week by source on /admin growth. Coordinate with I-021 slice 2 and I-039, which pass `ref`.
+- Value: high  ·  Effort: S
+- Risks: additive migration only. Don't keep third-party referrer URLs (privacy); cap the stored path length.
+
+
+## I-076: Bite mode: species buttons jump down after the first tap on phone
+- Kind: health
+- Source: release
+- Status: new
+- Fixes: S2F-039
+- Problem: on a phone, the first tap adds the Undo button and the "Logged ..." line above the species buttons, pushing them down about 100px, more than one button's height (Largemouth went from y=290 to y=390 at 390px wide). A quick second tap in the same place logs the species above the one meant. The tally and Undo let the angler see and fix it, but on the water with wet hands this is exactly the mis-tap bite mode is meant to avoid.
+- Evidence: flag-rollout anglers review of `bite_mode` admins -> pct:25, 2026-12-16 ~03:55Z (approved, follow-up not a hold); 02-bite-open-phone.png vs 03-after-taps-phone.png.
+- Proposal: reserve the space for the tally line, the "Logged ..." line and Undo from the first render (fixed-height area, Undo shown disabled before the first catch), so the species buttons never move. Add a system/visual spec that the first species button's position is the same before and after a tap. Minor, same card if cheap: the floating "Mark Spot" button overlaps "Change bait"/"Done" on phone until you scroll.
+- Value: medium  ·  Effort: S
+- Risks: none (layout only).
+
+## I-077: What works here panel: give it Material 3 styles before it reaches members
+- Kind: health
+- Source: release
+- Status: new
+- Problem: the `spot_patterns` flag review (off -> admins, 2026-12-16, flag-reviewer-anglers) found that `.m3-spot-patterns` has no styles in any stylesheet. The panel's list shows the browser's default indented layout instead of the Material 3 card style used elsewhere, and on phones it wraps into a long column. The "Last catch" label has no colon while the others do. In the empty state, the tonal "Log a catch here" button inherits the large empty-state icon size, so it shows a big plus inside an oversized pill.
+- Why anglers would use it: the panel is meant to be glanced at on the water; a tidy, compact layout on a phone is the point of it.
+- Evidence: screenshots in /mnt/project-files/flag-reviews/spot_patterns/admins-2026-12-16/ (01-patterns-ready-phone.png, 02-patterns-empty-phone.png and their desktop/dark versions); `app/views/spots/_patterns.html.erb`; no `spot-patterns` selector under `app/assets/stylesheets`.
+- Proposal: add a `components/_spot_patterns.scss` (or extend the spot card styles) with an M3 list layout that stays compact at 390 px, light and dark; make the labels consistent ("Last catch:"); size the empty-state button's icon like other tonal buttons. Visual diff of spots#show on phone and desktop. Must ship before `spot_patterns` goes past admins (with S2F-061 and the I-018 admin metric card).
+- Value: medium  ·  Effort: S
+- Risks: view/CSS only; no data, privacy or flag-registry change.
+
+## I-047: Retire flag lapsed_anglers_admin
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `lapsed_anglers_admin` (the lapsed-angler counts on /admin) has been on for everyone since 2026-12-14T01:43:42Z, more than 3 days, and `bin/flag cleanup` (run 2026-12-17 09:56Z) lists it as `retire`. A flag that never changes again is dead code and one more branch to read. (Replaces PR 329, whose I-042 number collided with the Ruby 3.4 idea.)
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 5b85a23: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove the `FeatureFlag.enabled?(:lapsed_anglers_admin, current_user)` check in app/views/admin/dashboard/index.html.erb (always render the win-back section) and the off path, update the comment in app/views/admin/dashboard/_winback.html.erb, delete the flag-off spec in spec/requests/admin_spec.rb and keep the "shown" specs green, delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (admin-only panel already on). Touches schema: no. iOS: no.
+
+## I-054: Retire flag welcome_back
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `welcome_back` (the welcome-back card on the feed for anglers returning after 30+ days) has been on for everyone since 2026-12-15T04:33:42Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-18 06:44Z) lists it as `retire`. A flag that never changes again is dead code and one more branch to read.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main e5dd546: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove the `FeatureFlag.enabled?(:welcome_back, current_user)` check in app/controllers/concerns/welcome_back_card.rb (and its comment) and in app/views/admin/analytics/engagement.html.erb (always render the welcome-back stats), delete the flag-off examples and `FeatureFlag` stubs in spec/controllers/concerns/welcome_back_card_spec.rb and spec/requests/feed_welcome_back_spec.rb and keep the "shown" specs green, delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-055: Trip forecast card: style it and keep it short on phone before it reaches members
+- Kind: health
+- Source: release
+- Status: new
+- Problem: the flag-rollout anglers review of `trip_forecast` (off -> admins, 2026-12-18) found the card unstyled: no stylesheet defines the `trip-forecast__*` classes, so spot names render as small h6 text and periods as plain browser bullets. On a 390px phone, 2 spots over 3 days already make the card about 770px tall and push the trip's spot cards off screen; 5 spots over 7 days would be up to 70 lines. The forecast also lists spots in a different order (by name) from the spot cards below it.
+- Why anglers would use it: the forecast is the thing they check the night before; it has to be scannable at a glance on a phone without burying the spots.
+- Evidence: anglers reviewer screenshots in work/flag-reviews/trip_forecast/ (02-soon-phone.png, 03-soon-dark-phone.png), run against the e2e NWS stub. Break reviewer note: one slow NWS success near the 8s call budget can hold a request about 20s (budget is checked only before each call); check real timings before pct:25.
+- Proposal: add Material 3 styles for the card in a `components/_trip_forecast.scss` partial (light and dark), lay it out as one compact row per day per spot (or the first spot open and the rest collapsed), and order spots the same way as the trip's spot cards. Keep the NWS credit line. Visual diff on phone and desktop.
+- Value: medium (gate for pct:25)  ·  Effort: S
+- Risks: view and CSS only. Touches schema: no. iOS: indirectly (web layout in the shell).
+
+## I-056: Retire flag signed_unsubscribe
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `signed_unsubscribe` (the signed one-click /unsubscribe link in every email footer) has been on for everyone since 2026-12-15T07:58:32Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-18 09:44Z) lists it as `retire`. A flag that never changes again is dead code, and here it keeps the old /email_enroll footer path alive in every mailer.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main adc57ba: stage on, cleanup "on for everyone for 3 days".
+- Proposal: in app/mailers/application_mailer.rb drop the `FeatureFlag.enabled?(:signed_unsubscribe, user)` check (and its comment) so the footer always carries the signed /unsubscribe link; remove the flag-off ("/email_enroll form") examples and the `FeatureFlag` stubs for it in the mailer specs (ai, engagement, feature_announcement, photo_moderation, report, trophy_beaten, unsubscribe_headers, welcome_emailer, winback) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-081: Trips journey on the phone viewport sometimes never gets its second spot row after "Add Spot"
+- Kind: health
+- Source: developer
+- Status: new
+- Problem: `e2e/journeys.spec.ts:468` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile] hit the 2-minute test timeout on PR #337 (head e36d44d, card S2F-089), which touches no trip, form, view or JavaScript code. The run stalled at `chooseSpot(1, ...)` (journeys.spec.ts:502 -> 498 -> `chooseOption`, e2e/support/journey.ts:134/137) "waiting for locator('.nested-form-wrapper md-outlined-select').nth(1)". So the first row's spot was chosen and the "Add Spot" click (journeys.spec.ts:501, `nested-form#add`) returned without error, but no second `.nested-form-wrapper` row ever appeared. The same test passed on [journeys-desktop] in that run, at the PR's previous head 801c465 and on other PRs; the head commit only changed spec/models and spec/requests.
+- Evidence: CI run 50182449540, job 154758616413 (`gh api repos/scottmascio2115/spot2fish_v7/actions/jobs/154758616413/logs`), 2026-12-17; 1 failed, 176 passed. The playwright-report artifact (screenshots, trace) could not be downloaded from the developer sandbox (blob host refused by the proxy), so the page state at the stall is unseen. Locally on e36d44d, `bin/e2e --no-build e2e/journeys.spec.ts -g "trips: create with spots" --project=journeys-mobile --project=journeys-desktop --repeat-each=5`: 10 of 10 passed (caveat: the local Chromium is build 1243, CI uses 1255).
+- Likely cause (unproven): the same family as I-031 and the "Save straight after choosing a visibility" journey. `chooseOption` returns as soon as the option is clicked, while the select's menu is still animating closed; on the phone viewport the menu can sit over the "Add Spot" button just below the first row, so Playwright's click lands on (or is swallowed by) the closing menu or the select's focus restore and `nested-form#add` never runs. A test that waits for no signal after the click then waits two minutes for a row that will never come.
+- Proposal: reproduce with `--repeat-each 20 --retries=0` on journeys-mobile under CPU throttling (as done for I-031); if confirmed, make `chooseOption` also wait for the select's `closed` event before returning, and have the test wait for the row count to reach 2 right after "Add Spot" with a short expect timeout so a lost click fails fast and names itself. If the click is lost for real users too (a tap on "Add Spot" while the menu closes does nothing), fix the form and say so. Add a row to docs/test_reliability.md.
+- Evidence (2): 2026-12-19 on desktop too: [journeys-desktop] e2e/journeys.spec.ts:585, PR 354 head 71761a2 (S2F-084, no trips code), job 155720748907; same stall at the second `.nested-form-wrapper md-outlined-select`.
+- Value: medium  ·  Effort: S
+- Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
+
+## I-082: An angler can always delete their own bite report
+- Kind: health
+- Source: reviewer (S2F-090, PR 348)
+- Status: new
+- Problem: `SpotReportsController#destroy` first loads the spot through `viewable_by?`, the block check and the under-review check, so an author who has lost sight of the spot (share removed, blocked either way, spot under review) gets 404 and cannot delete their own report, while the spot's owners may still see it for 7 days.
+- Proposal: let destroy find the report from `current_user.spot_reports` alone (author always may delete), keep create's checks as they are; request specs for each lost-access case.
+- Value: medium (privacy: the author controls their own words)  ·  Effort: S
+- Risks: must not let anyone but the author delete; the ownership sweep spec rule for destroy changes with it.
+
+## I-083: Mutation testing for SpotReportsController
+- Kind: health
+- Source: reviewer (S2F-090, PR 348)
+- Status: new
+- Problem: the new controller decides who may post or delete a bite report, but has no `config/mutation.yml` subject (left out of S2F-090 so that PR had only one gate_integrity stop). A 100/100 coverage floor holds it meanwhile.
+- Proposal: add a subject for `SpotReportsController#set_viewable_spot`, `#spot_report_params`, `#destroy`, checked by spot_reports_spec and ownership_sweep_spec, plus the path in .github/workflows/mutation.yml.
+- Value: medium  ·  Effort: S
+- Risks: gate_integrity paths: needs Scott's OK to merge.
+
+## I-057: Fixed "Mark Spot" button covers the end of the bite-report ice disclaimer on phones
+- Kind: polish
+- Source: qa (S2F-090, PR 348)
+- Status: carded (S2F-112, PR 364, released v245 2026-12-20; Scott asked for it before spot_bite_reports went to admins)
+- Problem: on Pixel 7 at the bottom of a spot page, the fixed "Mark Spot" button (715-763px) covers the end of the state-agency ice line (683-722px). Same family as the /trophies "Mark Spot" overlap noted in flag rollout.
+- Proposal: bottom padding on pages with the fixed button (or on the bite-reports section) equal to the button's height; e2e check that the disclaimer's last line is not under the button at 390px.
+- Value: medium (safety copy must be readable)  ·  Effort: S. Fix before spot_bite_reports widens past admins.
+
+## I-058: spot_patterns "renders no coordinates in the panel" spec flakes on random coordinates
+- Kind: health
+- Source: developer (S2F-091)
+- Status: new
+- Problem: `spec/requests/spot_patterns_spec.rb` "renders no coordinates in the panel" failed once locally (seed 44066): the factory's random coordinates rounded to "2.5", which matched a "12.5" catch length in the panel. Passes on rerun.
+- Proposal: give the spec fixed coordinates with digits that can't appear elsewhere in the panel, or match coordinates as whole tokens (word boundaries / full lat,long pair).
+- Value: medium (unrelated PRs go red)  ·  Effort: S. Must not loosen the privacy check.
+
+## I-059: Runtime smoke fails when OperationsCheck logs "no Scheduler process is registered" after the hot restart
+- Kind: health
+- Source: reviewer (S2F-092, PR 347)
+- Status: new
+- Problem: Runtime smoke run 50447198141 on PR 347 head ae58b8c failed only on the "no error logged while serving" rule: right after the SIGUSR2 hot restart in single mode, the OperationsCheck recurring job logged `[operations] queue unhealthy: no Scheduler process is registered`. Every Puma assertion passed; same workflow green on main 17a6323 and the card's earlier heads. The diff touches no job, Puma or queue code. Agents cannot re-run a failed job here (rerun-failed-jobs answers 403), so one flake costs a whole catch-up cycle.
+- Proposal: reproduce with script/runtime_smoke.rb in a loop; most likely OperationsCheck runs before the restarted Solid Queue supervisor registers its scheduler. Either give OperationsCheck a short grace period after boot/restart before it calls the queue unhealthy, or have the smoke wait for the scheduler's registration before the serving window. Do not loosen the "no error logged" rule.
+- Value: high (unrelated PRs go red, no re-run)  ·  Effort: S
+
+## I-066: "New Spot" button on the empty Want to try filter looks broken
+- Kind: polish
+- Source: qa (S2F-084, PR 354)
+- Status: new
+- Problem: on /spots?filter=want_to_try with no marked spots (S2F-083 empty state), the "New Spot" button renders as a large faded icon inside a tonal pill. Screenshot taken in QA at desktop width.
+- Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
+- Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
+
+## I-087: After posting a bite report the phone lands at the top of the spot page
+- Kind: polish
+- Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
+- Status: new
+- Problem: the create redirect points at `#bite_reports`, but Turbo follows it by fetch and drops the fragment, so on a phone the angler lands at the top of the spot page and has to scroll back down to see "Your bite reports here". Shots: /mnt/project-files/flag-reviews/spot_bite_reports/admins-2026-12-20/08-posted-phone.png.
+- Proposal: after a successful post, scroll the own-list section into view (turbo_stream replace of the card + list, or a small Stimulus scroll on the flash), e2e on journeys-mobile.
+- Value: medium  ·  Effort: S. Not a hold for admins; worth fixing before pct:25.
+
+## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
+- Kind: polish
+- Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
+- Status: new
+- Problem: when a post is refused ("Choose how the bite was.", or a repeat within 6 hours), the re-rendered spot page has no Mark Spot button and the bottom nav no longer highlights Spots, likely because the page renders under the create action (`show_mark_spot_fab?` and the nav key off action/controller). Shots: .../admins-2026-12-20/06-no-bite-error-phone.png, 12-repeat-error-phone.png.
+- Proposal: treat the spot_reports create re-render like spots#show for the FAB and the nav highlight; request spec for the body class and the active tab.
+- Value: low  ·  Effort: S
+

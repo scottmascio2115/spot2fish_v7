@@ -1,14 +1,18 @@
 # frozen_string_literal: true
 
-# The one definition of an "active" angler: someone who logged a catch or
-# saved a spot. Admin win-back metrics (AdminMetrics) read it, and so will the
-# win-back email and the welcome-back card, so they all agree on who is active.
+# The one definition of an "active" angler: someone who logged a catch, saved
+# a spot or posted a bite report (S2F-092). Admin win-back metrics
+# (AdminMetrics) and the welcome-back card (WelcomeBack) read it, and the
+# win-back email (WinbackAudience) follows it, so they all agree on who is
+# active.
 #
 # An activity event is a row in `catches` (when it was logged: `created_at`,
-# never the back-datable `caught_at`) or in `user_spots` (when the angler saved
+# never the back-datable `caught_at`), in `user_spots` (when the angler saved
 # the spot, created or saved from the feed; a later soft delete of the spot
-# does not undo the save). Only real anglers count: smoke-test accounts and
-# official/house accounts (the founder included) are left out.
+# does not undo the save) or in `spot_reports` (when the bite report was
+# posted; a report hidden for review still counts). Only real anglers count:
+# smoke-test accounts and official/house accounts (the founder included) are
+# left out.
 #
 # Both methods return SQL relations, never loaded rows, so callers can
 # aggregate over them in the database:
@@ -25,15 +29,18 @@
 # the usual query methods work on its two columns
 # (`events.where(user_id: ids)`, `events.group_by_week(:created_at)`).
 class AnglerActivity
+  # The tables an event comes from; each has user_id and created_at.
+  SOURCES = [Catch, UserSpot, SpotReport].freeze
+
   def self.anglers
     User.real.where(official: false)
   end
 
   def self.events
-    catches, saves = [Catch, UserSpot].map do |model|
+    arms = SOURCES.map do |model|
       model.unscoped.where(user_id: anglers.select(:id)).select(:user_id, :created_at).arel
     end
-    union = Arel::Nodes::UnionAll.new(catches, saves)
+    union = arms.reduce { |all, arm| Arel::Nodes::UnionAll.new(all, arm) }
     UserSpot.unscoped.from(Arel::Nodes::TableAlias.new(union, UserSpot.table_name))
   end
 
@@ -43,7 +50,7 @@ class AnglerActivity
   end
 
   def self.last_active_at(user)
-    latest = [Catch, UserSpot].map do |model|
+    latest = SOURCES.map do |model|
       max = model.unscoped.where(user_id: user.id).select(model.arel_table[:created_at].maximum)
       Arel::Nodes::Grouping.new(max.arel)
     end

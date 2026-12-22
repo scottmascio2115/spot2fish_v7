@@ -56,11 +56,99 @@ RSpec.describe 'Account deletion', type: :request do
     expect(shared_spot.reload.users).to contain_exactly(co_owner)
   end
 
+  # allow_n_plus_one: as above, dependent-destroy loads each report's own
+  # moderation reports; bounded by the account and run once.
+  it "removes the angler's bite reports", :allow_n_plus_one do
+    co_owner = create(:user)
+    co_owned = create(:spot, :public, users: [user, co_owner])
+    elsewhere = create(:spot, :public, users: [create(:user)])
+    on_co_owned = create(:spot_report, user: user, spot: co_owned)
+    on_elsewhere = create(:spot_report, user: user, spot: elsewhere)
+    create(:report, reportable: on_elsewhere)
+    on_own_spot = create(:spot_report, user: user)
+    crew_report = create(:spot_report, user: co_owner, spot: co_owned)
+
+    expect { delete user_registration_path }.to change(SpotReport, :count).by(-3)
+
+    expect(SpotReport.where(id: [on_co_owned.id, on_elsewhere.id, on_own_spot.id])).to be_empty
+    expect(Report.where(reportable_type: 'SpotReport', reportable_id: on_elsewhere.id)).to be_empty
+    expect(SpotReport.exists?(crew_report.id)).to be(true)
+  end
+
   it 'cascades blocks in both directions' do
     user.block(create(:user))
     create(:user).block(user)
 
     expect { delete user_registration_path }.to change(Block, :count).by(-2)
+  end
+
+  # S2F-129: what the browser journey in e2e/journeys.spec.ts walks, pinned at
+  # the endpoint. Devise answers a web deletion with 303 See Other so Turbo
+  # follows it with a GET (config.responder.redirect_status).
+  it 'answers the web deletion with a 303 See Other to the root page and ends the session' do
+    delete user_registration_path
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(root_path)
+    expect(flash[:notice]).to start_with('Bye! Your account has been successfully cancelled.')
+
+    get feed_path
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
+  # A failed sign-in goes back to the landing page's login tab
+  # (LandingFailureApp) with Devise's paranoid message.
+  it "refuses a sign-in with the deleted account's email and password" do
+    email = user.email
+    delete user_registration_path
+
+    post user_session_path, params: { user: { email: email, password: 'password' } }
+
+    expect(response).to redirect_to(root_path(auth: 'login'))
+    expect(flash[:alert]).to match(/\AInvalid email or password\.\z/i)
+    get feed_path
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
+  it 'refuses a signed-out DELETE /users without deleting anyone' do
+    sign_out user
+
+    expect { delete user_registration_path }.not_to change(User, :count)
+
+    expect(response).to redirect_to(new_user_session_path)
+    expect(User.exists?(user.id)).to be(true)
+  end
+
+  # S2F-129 QA: DELETE /users acts on the signed-in angler only. An id smuggled
+  # into the params never reaches another account, and that angler can still
+  # sign in afterwards.
+  it 'deletes only the signed-in angler, whatever id the request carries' do
+    other = create(:user)
+
+    expect do
+      delete user_registration_path, params: { id: other.id, user: { id: other.id, email: other.email } }
+    end.to change(User, :count).by(-1)
+
+    expect(User.exists?(user.id)).to be(false)
+    expect(User.exists?(other.id)).to be(true)
+
+    post user_session_path, params: { user: { email: other.email, password: 'password' } }
+    get feed_path
+    expect(response).to have_http_status(:ok)
+  end
+
+  # S2F-129 QA: a second device still signed in to the deleted account is cut
+  # off on its next request, not left browsing as a user that no longer exists.
+  it "signs out the deleted account's other sessions" do
+    other_device = open_session
+    other_device.post user_session_path, params: { user: { email: user.email, password: 'password' } }
+    other_device.get feed_path
+    expect(other_device.response).to have_http_status(:ok)
+
+    delete user_registration_path
+
+    other_device.get feed_path
+    expect(other_device.response).to redirect_to(new_user_session_path)
   end
 
   # App Store guideline 5.1.1(v): account deletion must be reachable in-app.

@@ -61,6 +61,9 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
     req.post? && route_path(req) == '/users/sign_in'
   end
 
+  # A blog view-count beacon: POST /blog/views or /blog/<slug>/views.
+  def self.blog_view_request?(req) = req.post? && route_path(req).match?(%r{\A/blog(/[a-z0-9-]+)?/views\z})
+
   # Asking for a password-reset email.
   def self.password_reset_request?(req)
     req.post? && route_path(req) == '/users/password'
@@ -85,6 +88,11 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   throttle('readiness/ip', limit: 30, period: 1.minute) do |req|
     client_ip(req) if req.get? && route_path(req) == '/up/ready'
   end
+
+  # Blog view-count beacons (BlogController#view). A reader sends one per page
+  # load; each visitor counts once a day anyway, so this only stops a flood
+  # from writing rows.
+  throttle('blog_views/ip', limit: 30, period: 1.minute) { |req| client_ip(req) if blog_view_request?(req) }
 
   # Per-IP burst limit on AI POSTs.
   throttle('ai/ip', limit: 15, period: 1.hour) do |req|
@@ -166,6 +174,24 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
 
   throttle('confirmations/email', limit: 5, period: 20.minutes) do |req|
     account_email(req) if confirmation_resend_request?(req)
+  end
+
+  # The trip page's Forecast frame (TripsController#forecast) can call the
+  # National Weather Service for up to 5 spots. Counted per signed-in angler
+  # (the Warden session key, so anglers sharing an address each get their
+  # own), falling back to the address for a request without a session.
+  # HEAD counts too: Rails answers it with the GET action, NWS calls included.
+  def self.trip_forecast_request?(req) = (req.get? || req.head?) && route_path(req).match?(%r{\A/trips/\d+/forecast\z})
+
+  throttle('trip_forecast/user', limit: 30, period: 10.minutes) do |req|
+    next unless trip_forecast_request?(req)
+
+    user_id = Array(req.session['warden.user.user.key']&.first).first
+    user_id ? "user:#{user_id}" : "ip:#{client_ip(req)}"
+  end
+
+  throttle('trip_forecast/global', limit: 120, period: 1.minute) do |req|
+    'trip-forecast-global' if trip_forecast_request?(req)
   end
 
   self.throttled_responder = lambda do |_req|

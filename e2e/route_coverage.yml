@@ -109,6 +109,9 @@ trips#new:
 trips#show:
   public: false
   ci: [e2e/journeys.spec.ts]
+trips#forecast:
+  public: false
+  ci: [e2e/journeys.spec.ts]
 comments#index:
   public: false
   ci: [e2e/journeys.spec.ts]
@@ -232,6 +235,12 @@ agentic_flows#show:
   public: true
   smoke: [e2e/pages.spec.ts]
   ci: [e2e/gates/accessibility.spec.ts]
+blog#index:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+blog#show:
+  public: true
+  smoke: [e2e/pages.spec.ts]
 sitemap#index:
   public: true
   smoke: [e2e/pages.spec.ts]

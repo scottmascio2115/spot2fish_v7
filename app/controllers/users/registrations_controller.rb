@@ -14,6 +14,15 @@ module Users
 
     skip_csrf_for_native :create
 
+    # Where the new angler came from, kept in the session until the account is
+    # saved so a refused attempt does not lose it.
+    include SignupRef
+
+    def new
+      remember_signup_ref(params[:ref])
+      super
+    end
+
     def create
       if too_young?
         redirect_to root_path, alert: "Sorry, you're not eligible to create an account."
@@ -26,12 +35,17 @@ module Users
         return respond_with(resource)
       end
 
-      # A smoke sign-up account stays out of the social graph: it follows
-      # nobody and the founder does not follow it back.
-      super { |user| connect_new_angler(user) if user.persisted? && !user.smoke_test? }
+      super { |user| account_created(user) if user.persisted? }
     end
 
     private
+
+    # A smoke sign-up account stays out of the social graph: it follows
+    # nobody and the founder does not follow it back.
+    def account_created(user)
+      take_signup_ref
+      connect_new_angler(user) unless user.smoke_test?
+    end
 
     # Seed the new angler's social graph in the background: they follow the
     # founder + guides, and the founder becomes the first account to follow them
@@ -74,7 +88,10 @@ module Users
     def build_resource(hash = {})
       super
       resource.age_gated = true
-      resource.smoke_test = true if action_name == 'create' && smoke_signup?
+      return unless action_name == 'create'
+
+      resource.signup_source = signup_ref
+      resource.smoke_test = true if smoke_signup?
     end
 
     def too_young?

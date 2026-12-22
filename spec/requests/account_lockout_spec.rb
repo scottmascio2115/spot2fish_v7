@@ -265,7 +265,7 @@ RSpec.describe 'Account lockout', type: :request do
       lock_by_guessing_from_elsewhere
 
       expect(signed_in?(headers: native)).to be(true)
-      expect(response.body).to include('class="hotwire-native"')
+      expect(response.body).to match(/<body[^>]*class="[^"]*\bhotwire-native\b/)
 
       cookies.delete(session_key) # cold start: only the remember-me cookie survives
       expect(signed_in?(headers: native)).to be(true)

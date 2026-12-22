@@ -38,6 +38,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     },
     'trips#index' => -> { [trips_path] },
     'trips#show' => -> { [trip_path(owner_trip)] },
+    'trips#forecast' => -> { [forecast_trip_path(owner_trip)] },
     'trips#new' => -> { [new_trip_path] },
     'trophies#index' => -> { [trophies_path] },
     'trophies#show' => -> { [trophy_path(trophy)] },
@@ -72,6 +73,8 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'marketing#fishing_spot_finder' => -> { [fishing_spot_finder_path] },
     'marketing#faq' => -> { [faq_path] },
     'agentic_flows#show' => -> { [agentic_flow_path] },
+    'blog#index' => -> { [blog_path] },
+    'blog#show' => -> { BlogPost.published.map { |post| blog_post_path(post.slug) } },
     'marketing#best_times_to_fish' => -> { [best_times_to_fish_path] },
     'sitemap#index' => -> { ['/sitemap.xml'] },
     'revisions#show' => -> { [app_revision_path] },
@@ -146,13 +149,18 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     %w[27.123 82.654 26.345 80.456 28.234 81.765]
   end
   let(:private_text) do
-    %w[Privatehole PRIVATE-SPOT-NOTES Sharedhole SHARED-SPOT-NOTES PRIVATE-CATCH-NOTES PRIVATE-THREAD-COMMENT]
+    %w[Privatehole PRIVATE-SPOT-NOTES Sharedhole SHARED-SPOT-NOTES PRIVATE-CATCH-NOTES PRIVATE-THREAD-COMMENT
+       PRIVATE-SPOT-BITE]
   end
 
   before do
     create(:comment, commentable: private_spot, user: owner, body: 'PRIVATE-THREAD-COMMENT')
     create(:comment, commentable: honey_hole, user: owner, body: 'Great spot')
     viewer.follow(owner) # the owner's content reaches the viewer's crew feed
+    # Bite reports (S2F-091): the viewer follows the owner, so the honey hole's
+    # page shows this one in "Recent bite reports"; the private spot's never.
+    create(:spot_report, user: owner, spot: honey_hole, note: 'CREW-BITE-NOTE', ice_thickness_in: 5)
+    create(:spot_report, user: owner, spot: private_spot, note: 'PRIVATE-SPOT-BITE')
   end
 
   def leaks_in(body)
@@ -207,6 +215,13 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
       end
       get spot_path(honey_hole)
       expect(response.body).to include('28.23', '-81.77')
+    end
+
+    it "really renders a crew bite report on the honey hole's page for a follower" do
+      sign_in viewer
+
+      get spot_path(honey_hole)
+      expect(response.parsed_body.at_css('#crew_bite_reports').text).to include('CREW-BITE-NOTE')
     end
 
     it 'shows the owner the exact coordinates the sweep looks for' do

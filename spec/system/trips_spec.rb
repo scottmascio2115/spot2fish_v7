@@ -50,6 +50,36 @@ RSpec.describe 'Trips', :js, type: :system do
     end
 
     describe 'viewing a trip' do
+      # A trip under way lazy-loads its Forecast frame (S2F-081); NWS is faked
+      # one level up, at NwsForecast, so no example here reaches the network.
+      let(:forecast_days) { [Time.current, 1.day.from_now] }
+
+      before do
+        periods = forecast_days.map do |starts|
+          NwsForecast::Period.new(name: starts.strftime('%A'), starts_at: starts, ends_at: starts + 12.hours,
+                                  temperature_f: 64, wind_speed: '5 to 10 mph', wind_direction: 'SW', gust_mph: 20,
+                                  precip_pct: nil, short_forecast: 'Sunny')
+        end
+        allow(NwsForecast).to receive(:for).and_return(NwsForecast::Result.new(status: :ok, periods: periods))
+      end
+
+      it 'fills the Forecast card in from its lazy frame for a trip under way' do
+        spot = create(:spot, users: [user], name: 'Reef Stop')
+        trip = create(:trip, users: [user], creator: user, name: 'Summer Run', spots: [spot],
+                             start_date: Time.current, end_date: 1.day.from_now)
+
+        visit trip_path(trip)
+
+        within '.trip-forecast' do
+          expect(page).to have_content('Forecast')
+          # The end day's period, which is a trip day whenever the page loads.
+          line = "#{forecast_days.last.strftime('%A')}: 64°F · SW 5 to 10 mph, gusts to 20 mph · Sunny"
+          expect(page).to have_content(line)
+          expect(page).to have_content('Forecast from the National Weather Service')
+          expect(page).to have_no_content('Loading forecast')
+        end
+      end
+
       it 'names the trip in the breadcrumb and lists its dates and spots' do
         spot = create(:spot, users: [user], name: 'Reef Stop')
         trip = create(:trip, users: [user], name: 'Summer Run', spots: [spot])

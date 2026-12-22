@@ -34,13 +34,14 @@ class FeedController < ApplicationController
   def index
     @post = current_user.posts.build
     @feed_seed = feed_seed
-    @feed_type = feed_type
     @items = case feed_type
              when 'all' then composed_items
              when 'public_spots' then public_spot_items
              else filtered_items
              end
     @comment_preload = CommentPreload.new(@items, viewer: current_user)
+    # S2F-152: after composition, from the items already chosen (never changes them).
+    @personal_bests = PersonalBests.for_viewer(current_user, @items.grep(Catch))
     @welcome_back = welcome_back_card
   end
 
@@ -66,7 +67,7 @@ class FeedController < ApplicationController
 
   # Active content-type filter from the :type param, defaulting to the full blend.
   # Only an allow-listed value is honored (anything else falls back to "all").
-  def feed_type
+  helper_method def feed_type
     @feed_type ||= begin
       requested = LEGACY_TYPES.fetch(params[:type], params[:type])
       FEED_TYPES.include?(requested) ? requested : 'all'

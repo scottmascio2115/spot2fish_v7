@@ -1,0 +1,200 @@
+# Cold-water and ice advice for public species pages (/fish/:slug, section
+# "In winter and through the ice" / "In winter and cold water"), read by
+# WinterSpeciesNotes. Hand-written; not loaded by db/seeds.rb or
+# `rake catches:seed_fishes`, and nothing here is stored in the database.
+#
+# One entry per species:
+#   name     exactly as in db/data/fish_species.yml
+#   setting  ice | cold_water (picks the heading)
+#   text     3 or 4 plain sentences, 200 to 700 characters, written from the
+#            pages in `sources`: where the species holds in cold water and
+#            under the ice, early versus late ice, baits and presentations
+#   sources  the state fish and wildlife agency or university extension pages
+#            the text was written from (https, a .gov, .edu or .us host); not
+#            shown on the page
+#
+# Never say anything about ice conditions (no "safe", no thickness or inch
+# figures): the page's fixed notice is the only thing it says about the ice.
+# spec/services/winter_species_notes_spec.rb checks all of this.
+- name: Yellow Perch
+  setting: ice
+  text: >-
+    In early winter, yellow perch can often be found in shallow water around
+    healthy green vegetation, then they move to deeper water, drop-offs and
+    other structure as winter goes on, in some lakes at forty to sixty feet.
+    Late in the season they head back toward shallow water to spawn. They
+    travel in schools of similar-sized fish, so if only small perch bite, move
+    to look for a school of bigger ones, and if a school goes quiet, lift your
+    bait a few feet before relocating. Small, colorful teardrop jigs or ice
+    flies tipped with wax worms, spikes or a small minnow are the usual choice,
+    and the bite is best in early morning and late afternoon.
+  sources:
+    - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Species_yellowperch.pdf
+    - https://www.dnr.state.mn.us/minnaqua/speciesprofile/yellowperch.html
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-perch.html
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+- name: Walleye
+  setting: ice
+  text: >-
+    Walleye usually winter on the same structure you find them on in fall,
+    such as points, humps, narrows, drop-offs and flats, and they are most
+    often caught within a foot or two of the bottom. The bite is best around
+    dawn and dusk, with the last hour or two of daylight prime, though a
+    cloudy or turbid lake can give a daytime bite. Jig a minnow-tipped spoon or
+    jig near the bottom, and know that a nearly motionless minnow-shaped jig
+    sometimes outfishes a flashy one. A tip-up with a lively minnow set near
+    the bottom covers more spots, and water ten feet deep or less is worth a
+    try at first and last light.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-walleye.html
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+    - https://dnr.wisconsin.gov/topic/Fishing/icefishing/IcefishTechniques.html
+- name: Black Crappie
+  setting: ice
+  text: >-
+    Black crappie suspend between the surface and the bottom, often slightly
+    deeper than suspended bluegills, and hold near drop-offs, points, narrows
+    and weed edges or over the deepest holes. Once ice forms, shallow bays run
+    colder than deeper water and crappie tend to move deeper, so start near the
+    bottom and work your bait up until you find the depth. Fish just over weed
+    tops, favor dawn and dusk, and use a small minnow or jig, setting the hook
+    steadily because crappie have soft mouths.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-crappie.html
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+- name: Bluegill
+  setting: ice
+  text: >-
+    Bluegills often bite best just after freeze-up and again a few weeks
+    before the ice breaks up, and in the cold months between they tend to drop
+    into deeper water. Depending on the lake they can sit shallow or deep, so
+    check weedy flats, humps, narrows, points and deep holes, and favor green
+    weeds such as cabbage and coontail over dead brown growth. Fish just over
+    the tops or along the edges of weedbeds rather than in them, starting a few
+    feet under the ice and working down toward the bottom until you find fish.
+    Use small jigs or teardrops tipped with wigglers, mealworms or wax worms,
+    lift and twitch them gently, and expect the best bite near dawn and dusk.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-bluegill.html
+    - https://repository.library.noaa.gov/view/noaa/44489/noaa_44489_DS1.pdf
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+    - https://dnr.wisconsin.gov/topic/Fishing/icefishing/IcefishTechniques.html
+- name: Northern Pike
+  setting: ice
+  text: >-
+    Northern pike winter around the same places as in fall, such as points,
+    narrows and weedlines, mostly in about five to fifteen feet of water. Early
+    in the season weeds still fill much of the water and pike can be very
+    shallow, so set one tip-up in the shallows. Use a large live sucker or
+    shiner minnow on a tip-up with a wire or fluorocarbon leader, a few feet
+    off the bottom or about halfway down over weeds; pike bite through the day.
+    When a flag goes up, give the fish a moment, because pike often carry the
+    bait sideways before swallowing it.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-northern-pike.html
+    - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Icefish_NPIceFishTips.pdf
+    - https://extapps.dec.ny.gov/docs/fish_marine_pdf/ifishnyicefishing.pdf
+- name: Pumpkinseed
+  setting: ice
+  text: >-
+    Pumpkinseeds stay around cover through the cold months, so look at weed
+    beds, submerged brush, woody debris and rocks, where adults hold in
+    slightly deeper water close to vegetation. They can sit at any depth, but
+    jigging in about five to twenty feet is a good place to start: find the
+    bottom with a sinker, then hold your bait two to ten feet above it. They
+    will hit grubs early in winter and are less active from mid to late
+    winter. Garden worms, small live minnows and small jigs are the usual
+    baits.
+  sources:
+    - https://dnr.wisconsin.gov/sites/default/files/topic/Fishing/Species_pumpkinseed.pdf
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species
+- name: Lake Trout
+  setting: ice
+  text: >-
+    Lake trout roam open basins hunting suspended forage such as ciscoes or
+    smelt, so look for structure next to deep water, like points, reefs,
+    islands, bay entrances and slow-dropping shorelines. Many anglers start
+    around thirty to forty feet and work out toward ninety or a hundred feet,
+    or deeper on very deep lakes. Jig silver or white spoons, blade baits or
+    tubes, tipped with a piece of sucker or minnow, and cover the whole water
+    column because the trout chase bait up and down, with many bites coming as
+    the lure falls. A tip-up with a live sucker or shiner along a drop-off
+    also works, and since lake trout have hard mouths, set the hook firmly.
+  sources:
+    - https://www.dnr.state.mn.us/gofishing/ice-fishing-lake-trout.html
+- name: Rainbow Trout
+  setting: ice
+  text: >-
+    Rainbow trout often cruise shallow in winter, over large flats and
+    shorelines with soft, sandy bottoms in roughly four to eight feet of water,
+    and anglers generally target water under fifteen feet, close to or on the
+    bottom. Jigging is far more effective than a trap for them, so work small
+    jigs or Swedish pimples tipped with wax worms, maggots or mealworms. Live
+    minnows and worms are also standard baits. Check both near shore and out in
+    the middle of the lake, because rainbows are found in each.
+  sources:
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-fishing-tips
+    - https://fwp.mt.gov/fish/ice-fishing
+- name: Brook Trout
+  setting: ice
+  text: >-
+    Brook trout hunt close to shore in winter, over pebbly bottoms with some
+    cover, usually in about four to twelve feet of water and sometimes in even
+    shallower water. Worms, nightcrawlers and small minnows on a tip-up or a
+    small jig are standard, and keep the bait small because large shiners often
+    get picked at without a hookup. Small jigs on light line work well, tipped
+    with a piece of worm or maggots, though trout will also hit a bare lure. If
+    nothing bites, cut more holes and try other spots along the shoreline or
+    structure.
+  sources:
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/ice-fishing-brook-trout-central-and-southern-maine
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-ice-fishing-tips-targeting-specific-species
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-fishing-tips
+    - https://fwp.mt.gov/fish/ice-fishing
+- name: Largemouth Bass
+  setting: cold_water
+  text: >-
+    In winter, largemouth bass generally hold on structure in deeper water,
+    such as ledges along main creek channels and humps in the main lake, and
+    bass are also found near shore around big rocks, holes and natural debris.
+    Work large, naturally colored soft plastics such as worms, tubes and
+    creature baits slowly around deep structure, and be ready to hold on when a
+    fish picks one up. After a few warm days, baitfish can move into shallow
+    coves and flats, which is the time for slow-twitched swimbaits or
+    jerkbaits. Small jerkbaits and jig-and-pigs also draw bites in shallow
+    water.
+  sources:
+    - https://www.wildlifedepartment.com/fishing/winter-fishing-tips
+    - https://www.maine.gov/ifw/blogs/mdifw-blog/winter-fishing-tips
+    - https://dwr.virginia.gov/blog/top-lures-for-shallow-water-winter-fishing/
+- name: Smallmouth Bass
+  setting: cold_water
+  text: >-
+    In rivers, smallmouth bass retreat to deep, slow pools in cold water, often
+    below ledges and shelves, in river bends or in the middle to tail-out of a
+    long pool, near big boulders. They are fairly lethargic and sit tight to
+    the bottom, so fish low and slow and put the bait as close to their face as
+    you can. A small swimbait on a light jig head, a tube or Ned rig, or a jig
+    and pig crawled along the bottom are the usual choices, and a suspended
+    jerkbait can work along a ledge. The best window is the warmest part of the
+    afternoon, after three or four days of warming weather.
+  sources:
+    - https://dwr.virginia.gov/blog/fishing-for-smallmouth-bass-during-the-coldest-months-of-the-year/
+    - https://dwr.virginia.gov/blog/tips-for-wintertime-river-smallmouths/
+    - https://wvdnr.gov/winter-fishing-guide/
+- name: Channel Catfish
+  setting: cold_water
+  text: >-
+    Channel catfish move into the deepest holes of a river in late fall to
+    spend the winter, and in reservoirs they use slow, deep wintering holes on
+    big flats and sharp turns in the main channel. Feeding picks up once water
+    reaches about forty degrees, and around ice-out they check shallow, warmer
+    mudflats and windblown shorelines where winter-killed shad collect. Fish
+    cut bait, dead minnows or other fish pieces on a slip sinker rig near the
+    bottom, using the lightest sinker that works, and the stronger the smell,
+    the better in cold water. With a circle hook, don't set the hook; reel
+    slowly once the rod bends over.
+  sources:
+    - https://www.iowadnr.gov/Fishing/Catfish-Fishing-Tips
+    - https://www.wildlifedepartment.com/fishing/winter-fishing-tips

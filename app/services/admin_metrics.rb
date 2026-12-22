@@ -61,6 +61,42 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     'COUNT(DISTINCT catches.user_id)', "COUNT(DISTINCT catches.user_id) FILTER (WHERE #{BITE_MODE_SQL})"
   ].freeze
 
+  # Smart catch form (S2F-101): the five counts smart_catch_form_stats reads,
+  # in order: all catches, form catches (all but bite mode), prefilled form
+  # catches, those saved with the prefill unchanged, anglers who logged.
+  SMART_CATCH_FORM_COUNTS_SQL = [
+    'COUNT(*)', "COUNT(*) FILTER (WHERE catches.logged_via IS DISTINCT FROM 'bite_mode')",
+    "COUNT(*) FILTER (WHERE catches.logged_via IN ('smart_form_kept', 'smart_form_changed'))",
+    "COUNT(*) FILTER (WHERE catches.logged_via = 'smart_form_kept')", 'COUNT(DISTINCT catches.user_id)'
+  ].freeze
+
+  # Personal bests (S2F-153): a form catch is any but bite mode (which has no
+  # size fields); a sized one has a length or a weight. The four counts
+  # personal_bests_stats reads, in order: all catches, form catches, form
+  # catches with a size, anglers who logged.
+  PERSONAL_BESTS_FORM_SQL = "catches.logged_via IS DISTINCT FROM 'bite_mode'"
+  PERSONAL_BESTS_SIZED_SQL =
+    "#{PERSONAL_BESTS_FORM_SQL} AND (catches.length IS NOT NULL OR catches.weight IS NOT NULL)".freeze
+  PERSONAL_BESTS_COUNTS_SQL = [
+    'COUNT(*)', "COUNT(*) FILTER (WHERE #{PERSONAL_BESTS_FORM_SQL})",
+    "COUNT(*) FILTER (WHERE #{PERSONAL_BESTS_SIZED_SQL})", 'COUNT(DISTINCT catches.user_id)'
+  ].freeze
+
+  # Want to try (S2F-085): the four counts want_to_try_stats reads, in order;
+  # :since is bound by Arel.sql.
+  WANT_TO_TRY_COUNTS_SQL = [
+    'COUNT(DISTINCT spots.id) FILTER (WHERE spots.want_to_try)',
+    'COUNT(DISTINCT user_spots.user_id) FILTER (WHERE spots.want_to_try)',
+    'COUNT(DISTINCT spots.id) FILTER (WHERE spots.created_at >= :since)',
+    'COUNT(DISTINCT spots.id) FILTER (WHERE spots.want_to_try AND spots.created_at >= :since)'
+  ].freeze
+
+  # Bite reports (S2F-092): the four counts bite_report_stats reads, in order.
+  BITE_REPORT_COUNTS_SQL = [
+    'COUNT(*)', 'COUNT(DISTINCT spot_reports.user_id)',
+    'COUNT(*) FILTER (WHERE spot_reports.ice_thickness_in IS NOT NULL)'
+  ].freeze
+
   def initialize(days: DEFAULT_DAYS)
     @days = days
     @since = days.days.ago
@@ -213,8 +249,8 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   end
 
   # ------------------------------------------------------------ Win-back ----
-  # Counts only, of the anglers AnglerActivity calls active (logged a catch or
-  # saved a spot). Each method is a fixed number of aggregate queries. Weeks
+  # Counts only, of the anglers AnglerActivity calls active (logged a catch,
+  # saved a spot or posted a bite report). Each method is a fixed number of aggregate queries. Weeks
   # start on the app's week start (Monday) in Time.zone, like week_range.
 
   # { week start Date => distinct active anglers }, current week included.
@@ -253,8 +289,9 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
 
   # ------------------------------------------------ Welcome-back card ----
   # Of the win-back anglers (AnglerActivity.anglers) shown the feed's
-  # welcome-back card in the last 30 days, how many logged a catch or saved a
-  # spot within 7 days after seeing it. Counts only, in one query.
+  # welcome-back card in the last 30 days, how many were active again
+  # (AnglerActivity: a catch, a saved spot or a bite report) within 7 days
+  # after seeing it. Counts only, in one query.
   #
   # Known approximation: welcome_back_seen_at holds only the latest showing per
   # angler, so an angler welcomed twice in 30 days counts once, measured from
@@ -269,8 +306,8 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   end
 
   # Trophy notices (S2F-032): members told another angler beat their trophy
-  # record in the last 7 days, and how many of them logged a catch or saved a
-  # spot after it. users.trophy_beaten_notified_at is written only when a
+  # record in the last 7 days, and how many of them were active after it
+  # (AnglerActivity: a catch, a saved spot or a bite report). users.trophy_beaten_notified_at is written only when a
   # notice is delivered, so it is one row per recipient. It holds only the
   # latest notice, so a member notified twice in 7 days counts once, measured
   # from the later notice. Two aggregate queries, however many were notified.
@@ -307,6 +344,83 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     link_catches, link_anglers = spot_patterns_link_counts
     { shown_anglers: shown, link_catches: link_catches, link_anglers: link_anglers,
       link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
+  end
+
+  # Want to try (S2F-085), real non-official anglers (the bite mode
+  # exclusion), soft-deleted spots left out: spots marked want to try now (a
+  # spot leaves the mark at its first catch), anglers with at least one, spots
+  # saved in the last 7 days (spots.created_at), how many of those are marked,
+  # and that share as a whole percent. A co-owned spot counts once. Counts
+  # only, one aggregate query.
+  def want_to_try_stats
+    marked, anglers, saved7, marked7 =
+      UserSpot.unscoped.joins(:spot).where(user_id: AnglerActivity.anglers.select(:id), spots: { deleted_at: nil })
+              .pick(*WANT_TO_TRY_COUNTS_SQL.map { |sql| Arel.sql(sql, since: 7.days.ago) })
+    { marked_spots: marked, marked_anglers: anglers, saved_7d: saved7, marked_7d: marked7,
+      marked_pct_7d: saved7.zero? ? 0 : (marked7 * 100.0 / saved7).round }
+  end
+
+  # Trip forecast (S2F-082), last 7 days, real non-official anglers (the bite
+  # mode exclusion): anglers shown a trip's forecast frame
+  # (users.trip_forecast_seen_at), how many of them were active in the same 7
+  # days (logged a catch, saved a spot or posted a bite report,
+  # AnglerActivity), and that share as a
+  # whole percent. Counts only, two aggregate queries.
+  def trip_forecast_stats
+    shown_relation = AnglerActivity.anglers.where(trip_forecast_seen_at: 7.days.ago..)
+    shown = shown_relation.count
+    active = AnglerActivity.events.where(created_at: 7.days.ago.., user_id: shown_relation.select(:id))
+                           .distinct.count(:user_id)
+    { shown_anglers: shown, active_shown_anglers: active,
+      active_pct: shown.zero? ? 0 : (active * 100.0 / shown).round }
+  end
+
+  # Smart catch form (S2F-101), last 7 days, real non-official anglers (the
+  # bite mode exclusion): form catches (all but bite mode), those from a
+  # prefilled form (logged_via smart_form_kept/smart_form_changed), those saved
+  # with the prefill unchanged, the unchanged share of prefilled catches as a
+  # whole percent, and all catches per angler who logged one. Counts only, one
+  # aggregate query.
+  def smart_catch_form_stats
+    all, form_catches, prefilled, kept, loggers = smart_catch_form_counts
+    { form_catches: form_catches, prefilled: prefilled, kept: kept,
+      kept_pct: prefilled.zero? ? 0 : (kept * 100.0 / prefilled).round,
+      catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
+  end
+
+  # Personal bests (S2F-153), last 7 days, real non-official anglers (the
+  # bite mode exclusion): form catches (all but bite mode), those saved with a
+  # length or weight, that share as a whole percent (0 with no form catches),
+  # and all catches per angler who logged one. Counts only, one aggregate query.
+  def personal_bests_stats
+    personal_bests_row(*personal_bests_catches.where(created_at: 7.days.ago..)
+                                              .pick(*PERSONAL_BESTS_COUNTS_SQL.map { |sql| Arel.sql(sql) }))
+  end
+
+  # { week start Date => personal_bests_stats figures for that week }, the
+  # weekly_active_anglers weeks, a week without catches as zeros. Four grouped
+  # queries whatever the number of catches: the before/after view for the
+  # personal_bests flag.
+  def personal_bests_per_week(weeks: WINBACK_WEEKS)
+    all, form, sized, loggers = personal_bests_weekly_counts(weeks)
+    all.to_h { |week, count| [week, personal_bests_row(count, form[week], sized[week], loggers[week])] }
+  end
+
+  # Bite reports (S2F-092), last 7 days (created_at), real non-official
+  # anglers (the bite mode exclusion): reports posted, anglers who posted one,
+  # reports with an ice thickness, and reports currently under review (a
+  # pending Report). Counts only, one aggregate query.
+  def bite_report_stats
+    reports, anglers, with_ice, under_review =
+      bite_reports_by_anglers.where(created_at: 7.days.ago..)
+                             .pick(*BITE_REPORT_COUNTS_SQL.map { |sql| Arel.sql(sql) }, under_review_count_sql)
+    { reports: reports, anglers: anglers, with_ice: with_ice, under_review: under_review }
+  end
+
+  # { week start Date => bite reports posted }, the same weeks as
+  # weekly_active_anglers and the same population as bite_report_stats.
+  def bite_reports_per_week(weeks: WINBACK_WEEKS)
+    bite_reports_by_anglers.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week).count
   end
 
   # ------------------------------------------------ Activation & retention ----
@@ -366,6 +480,26 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
            .sort_by { |_user, n| -n }
   end
 
+  # Blog views (BlogPageView): one row per blog page, the /blog index first,
+  # then published posts in story order. Each has its all-time visitors (one a
+  # day each, bots and admins never counted), those in the last 7 days, and
+  # whether the count shows publicly (posts only, from
+  # BlogPageView::PUBLIC_THRESHOLD). Two grouped queries.
+  def blog_view_stats
+    totals = BlogPageView.totals
+    recent = BlogPageView.where(viewed_on: 6.days.ago.to_date..).group(:page).count
+    blog_view_pages.map do |page, label, post|
+      total = totals.fetch(page, 0)
+      { label:, total:, last_7d: recent.fetch(page, 0), shown: post && BlogPageView.public_count(total).present? }
+    end
+  end
+
+  # [page key, label, is a post] for the index and each published post.
+  def blog_view_pages
+    [[BlogPageView::INDEX, 'Blog index (/blog)', false]] +
+      BlogPost.published.map { |post| [post.slug, post.title, true] }
+  end
+
   private
 
   # Distinct flagged posts per author.
@@ -407,12 +541,51 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
          .pick(*BITE_MODE_COUNTS_SQL.map { |sql| Arel.sql(sql) })
   end
 
+  # SMART_CATCH_FORM_COUNTS_SQL for smart_catch_form_stats, in one aggregate
+  # query over the bite_mode_counts population and window.
+  def smart_catch_form_counts
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..)
+         .pick(*SMART_CATCH_FORM_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+  end
+
+  # Catches by AnglerActivity.anglers (the bite_mode_counts population), any time.
+  def personal_bests_catches
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id))
+  end
+
+  # [all, form, form with a size, loggers], each { week start Date => count }
+  # over the weekly_active_anglers weeks: four grouped queries.
+  def personal_bests_weekly_counts(weeks)
+    by_week = personal_bests_catches.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week)
+    [by_week.count, by_week.where(PERSONAL_BESTS_FORM_SQL).count, by_week.where(PERSONAL_BESTS_SIZED_SQL).count,
+     by_week.distinct.count(:user_id)]
+  end
+
+  # One personal bests row from [all catches, form, form with a size, loggers].
+  def personal_bests_row(all, form, sized, loggers)
+    { form_catches: form, with_size: sized, with_size_pct: form.zero? ? 0 : (sized * 100.0 / form).round,
+      catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
+  end
+
   # [catches logged from the What works here link, distinct anglers who did]
   # for spot_patterns_stats, in one aggregate query.
   def spot_patterns_link_counts
     Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..,
                          logged_via: 'spot_patterns')
          .pick(Arel.sql('COUNT(*)'), Arel.sql('COUNT(DISTINCT catches.user_id)'))
+  end
+
+  # Bite reports by AnglerActivity.anglers, review state ignored (an admin
+  # number, not a feed).
+  def bite_reports_by_anglers
+    SpotReport.unscoped.where(user_id: AnglerActivity.anglers.select(:id))
+  end
+
+  # COUNT of bite reports with a pending Report, for bite_report_stats.
+  def under_review_count_sql
+    pending = Report.unscoped.pending.where(reportable_type: SpotReport.name)
+                    .where(Report.arel_table[:reportable_id].eq(SpotReport.arel_table[:id]))
+    Arel.sql("COUNT(*) FILTER (WHERE EXISTS (#{pending.select(1).to_sql}))")
   end
 
   # 0 = active (<30 days), 1 = 30-59, 2 = 60-89, 3 = 90+ days since last event.

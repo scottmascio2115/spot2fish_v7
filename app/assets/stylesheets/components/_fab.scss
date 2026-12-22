@@ -79,3 +79,27 @@
     bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+// Room under the page for the fixed buttons (S2F-112), so the last line of
+// every page that shows Mark Spot scrolls clear of it instead of ending
+// underneath: on a phone the bite report's ice disclaimer was unreadable.
+// Each value is the FAB's bottom offset + its height + 1rem of air, so keep
+// them in step with the rules above. Body class from show_mark_spot_fab?
+// (both layouts); the app layout's tighter bottom padding is replaced too.
+body.has-mark-spot-fab .page-container {
+  padding-bottom: calc(1.25rem + 3.5rem + 1rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 599.98px) {
+  body.has-mark-spot-fab .page-container {
+    padding-bottom: calc(1rem + 3rem + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+// Above the mobile-web bottom nav the FAB is lifted (rule above), so the page
+// needs that much more; the extra class outranks _bottom-nav's 4.5rem.
+@media (max-width: 767.98px) {
+  body.has-mark-spot-fab.has-bottom-nav .page-container {
+    padding-bottom: calc(4.75rem + 3.5rem + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+}

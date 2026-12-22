@@ -80,6 +80,24 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
     end
   end
 
+  describe 'bite reports' do
+    rule_for 'spot_reports#create', 'nobody can post a bite report on a spot they may not see' do
+      expect do
+        post spot_bite_reports_path(private_spot), params: { spot_report: { bite: 'slow' } }
+      end.not_to change(SpotReport, :count)
+      expect_record_not_found
+      expect(reached).not_to include('spot_reports#create')
+    end
+
+    rule_for 'spot_reports#destroy', "another angler's bite report is not deleted, even on a public spot" do
+      theirs = create(:spot_report, user: owner, spot: public_spot)
+
+      # The action runs: the report is looked up among the member's own only.
+      expect { delete spot_bite_report_path(public_spot, theirs) }.not_to change(SpotReport, :count)
+      expect_record_not_found
+    end
+  end
+
   describe 'catches' do
     rule_for 'catches#show', "another angler's private catch is not shown" do
       get catch_path(private_catch)
@@ -128,6 +146,17 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
       expect { delete trip_path(owner_trip) }.not_to change(Trip, :count)
       expect_record_not_found
       expect(reached).not_to include('trips#destroy')
+    end
+
+    rule_for 'trips#forecast', 'a trip the member is not on has no forecast: a plain 404, NWS never asked' do
+      allow(NwsForecast).to receive(:for)
+
+      get forecast_trip_path(owner_trip)
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include('Secretholeprivate')
+      expect(reached).not_to include('trips#forecast')
+      expect(NwsForecast).not_to have_received(:for)
     end
   end
 
