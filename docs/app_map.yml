@@ -672,6 +672,7 @@ features:
       - spec/mailers/ai_mailer_spec.rb
       - spec/requests/ai_spec.rb
       - spec/requests/ai_spend_limits_spec.rb
+      - spec/requests/ai_throttle_spec.rb
       - spec/requests/ai_cap_evasion_spec.rb
       - spec/requests/landing_and_chat_query_count_spec.rb
       - spec/lib/azure_service_spec.rb
