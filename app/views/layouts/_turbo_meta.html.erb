@@ -6,3 +6,8 @@
     Rendered by every layout; spec/requests/turbo_prefetch_spec.rb and
     spec/system/turbo_drive_spec.rb fail if a layout drops it. %>
 <meta name="turbo-prefetch" content="false">
+<%# A page that sets content_for :turbo_root gets full page loads for every link
+    outside that path (views/catch_shares/_private_address says why). %>
+<% if content_for?(:turbo_root) %>
+  <meta name="turbo-root" content="<%= content_for(:turbo_root) %>">
+<% end %>

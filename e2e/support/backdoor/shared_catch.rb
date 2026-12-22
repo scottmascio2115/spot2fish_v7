@@ -9,9 +9,8 @@ module E2eBackdoor
   # path of its share link. spot_id is optional.
   def shared_catch(payload)
     user = User.find(payload.fetch('user_id'))
-    record = user.catches.create!(spot: user.spots.find_by(id: payload['spot_id']),
-                                  fish: Fish.find(payload.fetch('fish_id')), notes: payload.fetch('notes'),
-                                  length: 24, weight: 5.5, caught_at: 1.day.ago, public: true)
+    record = user.catches.create!(payload.slice('fish_id', 'spot_id', 'notes')
+                                         .merge(length: 24, weight: 5.5, caught_at: 1.day.ago, public: true))
     { id: record.id, path: Rails.application.routes.url_helpers.catch_share_path(CatchShare.token_for(record)) }
   end
 end

@@ -206,3 +206,15 @@ flags:
       - "app/views/catches/{index,_species_summary}.html.erb"
       - "app/controllers/{feed,profiles}_controller.rb"
     metric: /admin Personal bests panel (share of new catches saved with a length or weight, week by week before and after the flag, next to catches per angler who logged), S2F-153; required before personal_bests goes past admins
+  catch_share_link:
+    added: "2026-12-22"
+    summary: The no-login page behind a shared catch link, /c/<token> (S2F-160), checked against the catch's angler, not the viewer; off kills every link. Later the photo (S2F-161) and the Share button (S2F-162).
+    class: privacy
+    code:
+      - app/controllers/catch_shares_controller.rb
+      - app/services/catch_share.rb
+      - app/views/catch_shares/**
+      - app/controllers/catches_controller.rb
+      - app/views/catches/_catch.html.erb
+      - app/helpers/catches_helper.rb
+    metric: /admin Shared catch signups panel (S2F-164)

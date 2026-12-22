@@ -29,13 +29,20 @@ RSpec.describe 'Shared catch page', type: :request do
     response.parsed_body.at_css("meta[property='#{name}'], meta[name='#{name}']")['content']
   end
 
-  # Nothing that says which rule closed the link, or that there was a catch.
-  def expect_dead_link(path = link)
+  # The page for `path`, with the address it was asked for taken out.
+  def anonymous_body(path)
     get path
+    response.body.gsub(path, '/c/TOKEN')
+  end
 
-    expect(response).to have_http_status(:not_found)
+  # The same page, byte for byte, as a token nobody ever made: nothing says
+  # which rule closed the link, or that there was a catch.
+  def expect_dead_link(path = link)
+    never_a_link = anonymous_body('/c/never-a-link')
     expect(response.parsed_body.at_css('h1').text).to eq('We couldn’t find that page')
-    expect(response.body).not_to match(/walleye|Duluth|\bDan\b|private|report|block|suspend|birth/i)
+
+    expect(anonymous_body(path)).to eq(never_a_link)
+    expect(response).to have_http_status(:not_found)
   end
 
   def expect_open_link
@@ -159,9 +166,9 @@ RSpec.describe 'Shared catch page', type: :request do
         'without a city and state': -> { spot.update_columns(city: nil, state: nil) },
         missing: -> { shared_catch.update!(spot: nil) }
       }
+      link # made here: a record made inside the loop would be rolled back with it
       hide.each do |kind, step|
         ActiveRecord::Base.transaction(requires_new: true) do
-          link
           step.call
           get link
 

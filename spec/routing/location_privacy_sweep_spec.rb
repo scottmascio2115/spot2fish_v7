@@ -141,7 +141,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
   end
   let!(:private_catch) { create(:catch, user: owner, fish: species, spot: honey_hole, notes: 'PRIVATE-CATCH-NOTES') }
   let(:honey_catch) { create(:catch, :public, user: owner, fish: species, spot: honey_hole) }
-  let!(:owner_post)    { create(:post, user: owner, body: 'OWNER-POST-BODY') }
+  let!(:owner_post) { create(:post, user: owner, body: 'OWNER-POST-BODY') }
   let!(:owner_trip) do
     create(:trip, name: 'Ownerstrip', users: [owner], creator: owner).tap do |trip|
       trip.spots << [private_spot, honey_hole]

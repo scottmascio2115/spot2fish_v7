@@ -20,6 +20,10 @@ RSpec.describe CatchShare do
     described_class.new(Catch.find(shared_catch.id)).open_to?(viewer)
   end
 
+  def report_posts(count)
+    create_list(:post, count, user: angler).each { |post| create(:report, reportable: post) }
+  end
+
   describe '.find! and .token_for' do
     let(:token) { described_class.token_for(shared_catch) }
 
@@ -61,7 +65,7 @@ RSpec.describe CatchShare do
         'private' => -> { shared_catch.update!(public: false) },
         'reported' => -> { create(:report, reportable: shared_catch) },
         'by a smoke-test account' => -> { angler.update_columns(smoke_test: true) },
-        'by a suspended angler' => -> { create_list(:post, 3, user: angler).each { |p| create(:report, reportable: p) } },
+        'by a suspended angler' => -> { report_posts(3) },
         'flagged off' => -> { allow(FeatureFlag).to receive(:enabled?).and_return(false) }
       }
       closing.each do |reason, close|
@@ -74,7 +78,7 @@ RSpec.describe CatchShare do
     end
 
     it 'stays open for an angler with fewer reported items than a suspension takes' do
-      create_list(:post, 2, user: angler).each { |post| create(:report, reportable: post) }
+      report_posts(2)
 
       expect(open_to?).to be(true)
     end
