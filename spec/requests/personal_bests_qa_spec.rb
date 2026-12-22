@@ -303,6 +303,62 @@ RSpec.describe 'Personal bests (QA)', type: :request do
       expect(pages.sum { |_, chips| chips.size }).to eq(1)
       expect(pages.flat_map(&:first).uniq.size).to eq(25)
     end
+
+    # S2F-151 x S2F-152: the owner's "Your species" list and the crew's chip
+    # coexist. The list ranks everything for the owner; the crew never gets the
+    # list and ranks on public catches only.
+    context 'with the owner\'s Your species list (S2F-151)' do
+      let!(:public_small) { log(length: 10, public: true) }
+      let!(:public_best) { log(length: 15, public: true) }
+      let!(:private_best) { log(length: 22, public: false, notes: 'QA secret lunker') }
+
+      before { crew_viewer.follow(user) }
+
+      def species_best_links = page.css('details#your_species a').pluck('href')
+
+      it 'the owner\'s list and logbook chip both point at the private best' do
+        sign_in user
+
+        get catches_path
+
+        expect(species_best_links).to eq([catch_path(private_best)])
+        expect(page.at_css('details#your_species').text).to include('22 in')
+        expect(chip_frame_ids).to eq(["catch_#{private_best.id}"])
+      end
+
+      it 'the crew sees the chip on the public best and no species list or private best anywhere' do
+        sign_in crew_viewer
+
+        [feed_path, feed_path(type: 'catches'), profile_path(user), profile_path(user, type: 'catches'),
+         catch_path(public_best)].each do |path|
+          get path
+          expect(response).to have_http_status(:ok), path
+          expect(page.at_css('details#your_species')).to be_nil, path
+          expect(chip_frame_ids).to eq(["catch_#{public_best.id}"]), path
+          expect(response.body).not_to include("catch_#{private_best.id}", '22.0 in', '22 in', 'QA secret lunker')
+        end
+      end
+
+      it 'the crew member\'s own logbook lists only their own species' do
+        log(owner: crew_viewer, fish: perch, length: 8)
+        sign_in crew_viewer
+
+        get catches_path
+
+        expect(page.css('details#your_species li').map { |row| row.text.squish }).to all(start_with('Yellow Perch'))
+        expect(page.css('details#your_species li').size).to eq(1)
+        expect(response.body).not_to include(catch_path(private_best), catch_path(public_best))
+      end
+
+      it 'following the owner\'s species link as the crew does not open the private best' do
+        sign_in crew_viewer
+
+        get catch_path(private_best)
+
+        expect(response).to have_http_status(:redirect)
+        expect(response.body).not_to include('Personal best', 'QA secret lunker')
+      end
+    end
   end
 end
 
