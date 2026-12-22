@@ -234,7 +234,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-021: Share a catch outside the app with a public brag link
 - Kind: feature
 - Source: brainstormer
-- Status: carded (S2F-160 to S2F-165, S2F-167, S2F-168, 2026-12-21; picked by Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
+- Status: carded (S2F-160 to S2F-165, S2F-167 to S2F-169, 2026-12-21; picked by Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: catch pages need a login (`CatchesController#set_viewable_catch`), and every page shares the same logo as its preview image (`SeoHelper#og_image_url`). When an angler texts or posts a big fish, the people who see it get a login wall and no picture, so the best word-of-mouth moment brings in no signups.
 - Why anglers would use it: you land a personal best and tap "Share", and your crew chat gets a link that previews the fish photo with "24 in walleye, caught by Dan in Lake County, MN". Non-members who open it see the catch and a "Log your own catches on Spot2fish" sign-up button.
 - Evidence: creative bet. Strategy theme 5 (fit 4) growth playbook: "Share loops. Make a catch, trophy or trip worth sharing outside the app: a public share link with a good preview image and an 'open in Spot2Fish / sign up' landing". No signup-source tracking exists today (no `signup_source`/UTM in the schema).
@@ -880,3 +880,40 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: on public pages (`/faq`, `/fish`, and soon shared catch links) the phone header draws the logo as a 34 x 40 px oval and breaks "Get started" over two lines. It is the first thing a new visitor sees.
 - Proposal: keep the logo's shape and the button on one line at 320 to 412 px; visual check on three public pages.
 - Value: medium  ·  Effort: S
+
+## I-126: A deleted catch's original photo can stay in storage for good
+- Kind: health
+- Source: reviewer (S2F-161, 2026-12-22, optional 1 and 2)
+- Status: new
+- Problem: if a catch is deleted in the milliseconds while its photo's first rendition row is being saved, the database refuses to delete the original. Active Storage swallows that error (`Blob#purge` rescues `InvalidForeignKey`) and never retries, so the original and the rendition stay in storage. HEIC photos already have this; the shared-link photo (S2F-161) adds a second way in. If the catch is deleted while the picture is being converted, that photo request answers 500 instead of 404. Nothing is shown to anyone in either case.
+- Evidence: reproduced in review: 5 of 5 with the moment held open, 6 of 150 when aimed at the first open.
+- Proposal: purge the original again after the work when nothing is attached to it any more, or sweep unattached files on a schedule (also covers a killed process). Add `ActiveRecord::InvalidForeignKey` to the rescue in `CatchSharesController#photo`. A spec for each ordering.
+- Value: medium (do it before `catch_share_link` is widened)  ·  Effort: S
+- Risks: a sweep deletes stored user files, so it is Scott's call (`user_data_deletion`); it must skip uploads not attached yet.
+
+## I-127: `bin/rails fonts:material_symbols` cannot rebuild the icon font
+- Kind: health
+- Source: developer (S2F-162, 2026-12-22)
+- Status: new
+- Problem: the task looks for a font address ending in `.woff2`, and Google's no longer does, so it aborts. Every card that adds an icon needs it; S2F-162 built its font by hand.
+- Proposal: read the address by its `format('woff2')` label, and check that the download is a WOFF2 file before writing it. Spec with a saved answer in each form, no network.
+- Value: medium  ·  Effort: S
+
+## I-128: The public stylesheet is at its size budget, and two open PRs together go over it
+- Kind: health
+- Source: developer (S2F-162, 2026-12-22), measured by the refiner
+- Status: new
+- Problem: `application.css` is 20,972 bytes of 21,000 (gzipped) with S2F-162. PR 424 (S2F-155) raises the budget to 21,100 for its own styles, but with both merged the file is about 21.2 kB, so whichever merges second fails the budget check.
+- Evidence: `script/bundle_budget.mjs` on `main` 20.8 kB, PR 415 21.0 kB, PR 424 21.1 kB, both together 21.2 kB (OVER).
+- Proposal: remove styles nothing renders, then keep the budget at 21,000 or set it once on purpose. Best done before the second of the two PRs merges.
+- Value: medium  ·  Effort: S
+- Risks: raising the budget changes a gate (`gate_integrity`); trimming needs a visual check.
+
+## I-129: Should an admin's "Allow" clear a flagged photo for the share link?
+- Kind: feature
+- Source: reviewer and judge (S2F-162, 2026-12-22)
+- Status: needs-scott (contradicts the privacy policy text in S2F-165)
+- Problem: when screening flags a catch photo and an admin allows it, the catch returns to the feed, but the shared link never shows the photo: "Allow" (`Admin::ReportsController#allow`) dismisses the reports and leaves the screening verdict at `flagged`.
+- Proposal: Scott chooses. Keep it (nothing to build), or let "Allow" clear the photo, which also means changing the policy sentence that the shared page shows a photo only after it "has passed an automated check".
+- Value: low  ·  Effort: S
+- Risks: privacy and moderation: a mistaken "Allow" would show the photo to people without an account. An "Allow" on a text report must not clear a photo.

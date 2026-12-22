@@ -1,7 +1,7 @@
 ---
 id: S2F-168
 title: Signing up with Do Not Track or Global Privacy Control on records no signup word, and our error monitor never gets the previous page's address
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-168-no-previous-page-or-signup-word-against-the-signal
 depends_on: [S2F-163]
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 425
 ---
 
 ## Why
@@ -89,5 +89,35 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 ## Log
 - 2026-12-22 refiner: created from the two mismatches in S2F-165's `## Dev`; both reproduced, and a third (the redirect breadcrumb) found and added
 - 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop. Read in the code: `signup_ref` does not check the signal, the Sentry hook only trims the Referer, and sentry-rails 7.3.0 records `location` for redirects. Three design lines added; no tests run by the judge. This approves the code fixes only: it does not settle open notes 1 and 2, or whether S2F-165 may go live
+- 2026-12-22 developer: PR 425 opened at bb5b8628, all 4 criteria implemented; quick checks and the smoke `sentry` stage pass locally, `CI gate` still running
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/425 (head `bb5b8628`, base `95300df5`)
+
+Checks on 2026-12-22, all passing: `bin/verify --fast` (2471 examples, 0 failures, 63 pending), `bin/lint`, brakeman (0 warnings), `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (7/7 lines, 4/4 branch arms), the four changed spec files under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day, and `ruby script/runtime_smoke.rb sentry` (own database and Redis).
+`CI gate`: still running at hand-off, not waited for. The full suite was not run. `gitleaks` is not installed here, so no local secret scan.
+
+Red first:
+- `bin/rspec spec/requests/signup_source_spec.rb`, "stores nothing when the sign-up itself sends ...": `DNT: 1 stored the word`
+- same file, "forgets the word after a refused attempt with the signal on": `DNT: 1 left the word behind`
+- same file, "forgets the word when a later visit sends the signal": `DNT: 1 on root_path kept the word`
+- `bin/rspec spec/controllers/concerns/signup_ref_spec.rb`, "forgets a remembered word on a request with DNT: 1", and Sec-GPC: `expected false got true` (`session.key?(:signup_ref)`)
+- `bin/rspec spec/initializers/sentry_spec.rb`, "removes the Referer and returns the event itself": got `"Referer" => "https://www.example.com/discover"`
+- same file, "keeps the redirect target out of redirect breadcrumbs": `expected: [:status] got: [:status, :location]`
+- `bin/rspec spec/sentry/request_reporting_spec.rb`, "sends no Referer": `has_key?("Referer") to be falsey, got true`
+- same file, "sends only this fixed set of request headers": `the extra elements were: ["Referer"]`
+- same file, "keeps the previous page's address out of a transaction that redirects back": 3 failures, the first `has_key?("Referer") to be falsey, got true`
+- `ruby script/runtime_smoke.rb sentry`: `FAILED: there is no Referer header and no user is attached`
+- Green from the start, as guards: "records the ref when the privacy headers are present but off" and "keeps a remembered word on a request with DNT: 0", and Sec-GPC.
+
+e2e: no new spec. The existing "new angler" journey passes on desktop and mobile, using the installed Chromium build 1243 where Playwright expects 1255.
+
+Files: `app/controllers/concerns/signup_ref.rb`, `config/initializers/sentry.rb`, `script/runtime_smoke/sentry_stage.rb`, `docs/app_map.yml`, `docs/operations.md`, and the four spec files the card names.
+
+For the reviewer:
+- `bin/risk-score`: auto_merge, tier high, 41 points, no hard stop, so no `gate_integrity` path. `sentry_stage.rb` changes only the one check the judge allowed.
+- Overlap: PR 396 and PR 422 edit the same Sentry files and `docs/app_map.yml`. `git merge-tree` of each with this head had no conflicts.
+- An under-age refusal returns before the word is read, so that POST does not clear it. The redirect to `/` does, if the browser sends the signal there too. `RegistrationsController` is unchanged, as the card says.
+- Open notes 1 (Google Analytics) and 2 (events already in Sentry) are untouched and still for Scott.

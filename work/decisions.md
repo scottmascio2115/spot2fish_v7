@@ -532,3 +532,4 @@ the bottom. Format:
 - 2026-12-22 orchestrator: Scott approved the S2F-165 policy wording and asked for a member email draft (14:32Z). S2F-161 and S2F-167 QA pass; S2F-161 gets one more fix (orphaned rendition). S2F-162 (PR 415) to review.
 - 2026-12-22 orchestrator: PR 408 gate red only because iOS UI got no macOS runner twice; re-run refused (403). Slot handed to the test batch (PR 411); 408 catches up after it. Google Analytics loads in production even with DNT/GPC sent and the policy does not name it (checked with curl on /, /users/sign_in, /privacy-policy): asked Scott; PR 418 held until he answers.
 - 2026-12-22 judge: S2F-168 approved. S2F-162: criterion 3 reworded ("when the page loads"), photo line reworded, flag code list gets its own card (S2F-169, needs Scott's yes, before the flag leaves off).
+- 2026-12-22 orchestrator: S2F-168 (PR 425) and S2F-162 (87d30426) to review; S2F-169 written, waits for Scott after PR 415.
