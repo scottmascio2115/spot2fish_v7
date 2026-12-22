@@ -176,3 +176,153 @@ RSpec.describe 'Personal bests (QA)', type: :request do
     end
   end
 end
+
+# S2F-151 QA: independent checks of the logbook's "Your species" list, beyond
+# the developer's examples in spec/requests/catches_spec.rb and
+# spec/services/personal_bests_spec.rb.
+RSpec.describe 'Your species (QA)', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:user) { create(:user) }
+  let(:crappie) { create(:fish, name: 'Black Crappie') }
+  let(:native_ua) { { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' } }
+
+  around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+  # attrs may name owner:, fish:, weight: or any catch attribute.
+  def log(length: nil, at: 1.day.ago, **attrs)
+    attrs = { owner: user, fish: crappie, weight: nil }.merge(attrs)
+    create(:catch, user: attrs.delete(:owner), spot: nil, length: length, caught_at: at, **attrs)
+  end
+
+  def page = Nokogiri::HTML(response.parsed_body.to_s)
+
+  def section = page.at_css('details#your_species')
+
+  def rows = section.css('li.m3-species-summary__row')
+
+  def summary_text
+    summary = section.at_css('summary').dup
+    summary.css('[aria-hidden="true"]').each(&:remove)
+    summary.text.squish
+  end
+
+  it 'signed out: GET /catches redirects to sign in and renders no species list' do
+    log(length: 10)
+
+    get catches_path
+
+    expect(response).to redirect_to(new_user_session_path)
+    expect(response.body).not_to include('your_species')
+  end
+
+  context 'when signed in' do
+    before { sign_in user }
+
+    it "an own catch under review still counts, and can be the best: it is the owner's record" do
+      reported = log(length: 30)
+      log(length: 10)
+      create(:report, reportable: reported, user: create(:user))
+      expect(reported.reload).to be_under_review
+
+      get catches_path
+
+      expect(summary_text).to eq('Your species · 1')
+      expect(rows.sole.text.squish).to include('2 catches', 'Best: 30 in')
+      expect(rows.sole.at_css('a')['href']).to eq(catch_path(reported))
+    end
+
+    it "the best date matches the catch card's date for a catch just before midnight UTC" do
+      best = log(length: 15, at: Time.utc(2026, 3, 4, 23, 59, 59))
+
+      get catches_path
+
+      card_date = page.at_css("turbo-frame#catch_#{best.id}").text.squish[/[A-Z][a-z]{2} \d{1,2}, \d{4}/]
+      expect(card_date).to eq('Mar 4, 2026')
+      expect(rows.sole.text.squish).to include("Best: 15 in · — · #{card_date}")
+    end
+
+    it 'GET /catches costs the same number of queries with 2 species or 12' do
+      few = create_list(:fish, 2)
+      many = create_list(:fish, 12)
+      other_user = create(:user)
+      # Both anglers have a full first page (20) plus more on later pages.
+      24.times { |i| log(fish: few[i % 2], length: i + 1, at: (i + 1).hours.ago) }
+      36.times { |i| log(owner: other_user, fish: many[i % 12], length: i + 1, weight: i + 1, at: (i + 1).hours.ago) }
+
+      few_queries = count_queries { get catches_path }
+      expect(rows.size).to eq(2)
+
+      sign_in other_user
+      many_queries = count_queries { get catches_path }
+      expect(rows.size).to eq(12)
+      expect(rows.map { |row| row.text.squish[/\d+ catch(es)?/] }.uniq).to eq(['3 catches'])
+
+      expect(many_queries).to eq(few_queries)
+    end
+
+    it 'escapes a species name' do
+      log(length: 10, fish: create(:fish, name: '<img src=x onerror=alert(1)>'))
+
+      get catches_path
+
+      expect(section.css('img')).to be_empty
+      expect(response.body).not_to include('<img src=x')
+    end
+
+    it 'the Turbo Native app logbook shows the same list' do
+      log(length: 12)
+      log(fish: create(:fish, name: 'Walleye'))
+
+      get catches_path, headers: native_ua
+
+      expect(response).to have_http_status(:ok)
+      expect(summary_text).to eq('Your species · 2')
+    end
+
+    it 'deleting the last catch of a species drops its row; deleting every catch drops the section' do
+      walleye = create(:fish, name: 'Walleye')
+      kept = log(length: 12)
+      gone = log(fish: walleye)
+
+      delete catch_path(gone)
+      get catches_path
+      expect(summary_text).to eq('Your species · 1')
+      expect(response.body).not_to include('Walleye')
+
+      delete catch_path(kept)
+      get catches_path
+      expect(section).to be_nil
+      expect(response.body).to include('No catches logged yet')
+    end
+
+    it 'a frame request for another frame also skips the summary query' do
+      log(length: 12)
+
+      queries = sql_queries { get catches_path, headers: { 'Turbo-Frame' => 'new_catch' } }
+
+      expect(response).to have_http_status(:ok)
+      expect(queries.grep(/ROW_NUMBER/).grep(/fishes/)).to be_empty
+    end
+
+    describe 'with personal_bests at the admins stage' do
+      before { stub_const('ENV', ENV.to_h.merge('FEATURE_PERSONAL_BESTS' => 'admins')) }
+
+      it 'an angler sees the logbook as before, an admin sees the list' do
+        log(length: 12)
+
+        queries = sql_queries { get catches_path }
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Black Crappie')
+        expect(section).to be_nil
+        expect(queries.grep(/ROW_NUMBER/)).to be_empty
+
+        admin = create(:user, :admin)
+        log(owner: admin, length: 20)
+        sign_in admin
+        get catches_path
+        expect(summary_text).to eq('Your species · 1')
+      end
+    end
+  end
+end
