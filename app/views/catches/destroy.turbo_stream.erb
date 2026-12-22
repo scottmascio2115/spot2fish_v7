@@ -1,2 +1,5 @@
 <%= turbo_stream.remove dom_id(@catch) %>
+<% personal_best_replacements.each do |changed| %>
+  <%= turbo_stream.replace changed, partial: "catches/catch", locals: { catch: changed } %>
+<% end %>
 <%= turbo_stream.prepend "flash", partial: "layouts/flash_messages" %>

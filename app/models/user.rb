@@ -53,6 +53,11 @@ class User < ApplicationRecord
 
   EXPERIENCE_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Pro / Guide'].freeze
 
+  # Where a new angler came from (signup_source), set once at sign-up from the
+  # session (SignupRef), never from a form. NULL means "not recorded". At most
+  # 30 characters each (the column's limit).
+  SIGNUP_SOURCES = %w[catch_share].freeze
+
   # Set on self-service sign-up to enforce the age gate. System-created
   # accounts (e.g. trip invites) leave this false and are exempt from the
   # birthdate requirement; the minimum-age check still runs whenever a
@@ -64,6 +69,7 @@ class User < ApplicationRecord
   validates :birthdate, presence: true, if: :age_gated
   validate :meets_minimum_age
   validates :experience_level, inclusion: { in: EXPERIENCE_LEVELS }, allow_blank: true
+  validates :signup_source, inclusion: { in: SIGNUP_SOURCES }, allow_nil: true
 
   # Include default devise modules. Others available are:
   # :timeoutable and :omniauthable

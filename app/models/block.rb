@@ -2,10 +2,10 @@
 
 # One angler blocking another (App Store UGC requirement: users must be able
 # to block abusive users). Blocking severs the follow relationship in both
-# directions, hides the blocked angler's content from the blocker's surfaces
-# (feed videos, discover, directory), and stops the pair from following or
-# commenting on each other while the block stands. See Blocking (User concern)
-# and BlocksController.
+# directions, hides the pair's content from each other both ways (feed,
+# discover, directory, permalinks: `blocked_either_way_ids`), and stops the
+# pair from following or commenting on each other while the block stands. See
+# Blocking (User concern) and BlocksController.
 class Block < ApplicationRecord
   belongs_to :blocker, class_name: 'User'
   belongs_to :blocked, class_name: 'User'

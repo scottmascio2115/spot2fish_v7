@@ -27,10 +27,12 @@ features:
     code:
       - app/controllers/users/**
       - app/controllers/concerns/native_form_csrf.rb
+      - app/controllers/concerns/signup_ref.rb
       - app/controllers/dev_sessions_controller.rb
       - app/models/user.rb
       - app/models/concerns/account_change_notices.rb
       - app/models/concerns/sign_in_lock.rb
+      - db/migrate/20261221120000_add_signup_source_to_users.rb
       - app/services/turnstile_verifier.rb
       - app/javascript/controllers/turnstile_controller.js
       - app/javascript/controllers/auth_toggle_controller.js
@@ -47,7 +49,10 @@ features:
       - spec/requests/account_*_spec.rb
       - spec/requests/login_throttle_spec.rb
       - spec/requests/forwarded_header_throttle_spec.rb
+      - spec/controllers/concerns/signup_ref_spec.rb
+      - spec/requests/signup_source_spec.rb
       - spec/requests/signup_throttle_spec.rb
+      - spec/migrations/add_signup_source_to_users_spec.rb
       - spec/requests/password_minimum_length_spec.rb
       - spec/requests/registrations_spec.rb
       - spec/requests/native_account_recovery_spec.rb
@@ -66,6 +71,10 @@ features:
       confirms an unconfirmed account. Sign-up enqueues ConnectNewAnglerJob
       for the house-account follows (new angler follows the official accounts,
       founder follows back) instead of following inline; smoke accounts skip it.
+      users.signup_source (S2F-163) holds one word of User::SIGNUP_SOURCES or
+      NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
+      / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
+      RegistrationsController sets it on the new account, never from a form.
 
   - id: spots
     name: Fishing spots ("honey holes")
@@ -117,6 +126,7 @@ features:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
       - spec/models/spot_visibility_spec.rb
+      - spec/models/concerns/location_refresh_spec.rb
       - spec/models/spot_share_spec.rb
       - spec/controllers/spots_controller_spec.rb
       - spec/requests/spots_spec.rb
@@ -243,7 +253,9 @@ features:
       trophies. Bite mode (flag bite_mode, from a spot's page) logs a private
       catch per tap at one of your own spots, with a session tally and Undo;
       the page shows the bait each catch gets (a recent bait at the spot by
-      default) and lets the angler change it for the session.
+      default) and lets the angler change it for the session. Behind
+      personal_bests the owner's logbook opens with a closed "Your species"
+      list (count of species, each with its catch count and best catch).
     routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
     code:
       - app/controllers/catches_controller.rb
@@ -252,8 +264,12 @@ features:
       - app/services/bite_mode_session.rb
       - app/services/smart_catch_defaults.rb
       - app/services/smart_catch_prefill.rb
+      - app/services/personal_bests.rb
+      - app/services/personal_bests/*.rb
+      - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
+      - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
       - app/models/fish.rb
       - app/views/catches/**
@@ -271,13 +287,19 @@ features:
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
       - spec/services/smart_catch_prefill_spec.rb
+      - spec/services/personal_bests_spec.rb
+      - spec/requests/personal_bests_qa_spec.rb
+      - spec/services/personal_bests/*_spec.rb
+      - spec/helpers/catches_helper_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
       - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
-      catch_params never trusts a spot_id the user doesn't own. Species list is
+      catch_params never trusts a spot_id the user doesn't own. The form sends a
+      hidden public=0 before the share box, so unticking it makes a catch private
+      (S2F-166); an update without `public` leaves it as it was. Species list is
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
@@ -312,6 +334,27 @@ features:
       WantToTry.clear_for_catch! (S2F-084: one conditional UPDATE, no
       updated_at bump; the notice adds "First catch at a spot from your
       list!"); update, undo and the spot form's catch pinning never do.
+      Personal bests (S2F-150): PersonalBests ranks an angler's measured
+      catches of a species (length, weight, newer, id), computed at render
+      time, never stored; SpotPatterns uses the same sort key. Behind
+      personal_bests: catches#index and catches#show set @personal_bests (one
+      query a page) and the card shows a PB chip
+      (CatchesHelper#personal_best_chip?, never a lookup of its own);
+      S2F-152: the feed, the profile timeline and catches#show show the chip
+      to other viewers too, via PersonalBests.for_viewer /
+      for_catches(catches, viewer:), where a non-owner ranks only the owner's
+      public, not-under-review measured catches (winner and two-catch count),
+      the owner the full ranking; create/update/destroy
+      wrap the save in PersonalBests::Change for the "New personal best" /
+      "Ties your personal best" notice line and stream-replace the cards
+      whose PB status changed.
+      Your species (S2F-151): catches#index sets @species_summary
+      (PersonalBests#species_summary, one ranking query over all of
+      current_user's catches with species names joined in, ordered by name)
+      only with the flag on, a catch on the page and no Turbo-Frame header;
+      catches/_species_summary renders it outside the catches frame. Rows
+      carry no spot field; the best is the same ranking winner even with one
+      measured catch, and links to /catches/:id.
 
   - id: trophies
     name: Trophy Case
@@ -387,6 +430,7 @@ features:
       - app/controllers/concerns/welcome_back_card.rb
       - app/services/feed_composer.rb
       - app/services/feed_sources.rb
+      - app/services/hidden_authors.rb
       - app/services/feed_ranker.rb
       - app/services/comment_preload.rb
       - app/services/welcome_back.rb
@@ -401,6 +445,7 @@ features:
     specs:
       - spec/services/feed_composer_spec.rb
       - spec/services/feed_sources_spec.rb
+      - spec/services/hidden_authors_spec.rb
       - spec/services/feed_ranker_spec.rb
       - spec/services/comment_preload_spec.rb
       - spec/services/welcome_back_spec.rb
@@ -419,6 +464,19 @@ features:
     notes: >-
       Never ignore :seed/:at on paged requests; recency weights use the anchor,
       never wall-clock time. Background plan: docs/fishing_crew_plan.md.
+      FeedSources leaves HiddenAuthors out of every pool and scope (S2F-137):
+      anglers on either side of a block with the viewer (blocked_either_way_ids)
+      and smoke-test accounts other than the viewer, including a recast's
+      original author and the owner of a shared spot; read-side only, a follow
+      or share that outlived a block is filtered, never deleted.
+      FeedSources#hydrate (the page's last gate, S2F-138) is never weaker than
+      its pools: it re-applies HiddenAuthors#exclude_from, not_under_review,
+      catch privacy and Spot.visible_to(viewer) as WHERE clauses on its one
+      query per type, so an item reported, made private or blocked mid-scroll
+      drops (a short page; never refilled, never duplicated).
+      @personal_bests sits next to @comment_preload; computed after
+      composition, from the page's Catch items only, so it never changes the
+      page or its order (S2F-152, flag personal_bests for the viewer).
       WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
       card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
       ?type= or paged requests, and it never touches seed/at/sources/items;
@@ -456,6 +514,7 @@ features:
     specs:
       - spec/requests/discover_spec.rb
       - spec/services/angler_ranker_spec.rb
+      - spec/services/angler_stats_spec.rb
       - spec/services/angler_search_spec.rb
       - spec/system/anglers_directory_spec.rb
     skills: [feed]
@@ -584,6 +643,8 @@ features:
     skills: [frontend]
     notes: >-
       Render avatars with avatar_tag. Uploads go through photo moderation.
+      The timeline sets @personal_bests after @comment_preload (PB chip on
+      public catches, one query a page, none for a blocked angler; S2F-152).
       The Emails fieldset posts user[email_preferences][<type>] = "0"/"1"
       (hidden "0" first). EmailPreferences::SWITCH_FLAGS maps each type
       to the flag that shows its switch (winback -> winback_email,
@@ -625,6 +686,7 @@ features:
       - spec/mailers/ai_mailer_spec.rb
       - spec/requests/ai_spec.rb
       - spec/requests/ai_spend_limits_spec.rb
+      - spec/requests/ai_throttle_spec.rb
       - spec/requests/ai_cap_evasion_spec.rb
       - spec/requests/landing_and_chat_query_count_spec.rb
       - spec/lib/azure_service_spec.rb
@@ -677,6 +739,7 @@ features:
       - spec/models/concerns/photo_moderatable_spec.rb
       - spec/requests/photo_uploads_spec.rb
       - spec/services/photo_location_scrubber_spec.rb
+      - spec/services/png_chunk_checksums_spec.rb
       - spec/services/stored_photo_location_scrub_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
@@ -692,6 +755,7 @@ features:
       - spec/requests/reports_limit_spec.rb
       - spec/requests/admin_reports_query_growth_spec.rb
       - spec/helpers/reports_helper_spec.rb
+      - spec/services/report_queue_preload_spec.rb
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
@@ -730,7 +794,10 @@ features:
       reports" section (last 7 days: bite reports posted, anglers who posted
       one, reports with an ice thickness, reports under review, plus a weekly
       bite-reports chart over the weekly-active-anglers weeks; counts only, not
-      flag-gated).
+      flag-gated), and a "Personal bests" section (last 7 days: form catches,
+      those with a length or weight, that share %, catches per angler who
+      logged, plus a by-week table over the weekly-active-anglers weeks; counts
+      only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch, saved a spot or posted a bite report within 7
       days, conversion %)
@@ -814,6 +881,14 @@ features:
       reports with a pending Report) and #bite_reports_per_week (one
       group_by_week query, the weekly_active_anglers weeks, zero-filled) on
       every dashboard load, whatever the spot_bite_reports flag stage.
+      Personal bests panel: share of form catches with a length or weight, 7
+      days and by week, S2F-153 (admin/dashboard/_personal_bests, right after
+      the smart catch form panel, renders AdminMetrics#personal_bests_stats,
+      one aggregate query, and #personal_bests_per_week, four group_by_week
+      queries over the weekly_active_anglers weeks, zero-filled, newest week
+      first; AnglerActivity.anglers only; form = logged_via not bite_mode;
+      with_size_pct a whole percent, 0 with no form catches) on every
+      dashboard load, whatever the personal_bests flag stage.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -967,10 +1042,12 @@ features:
     specs:
       - spec/controllers/home_controller_spec.rb
       - spec/models/spot_seo_spec.rb
+      - spec/lib/us_states_spec.rb
       - spec/services/public_spot_search_spec.rb
       - spec/services/moon_phase_spec.rb
       - spec/services/winter_species_notes_spec.rb
       - spec/helpers/fish_helper_spec.rb
+      - spec/helpers/home_helper_spec.rb
       - spec/helpers/seo_helper_spec.rb
       - spec/requests/home_spec.rb
       - spec/requests/public_spots_spec.rb
@@ -1115,6 +1192,7 @@ features:
       - spec/requests/well_known_spec.rb
       - spec/system/native_app_variant_spec.rb
       - spec/javascript/controllers/bridge_*.test.js
+      - e2e/journeys.spec.ts
     skills: [ios]
     notes: >-
       Swift lives in ios/Spot2fish/ and is not compiled by bin/verify; run
@@ -1122,6 +1200,10 @@ features:
       tabs in parallel, so a native form's CSRF token can come from a session
       that lost the cookie race: ApplicationController#verified_request?
       accepts native requests whose Origin or Sec-Fetch-Site says same-origin.
+      The journey "iOS app variant: ..." in e2e/journeys.spec.ts walks feed,
+      spots, a spot, /menu, Account settings and Skipper under the Turbo Native
+      user agent (NATIVE_USER_AGENT in e2e/support/journey.ts), with a web-UA
+      control step.
 
   - id: onboarding
     name: Onboarding tour
@@ -1292,7 +1374,9 @@ features:
       - spec/lib/cache_error_reporter_spec.rb
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
+      - spec/lib/db_integrity/safe_constraints_spec.rb
       - spec/models/user_smoke_test_spec.rb
+      - spec/models/concerns/smoke_account_spec.rb
       - spec/models/join_table_constraints_spec.rb
       - spec/migrations/**
       - spec/queue/**
@@ -1341,3 +1425,6 @@ features:
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
       spec/agent_loop/flag_registry_spec.rb) and bin/flag moves it a stage.
+      docs/env_vars.yml is the list of environment variables the app reads
+      (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
+      keeps it in sync with the code under app/, config/, lib/ and the Procfile.
