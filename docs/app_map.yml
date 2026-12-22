@@ -1359,6 +1359,7 @@ features:
       - spec/lib/cache_error_reporter_spec.rb
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
+      - spec/lib/db_integrity/safe_constraints_spec.rb
       - spec/models/user_smoke_test_spec.rb
       - spec/models/concerns/smoke_account_spec.rb
       - spec/models/join_table_constraints_spec.rb
