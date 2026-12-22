@@ -7,9 +7,134 @@ require 'rails_helper'
 # (which creates a chat) couldn't delete their account until User cascaded
 # chats (and trip memberships) on destroy.
 RSpec.describe 'Account deletion', type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { create(:user) }
 
   before { sign_in user }
+
+  # S2F-182 safety net: every table, before and after DELETE /users. Pinned on
+  # the code before the cascade moved to delete_all, so the switch is proven to
+  # remove exactly the rows it removed before.
+  #
+  # allow_n_plus_one: a full history runs the cascades that stay row by row on
+  # purpose (posts, catches and comments are Reportable and carry likes and
+  # photos; spots cascade their own children), one lookup per record. Bounded by
+  # the account and run once, ever, per angler. The Skipper, like, recast,
+  # follow, block, device-token, share and membership cascades are held flat
+  # by the query-budget examples below, which carry no tag.
+  describe 'with a full history', :allow_n_plus_one do
+    def row_counts
+      connection = ActiveRecord::Base.connection
+      # Rails' own bookkeeping tables are the only ones left out.
+      tables = connection.tables - %w[schema_migrations ar_internal_metadata]
+      tables.sort.index_with do |table|
+        connection.select_value("SELECT COUNT(*) FROM #{connection.quote_table_name(table)}").to_i
+      end
+    end
+
+    # Everything an engaged angler leaves behind, and what others left on it.
+    def build_full_history(angler)
+      others = create_list(:user, 3)
+      create_list(:message, 3, chat: create(:chat, user: angler))
+      build_own_posts(angler, others)
+      build_spots(angler, others)
+      build_engagement_elsewhere(angler, others)
+      build_graph_and_account(angler, others)
+    end
+
+    # Two posts; the first liked, commented on, recast and reported by others.
+    def build_own_posts(angler, others)
+      post = create(:post, user: angler)
+      create(:like, user: others[0], likeable: post)
+      create(:comment, user: others[0], commentable: post)
+      create(:recast, user: others[1], post: post)
+      create(:report, user: others[2], reportable: post)
+      create(:post, user: angler)
+    end
+
+    # A solely-owned spot with a catch, a co-owned one with a bite report, and
+    # a spot another angler shared with this one.
+    def build_spots(angler, others)
+      create(:catch, user: angler, spot: create(:spot, users: [angler]))
+      co_owned = create(:spot, :public, users: [angler, others[0]])
+      create(:spot_report, user: angler, spot: co_owned)
+      create(:spot_share, user: angler, spot: create(:spot, :shared, users: [others[1]]))
+    end
+
+    # A like, recast, comment and report the angler left on others' content.
+    def build_engagement_elsewhere(angler, others)
+      their_post = create(:post, user: others[1])
+      create(:like, user: angler, likeable: their_post)
+      create(:recast, user: angler, post: their_post)
+      create(:comment, user: angler, commentable: their_post)
+      create(:report, user: angler, reportable: create(:post, user: others[2]))
+    end
+
+    def build_graph_and_account(angler, others)
+      angler.follow(others[0])
+      others[1].follow(angler)
+      angler.block(create(:user))
+      create(:user).block(angler)
+      create(:device_token, user: angler)
+      create(:trip).users << [angler, others[0]]
+      angler.avatar.attach(io: file_fixture('sample.png').open, filename: 'sample.png', content_type: 'image/png')
+    end
+
+    it 'removes the same rows from every table as before' do
+      freeze_time do
+        build_full_history(user)
+        before = row_counts
+
+        delete user_registration_path
+
+        after = row_counts
+        removed = before.to_h { |table, count| [table, count - after.fetch(table)] }.reject { |_, n| n.zero? }
+        expect(removed).to eq(
+          'users' => 1,
+          'chats' => 1,
+          'messages' => 3,
+          'posts' => 2,
+          'likes' => 2,                      # one on the angler's post, one the angler gave
+          'comments' => 2,                   # one on the angler's post, one the angler wrote
+          'recasts' => 2,                    # one of the angler's post, one the angler made
+          'reports' => 2,                    # one on the angler's post, one the angler filed
+          'catches' => 1,
+          'spots' => 1,                      # the solely-owned one; the co-owned spot stays
+          'user_spots' => 2,                 # both memberships
+          'spot_reports' => 1,
+          'spot_shares' => 1,
+          'follows' => 2,
+          'blocks' => 2,
+          'device_tokens' => 1,
+          'trip_users' => 1,                 # the trip itself stays for the other angler
+          'active_storage_attachments' => 1  # the avatar; its blob is purged later by a job
+        )
+      end
+    end
+
+    it 'leaves no row in any table pointing at the deleted angler' do
+      freeze_time do
+        build_full_history(user)
+        connection = ActiveRecord::Base.connection
+        columns = connection.tables.flat_map do |table|
+          connection.foreign_keys(table).select { |fk| fk.to_table == 'users' }.map { |fk| [table, fk.column] }
+        end
+        expect(columns).not_to be_empty
+
+        delete user_registration_path
+
+        expect(User.exists?(user.id)).to be(false)
+        leftovers = columns.select do |table, column|
+          connection.select_value(
+            "SELECT 1 FROM #{connection.quote_table_name(table)} " \
+            "WHERE #{connection.quote_column_name(column)} = #{connection.quote(user.id)} LIMIT 1"
+          )
+        end
+        expect(leftovers).to be_empty
+      end
+    end
+  end
 
   # allow_n_plus_one: AR dependent-destroy cascades load each destroyed
   # post/catch's reports/likes/attachments individually. Bounded by the
