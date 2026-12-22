@@ -839,3 +839,36 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: send `catch[public]=0` before the box, as the spot form does, with a request spec and a browser journey. Not flagged: it is a bug fix.
 - Value: high  ·  Effort: S
 - Risks: the create form must still log a private catch by default; bite mode and other partial updates must not change `public`.
+
+## I-121: The trips journey cannot say whether its Save click was lost
+- Kind: health
+- Source: qa (S2F-160, 2026-12-22)
+- Status: new
+- Problem: `e2e/journeys.spec.ts:662` [journeys-mobile] failed once on PR 408 (run 51039654242): "Trip was successfully created." never showed. The test uses a bare `click()` on Save, so it can't tell a lost click from a slow or failed request. Same journey as I-081, which stalls earlier.
+- Evidence: 15 of 15 mobile repeats, 18 of 18 throttled runs and 444 click cycles did not reproduce it. Trace and server log are in artifact 17537998905 (7 days), not downloadable from cloud sessions.
+- Proposal: use the existing `submitForm` helper for that Save so a repeat names the cause; take together with I-081.
+- Value: medium  ·  Effort: S
+
+## I-122: After logging a catch from /catches/new opened directly, the page is left with only its heading
+- Kind: health
+- Source: qa (S2F-166, 2026-12-22)
+- Status: new
+- Problem: the catch is saved and the success message shows, but there is no form or list on the page afterwards.
+- Proposal: redirect to the logbook when the form was not opened in its frame; request spec and journey.
+- Value: medium  ·  Effort: S
+
+## I-123: Check whether a doubled slash dodges the sign-in, sign-up and password-reset rate limits
+- Kind: health
+- Source: developer (S2F-160, 2026-12-22, read in the code, not tested)
+- Status: new
+- Problem: Rails squeezes `//users/sign_in` before routing, but the Rack::Attack rules compare the unsqueezed path, so the throttle may not count it.
+- Proposal: a request spec per throttle with the doubled slash; if it dodges, squeeze slashes in `route_path`.
+- Value: high  ·  Effort: S
+
+## I-124: The trophy hint on the catch form breaks into three narrow columns on phones
+- Kind: health
+- Source: visual-reviewer (S2F-166, 2026-12-22)
+- Status: new
+- Problem: the hint under "Share this catch with your crew" lays its icon, text and link out as flex columns.
+- Proposal: wrap the text and link in one element.
+- Value: low  ·  Effort: S

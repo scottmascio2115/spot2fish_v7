@@ -1,7 +1,7 @@
 ---
 id: S2F-160
 title: A shared catch link opens a no-login page for that catch, and stops working the moment the catch should be hidden
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-160-public-catch-share-page
 depends_on: [S2F-150, S2F-163]   # S2F-150 (PR 386) adds app/helpers/catches_helper.rb, named in the flag entry; S2F-163 adds remember_signup_ref
@@ -134,31 +134,36 @@ Unticking "Share this catch with your crew" on the edit form did nothing: the fo
 
 ## Review
 
-Round 1, 2026-12-22, `f5ff5f3b..073741f5f03a9c771f714febc487b61a6d0978c7`.
+Round 2, 2026-12-22, after the catch-up merge: `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab..42110f1da717cf0b2853f346bc56551724e9a0a9`.
+History: round 1 (`f5ff5f3b..073741f5`), changes: 1 finding, `CI gate` red because iOS UI got no macOS runner; no code problem. Closed: iOS UI passed on `42110f1d` (run 51039654153).
 
 Verdict: changes
 
-One finding, and it needs no code change. I found no blocking problem in the diff.
+One finding, and it asks for no change to this card's code. I found no blocking problem in the diff.
 
-1. **`CI gate` is red on the head** (run 51022636713; the failing workflow is iOS UI, run 51022636556). A red gate is `changes` whatever the cause (`docs/ci.md`, `docs/agent_workflow.md` "CI: one signal"). The cause is confirmed as no macOS runner: both attempts of `XCUITest (app + dev server)` ended `cancelled` with 0 steps and no runner name, and the latest attempt's annotation reads "The job was not acquired by Runner of type hosted even after multiple attempts". The gate's own table lists iOS UI as the only FAIL and 11 workflows as pass. So no iOS UI test has run on this diff, which edits the catch form and a head partial the app layouts use.
-   Done looks like: someone with Actions write access re-runs iOS UI run 51022636556, then gate run 51022636713, and `CI gate` is `success` on `073741f5`. If the head has not moved, only the gate needs checking again, not the code. If an iOS test runs and fails, that is a new finding.
+1. **`CI gate` is red on the head** (run 51039654283). A red gate is `changes` whatever the cause. The one failed test is `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile], at line 701, right after the click on Save (CI run 51039654242, job 157584294128).
+   Done looks like: QA records the cause, or what was tried to find it, and `CI gate` is `success` on the head that will merge. `docs/ci.md` rules out re-running a failed test in the hope of green; a flaky test is fixed or quarantined in its own change. If this head has not moved, only the gate needs checking again.
 
-**Leak checks** (scratch clone of the head)
-- Private spot, no display name, opened as guest, member, owner and admin, in web and iOS layouts: no email-derived name, spot name, notes, address, free-text location, city, state, coordinates or plain record ids in the HTML.
-- Removing each rule in turn (public, under review, block, smoke account, under 18, the age boundary, suspension, display name, `publicly_listed`, token purpose, `no-store`, `Referrer-Policy`, forced HTML, signed-out-only ref, `skip_analytics`, `turbo-root`, the form's hidden 0) made at least one spec fail: 17 of 17.
-- Throttle: `/%63/`, `/C/`, `/c%2F` and `/./c/` do not reach the page; `//c/` and `/c//` do and are counted.
-- The card's specs, `catches_spec`, the block and sitemap specs and `spec/routing`: 1,324 examples, 0 failures. Brakeman 0 warnings, app map OK. Playwright was not run here; it is green in CI.
+**Could this diff cause that failure?** I found no way it could, from reading the code; the cause itself is not known.
+- The diff changes no trips code, no JavaScript, no form builder and nothing in `ApplicationController`.
+- Four changes do reach a trips page or its test. `layouts/_turbo_meta` prints its tag only when a page sets `turbo_root`, and only the share page and its 404 do. The new throttle matches only paths under `/c/`. The new styles are all under `.m3-catch-share`. The e2e backdoor gains one command, which that journey does not call.
+- Timing in the CI log: the same journey passed on desktop in that run. The desktop shared-catch journeys had ended by 10:59:40 and the mobile ones reported from 11:01:00; the trips journey failed at 11:00:24 after 19.8 s, so none ran beside it.
+- For QA: the form opens in a frame on `/trips`, so "path /trips, no flash, no form errors" does not show that the trip was created. A Save click that never submitted would look the same. The test clicks Save soon after choosing the second spot, so a click lost to the closing menu (I-081's unproven theory) is possible. The same journey failed on S2F-089, S2F-084 and S2F-153, none with this card's code, but at an earlier step (no second spot row).
 
-**Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (appended, no stage field, no other edit). The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
+**What the merge changed**
+- Diff identity: not the same (old base `f5ff5f3b681201018b1ea96ef9b90713f18943f9`, old head `073741f5f03a9c771f714febc487b61a6d0978c7`, new main and head as above), so I read the new diff in full. Files that differ: `app/views/catches/_form.html.erb` and `spec/requests/catches_spec.rb` left the card's diff, because S2F-166 put the same lines on main; in `e2e/journeys.spec.ts` only line numbers moved. `docs/app_map.yml` moved too, with the card's own lines unchanged. Everything else is identical.
+- The merge commit has no hand edits (`git show --remerge-diff` is empty). The form has one hidden `0` before the share box, not two, and main keeps the request spec for it, so criterion 2's off switch is still covered.
+- No test was deleted, skipped or loosened. Every other workflow the gate expects passed on this head; iOS UI finished after the gate had stopped waiting.
 
-**Scope**: the `catches/_form` lines are needed for criterion 2 (turning a catch private must work) and are not behind the flag. S2F-166 carries the same lines and merges first, so this PR then needs a catch-up. The `layouts/_turbo_meta` change follows the judge's audit note.
+I ran no specs myself this round. Round 1's leak checks and rule-removal checks (17 of 17 caught) were on `073741f5`; the code they covered is unchanged.
+
+**Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (appended, no other edit). The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
 
 **Optional**
-- For S2F-162: `turbo-root` covers links leaving `/c/`, not links into it. A Turbo visit from an app page that already loaded analytics could report the `/c/` address, so any in-app link to a share page should be a full page load (`data-turbo="false"`). Read from the code, not reproduced; no page links there yet.
-- The token's payload decodes to the catch id, and the token is in the canonical and `og:url` tags. The plain id is not in the HTML and the id opens nothing without the signature, so I accept it.
-- `/privacy-audit` has not been run yet; it is due at gate 2.
+- For S2F-162: `turbo-root` covers links leaving `/c/`, not links into it, so in-app links to a share page should be full page loads (also Privacy item 2).
+- The token's payload decodes to the catch id. The id opens nothing without the signature, so I accept it.
 
-Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (guards that were green from the start are declared in `## Dev`); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width, with an overflow check; no system spec); 12 ok (tokens filtered from logs; only the repo's usual dated decision notes name the owner).
+Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (guards that were green from the start are declared in `## Dev`); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width; no system spec); 12 ok.
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).
@@ -186,3 +191,30 @@ Old base `f5ff5f3b681201018b1ea96ef9b90713f18943f9`, old head `073741f5f03a9c771
 - main changed `app/views/catches/_form.html.erb`, `e2e/journeys.spec.ts` and `spec/requests/catches_spec.rb`, which the card's diff touches
 - the card's diff of those three files differs after the catch-up
 - (registry `docs/app_map.yml` changed on both sides: allowed)
+
+## QA
+Round 1, 2026-12-22, on `42110f1d`; QA then pushed `64a2f73d` (specs only), so risk needs scoring on the new head.
+
+Verdict: pass (the card's criteria). This is not a merge signal: `CI gate` was red on `42110f1d` and had not been read on `64a2f73d`.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 page and preview | pass | `catch_shares_spec.rb` "what it shows"; `catch_share_spec.rb` names and titles; e2e "a signed-out visitor opens the link and reaches sign-up", desktop and mobile; screenshots looked at: mobile page, desktop 404 |
+| 2 one 404 for every closed state | pass | "answers 404 when ..." (body compared with a made-up token's), "works again once public or allowed", block spec, age boundary in the service spec; e2e "turning the catch private kills the link"; new: real flag values, revalidation after going private |
+| 3 place | pass | request and service spot matrices, `location_privacy_sweep_spec.rb`; e2e "a private spot is only ever a secret spot"; new: contents of the iOS layout |
+| 4 headers, analytics, crawlers | pass | header, analytics, robots and sitemap specs; e2e 404 page test. No real analytics script was loaded in a browser |
+| 5 throttle | pass | `catch_share_throttle_spec.rb`: 121st request, suffix, slash, double slash, HEAD |
+| 6 sign-up source | pass | "a sign-up after opening the page is recorded as catch_share", dead link, DNT, signed-in member; new: Global Privacy Control |
+
+- Added to `spec/requests/catch_shares_spec.rb`: the flag's real stages (unset, admins, off, on), no "not modified" after the catch goes private, iOS layout contents, GPC. Each failed when the rule it covers was removed.
+- Ran: the card's service, request, throttle, sitemap and block specs on the real clock and under `utc-midnight`, `month-end`, `year-end`, `leap-day` (110 examples each, before the new ones; `catch_shares_spec.rb` again under all four with them, 42 each); `spec/routing` 1,083; shared-catch e2e 13 passed, setup and a temporary screenshot test included; `bin/verify --fast` pass; `bin/spec-for --no-system` 64 examples, 0 failures.
+- `Tests accompany code`, `RSpec` (holds the changed-lines gate) and `Changed JS lines are tested` were green on `42110f1d`. No mutation check appears there; the diff touches no file in `config/mutation.yml`.
+- Flag off: every link is the same 404. The iOS app itself was not run (`ios: false`).
+
+### Trips journey failure on `42110f1d` (`e2e/journeys.spec.ts:662`, mobile): cause not found
+- Not reproduced: the journey 15 of 15 (4 workers), an instrumented copy 18 of 18 at 1x, 4x and 8x CPU throttling, and 444 cycles of choose spot, Add Spot, choose spot, Save with the submission stopped in the page (1x to 10x): no lost click.
+- A used-up flash or a cached page does not fit the code: on the web `TripsController#create` answers the POST with a Turbo Stream that carries its own `flash.now`. There is no redirect and no second request; the logged runs showed one POST, 200, then the streams.
+- "Path /trips" does not show that the trip was saved: the new-trip form opens in a frame on `/trips`, so the path is the same before Save. The failure cannot tell a click that sent nothing from a request with a failed, late or missing answer. The test uses a bare `click()` there, not `submitForm`, which would tell them apart.
+- The job log's Postgres output shows no error from a trip insert. Other journeys finished during the 10-second wait, so the whole server was not stalled.
+- The trace and server log are in artifact 17537998905 (run 51039654242, kept 7 days); its host is blocked here. `log/test.log` in it would show whether `POST /trips` arrived.
+- Test left unchanged. Suggested for its own card: use `submitForm` for this Save. I-081 is the same journey with a different stall.
