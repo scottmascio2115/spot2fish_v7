@@ -4,7 +4,7 @@ title: The privacy policy says what a shared catch link shows and that we note h
 status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-165-privacy-policy-shared-catch-links
-depends_on: [S2F-160, S2F-161, S2F-163, S2F-168, S2F-170]
+depends_on: [S2F-160, S2F-161, S2F-163, S2F-168, S2F-170, S2F-171]
 touches_schema: false
 ios: false
 flag: none
@@ -78,6 +78,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: Scott's two Google Analytics changes in place word for word; `origin/main` merged in; PR 418 now at head c87bb54f, to merge after PRs 408, 413 and 425 and at least 6 hours after S2F-170 (PR 427) is live, with "Last Edited on" set to that day; CI not waited for
 - 2026-12-22 orchestrator: Scott chose "Fix all three" at 18:25Z. Approved word for word: (1) "We do not allow third-party behavioral tracking or third-party advertising on Spot2fish." becomes "We do not allow third-party advertising on Spot2fish. The only third-party tracking is Google Analytics, described under "Automatically Collected Information" above."; (2) the first sentence of the cookie section becomes "We use cookies and similar technologies to operate the service, such as keeping you signed in, and, through Google Analytics, to see how people use it."; (3) the provider list gains "Google Analytics, which measures how people find and use Spot2fish;".
 - 2026-12-22 developer: the three older sentences are fixed word for word, committed locally at da49d277 and not pushed (on the coordinator's word, CI runners); PR 418 on GitHub is still at c87bb54f, its body is already updated
+- 2026-12-22 orchestrator: Scott chose "Use the fuller wording" at 19:38Z. The answer under "Does our site allow third-party behavioral tracking?" is now, word for word: "We do not allow third-party advertising on Spot2fish. We use Google Analytics, described under "Automatically Collected Information" above. Embedded videos, maps and link preview images load from other companies, such as YouTube, Vimeo and Google Maps, which may receive your IP address and set their own cookies." It replaces the 18:25Z text (1).
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

@@ -93,6 +93,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 qa: fail (round 1) on `9477c2f4`: criteria 1, 2, 3, 5 and 6 pass; 4 fails on pages outside `cache_public`/`cache_listing`: with the signal switched on, Back reuses the stored copy and loads analytics (no `DNT`/`Sec-GPC` in `Vary`). No tests added
 - 2026-12-22 developer: QA's finding on criterion 4 fixed and `origin/main` `5fca45fa` merged, local head `6c89dc07`, **not pushed** (coordinator's hold, macOS runners); quick checks, e2e and the Back check pass
 - 2026-12-22 judge: criterion 4 widened after QA round 1 to every page that can render analytics, not split off; three design lines added. Without it the approved policy sentence is untrue after a press of Back, and the fix is one shared `before_action` in place of two calls. The new head needs a review of that change, QA on criterion 4 and a green `CI gate`
+- 2026-12-22 reviewer: approve (round 2) at local head `6c89dc07`, 0 findings; `Vary` on every response, Back checked in Chromium on 12 pages with each header, caching and 304s as on `main`; round 1 had missed the Back case. `CI gate` pending: the head is not pushed
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -139,25 +140,28 @@ For the reviewer:
 - Release at least 6 hours before PR 418.
 
 ## Review
-Verdict: approve (round 1). Head `9477c2f4`, base `7d1dca60`, PR 427. No blocking findings.
-`CI gate`: **still queued** on this head when the review ended (2026-12-22); no check had failed. This is a code verdict only: the card must not merge until `CI gate` is green on `9477c2f4`.
+Verdict: approve (round 2). Local head `6c89dc0764d496bb3af694b2c04fb1781dce2018`, base `5fca45fa`, PR 427. No blocking findings.
+`CI gate`: **pending**. This head is not pushed, so no check has run on it. The card must not merge until `CI gate` is green on the pushed sha, and that sha must be this one.
+Earlier: round 1 approved `9477c2f4` with 0 findings. That round missed QA's Back finding: it tested stored copies by address on public pages only, and took "private, revalidate" to be enough for the rest.
 
 Findings: none.
 
-What was checked, in a scratch copy with its own databases (since removed):
-- Specs: the 8 spec files for this change, 151 examples, 0 failures; unsubscribe, native, home and route-coverage specs, 369 examples, 0 failures. RuboCop clean on the changed Ruby.
-- Mutations, each caught by at least one spec: guard removed from `_analytics`; signal out of the `etag` block; `Vary` out of `cache_public`; `Vary` out of `cache_listing`; signal out of `countable_view?`; `Sec-GPC` dropped from `HEADERS`; `data-turbo-track` removed from the tag.
-- Every page: only `layouts/_meta` renders analytics, used by `application`, `home` and `public` (web). Admin, both `+app` layouts, the static `public/*.html` error pages and the mailers have none, and no JavaScript bundle loads it.
-- Stored copies, in Chromium with the tag rendered under a made-up id and HTTP caching on: a `/faq` stored without the signal is not reused with it, or the reverse. With the `Vary` line removed the same test fails on the stored `/faq`.
-- Turbo: one full load when the signal comes on, then ordinary visits. No loop: a tracked mismatch ends in a normal page load, which compares nothing. With the signal steadily on, "Signed out successfully." survives the redirect from the account page to the landing page in the same document, so S2F-136's bug does not return.
-- The criterion 1 browser test: 4 of 4 pass with the made-up id, and 4 of 4 fail when the guard is removed. In CI it cannot fail on analytics, as the card says; the post-deploy gate is its real run.
-- Judge's limits: one tag, one reload per change, no flag, no lifetime change, `SignupRef` untouched, no seventh criterion.
-- Test first: the failing specs are in `fbd99df6`, before the code in `e64db9c6`. `base_public_controller_spec.rb` came after the code, as `## Dev` says; the behaviour already had a red request spec.
+What changed since `9477c2f4`: a clean merge of `origin/main` (the same tree as an automatic merge), red specs in `994e31f6`, then the fix in `6c89dc07`. The fix moves `Vary` from two calls in `BasePublicController` to one `before_action` in `app/controllers/concerns/privacy_signal.rb:13`.
 
-The policy sentence becomes true for pages served after the release. Pages stored before it can still load analytics for up to 6 hours, so the 6-hour gap before S2F-165 is required.
+- **Controllers outside `ApplicationController`:** only `ReadinessController`, `RevisionsController` and `SmokeSignupsController` (and Rails' own `/up`). None renders a layout with analytics.
+- **Callback order:** the new callback is declared before `authenticate_user!` and `ensure_eula!`, so their halts come after it. The callbacks that run earlier (Devise's and Turnstile's prepended ones, the CSRF check) end in redirects, which carry no page. A refused sign-in or sign-up shown again does name both headers.
+- **Turbo Stream, JSON and XML:** the feed's paged stream, the map data and the sitemap gain only the two names in `Vary`. No controller streams with `ActionController::Live`.
+- **Caching and 304s:** 27 requests, each repeated with its `ETag`, compared with `origin/main`. Status, type, `Cache-Control` and 304 answers are the same, and `Vary` differs only by the two names. The one other difference, a 200 or a 304 on `/`, happens on `main` too: the sign-up form's hidden anti-spam field changes at random.
+- **Back, in Chromium with HTTP caching on** and the tag rendered under a made-up id: 12 pages, each header. Switched on, Back fetches the page again and requests no analytics, 24 of 24. Switched off, analytics returns, 24 of 24. Unchanged, Back still uses the stored copy (0 bytes). With the `before_action` removed all 24 fail. Pages: `/`, sign-in, sign-up, terms, the public 404, `/faq`, `/fishing-spots`, `/blog`, `/catches`, `/trips`, `/feed`, `/spots`.
+- **Specs:** 297 examples, 0 failures. RuboCop and the app map check are clean. The five committed privacy-signal browser tests pass.
+- **Mutations, each caught:** `before_action` removed; `Vary` replaced instead of appended; run after the action instead of before; signal out of the `etag` block.
+
+Accepted limits, as the judge wrote them: a page still held in the browser's memory comes back with its script running until the next link; a private page stored before the release may be reused by Back even after the 6 hours. Safari and Firefox were not tested.
+
+Before merge: the PR body still describes `Vary` as set on publicly cached pages only; update it with the push.
 
 Optional:
-- `spec/requests/turbo_track_spec.rb:66` compares the tag across layouts but no committed test follows a redirect's notice with the signal on. A small journey would keep that covered.
+- `spec/requests/turbo_track_spec.rb:66` compares the tag across layouts, but no committed test follows a redirect's notice with the signal on (checked by hand in round 1).
 
 Review-only principles: 1 n/a, 2 n/a, 3 ok (one `Rails/RenderInline` disable in a spec, reason true), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 n/a (nothing visible changes), 12 ok
 

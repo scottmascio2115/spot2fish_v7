@@ -1,0 +1,92 @@
+---
+id: S2F-171
+title: The landing page's demo video plays from YouTube's no-cookie address
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-021
+branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
+depends_on: []
+touches_schema: false
+ios: false
+flag: none
+hard_stop: []
+overlaps: [S2F-160, S2F-161, S2F-162, S2F-165, S2F-167, S2F-170]   # specs only: e2e/pages.spec.ts; S2F-165 home_spec.rb; S2F-162 and S2F-167 posts_spec.rb
+fixes_release: null
+release_attempt: 0
+sentry_issues: []
+skills: [frontend, test]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+risk: null
+pr: null
+---
+
+## Why
+On 2026-12-22 (18:25Z) Scott approved this policy sentence (S2F-165): "The only third-party tracking
+is Google Analytics, described under "Automatically Collected Information" above." The landing page
+embeds its demo video from `www.youtube.com`, which can set YouTube's own cookies on every visitor
+as the page loads. Videos in posts already use `www.youtube-nocookie.com`.
+
+## Acceptance criteria
+Each one is observable and has a Verify line naming the test that proves it.
+
+1. The landing page shows the same demo video, embedded from `https://www.youtube-nocookie.com/embed/`. Nothing on the page is embedded from `www.youtube.com`.
+   Verify: e2e: `e2e/pages.spec.ts` "the landing page embeds its video from the no-cookie address" (also runs on the live site in the post-deploy gate) · integration: `spec/requests/home_spec.rb` "embeds the demo video from YouTube's no-cookie address"
+2. The content security policy no longer allows `https://www.youtube.com` in `frame-src`. The other `frame-src` entries stay as they are.
+   Verify: integration: `spec/requests/content_security_policy_spec.rb` "allows frames only from the hosts the pages embed" (the exact `frame-src` list)
+3. The browser does not block the landing page's video, and videos in posts still embed.
+   Verify: e2e: `e2e/gates/performance.spec.ts` "landing stays within its performance budget" (existing, with the no-cookie host in place of `www.youtube.com`) · integration: `spec/system/landing_page_spec.rb` "shows the demo video without the browser blocking it"; `spec/system/feed_spec.rb` (existing post-video examples, unchanged). Every JS system example already fails on a policy violation (`spec/support/csp_violations.rb`).
+4. A Vimeo video in a post is embedded from `https://player.vimeo.com/video/<id>?dnt=1`, the setting that asks Vimeo's player not to track. The link stored with the post does not change, and YouTube videos in posts keep the address they have.
+   Verify: unit: `spec/models/embeddable_link_spec.rb` "recognizes a vimeo link" (existing, with the new address; its YouTube examples unchanged) · integration: `spec/requests/posts_spec.rb` "embeds a Vimeo link with Vimeo's tracking turned off"
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+- In `home/index.html.erb` change only the host of the iframe address. Keep the video id, `?autoplay=0`, `allow` and `title`.
+- Remove `https://www.youtube.com` from `policy.frame_src`, and correct the `frame-src` line in that file's header comment. No other directive changes.
+- In `performance.spec.ts`, the landing entry's hosts become `[OSM, 'www.youtube-nocookie.com']`: one host replaces another, and `i.ytimg.com` is not added. If the run then reports any other host, stop and put it in `## Dev`; do not add it.
+- No flag: the page looks the same, and a flag that starts off would leave the approved sentence untrue.
+- No migration.
+- Judge: Vimeo's `dnt=1` is in this card (criterion 4). It serves the same purpose, embeds that track less. It is one string in `EmbeddableLink#vimeo_embed_url`, computed when a post is shown, so old posts get it too and nothing needs a backfill. A second release would cost more than the line. Nothing else about Vimeo changes here, and no other third party joins this card.
+- Judge: `flag: none` is an accepted exception to the flag guardrail: the pages look the same, and a flag that starts off would keep the tracking embeds.
+- Judge: this card makes two embeds track less. It does not prove the sentence "The only third-party tracking is Google Analytics": items 2 to 4 in "Notes for Scott" stay open, and S2F-165 waits for his answer on them.
+
+## Out of scope
+- Every other third party in "Notes for Scott" below, except Vimeo's `dnt=1` (criterion 4).
+- Links to `www.youtube.com` in posts: they are stored addresses, embedded through `EmbeddableLink`, which already uses the no-cookie host.
+- Click-to-play or lazy loading for the landing video.
+
+## Notes for the developer
+- Files: `app/views/home/index.html.erb`, `config/initializers/content_security_policy.rb`, `app/models/embeddable_link.rb`, and the spec files above.
+- Checked on `origin/main` at `5fca45fa`: the landing iframe is the only thing that frames `www.youtube.com`. The other matches are stored links, seeds, URL parsing and their specs. The runtime smoke does not mention the host; the post-deploy check and the production monitor look only for `default-src` in the policy. None of them needs an edit.
+- The policy change only removes a host, and `bin/risk-score` does not list the file under `gate_integrity`. Anything that loosens the policy comes back to the judge.
+- The refiner could not reach YouTube from this environment, so nobody has yet checked that this video plays from the no-cookie address. QA should play it in a browser that can reach YouTube, or say it was not checked.
+- Judge: Vimeo was not reachable from here either, so `dnt=1` rests on general knowledge of Vimeo's player settings. QA should read Vimeo's own page on it and play one Vimeo post, or say neither was checked. What QA could not play is played once on the live site after the release, before PR 418 goes live.
+- `e2e/pages.spec.ts` also runs on production: read the iframe's address only, and do not depend on YouTube answering.
+- Release order: before PR 418 (S2F-165), never after. The landing page is not publicly cached, so this card adds no waiting time.
+- Invariants: no spot data, feed, AI or query change.
+
+## Notes for Scott
+Other third parties a visitor's browser contacts, from the code on 2026-12-22. All receive the
+visitor's IP address and browser type, and usually our site's address (not the page: we send
+`strict-origin-when-cross-origin`). What each company does with that is general knowledge, not
+tested here. Only Vimeo's `dnt=1` is in this card (criterion 4).
+
+Could make the sentence untrue:
+1. **Vimeo** (`player.vimeo.com`), when a post links a Vimeo video. Its player can set Vimeo's own cookies and measure viewing. Vimeo documents a `dnt=1` setting that turns this off; we do not send it today. Criterion 4 of this card adds it.
+2. **Link preview images** in posts, loaded straight from whatever site was linked. That site can set a cookie or log the view. Fixing it means serving the images ourselves: a larger card.
+3. **Google Maps** (`maps.googleapis.com` and other Google hosts), on the signed-in spots pages (web) and the feed's Public Spots tab. Google receives the map area viewed and what is typed in the place search, and may use its own cookies.
+4. **YouTube, even without cookies** (`www.youtube-nocookie.com`, `i.ytimg.com`), on the landing page and in posts with a YouTube video. Google still receives the visit, and more once the video is played.
+
+Contacted to run the service, not known to track:
+5. **Cloudflare Turnstile** (`challenges.cloudflare.com`), on the landing page, on the sign-in and sign-up pages, and on signed-in web and app pages. It reads browser signals to tell people from bots, and may set a security cookie.
+6. **OpenStreetMap** (`tile.openstreetmap.org`), on the landing map, public spot pages and spot cards. It receives which map squares are shown, so roughly where the spot is. On your own private spot's card that is the real area, not the rounded one.
+7. **Microsoft Azure storage**, for uploaded photos and avatars. It receives which file is opened. The policy already names a file-storage provider.
+
+Not contacted by the browser: Google Fonts for our own pages (self-hosted; Google Maps loads its
+own), preset avatars (ours), Sentry, Azure OpenAI, the weather service and place-name lookups (all
+from our server).
+
+## Log
+- 2026-12-22 refiner: created from Scott's 18:25Z wording; read on `origin/main` at `5fca45fa`, no spec run, YouTube not reachable from here
+- 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop; the content security policy only loses a host. Judge added criterion 4 (Vimeo `dnt=1`), kept the landing page's host budget to one swapped host, and added S2F-162, S2F-165 and S2F-167 to the overlaps. No tests run, and neither YouTube nor Vimeo was reachable
+
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

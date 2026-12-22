@@ -540,3 +540,5 @@ the bottom. Format:
 - 2026-12-22 orchestrator: Scott approved three more policy sentences (18:25Z). S2F-170 failed QA on criterion 4 (Back button reuses a stored page with the script on pages without Vary); back to dev. S2F-162 QA pass at 4a88b720.
 - 2026-12-22 judge: S2F-170 criterion 4 widened to every page that can render analytics (Vary in one before_action). Six-hour wait before S2F-165 stays.
 - 2026-12-22 orchestrator: S2F-160 caught up at 59c3df1c (main 5fca45fa). S2F-170 (6c89dc07) and S2F-165 (da49d277) held back locally so PR 408 gets the next macOS runner. The landing page video comes from www.youtube.com, which would make "The only third-party tracking is Google Analytics" untrue: S2F-171.
+- 2026-12-22 orchestrator: Scott said yes (19:22Z, project chat) to an in-app note asking anglers to re-check shared catches: S2F-172. Scott chose the fuller third-party wording (19:38Z).
+- 2026-12-22 judge: S2F-171 approved with Vimeo dnt=1 added.

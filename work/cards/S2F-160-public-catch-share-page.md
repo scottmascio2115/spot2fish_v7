@@ -99,6 +99,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: approve (round 5, code) on `882c0f22`: no app code changed since `9c3a1f43`, journeys conflict resolved with both sides intact, throttle assertion correct, 0 findings; `CI gate` still pending at 17:57Z (iOS UI queued, all else green), must be green before merge; `gate_integrity` stop still stands
 - 2026-12-22 risk-scorer: `882c0f22` against main `7d1dca60`: hard_stop/high (`gate_integrity`, the flag entry only), changed lines 62/62, 0 gaps; `CI gate` still running at 17:59Z (XCUITest queued, no failures)
 - 2026-12-22 conflict-resolver: resolved (round 4): main `5fca45fa` merged as `59c3df1c`, no textual conflicts, no hand edits; quick checks and journeys pass; catch-up not clean (`e2e/pages.spec.ts` changed on both sides)
+- 2026-12-22 reviewer: approve (round 6, code) on `59c3df1c`: same patch as `882c0f22`, PR 416 does not touch the share page, 0 findings; `CI gate` still pending at 19:20Z (iOS UI attempt 2 queued, all else green), must be green before merge; `gate_integrity` stop still stands
+- 2026-12-22 risk-scorer: `59c3df1c` against main `5fca45fa`: hard_stop/high (`gate_integrity`, the flag entry only), changed lines 62/62, 0 gaps; `CI gate` still running at 19:22Z (XCUITest queued, no failures)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -142,20 +144,18 @@ Unticking "Share this catch with your crew" on the edit form did nothing: the fo
 
 ## Review
 
-Round 5, 2026-12-22, head `882c0f22f8369e989d17c89ade6fb21c6421b683`, base `origin/main` `7d1dca60b457f8eb7ab7e8422cab02293bac6ecf` (main's tip when read).
-History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`), changes: `CI gate` red, trips journey failed on mobile; no code problem. Round 3 (`32868fd3..64a2f73d`), approve, gate green. Round 4 (`95300df5..9c3a1f43`), approve (code), gate pending when read; no interaction with S2F-138 or S2F-152.
+Round 6, 2026-12-22, head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, base `origin/main` `5fca45fa99854271efbf3f36592885b9bf35b838` (main's tip when read).
+History: round 1 (`f5ff5f3b..073741f5`), changes: `CI gate` red, iOS UI got no macOS runner; no code problem. Round 2 (`32868fd3..42110f1d`), changes: `CI gate` red, trips journey failed on mobile; no code problem. Round 3 (`32868fd3..64a2f73d`), approve, gate green. Round 4 (`95300df5..9c3a1f43`), approve (code), gate pending when read; no interaction with S2F-138 or S2F-152. Round 5 (`7d1dca60..882c0f22`), approve (code), gate pending when read; journeys conflict resolved correctly, throttle assertion correct.
 
-Verdict: approve (code). **`CI gate` was still pending on this head at 17:57Z; do not merge until it is `success` on `882c0f22`.**
+Verdict: approve (code). **`CI gate` was still pending on this head at 19:20Z; do not merge until it is `success` on `59c3df1c`.**
 
 No blocking findings.
 
-**No app code changed since `9c3a1f43`.** Outside `spec/` and `e2e/`, the only files that differ between the two heads are `docs/app_map.yml` and `docs/env_vars.yml`, both main's own additions. Leaving out the two test files below, the card's diff has the same `git patch-id` before and after the merge. Main's batch (PR 411) changes no app code either.
+**The card's diff**: unchanged. `git diff 7d1dca60 882c0f22` and `git diff 5fca45fa 59c3df1c` have the same `git patch-id`; the only difference is one hunk position in `e2e/pages.spec.ts`, where main added two blog tests above the card's 404 test. The merge has no hand edits. `bin/catch-up-check` says "not clean" because both sides changed that file, so this is a review, not a `Diff identity: same` pass.
 
-**The two test files**
-- `e2e/journeys.spec.ts` (the conflict): resolved correctly. The card's 91 added lines are identical to before, nothing of main's file is removed or changed, no conflict markers are left, and main's journeys come first.
-- `spec/requests/catch_share_throttle_spec.rb` (`882c0f22`): one line added, none removed or loosened. It asserts `rack.attack.matched` is `catch_shares/ip` right after the 121st request gets its 429, as main's new guard (`spec/config/rack_attack_throttles_spec.rb`) asks. It makes the example stricter: a 429 from another throttle no longer passes.
+**PR 416 (blog sorting)**: does not touch the share page. It changes `BlogController`, `BlogHelper`, `BlogPost`, the blog index view, blog-only classes in `_blog.scss`, the blog notes in `docs/app_map.yml`, and tests. `BasePublicController`, the public layout, the routes and `rack_attack.rb` are not in it.
 
-**CI on this head** (GitHub API, 17:57Z): every workflow that has finished is green, among them CI (RSpec, Playwright, Vitest, RuboCop), Lint, PR gates and Secret scan. Only iOS UI is open: queued for a macOS runner since 17:44Z, attempt 1. If it gets none, `docs/ci.md` allows one automatic re-run; after that, re-run iOS UI by hand, then the gate. I ran no tests locally this round.
+**CI on this head** (GitHub API, 19:20Z): every workflow that has finished is green, among them CI (RSpec, Playwright, Vitest, RuboCop), Lint, PR gates and Secret scan. Only iOS UI is open: attempt 1 got no macOS runner and ran no step, and attempt 2, the one automatic re-run, has been queued since 19:19Z. If it gets no runner either, the gate goes red: re-run iOS UI by hand, then the gate (`docs/ci.md`). I ran no tests locally this round.
 
 **Hard stop**: `gate_integrity` stays, for the one new `privacy` entry in `docs/feature_flags.yml` (unchanged). This approval does not clear it. The approval is the orchestrator's log line of 2026-12-21; the releaser re-checks it.
 
@@ -163,7 +163,7 @@ No blocking findings.
 - The trips journey needs its own change: use `submitForm` for that Save, as QA suggests. The cause of its round 2 failure is still unknown.
 - For S2F-162: in-app links to a share page should be full page loads, and `/c/` links should not be unfurled (Privacy items 1 and 2).
 
-Review-only principles (the card's app code is unchanged, so 1 to 8 and 10 to 11 stand from round 4): 1 ok; 2 ok; 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (the added line checks the real throttle, no stub); 10 ok; 11 ok; 12 ok.
+Review-only principles (the card's diff is unchanged, so these stand from rounds 4 and 5): 1 ok; 2 ok; 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok; 12 ok.
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).
@@ -237,19 +237,19 @@ Verdict: pass
 Screenshots: `tmp/visual/S2F-160/` (`baseline/`, `branch/`, `guest-main/`, `guest-branch/`), and `/mnt/project-files/catch-share-link/share-page-desktop.png` and `share-page-phone.png` (2x).
 
 ## Risk
-Round 3, 2026-12-22, head `882c0f22f8369e989d17c89ade6fb21c6421b683`, base `origin/main` `7d1dca60b457f8eb7ab7e8422cab02293bac6ecf` (PR 411).
-History: round 1 (`64a2f73d`): hard_stop/high, 62/62, `gate_integrity` only, gate success; round 2 (`9c3a1f43`): same score, gate still running.
+Round 4, 2026-12-22, head `59c3df1c2ffb951dc9c730064c96b147eae5f481`, base `origin/main` `5fca45fa99854271efbf3f36592885b9bf35b838` (PR 416).
+History: round 1 (`64a2f73d`): hard_stop/high, 62/62, `gate_integrity` only, gate success; rounds 2 and 3 (`9c3a1f43`, `882c0f22`): same score, gate still running.
 
 Verdict: hard_stop
 
 - Tier high, 65 structural points: auth 20 and config 15 (`config/initializers/rack_attack.rb`), routes 5 (`config/routes.rb`), size 25 (1,210 lines, 27 files).
 - Changed-line coverage 100% (62/62), tier needs 95%. Branch arms 16/16.
 - Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml`, the one appended `catch_share_link` entry (`class: privacy`). `## Log` records Scott's approval on 2026-12-21; the releaser re-checks it, this score does not clear it.
-- Test gaps: none. The only change to the card's diff since round 2 is one assertion in `spec/requests/catch_share_throttle_spec.rb`.
-- CI on the head, read 2026-12-22 17:59Z: `CI gate` **still running**, not green. `XCUITest (app + dev server)` is queued; no check has failed; the other applicable checks succeeded. Do not release until `CI gate` reads success on this head; a failed gate makes this `red`.
+- Test gaps: none. The added and removed lines against main are the same as in round 3.
+- CI on the head, read 2026-12-22 19:22Z: `CI gate` **still running**, not green. `XCUITest (app + dev server)` is queued; no check has failed; the other applicable checks succeeded. Do not release until `CI gate` reads success on this head; a failed gate makes this `red`.
 - Local run: a subset (card specs, `catches_spec.rb`, `rack_attack_throttles_spec.rb`, `spec/routing`): 1,339 examples, 0 failures. The whole suite is left to CI.
 
 Not gaps, still open:
-- Catch-up is not clean (`## Conflicts`); `## Review` round 5 approved this head.
+- Catch-up is not clean (`## Conflicts`); `## Review` round 6 approved this head.
 - The two LOW privacy findings are due before or with S2F-162 (`## Privacy`).
 
