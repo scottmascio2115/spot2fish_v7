@@ -1,7 +1,7 @@
 ---
 id: S2F-162
 title: Anglers get a Share button on their own public catches
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-162-share-button-on-own-public-catches
 depends_on: [S2F-160, S2F-161, S2F-150, S2F-167]
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 415
 ---
 
 ## Why
@@ -66,5 +66,42 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 judge: approve (gate 1 round 1): 6 observable criteria with Verify paths, button shown only when the link would open, batched queries, no Swift; judge added two design lines (wait for PR 386; age rule)
 - 2026-12-22 refiner: now depends on S2F-167 (new), which holds the two LOW findings from S2F-160's privacy audit; criteria unchanged
 - 2026-12-22 judge: approve stands with the new S2F-167 dependency: no link is handed out before both leaks are closed, there is no dependency cycle, and the "no `<a>` to the share page" line fits S2F-167's rule
+- 2026-12-22 developer: built on S2F-161's head with S2F-167 merged in; PR 415 opened with base card/S2F-161-shared-catch-photo-and-preview, head 2ed8ebb1; CI not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `2ed8ebb150b169ce58ce208749493c73cf105493`. Base is `card/S2F-161-shared-catch-photo-and-preview`, with S2F-167 merged in at `8eaf767a`; this card's own commits come after that. Do not merge before PRs 408, 412 and 413, then retarget to `main`. `origin/main` has moved on (`00b9ad95`) and is not merged in.
+
+**Quick checks (2026-12-22, on the head)**
+- Passed: `bin/verify --fast` (3,626 examples, 0 failures, 64 pending; 200 JS tests), `bin/lint`, `bin/rubocop`, `bin/app-map --check`, brakeman (0 warnings), `yarn budget`. Against `8eaf767a`: `bin/tests-accompany-code`, `bin/changed-lines-coverage` (Ruby 57/57 lines, 23/23 arms; JS 20/20 lines, 4/4 arms).
+- The six edited Ruby spec files passed under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
+- `bin/e2e e2e/journeys.spec.ts -g "share.a.catch" --repeat-each=3`: 18 passed, desktop and mobile. The shared-catch, logbook, personal-bests and link-post journeys passed too. Run from a copy of the script with its own ports.
+- Failed here, not from this card: the accessibility gate "admin pages (light theme)", on the grey text in a chart on `/admin/ai_usage`. It fails the same way on `8eaf767a`. I ran only part of the suite; CI runs all of it.
+- Not run: `spec/system` (the installed ChromeDriver does not match the browser here); CI runs it.
+
+**CI gate**: started by the push, not waited for.
+
+**Red first** (commit `ee8d8ee7`)
+- `catch_share_spec`: `undefined method 'shareable_ids' for class CatchShare`; the same for `photo_pending_ids` and `share_title`
+- `catches_helper_spec`: `undefined method 'share_button?'`
+- `catches_spec`, "the Share button": 8 of 8 failed. "shows Share on the owner's public catches": the button's catch ids were missing, `[]`; "says the photo is still being checked": the line was not on `/catches`; the others: expected the public catch's id, got `[]`
+- `feed_spec` "own catches in the feed have no Share": failed on its last step, that the logbook does have one
+- `list_preloads_query_growth_spec` "logbook share buttons add no query per catch": expected 2 buttons, got 0
+- `share_controller.test.js`: the controller file does not exist
+- `bin/e2e ... -g "share.a.catch"`: 6 of 6 failed, `getByRole('button', { name: 'Share ...' })` not found
+- Changed after the red run: the card lookup in `catches_spec` found the outer frame; the "asks nothing" unit example created its catch inside the count; the query test leaves out the paginator's count (point 2 below).
+- Green from the start: `/c/<token>/photo`, in five spellings, in `catch_shares_spec` "opens at every spelling of the address that CatchShare.link? knows" (the small job left by S2F-167).
+
+**Files**: `app/services/catch_share.rb`, `app/services/catch_share/rules.rb` (new), `app/controllers/catches_controller.rb`, `app/controllers/concerns/catch_cards.rb` (new), `app/helpers/catches_helper.rb`, `app/services/personal_bests/change.rb`, `app/views/catches/_catch.html.erb`, `app/javascript/controllers/share_controller.js`, `components/_share.scss`, the icon font and its list (`share`), `docs/app_map.yml`, specs, `e2e/journeys.spec.ts`.
+
+**For the reviewer**
+1. Criterion 3 says no button in the feed. By reading the code: an angler who edits their own catch inside a feed card gets the card back with the button, until the next load. The save's answer is the same one the logbook gets, as the design asks, and the PB chip already behaves this way.
+2. Criterion 6: a full page of 20 runs one more query than a page of 2, the paginator's `COUNT(*)`, which is there without the button. The test leaves out that statement and compares the rest, cache hits included.
+3. Criterion 5: a `flagged` photo whose report an admin allowed never gets a `safe` verdict, so it keeps the "still being checked" line. That is the criterion as written.
+4. A share sheet that refuses to open for any reason other than being dismissed falls back to copying. The card does not cover that case.
+5. Two new Ruby files, because rubocop's 100-line class limit was reached: `CatchShare::Rules` holds the rules by angler and the batched answers, and `CatchCards` holds what the save answers set. `PersonalBests::Change#changed_catches` now remembers its answer, so the controller and the view do not load it twice. Neither new file is in the flag's `code` list, as the card says not to edit `docs/feature_flags.yml`.
+6. After a tap on a narrow card, "Link copied" does not fit on the row, so the button moves to the next line together with it.
+7. `application.css` is 20,972 bytes of its 21,000-byte budget (20,922 before). The next stylesheet change will probably go over.
+8. `bin/rails fonts:material_symbols` is broken: Google's font address no longer ends in `.woff2`, which its pattern expects. I built the font with the task's own steps and a corrected pattern, outside the repo. The task needs a small fix of its own.

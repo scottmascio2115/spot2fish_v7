@@ -529,3 +529,4 @@ the bottom. Format:
 - 2026-12-22 orchestrator: Scott 12:47Z lifted the release cap ("bypass all release quotas") and asked to finish work in flight. S2F-161 and S2F-167 start now on branches stacked on S2F-160 (64a2f73d) instead of waiting for its merge; neither may merge before PR 408.
 - 2026-12-22 orchestrator: S2F-160 review approve at 64a2f73d; S2F-164 risk auto_merge/low at d2d97d5c; S2F-161 (PR 413) and S2F-167 (PR 412) to review.
 - 2026-12-22 orchestrator: S2F-161 9f47f2ab and S2F-167 b115cbe5 took the reviewers' optional items; delta reviews next. S2F-162 in dev, stacked on both.
+- 2026-12-22 orchestrator: Scott approved the S2F-165 policy wording and asked for a member email draft (14:32Z). S2F-161 and S2F-167 QA pass; S2F-161 gets one more fix (orphaned rendition). S2F-162 (PR 415) to review.

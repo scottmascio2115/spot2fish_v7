@@ -1,7 +1,7 @@
 ---
 id: S2F-167
 title: A share link pasted into a post stores nothing about the catch, and opening one from the app never reports its address to analytics
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-167-share-links-leave-no-copy-in-posts-or-analytics
 depends_on: [S2F-160]
@@ -67,6 +67,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: built, PR 412, head 351ca27e, stacked on S2F-160's branch (PR 408 merges first, then retarget to main)
 - 2026-12-22 reviewer: approve (round 1), head 351ca27e, 0 blocking findings; CI gate still running at 13:21Z, must be green before merge
 - 2026-12-22 developer: photo address and `URI::Error` fixed after review and audit, head b115cbe5, pushed; CI gate running, review approved 351ca27e only
+- 2026-12-22 reviewer: approve (round 2), head b115cbe5, 0 blocking findings; CI gate success on that head
+- 2026-12-22 qa: pass (round 1), 3 of 3 criteria on `b115cbe5`; specs-only commit pushed, new head `78af5e1d`, `CI gate` queued, risk to be scored on it
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -113,29 +115,48 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/412, head `b115cbe5b457
 
 Verdict: approve
 
-Round 1, head `351ca27e3dec2705ef4f2191722d63f8f4bb6a24`, diff from `64a2f73d09a24eab4cb76e025c555faa86213854` (S2F-160's head). This is a verdict on the code: `CI gate` on this head was still in progress at 13:21Z, with no failed check so far. It must be green on this head before merge.
+Round 2, head `b115cbe5b45731dbf638cb11db82403a30936b9f`, delta `351ca27e..b115cbe5`. `CI gate` on this head: success. No blocking findings.
 
-No blocking findings.
+History: round 1, approve on `351ca27e` (diff from `64a2f73d`), 0 findings. Its results still stand for the code the delta leaves alone: 12 injected faults each failed a spec, the journeys passed 42 of 42 on desktop and mobile, and dot-segment addresses answered 404 from a real Puma, so nothing is stored.
 
-**What I ran** (scratch copy, own databases, Redis db and ports)
-- The five changed spec files and `turbo_prefetch_spec`: 124 examples, 0 failures.
-- 12 single-line faults, one at a time: enqueue guard, job guard, redirect guard, stream guard, loading branch, fixed card, card `target`, reload tag, repeated slashes, percent-decoding, token purpose, URI rescue. Each made at least one spec fail.
-- The "shared catch" and "social: link post" journeys, 3 times each on desktop and mobile: 42 passed. With the reload tag and the fixed card both removed, both new journeys fail on both viewports. The browser was the installed Chromium build 1243, not the 1255 this Playwright version asks for.
-- brakeman 0 warnings, rubocop and `bin/app-map --check` clean.
+**The delta**: `LINK_PATH` also matches `/c/<token>/photo`; `link?` rescues `URI::Error`. Failing specs were committed first (`83ae362c`). `/photo` belongs to S2F-161, not to this card's criteria; accepted, because it is the same token and the same promise that a post keeps nothing.
 
-**The four points raised by the developer**
-1. Reload tag printed by `layouts/_turbo_meta`, a file not in the card's list: accepted. The card's file list is a note, the tag has to be in the head, and `turbo-root` already goes through there. It prints only when a page sets it; the spec covers 200, 404 and the iOS layout, and that `/faq` has none.
-2. `posts/_link` also calls `CatchShare.link?`: accepted. `Post#previewable_link?` still decides the fetch, the store and the wait. The extra call picks the title, and also hides preview text a post already holds. No query.
-3. Dot segments: the claim holds, now tested. I sent 20 spellings through `PublicPageFetcher`'s own request code to a real Puma. The four with `/../` or `/./` before the token answered 404, which the fetcher drops, so nothing is stored. No spelling answered 200 while `link?` said false. A redirect to such an address is resolved by `URI.join` first, so the job recognises it. This relies on nothing in front of the app rewriting paths; I found no such proxy in the repo.
-4. The journey that failed once on mobile: loading `/feed` first is sound. It waits for the script the composer needs and loosens no assertion. No failure in my 3 runs per viewport.
+**What I ran** (scratch copy, own database)
+- The card's five spec files on this head: 119 examples, 0 failures.
+- 4 faults, one at a time: `/photo` removed, a single slash only, any segment instead of `photo`, the old rescue. Each made at least one spec fail.
+- A clean scratch merge with S2F-161 (`9f47f2ab`): the same specs plus S2F-161's photo spec, less `post_spec`: 145 examples, 0 failures.
+- On that merge, 1,896 spellings asked of the app's own router and of `link?`, and 47 of them also sent as full requests for a public catch with a screened photo; those agreed with the router every time.
+
+**Can it miss a spelling the photo route accepts?** None found: every spelling that opened the page or the photo was recognised. `/%70hoto`, `/Photo`, `/photo/x` and dot segments answer 404.
+
+**Can it match an address that is not a share link?** Never without a valid signed catch token. It does say true for some addresses with a valid token that answer 404, all with a doubled or odd suffix (`/c/<token>.jpg.png`, `/c/<token>/photo.jpg.png`). Harmless: the post shows the fixed card and fetches nothing. The `.jpg.png` case without `/photo` was there in round 1. The pattern takes linear time on 32,000-character paths.
 
 **Optional**
-- `app/services/catch_share.rb:35`: rescue `URI::Error` instead of `URI::InvalidURIError`, so every kind of unparseable address is false. No caller can reach the difference today, because `Post` accepts only http(s) links.
+- When this card and S2F-161 are both on `main`, add the photo address to `spec/requests/catch_shares_spec.rb` "opens at every spelling of the address that CatchShare.link? knows", so a change to either is caught.
 - A dot-segment link pasted into a post shows "Loading preview…" for good, like any link that fails to load.
 
 Review-only principles: 1 ok, 2 n/a, 3 n/a (no disabled check), 4 n/a, 5 n/a, 6 ok (feed order untouched), 7 n/a, 8 n/a, 9 ok, 10 ok (the card shows nothing of the catch; the share page keeps its own block and report rules), 11 ok (journeys run at phone width; no new system spec), 12 ok
 
+## QA
+Round 1, 2026-12-22, app code of `b115cbe5`. QA then pushed `78af5e1d` (one spec only): risk needs scoring on that head.
+
+Verdict: pass. Not a merge signal: `CI gate` was green on `b115cbe5`, still queued on `78af5e1d` at hand-off.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 the post keeps nothing | pass | the named examples. By hand, through the composer on phone and desktop: plain, spaces around it, trailing newline, `HTTP://`, query and fragment, `|` or a space in the query, user:password, and `/photo`; the database held no title, description or image for any. New spec: a real chain of redirects through `PublicPageFetcher` ends at a share link and nothing is stored (the existing example stubs the fetcher) |
+| 2 fixed card | pass | e2e "a link pasted into a post shows a plain card and keeps nothing"; `posts_spec.rb` named examples. By hand: the card for every spelling above, also on the angler's profile seen by another member; a link typed in the text opens in its own tab |
+| 3 full page load | pass | e2e "a Turbo visit into the page is a full page load"; "asks Turbo for a full page load on 200 and 404". By hand: a Turbo link clicked on `/feed`, `/catches` and, signed out, `/faq`, with a recorder on history and Turbo events: it never saw the token, going in or coming Back |
+
+- The new spec is in `spec/jobs/unfurl_link_job_spec.rb`; it failed with the check on the final address removed.
+- Ran: the card's five spec files, 120 examples, on the real clock and under `utc-midnight`, `month-end`, `year-end`, `leap-day`; e2e `-g "shared.catch|social: link post"` 17 passed; `bin/verify --fast` pass (3,031 examples, 0 failures, 63 pending). No file of the diff is in `config/mutation.yml`.
+- `bin/spec-for`: its non-browser specs are the ones in `--fast`. Its 8 system specs could not start here (ChromeDriver and Chrome versions differ); CI ran them green on `b115cbe5`.
+- Seen, not blocking: an address with dot segments (`/x/../c/<token>`) shows "Loading preview…" for good and stores nothing (known, see Review). An address with an unencoded `é` or emoji is refused by the form, as for any link.
+- Not tested by QA: a real analytics script (the recorder stands in for one), the outbound-click question in Privacy item 1, the two cards merged together (the reviewer did that), the iOS app itself.
+
 ## Privacy
+Delta 351ca27e..b115cbe5: pass. Finding 2 below is closed; finding 1 stays open for Scott to check.
+
 Verdict: pass (privacy-auditor, 2026-12-22, 64a2f73d...351ca27e). HIGH 0 / MEDIUM 0 / LOW 2. Both S2F-160 findings are closed for working links; no test ran with real analytics loaded.
 1. LOW `app/views/posts/_link.html.erb:22`, `app/helpers/posts_helper.rb:23`: if production uses Google Analytics 4 with outbound-click measurement, a tap on a share link on another host sends the link, token included. Unverified: the provider and its settings are unknown. To check before the flag goes past admins.
 2. LOW `app/services/catch_share.rb:18`: `link?` does not recognise `/c/<token>/photo` (S2F-161), so a pasted photo address shows "Loading preview" for good. Nothing is copied today.
