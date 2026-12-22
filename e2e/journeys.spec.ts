@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
-  PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -895,6 +895,51 @@ test.describe('angler journeys', () => {
     await expect(crew.locator('.m3-trophy-card').filter({ hasText: species }).filter({ hasText: '9.9' })).toHaveCount(0);
   });
 
+  // S2F-166: an unticked md-checkbox sends nothing, so only a real browser
+  // proves that unticking the box on the edit form takes a shared catch back.
+  test('logbook: unticking share makes a shared catch private', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+
+    // Logged and shared: the follower sees it in the feed and by URL.
+    const notes = `Taken back ${run}`;
+    const photo = pngFixture(`taken back ${run}`, [90, 90, 200], { width: 48, height: 40 });
+    const catchPath = await logCatchThroughForm(angler, testInfo, { species, photo, weight: '3.1', length: '16', notes, share: true });
+    const inFeed = crew.locator('.m3-spot-card').filter({ hasText: species });
+    await crew.goto('/feed?type=catches');
+    await expect(inFeed.first()).toBeVisible();
+    await crew.goto(catchPath);
+    await expect(inFeed.first()).toBeVisible();
+
+    // Untick the box on the edit form and save.
+    await angler.goto(catchPath);
+    await angler.getByRole('link', { name: /edit/i }).first().click();
+    const share = angler.locator('md-checkbox[name="catch[public]"]');
+    await expect(share).toHaveJSProperty('checked', true);
+    await share.click();
+    await expect(share).toHaveJSProperty('checked', false);
+    await angler.locator('form md-filled-button[type="submit"]').click();
+    await expectFlash(angler, 'Catch was successfully updated.');
+
+    // Gone for the follower: the feed's list rendered without it, and its page
+    // answers like an id that does not exist.
+    await crew.goto('/feed?type=catches');
+    await expect(crew.locator('#feed_items')).toBeAttached();
+    await expect(inFeed).toHaveCount(0);
+    await crew.goto(catchPath);
+    await expect(crew).toHaveURL(/\/spots$/);
+    await expectFlash(crew, 'Record not found');
+
+    // Still in the angler's own logbook, and the box stays unticked.
+    await angler.goto(catchPath);
+    await expect(angler).toHaveURL(new RegExp(`${catchPath}$`));
+    await angler.getByRole('link', { name: /edit/i }).first().click();
+    await expect(share).toHaveJSProperty('checked', false);
+  });
+
   test('social: link post, like, comment, follow, report, block', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'author' }, { key: 'fan' }]);
@@ -1347,11 +1392,47 @@ test.describe('angler journeys', () => {
     const smartForm = admin.locator('#smart-catch-form');
     await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();
     await expect(smartForm).toContainText('Prefill kept');
+    // S2F-153: the personal bests panel (counts only) shows whatever the personal_bests flag stage.
+    const personalBests = admin.locator('#personal-bests');
+    await expect(personalBests.getByRole('heading', { name: 'Personal bests', exact: true })).toBeVisible();
+    await expect(personalBests).toContainText('Share with a size');
+    await expect(personalBests.getByRole('heading', { name: 'By week', exact: true })).toBeVisible();
     // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
     const biteReports = admin.locator('#bite-reports');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
     await expect(biteReports).toContainText('Anglers who posted one');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports per week', exact: true })).toBeVisible();
+    // S2F-153: a wide panel table scrolls inside its card; the page itself
+    // never scrolls sideways on a phone. Compared with the configured
+    // viewport, not window.innerWidth: a mobile browser widens its layout
+    // viewport to fit content that overflows. Polled: Chart.js redraws its
+    // canvases a moment after a resize, and an old canvas can stick out
+    // briefly. A miss names the parts of the page whose removal makes it fit
+    // (each is hidden and restored in the same task, so a retry sees the
+    // same page).
+    const pageFits = (width: number) => admin.evaluate((limit) => {
+      const scrollWidth = document.documentElement.scrollWidth;
+      if (scrollWidth <= limit) return 'fits';
+      const name = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].map((c) => `.${c}`).join('')}`;
+      const culprits = [...document.querySelectorAll('.admin__main > *, .admin > *, body > *')].filter((el) => {
+        const html = el as HTMLElement;
+        const before = html.style.display;
+        html.style.display = 'none';
+        const fits = document.documentElement.scrollWidth <= limit;
+        html.style.display = before;
+        return fits;
+      }).map(name);
+      return `${scrollWidth}px wide; fits without: ${culprits.join(', ') || 'no single part'}`;
+    }, width);
+    // Phones only: the panel overflow was a phone bug (the stacked layout
+    // under 900px). On the CI desktop runner the shared top app bar, not an
+    // admin panel, makes the page 4px too wide; that is outside this check.
+    const configured = admin.viewportSize() ?? { width: 1280, height: 720 };
+    const widths = configured.width < 900 ? [360, 390, configured.width] : [];
+    for (const width of widths) {
+      await admin.setViewportSize({ width, height: configured.height });
+      await expect.poll(() => pageFits(width), { message: `/admin scroll width at a ${width}px viewport` }).toBe('fits');
+    }
     for (const path of adminPaths) {
       const response = await admin.goto(path);
       expect(response?.status(), `${path} for an admin`).toBe(200);
@@ -1938,6 +2019,174 @@ test.describe('angler journeys', () => {
     await expect(panel).toContainText("You've logged 1 here");
   });
 
+  // S2F-150 (personal_bests): the logbook marks the angler's best measured
+  // catch of a species once there are two, and a save that beats it says so.
+  test('personal bests: a bigger crappie says new personal best, its card gets the PB chip and the old one loses it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+    // The card prints the stored float ("12.0 in").
+    const card = (length: string) => cards.filter({ hasText: new RegExp(`· ${length}(\\.0)? in\\b`) });
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+
+    // Logged from the logbook's own form, so the page stays put and the
+    // stream updates the cards in place.
+    const logCatch = async (length: string, flash: string | RegExp) => {
+      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(species);
+      await picker.locator('[role="option"]').filter({ hasText: species }).click();
+      await angler.locator('.m3-catch-details__summary').click();
+      await typeInto(angler, '#catch_length', length);
+      await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+      await expectFlash(angler, flash);
+      await expect(card(length)).toHaveCount(1);
+    };
+
+    await navigate(angler, testInfo, '/catches');
+    // The first measured catch has nothing to beat: no line, no chip.
+    await logCatch('12', 'Catch was successfully logged.');
+    await expect(angler.locator('#flash')).not.toContainText('personal best');
+    await expect(chip(cards)).toHaveCount(0);
+
+    // A smaller second one: still no line, and the 12 in card gains the chip in place.
+    await logCatch('10', 'Catch was successfully logged.');
+    await expect(angler.locator('#flash')).not.toContainText('personal best');
+    await expect(chip(card('12'))).toBeVisible();
+    await expect(chip(card('10'))).toHaveCount(0);
+
+    // A bigger one: the line names the old record, the chip moves without a reload.
+    await logCatch('15', new RegExp(`New personal best ${species}: 15 in \\(was 12 in, [A-Z][a-z]+ \\d{4}\\)\\.`));
+    await expect(chip(card('15'))).toBeVisible();
+    await expect(chip(card('15'))).toContainText('PB');
+    await expect(chip(card('12'))).toHaveCount(0);
+    await expect(chip(cards)).toHaveCount(1);
+
+    // The same on a fresh load, and on the new PB's own page.
+    await angler.reload();
+    await expect(chip(cards)).toHaveCount(1);
+    await expect(chip(card('15'))).toBeVisible();
+    const pbPath = `/catches/${((await card('15').getAttribute('id')) as string).replace('catch_', '')}`;
+    await angler.goto(pbPath);
+    await expect(chip(angler.locator('.m3-spot-card'))).toBeVisible();
+  });
+
+  // S2F-151 (personal_bests): the logbook's "Your species" list counts every
+  // species the angler logged and names the best of each.
+  test('personal bests: Your species lists each species with its best catch', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+    const section = angler.locator('details#your_species');
+
+    const logCatch = async (name: string, length: string | null, count: number) => {
+      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(name);
+      await picker.locator('[role="option"]').filter({ hasText: name }).first().click();
+      if (length) {
+        await angler.locator('.m3-catch-details__summary').click();
+        await typeInto(angler, '#catch_length', length);
+      }
+      await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+      await expectFlash(angler, 'Catch was successfully logged.');
+      await expect(cards).toHaveCount(count);
+    };
+
+    // No catches: the empty state, no section.
+    await navigate(angler, testInfo, '/catches');
+    await expect(angler.getByText('No catches logged yet')).toBeVisible();
+    await expect(section).toHaveCount(0);
+
+    await logCatch(species, '14', 1);
+    await logCatch(species, null, 2);
+    await logCatch('Walleye', null, 3);
+
+    // A fresh load: closed, two species, then each row once opened.
+    await angler.reload();
+    await expect(section.locator('summary')).toHaveText(/Your species · 2/);
+    await expect(section).not.toHaveAttribute('open', /.*/);
+    await section.locator('summary').click();
+    await expect(section).toHaveAttribute('open', /.*/);
+    const rows = section.locator('li.m3-species-summary__row');
+    await expect(rows).toHaveCount(2);
+    const measured = rows.filter({ hasText: species });
+    await expect(measured).toContainText('2 catches');
+    await expect(measured).toContainText(/Best: 14 in · — · [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+    const walleye = rows.filter({ hasText: 'Walleye' });
+    await expect(walleye).toContainText('1 catch');
+    await expect(walleye).toContainText('No size logged yet');
+    await expect(walleye.locator('a')).toHaveCount(0);
+
+    // The measured row opens its best catch.
+    await measured.getByRole('link', { name: species }).click();
+    await expect(angler).toHaveURL(/\/catches\/\d+$/);
+    await expect(angler.locator('.m3-spot-card')).toContainText('14');
+    await expect(angler.locator('details#your_species')).toHaveCount(0);
+  });
+
+  // S2F-152 (personal_bests): a follower sees the PB chip on the angler's
+  // public personal best in the feed, on the profile and on the catch page,
+  // ranked on public catches only, and nothing of a private catch.
+  test('personal bests: crew sees the PB chip on a public catch in the feed and on the profile, without the old record', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+    const cardsOf = (page: Page) => page.locator('turbo-frame[id^="catch_"]').filter({ hasText: species });
+    const card = (page: Page, length: string) => cardsOf(page).filter({ hasText: new RegExp(`· ${length}(\\.0)? in\\b`) });
+
+    const logCatch = async (length: string, share: boolean, flash: string | RegExp) => {
+      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(species);
+      await picker.locator('[role="option"]').filter({ hasText: species }).click();
+      await angler.locator('.m3-catch-details__summary').click();
+      await typeInto(angler, '#catch_length', length);
+      if (share) await angler.locator('md-checkbox[name="catch[public]"]').click();
+      await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+      await expectFlash(angler, flash);
+      await expect(card(angler, length)).toHaveCount(1);
+    };
+
+    // A public 13 in, a private 14 in, then a public 15 in: the owner's notice
+    // names the private record, which the crew never sees.
+    await navigate(angler, testInfo, '/catches');
+    await logCatch('13', true, 'Catch was successfully logged.');
+    await logCatch('14', false, 'Catch was successfully logged.');
+    await logCatch('15', true, new RegExp(`New personal best ${species}: 15 in \\(was 14 in,`));
+    await expect(chip(card(angler, '15'))).toBeVisible();
+
+    const expectChipOnlyOn15 = async (path: string) => {
+      await crew.goto(path);
+      await expect(chip(card(crew, '15'))).toBeVisible();
+      await expect(chip(card(crew, '15'))).toContainText('PB');
+      await expect(chip(card(crew, '13'))).toHaveCount(0);
+      await expect(chip(crew.locator('body'))).toHaveCount(1);
+      const html = await crew.content();
+      expect(html, `${path} must not show the private 14 in catch`).not.toMatch(/14(\.0)? in\b/);
+      expect(html, `${path} must not name the old record`).not.toContain('(was ');
+    };
+
+    await expectChipOnlyOn15('/feed?type=catches');
+    await expectChipOnlyOn15(`/profiles/${anglers.angler.id}?type=catches`);
+    await expectChipOnlyOn15(`/profiles/${anglers.angler.id}`);
+
+    const pbPath = `/catches/${((await card(crew, '15').getAttribute('id')) as string).replace('catch_', '')}`;
+    await crew.goto(pbPath);
+    await expect(chip(crew.locator('.m3-spot-card'))).toBeVisible();
+    expect(await crew.content()).not.toMatch(/14(\.0)? in\b/);
+  });
+
   // S2F-100 (smart_catch_form): the second "Log a catch" opens with the species
   // on top, the spot of the last catch and its bait, so it saves in two taps.
   test('smart catch form: usual species, last spot and bait are filled in, and the catch saves in two taps', async ({ browser }, testInfo) => {
@@ -2184,5 +2433,136 @@ test.describe('angler journeys', () => {
     await page.goto('/feed');
     await expect(page.locator('.shepherd-element').filter({ hasText: 'Welcome aboard!' })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  // The iOS shell is the same Rails pages under a user agent saying "Turbo
+  // Native": Rails then renders the `:app` variant (application.html+app.erb),
+  // with no web app bar or bottom nav (the shell draws its own tabs, so the
+  // journey moves between pages with page.goto, as the tabs do), and Turbo
+  // frames dropped (app_aware_frame_tag). The user agent, not the viewport,
+  // picks the variant, so the journey runs the same at both viewports. The last
+  // step opens the feed with the web user agent for the same angler and sees
+  // the web nav, so the "no web nav" checks cannot pass on a page that never
+  // renders nav at all.
+  test('iOS app variant: with the Turbo Native user agent, sign in, open feed, spots, a spot, the More menu, Account settings and Skipper; no web nav is rendered', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'angler' }]);
+    const spotName = `App Cove ${run}`;
+    // Private and the angler's own; a city skips geocoding. Only the name is
+    // asserted, never coordinates.
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: '27.41',
+      long: '-82.52', visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+
+    const expectNativeChrome = async (page: Page, where: string) => {
+      await expect(page.locator('body'), `${where}: body has the hotwire-native class`).toHaveClass(/(^|\s)hotwire-native(\s|$)/);
+      await expect(page.locator('.m3-app-bar'), `${where}: no web app bar`).toHaveCount(0);
+      await expect(page.locator('.m3-bottom-nav'), `${where}: no web bottom nav`).toHaveCount(0);
+      await expectNoBrokenFrame(page);
+    };
+    const markSpot = (page: Page) => page.locator('.m3-fab--mark-spot');
+
+    // Feed: sign in on /users/sign_in (the shared helper waits for /feed).
+    const app = await signedInPage(browser, anglers.angler, { userAgent: NATIVE_USER_AGENT });
+    expect(await app.evaluate(() => navigator.userAgent)).toContain('Turbo Native');
+    await expect(app).toHaveURL(/\/feed$/);
+    await expectNativeChrome(app, '/feed');
+    await expect(app.locator("[aria-label='Filter feed by type']")).toBeVisible();
+    await expect(markSpot(app)).toBeVisible();
+    await expect(markSpot(app)).toContainText('Mark Spot');
+
+    // Spots: the angler's own spot is listed, and opens to its name.
+    await app.goto('/spots');
+    await expectNativeChrome(app, '/spots');
+    const card = app.locator('.m3-spot-card').filter({ hasText: spotName });
+    await expect(card).toBeVisible();
+    await card.locator(`a[href="/spots/${spot.id}"]`).first().click();
+    await expect(app).toHaveURL(new RegExp(`/spots/${spot.id}$`));
+    await expect(app.getByText(spotName).first()).toBeVisible();
+    await expectNativeChrome(app, '/spots/:id');
+
+    // More tab: /menu lists the destinations; Account settings offers the
+    // in-app account deletion the App Store requires.
+    await app.goto('/menu');
+    await expectNativeChrome(app, '/menu');
+    const menu = app.locator('.app-menu');
+    for (const label of ['Catches', 'Trips', 'Edit Profile', 'Account settings']) {
+      await expect(menu.locator('a.app-menu__item').filter({ hasText: label }).first()).toBeVisible();
+    }
+    await menu.locator('a.app-menu__item').filter({ hasText: 'Account settings' }).click();
+    await expect(app).toHaveURL(/\/users\/edit$/);
+    await expectNativeChrome(app, '/users/edit');
+    await expect(app.getByRole('button', { name: /delete account/i })).toBeVisible();
+
+    // Skipper opens with its prompt field; no prompt is sent. The Mark Spot
+    // button is hidden here (show_mark_spot_fab?).
+    await app.goto('/ai/fishing_guide');
+    await expectNativeChrome(app, '/ai/fishing_guide');
+    await expect(app.locator('md-outlined-text-field#prompt-input[label="Ask Skipper"]')).toBeVisible();
+    await expect(markSpot(app)).toHaveCount(0);
+
+    // Control: the same angler with the web user agent does get the web nav.
+    const web = await signedInPage(browser, anglers.angler);
+    await expect(web.locator('body')).not.toHaveClass(/(^|\s)hotwire-native(\s|$)/);
+    if (isMobile(testInfo)) {
+      await expect(web.locator('.m3-bottom-nav')).toBeVisible();
+    } else {
+      await expect(web.locator('.m3-app-bar__nav')).toBeVisible();
+    }
+  });
+
+  // QA (S2F-131): the unhappy side of the app variant. A signed-out shell is
+  // sent to the native sign-in screen (still no web nav), another angler's
+  // private spot stays hidden under the native user agent (not listed, and a
+  // direct link answers exactly like a missing id, without its name), and the More tab offers no Admin entry to a plain angler.
+  test('iOS app variant: signed out goes to sign-in, another angler\'s private spot stays hidden, and the More menu has no Admin entry', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'other' }]);
+    const hiddenName = `Hidden Inlet ${run}`;
+    const hidden = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: hiddenName, lat: '27.38',
+      long: '-82.55', visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+
+    const expectNativeChrome = async (page: Page, where: string) => {
+      await expect(page.locator('body'), `${where}: body has the hotwire-native class`).toHaveClass(/(^|\s)hotwire-native(\s|$)/);
+      await expect(page.locator('.m3-app-bar'), `${where}: no web app bar`).toHaveCount(0);
+      await expect(page.locator('.m3-bottom-nav'), `${where}: no web bottom nav`).toHaveCount(0);
+    };
+
+    // Signed out: the shell's feed tab lands on the native sign-in screen.
+    const guest = await (await newVisitor(browser, { userAgent: NATIVE_USER_AGENT })).newPage();
+    await guest.goto('/feed');
+    await expect(guest).toHaveURL(/\/users\/sign_in$/);
+    await expectNativeChrome(guest, '/users/sign_in (signed out)');
+    await expect(guest.locator('input[type="password"]').first()).toBeVisible();
+
+    // Another angler under the native user agent: the private spot is neither
+    // listed nor reachable by its id.
+    const app = await signedInPage(browser, anglers.other, { userAgent: NATIVE_USER_AGENT });
+    await app.goto('/spots');
+    await expectNativeChrome(app, '/spots (other angler)');
+    await expect(app.getByText(hiddenName)).toHaveCount(0);
+    // A direct link answers exactly like an id that does not exist: back to
+    // the spots list with "Record not found", the name never shown.
+    for (const id of [hidden.id, 2_000_000_000]) {
+      await app.goto(`/spots/${id}`);
+      await expect(app, `/spots/${id === hidden.id ? ':private' : ':missing'} goes back to the list`).toHaveURL(/\/spots$/);
+      await expect(app.getByText('Record not found').first()).toBeVisible();
+      await expectNativeChrome(app, '/spots after a refused spot');
+      await expect(app.getByText(hiddenName)).toHaveCount(0);
+    }
+
+    // More tab: a plain angler gets no Admin entry, but does get Sign Out.
+    await app.goto('/menu');
+    await expectNativeChrome(app, '/menu (plain angler)');
+    const menu = app.locator('.app-menu');
+    await expect(menu.locator('a.app-menu__item').filter({ hasText: 'Account settings' })).toBeVisible();
+    await expect(menu.locator('a[href="/admin"]')).toHaveCount(0);
+    await expect(menu.getByRole('button', { name: /sign out/i })).toBeVisible();
+
+    // The owner, same user agent, does see and open it (so the hiding above is
+    // about who asks, not a spot that never rendered).
+    const owner = await signedInPage(browser, anglers.owner, { userAgent: NATIVE_USER_AGENT });
+    await owner.goto(`/spots/${hidden.id}`);
+    await expectNativeChrome(owner, '/spots/:id (owner)');
+    await expect(owner.getByText(hiddenName).first()).toBeVisible();
   });
 });

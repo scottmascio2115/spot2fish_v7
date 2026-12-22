@@ -47,6 +47,46 @@ RSpec.describe 'Home', type: :request do
       expect(response.body).to include('data-us-map-teaser-value="true"')
       expect(response.body).to include(public_spots_map_path)
     end
+
+    it 'remembers a known ref for the sign-up that may follow, without changing the page' do
+      get root_path(ref: 'catch_share')
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('data-controller="auth-toggle"')
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
+
+    it 'renders for an unknown ref and remembers nothing' do
+      get root_path(ref: 'newsletter')
+
+      expect(response).to have_http_status(:ok)
+      expect(session[:signup_ref]).to be_nil
+    end
+
+    it 'keeps the remembered ref when the visitor comes back without one' do
+      get root_path(ref: 'catch_share')
+      get root_path
+
+      expect(session[:signup_ref]).to eq('catch_share')
+    end
+
+    # Runtime env (S2F-125): layouts/_meta reads ENV['GOOGLE_SITE_VERIFICATION'].
+    it 'renders the google-site-verification meta tag only when GOOGLE_SITE_VERIFICATION is set' do
+      allow(ENV).to receive(:[]).and_call_original
+      verification_tags = lambda do |value|
+        allow(ENV).to receive(:[]).with('GOOGLE_SITE_VERIFICATION').and_return(value)
+        get root_path
+        expect(response).to have_http_status(:ok)
+        response.parsed_body.css('meta[name="google-site-verification"]')
+      end
+
+      set = verification_tags.call('test-verification-token')
+      expect(set.size).to eq(1)
+      expect(set.first['content']).to eq('test-verification-token')
+
+      expect(verification_tags.call(nil)).to be_empty
+      expect(verification_tags.call('')).to be_empty
+    end
   end
 
   describe 'static pages' do

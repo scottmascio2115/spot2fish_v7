@@ -1,0 +1,30 @@
+<%# S2F-151 (personal_bests): the owner's "Your species" list on their own
+    logbook only. Outside the catches frame, so paging the list never re-renders
+    it. Rows come from PersonalBests#species_summary (no spot fields). %>
+<% number = ->(value) { number_with_precision(value, precision: 2, strip_insignificant_zeros: true) } %>
+<details id="your_species" class="m3-species-summary">
+  <summary class="m3-species-summary__summary">
+    <%= m3_icon('emoji_events') %> Your species · <%= rows.size %>
+  </summary>
+  <ul class="m3-species-summary__list">
+    <% rows.each do |row| %>
+      <li class="m3-species-summary__row">
+        <strong class="m3-species-summary__name">
+          <% if row.best? %>
+            <%= link_to capitalize_name(row.name), catch_path(row.best_id) %>
+          <% else %>
+            <%= capitalize_name(row.name) %>
+          <% end %>
+        </strong>
+        <span class="m3-species-summary__count">· <%= pluralize(row.catch_count, 'catch') %></span>
+        <p class="m3-spot-card__meta mb-0">
+          <% if row.best? %>
+            Best: <%= row.length ? "#{number.(row.length)} in" : '—' %> · <%= row.weight ? "#{number.(row.weight)} lb" : '—' %> · <%= row.caught_at.strftime('%b %-d, %Y') %>
+          <% else %>
+            No size logged yet
+          <% end %>
+        </p>
+      </li>
+    <% end %>
+  </ul>
+</details>
