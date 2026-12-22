@@ -78,6 +78,13 @@ test.describe('every public page, as a guest', () => {
     });
   }
 
+  // S2F-171. Reads the frame's address only: YouTube does not have to answer.
+  test('the landing page embeds its video from the no-cookie address', async ({ page }) => {
+    await expectPage(page, '/', (p) => p.locator('form[action="/users"]'));
+    await expect(page.getByTitle('Spot2Fish demo video')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    await expect(page.locator('iframe[src*="//www.youtube.com"]')).toHaveCount(0);
+  });
+
   // Pages whose address depends on the data: reached by the links a visitor
   // (or a crawler) follows from the directory and the species index.
   test('a state hub, a city hub and a spot page render from the directory links', async ({ page }) => {

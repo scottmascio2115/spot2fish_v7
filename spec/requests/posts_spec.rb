@@ -84,6 +84,15 @@ RSpec.describe 'Posts', type: :request do
       expect(response.body).to include('<iframe')
     end
 
+    it "embeds a Vimeo link with Vimeo's tracking turned off" do
+      vimeo_post = create(:post, user: user, body: 'Watch this', link_url: 'https://vimeo.com/123456789')
+      get feed_path
+
+      frames = response.parsed_body.css('.m3-post-card__embed iframe').pluck('src')
+      expect(frames).to eq(['https://player.vimeo.com/video/123456789?dnt=1'])
+      expect(vimeo_post.reload.link_url).to eq('https://vimeo.com/123456789')
+    end
+
     it 'renders a blog post as a link card, not an iframe' do
       create(:post, user: user, body: 'Read this', link_url: 'https://example.com/post',
                     link_title: 'A Great Read')
