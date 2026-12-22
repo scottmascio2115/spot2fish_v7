@@ -26,6 +26,19 @@ class HiddenAuthors
          .where.not(id: UserSpot.spot_ids_of(smoke_account_ids))
   end
 
+  # The per-type rule every feed pool and #hydrate apply: trophies by the
+  # winning catch's angler, recasts by the recaster and by the recast post's
+  # author (the join Recast.visible makes), spots by owner, anything else
+  # (posts, catches) by its own user_id.
+  def exclude_from(scope)
+    case scope.model.name
+    when 'Trophy' then exclude(scope.joins(:catch), :catches)
+    when 'Recast' then exclude(exclude(scope.joins(:post)), :posts)
+    when 'Spot' then exclude_owners(scope)
+    else exclude(scope)
+    end
+  end
+
   private
 
   def user_id_condition(table, ids)
