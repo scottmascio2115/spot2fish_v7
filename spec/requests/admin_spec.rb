@@ -1021,6 +1021,133 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Shared catch signups (S2F-164): admin-only, shown whatever the catch_share_link flag stage.
+    describe 'the shared catch signups section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+      # Signed up long ago, so the admin is not one of the week's signups.
+      let(:admin) { create(:user, :admin, created_at: now - 1.year) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#catch-share-signups')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      it 'dashboard shows the shared catch signups panel' do
+        active = create(:user, created_at: now - 1.day, signup_source: 'catch_share')
+        create(:catch, :spotless, user: active, created_at: now - 1.hour)
+        create(:user, created_at: now - 2.days, signup_source: 'catch_share')
+        create(:user, created_at: now - 20.days, signup_source: 'catch_share')
+        create_list(:user, 2, created_at: now - 3.days)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Shared catch signups')
+        expect(tiles(section)).to eq(
+          'From shared links (last 7 days)' => '2', 'All signups (last 7 days)' => '4',
+          'From shared links (total)' => '3', 'Of that total, active' => '1'
+        )
+        # Rendered right before the blog views panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('catch-share-signups')).to eq(ids.index('blog-views') - 1)
+      end
+
+      it 'shared catch signups hint says what is and is not counted' do
+        get admin_root_path
+
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'New accounts that came from a shared catch link. Active = logged a catch, saved a spot or posted a bite ' \
+          'report. Counting started on December 22, 2026 and includes accounts not yet confirmed. Not counted: ' \
+          'anyone who opens the link in one browser and signs up in another (or in the iOS app), and visitors whose ' \
+          'browser sends Do Not Track or Global Privacy Control. Excludes test and house accounts.'
+        )
+      end
+
+      it 'shared catch signups shows zeros' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:catch_share_link, anything).and_return(false)
+        create(:user, created_at: now - 1.day)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'From shared links (last 7 days)' => '0', 'All signups (last 7 days)' => '1',
+          'From shared links (total)' => '0', 'Of that total, active' => '0'
+        )
+      end
+
+      it 'shared catch signups shows counts only' do
+        angler = create(:user, display_name: 'SharedName', email: 'shared@example.com', created_at: now - 1.day,
+                               signup_source: 'catch_share')
+        fish = create(:fish, name: 'Secretfin Trout')
+        create(:catch, :spotless, user: angler, fish: fish, created_at: now - 1.hour)
+
+        get admin_root_path
+
+        expect(tiles(section)['Of that total, active']).to eq('1')
+        expect(section.to_html).not_to include(angler.display_name, angler.email, 'Secretfin Trout')
+        expect(section.css('a, table, li, img, [href], [src]')).to be_empty
+        expect(tiles(section).values).to all(match(/\A\d+\z/))
+      end
+
+      # The whole path: the word the shared link stores is the word the panel
+      # reads, and what a new account gets by itself (the crew follow) is not activity.
+      it 'shared catch signups counts a real signup from a shared link, active once it logs a catch' do
+        create(:user, :founder)
+        sign_out admin
+        get root_path(ref: 'catch_share')
+        perform_enqueued_jobs do
+          post user_registration_path, params: {
+            user: { email: 'linked@example.com', password: 'password', password_confirmation: 'password',
+                    agreed_to_terms: '1', birthdate: '1990-01-15' }
+          }
+        end
+        angler = User.find_by!(email: 'linked@example.com')
+        expect(angler.following).to be_present
+        sign_out :user
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section).values).to eq(%w[1 1 1 0])
+
+        create(:catch, :spotless, user: angler)
+        get admin_root_path
+
+        expect(tiles(section).values).to eq(%w[1 1 1 1])
+      end
+
+      it 'refuses the dashboard, shared catch signups included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Shared catch signups')
+      end
+
+      it 'sends a signed-out visitor to sign in without the shared catch signups' do
+        sign_out admin
+
+        get admin_root_path
+
+        expect(response).to redirect_to(new_user_session_path)
+        expect(response.body).not_to include('Shared catch signups')
+      end
+    end
+
     describe 'the engagement page' do
       include ActiveSupport::Testing::TimeHelpers
 
