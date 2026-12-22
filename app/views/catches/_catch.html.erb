@@ -48,8 +48,8 @@
                                                      share_url_value: catch_share_url(CatchShare.token_for(catch)) } do %>
                 <button type="button" class="m3-btn m3-btn--outlined" data-action="share#share"
                         aria-label="Share <%= capitalize_name(catch.fish.name) %>"><%= m3_icon('share') %> Share</button>
-                <span class="m3-share__status" role="status" data-share-target="status"></span>
-                <input type="text" class="m3-share__link" readonly hidden autocomplete="off"
+                <span class="m3-spot-card__meta m3-share__status w-100 mb-0" role="status" data-share-target="status"></span>
+                <input type="text" class="m3-share__link w-100" readonly hidden autocomplete="off"
                        aria-label="Link to this catch" data-share-target="field">
               <% end %>
             <% end %>
