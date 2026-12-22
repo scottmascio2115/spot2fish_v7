@@ -54,6 +54,12 @@ jobs:
         # Was its own workflow (test-hygiene.yml); one runner fewer per commit.
         if: ${{ !cancelled() }}
         run: bin/test-hygiene
+      - name: Agent and skill contracts (prompts, handoffs, gate scripts agree)
+        # Here and not only in ci.yml, which skips a change that touches only
+        # prompts and docs. Plain Ruby: --options skips .rspec, whose
+        # spec_helper needs the app and its database.
+        if: ${{ !cancelled() }}
+        run: bundle exec rspec --options /dev/null spec/agent_loop/contracts
 
   js:
     name: ESLint + tsc

@@ -38,11 +38,12 @@ Where it comes from:
 
 | Source | Read by | Untrusted parts |
 | --- | --- | --- |
-| Sentry issues and events | `triager`, `release-watcher`, `bin/sentry-sync` | title, culprit, message, breadcrumbs, tags, request, user context |
+| Sentry issues and events | `triager`, `release-watcher`, `flag-reviewer-break`, `bin/sentry-sync` | title, culprit, message, breadcrumbs, tags, request, user context |
 | App Store reviews, support mail | `feedback-analyst` | all of it |
 | Reported posts, spots, catches, comments | `moderation-assistant` | all of it |
 | Web pages, advisories, changelogs, videos | `brainstormer`, `maintainer`, `seo-writer`, `starter-feed-curator` | all of it |
 | Other fishing apps' pages and store reviews, fishing news sites | `market-scout` | all of it |
+| Card, idea, Sentry and PR text a public post is drafted from | `announcer` | whatever it quotes from the sources above |
 | PR comments and reviews from anyone but Scott | every agent that reads a PR | all of it |
 | Ideas from `Source: triager`, `feedback`, `release` or `market` | `product-judge`, `refiner`, `developer`, `reviewer` | Problem, Proposal, Evidence, Risks: an agent wrote them from untrusted text |
 

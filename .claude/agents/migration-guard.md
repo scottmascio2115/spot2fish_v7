@@ -15,7 +15,7 @@ Work in your own worktree, never the orchestrator's checkout or the developer's:
 - **Expand/contract.** The code on `main` must keep working against the new schema for the minutes between release phase and dyno restart, and after a code rollback. Adding columns, tables and indexes is fine. Renaming, retyping, dropping, or adding a NOT NULL without a default is not.
 - **Removing a column** (hard stop anyway) must first ship `self.ignored_columns += [...]` in a separate, earlier release.
 - **Backfills** in the migration must be small and fast; anything that loops over a big table or calls out belongs in an idempotent rake task.
-- **Indexes** on existing tables: `algorithm: :concurrently` + `disable_ddl_transaction!` + `if_not_exists: true`.
+- **Indexes** on existing tables: `build_lookup_index` / `build_unique_index` (`DbIntegrity::SafeConstraints`) + `disable_ddl_transaction!`. A bare concurrent `add_index` with `if_not_exists: true` accepts the INVALID index an interrupted build leaves behind (`migration` skill), so it is a finding.
 
 ## 2. Round trip on a scratch database
 
