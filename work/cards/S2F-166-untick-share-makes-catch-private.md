@@ -1,7 +1,7 @@
 ---
 id: S2F-166
 title: Unticking "Share this catch with your crew" makes the catch private
-status: in_checks
+status: ready_to_release
 idea: I-120
 branch: card/S2F-166-untick-share-makes-catch-private
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 409
 ---
 
@@ -143,3 +143,28 @@ Local gates, both run and both red here, neither traced to this change:
 Not from this card (the form's two lines do not cause it): opening `/catches/new` directly and saving shows the success message but leaves a page with only the "Log a Catch" heading, no form or list.
 
 Verdict: pass
+
+## Risk
+Verdict: auto_merge
+
+History: 2026-12-22 round 1 auto_merge/low on `21949ca2`.
+
+Head `21949ca2cd797f2b1b325419f780dcbbc0087e3f` against origin/main `f5ff5f3b` (PR 409: mergeable, clean, base is current main).
+
+- Tier low, 0 structural points, no factors. 4 files, 106 lines.
+- Changed-line coverage 100% (0 of 0 executable lines; tier needs 80%). The app change is ERB, which SimpleCov does not measure, so the ratio says nothing about it. Its proof is the request spec "turns a shared catch private..." (Dev and Review saw it fail without the fix) and the journey "logbook: unticking share makes a shared catch private" (CI `Playwright e2e` green).
+- Gaps: none.
+- Hard stops: none.
+- Local run: non-system specs in 3 parallel groups (own test database and SimpleCov command name each, results merged; `spec/redis` in group 1): 5808 examples, 0 failures, 63 pending. System specs were left out locally (cloud session) and rest on CI: `RSpec (system)` green.
+- CI on this head: `CI gate` success; no failed check (the skipped "Already passed on its pull request?" jobs are expected).
+- Sanity check: diff read; the change only narrows who can see a catch. No raise.
+
+## Privacy
+Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...21949ca2). HIGH 0 / MEDIUM 0 / LOW 0.
+- The hidden 0 comes before the box, so ticked still wins; unticked sends only 0. `catch_params`, owner scoping and partial updates are unchanged.
+- Turning a catch private now reaches TrophyAwarder and TrophyBeatenNotice as designed.
+- Outside the diff: catches owners tried to unshare before this fix are still public and cannot be told apart from ones shared on purpose. Scott's call whether to tell anglers.
+
+## Release
+Before merge (2026-12-22): live is Heroku v267, commit f5ff5f3b681201018b1ea96ef9b90713f18943f9 (rollback target). `bin/release-watch slot` free; 6th of 6 code releases today.
+2026-12-22: PR 409 squash-merged as `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab` (10:49:06Z), head `21949ca2`; re-checked on that sha: hard stops none, `CI gate` success, base was current main. Release pending (release-watcher).

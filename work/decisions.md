@@ -517,3 +517,5 @@ the bottom. Format:
 - 2026-12-22 orchestrator: S2F-166 approved, in_dev.
 - 2026-12-22 orchestrator: S2F-166 PR 409 head 21949ca2; review, QA and visual run at the same time because a live privacy bug waits. S2F-164 QA pass, head d2d97d5c; in_checks, released after the cap resets.
 - 2026-12-22 orchestrator: S2F-166 at 21949ca2: review approve, QA pass, visual pass, CI gate success; in_checks: risk, privacy.
+- 2026-12-22 orchestrator: S2F-166 at 21949ca2: privacy 0 findings, risk auto_merge/low; ready_to_release. S2F-160 privacy audit: 2 LOW, both go to S2F-162.
+- 2026-12-22 releaser: S2F-166 (PR 409) merged as 32868fd3; rollback target Heroku v267 (f5ff5f3b); 6th of 6 code releases today; to the release-watcher.
