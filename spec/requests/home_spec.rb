@@ -181,6 +181,30 @@ RSpec.describe 'Home', type: :request do
         expect(section('Automatically Collected Information').last).to eq(google_analytics)
       end
 
+      it 'privacy policy names Google Analytics as the only third-party tracking' do
+        expect(section('Does our site allow third-party behavioral tracking?')).to eq(
+          ['We do not allow third-party advertising on Spot2fish. The only third-party tracking is Google ' \
+           'Analytics, described under "Automatically Collected Information" above.']
+        )
+      end
+
+      it 'privacy policy says cookies are also used through Google Analytics' do
+        expect(section("Do we use 'cookies'?").first).to start_with(
+          'We use cookies and similar technologies to operate the service, such as keeping you signed in, and, ' \
+          'through Google Analytics, to see how people use it. You can choose to have your computer warn you'
+        )
+        expect(policy.text).not_to include('technologies that are necessary to operate the service')
+      end
+
+      it 'privacy policy lists Google Analytics among the service providers' do
+        providers = policy.css('li').map { |item| item.text.squish }
+        sentry = providers.index('Sentry, which we use for error monitoring and diagnostics; and')
+
+        expect(providers[sentry - 1]).to eq('Google Analytics, which measures how people find and use Spot2fish;')
+        expect(providers[sentry - 2]).to start_with('Our cloud file-storage provider')
+        expect(providers[sentry + 1]).to start_with('Our email delivery provider')
+      end
+
       it 'privacy policy shows the new last edited date' do
         expect(policy.text.squish).to include('Last Edited on 2026-12-22')
         expect(policy.text).not_to include('2026-06-15')
