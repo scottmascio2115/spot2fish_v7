@@ -2435,3 +2435,96 @@ test.describe('angler journeys', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// S2F-154 (personal_bests, I-121): a species ranks by weight once it has a
+// weight-only catch, and a heavier fish of the same length names both
+// measures. Its own block, so sibling cards editing the journeys above do not
+// collide with it.
+test.describe('personal bests mixed measures (S2F-154)', () => {
+  // Logs a catch from the logbook's own form (the page stays put and the stream
+  // updates the cards in place). Blank weight or length is left empty.
+  const logFromLogbook = async (page: Page, species: string, sizes: { weight?: string; length?: string }) => {
+    await page.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+    const picker = page.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(species);
+    await picker.locator('[role="option"]').filter({ hasText: species }).click();
+    await page.locator('.m3-catch-details__summary').click();
+    if (sizes.weight) await typeInto(page, '#catch_weight', sizes.weight);
+    if (sizes.length) await typeInto(page, '#catch_length', sizes.length);
+    await submitForm(page, page.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+  };
+
+  // Once `card` is on the page (the stream arrived), the newest snackbar (the
+  // stream prepends it) is the save notice alone: no personal best line. The
+  // snackbars remove themselves, so a later "not.toContainText" proves nothing.
+  const expectPlainNotice = async (page: Page, card: Locator) => {
+    await expect(card).toHaveCount(1);
+    await expect(page.locator('#flash .m3-snackbar').first()).toHaveText(/^\s*Catch was successfully logged\.\s*$/);
+  };
+
+  // A card by the meta line it prints ("6.0 lb · 22.0 in", "5.0 lb", "— · 9.0 in").
+  const cardBy = (page: Page, sizes: { weight?: string; length?: string }) => {
+    const cards = page.locator('turbo-frame[id^="catch_"]');
+    const w = sizes.weight ? `${sizes.weight}(\\.0)? lb` : '—';
+    const text = sizes.length ? `${w} · ${sizes.length}(\\.0)? in\\b` : `${w}(?!\\s*·)`;
+    return cards.filter({ hasText: new RegExp(text) });
+  };
+
+  test('personal bests: a heavier fish of the same length names both measures', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+
+    await navigate(angler, testInfo, '/catches');
+    await logFromLogbook(angler, species, { length: '18' });
+    await expectFlash(angler, 'Catch was successfully logged.');
+    await logFromLogbook(angler, species, { weight: '6', length: '22' });
+    await expectFlash(angler, 'Catch was successfully logged.');
+    await expect(chip(cardBy(angler, { weight: '6', length: '22' }))).toBeVisible();
+
+    // Same length, heavier: the line names length and weight of both catches.
+    await logFromLogbook(angler, species, { weight: '7', length: '22' });
+    await expectFlash(angler, new RegExp(
+      `New personal best ${species}: 22 in, 7 lb \\(was 22 in, 6 lb, [A-Z][a-z]+ \\d{4}\\)\\.`));
+    await expect(chip(cardBy(angler, { weight: '7', length: '22' }))).toBeVisible();
+    await expect(chip(cardBy(angler, { weight: '6', length: '22' }))).toHaveCount(0);
+    await expect(chip(cards)).toHaveCount(1);
+
+    // Equal on both: still a tie, and the line names the length alone.
+    await logFromLogbook(angler, species, { weight: '7', length: '22' });
+    await expectFlash(angler, `Ties your personal best ${species}: 22 in.`);
+    await expect(chip(cards)).toHaveCount(1);
+  });
+
+  test('personal bests: a length-only catch never takes the chip from a weight-only best', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+
+    await navigate(angler, testInfo, '/catches');
+    await logFromLogbook(angler, species, { weight: '5' });
+    await expectFlash(angler, 'Catch was successfully logged.');
+
+    // A 9 in length-only catch: no line, and the chip goes to the 5 lb catch.
+    await logFromLogbook(angler, species, { length: '9' });
+    await expectPlainNotice(angler, cardBy(angler, { length: '9' }));
+    await expect(chip(cardBy(angler, { weight: '5' }))).toBeVisible();
+    await expect(chip(cardBy(angler, { length: '9' }))).toHaveCount(0);
+
+    // However long.
+    await logFromLogbook(angler, species, { length: '60' });
+    await expectPlainNotice(angler, cardBy(angler, { length: '60' }));
+    await expect(chip(cardBy(angler, { length: '60' }))).toHaveCount(0);
+
+    await angler.reload();
+    await expect(chip(cards)).toHaveCount(1);
+    await expect(chip(cardBy(angler, { weight: '5' }))).toBeVisible();
+  });
+});

@@ -164,6 +164,20 @@ RSpec.describe 'Feed', type: :request do
         expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
       end
 
+      # S2F-154: the ranking measure is decided from what the crew can see.
+      it "the crew PB chip follows the public catches' ranking measure" do
+        land(followed, pike, 8)
+        nine = land(followed, pike, 9)
+        secret = land(followed, pike, nil, public: false, weight: 5)
+
+        get feed_path(type: 'catches')
+        expect(chip_frame_ids).to eq(["catch_#{nine.id}"])
+
+        secret.update!(public: true)
+        get feed_path(type: 'catches')
+        expect(chip_frame_ids).to eq(["catch_#{secret.id}"])
+      end
+
       it 'with personal_bests off: no PB chip in the feed' do
         flag_off!
         land(followed, pike, 10)
