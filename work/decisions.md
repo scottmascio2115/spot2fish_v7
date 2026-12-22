@@ -524,3 +524,5 @@ the bottom. Format:
 - 2026-12-22 S2F-152 round 2: review approve (app diff identical, both sides kept), QA pass (test-only commit -> head b02a5344), privacy no findings; Visual carries over (app diff unchanged). Risk re-score next.
 - 2026-12-22 S2F-152 ready_to_release at b02a5344 (risk auto_merge/medium, CI gate green). Waits for the 05:00Z cap reset; first in line per agreement with the test-suite and catch-share threads.
 - 2026-12-22 slot order changed by sibling threads: S2F-166 (catch privacy fix) takes today's last slot; after the 05:00Z reset S2F-138 goes first, then S2F-152 (PR 404). Accepted: both are privacy fixes.
+- 2026-12-22 12:47Z Scott: bypass release quotas, finish and deploy all work in flight. Max releases/day no longer holds today; one-at-a-time + watches still apply. PR 404 second after the test-suite thread's PR 406.
+- 2026-12-22 S2F-152 round 3 (head 9c6bc94f): review approve (identity same), QA pass, risk auto_merge/medium, CI gate green -> ready_to_release; queued second after S2F-138 (PR 406).

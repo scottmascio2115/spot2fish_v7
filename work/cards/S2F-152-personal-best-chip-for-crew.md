@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [feed, spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 2, refine: 1 }
 risk: auto_merge/medium # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 404
 ---
@@ -74,130 +74,61 @@ Written test-first by the developer: e2e for what a person sees, a request spec 
 - 2026-12-21 judge: revise (gate 1 round 1): flag class ruled `ui` with non-owner ranking on public, not-under-review catches only (Judge: lines under Design decisions). Fixes: 1) Rewrite criterion 2: to a viewer who is not the owner, the chip ranks only the owner's public, not-under-review measured catches (winner and two-catch count); the owner's own view keeps the full ranking. Verify needs at least: "a public catch beaten only by a private catch shows the chip to others and nothing of the private catch", "a public catch beaten by a catch under review shows the chip to others", "one public measured catch plus a private one shows no chip to others", "the owner sees the chip on their private PB and not on the public catch it beats", "making a bigger catch private does not change what others see". 2) Replace the design bullet "The ranking for a public catch counts the owner's private and under-review catches too" with the Judge: implementation line (`for_catches(catches, viewer:)`, one query), and add spec/services/personal_bests_spec.rb examples for the viewer filter. 3) Add S2F-150's two "no chip yet" guard examples to Notes as edited in place (not deleted). 4) Delete the Open questions section (answered). Everything else is approved as written: 5 criteria, real Verify paths, feed seed/anchor untouched and checked by criterion 5, one batched query, no registry edit, hard_stop [].
 - 2026-12-21 judge: approve (gate 1 round 2): round-1 fixes 1 to 4 landed (criterion 2 rewritten with all five required examples; viewer-filter design line and personal_bests_spec unit examples; S2F-150's guard examples edited in place, per Notes; Open questions removed). The one remaining gap, `.for_catches` named without `viewer:` in criterion 3 and in the controller design line, is fixed by a Judge: line instead of a third round. A second Judge: line pins down the "making a bigger catch private" example. 5 criteria, flag personal_bests (ui), hard_stop []. Invariants are in Notes (spot privacy, feed seed/anchor, N+1, ensure_eula!). Starts only after S2F-150 merges, because that card creates app/services/personal_bests.rb.
 
-<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts
+History: round 1 (2026-12-22), catch-up onto 4623cd2a (S2F-137 #391, S2F-151 #403), conflicts in docs/app_map.yml + e2e/journeys.spec.ts, resolved, new head 7d54ac2c. Round 2 (2026-12-22), catch-up onto 32868fd3 (S2F-163 #397, S2F-166 #409), below.
 
-## Dev
-- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/404 (branch `card/S2F-152-personal-best-chip-for-crew`, head 9a8666b5; red commit 9dd21a7c, code 9a8666b5)
-- Quick checks passed 2026-12-22: `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code --base origin/main`, `bin/app-map --check`, `bin/changed-lines-coverage --only ruby` (13/13 lines, 6/6 arms). No `app/javascript/` change, no mutation subject touched. Touched specs pass with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (278 examples each).
-- CI gate on head 9a8666b5: green (2026-12-22; every check succeeded or was skipped as not applicable).
-- Red first (before any app code, at 9dd21a7c):
-  - `bin/rspec spec/services/personal_bests_spec.rb spec/helpers/catches_helper_spec.rb` -> 11 failures, each `ArgumentError: wrong number of arguments (given 2, expected 1)` (no `viewer:` on `for_catches`): the 5 new viewer-filter examples, the one-query example, and the S2F-150 calls given `viewer:`.
-  - `bin/rspec spec/requests/feed_spec.rb -e 'personal bests'` -> 5 of 6 failed, e.g. "shows the PB chip on a crew member's public personal best": `expected collection contained: ["catch_13", "catch_15"]` got `[]`; "Catches view shows the PB chip": expected `["catch_10"]` got `[]`; "the PB chip shows nothing about the beaten catch": expected `["catch_4"]` got `[]`; N+1 example: expected 9 got 0; seed/anchor example: `expected [].present? to be truthy`. (Flag-off example passed: it guards the old behaviour.)
-  - `bin/rspec spec/requests/catches_spec.rb spec/requests/profiles_spec.rb spec/requests/personal_bests_qa_spec.rb` -> 7 failures: profile "shows the PB chip" expected `["catch_36"]` got `[]`; profile N+1 expected 5 got 0; QA owner profile expected `["catch_30"]` got `[]`; catch page "another angler's public PB shows the chip" expected `["catch_122"]` got `[]`; "beaten only by a private catch", "beaten by a catch under review", "making a bigger catch private" each expected the shown catch's frame, got `[]`. ("one public measured catch plus a private one shows no chip to others" and "the owner sees the chip on their private PB..." passed before the code: both are guards that turn red if the viewer filter is dropped or applied to the owner.)
-  - `bin/e2e e2e/journeys.spec.ts -g "crew sees the PB chip"` -> both viewports: `expect(locator).toBeVisible() failed ... element(s) not found` at `chip(card(crew, '15'))` (the 15.0 in card was on the page, without the chip).
-- bin/e2e: `bin/e2e --no-build e2e/journeys.spec.ts -g "personal bests"` -> 4 passed (the new journey and S2F-150's, desktop and mobile).
-- Spec fixes after the red commit (mine, in 9a8666b5): the one-query example now expects 11 PBs (the viewer's own crappie PB is their private 30 in, the other anglers' their public 12 in; I had miscounted 9); "queries nothing for an empty page" binds the lazy `user` outside the query counter; S2F-150's "marks only the PB of each angler and species" makes the other angler's two catches public so it still checks the same thing with `viewer: user`.
-- Edited in place, not deleted (per the Judge: tests line): `spec/requests/catches_spec.rb` "GET /catches/:id of another angler's public PB shows no chip yet" -> "... shows the chip"; `spec/requests/feed_spec.rb` "a public personal best shows no PB chip in the feed yet" -> "shows the PB chip on a crew member's public personal best". Also a third S2F-150 guard not named in the card, which contradicts criterion 1 (the owner sees the chip on their own profile): `spec/requests/personal_bests_qa_spec.rb` "the owner's own profile timeline shows no chip and runs no ranking query" -> "the owner's own profile timeline shows the chip on their public PB in one ranking query".
-- Files: `app/services/personal_bests.rb` (`for_catches(catches, viewer:)`, private `measured_for(viewer)`, new `for_viewer(viewer, catches)` = flag check + for_catches; `for_owner` passes `viewer:`), `app/controllers/feed_controller.rb`, `app/controllers/profiles_controller.rb`, `app/controllers/catches_controller.rb` (show only), `app/views/feed/index.html.erb` (`@feed_type` -> `feed_type`), `docs/app_map.yml` (feed, catches, profiles notes); specs `spec/services/personal_bests_spec.rb`, `spec/helpers/catches_helper_spec.rb`, `spec/requests/{feed,profiles,catches,personal_bests_qa}_spec.rb`, `e2e/journeys.spec.ts`. `docs/feature_flags.yml` not edited.
-- For the reviewer:
-  - `feed_type` is now a `helper_method` and the view reads it instead of `@feed_type`; the explicit `@feed_type = feed_type` line in `index` is gone (the method already memoized `@feed_type`). Reason: `FeedController` was at 99/100 class lines and `index` at 10/10, and adding the `@personal_bests` line had to fit without disabling a cop. `WelcomeBackCard` already called `feed_type`. No change to `feed_seed`, `:seed`, `:at` or any composer/source/ranker.
-  - `for_viewer` is a small addition beyond the card's literal controller line (`PersonalBests.for_catches(@items.grep(Catch), viewer: current_user)` guarded by the flag): the same thing in one call, so each call site stays one line under 120 columns. S2F-151 also edits `personal_bests.rb`; my change there is the `for_catches` signature, `measured_for`, `for_viewer` and comments.
-  - `viewer:` is a required keyword, so any new caller (e.g. S2F-151) must state who is looking; a nil viewer ranks like a non-owner.
-  - Admin viewing another angler's under-review catch page: it is a non-owner view, so that catch is ranked out and shows no chip there. Acceptable (admin moderation view), noted only.
-  - Privacy: I could not run the `/privacy-audit` agent from this session; manual read of the diff: the chip is the only new element, its markup is unchanged (species name + "PB"), `display_lat/long`, the owner-only spot line in `_catch.html.erb` and `viewable_by?` are untouched, and request specs assert no private notes, weight, length or "(was" text reaches another viewer.
+Merge (no rebase, no force-push) in /home/user/wt/S2F-152: old base 4623cd2a, old head b02a5344, new main 32868fd3, new head 9c6bc94f (`Merge origin/main into card/S2F-152-personal-best-chip-for-crew`, pushed).
 
-## Review
-History: round 1 (head 9a8666b5, diff d3538ca7..9a8666b5): approve, 0 findings, 2 optional. Round 2 (this one): re-review after the not-clean catch-up merge 7d54ac2c onto main 4623cd2a.
+Conflicted files: none. Git auto-merged everything; no hand edits. Overlaps checked: `e2e/journeys.spec.ts` (main S2F-166 added "logbook: unticking share makes a shared catch private"; card's PB journeys unchanged), `spec/requests/catches_spec.rb` (S2F-166 share-untick examples added beside the card's PB examples, both kept), `docs/app_map.yml` (both sides' entries kept). S2F-163's migration `20261221120000_add_signup_source_to_users.rb` comes from main; the card has no migration, so `db/schema.rb` is main's unchanged.
 
-Verdict: approve
+Quick check on the merge (test DB spot2fish_test_s2f152_cu2, db:prepare ran S2F-163's migration): `bin/rspec` personal_bests, catches_helper, catches/feed/profiles/personal_bests_qa/signup_source request and add_signup_source migration specs: 335 examples, 0 failures; `bin/e2e e2e/journeys.spec.ts -g "personal bests|unticking share"`: 8 passed (S2F-150/151/152 PB journeys + S2F-166 journey, desktop and mobile); `bin/verify --fast` passed; `bin/lint` passed (migration guard: no new migrations).
 
-Shas: old base d3538ca7, old head 875bd96a, new main 4623cd2a (= merge-base of the new head with origin/main), new head 7d54ac2c2633664a582edc46fdcc5ee0ab3bfa44. `bin/catch-up-check` exits 1 (conflicts, and context moved in catches_controller.rb, journeys.spec.ts, catches_spec.rb, personal_bests_qa_spec.rb), so this was a full re-read rather than a `Diff identity: same`.
-
-Findings: none blocking.
-
-What was checked:
-- The card's change is unchanged in content. `git diff 4623cd2a 7d54ac2c` and `git diff d3538ca7 875bd96a` touch the same 13 files with the same stat (590+/51-). Their added and removed lines match file by file, including the four files the check flagged and docs/app_map.yml. The one exception is spec/requests/profiles_spec.rb, where a blank line moved (same content). The differences the check reported are context only: main's lines around the card's lines.
-- Both sides' intent is kept after the merge:
-  - app/services/personal_bests.rb: S2F-151's `species_summary_for` and `species_summary` call `winners` on the owner's own scope. They do not go through `for_catches`, so the required `viewer:` keyword does not affect them and the owner-only list ranks all their catches. Nothing in app/lib/spec calls `for_catches` without `viewer:`. `for_owner` still passes `viewer:`.
-  - app/controllers/catches_controller.rb: index keeps S2F-151's `@species_summary` (skipped on frame requests) next to `for_owner`. show is this card's `for_viewer` after `set_viewable_catch`.
-  - app/controllers/feed_controller.rb: S2F-137's HiddenAuthors filtering is in FeedSources, before `@items`. `@personal_bests` reads only `@items.grep(Catch)`, so blocked and smoke-test authors never reach the ranking input, and seed/anchor stay untouched. No `@feed_type` reader is left in app views. WelcomeBackCard's spec sets `@feed_type = feed_type` itself.
-  - docs/app_map.yml: the feed notes keep main's HiddenAuthors sentence, followed by this card's `@personal_bests` sentence. The catches and profiles notes are the same as in round 1 and still accurate.
-  - e2e/journeys.spec.ts: the S2F-151 journey ("Your species lists each species...") closes properly before the S2F-152 journey. Both are present.
-- CI gate on 7d54ac2c: completed, success (22 check runs succeeded, 1 skipped as not applicable).
-- Test order is unchanged: red 9dd21a7c, then code 9a8666b5, then QA 875bd96a, then the merge.
-
-Optional (carried from round 1, still open): app/helpers/catches_helper.rb:6-8 comment ("shows no chip there") is stale; app/services/personal_bests.rb:6-7 "private, public and under review alike" holds only for the owner's view.
-
-Review-only principles: 1 ok · 2 n/a · 3 ok · 4 n/a · 5 n/a · 6 ok (PB after composition; S2F-137 filtering upstream of @items) · 7 n/a · 8 n/a · 9 ok · 10 ok (HiddenAuthors and blocks filter before ranking input; non-owner ranking excludes under-review) · 11 ok · 12 ok (merge commit message carries no personal details)
-
-## Privacy
-
-privacy-auditor, 2026-12-22, PR 404 head 9a8666b542d4f3a982beaed0bcb650a84939bebc vs merge-base d3538ca7: **No findings (0/0/0).**
-- Non-owner ranking (`PersonalBests.measured_for`) limits other anglers' rows to public, not-under-review catches before ranking; winner and two-catch count both use that set, so private/reported catches don't affect the chip.
-- Photo moderation files a system Report, covered by the same filter. Admins rank as non-owners.
-- Blocks: catch page `hide_from_blocked!`; blocked header-only profile runs no query; blocker -> not found.
-- No coordinates, spot fields, routes, JSON or param lookups; no fragment caching of catch cards.
-- Not privacy: stale comment app/helpers/catches_helper.rb:6-8.
-
-## QA
-History: round 1 (2026-12-22) head 9a8666b5 -> test-only 875bd96a, pass; round 2 (2026-12-22, this one) after the catch-up merge with S2F-151 + S2F-137, head 7d54ac2c -> test-only b02a5344.
-
-Worktree /home/user/wt/S2F-152, test DB spot2fish_test_s2f152_qa2, e2e on PORT=3112 (Puma in test, real browser, desktop + mobile).
-
-| # | Criterion | Result | Evidence |
-|---|---|---|---|
-| 1 | Chip on a public PB in feed (All, Catches), profile (All, Catches), catch page; owner too; none on a non-PB public catch | pass | Named specs in feed_spec, profiles_spec, catches_spec pass. `bin/e2e e2e/journeys.spec.ts -g "personal bests\|..."`: "crew sees the PB chip on a public catch in the feed and on the profile, without the old record" passes desktop + mobile, beside S2F-150's and S2F-151's journeys (all 6 green). Round 1 manual/screenshots still stand (app code unchanged by the merge apart from S2F-151's lines). |
-| 2 | Non-owners rank on public, not-under-review catches only; owner keeps full ranking; nothing of the beaten catch | pass | Named unit/request specs pass (two Verify names are split string literals: catches_spec.rb:1205, personal_bests_spec.rb:218). Round-1 QA examples still pass. |
-| 3 | One PB query per feed/profile page | pass | "feed with several anglers' public catches raises no N+1", "profile timeline with many catches raises no N+1", unit one-query example pass (prosopite quiet; S2F-137's FeedSources/HiddenAuthors specs green in spec-for). |
-| 4 | Flag off: no chip, no PB query | pass | Three flag-off specs pass. |
-| 5 | Same seed/`at` -> same items, flag on/off | pass | "personal_bests does not change the composed page for a seed and anchor" passes on the merged FeedSources pools; diff still leaves seed/anchor/composer untouched. |
-
-S2F-151 coexistence (new, test-only commit b02a5344, `spec/requests/personal_bests_qa_spec.rb` "with the owner's Your species list (S2F-151)", 4 examples): owner with public 10 in, public 15 in, private 22 in crappie: the owner's "Your species" best link and logbook chip both point at the private 22 in; the crew sees the chip on the public 15 in on /feed, /feed?type=catches, /profiles/:id (All, Catches) and /catches/:id, never a species list, the private catch id, its length or notes; the crew's own logbook lists only their own species; the crew opening the owner's species link to the private best is redirected with no chip. Proven against origin/main app files: the crew example fails (no chip); the other 3 are guards that held before. `species_summary` calls `winners` directly and stays owner-only (rendered only in catches/index for current_user).
-
-Feed journeys also green desktop + mobile: logbook private/public reaches feed, logbook delete leaves crew feed, social (follow/report/block), recast (16 passed).
-
-Time: card specs (307 examples) pass with SPEC_CLOCK utc-midnight, month-end, year-end, leap-day; the new examples run inside the file's `travel_to`.
-
-Gates: no `config/mutation.yml` subject, no JS change. Ran `bin/verify --fast` (passed) and `bin/spec-for --no-system` (2837 examples, 0 failures, 63 pending: Azurite). System specs not run here (Chrome mismatch, see round 1); `CI gate` on b02a5344 is the full proof. Test-only commit pushed: re-score risk on the new head.
-
-Verdict: pass
-
-## Visual
-History: round 1 (2026-12-22), first visual review, branch head 875bd96a vs origin/main e59ede23.
-
-Setup: own worktree /home/user/wt/S2F-152-visual (removed), scratch DB spot2fish_visual_s2f-152 (dropped), port 3131 for both runs, `FEATURE_PERSONAL_BESTS=on` on both sides, dev login = Ruby (user 1, follows Captain Joe, user 12). Seeded data plus three Black Crappie catches for Captain Joe dated before the fixed feed anchor: public 13.0 in (catch 63), public 15.0 in (catch 64), private 17.0 in (catch 65). Baseline captured on main with `--update-snapshots`, then the branch compared twice with identical results.
-
-Pages (desktop Chrome + Pixel 7): default list (/, /discover, /feed?seed=1&at=..., /spots, /catches, /trophies, /trips, /profiles, /me/edit, /admin) plus /feed?type=catches&seed=1&at=1767225600, /profiles/12, /profiles/12?type=catches, /catches/64, /catches/63. 30 shots per run: 22 equal, 8 differ (the same 8 in both runs).
-
-Differences:
-- intended (criterion 1, "sees the PB chip ... in the Fishing Crew feed (All and Catches views), on the angler's profile timeline (All and Catches) and on its /catches/:id page"): the "PB" chip (trophy icon, tonal outline, accessible name "Personal best Black Crappie") appears next to the title of Captain Joe's public 15.0 in crappie on /feed (All), /feed?type=catches, /profiles/12 and /profiles/12?type=catches, desktop and mobile. The card gets about 6 px taller and the cards below move down by that much, which is the rest of the diff. /catches/64 shows the chip as well (the change is under the 1% threshold, so the comparison passed; checked in separate shots). No chip on the 13.0 in card or on /catches/63. Nothing from the private 17.0 in catch appears on any page. Chip markup and styling are the same as S2F-150's owner view. No overlap, clipping or horizontal scroll at 412 px (scrollWidth checked on every card page).
-- noise: /profiles/12 desktop y 713-724 and mobile y 1007-1012, the relative time on Captain Joe's post ("1 minute ago" vs "4 minutes ago"). It is rendered outside a `<time>` element, so the visual mask does not cover it. The value depends on when the shot is taken, and the diff is unrelated to this card.
-- pre-existing, not this card (same on main): the onboarding "Welcome aboard!" tour overlay greys the first viewport of /feed for the dev-login user, and its dialog is masked. On mobile /feed (All) the mask covers the top of the 15.0 in card, so the chip there is confirmed by its accessible name and not by the image. The "Mark Spot" FAB is fixed, so in full-page shots it sits over cards.
-
-Shots: /mnt/project-files/feature-loop-2026-12-21/S2F-152/ (feed-type-catches-seed-1-at-1767225600-{expected,actual,diff}-desktop.png, profiles-12-diff-desktop.png, profiles-12-type-catches-actual-mobile.png, catch-64-pb-{desktop,mobile}.png, catch-63-not-pb-{desktop,mobile}.png, feed-{all,catches}-{desktop,mobile}[-viewport].png, profile-catches-{desktop,mobile}[-viewport].png, noise-profile-relative-time-expected-desktop.png).
-
-Verdict: pass
-
-## Risk
-History: round 1 (2026-12-22) head 875bd96a: auto_merge/medium; round 2 (2026-12-22, this one, after the catch-up merge + QA test-only commit) head b02a5344: auto_merge/medium.
-
-Verdict: auto_merge
-
-- Head scored: `b02a53445241062919520667087084796095c3e8` (PR 404), against origin/main `f5ff5f3b` (merge base `4623cd2a`). The verdict is for this exact head.
-- Tier: medium, 30 structural points: feed +10 (`app/controllers/feed_controller.rb`, `app/views/feed/index.html.erb`), size +20 (13 files, 697 lines).
-- Changed-line coverage: 100% (13/13 lines); medium tier needs 90%. `bin/risk-score` exit 0.
-- Hard stops: none.
-- Gaps: none.
-- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 5804 examples, 0 failures, 63 pending. System specs were not run here (cloud session, Chrome cannot start); they rely on `CI gate`. (A first attempt was cut off by the scorer's own 590 s timeout; the figures are from the complete re-run.)
-- CI: `CI gate` completed, success on b02a5344. No failed check (21 success, 5 skipped), including RSpec (system) and Playwright e2e.
-- Sanity check of the script: no raise. Read the app diff against the merge base: non-owners rank on public, not-under-review catches only (`app/services/personal_bests.rb`, `measured_for`); no coordinates, spot fields or new routes; `@personal_bests` is computed after feed composition. Behind `personal_bests`.
-- For the merge step (not a test gap): main has moved by one commit (S2F-163, #397, which adds a migration). `git merge-tree` of this head with it is clean. A further catch-up makes a new head, which needs its own `CI gate` and the catch-up check (`docs/agent_workflow.md` step 7).
-
-## Conflicts
-History: round 1 (2026-12-22), catch-up onto origin/main 4623cd2a (S2F-137 #391, S2F-151 #403).
-
-Merge (no rebase, no force-push) in /home/user/wt/S2F-152: old base d3538ca7, old head 875bd96a, new main 4623cd2a, new head 7d54ac2c (`Merge origin/main into card/S2F-152-personal-best-chip-for-crew`, pushed).
-
-Conflicted files (both were append-at-the-same-spot; kept both, main's entry first):
-- `docs/app_map.yml` (feed `notes`): main (S2F-137) added the HiddenAuthors/FeedSources sentence; this card added the `@personal_bests` sentence. Both kept, main's first.
-- `e2e/journeys.spec.ts`: main (S2F-151) added the journey "personal bests: Your species lists each species with its best catch"; this card added "personal bests: crew sees the PB chip on a public catch...". Both journeys kept, main's first; the only hand edit is the closing `});` between them.
-
-Auto-merged, checked by hand: `app/services/personal_bests.rb` (S2F-151's `species_summary_for`/`species_summary` call `winners` directly, not `for_catches`, so the required `viewer:` keyword breaks nothing; no `for_catches` call without `viewer:` anywhere in app or spec), `app/controllers/catches_controller.rb` (S2F-151's `@species_summary` line in `index` beside this card's `show` change), and the catches, feed, profiles, personal_bests_qa and personal_bests specs (both sides' examples present).
-
-Quick check on the merge: `bin/app-map --check` ok; `bin/rspec` personal_bests, catches_helper, catches/profiles/feed/personal_bests_qa request, feed_sources and hidden_authors specs: 333 examples, 0 failures; `bin/e2e e2e/journeys.spec.ts -g "personal bests"`: 6 passed (S2F-150, S2F-151 and S2F-152 journeys, desktop and mobile); `bin/verify --fast` passed; `bin/lint` passed.
-
-Catch-up: not clean (`bin/catch-up-check --old-base d3538ca7 --old-head 875bd96a --new-main 4623cd2a --new-head 7d54ac2c`, exit 1): merging the old head with the new main conflicts; main changed app/controllers/catches_controller.rb, app/services/personal_bests.rb, e2e/journeys.spec.ts, spec/requests/{catches,feed,personal_bests_qa,profiles}_spec.rb and spec/services/personal_bests_spec.rb, which the card's diff touches; the card's diff of app/controllers/catches_controller.rb, e2e/journeys.spec.ts, spec/requests/catches_spec.rb and spec/requests/personal_bests_qa_spec.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
+Catch-up: not clean (`bin/catch-up-check --old-base 4623cd2a --old-head b02a5344 --new-main 32868fd3 --new-head 9c6bc94f`, exit 1): main changed e2e/journeys.spec.ts and spec/requests/catches_spec.rb, which the card's diff touches; the card's diff of e2e/journeys.spec.ts and spec/requests/catches_spec.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
 
 Verdict: resolved
 
 privacy-auditor round 2, 2026-12-22, head 7d54ac2c vs main 4623cd2a (after merging S2F-151/S2F-137): **No findings (0/0/0).** Non-owner ranking SQL checked (OR grouped correctly); species list stays owner-only (`CatchesController#index`, current_user); blocked anglers covered (PBs computed after S2F-137's filtered composition; `hide_from_blocked!` before the PB query on show); no coordinates/routes/params.
+
+## Review
+History: earlier review rounds approved the card on heads before the catch-ups (see PR 404); this round is the diff-identity check after catch-up round 2.
+
+Diff identity: same. Old base 4623cd2a, old head b02a5344, new main 32868fd3, new head 9c6bc94f. `bin/catch-up-check` exits 1 only because main (S2F-163, S2F-166) also edited e2e/journeys.spec.ts and spec/requests/catches_spec.rb, which the card touches. A manual comparison of the card's added and removed lines in those two files across both ranges finds them identical; the only differences are hunk offsets and context. The full diffs match file for file (same 13 files, 646+/51-), ignoring `index`/`@@` lines. Both sides' tests are intact at the head: every line main added to the two files and every line the card added are present in 9c6bc94f; catches_spec.rb parses (`ruby -c`); there are no duplicate test titles or helper names in journeys.spec.ts. No hand edits went into the merge commit.
+
+CI gate on 9c6bc94f: completed, success (RSpec, system, Playwright e2e, lint, Brakeman, gitleaks, runtime smoke all green).
+
+Verdict: approve
+
+Findings: none.
+
+Review-only principles: (earlier verdict carried forward, card diff unchanged) 1 ok, 2 ok, 3 ok, 4 n/a, 5 n/a, 6 ok, 7 n/a, 8 n/a, 9 ok, 10 ok, 11 ok, 12 ok.
+
+## Risk
+Earlier rounds: previous front-matter result auto_merge/medium (no ## Risk text was left in the card to condense).
+
+Verdict: auto_merge
+
+- Head 9c6bc94fa9990b9ddabd08bc55d8b68b195bc87b (PR 404), base origin/main 32868fd3.
+- Tier medium, 30 structural points: feed +10 (app/controllers/feed_controller.rb, app/views/feed/index.html.erb), size +20 (13 files, 697 lines). `bin/risk-score` exit 0.
+- Changed-line coverage 100% (13/13); tier needs 90%.
+- Gaps: none. Hard stops: none.
+- CI gate on the head: success (all other checks success; "Already passed on its pull request?" skipped).
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 5841 examples, 0 failures, 63 pending (includes Azurite specs, no Azurite here). System specs were not run here (cloud session); CI's "RSpec (system)" passed. Coverage written to tmp/coverage-risk-S2F-152 in the worktree, own test DB spot2fish_test_s2f152_risk; the shared coverage/ dir was not removed.
+- Sanity check: no raise. Non-owner ranking is limited to public, not-under-review catches in `PersonalBests.measured_for`; the feed computes PBs after composition from the page's Catch items only.
+- Not a gap (comment only): app/helpers/catches_helper.rb:6-9 still says the card shows no chip in the feed or on profiles, which this card changes.
+
+## QA
+History: round 1 and round 2 (2026-12-22, heads 7d54ac2c / b02a5344): pass. Round 3 (2026-12-22, head 9c6bc94f, after the catch-up onto 32868fd3: S2F-163, S2F-166), below.
+
+Worktree /home/user/wt/S2F-152 at 9c6bc94f, test DB spot2fish_test_s2f152_qa3 (db:prepare ran S2F-163's migration). The app diff is unchanged since round 2. No test commits pushed this round.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Crew, and the owner, see the PB chip in the feed (All/Catches), on the profile (All/Catches) and on /catches/:id; a public non-PB shows none | pass | feed_spec "shows the PB chip on a crew member's public personal best", "Catches view shows the PB chip"; profiles_spec "profile timeline shows the PB chip on the angler's public personal best"; catches_spec "GET /catches/:id of another angler's public PB shows the chip"; journey "personal bests: crew sees the PB chip on a public catch in the feed and on the profile, without the old record" passed on desktop and mobile |
+| 2 | Non-owners get a ranking over public, not-under-review catches only; the owner gets the full ranking; nothing about the beaten catch leaks | pass | the 5 catches_spec examples and the feed_spec "the PB chip shows nothing about the beaten catch" example exist and pass; personal_bests_spec viewer-filter examples (non-owner ranking, two-catch minimum, owner full ranking) pass; personal_bests_qa_spec:252 "unpublishing the public PB moves the chip for others to the next public best" covers the end state of the S2F-166 untick path (the chip reads the stored `public`) |
+| 3 | One PB query per feed or profile page, no N+1 | pass | feed_spec "feed with several anglers' public catches raises no N+1"; profiles_spec "profile timeline with many catches raises no N+1"; personal_bests_spec ".for_catches(catches, viewer:) answers pb? for several anglers in one query" |
+| 4 | Flag off: no chip and no PB query | pass | the 3 "with personal_bests off: ..." examples in feed/profiles/catches specs |
+| 5 | Same seed and anchor give the same composed page with the flag on and off | pass | feed_spec "personal_bests does not change the composed page for a seed and anchor"; personal_bests_qa_spec "a later feed page (seed and anchor carried) marks a crew PB that sits there" |
+
+Runs: card specs (personal_bests, catches_helper, catches/feed/profiles/personal_bests_qa requests), 315 examples, 0 failures, with the default clock and with SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. `bin/e2e e2e/journeys.spec.ts -g "personal bests|unticking share"`: 8 passed (the 3 PB journeys plus S2F-166's "logbook: unticking share makes a shared catch private", each on desktop and mobile). `bin/verify --fast` passed. `bin/spec-for --no-system`: 2844 examples, 0 failures, 63 pending (Azurite-gated). Not run: the full `bin/verify`. CI on 9c6bc94f: `CI gate` and `Tests accompany code` are green, along with Changed JS lines, both RSpec jobs and Playwright e2e. No changed file is in config/mutation.yml, so there were no mutation subjects. Unhappy paths (signed out, blocked viewer, stranger, the Turbo Native app variant, flag at the admins stage) are covered by personal_bests_qa_spec from earlier rounds, and they pass on this head.
+
+Verdict: pass
