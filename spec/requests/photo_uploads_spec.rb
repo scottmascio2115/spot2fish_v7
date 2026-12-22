@@ -178,6 +178,83 @@ RSpec.describe 'Photo uploads', type: :request do
       ActiveStorage.variant_processor, ActiveStorage.variant_transformer = original
     end
 
+    # QA (S2F-145 round 2): real variants, through the upload path, for the
+    # two privacy-audit fixes. Variant processing opens the blob with checksum
+    # verification, so a stale checksum would also stop the photo being shown.
+    describe 'with real variants' do
+      around do |example|
+        original = [ActiveStorage.variant_processor, ActiveStorage.variant_transformer]
+        ActiveStorage.variant_processor = :mini_magick
+        ActiveStorage.variant_transformer = ActiveStorage::Transformers::ImageMagick
+        example.run
+      ensure
+        ActiveStorage.variant_processor, ActiveStorage.variant_transformer = original
+      end
+
+      def resized(photo)
+        photo.variant(resize_to_limit: [8, 8]).processed
+      end
+
+      it 'finishes the clean-up on the retry when the checksum write fails once' do
+        create_post(upload('gps.jpg', 'image/jpeg'))
+        photo = user.posts.last.photo
+        expect(PhotoMetadata.exif(resized(photo).download)[:gps_entries]).to be > 0
+        failed = []
+        allow_any_instance_of(ActiveStorage::Blob).to receive(:update_columns).and_wrap_original do |original, attrs|
+          if attrs.key?(:checksum) && failed.empty?
+            failed << attrs
+            raise IOError, 'connection dropped'
+          end
+          original.call(attrs)
+        end
+
+        perform_enqueued_jobs(only: ScrubPhotoLocationJob)
+
+        # The first run rewrote the file and then failed: stale checksum, leaked variant still recorded.
+        expect(failed.size).to eq(1)
+        blob = ActiveStorage::Blob.find(photo.blob.id)
+        expect(blob.checksum).not_to eq(Digest::MD5.base64digest(blob.download))
+        expect(blob.variant_records).not_to be_empty
+        expect(ScrubPhotoLocationJob).to have_been_enqueued.with(blob.id)
+
+        perform_enqueued_jobs(only: ScrubPhotoLocationJob) # the retry
+
+        expect(failed.size).to eq(1)
+        photo = Post.find(user.posts.last.id).photo
+        stored = photo.blob.download
+        expect(PhotoMetadata.exif(stored)).to include(gps_entries: 0, orientation: 6)
+        expect(photo.blob.checksum).to eq(Digest::MD5.base64digest(stored))
+        expect(photo.blob.variant_records).to be_empty
+        expect(PhotoMetadata.exif(resized(photo).download)[:gps_entries]).to eq(0)
+        expect(Sentry).not_to have_received(:capture_exception).with(anything, hash_including(:extra))
+      end
+
+      it 'removes a variant recorded from the unscrubbed bytes after the re-scrub, once the delayed discard runs' do
+        create_post(upload('gps.jpg', 'image/jpeg'))
+        photo = user.posts.last.photo
+        leaked = resized(photo)
+        leaked_bytes = leaked.download
+        digest = leaked.variation.digest
+
+        perform_enqueued_jobs(only: ScrubPhotoLocationJob)
+        # A request that read the old bytes records its variant after the job's own discard.
+        late = photo.blob.reload.variant_records.create!(variation_digest: digest)
+        late.image.attach(io: StringIO.new(leaked_bytes), filename: 'late.jpg', content_type: 'image/jpeg')
+        late_image = late.image.blob
+        photo = Post.find(user.posts.last.id).photo
+        expect(PhotoMetadata.exif(resized(photo).download)[:gps_entries]).to be > 0
+
+        perform_enqueued_jobs(only: DiscardPhotoVariantsJob)
+        perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
+
+        photo = Post.find(user.posts.last.id).photo
+        expect(ActiveStorage::VariantRecord.exists?(late.id)).to be(false)
+        expect(ActiveStorage::Blob.exists?(late_image.id)).to be(false)
+        expect(PhotoMetadata.exif(photo.blob.download)).to include(gps_entries: 0, orientation: 6)
+        expect(PhotoMetadata.exif(resized(photo).download)[:gps_entries]).to eq(0)
+      end
+    end
+
     it 'queues no re-scrub for a refused file' do
       create_post(forged_upload('<svg xmlns="http://www.w3.org/2000/svg"/>', 'catch.svg', 'image/svg+xml'))
       expect(flash[:alert]).to include('Photo must be a JPEG')
