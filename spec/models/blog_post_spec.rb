@@ -58,6 +58,19 @@ RSpec.describe BlogPost do
       expect(described_class.find_published!('older', dir).title).to eq('Older')
     end
 
+    it 'sorts oldest first as the exact reverse, and by views with ties newest first' do
+      write('a.md', meta('old', '2026-12-01'), body)
+      write('b.md', meta('same-day-1', '2026-12-10').merge('position' => 1), body)
+      write('c.md', meta('same-day-2', '2026-12-10').merge('position' => 2), body)
+      write('d.md', meta('new', '2026-12-20'), body)
+      posts = described_class.published(dir)
+
+      expect(described_class.sorted(posts, 'newest').map(&:slug)).to eq(%w[new same-day-2 same-day-1 old])
+      expect(described_class.sorted(posts, 'oldest').map(&:slug)).to eq(%w[old same-day-1 same-day-2 new])
+      expect(described_class.sorted(posts, 'views', { 'old' => 9, 'same-day-1' => 3 }).map(&:slug))
+        .to eq(%w[old same-day-1 new same-day-2])
+    end
+
     it 'reports a missing section, a bad slug, blank fields and misplaced or missing images' do
       write('a.md', { 'slug' => 'Bad Slug', 'title' => '', 'date' => '2026-12-01', 'summary' => '',
                       'cover' => '/blog/other-post/nope.jpg', 'published' => true },
