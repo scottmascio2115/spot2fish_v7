@@ -1,7 +1,7 @@
 ---
 id: S2F-166
 title: Unticking "Share this catch with your crew" makes the catch private
-status: ready_to_release
+status: released
 idea: I-120
 branch: card/S2F-166-untick-share-makes-catch-private
 depends_on: []
@@ -168,3 +168,10 @@ Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...21949ca2). HIGH 0 / MEDIU
 ## Release
 Before merge (2026-12-22): live is Heroku v267, commit f5ff5f3b681201018b1ea96ef9b90713f18943f9 (rollback target). `bin/release-watch slot` free; 6th of 6 code releases today.
 2026-12-22: PR 409 squash-merged as `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab` (10:49:06Z), head `21949ca2`; re-checked on that sha: hard stops none, `CI gate` success, base was current main. Release pending (release-watcher).
+2026-12-22 release-watcher:
+- Released: Heroku v268, commit 32868fd34af35c3f2d7f2049b9a4a2ede212a5ab, live 10:52:54Z (previous v267, f5ff5f3b).
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51039091479 (finished 10:55:48Z).
+- Sentry watch: healthy, no regression reasons. Windows with --since 10:52:54Z ended 11:04:10Z (6 checks), 11:13:14Z (5), 11:21:21Z (5), 11:25:28Z (3); the 30 minutes are covered.
+- Production monitor: no run since the release (latest 2026-12-21, success).
+- Undone: nothing. Fix idea: none.
+Status: released

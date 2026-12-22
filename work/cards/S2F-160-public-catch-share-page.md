@@ -1,7 +1,7 @@
 ---
 id: S2F-160
 title: A shared catch link opens a no-login page for that catch, and stops working the moment the catch should be hidden
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-160-public-catch-share-page
 depends_on: [S2F-150, S2F-163]   # S2F-150 (PR 386) adds app/helpers/catches_helper.rb, named in the flag entry; S2F-163 adds remember_signup_ref
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
 risk: null
 pr: 408
 ---
@@ -159,3 +159,30 @@ One finding, and it needs no code change. I found no blocking problem in the dif
 - `/privacy-audit` has not been run yet; it is due at gate 2.
 
 Review-only principles: 1 ok; 2 ok (`CatchShare#place` starts from `Spot.publicly_listed`); 3 n/a (no check disabled); 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok (guards that were green from the start are declared in `## Dev`); 10 ok (blocks both ways, `under_review?`); 11 ok (Playwright journeys at desktop and phone width, with an overflow check; no system spec); 12 ok (tokens filtered from logs; only the repo's usual dated decision notes name the owner).
+
+## Privacy
+Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).
+1. LOW `app/jobs/unfurl_link_job.rb`: a share link pasted into a post would be unfurled and its title and description (name, size, date, city) kept after the catch turns private. Do not unfurl this app's own `/c/` URLs. Before or in S2F-162.
+2. LOW `app/views/catch_shares/_private_address.html.erb:6`: `turbo-root` covers links leaving `/c/`, not Turbo visits into it, so analytics loaded in the app could report the token URL. Add `<meta name="turbo-visit-control" content="reload">`, or make S2F-162's links full page loads.
+- Judge's Back-button note: closed for every link on the page and its 404 (read in code, not reproduced in a browser with real analytics).
+
+## Conflicts
+Verdict: resolved (2026-12-22, main `32868fd3` merged into the branch as `42110f1d`)
+
+History: round 1, 2026-12-22, S2F-166 (PR 409) merged first.
+
+Git merged every file without a conflict and nothing was edited by hand. Files both sides changed:
+- `app/views/catches/_form.html.erb`: both added the same hidden `0` lines before the share box. One copy, now main's, so the file has left this card's diff.
+- `spec/requests/catches_spec.rb`: both added "turns a shared catch private when the box is unticked on the edit form". One copy, plus S2F-166's criterion 2 specs. Also out of this card's diff.
+- `e2e/journeys.spec.ts`: main added the "unticking share" journey, this card the shared-catch journeys. Both kept.
+- `docs/app_map.yml`: main changed the catches notes, this card added the `catch_share` feature. Both kept.
+
+Quick checks on `42110f1d`: `bin/verify --fast` and `bin/lint` pass; the card's request, service, throttle, block, sitemap and routing specs plus `catches_spec.rb`: 1,327 examples, 0 failures. The shared-catch, "unticking share" and trips journeys also pass locally on desktop and phone (`bin/e2e`, 10 of 10; Chromium 1243, CI uses 1255).
+
+`CI gate`: **red on `42110f1d`** (run 51039654283). iOS UI (run 51039654153) got a macOS runner this time and passed. The one failure is Playwright in CI run 51039654242: `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing" [journeys-mobile], "expected flash Trip was successfully created. is not on the page" (path /trips, no flash, no form errors); 220 passed. The merge changed no app code compared with `073741f5`, where Playwright was green, and the test touches nothing of this card. Cause not found: the trace could not be downloaded here. I-081 is about the same test but a different stall (second spot row), so it does not clearly cover this. Not re-run, per `docs/ci.md`.
+
+Catch-up: not clean
+Old base `f5ff5f3b681201018b1ea96ef9b90713f18943f9`, old head `073741f5f03a9c771f714febc487b61a6d0978c7`, new main `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab`, new head `42110f1da717cf0b2853f346bc56551724e9a0a9`. Reasons from `bin/catch-up-check`:
+- main changed `app/views/catches/_form.html.erb`, `e2e/journeys.spec.ts` and `spec/requests/catches_spec.rb`, which the card's diff touches
+- the card's diff of those three files differs after the catch-up
+- (registry `docs/app_map.yml` changed on both sides: allowed)

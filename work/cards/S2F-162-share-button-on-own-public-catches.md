@@ -4,12 +4,12 @@ title: Anglers get a Share button on their own public catches
 status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-162-share-button-on-own-public-catches
-depends_on: [S2F-160, S2F-161, S2F-150]
+depends_on: [S2F-160, S2F-161, S2F-150, S2F-167]
 touches_schema: false
 ios: false
 flag: catch_share_link
 hard_stop: []
-overlaps: [S2F-150, S2F-160, S2F-161]   # S2F-150 (PR 386) changes catches_controller.rb, _catch.html.erb and the three catches turbo_stream views; it merges first
+overlaps: [S2F-150, S2F-160, S2F-161, S2F-167]   # S2F-150 (PR 386) changes catches_controller.rb, _catch.html.erb and the three catches turbo_stream views; it merges first
 fixes_release: null
 release_attempt: 0
 sentry_issues: []
@@ -46,6 +46,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Follow S2F-150's pattern: `catches#index`, `show`, `create` and `update` set the ids and `_catch.html.erb` only reads them through a helper, never a lookup of its own. The feed and profiles set nothing, so they show no button and run no query. For `create`, `update` and `destroy`, pass every card the response re-renders, including `personal_best_replacements`.
 - Button: `m3-btn m3-btn--outlined`, `type="button"`, share icon plus the word "Share", in `.m3-spot-card__actions`, `aria-label` "Share <species>". The URL is `catch_share_url(CatchShare.token_for(catch))` in a data attribute.
 - One new Stimulus controller, `share_controller.js`: `navigator.share({ title, url })` when it exists, else the clipboard, else the field. An `AbortError` is ignored. No server call and no share count.
+- Do not start until S2F-167 has merged: it closes the two leaks S2F-160's privacy audit found, before this card hands out links. Render no `<a>` to the share page here; the button and the read-only field only carry the URL.
 - iOS: same button in the web view. No Swift and no path-configuration change.
 - No edit to `docs/feature_flags.yml` (S2F-160's entry already lists these files).
 - Judge: do not start until S2F-150 (PR 386) has merged: criterion 4 and the helper pattern use its code. Treat it as a dependency, not only an overlap.
@@ -63,5 +64,6 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-21 refiner: created
 - 2026-12-21 judge: approve (gate 1 round 1): 6 observable criteria with Verify paths, button shown only when the link would open, batched queries, no Swift; judge added two design lines (wait for PR 386; age rule)
+- 2026-12-22 refiner: now depends on S2F-167 (new), which holds the two LOW findings from S2F-160's privacy audit; criteria unchanged
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

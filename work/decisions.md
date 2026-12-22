@@ -519,3 +519,6 @@ the bottom. Format:
 - 2026-12-22 orchestrator: S2F-166 at 21949ca2: review approve, QA pass, visual pass, CI gate success; in_checks: risk, privacy.
 - 2026-12-22 orchestrator: S2F-166 at 21949ca2: privacy 0 findings, risk auto_merge/low; ready_to_release. S2F-160 privacy audit: 2 LOW, both go to S2F-162.
 - 2026-12-22 releaser: S2F-166 (PR 409) merged as 32868fd3; rollback target Heroku v267 (f5ff5f3b); 6th of 6 code releases today; to the release-watcher.
+- 2026-12-22 orchestrator: S2F-166 merged 32868fd3 (rollback target v267 f5ff5f3b); watcher spawned. S2F-160 catches up with main.
+- 2026-12-22 release-watcher: S2F-166 released, Heroku v268 (32868fd3); post-deploy gate run 51039091479 success; Sentry watch healthy, ended 11:25:28Z; no rollback.
+- 2026-12-22 orchestrator: S2F-166 released v268, healthy. S2F-160 caught up at 42110f1d (not clean: shared spec files), CI gate red on one trips journey (e2e/journeys.spec.ts:662, flash missing); re-review and QA now, QA looks for the cause. S2F-167 (unfurl and Turbo gaps from the audit) proposed.

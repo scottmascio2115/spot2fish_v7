@@ -234,7 +234,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-021: Share a catch outside the app with a public brag link
 - Kind: feature
 - Source: brainstormer
-- Status: carded (S2F-160 to S2F-165, 2026-12-21; picked by Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
+- Status: carded (S2F-160 to S2F-165, S2F-167, 2026-12-21; picked by Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: catch pages need a login (`CatchesController#set_viewable_catch`), and every page shares the same logo as its preview image (`SeoHelper#og_image_url`). When an angler texts or posts a big fish, the people who see it get a login wall and no picture, so the best word-of-mouth moment brings in no signups.
 - Why anglers would use it: you land a personal best and tap "Share", and your crew chat gets a link that previews the fish photo with "24 in walleye, caught by Dan in Lake County, MN". Non-members who open it see the catch and a "Log your own catches on Spot2fish" sign-up button.
 - Evidence: creative bet. Strategy theme 5 (fit 4) growth playbook: "Share loops. Make a catch, trophy or trip worth sharing outside the app: a public share link with a good preview image and an 'open in Spot2Fish / sign up' landing". No signup-source tracking exists today (no `signup_source`/UTM in the schema).
