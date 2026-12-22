@@ -37,8 +37,24 @@ Scott (2026-12-21) wants the posts to build on each other. Start where the last 
 
 ## Check before showing Scott
 
-Read the draft out loud in your head as Scott. If a sentence sounds like a press release, a textbook or a motivational post, rewrite it plainer.
+1. `bin/voice-check <file>` measures the draft against the approved posts: contractions, "I", "you", real numbers, plain words, adverbs, exclamation marks and sentence length. It names what is off and by how much. CI runs it on every pull request, and `bin/linkedin-post` refuses to post a draft that fails.
+2. Rewrite the sentence, not the count. A draft that passes because contractions were sprinkled in is worse than one that fails.
+3. The blind read. The numbers can't hear a sentence, so someone who didn't write the draft reads it. The session running the skill starts one fresh general-purpose agent and gives it only the draft's text and two approved posts, with this question: "The first two texts are by the same person. Quote every sentence in the third that this person wouldn't write, and say why in a few words. If there are none, say none." Rewrite what it quotes and run step 1 again. Two rounds at most, then show Scott the draft and any sentence still in doubt.
 
-## Samples of Scott's own writing
+If Scott's own wording fails the check, his wording is right and the check is wrong. Widen the measure in `script/agent_loop/voice.rb`, or add his post to `voice_reference.yml` if he says it sounds like him.
 
-None yet. When Scott shares past posts or messages he wrote, paste them here (his words only, nothing private) and match them.
+## Samples: the approved posts
+
+Scott (2026-12-22) said the current posts are great, that it isn't clear AI made them, and that they're in his tone and voice. They are the standard. `voice_reference.yml` lists them, and only Scott adds to it.
+
+What they have in common, with lines to listen to:
+
+- They start in the middle of what happened. "The release was tiny: a new chart on an admin-only page."
+- He nearly always contracts. "I didn't want to buy a bigger computer for a side project."
+- A short sentence lands after a longer one. "The coding part had gotten fast. Everything around it hadn't."
+- Numbers are exact and ordinary. "The fixed test passed 40 runs in a row."
+- He says what he got wrong, without a speech. "The same symptom was sitting in my notes as a flaky test from an earlier run, and I'd written it down instead of fixing it."
+- He says what isn't solved. "That's a gap I know about." "The one I haven't fixed is Redis."
+- Advice comes from what happened to him, and there isn't much of it. "Nobody presses start" does more than a paragraph about autonomy.
+
+The winter species post (2026-12-19) was written before this guide and isn't in the list. It fails the check.

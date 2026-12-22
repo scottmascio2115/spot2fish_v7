@@ -13,7 +13,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | Command | What it runs | In CI |
 | --- | --- | --- |
 | `bin/rubocop` | RuboCop with `rubocop-rails`, `-rspec`, `-performance`, `-capybara`, `-factory_bot` and the house cops in `lib/rubocop/cop/spot2fish/` | `ci.yml`, job `RuboCop` |
-| `bin/lint` | `erb_lint` (with the house linters in `.erb_linters/`), ESLint, `tsc --noEmit` over `e2e/`, `bin/migration-guard` | `lint.yml`, jobs `ERB lint + migration guard + test hygiene` and `ESLint + tsc` |
+| `bin/lint` | `erb_lint` (with the house linters in `.erb_linters/`), ESLint, `tsc --noEmit` over `e2e/`, `bin/migration-guard`, `bin/voice-check` | `lint.yml`, jobs `ERB lint + migration guard + test hygiene` and `ESLint + tsc` |
 | `bin/rspec` | The Ruby suite: behaviour specs, the N+1 guard, the coverage floor | `ci.yml`, jobs `RSpec (…)` and `RSpec` |
 | `yarn test` | Vitest | `ci.yml`, job `Vitest` |
 | `bundle exec brakeman` | Static security scan | `ci.yml`, job `Brakeman + bundle-audit` |
@@ -117,6 +117,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | No secret is committed. | The repository is public. | gitleaks, in the pre-push hook and `secrets.yml`. |
 | No hostname of a deployed app is committed. | Same reason. Read the host from ENV. | gitleaks rule `deployed-hostname` (`.gitleaks.toml`). |
 | Every file belongs to a feature in `docs/app_map.yml`. | Agents find code and its tests through the map. | `bin/app-map --check`. |
+| A blog or LinkedIn post sounds like the ones Scott approved (`work/announcements/voice_reference.yml`). | They go out under his name. | `bin/voice-check` in `lint.yml` and `bin/linkedin-post`; `spec/models/blog_post_spec.rb`. It measures word and sentence habits, so the blind read in `work/announcements/voice.md` covers what it can't. |
 | No known-vulnerable gem. | Supply chain. | `bin/bundle-audit` in `ci.yml`. |
 
 ## Review-only principles

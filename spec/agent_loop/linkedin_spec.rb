@@ -31,7 +31,9 @@ RSpec.describe AgentLoop::LinkedIn do
       end
     end.new
   end
-  let(:poster) { described_class.new(env: {}, http: fake_http, clock: -> { now }, root: root) }
+  let(:poster) { described_class.new(env: {}, http: fake_http, clock: -> { now }, root: root, voice: voice) }
+  # The short sample post below is not about voice; the examples that are use the real check.
+  let(:voice) { instance_double(AgentLoop::Voice, problems: []) }
   let(:post_text) do
     <<~TEXT
       A release went out green last week and still broke sign-in on phones.
@@ -84,6 +86,27 @@ RSpec.describe AgentLoop::LinkedIn do
       text = "Let me delve into it \u2014 here's the thing. https://www.spot2fish.com"
       bad = poster.problems(described_class::Draft.read(draft(text: text))).join("\n")
       expect(bad).to include('reads as AI-written', 'em dash', 'stock AI word: delve', 'stock AI phrase')
+    end
+
+    context 'with the real voice check' do
+      let(:voice) { AgentLoop::Voice.new }
+
+      def sample(name)
+        path = File.expand_path("../fixtures/voice/#{name}.md", __dir__)
+        File.read(path, encoding: 'UTF-8').sub("## Post\n\n", '')
+      end
+
+      it 'refuses a draft that does not sound like the approved posts, and never posts it' do
+        path = draft(text: sample('refused-one-line-wisdom'))
+        expect(poster.problems(described_class::Draft.read(path)).join("\n")).to include("does not match Scott's voice")
+        expect(poster.publish(path, scott_approved: true)['verdict']).to eq('refused')
+        expect(fake_http.calls).to be_empty
+      end
+
+      it 'passes a draft that does' do
+        path = draft(text: sample('matching-linkedin-unposted'))
+        expect(poster.problems(described_class::Draft.read(path))).to eq([])
+      end
     end
 
     it "refuses any mention of Scott's employer or work computer" do

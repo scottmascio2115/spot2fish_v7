@@ -50,6 +50,11 @@ jobs:
           esac
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base="HEAD~1"; fi
           bin/migration-guard --base "$base"
+      - name: Voice check (blog posts and LinkedIn drafts sound like the ones Scott approved)
+        # Here and not only in the specs: ci.yml skips a change that touches
+        # nothing but Markdown, which is what an edit to a post is.
+        if: ${{ !cancelled() }}
+        run: bin/voice-check
       - name: Test hygiene (no focused, skipped, sleeping or retried tests without a reason)
         # Was its own workflow (test-hygiene.yml); one runner fewer per commit.
         if: ${{ !cancelled() }}
