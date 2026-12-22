@@ -531,6 +531,7 @@ DEPENDENCIES
   image_processing (~> 2.0, >= 2.0.3)
   invisible_captcha
   jsbundling-rails
+  json (~> 2.21)
   kaminari
   mini_magick (~> 5.1)
   observer
