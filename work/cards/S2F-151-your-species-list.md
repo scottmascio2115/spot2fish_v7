@@ -1,7 +1,7 @@
 ---
 id: S2F-151
 title: Your logbook shows "Your species" with the best of each, for you only
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-151-your-species-list
 depends_on: [S2F-150]   # card ids that must be merged first
@@ -169,3 +169,9 @@ Verdict: pass
 ## Release
 - 2026-12-22 releaser: live before merge (rollback target): Heroku v265, commit e59ede238f6a59613e74a6f288757f516c62436a.
 - 2026-12-22 releaser: PR 403 (head 2bee734f318b69f3cc6bfd3a35f4ab6ff1661fb7) squash-merged as 4623cd2a06cf14458b5b807decff653e52b8c79f at 2026-12-22T08:23:22Z. Checks re-verified on that head: QA pass, Risk auto_merge/medium, no hard stops, CI gate success, Visual pass, catch-up diff identity approved. Waiting for the release-watcher.
+- 2026-12-22 release-watcher: merge 4623cd2a06cf14458b5b807decff653e52b8c79f released as Heroku v266 (live 2026-12-22T08:27:10Z); previous v265, e59ede238f6a59613e74a6f288757f516c62436a.
+- Post-deploy gate: run 51010740381 success (deployment_status, completed 08:29:18Z) https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51010740381
+- Sentry watch (--since 08:27:10Z, foreground windows): 9 min healthy, 6 checks (08:37:45Z); 8 min healthy, 5 checks (08:46:56Z); 8 min healthy, 5 checks (08:55:04Z); 3 min healthy, 3 checks (08:59:10Z). No regression, no reasons.
+- monitor.yml: no run since the release (latest 2026-12-21T20:26Z, success).
+- Flag: personal_bests at admins (since 07:06:23Z); not changed by this watch. Undone: nothing.
+- Status: released

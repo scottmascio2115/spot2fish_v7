@@ -1,7 +1,7 @@
 ---
 id: S2F-152
 title: Your crew sees the PB chip on your public personal best in the feed, on your profile and on the catch page
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-028             # the work/ideas.md entry this came from
 branch: card/S2F-152-personal-best-chip-for-crew
 depends_on: [S2F-150]   # card ids that must be merged first
@@ -14,7 +14,7 @@ fixes_release: null     # for a fix card: the card whose release was rolled back
 release_attempt: 0      # 0 for a normal card; a fix card counts its round (cap: Settings "Release fix attempts")
 sentry_issues: []       # Sentry issue ids this card fixes (from the idea's `- Sentry:` line); the PR body repeats each as `Sentry-Issue: <id>`
 skills: [feed, spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
 risk: auto_merge/medium # last bin/risk-score verdict/tier, set by the risk scorer
 pr: 404
 ---
@@ -189,3 +189,20 @@ Verdict: auto_merge
 - CI: `CI gate` completed, success on 875bd96a. No failed check (22 success, 5 skipped), including RSpec (system) and Playwright e2e.
 - Sanity check of the script: no raise. Read the app diff: the new chip on other anglers' views ranks a non-owner on public, not-under-review catches only (`app/services/personal_bests.rb`, `measured_for`); no coordinates, spot fields or new routes; `@personal_bests` is computed after feed composition. Behind `personal_bests`.
 - For the merge step (not a test gap): main has moved by one commit (S2F-137, #391) and `git merge-tree` reports a content conflict in `docs/app_map.yml` (`spec/requests/feed_spec.rb` auto-merges). The catch-up merge makes a new head, which needs its own `CI gate` and the catch-up check (`docs/agent_workflow.md` step 7). S2F-151 also edits `app/services/personal_bests.rb`.
+
+## Conflicts
+History: round 1 (2026-12-22), catch-up onto origin/main 4623cd2a (S2F-137 #391, S2F-151 #403).
+
+Merge (no rebase, no force-push) in /home/user/wt/S2F-152: old base d3538ca7, old head 875bd96a, new main 4623cd2a, new head 7d54ac2c (`Merge origin/main into card/S2F-152-personal-best-chip-for-crew`, pushed).
+
+Conflicted files (both were append-at-the-same-spot; kept both, main's entry first):
+- `docs/app_map.yml` (feed `notes`): main (S2F-137) added the HiddenAuthors/FeedSources sentence; this card added the `@personal_bests` sentence. Both kept, main's first.
+- `e2e/journeys.spec.ts`: main (S2F-151) added the journey "personal bests: Your species lists each species with its best catch"; this card added "personal bests: crew sees the PB chip on a public catch...". Both journeys kept, main's first; the only hand edit is the closing `});` between them.
+
+Auto-merged, checked by hand: `app/services/personal_bests.rb` (S2F-151's `species_summary_for`/`species_summary` call `winners` directly, not `for_catches`, so the required `viewer:` keyword breaks nothing; no `for_catches` call without `viewer:` anywhere in app or spec), `app/controllers/catches_controller.rb` (S2F-151's `@species_summary` line in `index` beside this card's `show` change), and the catches, feed, profiles, personal_bests_qa and personal_bests specs (both sides' examples present).
+
+Quick check on the merge: `bin/app-map --check` ok; `bin/rspec` personal_bests, catches_helper, catches/profiles/feed/personal_bests_qa request, feed_sources and hidden_authors specs: 333 examples, 0 failures; `bin/e2e e2e/journeys.spec.ts -g "personal bests"`: 6 passed (S2F-150, S2F-151 and S2F-152 journeys, desktop and mobile); `bin/verify --fast` passed; `bin/lint` passed.
+
+Catch-up: not clean (`bin/catch-up-check --old-base d3538ca7 --old-head 875bd96a --new-main 4623cd2a --new-head 7d54ac2c`, exit 1): merging the old head with the new main conflicts; main changed app/controllers/catches_controller.rb, app/services/personal_bests.rb, e2e/journeys.spec.ts, spec/requests/{catches,feed,personal_bests_qa,profiles}_spec.rb and spec/services/personal_bests_spec.rb, which the card's diff touches; the card's diff of app/controllers/catches_controller.rb, e2e/journeys.spec.ts, spec/requests/catches_spec.rb and spec/requests/personal_bests_qa_spec.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
+
+Verdict: resolved
