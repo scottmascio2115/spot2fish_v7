@@ -39,7 +39,7 @@ RSpec.describe 'The playbook and the gate scripts' do
       scripts = AgentDocs.section('## Gate scripts').scan(%r{^\| `(bin/[a-z-]+)}).flatten.uniq
       files = AgentDocs.instructions.map(&:path) + scripts +
               scripts.flat_map { |s| AgentDocs.read(s).scan(%r{script/[a-z_]+/[a-z_]+}) }.map { |s| "#{s}.rb" } +
-              AgentDocs.glob('spec/agent_loop/contracts/*.rb') +
+              AgentDocs.glob('spec/agent_loop/{contracts,scenarios}/*.{rb,yml}') +
               %w[work/strategy.md work/cards/_template.md docs/feature_flags.yml .claude/settings.json
                  .claude/hooks/session-start.sh .github/workflows/lint.yml bin/linkedin-post bin/test-hygiene
                  script/test_reliability/hygiene.rb]

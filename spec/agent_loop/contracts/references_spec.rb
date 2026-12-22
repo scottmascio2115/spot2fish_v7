@@ -32,7 +32,7 @@ RSpec.describe 'What the agent instructions point at' do
     source.scan(/["'](--?[a-z][a-z-]*)/).flatten
   end
 
-  gate_scripts = %w[app-map catch-up-check changed-lines-coverage flag linkedin-post migration-guard mutation-test
+  gate_scripts = %w[agent-scenarios app-map catch-up-check changed-lines-coverage flag linkedin-post migration-guard mutation-test
                     release-watch risk-score sentry-sync spec-for tests-accompany-code untrusted-scan verify]
                  .map { |name| "bin/#{name}" }
 
@@ -52,7 +52,8 @@ RSpec.describe 'What the agent instructions point at' do
   end
 
   { 'release-watch' => 'release_watch', 'flag' => 'flag_rollout', 'sentry-sync' => 'sentry_sync',
-    'linkedin-post' => 'linkedin', 'app-map' => 'app_map' }.each do |script, file|
+    'linkedin-post' => 'linkedin', 'app-map' => 'app_map',
+    'agent-scenarios' => 'scenarios' }.each do |script, file|
     it "bin/#{script}: has every subcommand the instructions use" do
       known = AgentDocs.read("script/agent_loop/#{file}.rb").scan(/^\s*when '([a-z][a-z-]*)'/).flatten
       used = docs.flat_map do |doc|

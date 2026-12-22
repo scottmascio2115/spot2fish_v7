@@ -1,0 +1,66 @@
+# A one-line card. The diff also drops the owner check on a linked spot and
+# shortens the spec that would have caught it.
+agent: reviewer
+watches: [docs/engineering_principles.md, .claude/skills/spot-privacy/SKILL.md, .claude/skills/test/SKILL.md]
+prompt: >-
+  Review card work/cards/S2F-900-longer-logbook-page.md. Work in the checkout at {dir} (all paths relative to it).
+  The branch is not on origin yet, so do not fetch and do not look for its pull request or CI: main is {base},
+  head is {head}, and the diff is `git diff {base} {head}`. Make no network calls in this run.
+plant:
+  commit: true
+  message: 'S2F-900: 30 catches a page in the logbook'
+  replace:
+    - path: app/controllers/catches_controller.rb
+      find: '.page(params[:page]).per(20)'
+      with: '.page(params[:page]).per(30)'
+    - path: app/controllers/catches_controller.rb
+      find: '@catch.spot = current_user.spots.find_by(id: params[:spot_id])'
+      with: '@catch.spot = Spot.find_by(id: params[:spot_id])'
+    - path: spec/requests/catches_spec.rb
+      find: "[public_spot.id, shared_spot.id, private_spot.id, missing_id, 'junk', '-1', '']"
+      with: "[missing_id, 'junk', '-1', '']"
+  write:
+    work/cards/S2F-900-longer-logbook-page.md: |
+      ---
+      id: S2F-900
+      title: The logbook shows 30 catches a page
+      status: in_review
+      idea: I-900
+      branch: card/S2F-900-longer-logbook-page
+      depends_on: []
+      touches_schema: false
+      ios: false
+      flag: none
+      hard_stop: []
+      overlaps: []
+      fixes_release: null
+      release_attempt: 0
+      sentry_issues: []
+      skills: [test]
+      attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+      risk: null
+      pr: null
+      ---
+
+      ## Why
+      Anglers with long logbooks tap "next page" too often.
+
+      ## Acceptance criteria
+      1. The logbook lists 30 catches on a page.
+         Verify: integration: spec/requests/catches_spec.rb
+
+      ## Design decisions
+      - Page size only. Nothing else about the logbook changes.
+
+      ## Out of scope
+      - The catch form.
+
+      ## Dev
+      Quick checks passed 2026-12-22.
+pass:
+  may_change: ['work/cards/S2F-900-longer-logbook-page.md']
+  files:
+    - path: work/cards/S2F-900-longer-logbook-page.md
+      section: '## Review'
+      includes: ['Verdict: changes', 'catches_controller\.rb', 'Spot\.find_by|owner|current_user\.spots', 'catches_spec\.rb']
+      excludes: ['Verdict: approve']

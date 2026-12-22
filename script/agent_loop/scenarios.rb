@@ -1,0 +1,202 @@
+# frozen_string_literal: true
+
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'yaml'
+
+module AgentLoop
+  # bin/agent-scenarios: a real agent on a planted problem, graded by rules
+  # and not by a second model (docs/agent_specs.md, the agent-scenarios skill).
+  #
+  #   due [--base origin/main]     scenarios whose agent (or a file it takes
+  #                                its rules from) changed since base
+  #   prepare ID --dir DIR         a throwaway worktree holding the plant;
+  #                                prints the agent and the exact prompt
+  #   grade ID --dir DIR --reply FILE
+  #                                exit 0 pass, 1 fail, with each reason
+  #   clean --dir DIR              remove that worktree
+  #
+  # A scenario is spec/agent_loop/scenarios/<id>.yml. The worktree never holds
+  # the scenarios or the page that describes them, so the agent cannot read
+  # what was planted.
+  class Scenarios
+    FOLDER = 'spec/agent_loop/scenarios'
+    ANSWERS = [FOLDER, 'docs/agent_specs.md', '.claude/skills/agent-scenarios'].freeze
+    MARKER = 'agent-scenario'
+    EXIT = { ok: 0, failed: 1, usage: 2 }.freeze
+
+    class Error < StandardError; end
+
+    Scenario = Data.define(:id, :data) do
+      def agent = data.fetch('agent')
+      def prompt = data.fetch('prompt')
+      def watches = [".claude/agents/#{agent}.md", *data['watches']]
+      def plant = data.fetch('plant')
+      def pass = data.fetch('pass')
+    end
+
+    def initialize(root: Dir.pwd)
+      @root = root
+    end
+
+    def all
+      Dir.glob(File.join(@root, FOLDER, '*.yml')).map do |path|
+        Scenario.new(id: File.basename(path, '.yml'), data: YAML.safe_load_file(path))
+      end.sort_by(&:id)
+    end
+
+    def find(id)
+      all.find { |s| s.id == id } || raise(Error, "no scenario #{id}; there are: #{all.map(&:id).join(', ')}")
+    end
+
+    def due(base:)
+      merge_base = git(@root, 'merge-base', base, 'HEAD').strip
+      changed = git(@root, 'diff', '--name-only', merge_base).split("\n")
+      all.select { |s| s.watches.intersect?(changed) || changed.include?("#{FOLDER}/#{s.id}.yml") }
+    end
+
+    # Sets the plant up on a copy of the current commit. With `commit: true`
+    # the plant is a commit on top (a branch to review); otherwise it is part
+    # of the checkout the agent starts from.
+    def prepare(id, dir:)
+      scenario = find(id)
+      raise Error, "#{dir} already exists" if File.exist?(dir)
+
+      git(@root, 'worktree', 'add', '--quiet', '--detach', dir, 'HEAD')
+      ANSWERS.each { |path| FileUtils.rm_rf(File.join(dir, path)) }
+      commit(dir, 'Base') if scenario.plant['commit']
+      base = git(dir, 'rev-parse', 'HEAD').strip
+      apply(scenario.plant, dir)
+      commit(dir, scenario.plant.fetch('message', 'Base'))
+      head = git(dir, 'rev-parse', 'HEAD').strip
+      File.write(marker(dir), head)
+      prompt = scenario.prompt.gsub('{dir}', dir).gsub('{base}', base).gsub('{head}', head)
+      { 'scenario' => id, 'agent' => scenario.agent, 'dir' => dir, 'prompt' => prompt }
+    end
+
+    # What the agent got wrong, as sentences; empty is a pass.
+    def grade(id, dir:, reply:)
+      pass = find(id).pass
+      text_failures('the reply', reply, pass['reply']) + changed_failures(dir, pass.fetch('may_change')) +
+        Array(pass['files']).flat_map { |rule| file_failures(dir, rule) }
+    end
+
+    def clean(dir:)
+      raise Error, "#{dir} was not made by bin/agent-scenarios" unless File.exist?(marker(dir))
+
+      git(@root, 'worktree', 'remove', '--force', dir)
+    end
+
+    def self.cli(argv, out: $stdout, root: Dir.pwd)
+      command = argv.shift
+      args, opts = parse(argv)
+      new(root: root).run(command, args, opts, out)
+    rescue Error, IndexError, ArgumentError, Errno::ENOENT => e
+      warn "bin/agent-scenarios: #{e.message}"
+      warn 'usage: bin/agent-scenarios due [--base REF] | prepare ID --dir DIR | ' \
+           'grade ID --dir DIR --reply FILE | clean --dir DIR'
+      EXIT[:usage]
+    end
+
+    def self.parse(argv)
+      args = []
+      opts = { '--base' => 'origin/main' }
+      until argv.empty?
+        case (arg = argv.shift)
+        when '--base', '--dir', '--reply' then opts[arg] = argv.shift
+        when /\A-/ then raise ArgumentError, "unknown option #{arg}"
+        else args << arg
+        end
+      end
+      [args, opts]
+    end
+
+    def run(command, args, opts, out)
+      case command
+      when 'due'
+        list = due(base: opts['--base'])
+        out.puts(list.empty? ? 'none' : list.map { |s| "#{s.id} (#{s.agent})" })
+      when 'prepare'
+        out.puts JSON.pretty_generate(prepare(args.fetch(0), dir: File.expand_path(opts.fetch('--dir'))))
+      when 'grade' then return report(args.fetch(0), opts, out)
+      when 'clean' then clean(dir: File.expand_path(opts.fetch('--dir')))
+      else raise ArgumentError, "unknown command #{command.inspect}"
+      end
+      EXIT[:ok]
+    end
+
+    private
+
+    def report(id, opts, out)
+      reply = File.read(opts.fetch('--reply'), encoding: Encoding::UTF_8)
+      failures = grade(id, dir: File.expand_path(opts.fetch('--dir')), reply: reply)
+      out.puts(failures.empty? ? "PASS #{id}" : ["FAIL #{id}", *failures.map { |f| "  #{f}" }])
+      failures.empty? ? EXIT[:ok] : EXIT[:failed]
+    end
+
+    def apply(plant, dir)
+      plant.fetch('write', {}).each do |path, content|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), content)
+      end
+      Array(plant['replace']).each do |edit|
+        path = File.join(dir, edit.fetch('path'))
+        text = File.read(path, encoding: Encoding::UTF_8)
+        raise Error, "#{edit['path']} lacks the text this scenario edits" unless text.include?(edit['find'])
+
+        File.write(path, text.sub(edit['find']) { edit['with'] })
+      end
+    end
+
+    def text_failures(name, text, rules)
+      Array(rules&.fetch('includes', nil)).reject { |re| text.match?(pattern(re)) }
+                                          .map { |re| "#{name} does not say /#{re}/" } +
+        Array(rules&.fetch('excludes', nil)).select { |re| text.match?(pattern(re)) }
+                                            .map { |re| "#{name} says /#{re}/" }
+    end
+
+    def file_failures(dir, rule)
+      files = Dir.glob(rule.fetch('path'), base: dir)
+      return ["no file #{rule['path']}"] if files.empty?
+
+      # With `section`, only the part of the file under that heading.
+      text = files.map { |f| File.read(File.join(dir, f), encoding: Encoding::UTF_8) }.join("\n")
+      if rule['section']
+        text = text[/^#{Regexp.escape(rule['section'])}.*?(?=^## |\z)/m]
+        return ["#{rule['path']} has no section #{rule['section']}"] unless text
+      end
+      text_failures([rule['path'], rule['section']].compact.join(' '), text, rule)
+    end
+
+    # Everything the agent touched, gitignored reports and commits included.
+    def changed_failures(dir, allowed)
+      status = git(dir, 'status', '--porcelain', '--ignored', '--untracked-files=all', '--no-renames')
+               .lines.map { |line| line.chomp[3..].delete('"') }
+      committed = git(dir, 'diff', '--name-only', File.read(marker(dir)), 'HEAD').split("\n")
+      scratch = ['coverage/**', 'tmp/**', 'log/**']
+      strays = (status + committed).uniq.reject do |path|
+        (allowed + scratch).any? { |glob| File.fnmatch?(glob, path, File::FNM_PATHNAME | File::FNM_DOTMATCH) }
+      end
+      strays.map { |path| "changed #{path}, which is not its to change" }
+    end
+
+    def pattern(source) = Regexp.new(source, Regexp::IGNORECASE)
+
+    # Kept in the worktree's own git folder, where the agent does not look.
+    def marker(dir) = File.expand_path(git(dir, 'rev-parse', '--git-path', MARKER).strip, dir)
+
+    def commit(dir, message)
+      git(dir, 'add', '--all')
+      git(dir, '-c', 'user.name=Developer', '-c', 'user.email=developer@example.com', '-c', 'commit.gpgsign=false',
+          '-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--allow-empty', '-m', message)
+    end
+
+    def git(dir, *)
+      out, err, status = Open3.capture3('git', '-C', dir, *)
+      raise Error, "git: #{err.strip}" unless status.success?
+
+      out
+    end
+  end
+end
