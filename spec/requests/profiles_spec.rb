@@ -260,6 +260,79 @@ RSpec.describe 'Profiles', type: :request do
     end
   end
 
+  # S2F-152 (personal_bests): the PB chip on the angler's public personal
+  # best in the profile timeline, worked out for the whole page at once.
+  describe 'GET /profiles/:id personal bests' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:crappie) { create(:fish, name: 'Black Crappie') }
+
+    around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+    def land(length, angler: other, fish: crappie, public: true)
+      create(:catch, user: angler, fish: fish, length: length, public: public, caught_at: 1.day.ago)
+    end
+
+    def chip_frame_ids
+      response.parsed_body.css('[aria-label^="Personal best"]')
+              .map { |chip| chip.ancestors('turbo-frame').first['id'] }
+    end
+
+    def flag_off!
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, anything).and_return(false)
+    end
+
+    it "profile timeline shows the PB chip on the angler's public personal best" do
+      land(10)
+      pb = land(15)
+      land(30, public: false)
+
+      %w[all catches].each do |type|
+        get profile_path(other, type: type)
+
+        expect(response).to have_http_status(:ok)
+        expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
+        expect(response.body).not_to include('30.0 in')
+      end
+    end
+
+    it 'profile timeline with many catches raises no N+1' do
+      species = [crappie] + create_list(:fish, 4)
+      species.product([10, 12]).each { |fish, length| land(length, fish: fish) }
+
+      queries = sql_queries { get profile_path(other, type: 'catches') }
+
+      expect(response).to have_http_status(:ok)
+      expect(chip_frame_ids.size).to eq(5)
+      expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
+    end
+
+    it "a blocked angler's header-only profile runs no PB query" do
+      land(10)
+      land(15)
+      user.block(other)
+
+      queries = sql_queries { get profile_path(other) }
+
+      expect(response).to have_http_status(:ok)
+      expect(chip_frame_ids).to be_empty
+      expect(queries.grep(/ROW_NUMBER/)).to be_empty
+    end
+
+    it 'with personal_bests off: no PB chip on the profile timeline' do
+      flag_off!
+      land(10)
+      land(15)
+
+      queries = sql_queries { get profile_path(other, type: 'catches') }
+
+      expect(response.body).to include('Black Crappie')
+      expect(chip_frame_ids).to be_empty
+      expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+    end
+  end
+
   describe 'GET /profiles/:id/followers' do
     it 'lists the anglers following the user' do
       fan = create(:user, email: 'fan@example.com')

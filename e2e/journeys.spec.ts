@@ -2029,6 +2029,62 @@ test.describe('angler journeys', () => {
     await expect(chip(angler.locator('.m3-spot-card'))).toBeVisible();
   });
 
+  // S2F-152 (personal_bests): a follower sees the PB chip on the angler's
+  // public personal best in the feed, on the profile and on the catch page,
+  // ranked on public catches only, and nothing of a private catch.
+  test('personal bests: crew sees the PB chip on a public catch in the feed and on the profile, without the old record', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew', follows: ['angler'] }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const crew = await signedInPage(browser, anglers.crew);
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+    const cardsOf = (page: Page) => page.locator('turbo-frame[id^="catch_"]').filter({ hasText: species });
+    const card = (page: Page, length: string) => cardsOf(page).filter({ hasText: new RegExp(`· ${length}(\\.0)? in\\b`) });
+
+    const logCatch = async (length: string, share: boolean, flash: string | RegExp) => {
+      await angler.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+      const picker = angler.locator('.m3-combobox');
+      await picker.locator('md-outlined-text-field').click();
+      await picker.locator('md-outlined-text-field').pressSequentially(species);
+      await picker.locator('[role="option"]').filter({ hasText: species }).click();
+      await angler.locator('.m3-catch-details__summary').click();
+      await typeInto(angler, '#catch_length', length);
+      if (share) await angler.locator('md-checkbox[name="catch[public]"]').click();
+      await submitForm(angler, angler.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+      await expectFlash(angler, flash);
+      await expect(card(angler, length)).toHaveCount(1);
+    };
+
+    // A public 13 in, a private 14 in, then a public 15 in: the owner's notice
+    // names the private record, which the crew never sees.
+    await navigate(angler, testInfo, '/catches');
+    await logCatch('13', true, 'Catch was successfully logged.');
+    await logCatch('14', false, 'Catch was successfully logged.');
+    await logCatch('15', true, new RegExp(`New personal best ${species}: 15 in \\(was 14 in,`));
+    await expect(chip(card(angler, '15'))).toBeVisible();
+
+    const expectChipOnlyOn15 = async (path: string) => {
+      await crew.goto(path);
+      await expect(chip(card(crew, '15'))).toBeVisible();
+      await expect(chip(card(crew, '15'))).toContainText('PB');
+      await expect(chip(card(crew, '13'))).toHaveCount(0);
+      await expect(chip(crew.locator('body'))).toHaveCount(1);
+      const html = await crew.content();
+      expect(html, `${path} must not show the private 14 in catch`).not.toMatch(/14(\.0)? in\b/);
+      expect(html, `${path} must not name the old record`).not.toContain('(was ');
+    };
+
+    await expectChipOnlyOn15('/feed?type=catches');
+    await expectChipOnlyOn15(`/profiles/${anglers.angler.id}?type=catches`);
+    await expectChipOnlyOn15(`/profiles/${anglers.angler.id}`);
+
+    const pbPath = `/catches/${((await card(crew, '15').getAttribute('id')) as string).replace('catch_', '')}`;
+    await crew.goto(pbPath);
+    await expect(chip(crew.locator('.m3-spot-card'))).toBeVisible();
+    expect(await crew.content()).not.toMatch(/14(\.0)? in\b/);
+  });
+
   // S2F-100 (smart_catch_form): the second "Log a catch" opens with the species
   // on top, the spot of the last catch and its bait, so it saves in two taps.
   test('smart catch form: usual species, last spot and bait are filled in, and the catch saves in two taps', async ({ browser }, testInfo) => {

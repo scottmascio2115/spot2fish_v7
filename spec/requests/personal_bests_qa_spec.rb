@@ -153,16 +153,18 @@ RSpec.describe 'Personal bests (QA)', type: :request do
       expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
     end
 
-    it "the owner's own profile timeline shows no chip and runs no ranking query" do
+    # Edited in place by S2F-152: the profile timeline now shows the chip to
+    # the owner too (was "shows no chip and runs no ranking query").
+    it "the owner's own profile timeline shows the chip on their public PB in one ranking query" do
       log(length: 10, public: true)
-      log(length: 20, public: true)
+      pb = log(length: 20, public: true)
 
       queries = sql_queries { get profile_path(user, type: 'catches') }
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Black Crappie')
-      expect(response.body).not_to include('Personal best')
-      expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+      expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
+      expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
     end
 
     it 'the PB catch page renders the chip once with the accessible name' do

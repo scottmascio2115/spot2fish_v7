@@ -1180,7 +1180,8 @@ RSpec.describe 'Catches', type: :request do
           expect(chips).to be_empty
         end
 
-        it "GET /catches/:id of another angler's public PB shows no chip yet" do
+        # Edited in place by S2F-152 from S2F-150's guard "... shows no chip yet".
+        it "GET /catches/:id of another angler's public PB shows the chip" do
           other = create(:user)
           log(length: 9, user: other, public: true)
           theirs = log(length: 15, user: other, public: true)
@@ -1188,8 +1189,93 @@ RSpec.describe 'Catches', type: :request do
           queries = sql_queries { get catch_path(theirs) }
 
           expect(response).to have_http_status(:ok)
-          expect(chips).to be_empty
-          expect(queries.grep(/ROW_NUMBER/)).to be_empty
+          expect(chip_frame_ids).to eq(["catch_#{theirs.id}"])
+          expect(chips.first['aria-label']).to eq('Personal best Black Crappie')
+          expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
+        end
+
+        # S2F-152: another angler's view ranks only the owner's public,
+        # not-under-review measured catches; the owner's keeps the full ranking.
+        describe "another angler's catch page" do
+          let(:owner) { create(:user) }
+
+          def theirs(length, public: true, **attrs) = log(length: length, user: owner, public: public, **attrs)
+
+          it 'a public catch beaten only by a private catch shows the chip to others ' \
+             'and nothing of the private catch' do
+            theirs(9)
+            shown = theirs(15)
+            theirs(22, public: false, weight: 6.75, notes: 'Secret slab notes')
+
+            get catch_path(shown)
+
+            expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+            expect(response.body).not_to include('Secret slab notes', '6.75', '22.0 in', '(was')
+            expect(page.css('a[href^="/catches/"]').pluck('href').uniq).to eq([catch_path(shown)])
+          end
+
+          it 'a public catch beaten by a catch under review shows the chip to others' do
+            theirs(9)
+            shown = theirs(15)
+            create(:report, reportable: theirs(22))
+
+            get catch_path(shown)
+
+            expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+          end
+
+          it 'one public measured catch plus a private one shows no chip to others' do
+            shown = theirs(15)
+            theirs(9, public: false)
+
+            get catch_path(shown)
+
+            expect(response).to have_http_status(:ok)
+            expect(chips).to be_empty
+          end
+
+          it 'the owner sees the chip on their private PB and not on the public catch it beats' do
+            log(length: 9, public: true)
+            shown = log(length: 15, public: true)
+            private_best = log(length: 22, public: false)
+
+            get catch_path(shown)
+            expect(chips).to be_empty
+
+            get catch_path(private_best)
+            expect(chip_frame_ids).to eq(["catch_#{private_best.id}"])
+          end
+
+          it 'making a bigger catch private does not change what others see' do
+            theirs(9)
+            shown = theirs(15)
+            hidden = theirs(12, public: false)
+
+            sign_in owner
+            post catches_path, params: catch_form(length: 30)
+            expect(flash[:notice]).to start_with('Catch was successfully logged. New personal best')
+            patch catch_path(hidden), params: { catch: { length: '40' } }
+            expect(response).to redirect_to(catches_path)
+            expect(hidden.reload.length).to eq(40)
+
+            sign_in user
+            get catch_path(shown)
+
+            expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+            expect(response.body).not_to include('30.0 in', '40.0 in')
+          end
+
+          it "with personal_bests off: no PB chip on another angler's catch page" do
+            flag_off!
+            theirs(9)
+            shown = theirs(15)
+
+            queries = sql_queries { get catch_path(shown) }
+
+            expect(response).to have_http_status(:ok)
+            expect(chips).to be_empty
+            expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+          end
         end
 
         it 'GET /catches/:id with personal_bests off shows no PB chip' do
