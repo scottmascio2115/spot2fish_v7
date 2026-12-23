@@ -81,6 +81,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 orchestrator: Scott chose "Use the fuller wording" at 19:38Z. The answer under "Does our site allow third-party behavioral tracking?" is now, word for word: "We do not allow third-party advertising on Spot2fish. We use Google Analytics, described under "Automatically Collected Information" above. Embedded videos, maps and link preview images load from other companies, such as YouTube, Vimeo and Google Maps, which may receive your IP address and set their own cookies." It replaces the 18:25Z text (1).
 - 2026-12-22 developer: the fuller third-party answer is in place word for word; `origin/main` merged in and everything pushed; PR 418 at head 14f95686, to merge once PRs 408, 413, 425 and 430 (S2F-171) are live and at least 6 hours after S2F-170 (PR 427); CI not waited for
 - 2026-12-23 developer: `origin/main` (27ad1470) merged in, "Last Edited on" set to 2026-12-23, pushed; PR 418 at head 4f67bfaf. Approved text re-checked against main plus both batch branches: no false sentence, four limits listed in ## Dev, with the final text word for word for the member email; CI gate still running
+- 2026-12-23 reviewer: approve, 0 findings, at 4f67bfaf; approved wording matches word for word and holds against main + baa0a02e; CI gate is red only from the mobile trips journey, so a green gate is still needed before merge; not before 05:55:21Z on 2026-12-23
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -167,3 +168,38 @@ What backs the rest:
 7. "Blog view counts": "no cookie is set" and "visits cannot be linked to you or followed from one day to the next" are true of our own counter, but blog pages load Google Analytics too.
 8. "all of which activities will take place in the United States": Google may process data elsewhere; not checked.
 9. "When do we collect information?" lists only things a person does (registering, posting), not simply visiting a page.
+
+## Review
+Verdict: approve
+
+Round 1. Head `4f67bfaf7a4768aac0c707d0686d74a16d7fc456`, base `27ad1470`, read in full. Release state read at `baa0a02e` (contains main).
+
+Findings: none.
+
+**Conditions for the releaser (not findings)**
+- `CI gate` on this head is red. The only failed job is Playwright e2e, with one failed test: `[journeys-mobile] trips: create with spots...`, an error in the date picker's month switch (226 passed, 1 skipped). This diff touches neither. Red is not a pass: merge needs a green gate on the final head, after the date fix lands and is merged in.
+- Not before 05:55:21Z on 2026-12-23 (`work/decisions.md`: S2F-170 live as v277 since 23:55:21Z), and after both batches are live.
+- "Last Edited on" is right only if it goes live on 2026-12-23. Otherwise change the policy and the spec first.
+
+**What was checked**
+- Wording: rebuilt from the card's own design text and Log quotes by script, then compared with the page. The three new paragraphs, the provider entry and the third-party answer are equal; the cookie section starts with the approved sentence. The approvals are taken as the card records them.
+- Nothing else changed: the page diff has only those five places and the date. HTML is balanced and the paragraphs sit where the card says.
+- Truth at release: every new sentence holds in the code (`catch_share.rb`, `catch_share/rules.rb`, `catch_shares/show.html.erb`, `signup_ref.rb`, `registrations_controller.rb`, `_analytics.html.erb`, `sentry.rb`).
+- Specs: each new or changed sentence was deleted from the page in turn (20 runs); `home_spec.rb` failed every time. Merged with `baa0a02e` (no conflict), the home, catch share, signup source and privacy signal request specs pass: 280 examples, 0 failures.
+- Red first: each failing spec commit comes before its text commit in the branch history.
+
+**The four limits in ## Dev**: none stops this.
+1. Blocked anglers get a 404: Scott should know. The link also closes when the sharer has three or more items under review or the flag is turned off; the policy does not say its list is complete.
+2. Flag stage: no action. The sentence starts with "If you share", and the policy must be live before the flag widens.
+3. Ads inside YouTube or Vimeo players: Scott should know. The app has no ad code of its own.
+4. `GA_MEASUREMENT_ID`: settled. `work/decisions.md` (2026-12-22) records Google Analytics loading in production.
+
+**The nine older sentences in ## Dev**: none stops this. Analytics already runs in production, so they are as doubtful on today's page, which also still says there is no third-party behavioral tracking. Holding this back leaves the less accurate page up.
+- Scott should decide soon, ideally with legal advice: 2 (COPPA; the flat "we do not let third-parties... collect" is the most serious), 5 (Do Not Track: "do not... plant cookies", while the session cookie, and embedded videos and maps, still load), 3 (deleting the account "stops all collection").
+- Scott can settle in the Google Analytics settings: 1 (data sharing with Google; this change adds Google to the list that sentence covers, so check it first) and 4 (retention of 24 months or less).
+- Scott should just know: 6, 7, 8, 9.
+- One more, not in the list: the new text mentions "the birth date on your account", but the list of information collected at registration does not name the birth date. Older gap.
+
+Optional: none.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no disabled checks), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 n/a (text in an existing page), 12 ok

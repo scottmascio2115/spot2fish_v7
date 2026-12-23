@@ -71,6 +71,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 qa: pass (round 1), 3 of 3 criteria on `b115cbe5`; specs-only commit pushed, new head `78af5e1d`, `CI gate` queued, risk to be scored on it
 - 2026-12-22 visual-reviewer: pass (round 1) on `78af5e1d` against `64a2f73d`: only the link card's title changes, desktop and phone, light and dark; no breakage
 - 2026-12-23 conflict-resolver: PR 412 head `78af5e1d` merged as `ba697779` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); no conflicts; quick checks and journeys pass; original branch untouched
+- 2026-12-23 reviewer: changes in batch B (PR 440, head `baa0a02e`), 1 finding: `CI gate` red from the known trips date bug on phones (S2F-185) and iOS UI without a result; code approved, no edit needed
+- 2026-12-23 qa: pass (batch B) on PR 440 head `baa0a02e`: the four cards together in the running app, desktop and phone, light and dark; no tests added; `CI gate` red only on the known mobile trips journey, iOS UI still running
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -139,6 +141,16 @@ History: round 1, approve on `351ca27e` (diff from `64a2f73d`), 0 findings. Its 
 
 Review-only principles: 1 ok, 2 n/a, 3 n/a (no disabled check), 4 n/a, 5 n/a, 6 ok (feed order untouched), 7 n/a, 8 n/a, 9 ok, 10 ok (the card shows nothing of the catch; the share page keeps its own block and report rules), 11 ok (journeys run at phone width; no new system spec), 12 ok
 
+### Batch B (2026-12-23)
+Verdict: changes, 1 finding: the red `CI gate`. The code is approved as it stands and needs no edit. PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`, base `aee1f63f0997bd8b3d34c0ad05751850f585324c` (PR 437).
+
+1. **`CI gate` is `failure` on this head** (run 51222529944), for two reasons:
+   - CI, Playwright e2e: 258 passed, 1 failed, `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing", phone only. The date picker throws in `buildMonthSwitch` when the picked date (today + 9 days, 1 January) is in another year. This is the known date bug (branch of S2F-185); the batch touches neither that journey nor the picker.
+   - iOS UI (run 51222529963): **no result**. Attempt 1 was cancelled at 02:07Z, attempt 2 was still queued when read (02:11Z).
+   Done: S2F-185's fix in the base, iOS UI green, `CI gate` `success` on the new head.
+- This card's lines all survived; its merge had no conflict. The photo address of S2F-161 is recognised in the combined code, and the "link pasted into a post" journey passes on desktop and phone.
+- New stylesheet: see S2F-162's Batch B note.
+
 ## QA
 Round 1, 2026-12-22, app code of `b115cbe5`. QA then pushed `78af5e1d` (one spec only): risk needs scoring on that head.
 
@@ -155,6 +167,16 @@ Verdict: pass. Not a merge signal: `CI gate` was green on `b115cbe5`, still queu
 - `bin/spec-for`: its non-browser specs are the ones in `--fast`. Its 8 system specs could not start here (ChromeDriver and Chrome versions differ); CI ran them green on `b115cbe5`.
 - Seen, not blocking: an address with dot segments (`/x/../c/<token>`) shows "Loading preview…" for good and stores nothing (known, see Review). An address with an unencoded `é` or emoji is refused by the form, as for any link.
 - Not tested by QA: a real analytics script (the recorder stands in for one), the outbound-click question in Privacy item 1, the two cards merged together (the reviewer did that), the iOS app itself.
+
+**Batch B (2026-12-23), PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`: pass.** The four cards (S2F-160, 161, 162, 167) tested together in the running app. No tests added, nothing pushed.
+- A pasted page link and photo link both show "A catch shared on Spot2fish" at once; the database held no title, description or image, and no unfurl job was queued.
+- What a post does keep is the address the angler pasted (`posts.link_url`), token included, because the card needs it. A search of the whole test database found the token nowhere else. The production log scrubber turns the path into `/c/[FILTERED]/photo`.
+- Analytics stand-in: no page view, history change or referrer carried the token, going in by Turbo or by the card, out, Back and Forward. A script that listens to link clicks does see the address when the card is tapped: Privacy item 1 is still open, to check in Google Analytics (outbound clicks) before the flag goes past admins.
+- Setup: four servers on one scratch database (flag on, admins, off, and PR 437's head `aee1f63f`), Chromium at 1280 px and as a Pixel 7, light and dark, all four combinations. The analytics tag was switched on with a local stand-in for Google's script.
+- Flag off: on 11 pages (feeds, catch pages, logbook, shared list, blog, FAQ, agentic flow), web and iOS user agent, the HTML and the picture match PR 437's, apart from security tokens, "minutes ago" text and the spec file count on the agentic flow page. With the flag on only the Share button and the photo line differ.
+- Ran: this batch's 18 spec targets, 1,632 examples, 0 failures on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`; the named journeys and pages, 40 passed; `bin/verify --fast` pass (4,459 examples, 0 failures, 64 pending; 217 JS tests). `bin/spec-for` was only listed: its non-browser specs are in `--fast`, its 15 `spec/system` files were not run here. No file in `config/mutation.yml` is touched.
+- Not a merge signal: `CI gate` is red on this head. The one failed test is the mobile trips journey, with the same error as on two other branches (runs 51217085448, 51205902394). iOS UI was still running.
+- Not tested: the real iOS app and a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`. Screenshots: `/tmp/qabb/shots/` (temporary).
 
 ## Visual
 Round 1, 2026-12-22, head `78af5e1d` against its base `64a2f73d` (S2F-160), not main.

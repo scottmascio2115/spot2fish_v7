@@ -109,6 +109,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: changes (round 7) on `5bb9f466`, 1 finding: `CI gate` red at 21:27Z only because iOS UI got no macOS runner on both attempts; re-run iOS UI by hand, then the gate. Code approved, no edit needed: S2F-170 does not weaken no-store, turbo-root or the analytics skip; the dead-link reload gap is latent and must be settled in S2F-162 (`data-turbo="false"`); `gate_integrity` stop still stands
 - 2026-12-22 qa: pass (round 2) on `5bb9f466`: all 6 criteria by specs, e2e and the running app, desktop and phone; no tests added, head unchanged; one minor phone layout note (very long one-word city), not blocking; `CI gate` still red at 21:46Z (iOS UI cancelled)
 - 2026-12-23 conflict-resolver: PR 408 head `5bb9f466` merged as `0beba049` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); conflicts in `docs/feature_flags.yml`, `e2e/route_coverage.yml` and the e2e backdoor (`backdoor.rb`, `commands.rb`) with S2F-172, both sides kept; quick checks and journeys pass; original branch untouched
+- 2026-12-23 reviewer: changes in batch B (PR 440, head `baa0a02e`), 1 finding: `CI gate` red from the known trips date bug on phones (S2F-185) and iOS UI without a result; code approved, no edit needed
+- 2026-12-23 qa: pass (batch B) on PR 440 head `baa0a02e`: the four cards together in the running app, desktop and phone, light and dark; no tests added; `CI gate` red only on the known mobile trips journey, iOS UI still running
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -183,6 +185,18 @@ Verdict: changes. The only reason is the red `CI gate`; the code is approved as 
 
 Review-only principles (the card's diff is unchanged, so these stand from rounds 4 and 5): 1 ok; 2 ok; 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok; 12 ok.
 
+### Batch B (2026-12-23)
+Verdict: changes, 1 finding: the red `CI gate`. The code is approved as it stands and needs no edit. PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`, base `aee1f63f0997bd8b3d34c0ad05751850f585324c` (PR 437).
+
+1. **`CI gate` is `failure` on this head** (run 51222529944), for two reasons:
+   - CI, Playwright e2e: 258 passed, 1 failed, `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing", phone only. The date picker throws in `buildMonthSwitch` when the picked date (today + 9 days, 1 January) is in another year. This is the known date bug (branch of S2F-185); the batch touches neither that journey nor the picker.
+   - iOS UI (run 51222529963): **no result**. Attempt 1 was cancelled at 02:07Z, attempt 2 was still queued when read (02:11Z).
+   Done: S2F-185's fix in the base, iOS UI green, `CI gate` `success` on the new head.
+- This card's lines all survived. The hand-merged flag entry, route coverage and backdoor lists hold both sides.
+- With S2F-168 and S2F-170: a visit to a working link goes through `SignupRef`, so the signal also stops and forgets the word `catch_share`; `no-store` stays, `Vary` names both signal headers. In Chromium with `DNT: 1`, Turbo visits into and out of the page load it once more in full, then stop: no loop.
+- New stylesheet and long-city wrap: see S2F-162's Batch B note.
+- Hard stop `gate_integrity` (`docs/feature_flags.yml`) is not cleared by this review.
+
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).
 1. LOW `app/jobs/unfurl_link_job.rb`: a share link pasted into a post would be unfurled and its title and description (name, size, date, city) kept after the catch turns private. Do not unfurl this app's own `/c/` URLs. Before or in S2F-162.
@@ -237,6 +251,19 @@ Verdict: pass (the card's criteria). Not a merge signal: `CI gate` read `failure
 - The journey's "nothing is wider than the screen" check compares with `window.innerWidth`, which grows with the content on an emulated phone, so it would not catch this. Compare with the device width instead, in the same change.
 
 Not tested: the real iOS app (only its user agent, page and 404 fine), Safari and Firefox, Google's real analytics script, and link previews in real chat apps.
+
+**Batch B (2026-12-23), PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`: pass.** The four cards (S2F-160, 161, 162, 167) tested together in the running app. No tests added, nothing pushed.
+- Flag: off, every link is a 404 and there is no button; admins, only the admin's catch has a button and opens signed out; on, both open.
+- Full story, four times: spot private, share, open signed out ("a secret spot"), make the spot public ("Duluth, Minnesota"), sign up by the page's button; `signup_source` is `catch_share` and the admin total went up by one each time.
+- Page and photo are both 404 after: unticking share on the edit form, "Make private" (S2F-172), a member's report, deletion, either side of a block (that member only), one day under 18. Open at 18 today, with no birth date, and again after an admin allows the report.
+- No spot name, coordinates, address, notes, bait, weather, email or map in the HTML or headers. A dead link's page is the same as a made-up link's.
+- Stylesheets: with `blog.css` and `catch_share.css` delayed 700 ms, no frame of the blog list or share page was drawn without its own styles, by Turbo in and out, Back and Forward, web and iOS user agent. The blog's sheet leaves with it; the share page is a full load both ways.
+- Two one-word cities (45 and 58 letters) stay inside the card at 320, 360 and 412 px.
+- Setup: four servers on one scratch database (flag on, admins, off, and PR 437's head `aee1f63f`), Chromium at 1280 px and as a Pixel 7, light and dark, all four combinations. The analytics tag was switched on with a local stand-in for Google's script.
+- Flag off: on 11 pages (feeds, catch pages, logbook, shared list, blog, FAQ, agentic flow), web and iOS user agent, the HTML and the picture match PR 437's, apart from security tokens, "minutes ago" text and the spec file count on the agentic flow page. With the flag on only the Share button and the photo line differ.
+- Ran: this batch's 18 spec targets, 1,632 examples, 0 failures on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`; the named journeys and pages, 40 passed; `bin/verify --fast` pass (4,459 examples, 0 failures, 64 pending; 217 JS tests). `bin/spec-for` was only listed: its non-browser specs are in `--fast`, its 15 `spec/system` files were not run here. No file in `config/mutation.yml` is touched.
+- Not a merge signal: `CI gate` is red on this head. The one failed test is the mobile trips journey, with the same error as on two other branches (runs 51217085448, 51205902394). iOS UI was still running.
+- Not tested: the real iOS app and a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`. Screenshots: `/tmp/qabb/shots/` (temporary).
 
 ## Visual
 Round 1, 2026-12-22. Baseline `origin/main` `32868fd3`, branch `64a2f73d`, same scratch database, `FEATURE_CATCH_SHARE_LINK=on`. Compared twice.

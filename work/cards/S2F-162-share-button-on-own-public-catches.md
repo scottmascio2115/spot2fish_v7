@@ -85,6 +85,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 qa: pass (round 2) on `4a88b720`: reworded criterion 2 holds in 48 cases on phone and desktop widths, no button moves; the other criteria re-checked by specs and journeys; no tests added
 - 2026-12-23 conflict-resolver: PR 415 head `4a88b720` merged as `3787444d` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); conflicts in `catches_controller.rb` (`show` keeps S2F-152's `for_viewer` and this card's `offer_share`), `docs/app_map.yml` and an import line in `e2e/journeys.spec.ts`, both sides kept; quick checks and journeys pass; original branch untouched
 - 2026-12-23 developer: three last jobs on the batch branch `card/S2F-160-161-162-167-batch`, head `baa0a02e` (was `3787444d`), pushed, no PR yet: blog and share page styles moved out of `application.css` (20,585 bytes; 20,850 with PR 424), long one-word city wraps, "Make private" closes the share page and photo (spec); CI not waited for
+- 2026-12-23 reviewer: changes in batch B (PR 440, head `baa0a02e`), 1 finding: `CI gate` red from the known trips date bug on phones (S2F-185) and iOS UI without a result; code approved, no edit needed
+- 2026-12-23 qa: pass (batch B) on PR 440 head `baa0a02e`: the four cards together in the running app, desktop and phone, light and dark; no tests added; `CI gate` red only on the known mobile trips journey, iOS UI still running
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -178,6 +180,34 @@ History: round 1, changes on `2ed8ebb1`: `CI gate` red only because no macOS run
 
 Review-only principles: 1 ok; 2 n/a; 3 n/a (none added); 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok (fails with the old layout); 10 ok; 11 ok (journey runs at phone and desktop width; no system spec); 12 ok
 
+### Batch B (2026-12-23)
+Verdict: changes, 1 finding: the red `CI gate`. The code is approved as it stands and needs no edit. PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`, base `aee1f63f0997bd8b3d34c0ad05751850f585324c` (PR 437).
+
+1. **`CI gate` is `failure` on this head** (run 51222529944), for two reasons:
+   - CI, Playwright e2e: 258 passed, 1 failed, `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing", phone only. The date picker throws in `buildMonthSwitch` when the picked date (today + 9 days, 1 January) is in another year. This is the known date bug (branch of S2F-185); the batch touches neither that journey nor the picker.
+   - iOS UI (run 51222529963): **no result**. Attempt 1 was cancelled at 02:07Z, attempt 2 was still queued when read (02:11Z).
+   Done: S2F-185's fix in the base, iOS UI green, `CI gate` `success` on the new head.
+
+**A. The combination (`aee1f63f..3787444d`)**: ok. All four heads are ancestors, and a line-by-line comparison finds no lost line; what differs is only the hand-resolved places.
+- `CatchesController#show` keeps `for_viewer` and `offer_share`. Specs fail if either is undone (4 and 2 failures).
+- With S2F-168, S2F-170 and S2F-172: nothing found that only the combination could cause. Details in the other three cards.
+
+**B. New work (`3787444d..baa0a02e`)**: ok
+- In Chromium, web and iOS user agent, phone and desktop, with and without `DNT: 1`, each new stylesheet held back 600 ms: 16 steps between FAQ, blog, agentic flow, a 404, the share page, a dead link and the landing page, Back and Forward included, plus logbook to blog and share page. Checked on every animation frame: no frame showed the blog or the share page without its style. The style is gone after leaving, and the next page is right.
+- No reload loop. A blog visit is one request. The share page is one fetch and one full load, as designed (`turbo-visit-control`). Switching the signal on costs one extra load, once.
+- If the blog's stylesheet fails to load, the page shows unstyled and stays put.
+- Look: computed styles of every element on the share page, blog index, a post and the FAQ are identical before and after, light and dark, web and app, except the intended `overflow-wrap`.
+- Caching: the blog's one-hour public copy names its stylesheet by digest. The share page stays `no-store`.
+- Budgets: `application.css` 20.6 of 21.0 kB, limit unchanged; the two new sheets have limits of their own.
+- Tests are real: `reload` instead of `dynamic`, no link, no slot in the app layout, no wrap (524 px on a 412 px phone) and "Make private" doing nothing each fail a test. `expectFitsScreen` is stricter than the check it replaces. Failing specs were committed first; the "Make private" spec is a guard and passed from the start.
+- Ran in a scratch copy: 1,900 examples, 0 failures, 14 pending (Azurite not running here; its CI workflow is green), 324 JS tests, 39 Playwright tests. Not run here: `spec/system` (green in CI), Safari, the iOS app itself.
+
+**Optional**
+1. `app/views/agentic_flows/show.html.erb:4`: still tracked `reload`, so every Turbo visit to or from that page loads it twice, blog included. It was so before; `dynamic` would end it.
+2. Turbo waits at most 2 seconds for a new stylesheet; on a slower connection the blog can show unstyled for a moment. Accepted.
+
+Review-only principles (batch): 1 ok; 2 ok; 3 n/a (no check disabled); 4 n/a; 5 ok; 6 ok; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok (journeys on phone and desktop; no system spec); 12 ok
+
 ## QA
 Verdict: pass (round 2, 2026-12-22, head `4a88b72029f8f102ea1790554e34dbcf19d50181`). Checked the change since `87d30426`; no findings.
 
@@ -205,6 +235,15 @@ History: round 1, pass on `87d30426`: all 6 criteria, by specs and by hand; its 
 - No tests added: the copy journey already checks that no button moves. The head is unchanged.
 
 **Not tested**: a real share sheet, the iOS app, Safari or Firefox, a real screen reader, `spec/system` here (green in CI).
+
+**Batch B (2026-12-23), PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`: pass.** The four cards (S2F-160, 161, 162, 167) tested together in the running app. No tests added, nothing pushed.
+- Logbook and catch page: Share copies the working link and says "Link copied"; no button on private, reported or under-18 catches, for non-admins at `admins`, or with the flag off. The photo line shows while the photo has no safe verdict. The page is no wider than the screen.
+- On a phone the Share button and photo line make the card about 59 px taller; intended.
+- Setup: four servers on one scratch database (flag on, admins, off, and PR 437's head `aee1f63f`), Chromium at 1280 px and as a Pixel 7, light and dark, all four combinations. The analytics tag was switched on with a local stand-in for Google's script.
+- Flag off: on 11 pages (feeds, catch pages, logbook, shared list, blog, FAQ, agentic flow), web and iOS user agent, the HTML and the picture match PR 437's, apart from security tokens, "minutes ago" text and the spec file count on the agentic flow page. With the flag on only the Share button and the photo line differ.
+- Ran: this batch's 18 spec targets, 1,632 examples, 0 failures on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`; the named journeys and pages, 40 passed; `bin/verify --fast` pass (4,459 examples, 0 failures, 64 pending; 217 JS tests). `bin/spec-for` was only listed: its non-browser specs are in `--fast`, its 15 `spec/system` files were not run here. No file in `config/mutation.yml` is touched.
+- Not a merge signal: `CI gate` is red on this head. The one failed test is the mobile trips journey, with the same error as on two other branches (runs 51217085448, 51205902394). iOS UI was still running.
+- Not tested: the real iOS app and a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`. Screenshots: `/tmp/qabb/shots/` (temporary).
 
 ## Visual
 Round 1, 2026-12-22, head `87d30426` against a scratch merge of S2F-161 (`f66c1f39`) and S2F-167 (`78af5e1d`), which merged without conflict. Not main.
