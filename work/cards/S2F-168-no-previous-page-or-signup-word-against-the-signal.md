@@ -100,6 +100,9 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): sign-up word, admin count and Sentry (after PR 438 changed its initializer) re-checked
 - 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
 - 2026-12-23 conflict-resolver: main `0ff5c11a` merged as `a60aa1db` and pushed, no conflicts, our lines unchanged; quick checks, sign-up and privacy signal journeys pass; catch-up not clean (`sentry.rb`, its spec and `docs/operations.md` changed on both sides)
+- 2026-12-23 reviewer: approve (round 3) PR 425 on its own at `a60aa1db`, main `0ff5c11a`: 0 findings, our lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: pass (round 3) at `a60aa1db` (PR 425 alone, main `0ff5c11a`): all 4 criteria; 34 browser sign-ups, and a local Sentry stand-in with main as the control
+- 2026-12-23 risk-scorer: `a60aa1db` (PR 425 alone, main `0ff5c11a`): auto_merge/high, changed lines 7/7, 0 gaps, no hard stop, `CI gate` success
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -133,7 +136,9 @@ For the reviewer:
 - Open notes 1 (Google Analytics) and 2 (events already in Sentry) are untouched and still for Scott.
 
 ## Review
-Verdict: approve (round 2, 2026-12-23, in batch A, PR 437, head `aee1f63f`, and again after the catch-up at `a46a1e43`; see the "Batch A" notes below)
+Verdict: approve (round 3, 2026-12-23, PR 425 on its own, head `a60aa1db`; see "Alone, caught up with main" below)
+
+History: round 2, approve in batch A (PR 437) at `aee1f63f` and again at `a46a1e43`.
 
 History: round 1, `changes` on 2026-12-22 at head `bb5b8628`, base `95300df5`, only for a red `CI gate`. Its text follows.
 
@@ -172,44 +177,48 @@ Verdict: approve, 0 findings. PR 437, head `a46a1e437d29a0fedd8daa28717efb287cad
 - Own run in a scratch copy, in four parallel parts with a database each: 1,938 examples, 0 failures (system specs and the browser journeys left to CI).
 - `sentry.rb`: PR 438 only changes how the share of traced requests is read; a mistyped value now traces 10%, where it used to trace none. The hook that removes the previous page still runs on errors and traced requests alike, and the redirect target is still dropped. With main's `sentry.rb` put back, 5 of the Sentry examples fail. The Sentry gems did not change.
 
+### Alone, caught up with main (2026-12-23)
+Verdict: approve, 0 findings. PR 425, head `a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`, main `0ff5c11afec389cd91448462351b8692e28a04f9`. `CI gate` is green on that exact head (06:40:31Z).
+- Diff identity: same added and removed lines in all 9 files; old `95300df524f95b09df3c9d2c93a631eac96033b9..bb5b8628512a6f16a17e3e88337348d9302a3c83`, new `0ff5c11a..a60aa1db`. The merge is exactly what git produces by itself. `bin/catch-up-check` says not clean only because main also edited `config/initializers/sentry.rb`, its spec and `docs/operations.md`.
+- `sentry.rb` and its spec: the same files, byte for byte, as approved in batch A at `a46a1e43`. The only overlap is S2F-140's trace rate parsing; PR 400 and S2F-172 touch neither file.
+- PR 400 (photo re-scrub) reports to Sentry from a job, with a blob id only; nothing there needs the previous page. Its rows in `docs/operations.md` and this card's paragraph are both kept.
+- S2F-172's "Dismiss" is a new action that redirects back. Probed with every request traced: nothing of the previous page is sent.
+- Own run in a scratch copy, two parallel parts with a database each: 312 examples, 0 failures (Sentry, sign-up, privacy signal, photo re-scrub and share re-check specs), plus the probe. System specs and browser journeys left to CI.
+
 ## QA
-Verdict: pass (round 1, 2026-12-22, head `bb5b8628512a6f16a17e3e88337348d9302a3c83`). `CI gate` on this head is still red (Playwright job cancelled at its time limit, see `## Review`), so it needs a green re-run before gate 2.
+Verdict: pass
+
+Round 3, 2026-12-23, PR 425 alone, head `a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`, caught up with main `0ff5c11a`. `CI gate` and `Runtime smoke` are success on this head.
+History: round 1 pass at bb5b8628; batch A (PR 437) pass at aee1f63f and a46a1e43.
 
 | # | Result | Evidence |
 | --- | --- | --- |
-| 1 | pass | `signup_source_spec` "stores nothing when the sign-up itself sends Do Not Track or Global Privacy Control". In the browser, arriving at `/` and at `/users/sign_up` without the signal and sending the form with `DNT: 1`, `Sec-GPC: 1`, or `DNT: 0` with `Sec-GPC: 1`: account made, `signup_source` empty. "new angler" journey passes, desktop and mobile |
-| 2 | pass | `signup_source_spec` "forgets the word after a refused attempt with the signal on", "forgets the word when a later visit sends the signal", "records the ref when the privacy headers are present but off"; `signup_ref_spec`, both headers. In the browser: refused with the signal on, then sent again without it: empty. No signal, both headers `0`, and refused then resent with no signal: `catch_share` |
-| 3 | pass | `request_reporting_spec` "sends no Referer", "sends only this fixed set of request headers"; `sentry_spec` "removes the Referer and returns the event itself". Running app reporting to a local listener: a 500 reached from another site's page sent no `Referer` and nothing of that address. CI `Runtime smoke`: success |
-| 4 | pass | `request_reporting_spec` "keeps the previous page's address out of a transaction that redirects back"; `sentry_spec` "keeps the redirect target out of redirect breadcrumbs". Running app: following an angler from `/discover?lat=..&lng=..` sent no `Referer`, and the redirect breadcrumb held only `status: 302` |
+| 1 | pass | Named spec passes. In the browser, arriving with the word and no signal, then sending the form with `DNT: 1` or `Sec-GPC: 1`: account made, no word stored. "new angler" journey passes, desktop and phone |
+| 2 | pass | Named specs pass. In the browser, for each header, no word stored when the signal came on arrival only, on a visit to `/` in between, throughout, or on a refused attempt that was then resent without it. `catch_share` stored with no signal (from `/` and `/users/sign_up`), with `DNT: 0`, after a plain visit in between, and when refused then resent with no signal. Nothing stored with no ref or an unknown one |
+| 3 | pass | Named specs pass. Running app reporting to a local stand-in for Sentry: a 500 reached from another site's page sent no `Referer` and nothing of that address |
+| 4 | pass | Named specs pass. Follow, like and S2F-172's "Dismiss", each sent from `/discover?lat=..&lng=..` and redirected back there: no `Referer`, nothing of that page, and the redirect breadcrumbs hold only the status |
 
-**What I ran**
-- The four changed spec files: 83 examples, 0 failures, plain and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`.
-- 16 browser sign-ups (8 signal cases from 2 start pages) and the Sentry check, with every request traced. As a control I ran the Sentry check with the old initializer: it sent the other site's address and the redirect target, so the check can fail.
-- `bin/verify --fast`: passed (2,471 examples, 0 failures, 63 pending; 13 JS tests). `bin/spec-for` was not run on its own; `--fast` runs the mapped specs.
-- No file in this card is a subject in `config/mutation.yml`. No tests added, so the head is unchanged.
+**Control:** the same Sentry walk on main `0ff5c11a` sent the `Referer`, the other site's address and the redirect target, so the check can fail.
 
-**Not tested**: production, the real Sentry service, and a browser's own privacy setting (the tests set the headers). In the browser I tried only follow; like, recast and report were probed by the reviewer. Open notes 1 and 2 are still for Scott.
+**Ran:** the four changed spec files, 85 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; Sentry, initializer, privacy signal, analytics and registration specs, 168 examples, 0 failures; `bin/e2e` sign-up journeys and privacy signal tests, 11 passed, setup included (Chromium 1259); 17 browser sign-ups per screen size, 34 in all. The Sentry walk traced every request.
 
-### Batch A
-Verdict: pass (round 2, 2026-12-23), PR 437 at `a46a1e43`, caught up with main `a290526f` (PR 438). The batch's own added and removed lines are the same as at `aee1f63f`. No tests added, nothing pushed; `CI gate` green on this head.
-History: round 1 pass at `aee1f63f`.
-Ran: the four cards' spec files plus PR 438's personal-best, catches, feed and env-number specs (701 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 35 Playwright tests, and the round 1 browser walk again with a new personal-best check (14 of 14, desktop and phone). `bin/verify --fast` not re-run on this head. Browser here: Chromium build 1243, older than the 1259 Playwright now asks for.
-- 11 sign-ups per screen size. The word was stored with no signal, with `DNT: 0`, and when refused then resent with no signal. It was not stored with `DNT` or `Sec-GPC` throughout, on the sign-up only, on arrival only (`DNT`), or when refused with `DNT` then resent without.
-- With S2F-164: each stored word added 1 to the admin count; each sign-up with the signal added 0 there and 1 to all signups.
-- Sentry after PR 438's change to `config/initializers/sentry.rb` (sample-rate parsing only), to a local listener with every request traced: a 500 reached from another site, a follow, and S2F-172's Dismiss redirecting back sent no `Referer`, no redirect target and nothing of the previous page.
-- Not tested: a browser's own privacy setting (headers were set by the test); `Sec-GPC: 0` in a browser (Chromium refuses it; specs cover it); the real Sentry service; production.
+**Not run or tested:** `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); the smoke `sentry` stage here (CI ran it); recast and report by hand; `Sec-GPC: 0` in a browser (a spec covers it); a browser's own privacy setting (the tests set the headers); the real Sentry service; production. Open notes 1 and 2 are still for Scott.
+
+No tests added, nothing pushed.
 
 ## Risk
-Batch A, 2026-12-23: PR 437 (S2F-168, 171, 172, 164, one release), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `origin/main` `a290526f4d5aea611892acc0489a2beea1106052`. One score for the whole diff. No earlier rounds.
+Round 2, 2026-12-23, this card alone (PR 425), head `a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`, base `origin/main` `0ff5c11afec389cd91448462351b8692e28a04f9`.
+History: round 1 (batch A, PR 437, `a46a1e43`): auto_merge/high, 49/49 for the four cards, no stops.
 
 Verdict: auto_merge
 
-- Tier high, 95 structural points: auth 20 (`concerns/signup_ref.rb`), schema 15, config 15 (`content_security_policy.rb`, `sentry.rb`), feed 10, routes 5, admin 5, size 25. 54 files, 1,685 lines.
-- Changed-line coverage 100% (49/49), tier needs 95%. Branch arms 18/18.
-- Gaps: none. Hard stops: none. No raise (app, config, migration and flag diff read).
-- CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
-- Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
-- This card in the batch: `signup_ref.rb` and `sentry.rb`. It must be live before or together with PR 418 (S2F-165).
+- Tier high, 41 structural points: auth 20 (`concerns/signup_ref.rb`), config 15 (`config/initializers/sentry.rb`), size 6. 9 files, 173 lines.
+- Changed-line coverage 100% (7/7), tier needs 95%. Branch arms 4/4.
+- Gaps: none. Hard stops: none. No raise: app, config and script diff read; added and removed lines are the same as at `bb5b8628`.
+- No migration, no flag: live for everyone on release.
+- CI on the head: `CI gate` success (completed 06:40:31Z, read 07:13Z), no failed check.
+- Local run: a subset (`signup_ref`, Sentry initializer and request reporting, `signup_source`, `registrations`, `blog`): 170 examples, 0 failures. The whole suite and the runtime smoke are CI's.
+- Release order: live before or together with PR 418 (S2F-165).
 
 ## Conflicts
 Verdict: resolved (2026-12-23, main `0ff5c11a` merged into the branch as `a60aa1db`)
