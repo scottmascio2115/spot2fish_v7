@@ -104,6 +104,9 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-23 qa: pass (round 3) at `a60aa1db` (PR 425 alone, main `0ff5c11a`): all 4 criteria; 34 browser sign-ups, and a local Sentry stand-in with main as the control
 - 2026-12-23 risk-scorer: `a60aa1db` (PR 425 alone, main `0ff5c11a`): auto_merge/high, changed lines 7/7, 0 gaps, no hard stop, `CI gate` success
 - 2026-12-23 releaser: **not merged**. Every check passed on `a60aa1db`, but the Claude Code auto mode classifier denied the merge command ("Destructive or Unwanted Actions"); tried once, no other route. PR 425 left open
+- 2026-12-23 conflict-resolver: round 2: main `a428f581` (S2F-200) merged as `306234d7` and pushed, no conflicts, our lines unchanged; catch-up clean; quick checks, sign-up and privacy signal journeys pass
+- 2026-12-23 reviewer: diff identity same at `306234d7` (PR 425, main `a428f581`), approve kept; `CI gate` green on that head
+- 2026-12-23 risk-scorer: `306234d7` (PR 425, main `a428f581`): auto_merge/high, changed lines 7/7, 0 gaps, no hard stop, `CI gate` success
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -137,7 +140,7 @@ For the reviewer:
 - Open notes 1 (Google Analytics) and 2 (events already in Sentry) are untouched and still for Scott.
 
 ## Review
-Verdict: approve (round 3, 2026-12-23, PR 425 on its own, head `a60aa1db`; see "Alone, caught up with main" below)
+Verdict: approve (round 3, 2026-12-23, PR 425 on its own, head `a60aa1db`; see "Alone, caught up with main" below). Kept at head `306234d7` after a clean catch-up.
 
 History: round 2, approve in batch A (PR 437) at `aee1f63f` and again at `a46a1e43`.
 
@@ -186,6 +189,13 @@ Verdict: approve, 0 findings. PR 425, head `a60aa1db16002c4a2f682ac04cc9b2e04f51
 - S2F-172's "Dismiss" is a new action that redirects back. Probed with every request traced: nothing of the previous page is sent.
 - Own run in a scratch copy, two parallel parts with a database each: 312 examples, 0 failures (Sentry, sign-up, privacy signal, photo re-scrub and share re-check specs), plus the probe. System specs and browser journeys left to CI.
 
+### Second catch-up, diff identity (2026-12-23)
+Diff identity: same. Earlier verdict (approve) kept, 0 findings.
+- Old `0ff5c11afec389cd91448462351b8692e28a04f9..a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`, new `a428f581ff10d94a1732c5f203a20c28b4373772..306234d7dcbfb4f82f0ecd2fb5a0a0881a36a189` (PR 425).
+- `bin/catch-up-check`: clean. The whole diff is identical apart from `index` lines, all 9 files, and the merge is exactly what git produces by itself.
+- New on main is only S2F-200 (PR 444). Of this card's files it changes only `docs/app_map.yml`, in other entries, and its app code adds nothing about Sentry, redirects, the session or the privacy headers.
+- `CI gate` is green on `306234d7` (11:02:02Z). No specs run by the reviewer this time.
+
 ## QA
 Verdict: pass
 
@@ -208,38 +218,32 @@ History: round 1 pass at bb5b8628; batch A (PR 437) pass at aee1f63f and a46a1e4
 No tests added, nothing pushed.
 
 ## Risk
-Round 2, 2026-12-23, this card alone (PR 425), head `a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`, base `origin/main` `0ff5c11afec389cd91448462351b8692e28a04f9`.
-History: round 1 (batch A, PR 437, `a46a1e43`): auto_merge/high, 49/49 for the four cards, no stops.
+Round 3, 2026-12-23, this card alone (PR 425), head `306234d7dcbfb4f82f0ecd2fb5a0a0881a36a189`, base `origin/main` `a428f581ff10d94a1732c5f203a20c28b4373772`.
+History: round 1 (batch A, PR 437, `a46a1e43`): auto_merge/high, 49/49 for the four cards, no stops; round 2 (`a60aa1db`): auto_merge/high, 7/7, `CI gate` success.
 
 Verdict: auto_merge
 
 - Tier high, 41 structural points: auth 20 (`concerns/signup_ref.rb`), config 15 (`config/initializers/sentry.rb`), size 6. 9 files, 173 lines.
 - Changed-line coverage 100% (7/7), tier needs 95%. Branch arms 4/4.
-- Gaps: none. Hard stops: none. No raise: app, config and script diff read; added and removed lines are the same as at `bb5b8628`.
+- Gaps: none. Hard stops: none. No raise: app, config and script diff read; added and removed lines are the same as at `a60aa1db`.
 - No migration, no flag: live for everyone on release.
-- CI on the head: `CI gate` success (completed 06:40:31Z, read 07:13Z), no failed check.
+- CI on the head: `CI gate` success (completed 11:02:02Z, read 11:02Z), no failed check.
 - Local run: a subset (`signup_ref`, Sentry initializer and request reporting, `signup_source`, `registrations`, `blog`): 170 examples, 0 failures. The whole suite and the runtime smoke are CI's.
 - Release order: live before or together with PR 418 (S2F-165).
 
 ## Conflicts
-Verdict: resolved (2026-12-23, main `0ff5c11a` merged into the branch as `a60aa1db`)
+Verdict: resolved (2026-12-23, main `a428f581` merged into the branch as `306234d7`)
 
-History: first catch-up of this branch itself; batch A (PR 437, not used for now) merged the same head earlier without conflicts.
+History: round 1, main `0ff5c11a` merged as `a60aa1db`, no conflicts, catch-up not clean (`config/initializers/sentry.rb`, its spec and `docs/operations.md` changed on both sides, in different places). Round 2, this one: S2F-200 (PR 444).
 
-Git merged every file without a conflict and nothing was edited by hand. This card's added and removed lines are the same before and after in all 9 files. Files both sides changed:
-- `config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb`: main (S2F-140) made the trace sample rate parse strictly, with a boot warning; this card removes the previous page from events. Different parts of the files, both kept.
-- `docs/operations.md`: main (S2F-145) added rows about photo re-scrubs, this card the paragraph about the previous page. Both kept.
-- `docs/app_map.yml`: both sides' entries kept.
+No conflict and no hand edits. This card's added and removed lines are the same before and after in all 9 files. The only file both sides changed is `docs/app_map.yml`, both sides' entries kept.
 
-Meaning: S2F-170 on main also reads DNT and GPC (`PrivacySignal#privacy_signal?`). This card's `signup_ref_refused?` applies the same rule, so the two agree; it is duplicate code, left as it is.
+Meaning: S2F-200 wanted a catch sent twice from a phone to be logged once. It changes the catch and bite mode controllers and adds a migration on `catches`; nothing there reads the sign-up word, the previous page or the Sentry setup. This card has no migration, so `db/schema.rb` is main's.
 
-Checks on `a60aa1db`: before the push, this card's specs plus Sentry, privacy signal, analytics and registration specs: 171 examples, 0 failures; `bin/app-map --check` pass. After it, `bin/verify --fast` pass (2,638 examples, 0 failures, 63 pending; 13 JS tests); `bin/lint` pass; `bin/e2e` sign-up journeys on desktop and phone and the privacy signal tests: 12 passed, setup included, on the local Chromium 1243 (CI uses 1259). Not run: `script/runtime_smoke.rb sentry`, which this card changes; CI runs it. `CI gate` on this head not read.
+Checks on `306234d7`: before the push, this card's specs plus S2F-200's, Sentry, privacy signal, analytics and registration specs: 509 examples, 0 failures; `bin/app-map --check` pass. After it, `bin/verify --fast` pass (2,641 examples, 0 failures, 63 pending; 13 JS tests); `bin/lint` pass; `bin/e2e` sign-up journeys and privacy signal tests: 12 passed, setup included, on the local Chromium 1243. Not run: `script/runtime_smoke.rb sentry` (CI runs it). `CI gate` on this head not read.
 
-Catch-up: not clean
-Old base `95300df524f95b09df3c9d2c93a631eac96033b9`, old head `bb5b8628512a6f16a17e3e88337348d9302a3c83`, new main `0ff5c11afec389cd91448462351b8692e28a04f9`, new head `a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`. Reasons from `bin/catch-up-check`:
-- main changed `config/initializers/sentry.rb`, `docs/operations.md` and `spec/initializers/sentry_spec.rb`, which the card's diff touches
-- the card's diff of those three files differs after the catch-up
-- (registry `docs/app_map.yml` changed on both sides: allowed)
+Catch-up: clean
+Old base `0ff5c11afec389cd91448462351b8692e28a04f9`, old head `a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`, new main `a428f581ff10d94a1732c5f203a20c28b4373772`, new head `306234d7dcbfb4f82f0ecd2fb5a0a0881a36a189` (`bin/catch-up-check`, exit 0; registry `docs/app_map.yml` changed on both sides: allowed).
 
 ## Release
 - 2026-12-23 before the merge: live is Heroku v283 (a config release), commit `0ff5c11afec389cd91448462351b8692e28a04f9`; this is the rollback target.
