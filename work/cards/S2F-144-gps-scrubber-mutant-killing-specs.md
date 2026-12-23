@@ -1,7 +1,7 @@
 ---
 id: S2F-144
 title: Specs prove every GPS byte is wiped from photos, and the scrubber is held to a coverage floor
-status: deploying
+status: released
 idea: I-102             # the work/ideas.md entry this came from
 branch: card/S2F-144-gps-scrubber-mutant-killing-specs
 depends_on: [S2F-127]   # S2F-127 (PR 377) adds spec/services/png_chunk_checksums_spec.rb and the png_chunk_checksums.rb floor entry
