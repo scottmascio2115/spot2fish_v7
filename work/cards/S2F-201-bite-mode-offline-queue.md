@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -102,6 +102,16 @@ The judge's "bite-mode queue" is split in two because it needs more than six cri
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/446
+Round 5, 2026-12-23, answer to `## Review` round 4. Tests only, no app code changed.
+- Head dc880898: a plain merge of the test commit 344bffcb and origin/main 623ff3f7, pushed together.
+- **Finding 1 ("+N more" counts fish, not species): fixed.** New example in `spec/services/bite_mode_session_spec.rb`, "counts every fish of a species it leaves out that was caught more than once": 3 Lingcod, 2 Greater Amberjack, 2 Smallmouth Bass with one shown is "7 fish: 3 Lingcod, +4 more".
+- Not red first in the usual sense: the code was already right, so it passed at once. Seen to fail with `total_and_first` changed to `tally.size - shown`: `expected: "7 fish: 3 Lingcod, +4 more" got: "7 fish: 3 Lingcod, +2 more"`, the only failure of 28. The code was then restored. Green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+- `bin/catch-up-check --old-base 85343cba --old-head 344bffcb --new-main 623ff3f7 --new-head dc880898`: `Catch-up: clean`. It covers the merge only; the new example comes before it.
+- Quick checks on dc880898: `bin/verify --fast` (3139 examples, 236 Vitest), `bin/lint`, `bin/tests-accompany-code`: green. `bin/e2e` not run here; no e2e or app file of this card changed.
+- `CI gate`: **red on dc880898**, for one check: XCUITest (iOS UI run 51388102217). Every other check that applies passed, Playwright (job 158775209574, trips journey included) and RSpec too. No macOS runner picked XCUITest up, on the first attempt (job 158775206194) or on the repository's automatic second one (job 158786496796): "The job was not acquired by Runner of type hosted even after multiple attempts". 0 steps ran, so this card did not cause it, but XCUITest has still not run on the round 3, 4 or 5 code (last pass: cc4998c2). Not re-run by me. `docs/ci.md` ("No macOS runner") says what is next: re-run the iOS UI run by hand, then the gate.
+- The optional items of `## Review` are left alone.
+
+Round 4 (its CI result is replaced by the one above):
 - Head 0af16564 (round 4, 2026-12-23). origin/main is still 85343cba, already merged in.
 - Quick checks on 0af16564: `bin/verify --fast` (3137 examples; 236 Vitest), `bin/lint`: green. `bin/changed-lines-coverage`: Ruby 11 of 11 lines on this head, JS 249 of 249 on 4ac0b8ca (no JS change since). `bin/tests-accompany-code` and `yarn budget` passed before the last refactor commit (Ruby and specs only). `short_summary` and offline queue specs also green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day. `bin/risk-score`: `auto_merge`, tier medium, 35 points, no gaps.
 - `bin/e2e e2e/journeys.spec.ts -g "bite mode|bite-mode" --repeat-each=2`: 64 of 64, desktop and mobile, with the installed Chromium 1243 in place of 1259.
