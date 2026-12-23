@@ -413,6 +413,19 @@ describe("offline_bite_controller", () => {
       await later(60_000)
       expect(read()).toHaveLength(before)
     })
+
+    it("a read that fails after the page is gone is not tried again", async () => {
+      const answer = server.answer
+      let fail
+      server.answer = (call) => (call.method === "GET"
+        ? new Promise((_resolve, reject) => { fail = () => reject(new TypeError("Failed to fetch")) }) : answer(call))
+      await tapUnsent()
+      await otherTabSends()
+      element.remove()
+      fail()
+      await later(60_000)
+      expect(read()).toHaveLength(1)
+    })
   })
 
   describe("a phone that refuses to store", () => {
