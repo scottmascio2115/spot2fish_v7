@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 2, qa: 0, tests: 0, conflicts: 1, refine: 0 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: null
 pr: 446
 ---
@@ -171,35 +171,25 @@ For the reviewer:
 ## Review
 Verdict: approve
 
-Catch-up review, 2026-12-23, new head cc4998c2. Findings: none.
-- Diff identity: same for 20 of the 21 files, including all app code. `e2e/journeys.spec.ts` differs only in hunk line numbers (moved by 5).
-- Shas: old a428f581ff10d94a1732c5f203a20c28b4373772..296be49cbe741d84618dabbad6205657dd70c1ec, new c956b1258473bdf54125d442b7134049f6603584..cc4998c2efc51ccb1217d913609fef5844d08c80.
-- `bin/catch-up-check`: not clean, only because main also changed `e2e/journeys.spec.ts`. In that file this card's added and removed lines are the same before and after, and so are main's five lines (the "Catches sent late" panel in the admin dashboard journey). Both sides' intent is kept.
-- The merge has no hand edits: its tree equals git's own automatic merge of the two parents (58b8380b).
-- Main's change (S2F-204) only reads `sent_late` for admin counts and shares no code file with this card. Its text for late catches (a retry, or logged with no signal) matches when this card sends `late=1`.
-- `CI gate` is green on cc4998c2, Playwright and XCUITest included. No specs were rerun for this check.
-- The round 2 verdict, known limits, optional items and review-only results below still stand.
+Round 3, 2026-12-23, range 85343cba..cac15140 (full diff read again, focus on the changes since cc4998c2). Findings: none blocking.
+**This approves the code, not the gate: `CI gate` is red on cac15140 and the PR must not merge until it is green.**
+History: round 1 (11e4e1fb): changes, 1 finding (Undo and the tally when another tab sent the newest fish). Round 2 (296be49c): approve, finding fixed. Catch-up check (cc4998c2): approve, no change to the card's own lines.
 
-Round 2, 2026-12-23, range a428f581..296be49c. `CI gate` is green on 296be49c. Rerun here: 117 Vitest and 63 request examples, all green.
-History: round 1 (11e4e1fb): changes, 1 finding (Undo took the wrong saved fish, or was disabled, when another tab sent the newest one).
-
-Findings: none blocking.
-
-1. **Round 1 finding 1: fixed.** A fish of this session that another tab got confirmed now joins `this.saved` in tap order, so Undo takes it and is enabled. The tally is read again with a GET; no UUID is POSTed for it. A fish undone, never sent or refused is not counted as saved. The stored field list is unchanged. The specs guard this: I broke each of these six pieces in turn and one example failed each time: clearing the error on confirm, the `error`, `undone` and `attempted` checks, the tap-order sort, and the re-read when a newer tally arrived first. The new journey covers both reported cases in two real tabs.
-2. **The three round 1 optional items: fixed**, each with an example (Undo after a reload, double tap while the phone sleeps, Undo after a swapped tally).
-
-Storage-event code, checked by reading unless noted: a fish that is both sent here and reported by the event can be listed twice in `this.saved`, but one undo clears both entries. A late write cannot bring back a removed fish, because `update` writes only what is still there. An undo during another tab's request is still taken back on the server, and the removal then carries `undone`. A tally from a sign-in page or another angler's page is never used.
-
-Known limits, ruled on:
-- A create landing after its undo: still not blocking, as in round 1. File the follow-up idea before the flag goes past admins.
-- Back-forward cache (Dev note 6): not blocking. It needs an unsent fish, leaving the app for another document in the same tab, and coming back. Its effect is worse than the note says: with A saved and B sent meanwhile, Undo would remove A, not just show an old tally. Read from the code, not reproduced. Fix it before the flag goes past admins, for example on `pageshow` with `persisted`: empty `this.saved` and read the tally again.
-- iOS app: whether separate web views pass `storage` events to each other is untested. If they do not, the round 1 finding still happens there. Try it on a simulator or phone before the flag goes past admins.
+What was checked:
+- **CI claim: true.** The gate lists one failure, "iOS UI". Its job XCUITest was cancelled in both attempts on this sha with 0 steps, no runner name, and GitHub's note "The job was not acquired by Runner of type hosted even after multiple attempts". Every other workflow that applies passed on cac15140 (RSpec, Playwright, Vitest, lint, PR gates, builds, storage, secret scan). XCUITest last ran green on cc4998c2, so it has not seen the round 3 code.
+- **Merge of main (2e24043a): dropped nothing.** Its tree equals git's own automatic merge of b4a0a51b and 85343cba (b0115c11).
+- **Flag off: unchanged.** I rendered the bite page (web and iOS), the page with one catch, and the tap and undo answers with this branch's views and with main's views. The only difference is the `<meta name="angler-id">` tag that criterion 6 asks for. In the stylesheet, the rules outside the queue's own classes only merge duplicates.
+- **Mark Spot and layout.** The helper hides the button only when the page asks, and only the flag-on bite page asks, on web and iOS. The journey measures all three buttons at six sizes and passes in CI. I did not repeat the Dev table's measurements of main.
+- **Reload redraw and angler check.** I removed the redraw in `connect()`, its clean-up in `disconnect()`, and the angler check in turn. One example failed each time.
+- Rerun here: 120 Vitest and 104 Ruby examples, all green. I did not rerun Playwright locally.
 
 Optional:
-- `readTally` (`offline_bite_controller.js:101-116`) does not ask again after a 429 or 5xx, so the tally stays old until the next tap. Undo is still right.
-- A fish another tab sends while the bite page is loading (after the server drew it, before the controller connects) is missed by the event, so the tally can be old and Undo disabled until a tap or reload.
+1. `offline_bite_controller.js:197-200`: on a signal that hangs, the waiting line can now appear up to 2 seconds late. `renderLater()` cancels the redraw of the tap before it, so a second tap 1.9 s after the first moves the line from 2.05 s to 3.95 s (measured in a throwaway Vitest example, against b4a0a51b's controller). The design decision says 2 seconds. It is never later than about 4 seconds, no fish is affected, and with no signal at all the line still shows at once. Done: each tap keeps its own redraw, all are cleared on disconnect, and an example taps twice under 2 seconds apart. Fix it in S2F-202 at the latest.
+2. Still open from round 2: `readTally` does not ask again after a 429 or 5xx, and a fish another tab sends while the page is loading is missed until a tap or reload.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at 360 and 412 px, desktop and mobile projects), 12 ok (the PR body has the platform's own "Requested by" line with the owner's first name and a project link; nothing else personal)
+Before the flag goes past admins (from round 2, still open): a create that lands after its undo; Undo after the browser's Back cache restores the page; and whether the iOS app's web views pass `storage` events to each other.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok ("a two-line spot name" was written after the code; Dev records it failing on the old layout), 10 n/a, 11 ok (Playwright at six phone sizes, desktop and mobile projects), 12 ok (the PR body has the platform's own "Requested by" line with the owner's first name and a project link; nothing else personal)
 
 ## QA
 Verdict: pass
@@ -256,35 +246,45 @@ Catch-up: not clean
 ## Visual
 Verdict: fail
 
-2026-12-23, branch cc4998c2 against main c956b125. One breakage, flag on only. First visual check of this card.
+Round 2, 2026-12-23, branch cac15140 against main 85343cba. The round 1 breakage is fixed. One new breakage, flag on only, from the round 3 layout.
+History: round 1 (cc4998c2): fail, "Mark Spot" covered the third (and sometimes second) species button.
 
-Covered: the default page list plus `/catches/bite`, `/menu` and `/catches/new`, desktop and Pixel 7, compared twice with `offline_catch_queue` off. Then bite mode at 360x740, 412x915 and 1280x800, light and dark, flag off and on: nothing logged, one logged, three waiting offline, sent, undo refused offline, undone, forms open. Overlap was also measured at seven phone sizes from 360x640 to 412x915.
+Covered: the default page list plus bite mode (two spots), `/menu` and `/catches/new`, desktop and Pixel 7, flag off, compared twice. Then bite mode at the six phone sizes below and 1280x800, light and dark, spot name on one and two lines, flag off and on: before a tap, one logged, undo refused offline, three waiting, sent, undone, forms open. The iOS app variant (its user agent in Chromium, not the real app) at the six phone sizes in the same states.
 
-**Breakage (1): "Mark Spot" covers a species button.** Mobile web, flag on, page at the top, from page load on. The reserved space puts the first species button at 442px (flag off: 290px before a catch, 366px after one). The third button, and on short screens the second, then sits under the fixed Mark Spot button and the bottom bar. Share of each button that can be tapped, after one catch:
+**Breakage (1): the counts are cut off with the page's own three species.** Flag on, mobile web and the iOS variant, 360 to 393 px wide. The counts have two lines beside "Undo last"; the rest is hidden and nothing shows that it scrolls. Main shows all of it.
 
-| Phone viewport | Flag off (same as main) | Flag on |
-| --- | --- | --- |
-| 360x740 | all three 100% | third 60% |
-| 360x780 | all three 100% | third 88% |
-| 393x727 | all three 100% | third 49% |
-| 390x664 | third 63% | second 74%, third 0% |
-| 360x640 | third 39% | second 46%, third 0% |
-| 412x839, 412x915 | all three 100% | all three 100% |
+| Logged, one each unless noted | 360 px | 390 and 393 px | 412 px |
+| --- | --- | --- | --- |
+| Largemouth Bass, Smallmouth Bass | "this" shown, "session" cut | same | all shown |
+| Black Crappie, Bluegill, Largemouth Bass | ends "1 Largemouth" | "session" cut | all shown |
+| 2 Lingcod, Greater Amberjack, Smallmouth Bass | ends "Amberjack, 1" | ends "1 Smallmouth" | all shown |
+| eight species | two of 8 lines | two of 6 lines | two of 5 lines |
 
-- Before the first catch, flag off leaves all three clear except at 360x640 (third 92%); flag on is as in the table.
-- A tap on the covered part goes to Mark Spot, which is wired to save a new spot, not to log the fish (read from the code, not tapped). Scrolling down clears it. The iOS layout at 360x740 is clear.
-- Shots: `tmp/visual/S2F-201/on-360x740-logged.png`, `on-393x727-logged.png`, `on-390x664-logged.png`, each with an `off-` twin.
-- Possible fix: hide Mark Spot on the bite page when the flag is on (`show_mark_spot_fab?`), and reserve less height. Hiding it alone still leaves the third button under the bottom bar on short screens.
+- The third row is what is left after criterion 1's own steps (three species, one of them twice). "2 Lingcod, 1 Greater Amberjack, 1" reads as a wrong count. "Logged Smallmouth Bass." below it is right.
+- With eight species, desktop also hides the last of three lines.
+- In round 1 I called this minor, with eight species. It now happens with three, because the counts moved beside the button.
+- Shots: `tmp/visual/S2F-201/round2/on-light-360x640-s9-sent.png`, `on-light-390x664-s9-sent.png`, `tally-on-three-360.png`, `tally-on-eight-393.png`, with `tally-off-` twins.
+- Possible fixes: put the total first ("4 fish: ..."), drop "this session", and show a cut as "+2 more" or an ellipsis; or give the counts one of the two lines kept for "Logged ...", which is often empty (three lines still do not hold the third row at 360 px). The buttons need not move. The e2e text check covers the waiting and "Logged" lines but not `.m3-bite-mode__summary`.
 
-**Intended:** the hint, the waiting line, the disabled "Undo last" and the reserved space (criterion 5: "the species buttons stay in the same place from page load through the first tap, a waiting tap and the send"). The buttons had identical positions in every state, at each of the three sizes, in both themes. Text is readable in light and dark, and there is no sideways scroll.
+**Round 1 breakage: fixed.** Share of species buttons 1/2/3 that can be tapped, page at the top, one-line spot name. Light and dark are the same.
 
-**Flag off matches main:** all 24 bite mode screenshots are byte-identical to main, and the page list passed apart from the noise below.
+| Phone viewport | Main, before a catch | Main, after one | Flag on, all six states |
+| --- | --- | --- | --- |
+| 360x640 | 100/100/93 | 100/97/40 | 100/100/100 |
+| 360x740 | 100/100/100 | 100/100/100 | 100/100/100 |
+| 360x780 | 100/100/100 | 100/100/100 | 100/100/100 |
+| 390x664 | 100/100/100 | 100/100/61 | 100/100/100 |
+| 393x727 | 100/100/100 | 100/100/99 | 100/100/100 |
+| 412x839 | 100/100/100 | 100/100/100 | 100/100/100 |
 
-**Noise:** `/profiles` on mobile differed in the second comparison only. The same anglers are listed in another order, because the order is reshuffled at each sign-in. `tmp/visual/S2F-201/results/`
+- Two-line spot name: 100/100/100, except 360x640 at 100/100/75, where the bottom bar covers the third button's lower edge. Main there: 100/100/75 before a catch, 100/77/5 after one. Not a regression.
+- The buttons did not move between states at any size, in either theme. iOS variant: 100/100/100 everywhere.
 
-Minor, not blocking: with eight species logged, the tally shows two of its four lines at 360px and nothing visible says it scrolls (`tmp/visual/S2F-201/long-web.png`).
+**Intended:** the hint, waiting line, disabled "Undo last" and reserved space (criterion 5), and no Mark Spot on this page. The smaller text (13 and 14 px) is readable in light and dark: near-black on white, near-white on dark grey. The hint, waiting and undo-refused lines are never cut. No sideways scroll. Desktop is fine apart from the eight-species tally.
 
-Waiting state: `/mnt/project-files/feature-loop-2026-12-23/S2F-201-bite-mode-waiting-phone.png` and `S2F-201-bite-mode-waiting-desktop.png`.
+**Flag off matches main:** all 84 web and 72 iOS-variant bite mode screenshots are byte-identical to main, and both page-list comparisons passed 28 of 28. No noise this time.
+
+Waiting state, new shots of this head: `/mnt/project-files/feature-loop-2026-12-23/S2F-201-bite-mode-waiting-phone.png` and `S2F-201-bite-mode-waiting-desktop.png`.
 
 ## Privacy
 - 2026-12-23 privacy-auditor on c956b125..cc4998c2: 0 high, 0 medium, 3 low. Stored fields match the card's list; no coordinates or spot names; one angler's queue is never shown to or sent as another.
