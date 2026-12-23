@@ -59,8 +59,9 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
 
   def expect_refusal(status, error, named: uuid)
     expect([response.status, response.media_type]).to eq([Rack::Utils.status_code(status), 'application/json'])
-    expect(body.except('messages')).to eq('client_uuid' => named, 'error' => error)
-    expect(body.key?('messages')).to be(error == 'invalid')
+    expected = { 'client_uuid' => named, 'error' => error }
+    expected['messages'] = [a_kind_of(String)] if error == 'invalid'
+    expect(body).to match(expected)
   end
 
   def flag_off!(name)
@@ -133,8 +134,8 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       form(headers: native)
 
       expect { form(headers: native) }.not_to change(Catch, :count)
-      expect(response).to have_http_status(:redirect)
-      expect(flash[:notice]).to eq(already_saved_notice)
+      # The shell closes the form, reloads the logbook and shows the notice param.
+      expect(response).to redirect_to(turbo_refresh_historical_location_url(notice: already_saved_notice))
     end
 
     it 'reads two spellings of one uuid as the same fish and names it in lower case' do
@@ -172,6 +173,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       user.catches.destroy_all
       spot.destroy!
       user.destroy!
+      bass.destroy!
     end
 
     # The first two "already saved?" questions wait for each other, so both
@@ -367,7 +369,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       expect_answer('saved')
       undo
       expect_answer('removed')
-      expect(user.catches).to be_empty
+      expect(user.catches.reload).to be_empty
     end
 
     it 'puts no coordinates and no spot name in any answer' do
@@ -469,7 +471,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
 
         expect_answer('removed')
         expect(body).not_to have_key('tally_html')
-        expect(user.catches).to be_empty
+        expect(user.catches.reload).to be_empty
       end
 
       it 'works while the angler is suspended' do
@@ -479,7 +481,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
         undo
 
         expect_answer('removed')
-        expect(user.catches).to be_empty
+        expect(user.catches.reload).to be_empty
       end
 
       it 'refuses a missing uuid or another angler and removes nothing' do
@@ -604,7 +606,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       form({ late: '1' }, caught_at: '')
       expect_refusal(:unprocessable_content, 'invalid')
       expect(body['messages']).to eq(["Caught at can't be blank"])
-      expect(user.catches).to be_empty
+      expect(user.catches.reload).to be_empty
     end
 
     it 'an unreadable time is invalid' do
