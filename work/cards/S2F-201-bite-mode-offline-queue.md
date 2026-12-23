@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 2, qa: 0, tests: 0, conflicts: 1, refine: 0 }
-risk: null
+risk: red/medium
 pr: 446
 ---
 
@@ -204,8 +204,14 @@ For the reviewer:
 ## Review
 Verdict: approve
 
-Round 5, 2026-12-23, range 623ff3f7..dc880898. Findings: none.
-This verdict covers the code only. `CI gate` is red on dc880898, so the PR must not merge until it is green.
+Catch-up check, 2026-12-23. Findings: none. The round 5 verdict is kept.
+Diff identity: same
+- old: 623ff3f74d34057b0ce7d7a941b5fc720ae9bee5..dc880898d05ff04a5ab57e964ff97a80834d412a
+- new: 1f29414801daff4918e65105bd12b9573c4181cd..c5df657c1bbbd50e808188e0a2b678c86ad6f96e
+- `bin/catch-up-check`: `Catch-up: clean`, exit 0. A separate `diff` of the two diffs without `index` lines is empty, `docs/app_map.yml` included. That is the only file both this card and the new main commits change, in different entries.
+- **`CI gate` is red on c5df657c, so the PR must not merge until it is green.** The only check that did not pass is XCUITest, cancelled on its second attempt with 0 steps run (job 158880325046): "The job was not acquired by Runner of type hosted even after multiple attempts". Playwright, RSpec, Vitest and RuboCop are green there. XCUITest must run and pass, then the gate must be run again.
+
+Round 5, 2026-12-23, range 623ff3f7..dc880898, as written then:
 History: round 1 (11e4e1fb): changes, 1 finding (Undo and the tally when another tab sent the newest fish). Round 2 (296be49c): approve. Catch-up check (cc4998c2): approve. Round 3 (cac15140): approve. Round 4 (0af16564): changes, 1 finding (no test proved that "+N more" counts fish), fixed here.
 
 - **Round 4 finding: fixed.** `spec/services/bite_mode_session_spec.rb:84-89` logs 3 Lingcod, 2 Greater Amberjack and 2 Smallmouth Bass and expects "7 fish: 3 Lingcod, +4 more". With `BiteModeSession#total_and_first` changed to print `tally.size - shown`, it is the only failure of the 97 examples in the three bite mode spec files (`got: "7 fish: 3 Lingcod, +2 more"`). With the real code all 97 pass.
@@ -321,7 +327,24 @@ Shots, in `tmp/visual/S2F-201/round3/`: `web-360.png` (0, 1, 2, 3 and 8 species)
 Waiting state, new shots of this head: `/mnt/project-files/feature-loop-2026-12-23/S2F-201-bite-mode-waiting-phone.png` and `S2F-201-bite-mode-waiting-desktop.png`.
 
 ## Privacy
+- 2026-12-23 privacy-auditor on the delta b4a0a51b..dc880898: no new findings; LOW 3 fixed (sender.js:151). LOW 1 stays with S2F-202, LOW 2 is I-159. The later merge of main to c5df657c is a clean catch-up, so this carries over.
 - 2026-12-23 privacy-auditor on c956b125..cc4998c2: 0 high, 0 medium, 3 low. Stored fields match the card's list; no coordinates or spot names; one angler's queue is never shown to or sent as another.
 - LOW 1 app/javascript/offline_queue/queue.js:46: waiting fish stay in localStorage after sign-out and account deletion, and refused items never expire. S2F-202 covers sign-out; it must also cover account deletion and old refused items. Flag stays off until then.
 - LOW 2 config/initializers/sentry.rb:62, 87-96 (not in this range): Sentry breadcrumbs keep controller params (angler id, uuid, spot id, bait). Filed as I-159.
 - LOW 3 app/javascript/controllers/offline_bite_controller.js:54-64: `confirmed()` renders tally_html without checking whose request it was. Fix: in sender.js call `page.confirmed` only when `currentQueue()?.angler === queue.angler`.
+
+## Risk
+Verdict: red
+
+- **Why red: `CI gate` is `failure` on head c5df657c** (check run 158869659599). The only other check that is neither success nor skipped is XCUITest (app + dev server), `cancelled` (job 158880325046): "The job was not acquired by Runner of type hosted even after multiple attempts". No test failed, but XCUITest has not run on this head, so the gate is not passed.
+- **What would change it:** the script's verdict is `auto_merge`. This becomes `auto_merge` only once XCUITest runs and `CI gate` is green on c5df657c. If XCUITest or the gate fails when it does run, it stays `red`. A new head needs a new score. Nothing here is for QA to close.
+- **XCUITest matters here:** the branch changes the bite page and both application layouts, which the iOS app renders. Per `## Dev`, XCUITest last passed on cc4998c2, before the round 3 to 5 changes.
+- **Script** (`bin/risk-score --base origin/main --head HEAD`, origin/main 1f294148): `auto_merge`, exit 0. Tier **medium**, 35 structural points: `ios_contract` +10 (`app/views/layouts/application.html+app.erb`), `size` +25 (26 files, 2856 lines). Hard stops: none.
+- **Changed-line coverage:** Ruby 11/11 (100%), tier needs 90%. `bin/changed-lines-coverage`: Ruby 11/11 lines and 6/6 branch arms, JS 249/249 lines and 166/166 branch arms.
+- **Local runs on c5df657c:** full `bin/rspec`, system specs included: 6802 examples, 0 failures, 63 pending; 98.30% of lines. `yarn test:coverage`: 413 tests passed. `bin/e2e` not run by me; Playwright passed in CI.
+- **Sanity check:** no raise. No new public page, no coordinates or spot names added to storage or answers (`queue.js` keeps the spot id only). The two assertions changed in place are the ones the judge's lines allow.
+- **Gaps:** none.
+- **Hard stops:** none.
+- **For the orchestrator, not scored:** `## Privacy` records only c956b125..cc4998c2. App code changed after that range (`application_helper.rb`, `sender.js`, `offline_bite_controller.js`, `bite_mode_session.rb`, bite views).
+
+History: round 1 (c5df657c): red, `CI gate` failed (XCUITest got no runner); script `auto_merge`, medium, 35 points, 0 gaps.
