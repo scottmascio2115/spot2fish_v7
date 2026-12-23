@@ -111,6 +111,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 conflict-resolver: PR 408 head `5bb9f466` merged as `0beba049` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); conflicts in `docs/feature_flags.yml`, `e2e/route_coverage.yml` and the e2e backdoor (`backdoor.rb`, `commands.rb`) with S2F-172, both sides kept; quick checks and journeys pass; original branch untouched
 - 2026-12-23 reviewer: changes in batch B (PR 440, head `baa0a02e`), 1 finding: `CI gate` red from the known trips date bug on phones (S2F-185) and iOS UI without a result; code approved, no edit needed
 - 2026-12-23 qa: pass (batch B) on PR 440 head `baa0a02e`: the four cards together in the running app, desktop and phone, light and dark; no tests added; `CI gate` red only on the known mobile trips journey, iOS UI still running
+- 2026-12-23 conflict-resolver: batch B (PR 440) caught up with batch A `a46a1e43` and main `a290526f` (PR 438): head `e623edc7`; one conflict, `spec/services/personal_bests/change_spec.rb`, both sides' examples kept; `application.css` limit back to 21,000 (it is 20,853); quick checks and journeys pass, trips included; catch-up not clean
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

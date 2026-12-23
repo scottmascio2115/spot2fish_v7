@@ -87,6 +87,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 developer: three last jobs on the batch branch `card/S2F-160-161-162-167-batch`, head `baa0a02e` (was `3787444d`), pushed, no PR yet: blog and share page styles moved out of `application.css` (20,585 bytes; 20,850 with PR 424), long one-word city wraps, "Make private" closes the share page and photo (spec); CI not waited for
 - 2026-12-23 reviewer: changes in batch B (PR 440, head `baa0a02e`), 1 finding: `CI gate` red from the known trips date bug on phones (S2F-185) and iOS UI without a result; code approved, no edit needed
 - 2026-12-23 qa: pass (batch B) on PR 440 head `baa0a02e`: the four cards together in the running app, desktop and phone, light and dark; no tests added; `CI gate` red only on the known mobile trips journey, iOS UI still running
+- 2026-12-23 conflict-resolver: batch B (PR 440) caught up with batch A `a46a1e43` and main `a290526f` (PR 438): head `e623edc7`; one conflict, `spec/services/personal_bests/change_spec.rb`, both sides' examples kept; `application.css` limit back to 21,000 (it is 20,853); quick checks and journeys pass, trips included; catch-up not clean
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
