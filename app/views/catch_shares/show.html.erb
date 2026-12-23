@@ -1,0 +1,21 @@
+<%= render 'private_address' %>
+<%# No name in the <title>: page_title escapes it a second time. %>
+<% content_for :title, "Shared #{@share.species.downcase} catch" %>
+<% content_for :og_title, @share.title %>
+<% content_for :meta_description, @share.description %>
+
+<article class="m3-catch-share">
+  <h1><%= capitalize_name(@share.species) %></h1>
+  <p class="m3-catch-share__angler">Caught by <%= @share.angler_name %></p>
+
+  <dl class="m3-catch-share__facts">
+    <% { 'Length' => @share.length, 'Weight' => @share.weight, 'Date' => @share.caught_on, 'Place' => @share.place }.compact.each do |label, value| %>
+      <div>
+        <dt><%= label %></dt>
+        <dd><%= value %></dd>
+      </div>
+    <% end %>
+  </dl>
+
+  <%= link_to 'Log your own catches on Spot2fish', root_path(ref: 'catch_share'), class: 'm3-btn m3-btn--filled m3-btn--large' %>
+</article>

@@ -1115,6 +1115,40 @@ features:
       the signal, and layouts/_turbo_meta adds a tracked tag so Turbo reloads
       once when the signal changes.
 
+  - id: catch_share
+    name: Shared catch page
+    summary: >-
+      The no-login page behind a shared catch link, /c/<token>, behind
+      catch_share_link: species, size, date, the angler's display name, and the
+      city and state of a publicly listed spot ("a secret spot" otherwise). One
+      404 page for every link that does not work.
+    routes: [/c/:token]
+    code:
+      - app/controllers/catch_shares_controller.rb
+      - app/services/catch_share.rb
+      - app/views/catch_shares/**
+      - app/assets/stylesheets/components/_catch-share.scss
+    specs:
+      - spec/services/catch_share_spec.rb
+      - spec/requests/catch_shares_spec.rb
+      - spec/requests/catch_share_throttle_spec.rb
+    skills: [spot-privacy, frontend]
+    notes: >-
+      CatchShare holds every rule and is asked on each request: catch public and
+      not under review; angler not a smoke account, not suspended from posting,
+      not under 18 by birthdate (no birthdate may share; Scott, 2026-12-21); no
+      block between angler and viewer; flag on for the ANGLER, never the viewer.
+      The token is Catch#signed_id(purpose: :catch_share), no expiry, no table:
+      turning the catch private is the off switch (catches/_form sends a hidden
+      public=0, so unticking Share is saved). Place comes from
+      Spot.publicly_listed's city and state columns only, never location_label.
+      200 and 404 are noindex, no-store, strict-origin and load no analytics;
+      turbo-root /c (layouts/_turbo_meta) makes links from the page full page
+      loads, so analytics on the landing page never sees the token via Back.
+      A signed-out visit to a working link remembers signup ref catch_share.
+      Throttled at 120 a minute per address (rack_attack.rb). No photo yet
+      (S2F-161); no page hands out a link yet (S2F-162).
+
   - id: agentic_flow
     name: Agentic workflow showcase page
     summary: >-

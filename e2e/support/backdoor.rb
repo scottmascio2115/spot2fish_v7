@@ -23,6 +23,7 @@ require_relative 'backdoor/showcase'
 require_relative 'backdoor/bite_history'
 require_relative 'backdoor/recent_catch'
 require_relative 'backdoor/old_shared_catch'
+require_relative 'backdoor/shared_catch'
 require_relative 'backdoor/trip'
 
 # One long-lived process answers every journey (booting Rails per call would

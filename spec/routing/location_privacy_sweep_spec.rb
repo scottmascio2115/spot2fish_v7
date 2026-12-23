@@ -30,6 +30,9 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'spots#edit' => -> { [edit_spot_path(honey_hole), edit_spot_path(private_spot)] },
     'catches#index' => -> { [catches_path] },
     'catches#show' => -> { [catch_path(public_catch), catch_path(private_catch)] },
+    'catch_shares#show' => lambda {
+      [public_catch, honey_catch, private_catch].map { |record| catch_share_path(CatchShare.token_for(record)) }
+    },
     'catches#new' => -> { [new_catch_path] },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
     'shared_catches#index' => -> { [shared_catches_path] },
@@ -138,7 +141,8 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     create(:catch, :public, :with_photo, user: owner, fish: species, spot: private_spot, notes: 'PUBLIC-CATCH-NOTES')
   end
   let!(:private_catch) { create(:catch, user: owner, fish: species, spot: honey_hole, notes: 'PRIVATE-CATCH-NOTES') }
-  let!(:owner_post)    { create(:post, user: owner, body: 'OWNER-POST-BODY') }
+  let(:honey_catch) { create(:catch, :public, user: owner, fish: species, spot: honey_hole) }
+  let!(:owner_post) { create(:post, user: owner, body: 'OWNER-POST-BODY') }
   let!(:owner_trip) do
     create(:trip, name: 'Ownerstrip', users: [owner], creator: owner).tap do |trip|
       trip.spots << [private_spot, honey_hole]
@@ -216,6 +220,15 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
       end
       get spot_path(honey_hole)
       expect(response.body).to include('28.23', '-81.77')
+    end
+
+    it 'really renders a shared catch, with the city of its listed spot at most' do
+      get catch_share_path(CatchShare.token_for(honey_catch))
+      expect(response.body).to include('Owner Olive', 'Tampa, Florida')
+      expect(response.body).not_to include('Honeyhole', '28.23', '81.77')
+
+      get catch_share_path(CatchShare.token_for(public_catch))
+      expect(response.body).to include('Owner Olive', 'a secret spot')
     end
 
     it "really renders a crew bite report on the honey hole's page for a follower" do

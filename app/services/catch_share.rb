@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+# A catch shown to anyone who holds its link (S2F-160). Every rule about who may
+# open the link and what it may say lives here; CatchSharesController and its
+# views add none.
+#
+# The link is a signed id with no expiry and no row of its own, so it can not be
+# revoked by itself: the rules in open_to? are asked again on every request, and
+# turning the catch private is the off switch.
+class CatchShare
+  PURPOSE = :catch_share
+  ADULT_AGE = 18
+  SECRET_SPOT = 'a secret spot'
+  UNNAMED_ANGLER = 'A Spot2fish angler'
+
+  attr_reader :record
+
+  def self.token_for(record)
+    record.signed_id(purpose: PURPOSE)
+  end
+
+  # Raises the same RecordNotFound for a bad token and for a closed link.
+  def self.find!(token, viewer:)
+    record = Catch.preload(:fish, :user).find_signed(token, purpose: PURPOSE)
+    share = new(record) if record
+    raise ActiveRecord::RecordNotFound unless share&.open_to?(viewer)
+
+    share
+  end
+
+  def initialize(record)
+    @record = record
+  end
+
+  # viewer is nil for a signed-out visitor.
+  def open_to?(viewer)
+    record.public? && !record.under_review? && angler_may_share? && !Block.between?(viewer, angler)
+  end
+
+  # Never User#name, which falls back to a name made from the email address.
+  def angler_name
+    angler.display_name.presence || UNNAMED_ANGLER
+  end
+
+  # The city and state of a publicly listed spot, the same for every viewer.
+  # Not Spot#location_label: it falls back to the free-text location and address.
+  def place
+    @place ||= Array(Spot.publicly_listed.where(id: record.spot_id).pick(:city, :state))
+               .compact_blank.join(', ').presence || SECRET_SPOT
+  end
+
+  def species
+    record.fish.name
+  end
+
+  def length
+    measure(record.length, Catch::LENGTH_UNIT)
+  end
+
+  def weight
+    measure(record.weight, Catch::WEIGHT_UNIT)
+  end
+
+  # The day only: the time of day is a hint about the angler's routine.
+  def caught_on
+    record.caught_at.strftime('%b %-d, %Y')
+  end
+
+  # "24 in walleye, caught by Dan"
+  def title
+    size = length || weight
+    fish = size ? "#{size} #{species.downcase}" : species
+    by = angler_name == UNNAMED_ANGLER ? UNNAMED_ANGLER.downcase_first : angler_name
+    "#{fish}, caught by #{by}"
+  end
+
+  # "Caught in Duluth, Minnesota on Jun 3, 2026."
+  def description
+    "Caught #{place == SECRET_SPOT ? 'at' : 'in'} #{place} on #{caught_on}."
+  end
+
+  private
+
+  def angler
+    record.user
+  end
+
+  # The flag is asked about the angler, not the viewer: a signed-out visitor is
+  # only "in" at `on`, so every link sent at an earlier stage would be a 404.
+  # An angler with no birthdate may share (Scott, 2026-12-21).
+  def angler_may_share?
+    FeatureFlag.enabled?(:catch_share_link, angler) && !angler.smoke_test? && !minor? && !angler.posting_suspended?
+  end
+
+  def minor?
+    age = angler.age
+    age.present? && age < ADULT_AGE
+  end
+
+  def measure(value, unit)
+    return if value.blank?
+
+    "#{ActiveSupport::NumberHelper.number_to_rounded(value, precision: 2, strip_insignificant_zeros: true)} #{unit}"
+  end
+end
