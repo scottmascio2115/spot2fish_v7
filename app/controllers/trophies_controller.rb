@@ -51,6 +51,6 @@ class TrophiesController < ApplicationController
 
   def eager_loads
     [:fish, :likes, { comments: :user,
-                      catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }] }]
+                      catch: [{ spot: :reports }, { photo_attachment: :blob, user: { avatar_attachment: :blob } }] }]
   end
 end

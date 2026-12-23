@@ -449,6 +449,7 @@ features:
       - spec/requests/trophy_beaten_notified_at_privacy_spec.rb
       - spec/requests/trophies_spec.rb
       - spec/requests/trophy_card_query_growth_spec.rb
+      - spec/requests/block_hides_comments_and_reviewed_trophy_spots_spec.rb
       - spec/system/trophies_spec.rb
       - spec/tasks/trophies_reevaluate_private_spec.rb
       - spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb
@@ -478,6 +479,11 @@ features:
       The mailer re-checks Trophy.visible at render (S2F-046): a trophy hidden
       after the job queued the email gets no message, silently.
       The job logs one line: trophy id + status word.
+      Trophy#public_spot? is false for a private spot and for a public spot
+      under review (S2F-211): the card then shows the "Private spot"
+      placeholder. List surfaces (trophies index/show, FeedSources,
+      ProfileTimeline) preload catch: { spot: :reports } so the check never
+      queries per card.
 
   - id: feed
     name: Fishing Crew home feed
@@ -644,9 +650,15 @@ features:
       - spec/requests/comments_spec.rb
       - spec/helpers/comments_helper_spec.rb
       - spec/requests/comments_turbo_stream_spec.rb
+      - spec/requests/block_hides_comments_and_reviewed_trophy_spots_spec.rb
       - spec/system/comments_spec.rb
     skills: [frontend]
-    notes: "Render with render 'comments/section', commentable: record. Delete allowed for author or parent owner."
+    notes: >-
+      Render with render 'comments/section', commentable: record. Delete
+      allowed for author or parent owner. Comment.visible_to(viewer) hides
+      comments from anglers the viewer has a block with in either direction
+      (blocked_either_way_ids, memoized per request; S2F-211); every list
+      (CommentPreload, CommentsController#index, comments/_section) reads it.
 
   - id: social_graph
     name: Follows, blocks and engagement emails
