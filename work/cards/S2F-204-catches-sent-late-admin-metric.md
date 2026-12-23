@@ -1,7 +1,7 @@
 ---
 id: S2F-204
 title: Admins see how many catches were sent late each week
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-204-catches-sent-late-admin-metric
 depends_on: [S2F-200]
@@ -82,3 +82,69 @@ For the reviewer:
 2. With `lapsed_anglers_admin` on, `weekly_active_anglers` runs twice per dashboard load (win-back chart and this table): one extra grouped query, whatever the data size.
 3. The figures reuse the private `personal_bests_catches` (same population as `bite_mode_counts`) instead of adding a third copy. Not renamed, to avoid conflicts with PRs 437, 407, 420 and 441.
 4. Not from this card: in this cloud session the accessibility gate "admin pages ... (light theme)" fails on `/admin/ai_usage` (`#chart-2` contrast 2.84). It fails the same way on origin/main a428f581 here, and passes in CI.
+
+## Review
+Verdict: approve
+
+Round 1, 2026-12-23. Range `a428f581..fd712a752678bc8099275ec05c1909d3fa8a7c52`. `CI gate`: success on the head sha (RSpec both legs, Playwright e2e, RuboCop, lint, Brakeman, Tests accompany code).
+
+Findings: none blocking.
+
+What was checked:
+- Criteria 1 to 4: each is implemented and has the tests the card names. `spec/services/admin_metrics_spec.rb` and `spec/requests/admin_spec.rb` run by me: 182 examples, 0 failures on the head; on the tests-only commit 55de4218 the same files give 12 failures, all from this card (11 new examples and the updated order example). The member and visitor refusal example was already green, as `## Dev` says. I did not run Playwright myself; that rests on CI.
+- Edited example "dashboard shows the what works here panel": not weaker. It still pins an exact position, now `bite-mode`, `late-catches`, `spot-patterns`, each directly after the one before. The card asks for this order.
+- Edited example "the win-back section is hidden when lapsed_anglers_admin is off": one assertion is relaxed, only as far as the card requires (an unflagged table that shows `weekly_active_anglers`). That method goes from "never" to exactly once. The other win-back methods must still never run, and the section and its text must still be absent. If the win-back section ran with the flag off, `winback_series` would trip the example.
+- No test deleted or skipped, no coverage skip, no new lint disable, no new route, param, host, env var or migration. `docs/app_map.yml` describes the change correctly.
+
+Optional:
+1. `## Dev` has no `Red first:` line for the edited win-back example; it was changed in the code commit (58710fc0), not the test commit. It adapts an old expectation, so it is not a new rule that arrived without a test.
+2. `## Dev` reports 194 admin examples; the two spec files named there have 182. Name the other files that were run.
+3. With `lapsed_anglers_admin` on, `weekly_active_anglers` runs twice per dashboard load. It is a fixed cost; memoizing it can wait for a later card.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 ok, 8 n/a, 9 ok (the refusal example is a guard that was already green), 10 n/a (admin aggregate counts only), 11 ok (same scroll wrapper as Personal bests; the admin journey runs on desktop and mobile and checks sideways scroll; no new system spec), 12 ok
+
+## QA
+Round 1, 2026-12-23. Head `fd712a752678bc8099275ec05c1909d3fa8a7c52`. No commits from QA: no gap found that needed a new spec.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. Panel: late catches, share, anglers, last 7 days, only `sent_late`, no test or house accounts | pass | "late_catch_stats counts marked catches over 7 days, excluding test and house accounts", "goes by the sent_late mark and the arrival time, never by an old caught_at", "dashboard shows the catches sent late panel"; admin journey (desktop, mobile). Running app with 3 late of 65 catches by 2 anglers: panel read 3, 5%, 2. The account exclusion rests on the specs; the seeded app has no house account. |
+| 2. 12 weeks, newest first, zeros for empty weeks | pass | "catches sent late panel lists 12 weeks, newest first", "late_catches_per_week fills empty weeks with zeros". Running app: 12 rows from December 21 to October 05, a late catch of 3 weeks ago in the November 30 row, zeros elsewhere. |
+| 3. Bite-mode late catch in both panels, fixed number of queries | pass | "a late bite-mode catch counts in both panels", "late catch figures use a fixed number of queries" (1 and 2). Running app data: one late bite-mode catch counted in both figures. |
+| 4. Counts only, members refused | pass | "catches sent late panel shows counts only", "refuses the dashboard, catches sent late included, to a member and a visitor", e2e "admin pages are refused to a member". Running app: visitor sent to sign in, qa-angler sent to `/`, no panel. |
+
+- Specs: the two admin spec files, 182 examples, 0 failures, with the normal clock and with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+- Would the tests notice a bug: 14 faults made by hand in a scratch copy (7-day window at 6 and 8 days, `caught_at` for `created_at`, account exclusion removed, mark inverted or dropped, distinct dropped, rounding, row order, active anglers and angler tile), each failed at least one example. `admin_metrics.rb` is not in `config/mutation.yml`.
+- `bin/e2e --no-build`: the admin journey (desktop, mobile) and the member refusal pass, 5 of 5 with sign-in setup. This session lacks the browser build Playwright expects, so the installed 1243 build was used.
+- `bin/verify --fast`: pass (2695 examples, 0 failures, 63 pending). `bin/spec-for --no-system` over the changed `app/` files: 227 examples, 0 failures.
+- CI on this head: `CI gate`, `Tests accompany code`, `RSpec` (runs the changed-lines gate) and `Playwright e2e` green. No mutation check ran.
+- Flag: none on the card. "shows the panel, all zeros, with offline_catch_queue off" passes.
+- Phone (390px): the page does not scroll sideways; the weekly table scrolls in its own box, with the last column partly cut until scrolled, as designed.
+- Screenshots (temporary, this session only): `/tmp/s2f204-shots/desktop.png`, `/tmp/s2f204-shots/mobile.png`.
+
+Verdict: pass
+
+## Visual
+Verdict: pass
+
+Round 1, 2026-12-23. Head `fd712a752678bc8099275ec05c1909d3fa8a7c52` against main `a428f581`, same database and port, comparison run twice with the same result. Seeded data plus 90 scratch catches over 12 weeks, 33 of them marked sent late.
+
+Covered:
+- Desktop (1280px) and Pixel 7 (412px): `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`. 18 of 20 screenshots match main.
+- `/admin` also at 768px and 360px, the panel in light and dark theme, and the panel at 360px with nothing sent late.
+
+Differences:
+- `/admin` desktop: **intended**. The page is 923px taller, all from the new panel after Bite mode (criterion 1, "`/admin` shows a "Catches sent late" panel"; criterion 2, "A table shows the last 12 weeks, newest first"). `/tmp/s2f204/results2/visual-admin-admin-admin-desktop/admin-{expected,actual,diff}.png`
+- `/admin` mobile: **intended**, same panel, 1405px taller. `/tmp/s2f204/results2/visual-admin-admin-admin-mobile/admin-{expected,actual,diff}.png`
+- With the panel cut out, the rest of `/admin` lines up with main within 1px; the small leftovers are scattered along text and card edges: **noise** (sub-pixel rounding from the shift).
+
+Panel on its own (`/tmp/s2f204/late-{light,dark}-{1280,768,412,360}.png`, `zero-360.png`):
+- Cards, headings, hints and table match Personal bests in both themes. No overlap or lost styling. The nav bar across some panel shots is the sticky header caught by the element screenshot.
+- No sideways page scroll at 412px or 360px. The table scrolls inside its own box (360px of content in 346px and 294px) and shows a focus ring.
+- With nothing sent late it shows 0, 0%, 0 and 12 rows.
+
+Optional: on a 360px phone "Weekly active anglers" starts off screen or cut off, with no hint that the table scrolls. Personal bests does the same, so it is not a regression.
+
+Not from this card: at 768px `/admin` scrolls sideways because of the top nav links (content 1148px wide). Main measures the same.
+
+Screenshots are in this session's `/tmp` and go away with it.

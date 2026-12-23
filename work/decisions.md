@@ -663,3 +663,5 @@ the bottom. Format:
 - 2026-12-23 releaser: S2F-200 (PR 444, c981e4bc) squash-merged as a428f581; rollback target Heroku v283 (0ff5c11a); CI gate and Rollback safety green, hard stops none, slot free; handed to release-watcher.
 - 2026-12-23 release-watcher: S2F-200 released: a428f581 is Heroku v284 (previous v283, 0ff5c11a), post-deploy gate run 51298774479 success, Sentry healthy to 10:03Z; nothing rolled back.
 - 2026-12-23 orchestrator: S2F-200 released (v284, gate 51298774479, Sentry healthy to 10:03Z). S2F-201 PR 446 (11e4e1fb) and S2F-204 PR 445 (fd712a75) CI gate green -> in_review.
+- 2026-12-23 orchestrator: S2F-201 review round 1 = changes (Undo can take the wrong fish when another tab sent one) -> fresh developer; follow-up I-156 filed for the undo/late-create race, to be decided before offline_catch_queue goes past admins. S2F-204 review approve -> QA + visual.
+- 2026-12-23 orchestrator: S2F-204 QA pass + visual pass (fd712a75) -> risk. S2F-201 fixes at 296be49c, CI gate green -> review round 2. application.js budget has 1.1 kB left; judge asked for a ruling for S2F-202/203.

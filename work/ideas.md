@@ -1516,3 +1516,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: first confirm from the platform log that the restart covered 11:20. If so, run the check once after boot (or similar) so a deploy cannot skip it, without delaying detection of a real outage; prove it in `spec/services/operations_check_spec.rb`.
 - Value: low  ·  Effort: S
 - Risks: weakening the alarm (a longer check-in margin delays real outage detection). The Sentry id is also on I-006.
+
+## I-156: A delayed bite-mode save that lands after its own undo still logs the fish
+- Kind: health
+- Source: reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline catch queue, a create request that is stuck in the network can reach the server after the undo for the same fish. The undo finds nothing to remove, then the create saves the fish the angler took back.
+- Evidence: listed as a known limit in S2F-201's `## Dev` and confirmed by its reviewer on 2026-12-23. No report from an angler; the flag is off.
+- Proposal: keep a short-lived server record of undone client UUIDs and answer a later create for one of them as already undone. Needs one additive table or column, so a migration card.
+- Value: low  ·  Effort: S
+- Risks: decide before `offline_catch_queue` goes past admins. Additive migration only.

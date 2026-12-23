@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
 pr: 446
 ---
@@ -102,11 +102,24 @@ The judge's "bite-mode queue" is split in two because it needs more than six cri
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/446
-- Quick checks, 2026-12-23: `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code`, `yarn test:coverage` (394 tests), `bin/changed-lines-coverage --only js` (218 of 218 lines, 137 of 137 arms), `yarn budget`, brakeman: all green. No Ruby under `app/` or `lib/` changed except views. Request specs also green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
-- `CI gate`: green on head 11e4e1fb (2026-12-23), XCUITest and the full Playwright suite included. The first push (6f8622c7) was red on `template_digests_spec`, which read a layout comment as a render; the comment is reworded.
-- `bin/e2e e2e/journeys.spec.ts -g "bite mode|bite-mode"`: all 16 bite-mode journeys green (8 on each of desktop and mobile), run locally with the installed Chromium 1243 linked to the revision Playwright asks for.
+- Quick checks, 2026-12-23, round 2: `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code`, `yarn test:coverage` (409 tests), `bin/changed-lines-coverage --only js` (245 of 245 lines, 164 of 164 arms), `yarn budget`, brakeman: all green. No Ruby under `app/` or `lib/` changed except views. Request specs also green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+- `CI gate`: green on head 296be49c (2026-12-23), XCUITest and the full Playwright suite included. On bc72d126 it was red only because no macOS runner picked up XCUITest (no test ran); I could not re-run it (403), so the next push, an app map note, gave the fresh run. Round 1 was green on 11e4e1fb.
+- `bin/e2e e2e/journeys.spec.ts -g "bite mode|bite-mode"`: all 18 green (9 on each of desktop and mobile), run locally with the installed Chromium 1243 linked to the revision Playwright asks for.
 
-Red first (commit f5c8cffd, before any app code):
+Round 2, answers to `## Review`:
+1. **Finding 1 (Undo and the tally when another tab sent the fish): fixed.** The bite page reads the browser's `storage` event, which carries the fish as it was last kept. A fish of this session that was sent and left with no error is counted as saved, in tap order, so Undo takes the right one and is enabled. The tally is read again from the bite page's own GET 250 ms later; nothing is POSTed. A tally read before a newer answer never replaces it, and with no signal it is read again every 30 seconds. A fish undone, deleted unsent or removed after a refusal is not counted. To tell those apart the sender clears the fish's last error just before removing a confirmed one; the stored fields are unchanged.
+2. **Optional, Undo after a reload: fixed.** The tally's `data-saved` is now the time of the catch the server's undo would remove (empty for none), so an older refused fish no longer goes first.
+3. **Optional, double tap while asleep: fixed.** A tap is ignored only when both clocks say under 3 seconds and neither went backwards. The sleep itself is simulated in the unit test, not tried on a phone.
+4. **Optional, Undo disabled after today's undo: fixed.** Any swap of the tally redraws the Undo button.
+None was left out. For S2F-202: code that takes an unsent fish off the phone (Remove, sign-out) must leave its `error` or `undone` set, or an open bite page counts it as saved. This is in the app map.
+
+Red first, round 2 (commit "failing specs for the review findings", before the code):
+- `bin/e2e e2e/journeys.spec.ts -g "another tab sent"`: 2 failed, `Expected substring "1 Bitefish ... A this session"`, received `No fish yet this session`
+- `npx vitest run spec/javascript/offline_queue spec/javascript/controllers/offline_bite_controller.test.js`: 13 failed. Among them "sent the newest fish: Undo takes that one back" (the wrong UUID was removed), "sent the first fish" (`expected '0 this session...' to contain '1 this session'`), "two taps are a double tap only when both clocks say so" (`expected 1 to be 2`), "after a reload, a refused fish does not go before a newer saved one" (`expected [] to deeply equal [ StringContaining{…} ]`), "a fish confirmed after an error leaves the phone without the error".
+- `bin/rspec spec/requests/offline_catch_queue_spec.rb`: 3 failures, `expected: "2026-06-01T05:59:30.250Z" got: "true"`
+- Green before the code, so not seen red: "sent an older fish", "undid a waiting fish: it is not counted as saved, nor sent again" (both guard the new code). "stays there for a waiting fish when today's undo swaps the tally" first passed too; corrected in a later commit and seen to fail against the round 1 code (`expected true to be false`). "a read that fails after the page is gone" was added after the code.
+
+Red first, round 1 (commit f5c8cffd, before any app code):
 - `bin/e2e e2e/journeys.spec.ts -g "bite mode offline"`: 10 failed (5 journeys, 2 viewports), each `Error: expect(locator).toHaveText(expected) failed ... Expected: "Keep this page open. If the signal drops, ..." ... element(s) not found`
 - `bin/rspec spec/requests/offline_catch_queue_spec.rb spec/requests/bite_mode_spec.rb`: 8 failures. The bite page example: `expected {"class" => "m3-bite-mode"} to include {"data-controller" => "offline-bite", ...}`. Undo: `expected {} to include "disabled"`. Angler id: `expected: ["58"] got: []`. The reserved line and the iOS page failed on the missing markup. One of the 8 (the late tap and its undo) failed on a mistake in the spec, a cached association, fixed before that commit; it and the two "flag off" examples describe behaviour that already held, so they were green before the code.
 - `npx vitest run spec/javascript/offline_queue spec/javascript/controllers/offline_bite_controller.test.js`: `Failed to resolve import "../../../app/javascript/offline_queue/queue.js" ... Does the file exist?` (the modules are the missing behaviour)
@@ -121,6 +134,30 @@ For the reviewer:
 3. **Undo of a fish saved on this page goes by its UUID**, not through the session undo, so a lost reply followed by a second press never removes a second fish. After a reload the page no longer knows the UUID and today's undo runs; there, a lost reply can still cost a second fish, as it can now.
 4. After an undo, the button is disabled for half a second, so a double tap takes back one fish.
 5. With `navigator.onLine` false nothing is sent, so those fish stay unattempted and Undo simply deletes them.
-6. **Known limits.** If one tab sends a fish tapped in another, the other tab's count clears but its tally only catches up on its next tap. If a request given up after 15 seconds is still on its way and lands after the undo, the fish would be logged; the server keeps no record of undone UUIDs.
-7. **Budgets.** `application.css` +20 B (21,116 B now) after merging two pairs of duplicate rules. PR 440 lowers the same line, so expect a conflict there. `application.js` grew 2.6 kB to 163.5 of 165.0 kB, which leaves 1.5 kB for S2F-202 and S2F-203.
-8. Two existing assertions changed in place (Undo is disabled instead of absent), as the Judge lines allow. No example was removed.
+6. **Known limits.** A bite page the browser had frozen in its back-forward cache gets no `storage` events, so a fish sent meanwhile is missed there until a tap or a reload. Not tried in the iOS app, where it matters that separate web views pass `storage` events to each other. After a reload, a fish tapped before a saved one but sent after it is the first Undo takes back, as the server's own undo does. If a request given up after 15 seconds is still on its way and lands after the undo, the fish would be logged; the server keeps no record of undone UUIDs.
+7. **Budgets.** `application.css` +20 B (21,116 B now) after merging two pairs of duplicate rules. PR 440 lowers the same line, so expect a conflict there. `application.js` is 163,860 B of 165,000 B: round 2 added 358 B, so **1.1 kB is left for S2F-202 and S2F-203, not the 1.5 kB planned**. I trimmed what I could in this card's own code (a shared parser, a shorter UUID maker).
+8. Two existing assertions changed in place (Undo is disabled instead of absent), as the Judge lines allow. No example was removed. In round 2, this card's own `data-saved` assertions changed from true/false to the time.
+
+## Review
+Verdict: changes
+
+Round 1, 2026-12-23, range a428f581..11e4e1fb. `CI gate` is green on 11e4e1fb. Rerun here: 102 Vitest and 62 request examples, all green.
+
+1. **Undo removes the wrong saved fish when another tab sent the newest one** (`app/javascript/controllers/offline_bite_controller.js:100-120`, `render` at 144, `connect` at 25; criterion 4). The bite page adds to `this.saved` only the fish its own sender confirms. When another page's sender sends one, the `storage` event only clears the count. This is not rare: every signed-in page runs a sender, hidden ones also wake on `online`, one pass sends the whole queue, and the iOS app keeps one web view per native tab. Both cases below were reproduced with a throwaway Vitest example, using a second `Sender` as the other tab:
+   - Fish A is saved here, B is tapped with no signal, and the other tab sends B. "Undo last" then deletes **A** by its UUID and keeps B. The angler loses a real fish and keeps the mistaken one.
+   - The first fish is tapped with no signal and the other tab sends it. The waiting line clears, the tally still says no fish, and Undo is **disabled**. It looks as if the fish vanished, which invites a second log. This is the "lagging tally" in `## Dev`, and it is more than a display lag.
+
+   Done looks like: when a fish of this session leaves the queue because another tab got it confirmed, this page treats it as saved. It becomes the newest for Undo in tap order, and Undo is enabled. The tally catches up without another tap. A fish another tab undid must not be counted as saved, and must not be logged again by the refresh: do not re-POST its UUID to get the tally; a read such as the bite page's own GET is safe. The stored field list stays as pinned. Add controller tests for both cases above and for "the other tab undid it", each red first, and correct Dev note 6.
+
+Known limits, ruled on:
+- A create landing after its undo: not blocking. The code does what the design says (undo by UUID, dropped on `removed`), and an undo during a live request is handled and tested. What is left needs a request given up after 15 seconds to be processed after the later DELETE. Closing that needs a server record of undone UUIDs, which is a schema change this card excludes. File it as a follow-up idea before the flag goes past admins.
+- Lagging tally: blocking, see finding 1.
+
+Checked and fine: the queue is read again for each fish, and the server refuses a mismatched `angler_id`, so one angler's fish is never saved as another's. An empty queue makes no request and starts no timer. Only a 200 naming the UUID removes a fish. With the flag off the page and tally are today's, and waiting fish are still sent. Public layouts carry no `angler-id`. The flag entry is the only change in its file, the flag's environment name is not in the diff, and the budget rise is 20 B with a reason. No test was removed or loosened beyond the Judge lines.
+
+Optional:
+- After a reload `this.saved` is empty, so Undo takes a refused or 5xx fish that is still waiting ahead of a newer fish saved before the reload (`offline_bite_controller.js:101-103`; reproduced). The waiting fish is deleted for good. Worth fixing with finding 1 or handing to S2F-202.
+- `DOUBLE_TAP` uses `performance.now()` (line 73), which some phones stop while asleep. Tap, lock, unlock and tap the same species soon after, and the second fish may be dropped silently. Ignoring a tap only when the wall clock also says under 3 seconds (or went backwards) would cover both cases. Not reproduced.
+- Today's undo (after a reload) swaps the tally by turbo stream without calling `render()`, so Undo can stay disabled while a fish of this session still waits. Read from the code, not reproduced.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at 360 and 412 px, desktop and mobile projects), 12 ok
