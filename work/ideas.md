@@ -1558,3 +1558,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: drop `params` from those breadcrumbs, with a spec that builds one and checks it.
 - Value: medium  ·  Effort: S
 - Risks: slightly less context when debugging. No migration.
+
+## I-160: Bite mode with the offline queue hides text when the phone's text size is large
+- Kind: health
+- Source: visual-reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on and text at about 130%, the fixed-height boxes hide part of the opening hint, including "You need signal to open it", and the "Logged ..." line. Nothing shows that they scroll.
+- Evidence: seen in Chromium with emulated larger text on 2026-12-23, not on a phone. The flag is off.
+- Proposal: let the two boxes grow with the text, or show that they scroll, with a check at 130%.
+- Value: medium  ·  Effort: S
+- Risks: the species buttons must still not move between states. Fix before `offline_catch_queue` goes past admins.
