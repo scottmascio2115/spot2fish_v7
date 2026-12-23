@@ -108,6 +108,8 @@ describe("offline_bite_controller", () => {
     $("#bait button").click()
     expect(passedOn).toEqual(["bait"])
     signedIn(null)
+    window.dispatchEvent(new Event("storage"))
+    expect(status()).toBe(HINT)
     tap()
     expect(passedOn).toHaveLength(2)
     expect(server.calls).toEqual([])
