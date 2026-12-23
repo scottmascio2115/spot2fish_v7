@@ -1450,3 +1450,25 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: flatpickr's mobile instance throws in buildMonthSwitch on `setDate` with a date in the next year. The trips journey e2e fails on mobile from 2026-12-23 until 2027-01-01, blocking every CI gate.
 - Evidence: run 51205902394, job 158160157851 (batch PR 438, but main is affected too).
 - Status: picked (card S2F-185)
+
+## I-139: Trip forecast: spots whose rounded coordinates end in a zero probably never get a forecast
+- Kind: health
+- Source: release
+- Status: new
+- Problem: `app/services/nws_forecast.rb` pads both coordinates with `%.2f` (45.1 becomes `45.10`). Public NWS clients document that `/points` answers 301 when a coordinate has trailing zeros, and our client sets `follow_redirects: false`, so the 301 counts as a failure and the card says "Forecast unavailable" on every retry. About 19% of rounded positions end in a zero on at least one side. Second, smaller: `TripForecast` uses `Date.current` in UTC, so on a trip's last day the card disappears at 7pm ET.
+- Why anglers would use it: roughly 1 in 5 spots would never show the forecast the card promises.
+- Evidence: flag-rollout break review of `trip_forecast` pct:25 -> on, 2026-12-23 (held). Our client against a stubbed 301 for `/points/45.10,-93.12` returned `unavailable`. The live 301 is NOT confirmed (api.weather.gov is blocked from the cloud session): confirm first with `curl -sI https://api.weather.gov/points/45.10,-93.00`, or by production log lines with `event: nws_forecast, step: points, status: 301`. It is only an info log, so Sentry stays quiet. `spec/services/nws_forecast_spec.rb` asserts the padded form against a stub that answers 200.
+- Proposal: drop trailing zeros after rounding (45.1, -93), still at most 2 decimals; make the spec's stub answer 301 to padded coordinates; keep the card until the trip's last day ends in the angler's own evening, not at 00:00 UTC. Check how long a slow NWS success holds a request (the 8s budget is checked only before each call, so up to about 20s) and cap it if production timings say so.
+- Value: high (gate for `trip_forecast` going to everyone)  ·  Effort: S
+- Risks: spot privacy: never send more than the 2 decimals sent today. Touches schema: no. iOS: no.
+
+## I-140: Personal bests: refresh "Your species" after a save, and fix the "was" figure when the measure changes
+- Kind: health
+- Source: release
+- Status: new
+- Problem: (1) logging a catch on /catches does not refresh the "Your species" list, so with the list open it shows the old best or "No size logged yet" until a reload (`app/views/catches/create.turbo_stream.erb` has no stream for `#your_species`). (2) When a species' first weight-only catch switches its ranking from length to weight, the notice can name the wrong previous best: with 25 in / 2 lb and 20 in / 4 lb logged, a new 5 lb catch says "was 2 lb" (`app/services/personal_bests/change.rb`: the old winner was ranked by length but is compared by weight).
+- Why anglers would use it: a personal best is only worth showing if the numbers next to it are right.
+- Evidence: both flag-rollout reviews of `personal_bests` admins -> pct:25, 2026-12-23 (approved; both asked for this before the flag reaches everyone). (1) seen in the running app, (2) reproduced in the test database.
+- Proposal: stream the species list on create, update and destroy; re-rank the "before" catches by the measure used after the save, or leave out the "was" part when the measure changes. Request and system specs for both.
+- Value: medium  ·  Effort: S
+- Risks: owner-only surfaces; keep the crew chip ranked on public catches only. Touches schema: no. iOS: no.
