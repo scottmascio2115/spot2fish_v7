@@ -341,7 +341,8 @@ RSpec.describe 'Spots', type: :request do
           get edit_spot_path(spot)
 
           expect(delete_link.text).to include('Delete Doomed Pond Fishing Spot')
-          expect(delete_link.attributes.keys).to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
+          expect(delete_link.attributes.keys)
+            .to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
         end
       end
 

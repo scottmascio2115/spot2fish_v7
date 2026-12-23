@@ -376,7 +376,8 @@ RSpec.describe 'Trips', type: :request do
           get trip_path(trip)
 
           expect(delete_link.text).to include('Delete Doomed Trip')
-          expect(delete_link.attributes.keys).to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
+          expect(delete_link.attributes.keys)
+            .to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
         end
       end
 
