@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -202,70 +202,62 @@ For the reviewer:
 8. Two existing assertions changed in place (Undo is disabled instead of absent), as the Judge lines allow. No example was removed. In round 2, this card's own `data-saved` assertions changed from true/false to the time.
 
 ## Review
-Verdict: changes
+Verdict: approve
 
-Round 4, 2026-12-23, range 85343cba..0af16564, focus on the changes since cac15140. Findings: 1, in the tests only. The app code is right as it stands.
-`CI gate` is red on 0af16564; the PR must not merge until it is green.
-History: round 1 (11e4e1fb): changes, 1 finding (Undo and the tally when another tab sent the newest fish). Round 2 (296be49c): approve. Catch-up check (cc4998c2): approve. Round 3 (cac15140): approve; its optional item 1 (waiting line up to 2 seconds late) is fixed here.
+Round 5, 2026-12-23, range 623ff3f7..dc880898. Findings: none.
+This verdict covers the code only. `CI gate` is red on dc880898, so the PR must not merge until it is green.
+History: round 1 (11e4e1fb): changes, 1 finding (Undo and the tally when another tab sent the newest fish). Round 2 (296be49c): approve. Catch-up check (cc4998c2): approve. Round 3 (cac15140): approve. Round 4 (0af16564): changes, 1 finding (no test proved that "+N more" counts fish), fixed here.
 
-1. **`spec/services/bite_mode_session_spec.rb:77-82`: no test proves that "+N more" counts fish and not species.** The example "counts the fish it leaves out, not their species, so the numbers add up" leaves out one of each species, so both counts are 2. The request examples (`spec/requests/offline_catch_queue_spec.rb:112` and `:123`) and the journey (`e2e/journeys.spec.ts:3403`) have the same gap. I changed `BiteModeSession#total_and_first` to print `tally.size - shown`, which gives wrong totals: all 96 examples in the three bite mode spec files still passed. This rule is what stops the shortened tally from reading as a wrong count, the round 2 `## Visual` breakage.
-   Done: an example leaves out a species caught more than once (3 Lingcod, 2 Greater Amberjack, 2 Smallmouth Bass with one shown is "7 fish: 3 Lingcod, +4 more"), and it fails with the change above. No app code needs to change.
+- **Round 4 finding: fixed.** `spec/services/bite_mode_session_spec.rb:84-89` logs 3 Lingcod, 2 Greater Amberjack and 2 Smallmouth Bass and expects "7 fish: 3 Lingcod, +4 more". With `BiteModeSession#total_and_first` changed to print `tally.size - shown`, it is the only failure of the 97 examples in the three bite mode spec files (`got: "7 fish: 3 Lingcod, +2 more"`). With the real code all 97 pass.
+- **Nothing else in the card's diff changed.** `git diff 85343cba 0af16564` and `git diff 623ff3f7 dc880898`, compared without `index` lines, differ only by that example (7 added lines and the line count in its hunk header). `bin/catch-up-check` on the same four shas says "not clean" and names only that spec file, as expected: the example was committed (344bffcb) before the merge.
+- **The merge from main** brings only S2F-171 (video embed addresses and the content security policy); it shares no file with this card.
+- **CI on dc880898:** the only check that did not pass is XCUITest, cancelled twice (jobs 158775206194 and 158786496796): "The job was not acquired by Runner of type hosted even after multiple attempts". Playwright, RSpec and Vitest are green. The branch changes nothing in `ios/`, `bin/` or `.github/`, but XCUITest has not run on the round 3 to 5 code, which changes the bite page in the app too. It must run and pass, then the gate must be run again.
 
-What was checked:
-- **The counts add up.** 40,000 random tallies through `short_summary` at 34 and 64 characters: total = shown + "+N more" every time, never over the limit.
-- **They fit.** 8,052 tally and "Logged ..." pairs from the real species list, placed in the real page: none taller than its box on the mobile project at 360, 393 and 412 px. At 360 px on the desktop project, whose scrollbar takes 15 px, 141 were one line too tall; no phone does that.
-- **Screen readers** get the full list in the same `role="status"`; the short text is `aria-hidden`.
-- **Reading order.** "Undo last" now comes before the counts, flag on only. It is the only control in the tally, so the Tab order does not change.
-- **Redraws.** Going back to one shared redraw fails "says the first tap is waiting after two seconds..."; clearing only the first on leaving fails "a page left within two seconds is not drawn again".
-- **Flag off: unchanged.** The tally rendered with main's view and this one is the same markup apart from white space (0, 1 and 7 species, three "Logged" lines). The new styles are all under `--steady` or on elements only the flag-on page has.
-- Run here: 121 Vitest and 108 Ruby examples, and the bite mode and trips journeys on both viewports (Chromium 1243), all green.
-
-CI, read from the job logs:
-- **Playwright (job 158742498776): the claim holds, the cause is unknown.** 266 passed, 1 failed: the trips journey on mobile, no "Trip was successfully created." after Save. This change is very unlikely to be the cause: nothing changed since cac15140 runs on the trips page, and the card's sender does nothing there with no fish waiting. It is not the same symptom as I-081, which stalls earlier. It is closer to the open "spots: private stays private..." row in `docs/test_reliability.md` (Save pressed, no flash, no form errors), where measurement disproved the lost-click theory. The path `/trips` does not show whether the form was sent, because the form opens inside that page. The trace could not be downloaded here.
-- **XCUITest (job 158742497336): the claim holds, with one correction.** The machine did have a simulator: the script found and booted an iPhone 17, then xcodebuild could not see it about three minutes later. 0 tests ran, and the branch changes nothing in `ios/`, `bin/` or `.github/`, so this change cannot be the cause. XCUITest last passed on cc4998c2, so it has not run on the round 3 or 4 code, which changes the bite page in the app too.
-- The gate stopped on the Playwright failure while iOS was still running. Both must pass, then the gate must be run again.
-
-Optional:
-1. Send the trips journey's Save through `submitForm` (`e2e/support/journey.ts`), as the spots journey does, so the next failure says whether the form was sent. Its own change, under I-081.
-2. Still open from round 2: `readTally` does not ask again after a 429 or 5xx, and a fish another tab sends while the page is loading is missed until a tap or reload.
+Optional (carried over, none blocking):
+1. Send the trips journey's Save through `submitForm` (`e2e/support/journey.ts`), as its own change under I-081.
+2. `readTally` does not ask again after a 429 or 5xx, and a fish another tab sends while the page is loading is missed until a tap or reload.
 
 Before the flag goes past admins (from round 2, still open): a create that lands after its undo; Undo after the browser's Back cache restores the page; and whether the iOS app's web views pass `storage` events to each other.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 finding 1, 10 n/a, 11 ok (four phone sizes for the counts, six for the buttons, desktop and mobile projects), 12 ok
+Review-only principles (1 to 8 and 10 to 11 carried over from round 4, the diff being the same): 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok, 12 ok
 
 ## QA
 Verdict: pass
 
-2026-12-23, on cc4998c2 plus one test-only commit, b4a0a51b (new head; **re-score risk on it**). First QA round. No fish was lost and none was logged twice in any attack. One wrong count found, not blocking (finding 1).
+Round 2, 2026-12-23, on dc880898. No commits added. No fish was lost. A fish was logged twice in one case only: storage refused and the reply lost (finding 1, not blocking).
+History: round 1 (cc4998c2 plus b4a0a51b): pass. Its finding 1 (count too low after a quick reload) is fixed. Its finding 2 (an old tally after Back) was left alone by the developer.
 
 | # | Criterion | Result | Evidence |
 |---|---|---|---|
-| 1 | Offline taps wait, then send at their own time | pass | Journey "taps wait on the phone..." on desktop and mobile. Vitest "sends oldest first and keeps the tap time". Screenshot `tmp/qa/S2F-201/360-waiting.png` |
-| 2 | Logged once: lost reply, closed page, two tabs; only a confirmed UUID leaves | pass | Journey "a lost reply and two tabs...". New journey "bad answers, reloads and a second tab...": lost reply, 503, Wi-Fi sign-in page, redirect, another UUID as `saved`, no signal |
-| 3 | A double tap is one fish, two species are two | pass | Journey "a double tap is one fish". By hand: a button, then the same species under Other species, is one fish |
-| 4 | Undo takes the newest, waiting or saved | pass | Journeys "undo takes back a waiting fish..." and "a fish another tab sent...". New journey "undo while the fish is being sent, and undo from another tab" |
-| 5 | Buttons never move, hint before any tap | pass | Journey "the species buttons never move" (360 and 412 px). No sideways scroll at 360 px |
-| 6 | Flag off: today's page, waiting fish still sent | pass | Request specs "flag off renders today's bite page" and "signed-in pages carry the angler id whatever the flag". By hand: server restarted with the flag off while 2 fish waited; the open page sent both, and one more was sent from the feed page. The flag-off page stored nothing |
+| 1 | Offline taps wait, then send at their own time | pass | Journey "taps wait on the phone and each fish is logged once"; Vitest "sends oldest first and keeps the tap time"; screenshot `journeys-mobile-web-2-waiting.png` |
+| 2 | Logged once; only a confirmed UUID leaves the phone | pass | Journeys "a lost reply and two tabs...", "bad answers, reloads and a second tab..."; the random runs below |
+| 3 | A double tap is one fish, two species are two | pass | Journey "a double tap is one fish"; Vitest "ignores the same species within three seconds" |
+| 4 | Undo takes the newest, waiting or saved | pass | Journeys "undo takes back a waiting fish, then a saved one", "a fish another tab sent...", "undo while the fish is being sent..."; 271 undos in the random runs. Two quick presses on Undo take back one fish, before and after a reload |
+| 5 | Buttons never move, hint before any tap | pass | Journeys "the species buttons never move", "nothing covers a species button...", "the counts are never cut off..." |
+| 6 | Flag off: today's page, waiting fish still sent | pass | Request specs "flag off renders today's bite page", "signed-in pages carry the angler id whatever the flag"; Vitest "sends waiting items on a page without the bite controller". App run with the flag off: Mark Spot is back, a tap stores nothing on the phone, two planted waiting fish were sent from the feed page, once each |
 
-Also tried:
-- Expired session, then another angler signing in on the same phone (new journey): nothing was sent as theirs, their logbook stayed empty, and the first angler's fish were logged once when that session came back.
-- By hand: storage refused (sent, or "Not saved"), a tap before the script loads, the iOS page in Chromium with the app's user agent. Bait is kept. The phone stores only the pinned fields.
-- The three existing bite-mode journeys with the flag off (mobile): green, one of them with the line this card changed put back to its original.
+**Random runs (temporary script, not committed).** 96 runs on desktop and mobile: 1,511 taps, 271 undos of waiting fish and 433 reloads, with the signal going on and off and answers that were good, lost after saving, 503 before or after saving, or never sent. A second tab sent at the end. The session tally had the expected number of each species every time. The logbook matched in 92; in the other 4 it ran to a second page my script did not read. The script then read both pages, and all 36 runs after that matched.
 
-Findings, none blocking:
-1. **The waiting count can be too low after a quick reload.** Tap offline, reload within 2 seconds of the last tap, and let the first answer be an error (503). With 3 fish on the phone the page said "2 waiting"; it was still wrong at 20 seconds and right at 34. All 3 stayed on the phone and were logged once. Cause: a tap sets a redraw for when it turns 2 seconds old, but a reloaded page does not. Likely fix: the same redraw in `connect()` of `offline_bite_controller.js`. Fix it before the flag goes past admins; it could go into S2F-202. My journey reloads after the 2 seconds, so **no test covers this yet**.
-2. **Back to bite mode can show an old tally.** Tap on a slow signal, press Done at once, let the fish be saved, then Back: "No fish yet this session" with Undo disabled, though the fish is saved. An angler could log it again by hand. This is Turbo's own page cache, not the browser cache in I-157, but it belongs in the same fix. With the flag off, the same steps showed the same old tally and lost the fish. With an earlier fish saved, Undo still took the right one.
+What changed since round 1:
+- **A redraw per tap:** two taps 1.3 s apart with no answer said "1 waiting" about 2.2 s after the first, and "2 waiting" about 2.1 s after the second. Leaving with Done while three were being sent: no page error, all three logged once.
+- **Count after a reload:** right after a 503 (journey), and it clears with good signal. A tap followed at once by a reload is logged once.
+- **Sender checks the angler:** another angler signed in under a page whose reply was still on its way. Their bite page stayed at "No fish yet this session", Undo disabled, logbook empty.
+- **Shared box, no Mark Spot:** right at 360 px on the web page and the iOS variant (its user agent in Chromium). Mark Spot is back on the logbook after Done.
+
+Findings, not blocking:
+1. **A phone that refuses storage can log a fish twice.** Storage full or refused, the server saves the fish, the reply is lost: the page says "Not saved. Try again when you have signal.", the angler taps again, and the logbook has two. 6 of 6 tries. The page follows the card's design line for refused storage, and today's page has no UUID to prevent this either. Likely fix: keep that fish's UUID in memory and reuse it when the same species is tapped again. Fix before the flag goes past admins; it could go into S2F-202.
 
 Checks:
-- Tests added: three journeys in `e2e/journeys.spec.ts`. The final versions passed 90 of 90 (15 repeats, both viewports). An earlier version of "bad answers" was unreliable: once from its own timing, then from finding 1.
-- Proven to fail on broken code: "bad answers" when any 200 counts as saved; "undo while..." when an undo during the send is ignored; "expired session" when anglers share one queue.
-- Request specs: 147 examples green at the normal clock and under utc-midnight, month-end, year-end and leap-day. The card's Vitest: 117 green.
-- `bin/verify --fast`, `bin/lint` and `bin/spec-for --no-system` green (3123 examples, 0 failures; 232 Vitest). No file in `config/mutation.yml` is touched.
-- `bin/risk-score` on b4a0a51b: `auto_merge`, tier medium, 35 points, no gaps. This card changes no controller and adds no Ruby file under `app/` or `lib/`.
-- No test-file line starts with `pending`, no test was removed, and the flag's variable name is not in the diff outside `spec/` and `e2e/`.
-- CI on b4a0a51b: RSpec, Playwright, Vitest, tests accompany code and changed JS lines are green. `CI gate` was still waiting for a macOS runner (XCUITest) when this was written.
+- All 16 bite-mode journeys three times on both viewports: 96 of 96 (Chromium 1243 in place of 1259).
+- Flag off: the three older bite-mode journeys pass on both viewports, one of them with the line this card changed put back to its original.
+- 109 Ruby examples green at the normal clock and under utc-midnight, month-end, year-end and leap-day. 121 Vitest green.
+- Broken on purpose in a copy, each caught by a named Vitest example: no redraw on open, no angler check, redraw too early, undo during the send ignored, another UUID accepted, a 2-second double tap.
+- `bin/verify --fast` and `bin/spec-for --no-system` green (3139 examples, 0 failures; 236 Vitest). `bin/risk-score`: `auto_merge`, medium, 35 points, changed lines 11 of 11.
+- No test-file line starts with `pending`; the flag's variable name is not in the diff.
+- CI on dc880898: every check that ran passed, Playwright, RSpec, Vitest and "Tests accompany code" included. XCUITest was cancelled, so `CI gate` is red.
 
-Not tested: a real iPhone, Safari, and a real phone going to sleep.
+Screenshots: `/home/user/wt/S2F-201/tmp/qa/S2F-201-round2/`.
+Not tested: a real iPhone, Safari, a phone going to sleep, XCUITest on this code. Not re-tested because already filed: I-156, I-157, I-160.
 
 ## Conflicts
 Verdict: resolved

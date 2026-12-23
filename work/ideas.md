@@ -1568,3 +1568,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: let the two boxes grow with the text, or show that they scroll, with a check at 130%.
 - Value: medium  ·  Effort: S
 - Risks: the species buttons must still not move between states. Fix before `offline_catch_queue` goes past admins.
+
+## I-161: On a phone that refuses storage, a lost reply can still log a bite-mode fish twice
+- Kind: health
+- Source: qa (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on and the phone's storage full or blocked (private browsing), a fish can be saved while its reply is lost. The page says "Not saved. Try again when you have signal.", the angler taps again, and the logbook has two.
+- Evidence: 6 of 6 tries in QA on 2026-12-23 (head dc880898). Today's page has the same gap. The flag is off.
+- Proposal: keep that fish's UUID in memory and reuse it on the next tap of the same species, so the server answers "already saved".
+- Value: medium  ·  Effort: S
+- Risks: must not turn two real fish into one. Fix before `offline_catch_queue` goes past admins; could ride in S2F-202 if the judge agrees.
