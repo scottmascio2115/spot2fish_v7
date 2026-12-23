@@ -1125,6 +1125,19 @@ test.describe('angler journeys', () => {
     await expect(keptCard).toBeVisible();
     await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toHaveCount(0);
 
+    // A comment that stays: the author sees it on their feed card and on the
+    // post page, until the fan blocks them (S2F-211, checked after the block).
+    const keptComment = `Tight lines ${run}`;
+    await typeInto(fan, `#comment_body_post_${kept.id}`, keptComment);
+    await keptCard.locator('.m3-comments__form md-filled-button[type="submit"]').click();
+    await expect(keptCard.locator('.m3-comment').filter({ hasText: keptComment })).toBeVisible();
+    const commentPages = ['/feed?type=posts', `/posts/${kept.id}`];
+    for (const path of commentPages) {
+      await author.goto(path);
+      await expect(author.locator('.m3-post-card').filter({ hasText: keptBody }).first()).toBeVisible();
+      await expect(author.locator('.m3-comment').filter({ hasText: keptComment }), `${path} shows the fan's comment`).not.toHaveCount(0);
+    }
+
     // Follow: the author's posts join the feed; unfollow: they leave it.
     await fan.locator('.m3-profile-header').getByRole('button', { name: /^(person_add\s*)?follow$/i }).click();
     await expect(fan.locator('.m3-profile-header').getByRole('button', { name: /following/i })).toBeVisible();
@@ -1177,6 +1190,13 @@ test.describe('angler journeys', () => {
     await expectFlash(author, 'Record not found');
     await author.goto(`/posts/${linkPostId}`);
     await expectFlash(author, 'Record not found');
+    // The blocker's comment is gone from the author's own post, on the feed
+    // card and on the post page (the card itself is still there).
+    for (const path of commentPages) {
+      await author.goto(path);
+      await expect(author.locator('.m3-post-card').filter({ hasText: keptBody }).first()).toBeVisible();
+      expect(await author.content(), `${path} must hide the blocker's comment`).not.toContain(keptComment);
+    }
     for (const path of ['/discover', '/profiles']) {
       await author.goto(path);
       const html = await author.content();
@@ -1203,6 +1223,37 @@ test.describe('angler journeys', () => {
     await fan.getByRole('button', { name: /unblock/i }).click();
     await expectFlash(fan, /is unblocked/i);
     await expect(fan.locator('.m3-post-card').filter({ hasText: keptBody })).toBeVisible();
+  });
+
+  // S2F-211: a trophy won at a public spot names the spot on its card until
+  // the spot is reported. While the report waits for review the card shows the
+  // redacted placeholder, to another angler and to the trophy's own angler.
+  test('trophies: a reported public spot is redacted on its trophy card', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew' }, { key: 'reporter' }]);
+    const spotName = `Trophy Point ${run}`;
+    const city = `Marais ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: '47.75',
+      long: '-90.33', visibility: 'public_spot', city, state: 'Minnesota' });
+    const trophy = await backdoor<{ id: number }>('trophy_catch', { user_id: anglers.angler.id, spot_id: spot.id, run });
+    const crew = await signedInPage(browser, anglers.crew);
+    const angler = await signedInPage(browser, anglers.angler);
+    const spotLine = (page: Page) => page.locator('.m3-trophy-card .m3-trophy-card__spot');
+
+    // Before any report the card names the spot and its town.
+    await crew.goto(`/trophies/${trophy.id}`);
+    await expect(spotLine(crew)).toContainText(spotName);
+    await expect(spotLine(crew)).toContainText(city);
+
+    await backdoor('report', { user_id: anglers.reporter.id, spot_id: spot.id, reason: `Wrong place ${run}` });
+
+    for (const page of [crew, angler]) {
+      await page.goto(`/trophies/${trophy.id}`);
+      await expect(spotLine(page)).toContainText('Private spot');
+      const html = await page.content();
+      expect(html, 'a spot under review must not be named on its trophy card').not.toContain(spotName);
+      expect(html, 'a spot under review must not show its town on its trophy card').not.toContain(city);
+    }
   });
 
   test('skipper: a stubbed answer arrives in the chat, then the daily cap refuses the next prompt', async ({ browser }, testInfo) => {

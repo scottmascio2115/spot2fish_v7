@@ -481,7 +481,8 @@ features:
       The job logs one line: trophy id + status word.
       Trophy#public_spot? is false for a private spot and for a public spot
       under review (S2F-211): the card then shows the "Private spot"
-      placeholder. List surfaces (trophies index/show, FeedSources,
+      placeholder to everyone, the trophy's own angler included (the card has
+      no per-viewer branch), until an admin resolves the report. List surfaces (trophies index/show, FeedSources,
       ProfileTimeline) preload catch: { spot: :reports } so the check never
       queries per card.
 
