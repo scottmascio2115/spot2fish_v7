@@ -1,14 +1,18 @@
 # frozen_string_literal: true
 
-# Two kinds of value must not leave the app inside an event, and the SDK's own
+# Several kinds of value must not leave the app inside an event, and the SDK's own
 # settings do not cover every place they turn up.
 #
 # Query strings: a URL can carry coordinates (a "near me" page puts the
 # angler's position there). The SDK already drops the query from the request
-# URL and, since 7.0, from the controller span. Two places still get one:
-#   * the Referer header, which is sent as it arrives;
-#   * a controller span's `path` if the app (or Devise's failure app) rewrites
-#     the request path to a URL that includes its query string.
+# URL and, since 7.0, from the controller span. One place still gets one: a
+# controller span's `path` if the app (or Devise's failure app) rewrites the
+# request path to a URL that includes its query string.
+#
+# The previous page: we do not store its address (S2F-168). The SDK sends the
+# Referer header as it arrives, so the hook below removes it. A redirect
+# breadcrumb records the target, which redirect_back_or_to takes from the
+# Referer; that is switched off in the init block below.
 #
 # Cache keys: Rack::Attack's keys contain the client IP and the email a sign-in
 # was attempted for, and the geocoder's contain what the angler typed. Traced
@@ -39,7 +43,7 @@ end
 
 scrub_event = lambda do |event, _hint|
   headers = event.request&.headers
-  headers['Referer'] = strip_query.call(headers['Referer']) if headers.is_a?(Hash) && headers.key?('Referer')
+  headers.delete('Referer') if headers.is_a?(Hash)
 
   contexts = event.respond_to?(:contexts) ? event.contexts : nil
   if contexts.is_a?(Hash) && contexts['rails.error'].is_a?(Hash)
@@ -83,11 +87,15 @@ Sentry.init do |config|
   #   * Controller breadcrumbs record the notification's `path`, the raw path
   #     with its query string: drop that key (controller, action, format and
   #     method remain).
+  #   * Redirect breadcrumbs record the target's address, which can be the page
+  #     the visitor came from: drop it (status remains).
   #   * Cache breadcrumbs record the cache key: drop it (store and hit remain).
   breadcrumb_items = config.rails.active_support_logger_subscription_items
   %w[start_processing.action_controller process_action.action_controller].each do |name|
     breadcrumb_items[name] = Array(breadcrumb_items[name]) - [:path]
   end
+  redirect_items = breadcrumb_items['redirect_to.action_controller']
+  breadcrumb_items['redirect_to.action_controller'] = Array(redirect_items) - [:location]
   breadcrumb_items.each_key do |name|
     next unless name.start_with?('cache_') || name.end_with?('_fragment.action_controller',
                                                              '_fragment?.action_controller')

@@ -1,7 +1,7 @@
 ---
 id: S2F-185
 title: Picking trip dates that cross into a new year works on phones and in the e2e journey
-status: in_checks
+status: released
 idea: I-138
 branch: card/S2F-185-trip-dates-across-new-year
 depends_on: []

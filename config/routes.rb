@@ -49,6 +49,12 @@ Rails.application.routes.draw do
     end
   end
 
+  # "Your shared catches" (S2F-172, flag share_recheck_note): the list, "Make
+  # private", and the note's "Dismiss". Temporary, see docs/feature_flags.yml.
+  resources :shared_catches, only: %i[index update] do
+    delete :note, on: :collection, action: :dismiss_note
+  end
+
   resources :trophies, only: %i[index show] do
     resources :comments, only: %i[index create destroy]
   end

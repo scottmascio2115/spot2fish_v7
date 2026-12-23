@@ -248,7 +248,10 @@ RSpec.describe 'Admin', type: :request do
         expect(winback_section).to be_nil
         expect(response.body).not_to include('Active &amp; lapsed anglers', 'Came back this week')
         expect(response.body).to include('Total Anglers', 'New Anglers')
-        winback_methods.each { |name| expect(metrics).not_to have_received(name) }
+        # The catches sent late panel (S2F-204, never behind this flag) reads the
+        # weekly active anglers, once; the win-back section itself runs nothing.
+        (winback_methods - [:weekly_active_anglers]).each { |name| expect(metrics).not_to have_received(name) }
+        expect(metrics).to have_received(:weekly_active_anglers).once
       end
     end
 
@@ -457,9 +460,10 @@ RSpec.describe 'Admin', type: :request do
           'Anglers shown the panel' => '3', 'Catches from its link' => '2',
           'Anglers who logged from it' => '1', 'Shown anglers who logged' => '33%'
         )
-        # Rendered right after the bite mode panel.
         ids = response.parsed_body.css('section.admin-section').pluck('id')
-        expect(ids.index('spot-patterns')).to eq(ids.index('bite-mode') + 1)
+        # After the bite mode panel, with the catches sent late panel (S2F-204) between them.
+        expect(ids.index('spot-patterns')).to eq(ids.index('late-catches') + 1)
+        expect(ids.index('late-catches')).to eq(ids.index('bite-mode') + 1)
       end
 
       it 'what works here panel shows counts only' do
@@ -1030,6 +1034,120 @@ RSpec.describe 'Admin', type: :request do
 
         expect(response).to redirect_to(new_user_session_path)
         expect(response.body).not_to include('Personal bests')
+      end
+    end
+
+    # Catches sent late (S2F-204): admin-only, shown whatever the offline_catch_queue flag stage.
+    describe 'the catches sent late section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+      let(:this_week) { Date.new(2026, 12, 7) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#late-catches')
+      end
+
+      def tiles
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def table_rows
+        section.css('table tbody tr').map { |row| row.css('td').map { |cell| cell.text.strip } }
+      end
+
+      def log_catch(user, at: now - 1.day, late: false)
+        create(:catch, :spotless, user: user, created_at: at, sent_late: late)
+      end
+
+      it 'dashboard shows the catches sent late panel' do
+        late_angler = create(:user)
+        2.times { log_catch(late_angler, late: true) }
+        5.times { log_catch(create(:user)) }
+        log_catch(create(:user), at: now - 8.days, late: true) # outside the 7 days
+        log_catch(create(:user, :official), late: true)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Catches sent late')
+        expect(section.at_css('.admin-chart__hint').text).to include('last 7 days', 'Excludes test and house accounts.')
+        expect(tiles).to eq('Catches sent late' => '2', 'Share of all catches' => '29%', # 2 of 7
+                            'Anglers who sent one' => '1')
+        # Rendered right after the bite mode panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('late-catches')).to eq(ids.index('bite-mode') + 1)
+      end
+
+      it 'catches sent late panel lists 12 weeks, newest first' do
+        first, second = create_list(:user, 2)
+        2.times { log_catch(first, late: true) }
+        log_catch(second)
+        log_catch(second, at: now - 2.weeks, late: true)
+        # Active without a catch: in the weekly active anglers only.
+        UserSpot.create!(user: create(:user), spot: create(:spot), created_at: now - 1.day)
+
+        get admin_root_path
+
+        expect(section.css('table.m3-table thead th').map { |th| th.text.strip })
+          .to eq(['Week of', 'Catches sent late', 'All catches', 'Weekly active anglers'])
+        weeks = Array.new(12) { |back| (this_week - back.weeks).to_fs(:long) }
+        expect(table_rows.map(&:first)).to eq(weeks)
+        expect(table_rows.map { |row| row.drop(1) })
+          .to eq([%w[2 3 3], %w[0 0 0], %w[1 1 1]] + Array.new(9) { %w[0 0 0] })
+      end
+
+      it 'puts the weekly table in a scroll box the keyboard can reach' do
+        get admin_root_path
+
+        wrap = section.at_css('.m3-table-wrap')
+        expect(wrap.at_css('table')).to be_present
+        expect([wrap['tabindex'], wrap['role'], wrap['aria-label']])
+          .to eq(['0', 'region', 'Catches sent late by week'])
+      end
+
+      it 'shows the panel, all zeros, with offline_catch_queue off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:offline_catch_queue, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(tiles.values).to eq(%w[0 0% 0])
+        expect(table_rows.map { |row| row.drop(1) }).to eq(Array.new(12) { %w[0 0 0] })
+      end
+
+      it 'catches sent late panel shows counts only' do
+        angler = create(:user, display_name: 'LateName', email: 'late@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        fish = create(:fish, name: 'Secretfin Trout')
+        create(:catch, user: angler, spot: spot, fish: fish, created_at: now - 1.day, sent_late: true,
+                       bait_used: 'Secret Spinnerbait', length: 21.5, weight: 4.25)
+
+        get admin_root_path
+
+        expect(tiles['Catches sent late']).to eq('1')
+        html = section.to_html
+        expect(html).not_to include(angler.display_name, angler.email)
+        expect(html).not_to include(spot.name, 'Secretfin Trout', 'Secret Spinnerbait')
+        expect(html).not_to include('28.12', '-81.65', '21.5', '4.25')
+        expect(section.css('a, li, img')).to be_empty
+      end
+
+      it 'refuses the dashboard, catches sent late included, to a member and a visitor' do
+        sign_out admin
+        get admin_root_path
+        expect(response).to redirect_to(new_user_session_path)
+        expect(response.body).not_to include('Catches sent late')
+
+        sign_in create(:user)
+        get admin_root_path
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Catches sent late')
       end
     end
 

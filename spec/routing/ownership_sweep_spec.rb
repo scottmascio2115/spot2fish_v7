@@ -130,6 +130,14 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
       expect_record_not_found
       expect(reached).not_to include('catches#destroy')
     end
+
+    rule_for 'shared_catches#update', "another angler's shared catch cannot be made private" do
+      # The action runs: the catch is looked up among the member's own only.
+      patch shared_catch_path(public_catch)
+
+      expect_record_not_found
+      expect(public_catch.reload.public).to be(true)
+    end
   end
 
   describe 'trips' do

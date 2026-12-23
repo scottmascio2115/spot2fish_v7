@@ -1,7 +1,7 @@
 ---
 id: S2F-141
 title: The push-token endpoint refuses a token longer than 200 characters instead of storing it
-status: ready_to_release
+status: released
 idea: I-098
 branch: card/S2F-141-device-token-length-cap
 depends_on: [S2F-133]   # PR 375: flips its "stores an overlong token as given (no length limit today)" example

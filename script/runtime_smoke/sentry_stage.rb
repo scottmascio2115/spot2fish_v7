@@ -207,8 +207,8 @@ module RuntimeSmoke
         !request['url'].to_s.include?('?') && !request.key?('data') && !request.key?('query_string') &&
           request.dig('headers', 'Cookie') == '[Filtered]' && request['cookies'].to_h.empty?
       end
-      check('the Referer lost its query string and no user is attached') do
-        request.dig('headers', 'Referer') == 'https://example.test/discover' && event['user'].to_h.empty?
+      check('there is no Referer header and no user is attached') do
+        !request['headers'].to_h.key?('Referer') && event['user'].to_h.empty?
       end
 
       transactions = wait_until(20) do
