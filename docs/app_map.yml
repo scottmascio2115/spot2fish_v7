@@ -265,10 +265,19 @@ features:
       default) and lets the angler change it for the session. Behind
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
+      Behind share_recheck_note (temporary, S2F-172), anglers with a catch
+      shared before the S2F-166 fix see a note on the "All" feed and the
+      logbook asking them to check what they share; it opens "Your shared
+      catches", where one tap makes a catch private.
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /shared_catches, /shared_catches/:id, /shared_catches/note]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/bite_mode_controller.rb
+      - app/controllers/concerns/client_catch_answers.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/services/client_catch.rb
+      - app/controllers/shared_catches_controller.rb
+      - app/services/share_recheck.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
       - app/services/smart_catch_defaults.rb
@@ -276,6 +285,9 @@ features:
       - app/services/personal_bests.rb
       - app/services/personal_bests/*.rb
       - app/helpers/catches_helper.rb
+      - app/helpers/share_recheck_helper.rb
+      - app/views/shared/_share_recheck_note.html.erb
+      - app/views/shared_catches/**
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/assets/stylesheets/components/_species_summary.scss
@@ -286,12 +298,23 @@ features:
       - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
+      - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
+      - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
       - spec/models/fish_spec.rb
       - spec/requests/catches_spec.rb
+      - spec/requests/share_recheck_note_spec.rb
+      - spec/requests/shared_catches_spec.rb
+      - spec/services/share_recheck_spec.rb
+      - spec/migrations/add_share_recheck_done_at_to_users_spec.rb
       - spec/requests/bite_mode_spec.rb
       - spec/requests/bite_mode_qa_spec.rb
+      - spec/requests/catch_client_uuid_spec.rb
+      - spec/controllers/concerns/client_catch_answers_spec.rb
+      - spec/controllers/concerns/catch_form_from_phone_spec.rb
+      - spec/services/client_catch_spec.rb
+      - spec/migrations/add_client_uuid_and_sent_late_to_catches_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
@@ -300,6 +323,7 @@ features:
       - spec/requests/personal_bests_qa_spec.rb
       - spec/services/personal_bests/*_spec.rb
       - spec/helpers/catches_helper_spec.rb
+      - spec/helpers/share_recheck_helper_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
@@ -312,6 +336,16 @@ features:
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
+      Catches the phone names (S2F-200, no page sends them yet): a top-level
+      client_uuid, unique per angler (catches.client_uuid), makes a repeat log
+      nothing. JSON to POST /catches/bite, POST /catches and DELETE
+      /catches/bite/last (undo by UUID) answers { client_uuid, result: saved |
+      already_saved | removed } or { client_uuid, error } (codes and order of
+      checks in ClientCatchAnswers, UUID, spot, species and 7-day time rules in
+      ClientCatch) and must name the sender in angler_id. JSON bite mode sends
+      its own caught_at and skips the double-tap rule and the bite_mode flag;
+      late=1 sets sent_late. The controllers set client_uuid and sent_late,
+      never catch_params; no answer carries coordinates or a spot name.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -371,6 +405,19 @@ features:
       catches/_species_summary renders it outside the catches frame. Rows
       carry no spot field; the best is the same ranking winner even with one
       measured catch, and links to /catches/:id.
+      Share re-check (S2F-172, flag share_recheck_note, temporary):
+      ShareRecheckHelper#share_recheck_due? (never on ?page= or a Turbo frame
+      request, then the flag, then ShareRecheck#due?) decides whether
+      feed/index ("All" only) and catches/index render
+      shared/_share_recheck_note. Due: a public catch created before
+      ShareRecheck::FIXED_AT; updated_at is no evidence. "Nothing more to
+      tell" is users.share_recheck_done_at (update_column), written by Dismiss
+      or, on a GET, the first time an older account has no such catch.
+      SharedCatchesController: the flag hides the list only; PATCH (public=false,
+      save!(validate: false), callbacks run) and DELETE note work without it,
+      and a plain-HTML PATCH then goes to the logbook. No spot field on the
+      note or the list. e2e/gates/accessibility.spec.ts runs axe on the note
+      with an angler of its own (the shared gates world never shows it).
 
   - id: trophies
     name: Trophy Case

@@ -1,0 +1,12 @@
+<% content_for(:title, 'Your shared catches') %>
+<p class="mb-2"><%= link_to 'Go to my catches', catches_path, class: 'm3-btn m3-btn--text' %></p>
+<h1 class="md-typescale-headline-medium">Your shared catches</h1>
+
+<% if @catches.empty? %>
+  <p>You're not sharing any catches right now.</p>
+<% else %>
+  <p>Other anglers can see these catches. Choose "Make private" for any you want to keep to yourself. A private catch can't hold a Trophy Case record.</p>
+  <ul class="p-0">
+    <%= render partial: 'shared_catches/row', collection: @catches, as: :catch %>
+  </ul>
+<% end %>
