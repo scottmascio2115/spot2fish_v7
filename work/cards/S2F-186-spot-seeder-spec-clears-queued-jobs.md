@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: null
 ---
 
@@ -68,3 +68,14 @@ Verdict: pass (2026-12-23, worktree /home/user/wt/S2F-186 at cc37cf7b, TEST_DATA
 - Same command with main's spec file (85343cba) put back temporarily: 36 examples, 1 failure ("expected not to enqueue at least 1 jobs, but enqueued 1"). Restored afterwards.
 - `bin/rspec spec/lib/starter_feed/spot_seeder_spec.rb` alone: 2 examples, 0 failures.
 - Mutation: temporary enqueue in `SpotSeeder#build` -> spec fails ("enqueued 23"). Reverted; worktree clean.
+
+## Risk
+Verdict: auto_merge (2026-12-23, head cc37cf7b)
+
+- Tier low, 0 structural points, no factors. 1 file, 2 lines (spec-only).
+- Changed-line coverage 100% (0 of 0 executable lines); the tier needs 80%.
+- Gaps: none. Hard stops: none.
+- CI: `CI gate` on cc37cf7b completed/success; no failed checks (the skipped ones are "Already passed on its pull request?"). System specs were not run locally (no Chrome in the cloud session); `RSpec (system)` in CI is green.
+- Local: non-system suite with `--seed 46201`: 6417 examples, 0 failures, 63 pending; line coverage 98.26%.
+- First local run (same seed) had 1 failure, `spec/jobs/moderate_photo_job_spec.rb:361` for `Errno::ECONNREFUSED` (expected 5 calls to Azure, got 4). That run was inside the scorer's own `timeout 590`, which expired (exit 124) mid-run; the clean rerun passed. The timeout is the likely cause, not proven. Log: `/home/user/wt/S2F-186/tmp/rspec-s2f186-first.log`.
+- Base: origin/main moved during scoring, 85343cba -> 623ff3f7 (#430). The script gives the same result against 623ff3f7 and the merge is conflict-free. CI and the local suite ran without #430 merged into the branch.
