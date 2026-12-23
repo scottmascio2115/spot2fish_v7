@@ -208,9 +208,9 @@ RSpec.describe 'Home', type: :request do
       end
 
       it 'privacy policy shows the new last edited date' do
-        expect(policy.text.squish).to include('Last Edited on 2026-12-22')
+        expect(policy.text.squish).to include('Last Edited on 2026-12-23')
         expect(policy.text).not_to include('2026-06-15')
-        expect(section('Contacting Us').last).to end_with('Last Edited on 2026-12-22')
+        expect(section('Contacting Us').last).to end_with('Last Edited on 2026-12-23')
       end
     end
 
