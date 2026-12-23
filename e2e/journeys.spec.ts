@@ -2913,12 +2913,12 @@ test.describe('bite mode offline (S2F-201)', () => {
 
   // An angler at one of their own spots, where each of `names` (the three
   // buttons) was caught once, yesterday.
-  async function atTheWater(browser: Browser, testInfo: TestInfo, spotName?: string) {
+  async function atTheWater(browser: Browser, testInfo: TestInfo, spotName?: string, species?: string[]) {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'angler' }]);
     const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName ?? `No Bars ${run}`, lat: 28.4,
       long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
-    const names = await backdoor<string[]>('bite_history', { run, user_id: anglers.angler.id, spot_id: spot.id, count: 3 });
+    const names = await backdoor<string[]>('bite_history', { run, user_id: anglers.angler.id, spot_id: spot.id, count: 3, names: species });
     const page = await signedInPage(browser, anglers.angler);
     return { page, names, path: `/catches/bite?spot_id=${spot.id}` };
   }
@@ -3295,6 +3295,24 @@ test.describe('bite mode offline (S2F-201)', () => {
     return hits.filter((hit) => hit && (node.contains(hit) || hit.contains(node))).length / hits.length;
   });
 
+  // The boxes above the buttons whose text does not show in full: a word lies
+  // outside its box or outside the tally. Text only for screen readers is not
+  // looked at.
+  const cutOff = (page: Page) => page.locator('.m3-bite-mode__waiting, .m3-bite-mode__line, .m3-bite-mode__summary')
+    .evaluateAll((boxes) => boxes.filter((box) => {
+      const frames = [box, box.closest('#bite_tally') ?? box].map((frame) => frame.getBoundingClientRect());
+      const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        if (texts.currentNode.parentElement?.closest('.visually-hidden') || !texts.currentNode.textContent?.trim()) continue;
+        const words = document.createRange();
+        words.selectNodeContents(texts.currentNode);
+        const outside = [...words.getClientRects()].some((word) => frames.some((frame) => word.bottom > frame.bottom + 1
+          || word.top < frame.top - 1 || word.right > frame.right + 1));
+        if (outside) return true;
+      }
+      return false;
+    }).map((box) => box.textContent?.trim()));
+
   test('bite mode offline: nothing covers a species button on a small phone', async ({ browser }, testInfo) => {
     const { page, names, path } = await atTheWater(browser, testInfo, 'No Bars'); // one line, as most names are
     for (const [width, height] of [[360, 640], [360, 740], [360, 780], [390, 664], [393, 727], [412, 839]]) {
@@ -3305,9 +3323,7 @@ test.describe('bite mode offline (S2F-201)', () => {
         await page.evaluate(() => window.scrollTo(0, 0));
         // The room above the buttons is small, and still shows its text in full
         // (a phone's; a desktop scrollbar takes 15 px of the width).
-        const cut = await page.locator('.m3-bite-mode__waiting, .m3-bite-mode__line')
-          .evaluateAll((boxes) => boxes.filter((box) => box.scrollHeight > box.clientHeight).map((box) => box.textContent));
-        if (isMobile(testInfo)) expect.soft(cut, `text cut off at ${width}x${height}, ${when}`).toEqual([]);
+        if (isMobile(testInfo)) expect.soft(await cutOff(page), `text cut off at ${width}x${height}, ${when}`).toEqual([]);
         for (const index of [0, 1, 2]) {
           expect.soft(await tappable(buttons(page).nth(index)), `button ${index + 1} at ${width}x${height}, ${when}`).toBe(1);
         }
@@ -3340,5 +3356,53 @@ test.describe('bite mode offline (S2F-201)', () => {
       expect(await tappable(buttons(page).nth(1)), `button 2 at ${width}x${height}`).toBe(1);
       expect(await tappable(buttons(page).nth(2)), `button 3 at ${width}x${height}`).toBeGreaterThanOrEqual(third);
     }
+  });
+
+  // What the counts show, without the full list kept for screen readers.
+  const counts = (page: Page) => page.locator('.m3-bite-mode__summary').evaluate((summary) => {
+    const copy = summary.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('.visually-hidden').forEach((node) => node.remove());
+    return copy.textContent?.trim();
+  });
+
+  test('bite mode offline: the counts are never cut off without saying so', async ({ browser }, testInfo) => {
+    // The longest names there are, in the order of the buttons.
+    const species = ['Greater Amberjack', 'Lingcod', 'Smallmouth Buffalo', 'Spanish Mackerel', 'Spotted Seatrout',
+      'White Sturgeon', 'Yellowtail Snapper'];
+    const { page, path } = await atTheWater(browser, testInfo, 'No Bars', species);
+    await page.clock.install();
+    await openBite(page, path);
+    await fontsReady(page);
+    const showsInFull = async (when: string) => {
+      for (const [width, height] of [[360, 640], [390, 664], [393, 727], [412, 839]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        if (isMobile(testInfo)) expect.soft(await cutOff(page), `text cut off at ${width}, ${when}`).toEqual([]);
+        for (const index of [0, 1, 2]) {
+          expect.soft(await tappable(buttons(page).nth(index)), `button ${index + 1} at ${width}x${height}, ${when}`).toBe(1);
+        }
+      }
+    };
+
+    for (const index of [1, 0, 2]) await buttons(page).nth(index).click();
+    await page.clock.fastForward(3_500);
+    await buttons(page).nth(1).click();
+    await expect(tally(page)).toContainText('2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Buffalo this session');
+    await expect(tally(page)).toContainText('Logged Lingcod.');
+    expect(await counts(page)).toBe('2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Buffalo this session');
+    await showsInFull('three species');
+
+    // More than fits: the total, the first ones and how many fish more, which
+    // add up. Screen readers still get every species.
+    await page.locator('.m3-bite-mode__other summary').click();
+    for (const name of species.slice(3)) {
+      await page.locator('#bite_mode_fish_id').selectOption({ label: name });
+      await page.locator('.m3-bite-mode__other-form').getByRole('button', { name: 'Log' }).click();
+      await expect(tally(page)).toContainText(`Logged ${name}.`);
+    }
+    expect(await counts(page)).toBe('8 fish: 2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Buffalo, +4 more');
+    await expect(page.locator('.m3-bite-mode__summary')).toContainText(`2 Lingcod, 1 Greater Amberjack, ${species.slice(2)
+      .map((name) => `1 ${name}`).join(', ')} this session`);
+    await showsInFull('seven species');
   });
 });

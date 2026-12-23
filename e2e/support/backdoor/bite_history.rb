@@ -10,15 +10,16 @@ module E2eBackdoor
   # payload: { run:, user_id:, spot_id:, count: } -- `count` species of the
   # journey's own, each caught once at the angler's spot a day ago (private,
   # before any bite session the journey opens). Returns their names, which is
-  # also the buttons' order (equal counts break by name).
+  # also the buttons' order (equal counts break by name). With `names:` it is
+  # those species instead, for a journey about how real names fit: never one of
+  # BiteModeSpecies::FALLBACK, which would change every other angler's buttons.
   def bite_history(payload)
     user = User.find(payload.fetch('user_id'))
     spot = user.spots.find(payload.fetch('spot_id'))
-    Array.new(payload.fetch('count')) do |index|
-      fish = Fish.create!(name: "Bitefish #{payload.fetch('run')} #{(index + 65).chr}", water_type: 'freshwater')
-      caught_yesterday(user, spot, fish)
-      fish.name
+    names = payload['names'] || Array.new(payload.fetch('count')) do |index|
+      "Bitefish #{payload.fetch('run')} #{(index + 65).chr}"
     end
+    names.each { |name| caught_yesterday(user, spot, Fish.create_or_find_by!(name:) { |f| f.water_type = 'freshwater' }) }
   end
 
   def caught_yesterday(user, spot, fish)

@@ -91,6 +91,51 @@ RSpec.describe 'Offline catch queue', type: :request do
       expect(line.text).to eq('Logged Largemouth Bass.')
     end
 
+    describe 'the counts, when there are more than fit' do
+      let(:whole) do
+        '1 Greater Amberjack, 1 Largemouth Bass, 1 Lingcod, 1 Smallmouth Bass, 1 Spotted Seatrout this session'
+      end
+
+      before do
+        ['Greater Amberjack', 'Largemouth Bass', 'Lingcod', 'Smallmouth Bass', 'Spotted Seatrout'].each do |name|
+          create(:catch, user:, spot:, fish: Fish.find_or_create_by!(name:))
+        end
+      end
+
+      it 'show the total and how many more, and keep every species for screen readers' do
+        [{}, native].each do |headers|
+          get(bite_catches_path(spot_id: spot.id, since: start.to_i), headers:)
+
+          summary = page.at_css('#bite_tally .m3-bite-mode__summary[role="status"]')
+          expect(summary.at_css('.visually-hidden').text).to eq(whole)
+          expect(summary.css('[aria-hidden="true"]').map(&:text))
+            .to eq(['5 fish: 1 Greater Amberjack, 1 Largemouth Bass, 1 Lingcod, +2 more'])
+        end
+      end
+
+      it 'leave room for the two lines about a spot from the "Want to try" list' do
+        spot.update!(want_to_try: true)
+        log_bass
+
+        expect(stream_tally.at_css('.m3-bite-mode__line').text.strip)
+          .to eq('Logged Largemouth Bass. First catch at a spot from your list!')
+        expect(stream_tally.at_css('[aria-hidden="true"]').text).to eq('6 fish: 2 Largemouth Bass, +4 more')
+      end
+
+      it 'flag off lists them all, once' do
+        flag_off!
+        get bite_catches_path(spot_id: spot.id, since: start.to_i)
+
+        summary = page.at_css('#bite_tally .m3-bite-mode__summary')
+        expect(summary.inner_html).to eq(whole)
+      end
+    end
+
+    it 'shows counts that fit as they are, once' do
+      log_bass
+      expect(stream_tally.at_css('.m3-bite-mode__summary').inner_html).to eq('1 Largemouth Bass this session')
+    end
+
     it 'has no Mark Spot button over the species buttons, on the web or in the iOS app' do
       [{}, native].each do |headers|
         get(bite_catches_path(spot_id: spot.id), headers:)

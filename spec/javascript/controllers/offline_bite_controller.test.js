@@ -209,10 +209,26 @@ describe("offline_bite_controller", () => {
     expect(status()).toBe(waitingFor(2))
   })
 
+  it("says the first tap is waiting after two seconds, however soon another follows", async () => {
+    let answer
+    server.next.push((call) => new Promise((resolve) => { answer = () => resolve(server.answer(call)) }))
+    tap()
+    await later(1_900)
+    tap(1)
+    await later(150)
+    const first = status()
+    await later(1_900)
+    const both = status()
+    answer() // before the checks, so the sender is free for the next example
+    await settle()
+    expect([first, both, status()]).toEqual([waitingFor(1), waitingFor(2), ""])
+  })
+
   it("a page left within two seconds is not drawn again", async () => {
     const draw = vi.spyOn(Object.getPrototypeOf(sender.page), "countsAsWaiting")
     online(false)
     tap()
+    tap(1)
     await open(0)
     await close()
     draw.mockClear()
