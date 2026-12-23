@@ -1456,3 +1456,6 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence: catch-share thread's release-watcher, 2026-12-23 (v286 watch). Check-ins still arrive, so the DSN reaches Sentry; error capture (before_send filtering, sampling, environment, or the initializer change on main 12-22) is the suspect.
 - Next: once PR 441 is live, trigger /admin/sentry_test and confirm the event arrives; if not, triage config/initializers/sentry.rb.
 - Status: new (health, urgent: it blinds every release watch)
+
+## I-151: bootsnap advisory GHSA-g89x-j74c-fw84 fails bundle-audit on every branch
+- Fix: bump to 1.27.1. Status: picked (S2F-187)
