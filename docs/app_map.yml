@@ -274,6 +274,9 @@ features:
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/bite_mode_controller.rb
+      - app/controllers/concerns/client_catch_answers.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/services/client_catch.rb
       - app/controllers/shared_catches_controller.rb
       - app/services/share_recheck.rb
       - app/services/bite_mode_species.rb
@@ -296,6 +299,7 @@ features:
       - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
+      - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -307,6 +311,11 @@ features:
       - spec/migrations/add_share_recheck_done_at_to_users_spec.rb
       - spec/requests/bite_mode_spec.rb
       - spec/requests/bite_mode_qa_spec.rb
+      - spec/requests/catch_client_uuid_spec.rb
+      - spec/controllers/concerns/client_catch_answers_spec.rb
+      - spec/controllers/concerns/catch_form_from_phone_spec.rb
+      - spec/services/client_catch_spec.rb
+      - spec/migrations/add_client_uuid_and_sent_late_to_catches_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
@@ -328,6 +337,16 @@ features:
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
+      Catches the phone names (S2F-200, no page sends them yet): a top-level
+      client_uuid, unique per angler (catches.client_uuid), makes a repeat log
+      nothing. JSON to POST /catches/bite, POST /catches and DELETE
+      /catches/bite/last (undo by UUID) answers { client_uuid, result: saved |
+      already_saved | removed } or { client_uuid, error } (codes and order of
+      checks in ClientCatchAnswers, UUID, spot, species and 7-day time rules in
+      ClientCatch) and must name the sender in angler_id. JSON bite mode sends
+      its own caught_at and skips the double-tap rule and the bite_mode flag;
+      late=1 sets sent_late. The controllers set client_uuid and sent_late,
+      never catch_params; no answer carries coordinates or a spot name.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
