@@ -1,7 +1,7 @@
 ---
 id: S2F-172
 title: Anglers with older shared catches are asked once to check what they share
-status: ready_to_release
+status: deploying
 idea: I-021
 branch: card/S2F-172-ask-anglers-to-recheck-shared-catches
 depends_on: []
@@ -137,6 +137,12 @@ Verdict: pass, 0 findings (privacy-auditor, 2026-12-22, `d7f2b7eb..dcdea4a2`, by
 - 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): flag on and off re-checked, and the personal-best chip after "Make private"
 - 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
 - 2026-12-23 migration-guard: pass at `a46a1e43` (PR 437, main and production v278 `a290526f`), 0 findings; round trip clean; v278's non-browser specs pass on the new schema (3700 examples, 0 failures)
+- 2026-12-23 conflict-resolver: main `98afacbf` merged as `fd56cd28` and pushed, no conflicts, our lines unchanged; quick checks, journeys and the note's accessibility test pass; catch-up not clean (`e2e/journeys.spec.ts` changed on both sides)
+- 2026-12-23 reviewer: approve PR 431's catch-up (head `fd56cd28`, main `98afacbf`), 0 findings; card lines unchanged, strict diff identity no (`e2e/journeys.spec.ts` line positions); PR 400 and S2F-170 overlap probed; `CI gate` success on that head; QA and checks still due on it
+- 2026-12-23 migration-guard: pass at `fd56cd28` (PR 431 alone, main and production v280 `98afacbf`), 0 findings; round trip clean; v280's non-browser specs pass on the new schema (3755 examples, 0 failures)
+- 2026-12-23 risk-scorer: `fd56cd28` (PR 431 alone, main `98afacbf`): auto_merge/high, changed lines 34/34, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-23 qa: pass (round 3) at `fd56cd28` (PR 431 alone, main `98afacbf`): all six criteria, flag on and off; a catch with a photo, the personal-best chip and the trophy after "Make private"
+- 2026-12-23 releaser: **not merged**. Every check passed on `fd56cd28` (06:29Z), but the Claude Code auto mode classifier denied the merge command ("Destructive or Unwanted Actions"); not retried another way. Rollback target when it merges, if nothing else deploys first: Heroku v280, commit `98afacbfd952eeb8bff8b1469f3c278a5ece1e79`
 
 ## Dev
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head 7cfb89f3cc8e5f5371d96222be990c8885f512e5, base d7f2b7eb; main not merged in yet, as asked)
@@ -212,82 +218,101 @@ Verdict: approve, 0 findings. PR 437, head `a46a1e437d29a0fedd8daa28717efb287cad
 - Own run in a scratch copy, in four parallel parts with a database each: 1,938 examples, 0 failures (system specs and the browser journeys left to CI).
 - "Make private" with PR 438's new personal best rule, probed with mixed lengths and weights: hiding a catch can move the badge other anglers see to another public catch, or remove it when fewer than two measured public catches are left. The owner's own badge does not move, so no notice is missed, and the hidden catch stays closed to others.
 
+### PR 431 catch-up (2026-12-23)
+Verdict: approve, 0 findings. PR 431, head `fd56cd2888b960510dc6a23c8d6918d6560a0ff6`, caught up with main `98afacbf`. `CI gate` is success on that exact head (06:09:27Z), no failed or cancelled check.
+- Diff identity: not the same by the strict rule, so this was a review of the overlap and not a carried-over verdict. Old `d7f2b7eb..7cfb89f3`, new `98afacbf..fd56cd28`. `bin/catch-up-check` says not clean, only for `e2e/journeys.spec.ts`: main also edited it, and this card's block starts at line 990 instead of 940. Every added and removed line is the same in every file, and the merge is exactly what git produces by itself.
+- `e2e/journeys.spec.ts`: main's changes (trip dates, forecast card, mixed personal bests) are in other tests and new helpers; the shared-catch journey uses none of them.
+- PR 400 (photo GPS re-scrub), not in batch A: no shared file. Its new `after_save` acts only on a photo assigned in the same save, and "Make private" assigns none. Probed: hiding a catch with a photo queues no job and leaves the photo's record unchanged; a re-scrub that runs later leaves the catch hidden and the photo attached.
+- S2F-170 (privacy signal): no shared file. Probed with DNT and Global Privacy Control on: the note, the list, "Make private" and "Dismiss" work, and the list and "Make private" answers carry both headers in `Vary`.
+- Own run in a scratch copy: the card's specs, route sweeps, catches, feed, photo upload and scrub, personal bests and privacy signal specs, 1,620 examples, 0 failures; `bin/app-map --check` and `bin/migration-guard` pass. System specs and Playwright were left to CI.
+- Not a clean catch-up under step 7 of `docs/agent_workflow.md`, so QA and the checks are due on this head too.
+
 ## Migrations
 Verdict: pass
 
-2026-12-23, PR 437 (batch A), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `a290526f` (main, and production v278). `db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb` is the batch's only migration.
-History: 2026-12-22 pass at `dcdea4a2` (PR 431, base `d7f2b7eb`), 0 findings.
+2026-12-23, PR 431 (ships alone), head `fd56cd2888b960510dc6a23c8d6918d6560a0ff6`, base `98afacbf` (main, and production v280). `db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb` (blob `24ddb42e`, unchanged) is the only migration.
+History: pass, 0 findings, 2026-12-22 at `dcdea4a2` (PR 431) and 2026-12-23 at `a46a1e43` (PR 437, batch A).
 
-**Script:** `bin/migration-guard --base a290526f` and `--base origin/main` (the same commit): `Migration guard: pass (1 migration(s))`, exit 0.
+**Script:** `bin/migration-guard --base 98afacbf`: `Migration guard: pass (1 migration(s))`, exit 0.
 
-**Findings:** none. Read again against this head: one nullable datetime on `users`, no default, index or backfill; `with_lock_retries`, `disable_ddl_transaction!`, `if_not_exists` / `if_exists`. `db/schema.rb` differs from v278's by the version and that column.
+**Findings:** none. One nullable datetime on `users`, no default, index or backfill, added under `with_lock_retries`. `db/schema.rb` differs from v280's by the version and that column.
 
 **Round trip** (scratch `spot2fish_guard_s2f172`, dropped):
 
 | Step | Result |
 | --- | --- |
-| load v278's schema | ok |
+| load v280's schema | ok |
 | `db:migrate` | ok |
 | committed `db/schema.rb` matches | ok |
 | `db:rollback STEP=1` | ok |
-| rolled-back schema equals v278's (version line aside) | ok, empty diff |
+| rolled-back schema equals v280's (version line aside) | ok, empty diff |
 | `db:migrate` again, schema matches | ok |
 | `up` again with the column already there (version row deleted) | ok, schema matches |
 
-**v278's code on the migrated schema:** a worktree of `a290526f` with this head's `db/schema.rb` loaded: `bin/rspec spec/models spec/requests spec/services spec/controllers spec/jobs`, 3700 examples, 0 failures, 13 pending. The column was still there afterwards. Scratch database dropped.
-Not run here: system and browser tests, and the production-mode HTTP and mixed-release run against v278.
+**v280's code on the migrated schema:** a worktree of `98afacbf` with this head's `db/schema.rb` loaded: `bin/rspec spec/models spec/requests spec/services spec/controllers spec/jobs`, 3755 examples, 0 failures, 13 pending. The column was still there afterwards. Scratch database dropped.
+Not run here: system and browser tests, and the production-mode HTTP and mixed-release run against v280.
 
-**CI on `a46a1e43`:** "Old release on the new schema", "Deployed schema migrates to this commit" and `CI gate` are success. The first two start from the pin, 954fc19c, not from v278.
+**CI on `fd56cd28`:** "Old release on the new schema", "Deployed schema migrates to this commit" and `CI gate` are success. The first two start from the pin, 954fc19c, not from v280.
 
 **Notes, not findings against this PR:**
-- `db/rollback_safety.yml` still pins 954fc19c (and, at the last run, so did `DEPLOYED_SHA` in `bin/ci-upgrade-path`); production is v278.
-- `card/S2F-160-161-162-167-batch` carries the same migration file (identical blob), so it adds no second migration or version clash.
+- `db/rollback_safety.yml` and `DEPLOYED_SHA` in `bin/ci-upgrade-path` still pin 954fc19c; production is v280.
+- `card/S2F-160-161-162-167-batch` and `card/S2F-168-171-172-164-batch` carry a migration at this same path (identical blob at the last check), so it is not a second migration.
 - The later card that drops the column needs `ignored_columns` shipped in an earlier release first.
 
 ## QA
 Verdict: pass
 
-Round 2, 2026-12-22, head 7cfb89f3, against the amended card. Re-tested: criteria 1, 4 and 5, plus a visual comparison with main d7f2b7eb.
-History: round 1 card-wrong at dcdea4a2: all six criteria passed, but the text button the card asked for made "Dismiss" too faint (3.95 light, 3.77 dark, needs 4.5). Fixed in this head.
+Round 3, 2026-12-23, PR 431 alone, head `fd56cd2888b960510dc6a23c8d6918d6560a0ff6`, caught up with main `98afacbf`. By hand: desktop and phone sizes, `share_recheck_note` on and off (two servers, same data and session).
+History: round 1 card-wrong at dcdea4a2 ("Dismiss" too faint); round 2 pass at 7cfb89f3; batch A (PR 437) pass at aee1f63f and a46a1e43.
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
-| 1 Note on feed and logbook, readable | pass | "Dismiss" contrast is 6.78:1 in light and 5.71:1 in dark; axe finds nothing serious on `/feed`, `/catches` or `/shared_catches`, both themes, desktop and phone. New gate test and the journey pass (6 of 6). The note stays off the catches filter and logbook page 2 |
-| 2 Who never sees it | pass | Card's specs re-run; by hand in round 1 |
-| 3 List and "Make private" | pass | Card's specs and the journey re-run; follower's view by hand in round 1 |
-| 4 Dismiss | pass | By keyboard, Enter on the feed and Space in the logbook, desktop and phone: visible focus ring, no reload, focus lands on the list, gone from both pages here and in a second browser |
-| 5 Refusals and flag off | pass | Flag off, on pages opened before: with JavaScript the row says "Private now" and has focus; without it the browser ends on the logbook with no error; the catch is private both times, and "Dismiss" without JavaScript is remembered. Flag on without JavaScript: back to the list. Another angler's id answers like a missing one and that catch stays public; signed out goes to sign-in; no note or list with the flag off |
-| 6 Migration | pass | Its spec re-run; no change since round 1 |
+| 1 Note on feed and logbook, readable | pass | Journey and the note's accessibility test pass (both themes, both sizes). By hand: on `/feed`, `/catches` and the iOS variant; not on the catches filter, logbook page 2, Discover or a profile; no sideways scroll |
+| 2 Who never sees it | pass | By hand, no note for: nothing shared, only a private old catch, account made after the fix, catch logged at the cut-off. The older accounts among them were marked done; the new one had nothing written. Query counts: request spec |
+| 3 List and "Make private" | pass | Own public catches only, newest first. A catch with an uploaded GPS photo that held the Trophy Case record: "Private now" has focus; gone from the follower's feed, the profile, the Trophy Case and its address; the record went to the next catch. The follower's personal-best chip moved to the next public catch, then went when one was left; the owner's stayed |
+| 4 Dismiss | pass | No reload, focus on the list, gone from both pages here and in a second browser |
+| 5 Refusals and flag off | pass | Another angler's id answers like a missing one and that catch stays public; signed out goes to sign-in. Flag off: no note, no list; "Make private" still works and ends on the logbook; "Dismiss" is remembered |
+| 6 Migration | pass | Its spec, all examples |
 
-**Visual: no breakage.** Same data on main and the branch, feed and logbook, light and dark, desktop and phone:
-- Angler who is not due: identical, 0 pixels differ (8 of 8).
-- Angler who is due: the note is the only difference; with it removed from the page, 0 pixels differ (8 of 8). Intended, criterion 1.
-- `/shared_catches` does not exist on main (404). Looked at on its own: rows and buttons line up, nothing clipped, no sideways scroll.
+**Photo re-scrub (PR 400):** "Make private" left the stored photo unchanged (same file, checksum and attachment) and queued no photo job; the owner still sees the photo.
 
-**Ran:** the card's specs, 46 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; `bin/verify --fast` pass (3131 examples, 0 failures, 63 pending); `bin/spec-for --no-system` on the controller and the note, 433 examples and 20 Vitest, 0 failures. `CI gate` is green on this head.
+**Ran:** the card's five spec files plus catches, feed welcome-back, personal bests, photo upload and scrub, trophy and routing specs: 1,540 examples, 0 failures. The five files (46 examples) also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day. `bin/e2e`: 18 passed (this journey, "unticking share", the personal-best journeys, the accessibility test), on Chromium 1259, the build this Playwright uses. Own browser walk: 6 of 6.
 
-**Not tested:** a real iPhone or a screen reader; the `pct:25` stage; the note and the welcome-back card together by eye (a spec covers their order); system specs here (green in CI); the branch caught up with main, now 87f9f6b2.
+**Not run or tested:** `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); a real iPhone, a screen reader, the `admins` and `pct:25` stages. With the flag off, "Make private" and "Dismiss" were sent as plain requests this time; tapping them on an open page was tested in round 2.
 
-No tests added, nothing pushed. Screenshots: `/tmp/s172-qa/vis/` (overviews `phone.png`, `desk-light.png`, `desk-dark.png`).
-
-### Batch A
-Verdict: pass (round 2, 2026-12-23), PR 437 at `a46a1e43`, caught up with main `a290526f` (PR 438). The batch's own added and removed lines are the same as at `aee1f63f`. No tests added, nothing pushed; `CI gate` green on this head.
-History: round 1 pass at `aee1f63f`.
-Ran: the four cards' spec files plus PR 438's personal-best, catches, feed and env-number specs (701 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 35 Playwright tests, and the round 1 browser walk again with a new personal-best check (14 of 14, desktop and phone). `bin/verify --fast` not re-run on this head. Browser here: Chromium build 1243, older than the 1259 Playwright now asks for.
-- Flag on, with and without `DNT`: note on the feed, the logbook and the iOS variant; "Make private" hides the catch from a follower; Dismiss moves focus to the list and lasts in a second browser. Another angler's catch stays public; signed out goes to sign-in.
-- Flag off (second server, same data and session): no note, no list; plain-HTML "Make private" still works and ends on the logbook.
-- An account made through a shared link on this head, then given a new public catch, sees no note.
-- Personal-best chip after "Make private" (one species, three old shared catches: 7.7 lb with no length; 20 in and 4.4 lb; 25 in with no weight). A follower saw the chip on the 7.7 lb catch; once that was private, on the 25 in one; with that private too, no chip on the one left. The owner's logbook kept it on the 7.7 lb catch throughout. With `personal_bests` off, no chip.
-- Not tested: a real iPhone, a screen reader, the `admins` and `pct:25` stages.
+No tests added, nothing pushed. Screenshots: `/tmp/qa172/shots/`.
 
 ## Risk
-Batch A, 2026-12-23: PR 437 (S2F-168, 171, 172, 164, one release), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `origin/main` `a290526f4d5aea611892acc0489a2beea1106052`. One score for the whole diff. No earlier rounds.
+Round 2, 2026-12-23, this card alone (PR 431), head `fd56cd2888b960510dc6a23c8d6918d6560a0ff6`, base `origin/main` `98afacbfd952eeb8bff8b1469f3c278a5ece1e79`.
+History: round 1 (batch A, PR 437, `a46a1e43`): auto_merge/high, 49/49 for the four cards, no stops.
 
 Verdict: auto_merge
 
-- Tier high, 95 structural points: auth 20 (`concerns/signup_ref.rb`), schema 15, config 15 (`content_security_policy.rb`, `sentry.rb`), feed 10, routes 5, admin 5, size 25. 54 files, 1,685 lines.
-- Changed-line coverage 100% (49/49), tier needs 95%. Branch arms 18/18.
-- Gaps: none. Hard stops: none. No raise (app, config, migration and flag diff read).
-- CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
-- Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
-- This card in the batch: the one migration (`users.share_recheck_done_at`, nullable, no default, no backfill; `bin/migration-guard` pass) and the flag `share_recheck_note`, which starts off.
+- Tier high, 55 structural points: schema 15 (the migration, `db/schema.rb`), feed 10 (`feed/index`), routes 5, size 25. 31 files, 1,174 lines.
+- Changed-line coverage 100% (34/34), tier needs 95%. Branch arms 12/12.
+- Gaps: none. Hard stops: none. No raise: the added and removed lines are the same as at `7cfb89f3`, reviewed before.
+- The one migration adds `users.share_recheck_done_at` (nullable, no default, no backfill); `bin/migration-guard` pass. The `share_recheck_note` flag entry is class `ui` and starts off.
+- CI on the head: `CI gate` success (completed 06:09:27Z, read 06:22Z), no failed check.
+- Local run: a subset (card specs, `catches`, `feed`, `spec/routing`): 1,388 examples, 0 failures. The whole suite is left to CI.
+
+## Conflicts
+Verdict: resolved (2026-12-23, main `98afacbf` merged into the branch as `fd56cd28`)
+
+History: first catch-up of this branch itself; batch A (PR 437, not used for now) merged the same head earlier without conflicts.
+
+Git merged every file without a conflict and nothing was edited by hand. This card's added and removed lines are the same before and after in all 31 files. Files both sides changed:
+- `e2e/journeys.spec.ts`: main added trip, forecast, personal-best and other journeys, this card its "shared catch check". Both kept.
+- `docs/app_map.yml`: both sides' entries kept.
+
+Meaning:
+- Migration: `20261222200000` is still newer than anything on main (`20261221120000`), and `db/schema.rb` differs from main only by this card's version and column. `bin/migration-guard` passes.
+- PR 400 (S2F-145) wanted a photo whose upload-time GPS scrub failed to be scrubbed again after the save. Its `after_save` hook does nothing unless a photo was just assigned, so "Make private" does not trigger it.
+- S2F-154 changed how the personal best ranks; "Make private" still only sets `public`, and the chip is worked out when a page is shown.
+
+Checks on `fd56cd28`: before the push, this card's specs plus catches, feed, uploaded image and flag registry: 520 examples, 0 failures; `bin/app-map --check` pass. After it, `bin/verify --fast` pass (3,191 examples, 0 failures, 63 pending; 150 JS tests); `bin/lint` and `yarn budget` pass; `bin/e2e` "shared catch check", "unticking share", the personal-best journeys and the note's accessibility test in both themes: 18 passed, desktop and phone, on the local Chromium 1243 (CI uses 1259). `CI gate` on this head not read.
+
+Catch-up: not clean
+Old base `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, old head `7cfb89f3cc8e5f5371d96222be990c8885f512e5`, new main `98afacbfd952eeb8bff8b1469f3c278a5ece1e79`, new head `fd56cd2888b960510dc6a23c8d6918d6560a0ff6`. Reasons from `bin/catch-up-check`:
+- main changed `e2e/journeys.spec.ts`, which the card's diff touches
+- the card's diff of `e2e/journeys.spec.ts` differs after the catch-up
+- (registry `docs/app_map.yml` changed on both sides: allowed)
