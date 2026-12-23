@@ -112,7 +112,199 @@ RSpec.describe PhotoLocationScrubber do
     end
   end
 
+  describe 'every byte of the GPS data, built by hand' do
+    let(:zeros) { ->(size) { "\x00".b * size } }
+
+    def entry(tag, type, count, value = nil, pointer: nil)
+      PhotoMetadata::GpsEntry.new(tag: tag, type: type, number: count, value: value.to_s.b, pointer: pointer)
+    end
+
+    def rational(tag, numbers, order)
+      entry(tag, PhotoMetadata::RATIONAL, 3, numbers.pack(order == :little ? 'V*' : 'N*'))
+    end
+
+    # Offsets where `after` differs from `before` (same length).
+    def changed_offsets(before, after)
+      (0...before.bytesize).reject { |index| before.getbyte(index) == after.getbyte(index) }
+    end
+
+    def bytes_at(data, range) = data.byteslice(range.begin, range.size)
+
+    %i[little big].each do |order|
+      it "zeroes every byte of each RATIONAL coordinate (#{order}-endian)" do
+        block = PhotoMetadata.gps_block(
+          [entry(1, PhotoMetadata::ASCII, 2, 'N'), rational(2, [27, 1, 7, 1, 2444, 100], order),
+           entry(3, PhotoMetadata::ASCII, 2, 'W'), rational(4, [82, 1, 39, 1, 1234, 100], order)],
+          order: order, tail: 'image data that follows the block'
+        )
+        latitude = block.value_ranges[1]
+        longitude = block.value_ranges[3]
+
+        scrubbed = described_class.scrub(block.data)
+
+        expect(scrubbed.bytesize).to eq(block.data.bytesize)
+        [latitude, longitude].each do |range|
+          expect(range.size).to eq(24)
+          expect(bytes_at(block.data, range)).not_to eq(zeros.call(24))
+          expect(scrubbed.byteslice(range.begin, 24)).to eq(zeros.call(24))
+        end
+        expect(PhotoMetadata.exif("Exif\x00\x00".b + scrubbed)[:gps_entries]).to eq(0)
+        expect(bytes_at(scrubbed, block.gps_directory)).to eq(zeros.call(2 + (4 * 12)))
+        wiped = [block.gps_directory, latitude, longitude]
+        expect(changed_offsets(block.data, scrubbed).reject { |index| wiped.any? { |range| range.cover?(index) } })
+          .to be_empty
+      end
+    end
+
+    it 'treats a 4-byte value as inline' do
+      # A GPSVersionID (four BYTEs) whose bytes, read as an offset, point at the image data after the block.
+      block = PhotoMetadata.gps_block([entry(0, PhotoMetadata::BYTE, 4, pointer: :tail)],
+                                      tail: 'image data a pointer would hit')
+
+      scrubbed = described_class.scrub(block.data)
+
+      expect(bytes_at(scrubbed, block.gps_directory)).to eq(zeros.call(2 + 12))
+      expect(scrubbed.byteslice(block.tail..)).to eq('image data a pointer would hit')
+      expect(changed_offsets(block.data, scrubbed)).to all(be_in(block.gps_directory))
+    end
+
+    it 'zeroes a 5-byte value' do
+      block = PhotoMetadata.gps_block([entry(29, PhotoMetadata::ASCII, 5, "2026\x00")], tail: 'KEEP')
+
+      scrubbed = described_class.scrub(block.data)
+
+      expect(bytes_at(scrubbed, block.value_ranges[0])).to eq(zeros.call(5))
+      expect(bytes_at(scrubbed, block.gps_directory)).to eq(zeros.call(2 + 12))
+      expect(scrubbed).to end_with('KEEP')
+      expect(changed_offsets(block.data, scrubbed))
+        .to all(satisfy { |index| block.gps_directory.cover?(index) || block.value_ranges[0].cover?(index) })
+    end
+
+    it 'zeroes a value of exactly MAX_VALUE_BYTES and leaves a larger one' do
+      largest = described_class::MAX_VALUE_BYTES
+      expect(largest).to eq(65_536)
+
+      at_limit = PhotoMetadata.gps_block([entry(27, PhotoMetadata::UNDEFINED, largest, 'G' * largest)], tail: 'KEEP')
+      scrubbed = described_class.scrub(at_limit.data)
+      expect(bytes_at(scrubbed, at_limit.value_ranges[0])).to eq(zeros.call(largest))
+      expect(bytes_at(scrubbed, at_limit.gps_directory)).to eq(zeros.call(2 + 12))
+      expect(scrubbed).to end_with('KEEP')
+
+      over = PhotoMetadata.gps_block([entry(27, PhotoMetadata::UNDEFINED, largest + 1, 'G' * (largest + 1))],
+                                     tail: 'KEEP')
+      scrubbed = described_class.scrub(over.data)
+      expect(bytes_at(scrubbed, over.value_ranges[0])).to eq('G' * (largest + 1))
+      expect(bytes_at(scrubbed, over.gps_directory)).to eq(zeros.call(2 + 12))
+      expect(changed_offsets(over.data, scrubbed)).to all(be_in(over.gps_directory))
+    end
+
+    it 'does not write past the end for a value pointer beyond the data' do
+      # A latitude (24 bytes) said to start 10 bytes before the end of the data.
+      block = PhotoMetadata.gps_block([entry(2, PhotoMetadata::RATIONAL, 3, pointer: :tail)], tail: 'x' * 10)
+
+      scrubbed = nil
+      expect { scrubbed = described_class.scrub(block.data) }.not_to raise_error
+
+      expect(scrubbed.bytesize).to eq(block.data.bytesize)
+      expect(bytes_at(scrubbed, block.gps_directory)).to eq(zeros.call(2 + 12))
+      expect(scrubbed).to end_with('x' * 10)
+    end
+
+    it 'zeroes a value ending at the last byte' do
+      block = PhotoMetadata.gps_block([rational(2, [27, 1, 7, 1, 2444, 100], :little)])
+      expect(block.value_ranges[0].end).to eq(block.data.bytesize)
+
+      scrubbed = described_class.scrub(block.data)
+
+      expect(scrubbed.bytesize).to eq(block.data.bytesize)
+      expect(scrubbed.byteslice(-24, 24)).to eq(zeros.call(24))
+    end
+
+    %i[little big].each do |order|
+      it "empties a directory whose table ends at the last byte (#{order}-endian)" do
+        block = PhotoMetadata.gps_block(
+          [entry(1, PhotoMetadata::ASCII, 2, 'N'), rational(2, [27, 1, 7, 1, 2444, 100], order)],
+          order: order, values_first: true, next_ifd: nil
+        )
+        expect(block.gps_directory.end).to eq(block.data.bytesize)
+
+        scrubbed = described_class.scrub(block.data)
+
+        expect(bytes_at(scrubbed, block.gps_directory)).to eq(zeros.call(2 + 24))
+        expect(bytes_at(scrubbed, block.value_ranges[1])).to eq(zeros.call(24))
+      end
+    end
+
+    it 'leaves a directory whose table runs past the end alone' do
+      entries = Array.new(3) { entry(0, PhotoMetadata::BYTE, 4, "\x02\x02\x00\x00") }
+      whole = PhotoMetadata.gps_block(entries, next_ifd: nil)
+      cut = whole.data.byteslice(0, whole.data.bytesize - 1)
+
+      expect(described_class.scrub(cut)).to equal(cut)
+      expect(described_class.scrub(whole.data)).not_to eq(whole.data)
+    end
+
+    it 'accepts 512 entries and ignores 513' do
+      expect(described_class::MAX_IFD_ENTRIES).to eq(512)
+      refs = ->(count) { Array.new(count) { entry(1, PhotoMetadata::ASCII, 2, 'N') } }
+
+      accepted = PhotoMetadata.gps_block(refs.call(512))
+      scrubbed = described_class.scrub(accepted.data)
+      expect(bytes_at(scrubbed, accepted.gps_directory)).to eq(zeros.call(2 + (512 * 12)))
+      expect(PhotoMetadata.exif("Exif\x00\x00".b + scrubbed)[:gps_entries]).to eq(0)
+
+      ignored = PhotoMetadata.gps_block(refs.call(513))
+      expect(described_class.scrub(ignored.data)).to equal(ignored.data)
+    end
+
+    it 'finds a prefixed EXIF block whose first directory is not straight after the header' do
+      block = PhotoMetadata.gps_block([rational(2, [27, 1, 7, 1, 2444, 100], :big)], order: :big, gap: "\x00\x00")
+      photo = 'ftypheic....'.b + "Exif\x00\x00".b + block.data
+
+      scrubbed = described_class.scrub(photo)
+
+      expect(PhotoMetadata.exif(photo)[:gps_entries]).to eq(1)
+      expect(PhotoMetadata.exif(scrubbed)[:gps_entries]).to eq(0)
+      expect(scrubbed.byteslice(-24, 24)).to eq(zeros.call(24))
+    end
+
+    it 'returns a block whose GPS directory is already empty as is' do
+      block = PhotoMetadata.gps_block([], next_ifd: 0x0102_0304)
+
+      expect(described_class.scrub(block.data)).to equal(block.data)
+    end
+  end
+
+  it 'scrubs a non-binary String' do
+    utf8 = PhotoMetadata.tiff_with_gps.dup.force_encoding(Encoding::UTF_8)
+
+    scrubbed = described_class.scrub(utf8)
+
+    expect(scrubbed.encoding).to eq(Encoding::BINARY)
+    expect(scrubbed.bytesize).to eq(utf8.bytesize)
+    expect(scrubbed.byteslice(-24, 24)).to eq("\x00".b * 24)
+    expect(PhotoMetadata.exif("Exif\x00\x00".b + scrubbed)[:gps_entries]).to eq(0)
+  end
+
+  it 'leaves an empty XMP value alone' do
+    xmp = %(<rdf:Description exif:GPSLatitude="" exif:Flash="0"/><exif:GPSLongitude></exif:GPSLongitude>).b
+
+    expect(described_class.scrub(xmp)).to equal(xmp)
+  end
+
   describe '.scrub_file!' do
+    it 'scrubs a file of exactly MAX_BYTES' do
+      Tempfile.create(['catch', '.jpg'], binmode: true) do |file|
+        file.write(fixture('gps.jpg'))
+        file.flush
+        allow(File).to receive(:size).and_call_original
+        allow(File).to receive(:size).with(file.path).and_return(described_class::MAX_BYTES)
+
+        expect(described_class.scrub_file!(file.path)).to eq(:scrubbed)
+        expect(PhotoMetadata.exif(File.binread(file.path))[:gps_entries]).to eq(0)
+      end
+    end
+
     it 'rewrites a file in place and says whether it changed anything' do
       Tempfile.create(['catch', '.jpg'], binmode: true) do |file|
         file.write(fixture('gps.jpg'))

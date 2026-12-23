@@ -170,7 +170,10 @@ features:
       the panel and whether SpotsController#show records the viewer as shown
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
-      state's link carries from=spot_patterns.
+      state's link carries from=spot_patterns. "Personal best here" ranks with
+      PersonalBests.best_of over the angler's catches at the spot (S2F-154:
+      by weight when one of them is weight-only) and names the measure
+      SpotPatterns#personal_best_measure says ranked.
       want_to_try (S2F-083): owner-only mark, all flag reads in WantToTry;
       chip only where callers pass want_to_try_chip: true (My Spots, spot page,
       create/update streams; never the feed, trips or public pages). The form
@@ -217,6 +220,7 @@ features:
       - lib/tasks/trips.rake
       - app/services/nws_forecast.rb
       - app/services/trip_forecast.rb
+      - app/assets/stylesheets/components/_trip_forecast.scss
       - db/migrate/20261218100000_add_trip_forecast_seen_at_to_users.rb
     specs:
       - spec/models/trip_spec.rb
@@ -226,6 +230,7 @@ features:
       - spec/system/trips_spec.rb
       - spec/tasks/trips_backfill_creators_spec.rb
       - spec/javascript/controllers/flatpickr_controller.test.js
+      - spec/javascript/controllers/flatpickr_controller_mobile.test.js
       - spec/javascript/controllers/combobox_controller.test.js
       - spec/services/nws_forecast_spec.rb
       - spec/services/trip_forecast_spec.rb
@@ -237,7 +242,8 @@ features:
       No invites and no AI: the switched-off invite jobs and trip summary email
       were deleted (S2F-071).
       NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
-      TripForecast (S2F-081): first 5 spots by name, periods on trip days in
+      TripForecast (S2F-081): first 5 spots by name (Trip#ordered_spots; the trip
+      page's spot cards use the same order, S2F-155), periods on trip days in
       the spot's local time, an 8 s NWS budget per frame and a stop after one
       slow unavailable answer; the frame shows spot names only, and 404s
       without calling NWS outside the 7-day window. GET and HEAD are throttled
@@ -245,6 +251,10 @@ features:
       A frame that renders marks the member as shown (S2F-082:
       TripForecast.mark_shown!, users.trip_forecast_seen_at via update_column,
       at most hourly); the trip page, a 404 and a 429 record nothing.
+      The card (S2F-155, components/_trip_forecast.scss, tokens only): one
+      <details> title row per spot with a forecast, only the first open; an
+      unavailable spot is one line; period rows are unbulleted name + details
+      (TripForecast::Line).
 
   - id: catches
     name: Catch logbook and species catalog data
@@ -352,7 +362,14 @@ features:
       list!"); update, undo and the spot form's catch pinning never do.
       Personal bests (S2F-150): PersonalBests ranks an angler's measured
       catches of a species (length, weight, newer, id), computed at render
-      time, never stored; SpotPatterns uses the same sort key. Behind
+      time, never stored. Mixed-measures rule (S2F-154): a species with a
+      weight-only catch ranks by weight (weight, length, newer, id), so a
+      length-only catch never takes the chip from or announces over a
+      weighed one; the measure is decided per (angler, species) over the
+      rows the viewer may rank (BOOL_OR window in PersonalBests.winners,
+      still one query) and ORDER_SQL's Ruby twin is PersonalBests.best_of,
+      which SpotPatterns uses. A heavier fish of the same length names both
+      measures (PersonalBests::Announcement). Behind
       personal_bests: catches#index and catches#show set @personal_bests (one
       query a page) and the card shows a PB chip
       (CatchesHelper#personal_best_chip?, never a lookup of its own);
@@ -1406,6 +1423,7 @@ features:
       - lib/allowed_hosts.rb
       - lib/app_revision.rb
       - lib/cache_error_reporter.rb
+      - lib/env_number.rb
       - lib/feature_flag.rb
       - lib/redis_config.rb
       - lib/smoke_gate.rb
@@ -1424,6 +1442,7 @@ features:
       - spec/jobs/retry_policy_spec.rb
       - spec/lib/allowed_hosts_spec.rb
       - spec/lib/cache_error_reporter_spec.rb
+      - spec/lib/env_number_spec.rb
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
       - spec/lib/db_integrity/safe_constraints_spec.rb
@@ -1473,6 +1492,11 @@ features:
       explicit gems (bundled, not default, since 3.4). spec/support/ruby_deprecation_guard.rb
       turns on Ruby deprecation warnings in the suite and raises on one located in
       our code (spec/config/ruby_deprecation_guard_spec.rb).
+      Numeric boot variables (SOLID_QUEUE_SHUTDOWN_TIMEOUT, SENTRY_TRACES_SAMPLE_RATE,
+      JOB_THREADS, JOB_CONCURRENCY) go through EnvNumber (lib/env_number.rb, loaded
+      by config/application.rb before queue.yml and database.yml render): a blank
+      value is the default, a non-number or out-of-range one falls back to the
+      default with a one-line stderr warning naming the variable, never the value.
       Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
