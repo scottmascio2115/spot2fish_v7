@@ -176,6 +176,54 @@ RSpec.describe 'Personal bests (QA)', type: :request do
       expect(page.css('[aria-label="Personal best Black Crappie"]').size).to eq(1)
       expect(page.at_css('[aria-label="Personal best Black Crappie"]').text).to include('PB')
     end
+
+    # S2F-154 (I-121): the two outcomes the anglers' reviewer held pct:25 on.
+    describe 'mixed measures (S2F-154)' do
+      let(:bass) { create(:fish, name: 'Largemouth Bass') }
+
+      it 'same length and heavier: the notice names length and weight of both catches' do
+        log(length: 18, fish: bass)
+        old = log(length: 22, weight: 6, fish: bass, at: Time.zone.local(2026, 12, 2))
+
+        post catches_path, params: catch_form(length: 22, weight: 7, fish: bass), headers: turbo_stream
+
+        created = user.catches.order(:id).last
+        expect(response.body)
+          .to include('New personal best Largemouth Bass: 22 in, 7 lb (was 22 in, 6 lb, December 2026).')
+        expect(stream_replacements).to eq(["catch_#{old.id}"])
+        expect(chip_frame_ids).to eq(["catch_#{created.id}"])
+
+        post catches_path, params: catch_form(length: 22, weight: 7, fish: bass)
+        expect(flash[:notice]).to eq('Catch was successfully logged. Ties your personal best Largemouth Bass: 22 in.')
+      end
+
+      it 'a length-only catch after a weight-only best: no notice line, the chip stays on the weighed catch' do
+        weighed = log(weight: 5)
+        log(weight: 3)
+
+        post catches_path, params: catch_form(length: 9), headers: turbo_stream
+
+        expect(response.body).not_to include('personal best')
+        expect(stream_replacements).to be_empty
+        expect(chip_frame_ids).to be_empty
+
+        post catches_path, params: catch_form(length: 99)
+        expect(flash[:notice]).to eq('Catch was successfully logged.')
+
+        get catches_path
+        expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+      end
+
+      it 'a length-only catch as the second measured catch gives the chip to the weight-only one' do
+        weighed = log(weight: 5)
+
+        post catches_path, params: catch_form(length: 9), headers: turbo_stream
+
+        expect(response.body).not_to include('personal best')
+        expect(stream_replacements).to eq(["catch_#{weighed.id}"])
+        expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+      end
+    end
   end
 
   # S2F-152 QA: the chip on other anglers' views (feed, profile, catch page),

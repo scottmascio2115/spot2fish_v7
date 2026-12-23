@@ -21,6 +21,15 @@
 <% if @posts.empty? %>
   <p class="blog-empty">The first post is on its way.</p>
 <% else %>
+  <% if @posts.many? %>
+    <nav class="blog-sort" aria-label="Sort posts">
+      <div class="m3-segmented">
+        <% BlogPost::SORTS.each do |sort| %>
+          <%= blog_sort_link(sort, @sort) %>
+        <% end %>
+      </div>
+    </nav>
+  <% end %>
   <ol class="blog-list">
     <% @posts.each do |post| %>
       <li class="blog-list__item">

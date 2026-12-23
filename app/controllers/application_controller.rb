@@ -3,6 +3,7 @@
 class ApplicationController < ActionController::Base
   include Turbo::Native::Navigation
   include RequestLogContext
+  include PrivacySignal
 
   before_action :set_app_variant
   before_action :authenticate_user!, unless: :devise_controller?

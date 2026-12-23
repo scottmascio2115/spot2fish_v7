@@ -8,6 +8,8 @@
     <%= render 'shared/content_filter', segments: feed_filter_segments, label: 'Filter feed by type' %>
   </div>
 
+  <%= render 'shared/share_recheck_note', focus_target: '#feed_items' if feed_type == 'all' && share_recheck_due? %>
+
   <%= render 'feed/welcome_back', welcome_back: @welcome_back if @welcome_back %>
 
   <%# The composer only belongs where posts live — the All blend and the Posts
