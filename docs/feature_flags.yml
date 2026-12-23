@@ -111,6 +111,27 @@ flags:
       - app/views/bite_mode/**
     metric: /admin Bite mode panel (bite-mode share, Catches per angler who logged), S2F-040
 
+  offline_catch_queue:
+    added: "2026-12-23"
+    summary: Catches tapped or saved without signal wait on the phone and are sent later, once each (S2F-200 to S2F-204). Off stops new waiting catches; ones already waiting are still sent.
+    class: ui
+    code:
+      - app/javascript/offline_queue/**
+      - app/javascript/controllers/offline_*_controller.js
+      - app/javascript/application.js
+      - app/services/client_catch.rb
+      - app/controllers/bite_mode_controller.rb
+      - app/controllers/catches_controller.rb
+      - app/views/bite_mode/**
+      - app/views/catches/**
+      - app/views/layouts/application.html*.erb
+      - app/views/menu/show.html.erb
+      - app/views/devise/registrations/edit.html.erb
+      - app/assets/stylesheets/components/_bite_mode.scss
+      - app/services/admin_metrics.rb
+      - app/views/admin/dashboard/**
+    metric: /admin Catches sent late panel (S2F-204). Stay off until S2F-202 is released, and at admins until S2F-203 and S2F-204 are.
+
   spot_patterns:
     added: "2026-12-16"
     summary: What works here panel on an own spot page, from the viewer's own catches there (S2F-060, S2F-061).

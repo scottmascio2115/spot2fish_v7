@@ -42,6 +42,30 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
+// S2F-201: everything above the species buttons that changes has a fixed
+// height, so a button never moves under a thumb: three lines for what waits (the
+// longest text at 360px), three for the last tap beside Undo last, two for the
+// counts. More than that scrolls.
+.m3-bite-mode__waiting,
+.m3-bite-mode__line {
+  flex: 1;
+  height: 3.75rem;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.m3-bite-mode--steady {
+  .m3-bite-mode__summary {
+    flex-basis: 100%;
+    height: 3rem;
+    overflow-y: auto;
+  }
+
+  .m3-bite-mode__tally form {
+    order: 1; // Undo last, after the line
+  }
+}
+
 // S2F-041: the bait the next catch gets, and the form to change it.
 .m3-bite-mode__bait {
   margin: 0;
@@ -66,25 +90,14 @@
   white-space: normal;
 }
 
-.m3-bite-mode__other {
-  summary {
-    cursor: pointer;
-  }
-}
-
-.m3-bite-mode__other-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
+.m3-bite-mode__other,
 .m3-bite-mode__bait-change {
   summary {
     cursor: pointer;
   }
 }
 
+.m3-bite-mode__other-form,
 .m3-bite-mode__bait-form {
   display: flex;
   flex-direction: column;

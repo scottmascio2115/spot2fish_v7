@@ -2,11 +2,28 @@
     shown by name only: no coordinates, no map. Every form carries the session
     start (`since`) so the tally and Undo cover this session only, and the
     session's bait (`bait`, '' for none; S2F-041) so every catch gets the bait
-    shown here. %>
-<div class="m3-bite-mode">
+    shown here.
+
+    With offline_catch_queue on (S2F-201), offline_bite_controller.js keeps each
+    tap on the phone and sends it itself. The waiting line sits above the tally,
+    never in it, and --steady fixes the height of all that changes above the
+    species buttons, so they never move under a thumb. %>
+<% offline_queue = FeatureFlag.enabled?(:offline_catch_queue, current_user) %>
+<% hint = 'Keep this page open. If the signal drops, your taps are saved on this phone. You need signal to open it.' %>
+<% queue_attributes = { data: { controller: 'offline-bite',
+                                action: 'submit->offline-bite#submit ' \
+                                        'turbo:fetch-request-error->offline-bite#unanswered',
+                                offline_bite_spot_value: @spot.id, offline_bite_since_value: @since.to_i,
+                                offline_bite_bait_value: @bait.to_s, offline_bite_hint_value: hint } } %>
+<%= tag.div class: ['m3-bite-mode', { 'm3-bite-mode--steady': offline_queue }],
+            **(offline_queue ? queue_attributes : {}) do %>
   <div class="header">
     <p class="md-typescale-label-large m3-bite-mode__eyebrow">Bite mode</p>
     <h1 class="md-typescale-headline-medium"><%= @spot.name %></h1>
+    <% if offline_queue %>
+      <p class="md-typescale-body-medium m3-bite-mode__waiting" role="status"
+         data-offline-bite-target="status"><%= hint %></p>
+    <% end %>
   </div>
 
   <%= render 'bite_mode/tally', bite_session: @bite_session, spot: @spot, since: @since, bait: @bait %>
@@ -51,4 +68,4 @@
   <div class="m3-bite-mode__footer">
     <%= link_to 'Done', catches_path, class: 'm3-btn m3-btn--text' %>
   </div>
-</div>
+<% end %>

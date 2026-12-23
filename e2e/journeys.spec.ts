@@ -2958,7 +2958,7 @@ test.describe('bite mode offline (S2F-201)', () => {
       counts.push(ids.length);
       for (const id of ids) {
         await page.goto(`/catches/${id}/edit`);
-        const caught = await page.locator('[name="catch[caught_at]"]').evaluate((field) => (field as HTMLInputElement).value);
+        const caught = await page.locator('md-outlined-text-field[name="catch[caught_at]"]').evaluate((field) => (field as HTMLInputElement).value);
         const minutesAfterTap = (Date.parse(`${caught}Z`) - tapped.getTime()) / 60_000;
         expect(minutesAfterTap).toBeGreaterThan(-1.1);
         expect(minutesAfterTap).toBeLessThan(5);

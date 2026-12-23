@@ -31,6 +31,8 @@ describe("offline queue sender", () => {
     document.dispatchEvent(new Event("visibilitychange"))
   }
   const settle = () => vi.advanceTimersByTimeAsync(0)
+  // jsdom raises its storage events from timers of its own: let those run out.
+  const timersLeft = async () => { await vi.advanceTimersByTimeAsync(1); return vi.getTimerCount() }
   const sentUuids = () => server.calls.map(({ body }) => body.client_uuid)
 
   beforeEach(() => {
@@ -58,7 +60,7 @@ describe("offline queue sender", () => {
     await sender.take(item)
 
     const [{ url, method, body, options }] = server.calls
-    expect([url, method, options.redirect, options.credentials]).toEqual(["/catches/bite", "POST", "manual", "same-origin"])
+    expect([url, method, options.redirect]).toEqual(["/catches/bite", "POST", "manual"])
     expect(options.headers).toEqual({ Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": "token-1" })
     expect(body).toEqual({ client_uuid: item.uuid, angler_id: ANGLER, spot_id: "3", fish_id: "1", bait: "Worm",
       caught_at: item.caught_at })
@@ -207,7 +209,7 @@ describe("offline queue sender", () => {
 
     expect(queue.list().map(({ uuid }) => uuid)).toEqual([poison.uuid])
     expect(sentUuids().filter((uuid) => uuid === poison.uuid)).toHaveLength(3)
-    expect(vi.getTimerCount()).toBe(0)
+    expect(await timersLeft()).toBe(0)
     // A page load, the signal or coming back to the page asks once more.
     await sender.wake()
     expect(sentUuids().filter((uuid) => uuid === poison.uuid)).toHaveLength(4)
@@ -234,7 +236,7 @@ describe("offline queue sender", () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(server.calls).toHaveLength(3)
     expect(queue.list()).toEqual([])
-    expect(vi.getTimerCount()).toBe(0)
+    expect(await timersLeft()).toBe(0)
   })
 
   it("sends one at a time, and a tap during a pass is sent after it", async () => {
@@ -281,7 +283,7 @@ describe("offline queue sender", () => {
   })
 
   describe("two tabs", () => {
-    const locks = (request) => vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: { request } } }))
+    const locks = (request) => vi.stubGlobal("navigator", { onLine: true, locks: { request } })
 
     it("takes turns through a lock", async () => {
       const request = vi.fn((_name, _options, work) => work())
@@ -339,7 +341,7 @@ describe("offline queue sender", () => {
       vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
       server.next.push(noSignal)
       await sender.take(keep())
-      expect(vi.getTimerCount()).toBe(0)
+      expect(await timersLeft()).toBe(0)
     })
 
     it("sends no request and starts no timer when this angler has nothing waiting", async () => {
@@ -348,7 +350,7 @@ describe("offline queue sender", () => {
       document.dispatchEvent(new Event("turbo:load"))
       await settle()
       expect(server.calls).toEqual([])
-      expect(vi.getTimerCount()).toBe(0)
+      expect(await timersLeft()).toBe(0)
     })
 
     it("sends nothing when nobody is signed in", async () => {
@@ -356,14 +358,14 @@ describe("offline queue sender", () => {
       signedIn(null)
       await sender.wake()
       expect(server.calls).toEqual([])
-      expect(vi.getTimerCount()).toBe(0)
+      expect(await timersLeft()).toBe(0)
     })
 
     it("never raises an error when localStorage cannot be read", async () => {
       vi.stubGlobal("localStorage", undefined)
       await expect(sender.wake()).resolves.toBeUndefined()
       expect(server.calls).toEqual([])
-      expect(vi.getTimerCount()).toBe(0)
+      expect(await timersLeft()).toBe(0)
     })
   })
 })

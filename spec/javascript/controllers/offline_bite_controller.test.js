@@ -205,6 +205,22 @@ describe("offline_bite_controller", () => {
     expect(undoButton().disabled).toBe(false)
   })
 
+  it("carries on when the flag goes off under an open page", async () => {
+    const answers = (tally) => ({ body }) => reply(200, { client_uuid: body.client_uuid, result: body.fish_id ? "saved" : "removed", tally_html: tally })
+    server.next.push(answers('<div id="bite_tally">1 Bluegill<form><button class="m3-bite-mode__undo">Undo last</button></form></div>'),
+      answers('<div id="bite_tally">No fish yet</div>'))
+    tap()
+    await settle()
+    expect(undoButton().disabled).toBe(false)
+    undoButton().click()
+    await later(600)
+    expect($("#bite_tally").textContent).toBe("No fish yet")
+    tap(1)
+    await settle()
+    expect(server.logbook.size).toBe(1)
+    expect(waiting()).toEqual([])
+  })
+
   it("stops telling a page that is gone", async () => {
     expect(sender.page).not.toBeNull()
     element.remove()
