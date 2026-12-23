@@ -75,8 +75,10 @@ RSpec.describe BiteModeSession do
     end
 
     it 'counts the fish it leaves out, not their species, so the numbers add up' do
-      expect(short_summary('4 fish: 2 Lingcod, 1 Greater Amberjack, +1 more'.length)).to end_with('1 Greater Amberjack, +1 more')
-      expect(short_summary('4 fish: 2 Lingcod, 1 Greater Amberjack, +1 more'.length - 1)).to eq('4 fish: 2 Lingcod, +2 more')
+      two = '4 fish: 2 Lingcod, 1 Greater Amberjack, +1 more'
+
+      expect(short_summary(two.length)).to eq(two)
+      expect(short_summary(two.length - 1)).to eq('4 fish: 2 Lingcod, +2 more')
     end
 
     it 'is the total alone when not even one species fits' do
