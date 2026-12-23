@@ -3,7 +3,12 @@
 # An angler's catch log: record what you landed at one of your spots. Catches
 # are private by default; marking one public surfaces it in the feed (where it
 # can be liked and flagged like posts and spots).
+#
+# A new catch may carry the UUID the phone gave it, and may be sent as JSON
+# (S2F-200, CatchFormFromPhone).
 class CatchesController < ApplicationController
+  include CatchFormFromPhone
+
   before_action :set_catch, only: %i[edit update destroy]
   before_action :set_viewable_catch, only: %i[show]
   before_action :load_form_collections, only: %i[new create edit update]
@@ -47,9 +52,9 @@ class CatchesController < ApplicationController
   def edit; end
 
   def create
-    @catch = current_user.catches.build(catch_params)
-    mark_logged_via
+    return create_from_phone if request.format.json?
 
+    build_catch
     if @catch.save
       flag_first_create(:catch) if current_user.catches.count == 1
       notice = 'Catch was successfully logged.'
