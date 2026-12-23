@@ -198,7 +198,6 @@ subjects:
       - "#unit"
       - "#revoke!"
       - "#public_spot?"
-      - "#spot_under_review?"
     specs:
       - spec/models/trophy_spec.rb
     equivalent:
