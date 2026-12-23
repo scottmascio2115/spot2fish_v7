@@ -1,0 +1,86 @@
+@use '../tokens/breakpoints' as bp;
+
+// The trip page's Forecast card (trips/_forecast_card) and its lazy frame
+// (trips/forecast), S2F-155. A flat Material 3 card: one title row per spot,
+// the first spot with a forecast open and the rest closed <details> rows, one
+// unbulleted row per NWS period. Tokens only, so the dark theme comes from
+// tokens/_color-dark.scss with no rules of its own. Same layout on desktop.
+// Kept lean: application.css is near its size budget (script/bundle_budget.mjs).
+.trip-forecast {
+  background: var(--md-sys-color-surface-container-low);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--md-sys-color-on-surface-variant);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0;
+
+    .material-symbols-outlined { font-size: 1.25rem; color: var(--md-sys-color-primary); }
+  }
+
+  // title-medium
+  &__header,
+  &__spot-name {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  &__body { padding: 0.25rem 0.75rem 0.75rem; }
+
+  @include bp.up(md) {
+    &__header { padding: 1rem 1rem 0; }
+    &__body { padding: 0.5rem 1rem 1rem; }
+  }
+
+  &__spot + &__spot { border-top: 1px solid var(--md-sys-color-outline-variant); }
+
+  // At least a 44px tap target.
+  &__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0.5rem 0;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker { display: none; }
+
+    // CSS-only chevron (no expand_more in the icon subset): down while
+    // closed, up once open.
+    &::after {
+      content: '';
+      width: 0.5rem;
+      height: 0.5rem;
+      margin: 0 0.375rem 0.25rem;
+      border: solid;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+  }
+
+  [open] > &__summary::after { margin-bottom: -0.25rem; transform: rotate(-135deg); }
+
+  // Two inline spans: the name, then the note on the same line.
+  &__spot--unavailable { padding: 0.625rem 0 0.5rem; }
+
+  &__spot-name,
+  &__period { overflow-wrap: anywhere; }
+
+  &__periods { list-style: none; margin: 0; padding: 0 0 0.5rem; }
+
+  &__period + &__period { margin-top: 0.25rem; }
+
+  // label-large; the details stay body-medium in on-surface-variant.
+  &__when { font-weight: 500; color: var(--md-sys-color-on-surface); }
+
+  p { margin: 0.25rem 0 0; }
+
+  // body-small
+  &__source { font-size: 0.75rem; line-height: 1rem; }
+}

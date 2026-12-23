@@ -1491,4 +1491,118 @@ RSpec.describe AdminMetrics do
       expect(series.values.sum { |row| row[:form_catches] }).to eq(1)
     end
   end
+
+  # Catches sent late (S2F-204): catches the server marked sent_late, 7 days
+  # and by week, the number behind offline_catch_queue.
+  describe 'catches sent late' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:this_week) { Date.new(2026, 12, 7) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:, late: false, **attrs)
+      create(:catch, :spotless, user: user, created_at: at, sent_late: late, **attrs)
+    end
+
+    def count_queries(&)
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      queries
+    end
+
+    def log_for_excluded_accounts
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 1.hour, late: true)
+        log_catch(excluded, at: now - 1.hour)
+      end
+    end
+
+    it 'late_catch_stats counts marked catches over 7 days, excluding test and house accounts' do
+      first, second, on_time = create_list(:user, 3)
+      log_catch(first, at: now - 1.hour, late: true)
+      log_catch(first, at: now - 2.days, late: true)
+      log_catch(second, at: now - 7.days, late: true)
+      4.times { |i| log_catch(on_time, at: now - i.days) }
+      # A second past the 7 days: not counted, marked or not.
+      log_catch(on_time, at: now - 7.days - 1.second, late: true)
+      log_catch(on_time, at: now - 8.days)
+      log_for_excluded_accounts
+
+      stats = metrics.late_catch_stats
+      expect(stats).to eq(late: 3, all_catches: 7, late_pct: 43, late_anglers: 2) # 3 of 7 = 42.86
+      expect(stats[:late_pct]).to be_an(Integer)
+    end
+
+    it 'late_catch_stats is all zeros with no catches, and 0% when none was late' do
+      expect(metrics.late_catch_stats).to eq(late: 0, all_catches: 0, late_pct: 0, late_anglers: 0)
+
+      log_catch(create(:user), at: now - 1.hour)
+      expect(metrics.late_catch_stats).to eq(late: 0, all_catches: 1, late_pct: 0, late_anglers: 0)
+    end
+
+    it 'goes by the sent_late mark and the arrival time, never by an old caught_at' do
+      angler = create(:user)
+      # Logged by hand a month after the fish: not late.
+      log_catch(angler, at: now - 1.hour, caught_at: now - 30.days)
+      # Arrived today for a fish of 10 days ago: late, and counted today.
+      log_catch(angler, at: now - 2.hours, late: true, caught_at: now - 10.days)
+
+      expect(metrics.late_catch_stats).to eq(late: 1, all_catches: 2, late_pct: 50, late_anglers: 1)
+      series = metrics.late_catches_per_week
+      expect(series[this_week]).to eq(late: 1, all_catches: 2)
+      expect(series.except(this_week).values).to all(eq(late: 0, all_catches: 0))
+    end
+
+    it 'late_catches_per_week fills empty weeks with zeros' do
+      angler = create(:user)
+      log_catch(angler, at: this_week.in_time_zone, late: true)
+      log_catch(angler, at: this_week.in_time_zone - 1.second)
+      log_catch(angler, at: now - 3.weeks, late: true)
+      log_catch(angler, at: now - 3.weeks)
+      # The first instant of the oldest week counts, the minute before it does not.
+      oldest = this_week - 11.weeks
+      log_catch(angler, at: oldest.in_time_zone, late: true)
+      log_catch(angler, at: oldest.in_time_zone - 1.minute, late: true)
+      log_for_excluded_accounts
+
+      series = metrics.late_catches_per_week
+      expect(series.keys).to eq((0..11).map { |back| this_week - back.weeks }.reverse)
+      expect(series.keys).to eq(metrics.weekly_active_anglers.keys)
+      expect(series.reject { |_, row| row == { late: 0, all_catches: 0 } }).to eq(
+        this_week => { late: 1, all_catches: 1 },
+        this_week - 1.week => { late: 0, all_catches: 1 },
+        this_week - 3.weeks => { late: 1, all_catches: 2 },
+        oldest => { late: 1, all_catches: 1 }
+      )
+      expect(metrics.late_catches_per_week(weeks: 2).keys).to eq([this_week - 1.week, this_week])
+    end
+
+    it 'a late bite-mode catch counts in both panels' do
+      angler = create(:user)
+      log_catch(angler, at: now - 1.hour, late: true, logged_via: 'bite_mode')
+      log_catch(angler, at: now - 2.hours)
+
+      expect(metrics.bite_mode_stats).to include(bite_catches: 1, all_catches: 2, share_pct: 50)
+      expect(metrics.late_catch_stats).to eq(late: 1, all_catches: 2, late_pct: 50, late_anglers: 1)
+      expect(metrics.late_catches_per_week[this_week]).to eq(late: 1, all_catches: 2)
+    end
+
+    it 'late catch figures use a fixed number of queries' do
+      expect(count_queries { metrics.late_catch_stats }).to eq(1)
+      expect(count_queries { metrics.late_catches_per_week }).to eq(2)
+      create_list(:user, 5).each_with_index do |angler, i|
+        log_catch(angler, at: now - i.days, late: true)
+        log_catch(angler, at: now - i.weeks, late: i.even?)
+      end
+
+      expect(count_queries { metrics.late_catch_stats }).to eq(1)
+      expect(count_queries { metrics.late_catches_per_week }).to eq(2)
+    end
+  end
 end

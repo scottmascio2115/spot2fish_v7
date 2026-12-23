@@ -3,7 +3,12 @@
 # An angler's catch log: record what you landed at one of your spots. Catches
 # are private by default; marking one public surfaces it in the feed (where it
 # can be liked and flagged like posts and spots).
+#
+# A new catch may carry the UUID the phone gave it, and may be sent as JSON
+# (S2F-200, CatchFormFromPhone).
 class CatchesController < ApplicationController
+  include CatchFormFromPhone
+
   before_action :set_catch, only: %i[edit update destroy]
   before_action :set_viewable_catch, only: %i[show]
   before_action :load_form_collections, only: %i[new create edit update]
@@ -22,8 +27,9 @@ class CatchesController < ApplicationController
     @species_summary = PersonalBests.species_summary_for(current_user, @catches) unless turbo_frame_request?
   end
 
-  # The PB chip only on your own catch here; another angler's view is S2F-152.
-  def show = (@personal_bests = PersonalBests.for_owner(current_user, [@catch]))
+  # The PB chip for any viewer the catch is viewable to, ranked as that viewer
+  # may know it (S2F-152: others rank on public, not-under-review catches).
+  def show = (@personal_bests = PersonalBests.for_viewer(current_user, [@catch]))
 
   # "Log a catch here" (spot page) links to ?spot_id=<id>. Only one of your
   # own spots is preselected; any other id silently gives the plain form, so
@@ -46,9 +52,9 @@ class CatchesController < ApplicationController
   def edit; end
 
   def create
-    @catch = current_user.catches.build(catch_params)
-    mark_logged_via
+    return create_from_phone if request.format.json?
 
+    build_catch
     if @catch.save
       flag_first_create(:catch) if current_user.catches.count == 1
       notice = 'Catch was successfully logged.'

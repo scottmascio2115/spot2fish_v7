@@ -42,11 +42,13 @@ RSpec.describe PersonalBests do
       expect(best).to eq(weighed)
     end
 
-    it 'ranks any length above a heavier catch without one' do
-      longest = log(length: 10, weight: nil)
-      log(length: nil, weight: 9)
+    # S2F-154 replaces S2F-150's "ranks any length above a heavier catch
+    # without one": a weight-only catch now puts the species on weight.
+    it 'ranks a weight-only catch above any length-only one (mixed-measures rule)' do
+      log(length: 10, weight: nil)
+      heaviest = log(length: nil, weight: 9)
 
-      expect(best).to eq(longest)
+      expect(best).to eq(heaviest)
     end
 
     it 'falls back to weight when no catch of the species has a length' do
@@ -107,14 +109,17 @@ RSpec.describe PersonalBests do
 
       expect(best).to be_present
       expect(pb).to be_nil
-      expect(described_class.for_catches(user.catches.to_a).pb?(best)).to be(false)
+      expect(described_class.for_catches(user.catches.to_a, viewer: user).pb?(best)).to be(false)
     end
 
+    # S2F-154: the weight-only second catch now puts the species on weight, so
+    # it is the winner (was the 12 in one).
     it 'the winner is a PB once a second measured catch exists' do
-      first = log(length: 12)
-      log(weight: 1)
+      log(length: 12)
+      expect(pb).to be_nil
 
-      expect(pb).to eq(first)
+      weighed = log(weight: 1)
+      expect(pb).to eq(weighed)
     end
 
     it 'recomputes after an edit (nothing stored)' do
@@ -134,15 +139,61 @@ RSpec.describe PersonalBests do
     end
   end
 
-  describe '.sort_key' do
-    it 'orders rows the same way the SQL ranking does' do
-      row = Data.define(:id, :length, :weight, :caught_at)
-      at = 1.day.ago
-      rows = [row.new(1, nil, 9, at), row.new(2, 15, nil, at), row.new(3, 15, 1, at - 1),
-              row.new(4, 15, 1, at), row.new(5, 15, 1, at)]
+  # S2F-154: the Ruby twin of ORDER_SQL, replacing S2F-150's ".sort_key orders
+  # rows the same way the SQL ranking does" (sort_key is now private).
+  describe '.best_of' do
+    let(:row) { Data.define(:id, :length, :weight, :caught_at) }
 
-      expect(rows.max_by { |r| described_class.sort_key(r) }.id).to eq(5)
-      expect(rows.sort_by { |r| described_class.sort_key(r) }.map(&:id)).to eq([1, 2, 3, 4, 5])
+    # Each case: [length, weight, days ago] per catch of one species.
+    let(:mixed_cases) do
+      {
+        'length only' => [[12, nil, 1], [15, nil, 2], [9, nil, 3]],
+        'weight only' => [[nil, 2, 1], [nil, 3.5, 2], [nil, 1, 3]],
+        'both measures' => [[12, 2, 1], [15, 1, 2], [14, 9, 3]],
+        'length tie, heavier wins' => [[15, 1, 1], [15, 2, 5], [15, nil, 0]],
+        'weight tie, longer wins' => [[nil, 3, 1], [10, 3, 5], [12, 3, 6]],
+        'weight tie, no length below any length' => [[nil, 3, 0], [8, 3, 5]],
+        'length-only below every weighed catch' => [[nil, 1, 4], [40, nil, 1], [30, nil, 2]],
+        'length-only only, beside a weight-only' => [[nil, 5, 4], [9, nil, 1]],
+        'equal everything, newer wins' => [[15, 2, 3], [15, 2, 1], [15, 2, 2]],
+        'equal dates, higher id wins' => [[15, 2, 1], [15, 2, 1], [nil, 2, 1], [nil, 2, 1]],
+        'unmeasured rows never win' => [[nil, nil, 0], [10, nil, 2], [nil, 1, 3]],
+        '2 lb weight-only, 20 in / 4 lb, 25 in' => [[nil, 2, 1], [20, 4, 2], [25, nil, 3]]
+      }
+    end
+
+    it 'ranks by length when no row is weight-only, by weight when one is' do
+      at = 1.day.ago
+      by_length = [row.new(2, 15, nil, at), row.new(3, 15, 1, at - 1), row.new(4, 15, 1, at), row.new(5, 15, 1, at)]
+      expect(described_class.best_of(by_length).id).to eq(5)
+
+      by_weight = [row.new(1, nil, 9, at), row.new(2, 30, nil, at), row.new(3, 15, 9, at - 1), row.new(4, 12, 9, at)]
+      expect(described_class.best_of(by_weight).id).to eq(3)
+    end
+
+    it 'ignores unmeasured rows and is nil without a measured one' do
+      at = 1.day.ago
+      expect(described_class.best_of([row.new(1, nil, nil, at)])).to be_nil
+      expect(described_class.best_of([])).to be_nil
+      expect(described_class.best_of([row.new(1, nil, nil, at), row.new(2, nil, 1, at - 1)]).id).to eq(2)
+    end
+
+    it 'is the only Ruby entry point: sort_key is private' do
+      expect(described_class).not_to respond_to(:sort_key)
+    end
+
+    it '.best_of picks the same winner as the SQL ranking for every mixed-measures case' do
+      mixed_cases.each_value.with_index do |catches, i|
+        fish = create(:fish, name: "Case #{i}")
+        catches.each { |length, weight, days| log(fish: fish, length: length, weight: weight, at: days.days.ago) }
+      end
+      fish_ids = Fish.where('name LIKE ?', 'Case %').order(:id).pluck(:id)
+      sql = described_class.new(user).winners_for(fish_ids)
+
+      mixed_cases.keys.zip(fish_ids).each do |name, fish_id|
+        rows = user.catches.where(fish_id: fish_id).to_a
+        expect(described_class.best_of(rows).id).to eq(sql.fetch(fish_id).id), name
+      end
     end
   end
 
@@ -152,10 +203,10 @@ RSpec.describe PersonalBests do
       small = log(length: 10)
       big = log(length: 16)
       lone_bass = log(length: 20, fish: bass)
-      theirs_small = log(length: 30, user: other)
-      theirs_big = log(length: 31, user: other)
+      theirs_small = log(length: 30, user: other, public: true)
+      theirs_big = log(length: 31, user: other, public: true)
 
-      result = described_class.for_catches([small, big, lone_bass, theirs_small, theirs_big])
+      result = described_class.for_catches([small, big, lone_bass, theirs_small, theirs_big], viewer: user)
 
       expect([small, big, lone_bass, theirs_small, theirs_big].map { |c| result.pb?(c) })
         .to eq([false, true, false, false, true])
@@ -165,28 +216,154 @@ RSpec.describe PersonalBests do
       small = log(length: 10)
       big = log(length: 16)
 
-      result = described_class.for_catches([small])
+      result = described_class.for_catches([small], viewer: user)
 
       expect(result.pb?(small)).to be(false)
       expect(result.pb?(big)).to be(true)
     end
 
-    it 'uses one query for a page of catches across anglers and species' do
-      anglers = create_list(:user, 3)
+    # S2F-152 extends S2F-150's one-query example: the viewer is one of the
+    # anglers (full ranking) and the others are ranked on public catches only.
+    it '.for_catches(catches, viewer:) answers pb? for several anglers in one query' do
+      anglers = [user] + create_list(:user, 3)
       fishes = [crappie, bass, create(:fish)]
-      page = anglers.product(fishes).flat_map do |angler, fish|
-        [log(user: angler, fish: fish, length: 10), log(user: angler, fish: fish, length: 12)]
+      page = anglers.product(fishes, [10, 12]).map do |angler, fish, length|
+        log(user: angler, fish: fish, length: length, public: true)
       end
+      hidden = anglers.map { |angler| log(user: angler, length: 30) }
+      # S2F-154: a mixed-measures species ranks by weight in the same query.
+      walleye = create(:fish, name: 'Walleye')
+      weighed = anglers.map { |angler| log(user: angler, fish: walleye, weight: 5, public: true) }
+      page += anglers.map { |angler| log(user: angler, fish: walleye, length: 40, public: true) }
 
       result = nil
-      expect(count_queries { result = described_class.for_catches(page) }).to eq(1)
-      expect(page.count { |c| result.pb?(c) }).to eq(9)
+      expect(count_queries { result = described_class.for_catches(page + weighed, viewer: user) }).to eq(1)
+      # The viewer's own crappie PB is their private 30 in; the others' is their public 12 in.
+      expect(page.count { |c| result.pb?(c) }).to eq(11)
+      expect(hidden.map { |c| result.pb?(c) }).to eq([true, false, false, false])
+      expect(weighed.map { |c| result.pb?(c) }).to eq([true, true, true, true])
     end
 
     it 'queries nothing for an empty page' do
       result = nil
-      expect(count_queries { result = described_class.for_catches([]) }).to eq(0)
+      viewer = user
+      expect(count_queries { result = described_class.for_catches([], viewer: viewer) }).to eq(0)
       expect(result.pb?(log(length: 1))).to be(false)
+    end
+  end
+
+  # S2F-152: to a viewer who is not the owner, only the owner's public,
+  # not-under-review measured catches rank (winner and two-catch count alike).
+  describe '.for_catches with a viewer' do
+    let(:viewer) { create(:user) }
+
+    it '.for_catches with a non-owner viewer ranks only public, not-under-review catches' do
+      log(length: 10, public: true)
+      shown = log(length: 15, public: true)
+      log(length: 20, public: false)
+      reviewed = log(length: 25, public: true)
+      create(:report, reportable: reviewed)
+
+      result = described_class.for_catches([shown], viewer: viewer)
+
+      expect(result.pb?(shown)).to be(true)
+      expect(result.ids).to eq(Set[shown.id])
+    end
+
+    it '.for_catches with a non-owner viewer counts only public, not-under-review catches ' \
+       'toward the two-catch minimum' do
+      shown = log(length: 15, public: true)
+      log(length: 9, public: false)
+      reviewed = log(length: 8, public: true)
+      create(:report, reportable: reviewed)
+
+      expect(described_class.for_catches([shown], viewer: viewer).ids).to be_empty
+
+      second = log(length: 12, public: true)
+      expect(described_class.for_catches([shown, second], viewer: viewer).ids).to eq(Set[shown.id])
+    end
+
+    it '.for_catches ranks weighed catches above length-only ones once the species has a weight-only catch' do
+      weighed = log(weight: 5, public: true)
+      long = log(length: 9, public: true)
+      longer = log(length: 60, public: true)
+
+      expect(described_class.for_catches([weighed, long, longer], viewer: user).ids).to eq(Set[weighed.id])
+      expect(described_class.for_catches([weighed, long, longer], viewer: viewer).ids).to eq(Set[weighed.id])
+    end
+
+    # The two measures pick different public winners here: by length the 25 in,
+    # by weight the 20 in / 4 lb. Only a hidden weight-only catch could switch them.
+    it '.for_catches with a non-owner viewer decides the ranking measure from public, not-under-review catches only' do
+      longest = log(length: 25, public: true)
+      weighed = log(length: 20, weight: 4, public: true)
+      hidden = log(weight: 2, public: false)
+
+      expect(described_class.for_catches([longest, weighed], viewer: viewer).ids).to eq(Set[longest.id])
+      expect(described_class.for_catches([longest, weighed], viewer: nil).ids).to eq(Set[longest.id])
+      expect(described_class.for_catches([longest, weighed, hidden], viewer: user).ids).to eq(Set[weighed.id])
+
+      hidden.update!(public: true)
+      create(:report, reportable: hidden)
+      expect(described_class.for_catches([longest, weighed], viewer: viewer).ids).to eq(Set[longest.id])
+
+      Report.find_by!(reportable: hidden).update!(status: :dismissed)
+      expect(described_class.for_catches([longest, weighed], viewer: viewer).ids).to eq(Set[weighed.id])
+    end
+
+    it '.for_catches with a nil viewer ranks like any other non-owner' do
+      shown = log(length: 15, public: true)
+      log(length: 12, public: true)
+      log(length: 20, public: false)
+
+      expect(described_class.for_catches([shown], viewer: nil).ids).to eq(Set[shown.id])
+    end
+
+    it '.for_catches with the owner as viewer keeps the full ranking (S2F-150 results unchanged)' do
+      shown = log(length: 15, public: true)
+      private_best = log(length: 20, public: false)
+      reviewed = log(length: 25, public: true)
+      create(:report, reportable: reviewed)
+
+      result = described_class.for_catches([shown, private_best], viewer: user)
+
+      expect(result.ids).to eq(Set[reviewed.id])
+      expect(result.ids).to eq(described_class.new(user).pb_for(crappie.id).then { |pb| Set[pb.id] })
+    end
+
+    it 'a resolved report no longer hides a catch from the ranking' do
+      shown = log(length: 15, public: true)
+      log(length: 12, public: true)
+      cleared = log(length: 25, public: true)
+      create(:report, reportable: cleared, status: :dismissed)
+
+      expect(described_class.for_catches([shown], viewer: viewer).ids).to eq(Set[cleared.id])
+    end
+  end
+
+  # S2F-154: the mixed-measures rule (design decision 1) in the per-angler ranking.
+  describe '#winners_for' do
+    def winners = described_class.new(user).winners_for([crappie.id, bass.id])
+
+    it '#winners_for ranks by weight when the species has a weight-only catch and by length otherwise' do
+      weighed = log(weight: 5)
+      log(length: 20, weight: 4)
+      log(length: 25)
+      bass_long = log(fish: bass, length: 25)
+      log(fish: bass, length: 20, weight: 4)
+
+      expect(winners[crappie.id]).to have_attributes(id: weighed.id, by_weight: true, measured: 3)
+      expect(winners[bass.id]).to have_attributes(id: bass_long.id, by_weight: false, measured: 2)
+    end
+
+    it '#winners_for puts the chip on the 20 in / 4 lb catch over a 25 in length-only one ' \
+       'when a 2 lb weight-only catch exists' do
+      log(weight: 2)
+      both = log(length: 20, weight: 4)
+      log(length: 25)
+
+      expect(winners[crappie.id].id).to eq(both.id)
+      expect(described_class.for_owner(user, user.catches.to_a).ids).to eq(Set[both.id])
     end
   end
 
@@ -214,7 +391,9 @@ RSpec.describe PersonalBests do
   end
 
   describe '#announcement_for' do
-    def announce(record, previous) = described_class.announcement_for(record, previous_best: previous)
+    def announce(record, previous, by_weight: false)
+      described_class.announcement_for(record, previous_best: previous, by_weight: by_weight)
+    end
 
     it 'names the new length, the old length and its month' do
       old = log(length: 12.5, weight: 1, at: Time.zone.local(2026, 3, 14))
@@ -227,28 +406,50 @@ RSpec.describe PersonalBests do
       old = log(weight: 2.0, at: Time.zone.local(2025, 11, 2))
       record = log(weight: 2.4)
 
-      expect(announce(record, old)).to eq('New personal best Black Crappie: 2.4 lb (was 2 lb, November 2025).')
+      expect(announce(record, old, by_weight: true))
+        .to eq('New personal best Black Crappie: 2.4 lb (was 2 lb, November 2025).')
     end
 
-    it 'names the old weight when the new best is the first with a length' do
-      old = log(weight: 2.0, at: Time.zone.local(2025, 11, 2))
-      record = log(length: 9)
+    # S2F-154 replaces S2F-150's "names the old weight when the new best is the
+    # first with a length": 9 in never announces over a 5 lb catch.
+    it '#announcement_for says nothing when the previous best lacks the ranking measure' do
+      old = log(weight: 5.0, at: Time.zone.local(2026, 12, 2))
 
-      expect(announce(record, old)).to eq('New personal best Black Crappie: 9 in (was 2 lb, November 2025).')
+      expect(announce(log(length: 9), old)).to be_nil
+      expect(announce(log(weight: 6, length: 9), log(length: 30), by_weight: true)).to be_nil
     end
 
-    it 'says it ties when every measurement is equal' do
+    it '#announcement_for says nothing when the new catch is short of the previous best (defensive)' do
+      expect(announce(log(length: 12, weight: 9), log(length: 15, weight: 1))).to be_nil
+      expect(announce(log(weight: 1, length: 30), log(weight: 2), by_weight: true)).to be_nil
+    end
+
+    it '#announcement_for still says it ties when every measurement is equal' do
       expect(announce(log(length: 15, weight: nil), log(length: 15, weight: nil)))
         .to eq('Ties your personal best Black Crappie: 15 in.')
-      expect(announce(log(length: nil, weight: 2.4), log(length: nil, weight: 2.4)))
+      expect(announce(log(length: nil, weight: 2.4), log(length: nil, weight: 2.4), by_weight: true))
         .to eq('Ties your personal best Black Crappie: 2.4 lb.')
+      expect(announce(log(length: 22, weight: 6), log(length: 22, weight: 6)))
+        .to eq('Ties your personal best Black Crappie: 22 in.')
+      # Equal on the ranking measure and one side lacks the other: still a tie.
+      expect(announce(log(length: 22, weight: 7), log(length: 22, weight: nil)))
+        .to eq('Ties your personal best Black Crappie: 22 in.')
     end
 
-    it 'is no tie when only the length is equal' do
-      old = log(length: 15, weight: 1, at: Time.zone.local(2026, 1, 31))
+    # S2F-154 replaces S2F-150's "is no tie when only the length is equal".
+    it '#announcement_for names both measures when the lengths tie and the new catch is heavier' do
+      old = log(length: 22, weight: 6, at: Time.zone.local(2026, 12, 2), fish: bass)
+      record = log(length: 22, weight: 7, fish: bass)
 
-      expect(announce(log(length: 15, weight: 2), old))
-        .to eq('New personal best Black Crappie: 15 in (was 15 in, January 2026).')
+      expect(announce(record, old))
+        .to eq('New personal best Largemouth Bass: 22 in, 7 lb (was 22 in, 6 lb, December 2026).')
+    end
+
+    it '#announcement_for names the weight first when the weights tie by weight and the new catch is longer' do
+      old = log(length: 18, weight: 5, at: Time.zone.local(2026, 1, 31))
+
+      expect(announce(log(length: 20, weight: 5), old, by_weight: true))
+        .to eq('New personal best Black Crappie: 5 lb, 20 in (was 5 lb, 18 in, January 2026).')
     end
 
     it 'says nothing without a previous best' do
@@ -284,6 +485,32 @@ RSpec.describe PersonalBests do
                                      weight: 2.5, caught_at: heavier.caught_at)
       expect(row.best_id).to eq(described_class.new(user).best_for(crappie.id).id)
       expect(row.best?).to be(true)
+    end
+
+    it '#species_summary uses the mixed-measures rule' do
+      weighed = log(weight: 5, at: Time.zone.local(2026, 12, 2, 9, 0, 0))
+      log(length: 20, weight: 4)
+      log(length: 25)
+      log
+
+      row = summary.sole
+      expect(row).to have_attributes(catch_count: 4, best_id: weighed.id, length: nil, weight: 5.0,
+                                     caught_at: weighed.caught_at)
+
+      weighed.destroy!
+      expect(summary.sole).to have_attributes(catch_count: 3, length: 25.0, weight: nil)
+    end
+
+    it '#species_summary is one query' do
+      log(weight: 5)
+      log(length: 25)
+      log(fish: bass, length: 10)
+      log(fish: bass)
+
+      rows = nil
+      expect(count_queries { rows = summary }).to eq(1)
+      expect(rows.map { |row| [row.name, row.weight, row.length] })
+        .to eq([['Black Crappie', 5.0, nil], ['Largemouth Bass', nil, 10.0]])
     end
 
     it '#species_summary shows a best with a single measured catch' do

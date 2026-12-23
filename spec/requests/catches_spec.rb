@@ -793,6 +793,23 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
 
+      it 'stores the client_uuid the form carries, and a repeat logs nothing and changes nothing' do
+        named = valid_params.merge(client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11')
+
+        expect { post catches_path, params: named }.to change(user.catches, :count).by(1)
+        expect(user.catches.sole.client_uuid).to eq(named[:client_uuid])
+
+        expect { post catches_path, params: named.deep_merge(catch: { weight: '9' }) }.not_to change(Catch, :count)
+        expect(response).to redirect_to(catches_path)
+        expect(flash[:notice]).to eq('This catch was already saved. Open it to make changes.')
+        expect(user.catches.sole.weight).to eq(3.2)
+      end
+
+      it 'logs both of two identical forms that carry no client_uuid' do
+        expect { 2.times { post catches_path, params: valid_params } }.to change(user.catches, :count).by(2)
+        expect(user.catches.pluck(:client_uuid)).to eq([nil, nil])
+      end
+
       it 'enqueues photo moderation when a catch is logged with a photo', :photo_moderation do
         params = valid_params.deep_merge(catch: { photo: fixture_file_upload('sample.png', 'image/png') })
 
@@ -808,6 +825,21 @@ RSpec.describe 'Catches', type: :request do
     end
 
     describe 'PATCH /catches/:id' do
+      # A browser sends nothing for an unticked box, so without a "0" before it
+      # an angler could never take a shared catch back (S2F-160).
+      it 'turns a shared catch private when the box is unticked on the edit form' do
+        record = create(:catch, :public, user: user)
+        get edit_catch_path(record)
+        fields = response.parsed_body.css('form [name="catch[public]"]')
+        expect(fields.map(&:name)).to eq(%w[input md-checkbox])
+        expect(fields.last.key?('checked')).to be(true)
+
+        # What the form sends with the box unticked: every other field of that name.
+        patch catch_path(record), params: { catch: { public: fields.first['value'], notes: 'Mine again' } }
+
+        expect(record.reload).to have_attributes(public: false, notes: 'Mine again')
+      end
+
       it 'updates the catch' do
         catch = create(:catch, user: user, fish: fish, spot: spot, notes: 'old')
         patch catch_path(catch), params: { catch: { notes: 'new notes' } }
@@ -882,6 +914,46 @@ RSpec.describe 'Catches', type: :request do
 
     # S2F-150 (flag personal_bests): the PB chip on the owner's own cards and
     # the "New personal best" line on save.
+    # S2F-166: the form sends a "0" before the share box, so only a box the
+    # angler touched may change who sees a catch.
+    describe 'who sees a catch after a save' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      # What a browser sends for the share box: hidden fields always, the box
+      # only when ticked, both in page order (the last value wins).
+      def share_pairs(ticked:)
+        fields = response.parsed_body.css('form [name="catch[public]"]')
+        expect(fields.last.to_html).to start_with('<md-checkbox').and(satisfy { |html| html.exclude?('checked') })
+        fields.select { |field| field.name == 'input' || ticked }.map { |field| ['catch[public]', field['value']] }
+      end
+
+      def log_from_new_form(ticked:)
+        get new_catch_path
+        details = [['catch[fish_id]', fish.id], ['catch[caught_at]', '2026-12-20T08:00']]
+        post catches_path, params: URI.encode_www_form(share_pairs(ticked: ticked) + details)
+      end
+
+      it 'logs a private catch when the share box is left unticked' do
+        expect { log_from_new_form(ticked: false) }.to change(user.catches, :count).by(1)
+        expect(Catch.where(user: user).sole.public).to be(false)
+      end
+
+      it 'shares a catch when the box is ticked' do
+        expect { log_from_new_form(ticked: true) }.to change(user.catches, :count).by(1)
+        expect(Catch.where(user: user).sole.public).to be(true)
+      end
+
+      it 'keeps a shared catch shared when an update sends no public value' do
+        record = create(:catch, :public, user: user, fish: fish, spot: spot)
+        patch catch_path(record), params: { catch: { notes: 'Only the notes' } }
+
+        expect(response).to redirect_to(catches_path)
+        expect(record.reload).to have_attributes(public: true, notes: 'Only the notes')
+      end
+    end
+
     describe 'personal bests' do
       include ActiveSupport::Testing::TimeHelpers
 
@@ -1112,6 +1184,24 @@ RSpec.describe 'Catches', type: :request do
           expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
         end
 
+        it 'DELETE the weight-only best moves the chip back to the longest catch, no notice line' do
+          weighed = log(weight: 5)
+          log(length: 20, weight: 4)
+          longest = log(length: 25)
+
+          get catches_path
+          expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+
+          delete catch_path(weighed), headers: turbo_stream
+
+          expect(response.body).not_to include('personal best')
+          expect(stream_replacements).to eq(["catch_#{longest.id}"])
+          expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+
+          get catches_path
+          expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+        end
+
         it 'DELETE /catches/:id with personal_bests off replaces nothing' do
           flag_off!
           log(length: 9)
@@ -1181,7 +1271,8 @@ RSpec.describe 'Catches', type: :request do
           expect(chips).to be_empty
         end
 
-        it "GET /catches/:id of another angler's public PB shows no chip yet" do
+        # Edited in place by S2F-152 from S2F-150's guard "... shows no chip yet".
+        it "GET /catches/:id of another angler's public PB shows the chip" do
           other = create(:user)
           log(length: 9, user: other, public: true)
           theirs = log(length: 15, user: other, public: true)
@@ -1189,8 +1280,111 @@ RSpec.describe 'Catches', type: :request do
           queries = sql_queries { get catch_path(theirs) }
 
           expect(response).to have_http_status(:ok)
-          expect(chips).to be_empty
-          expect(queries.grep(/ROW_NUMBER/)).to be_empty
+          expect(chip_frame_ids).to eq(["catch_#{theirs.id}"])
+          expect(chips.first['aria-label']).to eq('Personal best Black Crappie')
+          expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
+        end
+
+        # S2F-152: another angler's view ranks only the owner's public,
+        # not-under-review measured catches; the owner's keeps the full ranking.
+        describe "another angler's catch page" do
+          let(:owner) { create(:user) }
+
+          def theirs(length, public: true, **attrs) = log(length: length, user: owner, public: public, **attrs)
+
+          it 'a public catch beaten only by a private catch shows the chip to others ' \
+             'and nothing of the private catch' do
+            theirs(9)
+            shown = theirs(15)
+            theirs(22, public: false, weight: 6.75, notes: 'Secret slab notes')
+
+            get catch_path(shown)
+
+            expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+            expect(response.body).not_to include('Secret slab notes', '6.75', '22.0 in', '(was')
+            expect(page.css('a[href^="/catches/"]').pluck('href').uniq).to eq([catch_path(shown)])
+          end
+
+          it 'a public catch beaten by a catch under review shows the chip to others' do
+            theirs(9)
+            shown = theirs(15)
+            create(:report, reportable: theirs(22))
+
+            get catch_path(shown)
+
+            expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+          end
+
+          # By length the 25 in wins, by weight the 20 in / 4 lb: only the
+          # private weight-only catch could put others on weight.
+          it 'a private weight-only catch does not change the crew chip on a public length-only best' do
+            longest = theirs(25)
+            weighed = theirs(20, weight: 4)
+            theirs(nil, public: false, weight: 2)
+
+            get catch_path(longest)
+            expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+            get catch_path(weighed)
+            expect(chips).to be_empty
+            expect(response.body).not_to include('2.0 lb')
+
+            sign_in owner
+            get catches_path
+            expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+          end
+
+          it 'one public measured catch plus a private one shows no chip to others' do
+            shown = theirs(15)
+            theirs(9, public: false)
+
+            get catch_path(shown)
+
+            expect(response).to have_http_status(:ok)
+            expect(chips).to be_empty
+          end
+
+          it 'the owner sees the chip on their private PB and not on the public catch it beats' do
+            log(length: 9, public: true)
+            shown = log(length: 15, public: true)
+            private_best = log(length: 22, public: false)
+
+            get catch_path(shown)
+            expect(chips).to be_empty
+
+            get catch_path(private_best)
+            expect(chip_frame_ids).to eq(["catch_#{private_best.id}"])
+          end
+
+          it 'making a bigger catch private does not change what others see' do
+            theirs(9)
+            shown = theirs(15)
+            hidden = theirs(12, public: false)
+
+            sign_in owner
+            post catches_path, params: catch_form(length: 30)
+            expect(flash[:notice]).to start_with('Catch was successfully logged. New personal best')
+            patch catch_path(hidden), params: { catch: { length: '40' } }
+            expect(response).to redirect_to(catches_path)
+            expect(hidden.reload.length).to eq(40)
+
+            sign_in user
+            get catch_path(shown)
+
+            expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+            expect(response.body).not_to include('30.0 in', '40.0 in')
+          end
+
+          it "with personal_bests off: no PB chip on another angler's catch page" do
+            flag_off!
+            theirs(9)
+            shown = theirs(15)
+
+            queries = sql_queries { get catch_path(shown) }
+
+            expect(response).to have_http_status(:ok)
+            expect(chips).to be_empty
+            expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+          end
         end
 
         it 'GET /catches/:id with personal_bests off shows no PB chip' do
@@ -1290,6 +1484,16 @@ RSpec.describe 'Catches', type: :request do
         expect(row_for('Walleye').text.squish).to include('2 catches', 'No size logged yet')
         expect(row_for('Walleye').text).not_to include('Best:')
         expect(row_for('Black Crappie').text).not_to include('No size logged yet')
+      end
+
+      it 'GET /catches: Your species shows the weighed best when the species has a weight-only catch' do
+        log(weight: 5, at: Time.zone.local(2026, 12, 2, 9, 0, 0))
+        log(length: 20, weight: 4)
+        log(length: 25)
+
+        get catches_path
+
+        expect(row_for('Black Crappie').text.squish).to include('3 catches', 'Best: — · 5 lb · Dec 2, 2026')
       end
 
       it 'Your species rows print length and weight together on a fully measured best' do

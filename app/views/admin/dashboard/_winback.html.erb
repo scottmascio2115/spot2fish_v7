@@ -1,5 +1,6 @@
 <%# Counts only: no angler names, emails or links (operations rule). Rendered
-    only when :lapsed_anglers_admin is on, so flag-off runs none of these queries. %>
+    only when :lapsed_anglers_admin is on, so flag-off runs none of these queries
+    (the weekly active anglers are also read by _late_catches, whatever the flag). %>
 <% series = metrics.winback_series %>
 <% lapsed = metrics.lapsed_anglers %>
 <% came_back = series.find { |line| line[:name] == 'Came back' }[:data].values.last.to_i %>

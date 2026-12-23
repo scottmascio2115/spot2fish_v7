@@ -70,6 +70,35 @@ RSpec.describe 'Spot patterns panel', type: :request do
     expect(panel_text).to include('Last catch today')
   end
 
+  # S2F-154: the spot ranks by weight once one catch there is weight-only.
+  it 'personal best here is the weighed catch when the spot has a weight-only catch, in pounds' do
+    log(weight: 5, at: Time.zone.local(2026, 6, 1))
+    log(fish: gill, length: 9, at: 2.days.ago)
+    log(fish: gill, at: 1.day.ago)
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel_text).to include('Personal best here: 5 lb Largemouth Bass (Jun 1, 2026)')
+
+    log(fish: crappie, length: 20, weight: 6, at: Time.zone.local(2026, 6, 3))
+    log(fish: crappie, length: 30, at: 1.day.ago)
+    get spot_path(spot)
+
+    expect(panel_text).to include('Personal best here: 6 lb Black Crappie (Jun 3, 2026)')
+  end
+
+  it 'personal best here reads in inches when every measured catch has a length' do
+    log(length: 20, weight: 6, at: Time.zone.local(2026, 6, 3))
+    log(fish: gill, length: 21, at: Time.zone.local(2026, 6, 4))
+    log(fish: gill, at: 1.day.ago)
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel_text).to include('Personal best here: 21 in Bluegill (Jun 4, 2026)')
+  end
+
   it 'leaves out the lines it has nothing for' do
     3.times { log(bait: '') }
 

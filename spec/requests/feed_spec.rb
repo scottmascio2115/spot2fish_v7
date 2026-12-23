@@ -81,23 +81,139 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).not_to include('Stranger Trout')
     end
 
-    # S2F-150: the PB chip is owner-only in this slice (other views: S2F-152),
-    # and the shared catch card asks for no PB lookup of its own here.
-    it 'a public personal best shows no PB chip in the feed yet' do
-      travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) do
-        user.follow(followed)
-        pike = create(:fish, name: 'Crew Pike')
-        walleye = create(:fish, name: 'My Walleye')
-        [10, 20].each do |length|
-          create(:catch, :public, user: followed, fish: pike, length: length)
-          create(:catch, :public, user: user, fish: walleye, length: length)
+    # S2F-152 (personal_bests): the PB chip on public catches in the feed,
+    # for the crew as well as the owner. Edited in place from S2F-150's guard
+    # "a public personal best shows no PB chip in the feed yet".
+    describe 'personal bests' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:pike) { create(:fish, name: 'Crew Pike') }
+      let(:walleye) { create(:fish, name: 'My Walleye') }
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      before { user.follow(followed) }
+
+      def land(angler, fish, length, public: true, **attrs)
+        create(:catch, user: angler, fish: fish, length: length, public: public, caught_at: 1.day.ago, **attrs)
+      end
+
+      def page = response.parsed_body
+
+      def chip_frame_ids
+        page.css('[aria-label^="Personal best"]').map { |chip| chip.ancestors('turbo-frame').first['id'] }
+      end
+
+      def flag_off!
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:personal_bests, anything).and_return(false)
+      end
+
+      it "shows the PB chip on a crew member's public personal best" do
+        land(followed, pike, 10)
+        crew_pb = land(followed, pike, 20)
+        land(user, walleye, 10)
+        my_pb = land(user, walleye, 20)
+
+        get feed_path
+
+        expect(response.body).to include('Crew Pike', 'My Walleye')
+        expect(chip_frame_ids).to contain_exactly("catch_#{crew_pb.id}", "catch_#{my_pb.id}")
+        expect(page.at_css("[aria-label='Personal best Crew Pike']").text).to include('PB')
+      end
+
+      it 'Catches view shows the PB chip' do
+        land(followed, pike, 10)
+        crew_pb = land(followed, pike, 20)
+        lone = land(followed, walleye, 30)
+
+        get feed_path(type: 'catches')
+
+        expect(response.body).to include("catch_#{lone.id}")
+        expect(chip_frame_ids).to eq(["catch_#{crew_pb.id}"])
+      end
+
+      it 'the PB chip shows nothing about the beaten catch' do
+        land(followed, pike, 10, public: false, notes: 'Hidden lunker notes', weight: 7.25)
+        land(followed, pike, 31, public: false, notes: 'Private giant notes', weight: 9.75)
+        land(followed, pike, 12)
+        crew_pb = land(followed, pike, 20)
+
+        get feed_path(type: 'catches')
+
+        expect(chip_frame_ids).to eq(["catch_#{crew_pb.id}"])
+        expect(response.body)
+          .not_to include('Hidden lunker notes', 'Private giant notes', '7.25', '9.75', '31.0 in', '(was')
+        chip = page.at_css('[aria-label^="Personal best"]')
+        expect(chip.text.squish).to eq('emoji_events PB')
+        expect(chip.css('a')).to be_empty
+      end
+
+      it "feed with several anglers' public catches raises no N+1" do
+        crew = create_list(:user, 2).each { |angler| user.follow(angler) }
+        species = [pike, walleye, create(:fish)]
+        ([followed] + crew).product(species).each do |angler, fish|
+          land(angler, fish, 10)
+          land(angler, fish, 14)
         end
 
         queries = sql_queries { get feed_path(type: 'catches') }
 
-        expect(response.body).to include('Crew Pike', 'My Walleye')
-        expect(response.body).not_to include('Personal best')
+        expect(response).to have_http_status(:ok)
+        expect(chip_frame_ids.size).to eq(9)
+        expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
+      end
+
+      # S2F-154: the ranking measure is decided from what the crew can see.
+      it "the crew PB chip follows the public catches' ranking measure" do
+        longest = land(followed, pike, 25)
+        weighed = land(followed, pike, 20, weight: 4)
+        secret = land(followed, pike, nil, public: false, weight: 2)
+
+        get feed_path(type: 'catches')
+        expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+
+        secret.update!(public: true)
+        report = create(:report, reportable: secret)
+        get feed_path(type: 'catches')
+        expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+
+        report.update!(status: :dismissed)
+        get feed_path(type: 'catches')
+        expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+      end
+
+      it 'with personal_bests off: no PB chip in the feed' do
+        flag_off!
+        land(followed, pike, 10)
+        land(followed, pike, 20)
+
+        queries = sql_queries { get feed_path(type: 'catches') }
+
+        expect(response.body).to include('Crew Pike')
+        expect(chip_frame_ids).to be_empty
         expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+      end
+
+      it 'personal_bests does not change the composed page for a seed and anchor' do
+        [10, 20].each { |length| land(followed, pike, length) }
+        5.times { |i| create(:post, user: followed, body: "PBMIX-POST-#{i}") }
+        3.times { |i| create(:spot, :public, users: [followed], name: "PBMIX Reef #{i}") }
+        anchor = Time.current.to_i
+        item_ids = lambda do
+          get feed_path, params: { seed: 4242, at: anchor }
+          page.css('turbo-frame[id], [id^="post_"], [id^="spot_"]').pluck('id').uniq
+        end
+
+        with_flag = item_ids.call
+        expect(chip_frame_ids).to be_present
+        flag_off!
+        without_flag = item_ids.call
+
+        expect(chip_frame_ids).to be_empty
+        expect(without_flag).to eq(with_flag)
+        expect(with_flag).to include(*Catch.where(fish: pike).map { |record| "catch_#{record.id}" },
+                                     a_string_matching(/\Apost_\d+\z/), a_string_matching(/\Aspot_\d+\z/))
       end
     end
 

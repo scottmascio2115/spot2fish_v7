@@ -8,11 +8,13 @@
     <%= render 'shared/content_filter', segments: feed_filter_segments, label: 'Filter feed by type' %>
   </div>
 
+  <%= render 'shared/share_recheck_note', focus_target: '#feed_items' if feed_type == 'all' && share_recheck_due? %>
+
   <%= render 'feed/welcome_back', welcome_back: @welcome_back if @welcome_back %>
 
   <%# The composer only belongs where posts live — the All blend and the Posts
       filter; spot/catch/video tabs are browse surfaces. %>
-  <% if %w[all posts].include?(@feed_type) %>
+  <% if %w[all posts].include?(feed_type) %>
     <% if current_user.posting_suspended? %>
       <div class="m3-snackbar m3-snackbar--warning mb-3" role="status">
         Your account is under review while reported content is checked. You can't post new content right now.
@@ -22,7 +24,7 @@
     <% end %>
   <% end %>
 
-  <% if @feed_type == 'public_spots' %>
+  <% if feed_type == 'public_spots' %>
     <%= render 'feed/public_spot_search' %>
   <% end %>
 
@@ -35,7 +37,7 @@
   <% if @items.none? %>
     <%# One call per literal name, not a single call with a ternary: the
         template digest reads the source and can only follow a literal name. %>
-    <% if @feed_type == 'public_spots' %>
+    <% if feed_type == 'public_spots' %>
       <%= render 'feed/public_spots_empty' %>
     <% else %>
       <%= render 'feed/empty' %>

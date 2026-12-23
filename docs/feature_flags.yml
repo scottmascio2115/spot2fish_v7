@@ -206,3 +206,16 @@ flags:
       - "app/views/catches/{index,_species_summary}.html.erb"
       - "app/controllers/{feed,profiles}_controller.rb"
     metric: /admin Personal bests panel (share of new catches saved with a length or weight, week by week before and after the flag, next to catches per angler who logged), S2F-153; required before personal_bests goes past admins
+  share_recheck_note:
+    added: "2026-12-22"
+    summary: "Temporary, remove do not retire: note on the All feed and the logbook asking anglers with a catch shared before the S2F-166 fix to check what they share, and the Your shared catches list with Make private (S2F-172). Removal date: 60 days after this flag reaches everyone, and not before 2027-02-22."
+    class: ui
+    code:
+      - app/services/share_recheck.rb
+      - app/helpers/share_recheck_helper.rb
+      - app/controllers/shared_catches_controller.rb
+      - app/views/shared/_share_recheck_note.html.erb
+      - app/views/shared_catches/**
+      - app/views/feed/index.html.erb
+      - app/views/catches/index.html.erb
+    metric: none yet; /admin count of anglers still to be told (its own card), required before the note is removed

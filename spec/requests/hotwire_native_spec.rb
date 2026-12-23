@@ -30,6 +30,34 @@ RSpec.describe 'Hotwire Native support', type: :request do
       expect(response.body).to include('m3-app-bar')
       expect(response.body).not_to match(/<body[^>]*class="[^"]*\bhotwire-native\b/)
     end
+
+    # Runtime env (S2F-125): application.html+app.erb reads ENV['GOOGLE_KEY'];
+    # google_maps_needed? keeps the tag off /spots in the app.
+    it "puts GOOGLE_KEY into the native layout's Maps tag on the public-spots feed and skips it on /spots" do
+      create(:spot, users: [user], name: 'Native Maps Lake')
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('GOOGLE_KEY').and_return('test-maps-key')
+      allow(Rails.application.credentials).to receive(:dig).and_call_original
+      allow(Rails.application.credentials).to receive(:dig).with(:GOOGLE_KEY).and_return('test-credential-maps-key')
+      maps_tags = lambda do |path|
+        get path, headers: { 'User-Agent' => native_ua }
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to match(/<body[^>]*class="[^"]*\bhotwire-native\b/)
+        response.parsed_body.css('script[src*="maps.googleapis.com"]')
+      end
+
+      feed_tags = maps_tags.call(feed_path(type: 'public_spots'))
+      expect(feed_tags.size).to eq(1)
+      expect(feed_tags.first['src']).to include('key=test-maps-key&')
+
+      expect(maps_tags.call(spots_path)).to be_empty
+
+      # S2F-139: a blank variable counts as unset and falls back to the credential.
+      allow(ENV).to receive(:[]).with('GOOGLE_KEY').and_return('')
+      blank_tags = maps_tags.call(feed_path(type: 'public_spots'))
+      expect(blank_tags.size).to eq(1)
+      expect(blank_tags.first['src']).to include('key=test-credential-maps-key&')
+    end
   end
 
   describe 'public pages in the app variant' do

@@ -69,6 +69,24 @@ RSpec.describe 'Home', type: :request do
 
       expect(session[:signup_ref]).to eq('catch_share')
     end
+
+    # Runtime env (S2F-125): layouts/_meta reads ENV['GOOGLE_SITE_VERIFICATION'].
+    it 'renders the google-site-verification meta tag only when GOOGLE_SITE_VERIFICATION is set' do
+      allow(ENV).to receive(:[]).and_call_original
+      verification_tags = lambda do |value|
+        allow(ENV).to receive(:[]).with('GOOGLE_SITE_VERIFICATION').and_return(value)
+        get root_path
+        expect(response).to have_http_status(:ok)
+        response.parsed_body.css('meta[name="google-site-verification"]')
+      end
+
+      set = verification_tags.call('test-verification-token')
+      expect(set.size).to eq(1)
+      expect(set.first['content']).to eq('test-verification-token')
+
+      expect(verification_tags.call(nil)).to be_empty
+      expect(verification_tags.call('')).to be_empty
+    end
   end
 
   describe 'static pages' do
