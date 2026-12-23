@@ -575,6 +575,7 @@ describe("offline_bite_controller", () => {
     it("stays there for a waiting fish when today's undo swaps the tally", async () => {
       online(false)
       tap()
+      await later(3_000)
       $("#bite_tally").outerHTML = tallyHtml(0, "Removed the last catch.")
       await settle()
       expect(undoButton().disabled).toBe(false)
