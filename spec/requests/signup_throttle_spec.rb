@@ -36,6 +36,7 @@ RSpec.describe 'Signup rate limiting', type: :request do
     post user_registration_path, params: signup_params
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('registrations/ip')
     expect(response.body).to include('Skipper needs a breather')
   end
 
@@ -51,6 +52,7 @@ RSpec.describe 'Signup rate limiting', type: :request do
       post "#{user_registration_path}#{suffix}", params: signup_params
 
       expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq('registrations/ip')
     end
   end
 end

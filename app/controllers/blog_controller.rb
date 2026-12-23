@@ -17,8 +17,9 @@ class BlogController < BasePublicController
 
   def index
     cache_public 1.hour
-    @posts = BlogPost.published
+    @sort = BlogPost::SORTS.include?(params[:sort]) ? params[:sort] : BlogPost::DEFAULT_SORT
     @view_totals = BlogPageView.totals
+    @posts = BlogPost.sorted(BlogPost.published, @sort, @view_totals)
   end
 
   def show
@@ -41,7 +42,6 @@ class BlogController < BasePublicController
   # asking not to be tracked (the privacy policy honours Do Not Track and
   # Global Privacy Control).
   def countable_view?
-    !current_user&.admin? && !BlogPageView.bot?(request.user_agent) &&
-      request.headers['DNT'] != '1' && request.headers['Sec-GPC'] != '1'
+    !current_user&.admin? && !BlogPageView.bot?(request.user_agent) && !privacy_signal?
   end
 end

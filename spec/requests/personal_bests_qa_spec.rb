@@ -153,16 +153,18 @@ RSpec.describe 'Personal bests (QA)', type: :request do
       expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
     end
 
-    it "the owner's own profile timeline shows no chip and runs no ranking query" do
+    # Edited in place by S2F-152: the profile timeline now shows the chip to
+    # the owner too (was "shows no chip and runs no ranking query").
+    it "the owner's own profile timeline shows the chip on their public PB in one ranking query" do
       log(length: 10, public: true)
-      log(length: 20, public: true)
+      pb = log(length: 20, public: true)
 
       queries = sql_queries { get profile_path(user, type: 'catches') }
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Black Crappie')
-      expect(response.body).not_to include('Personal best')
-      expect(queries.grep(/ROW_NUMBER|NULLS LAST/)).to be_empty
+      expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
+      expect(queries.grep(/ROW_NUMBER/).size).to eq(1)
     end
 
     it 'the PB catch page renders the chip once with the accessible name' do
@@ -173,6 +175,237 @@ RSpec.describe 'Personal bests (QA)', type: :request do
 
       expect(page.css('[aria-label="Personal best Black Crappie"]').size).to eq(1)
       expect(page.at_css('[aria-label="Personal best Black Crappie"]').text).to include('PB')
+    end
+
+    # S2F-154 (I-121): the two outcomes the anglers' reviewer held pct:25 on.
+    describe 'mixed measures (S2F-154)' do
+      let(:bass) { create(:fish, name: 'Largemouth Bass') }
+
+      it 'same length and heavier: the notice names length and weight of both catches' do
+        log(length: 18, fish: bass)
+        old = log(length: 22, weight: 6, fish: bass, at: Time.zone.local(2026, 12, 2))
+
+        post catches_path, params: catch_form(length: 22, weight: 7, fish: bass), headers: turbo_stream
+
+        created = user.catches.order(:id).last
+        expect(response.body)
+          .to include('New personal best Largemouth Bass: 22 in, 7 lb (was 22 in, 6 lb, December 2026).')
+        expect(stream_replacements).to eq(["catch_#{old.id}"])
+        expect(chip_frame_ids).to eq(["catch_#{created.id}"])
+
+        post catches_path, params: catch_form(length: 22, weight: 7, fish: bass)
+        expect(flash[:notice]).to eq('Catch was successfully logged. Ties your personal best Largemouth Bass: 22 in.')
+      end
+
+      it 'a length-only catch after a weight-only best: no notice line, the chip stays on the weighed catch' do
+        weighed = log(weight: 5)
+        log(weight: 3)
+
+        post catches_path, params: catch_form(length: 9), headers: turbo_stream
+
+        expect(response.body).not_to include('personal best')
+        expect(stream_replacements).to be_empty
+        expect(chip_frame_ids).to be_empty
+
+        post catches_path, params: catch_form(length: 99)
+        expect(flash[:notice]).to eq('Catch was successfully logged.')
+
+        get catches_path
+        expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+      end
+
+      it 'a length-only catch as the second measured catch gives the chip to the weight-only one' do
+        weighed = log(weight: 5)
+
+        post catches_path, params: catch_form(length: 9), headers: turbo_stream
+
+        expect(response.body).not_to include('personal best')
+        expect(stream_replacements).to eq(["catch_#{weighed.id}"])
+        expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+      end
+    end
+  end
+
+  # S2F-152 QA: the chip on other anglers' views (feed, profile, catch page),
+  # beyond the developer's examples in feed/profiles/catches request specs.
+  describe 'S2F-152: the chip for the crew' do
+    let(:crew_viewer) { create(:user) }
+
+    it 'signed out: GET /catches/:id of a public PB redirects to sign in and shows no chip' do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+
+      get catch_path(pb)
+
+      expect(response).to redirect_to(new_user_session_path)
+      expect(response.body).not_to include('Personal best')
+    end
+
+    it "a viewer the owner blocked cannot open the owner's public PB page" do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+      user.block(crew_viewer)
+      sign_in crew_viewer
+
+      get catch_path(pb)
+
+      # HTML answers a hidden record with the app's "Record not found" redirect.
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:alert]).to eq('Record not found')
+      expect(response.body).not_to include('Personal best')
+    end
+
+    it "a stranger (no follow) sees the chip on another angler's public PB page" do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+      sign_in crew_viewer
+
+      get catch_path(pb)
+
+      expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
+    end
+
+    it 'in the feed, the same public catch carries the chip for the crew but not for an owner ' \
+       'whose private catch beats it' do
+      log(length: 10, public: true)
+      shown = log(length: 15, public: true)
+      log(length: 22, public: false)
+      crew_viewer.follow(user)
+
+      sign_in crew_viewer
+      get feed_path(type: 'catches')
+      expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+      expect(response.body).not_to include('22.0 in')
+
+      sign_in user
+      get feed_path(type: 'catches')
+      expect(response.body).to include("catch_#{shown.id}")
+      expect(chip_frame_ids).to be_empty
+    end
+
+    it "a crew member's reported bigger catch is hidden from the feed and the chip sits on the next public best" do
+      log(length: 10, public: true)
+      next_best = log(length: 15, public: true)
+      reported = log(length: 25, public: true)
+      create(:report, reportable: reported, user: other)
+      crew_viewer.follow(user)
+      sign_in crew_viewer
+
+      get feed_path(type: 'catches')
+
+      expect(response.body).not_to include("catch_#{reported.id}")
+      expect(chip_frame_ids).to eq(["catch_#{next_best.id}"])
+    end
+
+    it 'unpublishing the public PB moves the chip for others to the next public best (Judge line)' do
+      log(length: 10, public: true)
+      runner_up = log(length: 15, public: true)
+      pb = log(length: 20, public: true)
+      pb.update!(public: false)
+      sign_in crew_viewer
+
+      get profile_path(user, type: 'catches')
+
+      expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
+      expect(response.body).not_to include("catch_#{pb.id}")
+    end
+
+    it 'unmeasured public catches do not count toward the two-catch minimum for others' do
+      shown = log(length: 15, public: true)
+      log(public: true)
+      sign_in crew_viewer
+
+      get profile_path(user, type: 'catches')
+
+      expect(response.body).to include("catch_#{shown.id}")
+      expect(chip_frame_ids).to be_empty
+    end
+
+    it 'the app (Turbo Native) feed shows the chip on a crew PB' do
+      log(length: 10, public: true)
+      pb = log(length: 20, public: true)
+      crew_viewer.follow(user)
+      sign_in crew_viewer
+
+      get feed_path(type: 'catches'), headers: native_ua
+
+      expect(response).to have_http_status(:ok)
+      expect(chip_frame_ids).to eq(["catch_#{pb.id}"])
+    end
+
+    it 'a later feed page (seed and anchor carried) marks a crew PB that sits there' do
+      pb = log(length: 30, public: true, at: 1.year.ago)
+      24.times { |i| log(length: 10 + (i % 5), public: true, at: i.hours.ago) }
+      crew_viewer.follow(user)
+      sign_in crew_viewer
+      anchor = Time.current.to_i
+
+      pages = [1, 2].map do |number|
+        get feed_path(type: 'catches', page: number, seed: 7, at: anchor)
+        expect(response).to have_http_status(:ok)
+        [page.css('turbo-frame[id^="catch_"]').pluck('id'), chip_frame_ids]
+      end
+
+      on_page = pages.find { |ids, _| ids.include?("catch_#{pb.id}") }
+      expect(on_page.last).to eq(["catch_#{pb.id}"])
+      expect(pages.sum { |_, chips| chips.size }).to eq(1)
+      expect(pages.flat_map(&:first).uniq.size).to eq(25)
+    end
+
+    # S2F-151 x S2F-152: the owner's "Your species" list and the crew's chip
+    # coexist. The list ranks everything for the owner; the crew never gets the
+    # list and ranks on public catches only.
+    context 'with the owner\'s Your species list (S2F-151)' do
+      let!(:public_small) { log(length: 10, public: true) }
+      let!(:public_best) { log(length: 15, public: true) }
+      let!(:private_best) { log(length: 22, public: false, notes: 'QA secret lunker') }
+
+      before { crew_viewer.follow(user) }
+
+      def species_best_links = page.css('details#your_species a').pluck('href')
+
+      it 'the owner\'s list and logbook chip both point at the private best' do
+        sign_in user
+
+        get catches_path
+
+        expect(species_best_links).to eq([catch_path(private_best)])
+        expect(page.at_css('details#your_species').text).to include('22 in')
+        expect(chip_frame_ids).to eq(["catch_#{private_best.id}"])
+      end
+
+      it 'the crew sees the chip on the public best and no species list or private best anywhere' do
+        sign_in crew_viewer
+
+        [feed_path, feed_path(type: 'catches'), profile_path(user), profile_path(user, type: 'catches'),
+         catch_path(public_best)].each do |path|
+          get path
+          expect(response).to have_http_status(:ok), path
+          expect(page.at_css('details#your_species')).to be_nil, path
+          expect(chip_frame_ids).to eq(["catch_#{public_best.id}"]), path
+          expect(response.body).not_to include("catch_#{private_best.id}", '22.0 in', '22 in', 'QA secret lunker')
+        end
+      end
+
+      it 'the crew member\'s own logbook lists only their own species' do
+        log(owner: crew_viewer, fish: perch, length: 8)
+        sign_in crew_viewer
+
+        get catches_path
+
+        expect(page.css('details#your_species li').map { |row| row.text.squish }).to all(start_with('Yellow Perch'))
+        expect(page.css('details#your_species li').size).to eq(1)
+        expect(response.body).not_to include(catch_path(private_best), catch_path(public_best))
+      end
+
+      it 'following the owner\'s species link as the crew does not open the private best' do
+        sign_in crew_viewer
+
+        get catch_path(private_best)
+
+        expect(response).to have_http_status(:redirect)
+        expect(response.body).not_to include('Personal best', 'QA secret lunker')
+      end
     end
   end
 end

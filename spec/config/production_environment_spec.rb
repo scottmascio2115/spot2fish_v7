@@ -33,7 +33,8 @@ RSpec.describe 'config/environments/production.rb' do
       'LOG_FORMAT' => 'plain',
       'RAILS_LOG_LEVEL' => 'debug',
       'ACTIVE_JOB_QUEUE_ADAPTER' => 'async',
-      'ALLOWED_HOSTS' => 'www.example.test, .example.test'
+      'ALLOWED_HOSTS' => 'www.example.test, .example.test',
+      'TURNSTILE_SECRET_KEY' => 'probe-turnstile-secret'
     },
     legacy_password: { 'password' => 'probe-legacy-password' }
   }
@@ -87,7 +88,8 @@ RSpec.describe 'config/environments/production.rb' do
       'report_deprecations' => config.active_support.report_deprecations,
       'attributes_for_inspect' => Array(ActiveRecord::Base.attributes_for_inspect).map(&:to_s),
       'silence_healthcheck_path' => config.silence_healthcheck_path,
-      'dev_login_route' => dev_login_route
+      'dev_login_route' => dev_login_route,
+      'turnstile_configured' => TurnstileVerifier.configured?
     }
   RUBY
 
@@ -203,6 +205,13 @@ RSpec.describe 'config/environments/production.rb' do
       'attributes_for_inspect' => ['id'],
       'silence_healthcheck_path' => '/up'
     )
+  end
+
+  # S2F-139: config.x.turnstile_disabled is set only by the test environment.
+  # Unset, config.x answers an empty (truthy) options object, not nil, so the
+  # switch must not read as "disabled" here.
+  it 'enforces Turnstile once a secret key is set (the test-only off switch is not set)' do
+    expect(boot(:overrides)['turnstile_configured']).to be(true)
   end
 
   it 'does not mount the dev login route' do

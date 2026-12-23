@@ -132,6 +132,7 @@ features:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
       - spec/models/spot_visibility_spec.rb
+      - spec/models/concerns/location_refresh_spec.rb
       - spec/models/spot_share_spec.rb
       - spec/controllers/spots_controller_spec.rb
       - spec/requests/spots_spec.rb
@@ -174,7 +175,10 @@ features:
       the panel and whether SpotsController#show records the viewer as shown
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
-      state's link carries from=spot_patterns.
+      state's link carries from=spot_patterns. "Personal best here" ranks with
+      PersonalBests.best_of over the angler's catches at the spot (S2F-154:
+      by weight when one of them is weight-only) and names the measure
+      SpotPatterns#personal_best_measure says ranked.
       want_to_try (S2F-083): owner-only mark, all flag reads in WantToTry;
       chip only where callers pass want_to_try_chip: true (My Spots, spot page,
       create/update streams; never the feed, trips or public pages). The form
@@ -221,6 +225,7 @@ features:
       - lib/tasks/trips.rake
       - app/services/nws_forecast.rb
       - app/services/trip_forecast.rb
+      - app/assets/stylesheets/components/_trip_forecast.scss
       - db/migrate/20261218100000_add_trip_forecast_seen_at_to_users.rb
     specs:
       - spec/models/trip_spec.rb
@@ -230,6 +235,7 @@ features:
       - spec/system/trips_spec.rb
       - spec/tasks/trips_backfill_creators_spec.rb
       - spec/javascript/controllers/flatpickr_controller.test.js
+      - spec/javascript/controllers/flatpickr_controller_mobile.test.js
       - spec/javascript/controllers/combobox_controller.test.js
       - spec/services/nws_forecast_spec.rb
       - spec/services/trip_forecast_spec.rb
@@ -241,7 +247,8 @@ features:
       No invites and no AI: the switched-off invite jobs and trip summary email
       were deleted (S2F-071).
       NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
-      TripForecast (S2F-081): first 5 spots by name, periods on trip days in
+      TripForecast (S2F-081): first 5 spots by name (Trip#ordered_spots; the trip
+      page's spot cards use the same order, S2F-155), periods on trip days in
       the spot's local time, an 8 s NWS budget per frame and a stop after one
       slow unavailable answer; the frame shows spot names only, and 404s
       without calling NWS outside the 7-day window. GET and HEAD are throttled
@@ -249,6 +256,10 @@ features:
       A frame that renders marks the member as shown (S2F-082:
       TripForecast.mark_shown!, users.trip_forecast_seen_at via update_column,
       at most hourly); the trip page, a 404 and a 429 record nothing.
+      The card (S2F-155, components/_trip_forecast.scss, tokens only): one
+      <details> title row per spot with a forecast, only the first open; an
+      unavailable spot is one line; period rows are unbulleted name + details
+      (TripForecast::Line).
 
   - id: catches
     name: Catch logbook and species catalog data
@@ -341,11 +352,22 @@ features:
       list!"); update, undo and the spot form's catch pinning never do.
       Personal bests (S2F-150): PersonalBests ranks an angler's measured
       catches of a species (length, weight, newer, id), computed at render
-      time, never stored; SpotPatterns uses the same sort key. Behind
-      personal_bests: catches#index and the owner's own catches#show set
-      @personal_bests (one query a page) and the card shows a PB chip
-      (CatchesHelper#personal_best_chip?, never a lookup of its own, so no
-      chip and no query in the feed or on profiles); create/update/destroy
+      time, never stored. Mixed-measures rule (S2F-154): a species with a
+      weight-only catch ranks by weight (weight, length, newer, id), so a
+      length-only catch never takes the chip from or announces over a
+      weighed one; the measure is decided per (angler, species) over the
+      rows the viewer may rank (BOOL_OR window in PersonalBests.winners,
+      still one query) and ORDER_SQL's Ruby twin is PersonalBests.best_of,
+      which SpotPatterns uses. A heavier fish of the same length names both
+      measures (PersonalBests::Announcement). Behind
+      personal_bests: catches#index and catches#show set @personal_bests (one
+      query a page) and the card shows a PB chip
+      (CatchesHelper#personal_best_chip?, never a lookup of its own);
+      S2F-152: the feed, the profile timeline and catches#show show the chip
+      to other viewers too, via PersonalBests.for_viewer /
+      for_catches(catches, viewer:), where a non-owner ranks only the owner's
+      public, not-under-review measured catches (winner and two-catch count),
+      the owner the full ranking; create/update/destroy
       wrap the save in PersonalBests::Change for the "New personal best" /
       "Ties your personal best" notice line and stream-replace the cards
       whose PB status changed.
@@ -475,6 +497,9 @@ features:
       catch privacy and Spot.visible_to(viewer) as WHERE clauses on its one
       query per type, so an item reported, made private or blocked mid-scroll
       drops (a short page; never refilled, never duplicated).
+      @personal_bests sits next to @comment_preload; computed after
+      composition, from the page's Catch items only, so it never changes the
+      page or its order (S2F-152, flag personal_bests for the viewer).
       WelcomeBack (caller: WelcomeBackCard#welcome_back_card in FeedController, the welcome-back
       card, S2F-021; flag welcome_back; fresh HTML "All" loads only, never
       ?type= or paged requests, and it never touches seed/at/sources/items;
@@ -512,6 +537,7 @@ features:
     specs:
       - spec/requests/discover_spec.rb
       - spec/services/angler_ranker_spec.rb
+      - spec/services/angler_stats_spec.rb
       - spec/services/angler_search_spec.rb
       - spec/system/anglers_directory_spec.rb
     skills: [feed]
@@ -640,6 +666,8 @@ features:
     skills: [frontend]
     notes: >-
       Render avatars with avatar_tag. Uploads go through photo moderation.
+      The timeline sets @personal_bests after @comment_preload (PB chip on
+      public catches, one query a page, none for a blocked angler; S2F-152).
       The Emails fieldset posts user[email_preferences][<type>] = "0"/"1"
       (hidden "0" first). EmailPreferences::SWITCH_FLAGS maps each type
       to the flag that shows its switch (winback -> winback_email,
@@ -681,6 +709,7 @@ features:
       - spec/mailers/ai_mailer_spec.rb
       - spec/requests/ai_spec.rb
       - spec/requests/ai_spend_limits_spec.rb
+      - spec/requests/ai_throttle_spec.rb
       - spec/requests/ai_cap_evasion_spec.rb
       - spec/requests/landing_and_chat_query_count_spec.rb
       - spec/lib/azure_service_spec.rb
@@ -733,6 +762,7 @@ features:
       - spec/models/concerns/photo_moderatable_spec.rb
       - spec/requests/photo_uploads_spec.rb
       - spec/services/photo_location_scrubber_spec.rb
+      - spec/services/png_chunk_checksums_spec.rb
       - spec/services/stored_photo_location_scrub_spec.rb
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
@@ -748,6 +778,7 @@ features:
       - spec/requests/reports_limit_spec.rb
       - spec/requests/admin_reports_query_growth_spec.rb
       - spec/helpers/reports_helper_spec.rb
+      - spec/services/report_queue_preload_spec.rb
       - spec/system/moderation_spec.rb
       - spec/javascript/controllers/removals_controller.test.js
     skills: [admin]
@@ -1004,6 +1035,7 @@ features:
     routes: [/, /fishing-spots, /fishing-spots/map, /fishing-spots/state/:state, /fishing-spots/:slug, /fish, /fish/:slug, /fishing-spot-finder, /best-times-to-fish, /faq, /sitemap.xml, /terms-and-conditions, /privacy-policy]
     code:
       - app/controllers/base_public_controller.rb
+      - app/controllers/concerns/privacy_signal.rb
       - app/controllers/home_controller.rb
       - app/controllers/public_spots_controller.rb
       - app/controllers/fish_controller.rb
@@ -1033,11 +1065,16 @@ features:
       - lib/tasks/spot_slugs.rake
     specs:
       - spec/controllers/home_controller_spec.rb
+      - spec/controllers/base_public_controller_spec.rb
+      - spec/controllers/concerns/privacy_signal_spec.rb
+      - spec/requests/analytics_signal_spec.rb
       - spec/models/spot_seo_spec.rb
+      - spec/lib/us_states_spec.rb
       - spec/services/public_spot_search_spec.rb
       - spec/services/moon_phase_spec.rb
       - spec/services/winter_species_notes_spec.rb
       - spec/helpers/fish_helper_spec.rb
+      - spec/helpers/home_helper_spec.rb
       - spec/helpers/seo_helper_spec.rb
       - spec/requests/home_spec.rb
       - spec/requests/public_spots_spec.rb
@@ -1055,6 +1092,12 @@ features:
     notes: >-
       Every public surface must build on Spot.publicly_listed and fuzzed
       coordinates. Copy refresh: /seo-refresh (work/seo/).
+      A browser that sends DNT: 1 or Sec-GPC: 1 (PrivacySignal#privacy_signal?,
+      on every controller and view) gets no Google Analytics or Plausible, as
+      the privacy policy says. So every response names both headers in Vary
+      (Back reuses even a private stored copy), the public pages' ETag includes
+      the signal, and layouts/_turbo_meta adds a tracked tag so Turbo reloads
+      once when the signal changes.
 
   - id: agentic_flow
     name: Agentic workflow showcase page
@@ -1095,7 +1138,8 @@ features:
       Posts are Markdown files in content/blog/; the weekly LinkedIn post links
       the newest one. View counts (BlogPageView): one per visitor per day per
       page, posts and the index, shown under a post's title from 100 views and
-      on /admin always.
+      on /admin always. Readers can sort the index newest first (default),
+      oldest first or by most views (?sort=oldest, ?sort=views).
     routes: [/blog, /blog/:slug, /blog/views, /blog/:slug/views]
     code:
       - app/controllers/blog_controller.rb
@@ -1129,7 +1173,9 @@ features:
       never the IP, browser string or a cookie (privacy policy "Blog view
       counts"). The index count is admin-only; a post's count prints under its
       title from BlogPageView::PUBLIC_THRESHOLD (100, Scott 2026-12-21), up to
-      an hour stale behind cache_public. Admin panel: admin/dashboard/_blog_views
+      an hour stale behind cache_public. The most-views order uses every post's
+      true total, so it shows the ranking, not the number, of posts below the
+      threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
       (AdminMetrics#blog_view_stats).
 
   - id: starter_feed
@@ -1182,6 +1228,7 @@ features:
       - spec/requests/well_known_spec.rb
       - spec/system/native_app_variant_spec.rb
       - spec/javascript/controllers/bridge_*.test.js
+      - e2e/journeys.spec.ts
     skills: [ios]
     notes: >-
       Swift lives in ios/Spot2fish/ and is not compiled by bin/verify; run
@@ -1189,6 +1236,10 @@ features:
       tabs in parallel, so a native form's CSRF token can come from a session
       that lost the cookie race: ApplicationController#verified_request?
       accepts native requests whose Origin or Sec-Fetch-Site says same-origin.
+      The journey "iOS app variant: ..." in e2e/journeys.spec.ts walks feed,
+      spots, a spot, /menu, Account settings and Skipper under the Turbo Native
+      user agent (NATIVE_USER_AGENT in e2e/support/journey.ts), with a web-UA
+      control step.
 
   - id: onboarding
     name: Onboarding tour
@@ -1339,6 +1390,7 @@ features:
       - lib/allowed_hosts.rb
       - lib/app_revision.rb
       - lib/cache_error_reporter.rb
+      - lib/env_number.rb
       - lib/feature_flag.rb
       - lib/redis_config.rb
       - lib/smoke_gate.rb
@@ -1357,9 +1409,12 @@ features:
       - spec/jobs/retry_policy_spec.rb
       - spec/lib/allowed_hosts_spec.rb
       - spec/lib/cache_error_reporter_spec.rb
+      - spec/lib/env_number_spec.rb
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
+      - spec/lib/db_integrity/safe_constraints_spec.rb
       - spec/models/user_smoke_test_spec.rb
+      - spec/models/concerns/smoke_account_spec.rb
       - spec/models/join_table_constraints_spec.rb
       - spec/migrations/**
       - spec/queue/**
@@ -1404,7 +1459,15 @@ features:
       explicit gems (bundled, not default, since 3.4). spec/support/ruby_deprecation_guard.rb
       turns on Ruby deprecation warnings in the suite and raises on one located in
       our code (spec/config/ruby_deprecation_guard_spec.rb).
+      Numeric boot variables (SOLID_QUEUE_SHUTDOWN_TIMEOUT, SENTRY_TRACES_SAMPLE_RATE,
+      JOB_THREADS, JOB_CONCURRENCY) go through EnvNumber (lib/env_number.rb, loaded
+      by config/application.rb before queue.yml and database.yml render): a blank
+      value is the default, a non-number or out-of-range one falls back to the
+      default with a one-line stderr warning naming the variable, never the value.
       Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
       spec/agent_loop/flag_registry_spec.rb) and bin/flag moves it a stage.
+      docs/env_vars.yml is the list of environment variables the app reads
+      (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
+      keeps it in sync with the code under app/, config/, lib/ and the Procfile.
