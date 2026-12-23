@@ -1,7 +1,7 @@
 ---
 id: S2F-160
 title: A shared catch link opens a no-login page for that catch, and stops working the moment the catch should be hidden
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-160-public-catch-share-page
 depends_on: [S2F-150, S2F-163]   # S2F-150 (PR 386) adds app/helpers/catches_helper.rb, named in the flag entry; S2F-163 adds remember_signup_ref
@@ -112,6 +112,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: changes in batch B (PR 440, head `baa0a02e`), 1 finding: `CI gate` red from the known trips date bug on phones (S2F-185) and iOS UI without a result; code approved, no edit needed
 - 2026-12-23 qa: pass (batch B) on PR 440 head `baa0a02e`: the four cards together in the running app, desktop and phone, light and dark; no tests added; `CI gate` red only on the known mobile trips journey, iOS UI still running
 - 2026-12-23 conflict-resolver: batch B (PR 440) caught up with batch A `a46a1e43` and main `a290526f` (PR 438): head `e623edc7`; one conflict, `spec/services/personal_bests/change_spec.rb`, both sides' examples kept; `application.css` limit back to 21,000 (it is 20,853); quick checks and journeys pass, trips included; catch-up not clean
+- 2026-12-23 reviewer: approve in batch B (PR 440, round 2, head `e623edc7`), 0 findings: `CI gate` green with iOS UI; catch-up with main `a290526f` leaves this card's lines unchanged
+- 2026-12-23 risk-scorer: batch B (PR 440, head `e623edc7`, base `a46a1e43`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 150/150, 0 gaps, `CI gate` success; for Scott to merge, after PR 437
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -187,12 +189,18 @@ Verdict: changes. The only reason is the red `CI gate`; the code is approved as 
 Review-only principles (the card's diff is unchanged, so these stand from rounds 4 and 5): 1 ok; 2 ok; 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok; 12 ok.
 
 ### Batch B (2026-12-23)
-Verdict: changes, 1 finding: the red `CI gate`. The code is approved as it stands and needs no edit. PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`, base `aee1f63f0997bd8b3d34c0ad05751850f585324c` (PR 437).
+Verdict: approve, 0 findings (round 2). PR 440, head `e623edc702200d3534ae75499a6b89cf253df599`, base `a46a1e437d29a0fedd8daa28717efb287cad6673` (PR 437, with main `a290526f`). `CI gate` is `success` on that exact head: all 12 workflows that apply passed on attempt 1, iOS UI included.
+History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red `CI gate` (trips date bug on phones, iOS UI without a result); code approved. Closed: S2F-185 is in the base and iOS UI passed. The round 1 results below still stand.
 
-1. **`CI gate` is `failure` on this head** (run 51222529944), for two reasons:
-   - CI, Playwright e2e: 258 passed, 1 failed, `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing", phone only. The date picker throws in `buildMonthSwitch` when the picked date (today + 9 days, 1 January) is in another year. This is the known date bug (branch of S2F-185); the batch touches neither that journey nor the picker.
-   - iOS UI (run 51222529963): **no result**. Attempt 1 was cancelled at 02:07Z, attempt 2 was still queued when read (02:11Z).
-   Done: S2F-185's fix in the base, iOS UI green, `CI gate` `success` on the new head.
+**Catch-up `baa0a02e..e623edc7`**
+- Diff identity: every added and removed line of the batch is the same, in the same order, as in `aee1f63f..baa0a02e`, except one: `script/bundle_budget.mjs` sets `application.css` back from main's 21,100 to 21,000. `bin/catch-up-check` says "not clean" (one conflict, eight files changed on both sides), so this was read and run, not carried over.
+- Budget: a tightening. The stylesheet fits (20.9 of 21.0 kB) with the trip forecast styles in it.
+- `PersonalBests::Change`: main's `by_weight` and S2F-162's load-once list are both there. Undoing the ranking argument, the list, or its reset each fails a spec. `change_spec.rb` holds both sides' examples.
+- `CatchesController#show` is unchanged: `for_viewer`, then `offer_share`.
+- Share button with the new ranking, tried in a throwaway spec: a first weight-only catch moves the chip between two other cards. The save's answer replaces both, each with its Share button and the right chip; a private catch gets no button; deleting the catch moves the chip back the same way. Main did not change the catch card itself.
+- Ran in a scratch copy: 2,237 examples, 0 failures, 14 pending (Azurite, green in CI); 327 JS tests; 56 Playwright tests (blog, share, personal bests, trips, privacy signal), all passed, with an older Chromium than the new Playwright version asks for. CI used the right one.
+
+**Round 1**
 - This card's lines all survived. The hand-merged flag entry, route coverage and backdoor lists hold both sides.
 - With S2F-168 and S2F-170: a visit to a working link goes through `SignupRef`, so the signal also stops and forgets the word `catch_share`; `no-store` stays, `Vary` names both signal headers. In Chromium with `DNT: 1`, Turbo visits into and out of the page load it once more in full, then stop: no loop.
 - New stylesheet and long-city wrap: see S2F-162's Batch B note.
@@ -286,18 +294,27 @@ Verdict: pass
 Screenshots: `tmp/visual/S2F-160/` (`baseline/`, `branch/`, `guest-main/`, `guest-branch/`), and `/mnt/project-files/catch-share-link/share-page-desktop.png` and `share-page-phone.png` (2x).
 
 ## Risk
-Round 5, 2026-12-22, head `baa0291efe4c01474b432310e0519125043136f0`, base `origin/main` `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22` (`work/` files only).
-History: round 1 (`64a2f73d`): hard_stop/high, 62/62, `gate_integrity` only, gate success; rounds 2 to 4 (`9c3a1f43`, `882c0f22`, `59c3df1c`): same score, gate still running when read.
+Batch B, 2026-12-23: PR 440 (S2F-160, 161, 162, 167, one release), head `e623edc702200d3534ae75499a6b89cf253df599`, base PR 437's head `a46a1e437d29a0fedd8daa28717efb287cad6673`. One score for the whole diff. History: card branch rounds 1 to 5 (PR 408, `64a2f73d` to `baa0291e`): hard_stop/high, 62/62, `gate_integrity` only.
 
 Verdict: hard_stop
 
-- Tier high, 65 structural points: auth 20 and config 15 (`config/initializers/rack_attack.rb`), routes 5 (`config/routes.rb`), size 25 (1,210 lines, 27 files).
-- Changed-line coverage 100% (62/62), tier needs 95%. Branch arms 16/16.
-- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml`, the one appended `catch_share_link` entry (`class: privacy`). `## Log` records Scott's approval on 2026-12-21; the releaser re-checks it, this score does not clear it.
-- Test gaps: none. The added and removed lines against main are the same as in round 4.
-- CI on the head, read 2026-12-22 20:16Z: `CI gate` **still running**, not green. No check has failed; RSpec (system and non-system), Playwright, XCUITest and some others have not finished. Do not release until `CI gate` reads success on this head; a failed gate makes this `red`.
-- Local run: a subset (card specs, `catches_spec.rb`, `rack_attack_throttles_spec.rb`, `spec/routing`): 1,339 examples, 0 failures. The whole suite is left to CI.
+- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml` (one appended entry, `catch_share_link`, `class: privacy`). Scott merges this one himself.
+- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 67 files, 3,499 lines.
+- Changed-line coverage 100% (150/150), tier needs 95%. Gaps: none.
+- CI on the head: `CI gate` success (26 check runs succeeded, none failed).
+- Local run: a subset (the batch's non-system specs, `spec/routing`, the throttle guard): 1,655 examples, 0 failures, 14 pending. System, Azurite and JS tests are CI's.
+- Re-score after PR 437 merges and PR 440 moves to `main`, if the head changes.
 
-Not gaps, still open:
-- Catch-up is not clean (`## Conflicts`); `## Review` round 6 approved `59c3df1c`, the same patch as this head.
-- The two LOW privacy findings are due before or with S2F-162 (`## Privacy`).
+Before pressing merge (Scott):
+1. PR 440's base is still PR 437's branch. Merge 437 first and check that 440 then targets `main` with a green `CI gate`. Merging it now would put it into 437.
+2. Live even with the flag off: a pasted share link gets a fixed post card and is never fetched (S2F-167); blog and share pages have their own stylesheets; a new `/c/` limit of 120 a minute per address; the `/c/` routes (404 while off).
+3. The flag is off unless `FEATURE_CATCH_SHARE_LINK` is set on Heroku (not checked here). It is asked about the catch's angler.
+4. Anyone holding a link sees species, size, date, display name, city and state of a public spot, and the photo once screened safe. No expiry; making the catch private is the off switch, and making it public again revives the same link. Copies already fetched by chat apps cannot be recalled.
+5. A block only applies to a signed-in viewer: signed out, the blocked person sees the page. The page has no report button.
+6. The photo has its file metadata stripped; what the picture itself shows of the place is not checked.
+7. Under 18 by birth date: no link. No birth date on the account: may share (your choice of 2026-12-21).
+8. Before widening past admins: tap Share in the iOS app on a real phone; check whether Google Analytics measures outbound clicks (it would send a link's token); publish the policy (PR 418, open).
+9. Not tested: real share sheet and iOS app, Safari, Firefox, screen readers, real chat previews, the real analytics script, `pct:25`. The privacy audits read the card branches, not the combined batch.
+10. Open, rare: deleting a catch in the instant its photo copy is first made can leave the files in storage, or answer 500.
+11. The flag entry's `code` list omits `catch_share/rules.rb` (where the flag is asked), `catch_cards.rb` and `share_controller.js`.
+12. Undo: turning the flag off kills every link and button; item 2's changes need a code rollback. This batch has no migration.

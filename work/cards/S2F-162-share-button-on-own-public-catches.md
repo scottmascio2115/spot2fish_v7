@@ -1,7 +1,7 @@
 ---
 id: S2F-162
 title: Anglers get a Share button on their own public catches
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-162-share-button-on-own-public-catches
 depends_on: [S2F-160, S2F-161, S2F-150, S2F-167]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: hard_stop/high
 pr: 415
 ---
 
@@ -88,6 +88,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: changes in batch B (PR 440, head `baa0a02e`), 1 finding: `CI gate` red from the known trips date bug on phones (S2F-185) and iOS UI without a result; code approved, no edit needed
 - 2026-12-23 qa: pass (batch B) on PR 440 head `baa0a02e`: the four cards together in the running app, desktop and phone, light and dark; no tests added; `CI gate` red only on the known mobile trips journey, iOS UI still running
 - 2026-12-23 conflict-resolver: batch B (PR 440) caught up with batch A `a46a1e43` and main `a290526f` (PR 438): head `e623edc7`; one conflict, `spec/services/personal_bests/change_spec.rb`, both sides' examples kept; `application.css` limit back to 21,000 (it is 20,853); quick checks and journeys pass, trips included; catch-up not clean
+- 2026-12-23 reviewer: approve in batch B (PR 440, round 2, head `e623edc7`), 0 findings: `CI gate` green with iOS UI; catch-up with main `a290526f` leaves this card's lines unchanged
+- 2026-12-23 risk-scorer: batch B (PR 440, head `e623edc7`, base `a46a1e43`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 150/150, 0 gaps, `CI gate` success; for Scott to merge, after PR 437
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -182,13 +184,18 @@ History: round 1, changes on `2ed8ebb1`: `CI gate` red only because no macOS run
 Review-only principles: 1 ok; 2 n/a; 3 n/a (none added); 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok (fails with the old layout); 10 ok; 11 ok (journey runs at phone and desktop width; no system spec); 12 ok
 
 ### Batch B (2026-12-23)
-Verdict: changes, 1 finding: the red `CI gate`. The code is approved as it stands and needs no edit. PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`, base `aee1f63f0997bd8b3d34c0ad05751850f585324c` (PR 437).
+Verdict: approve, 0 findings (round 2). PR 440, head `e623edc702200d3534ae75499a6b89cf253df599`, base `a46a1e437d29a0fedd8daa28717efb287cad6673` (PR 437, with main `a290526f`). `CI gate` is `success` on that exact head: all 12 workflows that apply passed on attempt 1, iOS UI included.
+History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red `CI gate` (trips date bug on phones, iOS UI without a result); code approved. Closed: S2F-185 is in the base and iOS UI passed. The round 1 results below still stand.
 
-1. **`CI gate` is `failure` on this head** (run 51222529944), for two reasons:
-   - CI, Playwright e2e: 258 passed, 1 failed, `e2e/journeys.spec.ts:662` "trips: create with spots, only the creator can delete, invites send nothing", phone only. The date picker throws in `buildMonthSwitch` when the picked date (today + 9 days, 1 January) is in another year. This is the known date bug (branch of S2F-185); the batch touches neither that journey nor the picker.
-   - iOS UI (run 51222529963): **no result**. Attempt 1 was cancelled at 02:07Z, attempt 2 was still queued when read (02:11Z).
-   Done: S2F-185's fix in the base, iOS UI green, `CI gate` `success` on the new head.
+**Catch-up `baa0a02e..e623edc7`**
+- Diff identity: every added and removed line of the batch is the same, in the same order, as in `aee1f63f..baa0a02e`, except one: `script/bundle_budget.mjs` sets `application.css` back from main's 21,100 to 21,000. `bin/catch-up-check` says "not clean" (one conflict, eight files changed on both sides), so this was read and run, not carried over.
+- Budget: a tightening. The stylesheet fits (20.9 of 21.0 kB) with the trip forecast styles in it.
+- `PersonalBests::Change`: main's `by_weight` and S2F-162's load-once list are both there. Undoing the ranking argument, the list, or its reset each fails a spec. `change_spec.rb` holds both sides' examples.
+- `CatchesController#show` is unchanged: `for_viewer`, then `offer_share`.
+- Share button with the new ranking, tried in a throwaway spec: a first weight-only catch moves the chip between two other cards. The save's answer replaces both, each with its Share button and the right chip; a private catch gets no button; deleting the catch moves the chip back the same way. Main did not change the catch card itself.
+- Ran in a scratch copy: 2,237 examples, 0 failures, 14 pending (Azurite, green in CI); 327 JS tests; 56 Playwright tests (blog, share, personal bests, trips, privacy signal), all passed, with an older Chromium than the new Playwright version asks for. CI used the right one.
 
+**Round 1**
 **A. The combination (`aee1f63f..3787444d`)**: ok. All four heads are ancestors, and a line-by-line comparison finds no lost line; what differs is only the hand-resolved places.
 - `CatchesController#show` keeps `for_viewer` and `offer_share`. Specs fail if either is undone (4 and 2 failures).
 - With S2F-168, S2F-170 and S2F-172: nothing found that only the combination could cause. Details in the other three cards.
@@ -206,6 +213,7 @@ Verdict: changes, 1 finding: the red `CI gate`. The code is approved as it stand
 **Optional**
 1. `app/views/agentic_flows/show.html.erb:4`: still tracked `reload`, so every Turbo visit to or from that page loads it twice, blog included. It was so before; `dynamic` would end it.
 2. Turbo waits at most 2 seconds for a new stylesheet; on a slower connection the blog can show unstyled for a moment. Accepted.
+3. `app/controllers/concerns/catch_cards.rb:3-7`: the comment says the feed and profiles show no PB chip. Since S2F-152 they do (`feed_controller.rb:44`, `profiles_controller.rb:36`); only the Share button is missing there.
 
 Review-only principles (batch): 1 ok; 2 ok; 3 n/a (no check disabled); 4 n/a; 5 ok; 6 ok; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok (journeys on phone and desktop; no system spec); 12 ok
 
@@ -302,3 +310,16 @@ Catch-up: not clean
 - the card's diff of `app/services/catch_share.rb`, `docs/app_map.yml` and `spec/services/catch_share_spec.rb` differs after the catch-up
 
 History: 2026-12-22 S2F-161 and S2F-167 merged in, resolved.
+
+## Risk
+Batch B, 2026-12-23: PR 440 (S2F-160, 161, 162, 167, one release), head `e623edc702200d3534ae75499a6b89cf253df599`, base PR 437's head `a46a1e437d29a0fedd8daa28717efb287cad6673`. One score for the whole diff. No earlier rounds.
+
+Verdict: hard_stop
+
+- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml` (one appended entry, `catch_share_link`, `class: privacy`). Scott merges this one himself.
+- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 67 files, 3,499 lines.
+- Changed-line coverage 100% (150/150), tier needs 95%. Gaps: none.
+- CI on the head: `CI gate` success (26 check runs succeeded, none failed).
+- Local run: a subset (the batch's non-system specs, `spec/routing`, the throttle guard): 1,655 examples, 0 failures, 14 pending. System, Azurite and JS tests are CI's.
+- Re-score after PR 437 merges and PR 440 moves to `main`, if the head changes.
+- What Scott should know before merging is listed under `## Risk` in the S2F-160 card.
