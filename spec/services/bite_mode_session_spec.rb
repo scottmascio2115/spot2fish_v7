@@ -81,6 +81,13 @@ RSpec.describe BiteModeSession do
       expect(short_summary(two.length - 1)).to eq('4 fish: 2 Lingcod, +2 more')
     end
 
+    it 'counts every fish of a species it leaves out that was caught more than once' do
+      ['Lingcod', 'Greater Amberjack', 'Smallmouth Bass'].each { |name| log(Fish.find_by!(name:)) }
+      one = '7 fish: 3 Lingcod, +4 more'
+
+      expect(short_summary(one.length)).to eq(one)
+    end
+
     it 'is the total alone when not even one species fits' do
       expect(short_summary('4 fish: 2 Lingcod, +2 more'.length - 1)).to eq('4 fish this session')
     end
