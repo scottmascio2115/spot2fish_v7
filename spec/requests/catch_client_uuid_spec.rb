@@ -362,6 +362,14 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       expect(flash.to_h).to be_empty
     end
 
+    it 'asks no page for angler_id: only a sent catch and an undo are read as JSON' do
+      [catches_path, bite_catches_path(spot_id: spot.id)].each do |page|
+        sign_in user # the refused request below never sends a session cookie
+        get page, headers: json
+        expect(response).to have_http_status(:not_acceptable)
+      end
+    end
+
     it 'turning bite_mode off strands no fish' do
       flag_off!(:bite_mode)
 
@@ -566,6 +574,15 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       expect_both_refused(:forbidden, 'suspended', on_bite: { spot_id: 0 }, on_form: [{}, { spot_id: 0 }])
     end
 
+    it 'a suspended poster using a page form is told on the page, as before' do
+      suspend!(user)
+      sign_in user
+
+      expect { [bite(headers: turbo), form(headers: turbo)] }.not_to change(Catch, :count)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include('Your account is under review')
+    end
+
     it "a spot not one of the angler's is spot_gone" do
       sign_in user
       stranger = create(:user)
@@ -630,8 +647,11 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
     it 'a form save with no catch fields is invalid' do
       sign_in user
 
-      [nil, 'text'].each do |fields|
-        expect { form({ catch: fields }) }.not_to change(Catch, :count)
+      [nil, 'text', {}].each do |fields|
+        # A JSON body: a form encoding cannot send an empty hash.
+        expect do
+          post catches_path, params: { client_uuid: uuid, angler_id: user.id, catch: fields }, as: :json
+        end.not_to change(Catch, :count)
         expect_refusal(:unprocessable_content, 'invalid')
         expect(body['messages']).to eq(['Catch is missing'])
       end
