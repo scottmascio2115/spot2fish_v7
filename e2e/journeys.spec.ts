@@ -73,6 +73,20 @@ async function pickTripDate(page: Page, field: 'start_date' | 'end_date', value:
   await expect(page.locator(`#trip_${field}`)).toHaveValue(value);
 }
 
+// S2F-210 (delete_confirm): clicks a Delete link that asks first, answers
+// Turbo's confirm dialog, and returns the question it asked. Playwright would
+// dismiss an unanswered dialog on its own, so the answer is always explicit.
+async function answerDeleteConfirm(page: Page, link: Locator, answer: 'accept' | 'dismiss'): Promise<string> {
+  let asked = '';
+  page.once('dialog', async (dialog) => {
+    asked = dialog.message();
+    await (answer === 'accept' ? dialog.accept() : dialog.dismiss());
+  });
+  await link.click();
+  await expect.poll(() => asked, `${link} asked nothing before deleting`).not.toBe('');
+  return asked;
+}
+
 test.describe('angler journeys', () => {
   test('new angler: sign up, confirm, accept terms, tour, profile and avatar', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
@@ -473,7 +487,8 @@ test.describe('angler journeys', () => {
 
     // Delete: gone for the owner, the other angler and the public page.
     await owner.getByRole('link', { name: /edit/i }).first().click();
-    await owner.getByRole('link', { name: /delete .* fishing spot/i }).click();
+    // S2F-210 (delete_confirm): the link asks first; this journey accepts.
+    await answerDeleteConfirm(owner, owner.getByRole('link', { name: /delete .* fishing spot/i }), 'accept');
     await expectFlash(owner, 'Spot was successfully destroyed.');
     await owner.goto('/spots');
     await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toHaveCount(0);
@@ -762,7 +777,8 @@ test.describe('angler journeys', () => {
 
     // The creator can.
     await creator.reload();
-    await creator.getByRole('link', { name: /delete .* trip/i }).click();
+    // S2F-210 (delete_confirm): the link asks first; this journey accepts.
+    await answerDeleteConfirm(creator, creator.getByRole('link', { name: /delete .* trip/i }), 'accept');
     await expectFlash(creator, 'Trip was successfully destroyed.');
     await creator.goto('/trips');
     await expect(creator.getByText(tripName)).toHaveCount(0);
@@ -1432,7 +1448,7 @@ test.describe('angler journeys', () => {
     await expect(deleteCatch).toBeVisible();
     await expect(angler).toHaveURL(/\/catches$/);
     await angler.evaluate(() => { (window as unknown as { sameDocument?: boolean }).sameDocument = true; });
-    // There is no confirm today (I-096); if one is added, accept it. Neither is asserted.
+    // The confirm (S2F-210, delete_confirm) is accepted here; "delete catch asks first" asserts it.
     angler.once('dialog', (dialog) => dialog.accept());
     await deleteCatch.click();
 
@@ -1471,6 +1487,108 @@ test.describe('angler journeys', () => {
       await expect(page).toHaveURL(/\/spots$/);
       await expectFlash(page, 'Record not found');
     }
+  });
+
+  // S2F-210 (delete_confirm, I-096): Delete catch, Delete (spot) and Delete
+  // trip ask "are you sure?" first. Dismissed, nothing is deleted and the page
+  // stays; accepted, the record is deleted as before. The e2e app runs with
+  // every flag on (test environment), so these walk the flag-on path.
+  test('delete catch asks first', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id: fishId, name: species } = fish as { id: number; name: string };
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: `Confirm Catch Pond ${run}`,
+      lat: 28.5, long: -81.4, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const bait = `Confirm bait ${run}`;
+    const { id } = await backdoor<{ id: number }>('recent_catch', { user_id: anglers.angler.id, spot_id: spot.id,
+      fish_id: fishId, bait, minutes_ago: 30 });
+    const catchPath = `/catches/${id}`;
+    const angler = await signedInPage(browser, anglers.angler);
+
+    await angler.goto(`${catchPath}/edit`);
+    const deleteCatch = angler.getByRole('link', { name: /Delete catch/ });
+    await expect(deleteCatch).toBeVisible();
+
+    // Dismissed: the edit page stays and the catch is still in the logbook.
+    expect(await answerDeleteConfirm(angler, deleteCatch, 'dismiss')).toBe("Delete this catch? This can't be undone.");
+    await expect(angler).toHaveURL(new RegExp(`${catchPath}/edit$`));
+    await expect(deleteCatch).toBeVisible();
+    await angler.goto('/catches');
+    await expect(angler.locator(`turbo-frame#catch_${id}`)).toBeVisible();
+    await angler.goto(catchPath);
+    await expect(angler).toHaveURL(new RegExp(`${catchPath}$`));
+    await expect(angler.getByText(species).first()).toBeVisible();
+
+    // Accepted: deleted as before; its URL answers like an id that never existed.
+    await angler.goto(`${catchPath}/edit`);
+    expect(await answerDeleteConfirm(angler, deleteCatch, 'accept')).toBe("Delete this catch? This can't be undone.");
+    await expectFlash(angler, 'Catch was successfully deleted.');
+    await angler.goto('/catches');
+    await expect(angler.getByRole('link', { name: /log a catch|log your first catch/i }).first()).toBeVisible();
+    await expect(angler.locator(`turbo-frame#catch_${id}`)).toHaveCount(0);
+    await angler.goto(catchPath);
+    await expect(angler).toHaveURL(/\/spots$/);
+    await expectFlash(angler, 'Record not found');
+  });
+
+  test('delete spot asks first', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }]);
+    const name = `Confirm Spot ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name, lat: 28.5,
+      long: -81.4, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const owner = await signedInPage(browser, anglers.owner);
+    const editPath = `/spots/${spot.id}/edit`;
+
+    await owner.goto(editPath);
+    const deleteSpot = owner.getByRole('link', { name: /delete .* fishing spot/i });
+    await expect(deleteSpot).toBeVisible();
+
+    // Dismissed: the edit page stays and the spot is still listed.
+    expect(await answerDeleteConfirm(owner, deleteSpot, 'dismiss')).toBe("Delete this spot? This can't be undone.");
+    await expect(owner).toHaveURL(new RegExp(`${editPath}$`));
+    await expect(deleteSpot).toBeVisible();
+    await owner.goto('/spots');
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toHaveCount(1);
+
+    // Accepted: deleted as before.
+    await owner.goto(editPath);
+    expect(await answerDeleteConfirm(owner, deleteSpot, 'accept')).toBe("Delete this spot? This can't be undone.");
+    await expectFlash(owner, 'Spot was successfully destroyed.');
+    await owner.goto('/spots');
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toHaveCount(0);
+    await owner.goto(`/spots/${spot.id}`);
+    await expectFlash(owner, 'Record not found');
+  });
+
+  test('delete trip asks first', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }]);
+    const tripName = `Confirm Trip ${run}`;
+    const { id } = await backdoor<{ id: number }>('trip', { name: tripName, creator_id: anglers.creator.id, spots: [],
+      start_in_days: 7, end_in_days: 8 });
+    const tripPath = `/trips/${id}`;
+    const creator = await signedInPage(browser, anglers.creator);
+
+    await creator.goto(tripPath);
+    const deleteTrip = creator.getByRole('link', { name: /delete .* trip/i });
+    await expect(deleteTrip).toBeVisible();
+
+    // Dismissed: the trip page stays and the trip is still listed.
+    expect(await answerDeleteConfirm(creator, deleteTrip, 'dismiss')).toBe("Delete this trip? This can't be undone.");
+    await expect(creator).toHaveURL(new RegExp(`${tripPath}$`));
+    await expect(deleteTrip).toBeVisible();
+    await creator.goto('/trips');
+    await expect(creator.locator('turbo-frame[id^="trip_"]').filter({ hasText: tripName })).toBeVisible();
+
+    // Accepted: deleted as before.
+    await creator.goto(tripPath);
+    expect(await answerDeleteConfirm(creator, deleteTrip, 'accept')).toBe("Delete this trip? This can't be undone.");
+    await expectFlash(creator, 'Trip was successfully destroyed.');
+    await creator.goto('/trips');
+    await expect(creator.getByText(tripName)).toHaveCount(0);
+    await creator.goto(tripPath);
+    await expectFlash(creator, 'Record not found');
   });
 
   test('admin: dashboard, analytics, reports queue; everyone else is refused', async ({ browser }, testInfo) => {

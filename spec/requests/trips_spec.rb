@@ -357,6 +357,29 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).to include('Delete Legacy Trip')
       end
 
+      # S2F-210 (delete_confirm): the trip's Delete link asks first; with the flag off it is as before.
+      describe 'the Delete trip link' do
+        let(:trip) { create(:trip, users: [user], creator: user, name: 'Doomed') }
+        let(:delete_link) { response.parsed_body.at_css(%(a[href="#{trip_path(trip)}"][data-turbo-method="delete"])) }
+
+        it 'asks "Delete this trip?" before deleting with delete_confirm on' do
+          get trip_path(trip)
+
+          expect(delete_link.text).to include('Delete Doomed Trip')
+          expect(delete_link['data-turbo-confirm']).to eq("Delete this trip? This can't be undone.")
+        end
+
+        it 'renders without a confirm, as before, with delete_confirm off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:delete_confirm, anything).and_return(false)
+
+          get trip_path(trip)
+
+          expect(delete_link.text).to include('Delete Doomed Trip')
+          expect(delete_link.attributes.keys).to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
+        end
+      end
+
       # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query per spot on main; this
       # card (S2F-155) only orders them and leaves the partial alone.
       it "shows the trip's spot cards in name order", :allow_n_plus_one do

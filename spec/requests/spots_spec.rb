@@ -322,6 +322,29 @@ RSpec.describe 'Spots', type: :request do
     end
 
     describe 'GET /spots/:id/edit' do
+      # S2F-210 (delete_confirm): the spot's Delete link asks first; with the flag off it is as before.
+      describe 'the Delete spot link' do
+        let(:spot) { create(:spot, users: [user], name: 'Doomed Pond') }
+        let(:delete_link) { response.parsed_body.at_css(%(a[href="#{spot_path(spot)}"][data-turbo-method="delete"])) }
+
+        it 'asks "Delete this spot?" before deleting with delete_confirm on' do
+          get edit_spot_path(spot)
+
+          expect(delete_link.text).to include('Delete Doomed Pond Fishing Spot')
+          expect(delete_link['data-turbo-confirm']).to eq("Delete this spot? This can't be undone.")
+        end
+
+        it 'renders without a confirm, as before, with delete_confirm off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:delete_confirm, anything).and_return(false)
+
+          get edit_spot_path(spot)
+
+          expect(delete_link.text).to include('Delete Doomed Pond Fishing Spot')
+          expect(delete_link.attributes.keys).to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
+        end
+      end
+
       it 'checks only the catches already pinned to the spot' do
         spot = create(:spot, users: [user])
         pinned = create(:catch, user: user, spot: spot)
