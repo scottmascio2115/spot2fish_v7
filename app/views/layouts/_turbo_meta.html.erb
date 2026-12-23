@@ -17,3 +17,7 @@
 <% if content_for?(:turbo_root) %>
   <meta name="turbo-root" content="<%= content_for(:turbo_root) %>">
 <% end %>
+<%# And with :turbo_visit_control "reload", a Turbo visit to it is one too. %>
+<% if content_for?(:turbo_visit_control) %>
+  <meta name="turbo-visit-control" content="<%= content_for(:turbo_visit_control) %>">
+<% end %>
