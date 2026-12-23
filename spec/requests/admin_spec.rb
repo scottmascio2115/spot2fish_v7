@@ -18,24 +18,36 @@ RSpec.describe 'Admin', type: :request do
       expect(response.body).to include('Admin: Access Denied')
     end
 
-    # /sentry_test raises on purpose (to confirm Sentry wiring); only admins
-    # should be able to trigger it.
-    it 'hides the Sentry test endpoint from a non-admin' do
+    # /admin/sentry_test raises on purpose (to confirm Sentry wiring); only
+    # admins should be able to trigger it, through the same gate as every
+    # admin page.
+    it 'refuses the Sentry test endpoint to a non-admin like every admin page' do
       sign_in create(:user)
 
-      expect { get sentry_test_path }.not_to raise_error
-      expect(response).to have_http_status(:not_found)
+      expect { get '/admin/sentry_test' }.not_to raise_error
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq('Admin: Access Denied')
     end
 
     it 'sends a guest hitting the Sentry test endpoint to sign in' do
-      get sentry_test_path
+      expect { get '/admin/sentry_test' }.not_to raise_error
       expect(response).to redirect_to(new_user_session_path)
     end
 
     it 'still raises the Sentry test error for an admin' do
       sign_in create(:user, :admin)
 
-      expect { get sentry_test_path }.to raise_error(RuntimeError, 'This is a test error for Sentry.')
+      expect { get '/admin/sentry_test' }.to raise_error(RuntimeError, 'This is a test error for Sentry.')
+    end
+
+    it 'redirects the old /sentry_test address to /admin/sentry_test' do
+      [nil, create(:user), create(:user, :admin)].each do |user|
+        sign_in user if user
+
+        expect { get '/sentry_test?lat=27.951234' }.not_to raise_error
+        expect(response).to have_http_status(:moved_permanently)
+        expect(response.location).to eq('http://www.example.com/admin/sentry_test')
+      end
     end
 
     it 'gates the reports queue behind admin access' do
