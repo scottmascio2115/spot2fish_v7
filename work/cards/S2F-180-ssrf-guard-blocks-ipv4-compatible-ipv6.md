@@ -1,7 +1,7 @@
 ---
 id: S2F-180
 title: A pasted link that resolves to an IPv4-compatible or IPv4-translated IPv6 address (::127.0.0.1, ::ffff:0:a9fe:a9fe) is never fetched
-status: rolled_back
+status: released
 idea: I-118
 branch: card/S2F-180-ssrf-guard-blocks-ipv4-compatible-ipv6
 depends_on: [S2F-142]   # S2F-142 arrives in batch PR 411 (claude/test-batch-2026-12-22) with the "known gap (I-118)" examples this card flips

@@ -1,7 +1,7 @@
 ---
 id: S2F-139
 title: A blank TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY or GOOGLE_KEY no longer switches the CAPTCHA off or empties the Maps key; the credentials are used instead
-status: ready_to_release
+status: deploying
 idea: I-097
 branch: card/S2F-139-blank-env-falls-back-to-credentials
 depends_on: [S2F-125, S2F-121, S2F-123]   # S2F-125 (PR 380): flips its known-gap examples · S2F-121: its "forces Turnstile off" example changes with test.rb · S2F-123: docs/env_vars.yml read_in for TURNSTILE_* changes

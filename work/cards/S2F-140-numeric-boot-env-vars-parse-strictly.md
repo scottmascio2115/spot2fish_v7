@@ -1,7 +1,7 @@
 ---
 id: S2F-140
 title: A mistyped shutdown timeout, Sentry sample rate or job thread/process count falls back to its default with a boot warning instead of a silent wrong value
-status: ready_to_release
+status: deploying
 idea: I-098
 branch: card/S2F-140-numeric-boot-env-vars
 depends_on: [S2F-124]   # PR 384: flips its known-gap examples in spec/config/boot_env_spec.rb and spec/initializers/sentry_spec.rb
