@@ -65,6 +65,96 @@ module PhotoMetadata
     ].join
   end
 
+  # One entry of the GPS directory built by gps_block: `number` is the
+  # entry's value count. A `value` longer than four bytes is stored outside
+  # the directory and pointed to; a shorter one sits in the entry's value
+  # field. `pointer` (an offset from the header, or :tail for the first byte
+  # of the block's tail) is written into the value field instead, for
+  # examples about where that field points.
+  GpsEntry = Struct.new(:tag, :type, :number, :value, :pointer, keyword_init: true) do
+    def out_of_line? = pointer.nil? && value.bytesize > 4
+  end
+
+  # A block built by gps_block and where its parts are, as offsets into
+  # `data`: `gps_directory` covers the entry count and the entries,
+  # `value_ranges` holds each entry's out-of-line value (nil for the others).
+  GpsLayout = Struct.new(:data, :gps_directory, :value_ranges, :tail, keyword_init: true)
+
+  BYTE = 1
+  ASCII = 2
+  RATIONAL = 5
+  UNDEFINED = 7
+
+  # Lays out a TIFF block byte by byte: header, `gap`, a first directory
+  # pointing at the GPS directory, then the GPS directory and its out-of-line
+  # values (values first when `values_first`), then `tail`.
+  class GpsBlockBuilder
+    def initialize(entries, options)
+      @entries = entries
+      @options = options
+      @short, @long = options[:order] == :little ? %w[v V] : %w[n N]
+      @gap = options[:gap].b
+    end
+
+    def build(tail)
+      GpsLayout.new(data: head + body + tail.b, gps_directory: gps_at...(gps_at + 2 + (12 * @entries.size)),
+                    value_ranges: value_ranges, tail: tail_at)
+    end
+
+    private
+
+    def values_first? = @options[:values_first]
+    def next_ifd = @options[:next_ifd]
+    def first_ifd = 8 + @gap.bytesize
+    def directory_size = 2 + (12 * @entries.size) + (next_ifd.nil? ? 0 : 4)
+    def values_at = values_first? ? first_ifd + 18 : first_ifd + 18 + directory_size
+    def gps_at = values_first? ? values_at + values.bytesize : first_ifd + 18
+    def tail_at = first_ifd + 18 + directory_size + values.bytesize
+    def next_ifd_field = next_ifd.nil? ? '' : [next_ifd].pack(@long)
+    def body = values_first? ? values + directory : directory + values
+    def values = @entries.select(&:out_of_line?).map { |entry| entry.value.b }.join
+    def entry_head(tag, type, length) = [tag, type, length].pack("#{@short}#{@short}#{@long}")
+
+    def head
+      (@options[:order] == :little ? "II*\x00" : "MM\x00*").b + [first_ifd].pack(@long) + @gap + [1].pack(@short) +
+        entry_head(PhotoMetadata::GPS_TAG, 4, 1) + [gps_at, 0].pack(@long * 2)
+    end
+
+    def value_ranges
+      cursor = values_at
+      @entries.map do |entry|
+        next unless entry.out_of_line?
+
+        (cursor...(cursor += entry.value.bytesize))
+      end
+    end
+
+    def directory
+      fields = @entries.zip(value_ranges).map do |entry, range|
+        entry_head(entry.tag, entry.type, entry.number) + field(entry, range)
+      end
+      [@options[:claimed]].pack(@short) + fields.join + next_ifd_field
+    end
+
+    def field(entry, range)
+      return [entry.pointer == :tail ? tail_at : entry.pointer].pack(@long) if entry.pointer
+      return [range.begin].pack(@long) if range
+
+      entry.value.b.ljust(4, "\x00")
+    end
+  end
+
+  # A GPS block for specs that name every byte range. `claimed` is the entry
+  # count the GPS directory claims; `next_ifd: nil` leaves out the GPS
+  # directory's trailing next-directory offset; `values_first` stores the
+  # values before the GPS directory, so the directory is the last thing in
+  # the block (with `next_ifd: nil`); `gap` is put between the header and the
+  # first directory.
+  def gps_block(entries, tail: '', **layout)
+    options = { order: :little, claimed: entries.size, next_ifd: 0, values_first: false, gap: '' }.merge(layout)
+    GpsBlockBuilder.new(entries, options).build(tail)
+  end
+
   def png_checksums_valid?(data)
     data = data.b
     offset = 8

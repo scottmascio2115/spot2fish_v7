@@ -6,10 +6,13 @@ require 'httparty'
 # bot-prone entry points — self-service signup and guest Skipper — before we
 # create a User or spend money on an Azure call.
 #
-# When no secret key is configured (development, test, CI without keys),
-# verification is skipped and returns true so local flows and specs aren't
-# blocked. Enforcement only kicks in once TURNSTILE_SECRET_KEY (or the
-# :turnstile credentials) are set, which is the case in production.
+# When no secret key is configured (development, CI without keys),
+# verification is skipped and returns true so local flows aren't blocked.
+# Enforcement kicks in once TURNSTILE_SECRET_KEY or the :turnstile credentials
+# are set, which is the case in production. A blank or whitespace-only
+# variable counts as unset and falls back to the credentials. The test
+# environment switches Turnstile off with config.x.turnstile_disabled
+# (config/environments/test.rb), whatever the keys.
 class TurnstileVerifier
   include HTTParty
 
@@ -35,15 +38,19 @@ class TurnstileVerifier
     false
   end
 
+  # An unset config.x key answers an empty (truthy) options object, not nil,
+  # so only an explicit true switches Turnstile off.
   def self.configured?
-    secret_key.present?
+    Rails.configuration.x.turnstile_disabled != true && secret_key.present?
   end
 
   def self.site_key
-    ENV.fetch('TURNSTILE_SITE_KEY', nil) || Rails.application.credentials.dig(:turnstile, :site_key)
+    ENV.fetch('TURNSTILE_SITE_KEY', nil).presence ||
+      Rails.application.credentials.dig(:turnstile, :site_key).presence
   end
 
   def self.secret_key
-    ENV.fetch('TURNSTILE_SECRET_KEY', nil) || Rails.application.credentials.dig(:turnstile, :secret_key)
+    ENV.fetch('TURNSTILE_SECRET_KEY', nil).presence ||
+      Rails.application.credentials.dig(:turnstile, :secret_key).presence
   end
 end
