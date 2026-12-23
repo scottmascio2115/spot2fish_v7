@@ -312,6 +312,8 @@ features:
       - spec/requests/bite_mode_spec.rb
       - spec/requests/bite_mode_qa_spec.rb
       - spec/requests/catch_client_uuid_spec.rb
+      - spec/controllers/concerns/client_catch_answers_spec.rb
+      - spec/controllers/concerns/catch_form_from_phone_spec.rb
       - spec/services/client_catch_spec.rb
       - spec/migrations/add_client_uuid_and_sent_late_to_catches_spec.rb
       - spec/services/bite_mode_species_spec.rb
