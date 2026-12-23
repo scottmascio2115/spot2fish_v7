@@ -1502,6 +1502,11 @@ test.describe('angler journeys', () => {
     const biteMode = admin.locator('#bite-mode');
     await expect(biteMode.getByRole('heading', { name: 'Bite mode', exact: true })).toBeVisible();
     await expect(biteMode).toContainText('Catches per angler who logged');
+    // S2F-204: the catches sent late panel (counts only) shows whatever the offline_catch_queue flag stage.
+    const lateCatches = admin.locator('#late-catches');
+    await expect(lateCatches.getByRole('heading', { name: 'Catches sent late', exact: true })).toBeVisible();
+    await expect(lateCatches).toContainText('Anglers who sent one');
+    await expect(lateCatches.getByRole('heading', { name: 'By week', exact: true })).toBeVisible();
     // S2F-062: the what works here panel (counts only) shows whatever the flag stage.
     const spotPatterns = admin.locator('#spot-patterns');
     await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();

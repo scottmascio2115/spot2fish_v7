@@ -916,7 +916,8 @@ features:
       non-official anglers only); counts
       only, a fixed number of aggregate queries. Rendered only by
       admin/dashboard/_winback (counts only, never per-angler rows), inside the
-      lapsed_anglers_admin flag check so flag-off runs none of them. The
+      lapsed_anglers_admin flag check so flag-off runs none of them
+      (weekly_active_anglers is also read once by _late_catches, unflagged). The
       /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
       "active" means the catch, spot or bite report definition only.
       WinbackAudience follows it only to take anglers out: a bite report in
@@ -936,6 +937,14 @@ features:
       in the last 7 days, AnglerActivity.anglers only; share_pct a whole
       percent, 0 with no catches) on every dashboard load, whatever the
       bite_mode flag stage.
+      Catches sent late panel (S2F-204, the offline_catch_queue metric):
+      admin/dashboard/_late_catches, right after the bite mode panel, renders
+      AdminMetrics#late_catch_stats (one aggregate query over catches.sent_late
+      and created_at, last 7 days, AnglerActivity.anglers only; late_pct a whole
+      percent, 0 with no catches) and #late_catches_per_week (two group_by_week
+      queries, zero-filled, newest week first, next to weekly_active_anglers) on
+      every dashboard load, whatever the flag stage. Late is the sent_late mark
+      only, never worked out from caught_at.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
