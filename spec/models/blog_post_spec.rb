@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('script/agent_loop/ai_tells').to_s
+require Rails.root.join('script/agent_loop/voice').to_s
 
 RSpec.describe BlogPost do
   describe 'the posts in content/blog' do
@@ -17,6 +18,12 @@ RSpec.describe BlogPost do
     it 'reads as Scott wrote it: none of the phrases that read as AI-written' do
       tells = described_class.all.to_h { |post| [File.basename(post.path), AgentLoop::AiTells.found(post.body + post.summary)] }
       expect(tells.reject { |_, list| list.empty? }).to eq({})
+    end
+
+    it 'sounds like the posts Scott approved (work/announcements/voice_reference.yml)' do
+      voice = AgentLoop::Voice.new
+      off = described_class.all.to_h { |post| [File.basename(post.path), voice.problems(post.body)] }
+      expect(off.reject { |_, list| list.empty? }).to eq({})
     end
 
     it 'numbers each post once in the series' do
