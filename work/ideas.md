@@ -761,6 +761,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence (2): 2026-12-19 on desktop too: [journeys-desktop] e2e/journeys.spec.ts:585, PR 354 head 71761a2 (S2F-084, no trips code), job 155720748907; same stall at the second `.nested-form-wrapper md-outlined-select`.
 - Value: medium  ·  Effort: S
 - Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
+- More evidence (2026-12-23, PR 446 head 0af16564, job 158742498776): the trips journey failed on mobile at journeys.spec.ts:691, one step later: the "Trip was successfully created." message never came. That change touches no trip code, and the journey passed 24 of 24 locally.
 
 ## I-082: An angler can always delete their own bite report
 - Kind: health

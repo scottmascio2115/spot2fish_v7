@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -102,10 +102,33 @@ The judge's "bite-mode queue" is split in two because it needs more than six cri
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/446
-- Head cac15140 (round 3, 2026-12-23), with origin/main 85343cba merged in (no conflicts). It is 50fc0d62 plus one new journey.
-- Quick checks on 50fc0d62: `bin/verify --fast` (3129 examples; 235 Vitest), `bin/lint`, `bin/tests-accompany-code`, `yarn test:coverage`, `bin/changed-lines-coverage --only js` (249 of 249 lines), `yarn budget`: all green. The offline queue, bite mode and helper specs are also green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day. `bin/risk-score`: `auto_merge`, tier medium, 35 points, no gaps.
-- `bin/e2e e2e/journeys.spec.ts -g "bite mode|bite-mode" --repeat-each=3`: 84 of 84 green, desktop and mobile, with the installed Chromium 1243 in place of 1259. The journey added after that and "nothing covers": 20 of 20 (5 repeats), and `bin/lint` again.
-- `CI gate`: **red on cac15140 and on 50fc0d62, only because XCUITest never ran.** Every other workflow is green on both, the full Playwright and RSpec suites included. GitHub had no macOS runner ("The job was not acquired by Runner of type hosted", 0 steps), and the automatic requeue got none either: four attempts in all. A re-run from this session is refused (403). To clear it, when macOS runners are available: re-run the failed job of "iOS UI" (run 51359732261), then "CI gate" (run 51359732288). XCUITest has not run on the round 3 code; no Swift test mentions bite mode.
+- Head 0af16564 (round 4, 2026-12-23). origin/main is still 85343cba, already merged in.
+- Quick checks on 0af16564: `bin/verify --fast` (3137 examples; 236 Vitest), `bin/lint`: green. `bin/changed-lines-coverage`: Ruby 11 of 11 lines on this head, JS 249 of 249 on 4ac0b8ca (no JS change since). `bin/tests-accompany-code` and `yarn budget` passed before the last refactor commit (Ruby and specs only). `short_summary` and offline queue specs also green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day. `bin/risk-score`: `auto_merge`, tier medium, 35 points, no gaps.
+- `bin/e2e e2e/journeys.spec.ts -g "bite mode|bite-mode" --repeat-each=2`: 64 of 64, desktop and mobile, with the installed Chromium 1243 in place of 1259.
+- `CI gate`: **red on 0af16564**, for two checks. Everything else that ran is green, RSpec, Vitest and every bite mode journey in CI included.
+  1. **Playwright e2e**: 266 passed, 1 failed: `journeys.spec.ts:691` "trips: create with spots..." [journeys-mobile], `expected flash Trip was successfully created. is not on the page` (job 158742498776). This card touches no trip code. The same journey run here: 24 of 24 (12 repeats, both viewports). I-081 is an open idea about the same journey, but it stalls one step earlier (after "Add Spot"). A submit click lost while the spot menu closes, I-081's unproven theory, would fit this too. I could not see the trace (the artifact host is blocked here), so the cause is not proven. **Add this run to I-081.**
+  2. **XCUITest**: a runner was found this time, but xcodebuild stopped before any test: `Unable to find a device matching the provided destination specifier` (job 158742497336, 0 tests run). So XCUITest has still not run on the round 3 or round 4 code.
+  Neither was re-run and nothing was pushed to get a new run.
+
+Round 4, answers to `## Visual` round 2 and optional item 1 of `## Review`:
+1. **Counts cut off: fixed, flag on only.** The counts, "Undo last" and "Logged ..." are now one box of four lines, the same height as before, with the text running beside and below the button. "2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Bass this session" shows whole at 360, 393 and 412 px.
+   - Longer counts (over 64 characters) become "9 fish: 2 Lingcod, 1 Greater Amberjack, +6 more". N is fish, not species, so the numbers add up to the total. Screen readers get the full list in the same live region, and the short one is hidden from them.
+   - The server shortens by characters, not by the real width, so 412 px and desktop also show "+N more" where a longer list would fit.
+   - How 64 was chosen: 40,000 random tallies of the real species list at 360 px, none too tall at 64 or 65; a few were at 66 and more. When "Logged ..." needs two lines ("First catch at a spot from your list!") the counts get 34 characters, measured the same way.
+   - If text is still too tall (a phone set to larger text, not tried), the box scrolls and the "Logged ..." line goes out of view first, not the counts.
+   - "Undo last" now comes before the counts in the page's order with the flag on, because it floats.
+2. **Buttons:** all three 100% tappable at the six sizes in "nothing covers a species button", and in "the counts are never cut off" at 360x640, 390x664, 393x727 and 412x839 with three and seven species. "The species buttons never move" passes.
+3. **Flag off:** the tally rendered with main's view and with this one is the same markup, before a catch and with eight species. No new screenshots were compared with the flag off.
+4. **Waiting line up to 2 seconds late: fixed.** Each tap keeps its own redraw; all are cleared when the page is left.
+5. Screenshots looked at: web and the iOS variant (its user agent in Chromium), light and dark, mainly at 360 px, before a tap, three species, eight species and one waiting; a sample at 393, 412 and 1280 px. Nothing cut, no overlap.
+
+Red first, round 4 (commit 79792997, before the code):
+- `bin/e2e e2e/journeys.spec.ts -g "nothing covers|counts are never"`: 3 failed. "nothing covers" [mobile], now also checking `.m3-bite-mode__summary`; "the counts are never cut off..." [mobile]: `Error: text cut off at 360, three species` (also 390, 393 and 412); [desktop and mobile]: `Expected: "8 fish: 2 Lingcod, ..., +4 more" Received: "2 Lingcod, 1 Greater Amberjack, ..."`. That journey's third species and the short text were changed when the limit became 64.
+- `bin/rspec spec/services/bite_mode_session_spec.rb spec/requests/offline_catch_queue_spec.rb`: 6 failures: `undefined method 'short_summary'` (4) and the two "when there are more than fit" examples. The "Want to try" one also had a mistake of its own (a double tap), fixed with the code. "flag off lists them all, once" and "shows counts that fit as they are, once" were green before; they guard.
+- Vitest "says the first tap is waiting after two seconds, however soon another follows": `expected [ '', ...(2) ] to deeply equal [ ...(3) ]`, the first being "1 waiting for signal."
+
+Round 4 files: `app/services/bite_mode_session.rb`, `app/views/bite_mode/_tally.html.erb`, `_bite_mode.scss`, `offline_bite_controller.js`, `docs/app_map.yml`, `e2e/support/backdoor/bite_history.rb` (can plant named species) and the specs. `bite_mode_session.rb` is not in the flag entry's list; it does not read the flag.
+Still open: optional item 2 of `## Review`, I-157 and QA finding 2.
 
 Round 3, answers to `## Visual`, `## QA` finding 1 and `## Privacy` LOW 3:
 1. **Mark Spot covering a species button: fixed, flag on only.** The bite page has no Mark Spot button (web and iOS), and reserves less room above the species buttons. The first one is now at 322 px in every state (it was 442). Share of buttons 1/2/3 that can be tapped, page at the top, spot name on one line:
@@ -120,7 +143,7 @@ Round 3, answers to `## Visual`, `## QA` finding 1 and `## Privacy` LOW 3:
 | 412x839 | 100/100/100 | 83/97/100 | 100/100/100 |
 
    "Every state" is before a tap, after one, one waiting, and undo refused offline. Main's button 1 figures after a catch varied from run to run (89, then 100, at 393x727), so do not read much into them. With a spot name on two lines, the flag-on page is 100/100/100 except at 360x640: 100/100/75, the same as main before a catch (main after one: 100/58/0). There the bottom bar covers the third button, not Mark Spot. Journey "a two-line spot name still leaves the buttons on a small phone" checks 360x640 and 390x664.
-   What it cost: with the flag on, the waiting line and "Logged ..." are 13 px instead of 14, the counts 14 instead of 16, and the spot's name 22 instead of 28. The counts have two lines beside "Undo last", so a tally of several species scrolls sooner than before.
+   What it cost: with the flag on, the waiting line and "Logged ..." are 13 px instead of 14, the counts 14 instead of 16, and the spot's name 22 instead of 28. The counts had two lines beside "Undo last"; round 4 replaced that.
    Flag off: button positions equal to main in all 24 measurements, and the 12 "before a catch" screenshots differ from main only in the test run's species names.
 2. **Waiting count after a quick reload: fixed.** The page now redraws the count 2 seconds after it opens, as it does after a tap.
 3. **LOW 3: fixed as proposed.** The sender tells the page only when it is still signed in as the angler whose fish it was.
@@ -160,12 +183,12 @@ Files: `app/javascript/offline_queue/{queue,sender}.js`, `app/javascript/control
 
 For the reviewer:
 1. **Unclear answers (orchestrator note on 5xx).** A 5xx, redirect or sign-in page ends the pass the first time a fish meets it; after that the sender moves on, so one bad fish cannot block the rest. After 3 such answers, or one refusal, the timer and taps leave that fish alone until a page load, the signal returning or a look at the page. No signal, a timeout and 429 keep retrying every 30 seconds.
-2. **The waiting area is two lines** (round 3; it was three). The criterion 5 text just fits at 360 px in 13 px type. It sits inside `.header`, so the existing assertion on the page's order stays unedited. The counts have a fixed two lines and scroll beyond that.
+2. **The waiting area is two lines** (round 3; it was three). The criterion 5 text just fits at 360 px in 13 px type. It sits inside `.header`, so the existing assertion on the page's order stays unedited. For the counts see round 4.
 3. **Undo of a fish saved on this page goes by its UUID**, not through the session undo, so a lost reply followed by a second press never removes a second fish. After a reload the page no longer knows the UUID and today's undo runs; there, a lost reply can still cost a second fish, as it can now.
 4. After an undo, the button is disabled for half a second, so a double tap takes back one fish.
 5. With `navigator.onLine` false nothing is sent, so those fish stay unattempted and Undo simply deletes them.
 6. **Known limits.** A bite page the browser had frozen in its back-forward cache gets no `storage` events, so a fish sent meanwhile is missed there until a tap or a reload. Not tried in the iOS app, where it matters that separate web views pass `storage` events to each other. After a reload, a fish tapped before a saved one but sent after it is the first Undo takes back, as the server's own undo does. If a request given up after 15 seconds is still on its way and lands after the undo, the fish would be logged; the server keeps no record of undone UUIDs.
-7. **Budgets.** `application.css` +40 B in total (21,135 B now, budget 21,140) after merging two pairs of duplicate rules. PR 440 lowers the same line, so expect a conflict there. `application.js` is 163,860 B of 165,000 B: round 2 added 358 B, so **1.1 kB is left for S2F-202 and S2F-203, not the 1.5 kB planned**. I trimmed what I could in this card's own code (a shared parser, a shorter UUID maker).
+7. **Budgets.** `application.css` +40 B in total (21,139 B now, budget 21,140: 1 byte left) after merging two pairs of duplicate rules. PR 440 lowers the same line, so expect a conflict there. `application.js` is 163,902 B of 165,000 B: round 2 added 358 B, so **1.1 kB is left for S2F-202 and S2F-203, not the 1.5 kB planned**. I trimmed what I could in this card's own code (a shared parser, a shorter UUID maker).
 8. Two existing assertions changed in place (Undo is disabled instead of absent), as the Judge lines allow. No example was removed. In round 2, this card's own `data-saved` assertions changed from true/false to the time.
 
 ## Review
