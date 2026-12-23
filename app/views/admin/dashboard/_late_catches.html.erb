@@ -1,0 +1,44 @@
+<%# Catches sent late (S2F-204). Counts only: no angler names, spots, species or
+    places (operations rule). Admin only and shown whatever the
+    offline_catch_queue flag stage: the counts are zero while it is off. %>
+<% stats = metrics.late_catch_stats %>
+<% active_anglers = metrics.weekly_active_anglers %>
+<section class="admin-section" id="late-catches">
+  <h2 class="admin-section__title">Catches sent late</h2>
+  <p class="admin-chart__hint">Catches that arrived in the last 7 days on a retry, or were logged with no signal. Old catches logged by hand are not late. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Catches sent late', number_with_delimiter(stats[:late])],
+         ['Share of all catches', "#{stats[:late_pct]}%"],
+         ['Anglers who sent one', number_with_delimiter(stats[:late_anglers])]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+  <%# Same gutter as the bite reports chart after its metric grid. %>
+  <div class="admin-chart" style="margin-top: 1.25rem;">
+    <h3 class="admin-chart__title">By week</h3>
+    <p class="admin-chart__hint">Last <%= AdminMetrics::WINBACK_WEEKS %> weeks, by the day the catch arrived. Active anglers logged a catch, saved a spot or posted a bite report that week.</p>
+    <%# Scrolls sideways on a phone, so it takes keyboard focus (axe scrollable-region-focusable). %>
+    <div class="m3-table-wrap" tabindex="0" role="region" aria-label="Catches sent late by week">
+      <table class="m3-table">
+        <thead>
+          <tr><th>Week of</th><th>Catches sent late</th><th>All catches</th><th>Weekly active anglers</th></tr>
+        </thead>
+        <tbody>
+          <% metrics.late_catches_per_week.sort_by { |week, _| week }.reverse_each do |week, row| %>
+            <tr>
+              <td><%= week.to_fs(:long) %></td>
+              <td><%= number_with_delimiter(row[:late]) %></td>
+              <td><%= number_with_delimiter(row[:all_catches]) %></td>
+              <td><%= number_with_delimiter(active_anglers.fetch(week, 0)) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
