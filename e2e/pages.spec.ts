@@ -272,6 +272,16 @@ test.describe('every public page, as a guest', () => {
     await expect(page.locator('script[src*="googletagmanager"], script[src*="plausible"]')).toHaveCount(0);
   });
 
+  // S2F-161. The photo behind such a link: an empty 404, with the same headers.
+  test('the photo of a shared-catch link that is not valid is an empty 404', async ({ request }) => {
+    const response = await request.get('/c/not-a-valid-link/photo');
+    expect(response.status()).toBe(404);
+    expect(response.headers()['x-robots-tag']).toBe('noindex, noarchive');
+    expect(response.headers()['cache-control']).toContain('no-store');
+    expect(response.headers()['referrer-policy']).toBe('strict-origin');
+    expect(await response.text()).toBe('');
+  });
+
   test('an address that does not exist is a 404, not an error', async ({ request }) => {
     expect((await request.get('/fishing-spots/no-such-spot-e2e')).status()).toBe(404);
     expect((await request.get('/fish/no-such-fish-e2e')).status()).toBe(404);

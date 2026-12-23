@@ -51,6 +51,23 @@ RSpec.describe 'Shared catch rate limiting', type: :request do
     expect(response).to have_http_status(:too_many_requests)
   end
 
+  it 'counts photo requests' do
+    record = create(:catch, :public, spot: nil)
+    attach_screened_photo(record)
+    page = catch_share_path(CatchShare.token_for(record))
+
+    60.times do
+      get page
+      get "#{page}/photo"
+      expect(response).to have_http_status(:ok)
+    end
+
+    ["#{page}/photo", "#{page}/photo.jpg", "#{page}/photo/", page].each do |path|
+      get path
+      expect(response).to have_http_status(:too_many_requests), path
+    end
+  end
+
   it 'does not count the logbook, whose path starts with the same letter' do
     121.times { get '/catches' }
 

@@ -208,6 +208,136 @@ RSpec.describe CatchShare do
     end
   end
 
+  describe '#photo' do
+    def photo
+      described_class.new(Catch.find(shared_catch.id)).photo
+    end
+
+    it 'photo is present only with a safe verdict for the current file' do
+      expect(photo).to be_nil
+
+      first = attach_screened_photo(shared_catch, verdict: nil)
+      expect(photo).to be_nil
+      %w[failed flagged].each do |status|
+        PhotoScreening.find_or_initialize_by(blob: first).update!(status: status)
+        expect(photo).to be_nil, status
+      end
+      PhotoScreening.record_verdict(first.id, safe: true)
+      expect(photo.blob).to eq(first)
+
+      # A verdict is about one file, not about the catch.
+      second = attach_screened_photo(shared_catch, verdict: nil)
+      expect(photo).to be_nil
+      PhotoScreening.record_verdict(second.id, safe: true)
+      expect(photo.blob).to eq(second)
+    end
+
+    it 'is there for every type a member may upload, and for no file a JPEG cannot be made from' do
+      blob = attach_screened_photo(shared_catch)
+      UploadedImage::ALLOWED_CONTENT_TYPES.each do |type|
+        blob.update_columns(content_type: type)
+        expect(photo).to be_present, type
+      end
+
+      blob.update_columns(content_type: 'application/octet-stream')
+      expect(photo).to be_nil
+    end
+
+    it 'is not shown unscreened where moderation is switched off' do
+      expect(ContentModerationService).not_to be_enabled
+      attach_screened_photo(shared_catch, verdict: nil)
+
+      expect(photo).to be_nil
+    end
+  end
+
+  # Active Storage saves a rendition's row first and uploads its file after. These
+  # step in between the two, where another request or a deletion can fall: no
+  # file may be left in storage that no row knows, for nothing would remove it.
+  describe '#photo_jpeg while a rendition is being uploaded' do
+    include ActiveJob::TestHelper
+
+    let!(:original) { attach_screened_photo(shared_catch) }
+    let(:service) { original.service }
+    let(:uploaded) { [] }
+
+    def photo_jpeg
+      described_class.new(Catch.find(shared_catch.id)).photo_jpeg
+    end
+
+    # Runs the block when the next upload is about to start, then lets it go on.
+    def before_next_upload(&step)
+      allow(service).to receive(:upload).and_wrap_original do |upload, key, *args, **options|
+        uploaded << key
+        pending_step = step
+        step = nil
+        pending_step&.call
+        upload.call(key, *args, **options)
+      end
+    end
+
+    def files_left
+      uploaded.uniq.select { |key| service.exist?(key) }
+    end
+
+    def delete_catch
+      perform_enqueued_jobs { shared_catch.reload.destroy! }
+    end
+
+    it 'gives a second request the photo too, and leaves one file that goes with the catch' do
+      second = nil
+      before_next_upload { perform_enqueued_jobs { second = photo_jpeg } }
+
+      first = photo_jpeg
+
+      expect(TestImages.jpeg?(first)).to be(true)
+      expect(second).to eq(first)
+      expect(files_left).to eq([original.variant_records.sole.image.blob.key])
+
+      delete_catch
+      expect(files_left).to be_empty
+    end
+
+    it 'leaves no file when the catch is deleted during the first upload' do
+      before_next_upload { delete_catch }
+
+      expect(photo_jpeg).to be_nil
+
+      expect(uploaded).to be_present
+      expect(files_left).to be_empty
+    end
+
+    it 'leaves no file when the catch is deleted while a lost rendition is made again' do
+      photo_jpeg
+      service.delete(original.variant_records.sole.image.blob.key)
+      before_next_upload { delete_catch }
+
+      expect(photo_jpeg).to be_nil
+
+      expect(uploaded).to be_present
+      expect(files_left).to be_empty
+    end
+
+    it 'shows nothing for a rendition whose file record was just removed' do
+      photo_jpeg
+      original.variant_records.sole.image.purge
+
+      expect(photo_jpeg).to be_nil
+    end
+
+    it 'keeps the size and checksum of the row true to a file that was made again' do
+      photo_jpeg
+      stored = original.variant_records.sole.image.blob
+      service.delete(stored.key)
+      stored.update_columns(checksum: 'of another ImageMagick', byte_size: 1)
+
+      jpeg = photo_jpeg
+
+      expect(stored.reload.byte_size).to eq(jpeg.bytesize)
+      expect(stored.open(&:read)).to eq(jpeg) # verifies the checksum
+    end
+  end
+
   describe 'the words on the page and in its preview' do
     it 'titles the catch by length, else by weight, else by species' do
       expect(share.title).to eq('24 in walleye, caught by Dan')

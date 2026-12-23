@@ -12,6 +12,9 @@ class CatchShare
   ADULT_AGE = 18
   SECRET_SPOT = 'a secret spot'
   UNNAMED_ANGLER = 'A Spot2fish angler'
+  # The one copy of the photo that is served. strip drops everything the camera
+  # wrote in the file (EXIF, GPS, XMP); the picture is turned upright first.
+  PHOTO_RENDITION = { format: :jpg, resize_to_limit: [1200, 1200], strip: true }.freeze
 
   # The paths of the page and of its photo (S2F-161), in every spelling the
   # routes accept: repeated slashes, a trailing one, a format suffix.
@@ -66,6 +69,27 @@ class CatchShare
                .compact_blank.join(', ').presence || SECRET_SPOT
   end
 
+  # The photo, once screening found the current file safe; else nil. Stricter
+  # than the feed, which shows a photo while it waits for its verdict. Also nil
+  # for an old file of a type no JPEG can be made from.
+  def photo
+    attachment = record.photo
+    return unless attachment.attached? && attachment.variable?
+
+    attachment if PhotoScreening.exists?(blob_id: attachment.blob.id, status: 'safe')
+  end
+
+  # The bytes of PHOTO_RENDITION, or nil when there is no photo to show. Raises
+  # ActiveStorage::FileNotFoundError when the original is gone from storage.
+  def photo_jpeg
+    rendition = photo&.variant(**PHOTO_RENDITION)&.processed
+    stored = rendition&.image&.blob
+    return if stored.nil?
+
+    jpeg = download_or_restore(rendition, stored)
+    jpeg if kept?(stored)
+  end
+
   def species
     record.fish.name
   end
@@ -97,6 +121,32 @@ class CatchShare
   end
 
   private
+
+  # Active Storage saves a rendition's row before it uploads the file. A missing
+  # file is therefore either lost or still on its way from another request, and
+  # nothing tells which. So the row is never dropped: that would leave the late
+  # file in storage with no row to remove it by. The same picture is stored again
+  # under the same key, which is right in both cases and waits for nobody.
+  def download_or_restore(rendition, stored)
+    stored.download
+  rescue ActiveStorage::FileNotFoundError
+    jpeg = rendition.blob.open do |original|
+      rendition.variation.transform(original) { |file| File.binread(file.path) }
+    end
+    stored.upload(StringIO.new(jpeg), identify: false)
+    stored.save!
+    jpeg
+  end
+
+  # Asked after any upload. If the catch was deleted meanwhile, its purge may have
+  # run before the file arrived, so the file is removed here. A purge deletes the
+  # row first and the file second: a row still there means the purge is yet to come.
+  def kept?(stored)
+    return true if ActiveStorage::Blob.exists?(stored.id)
+
+    stored.delete
+    false
+  end
 
   def angler
     record.user

@@ -95,6 +95,11 @@ catch_shares#show:
   smoke: [e2e/pages.spec.ts]
   ci: [e2e/journeys.spec.ts]
   other: The smoke opens it with a made-up token (the 404 page); the journeys open real links.
+catch_shares#photo:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+  ci: [e2e/journeys.spec.ts]
+  other: The smoke asks for the photo of a made-up token (an empty 404); the journeys fetch a real one.
 bite_mode#show:
   public: false
   ci: [e2e/journeys.spec.ts]

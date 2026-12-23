@@ -2820,4 +2820,77 @@ test.describe('angler journeys', () => {
       for (const secret of [name, 'Duluth', 'Minnesota', '46.78', '92.10']) expect(html).not.toContain(secret);
     }
   });
+
+  // S2F-161. Adds a photo to a shared catch through its edit form, the way an
+  // angler does, and waits for the screening verdict: the photo has its own
+  // address under the link, a 404 until the verdict is in.
+  async function addScreenedPhoto(angler: Page, visitor: Page, id: number, photoPath: string, photo: Buffer) {
+    expect((await visitor.request.get(photoPath)).status(), 'no photo yet').toBe(404);
+    await angler.goto(`/catches/${id}/edit`);
+    await angler.locator('#catch_photo').setInputFiles({ name: 'secret-dock.png', mimeType: 'image/png', buffer: photo });
+    await expect(angler.locator('.m3-photo-feedback')).toBeVisible();
+    await submitForm(angler, angler.locator(`form[action="/catches/${id}"] md-filled-button[type="submit"]`));
+    await expectFlash(angler, 'Catch was successfully updated.');
+    await expect.poll(async () => (await visitor.request.get(photoPath)).status(),
+      { message: 'the photo is served once screened', timeout: 30_000, intervals: [1000] }).toBe(200);
+  }
+
+  test('shared catch: the page and its preview show the screened photo', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const visitor = await (await newVisitor(browser)).newPage();
+    const previews = visitor.locator('meta[property="og:image"], meta[name="twitter:image"]');
+    await visitor.goto(path);
+    await expect(visitor.locator('main img')).toHaveCount(0);
+    for (const preview of await previews.all()) await expect(preview).toHaveAttribute('content', /logo_black/);
+
+    const angler = await signedInPage(browser, anglers.angler);
+    await addScreenedPhoto(angler, visitor, id, `${path}/photo`,
+      pngFixture(`shared ${run}`, [30, 120, 200], { width: 1500, height: 1000 }));
+
+    await visitor.goto(path);
+    const photo = visitor.locator('main').getByRole('img', { name: `${fish!.name} caught by ${anglers.angler.name}` });
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1200, 800]);
+    // Nothing is wider than the screen, on a phone too.
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(previews).toHaveCount(2);
+    const image = new URL(`${path}/photo`, visitor.url()).href;
+    for (const preview of await previews.all()) await expect(preview).toHaveAttribute('content', image);
+    const html = await visitor.content();
+    for (const secret of ['active_storage', 'secret-dock']) expect(html).not.toContain(secret);
+
+    const served = await visitor.request.get(image);
+    expect(served.headers()['content-type']).toBe('image/jpeg');
+    expect(served.headers()['content-disposition']).toContain('filename="catch.jpg"');
+    expect(served.headers()['cache-control']).toContain('no-store');
+  });
+
+  test('shared catch: turning the catch private kills the photo URL', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const visitor = await (await newVisitor(browser)).newPage();
+    const angler = await signedInPage(browser, anglers.angler);
+    await addScreenedPhoto(angler, visitor, id, `${path}/photo`, pngFixture(`private ${run}`));
+    expect((await visitor.goto(`${path}/photo`))?.status()).toBe(200);
+
+    await angler.goto(`/catches/${id}/edit`);
+    const box = angler.locator('md-checkbox[name="catch[public]"]');
+    await expect(box).toHaveJSProperty('checked', true);
+    await box.click();
+    await submitForm(angler, angler.locator(`form[action="/catches/${id}"] md-filled-button[type="submit"]`));
+    await expectFlash(angler, 'Catch was successfully updated.');
+
+    // In the browser that has just shown it, and for anyone who asks.
+    expect((await visitor.reload())?.status()).toBe(404);
+    const answer = await visitor.request.get(`${path}/photo`);
+    expect(answer.status()).toBe(404);
+    expect(await answer.text()).toBe('');
+  });
 });

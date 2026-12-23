@@ -43,7 +43,9 @@ module RouteAccess
     # Not crawlable: the signed token in the path is the credential, and every
     # rule is checked again on each request (CatchShare).
     'catch_shares#show' => 'one public catch behind a link its angler sent: species, size, date, name, ' \
-                           'city and state; no photo, no spot details, throttled per IP',
+                           'city and state; no spot details, throttled per IP',
+    'catch_shares#photo' => 'the photo of that catch, asked the same rules: only once screened safe, as a JPEG ' \
+                            'with no metadata, throttled with the page',
 
     # Skipper lets guests try a few prompts; AiController's guest, per-user and
     # global caps and Turnstile guard the cost.

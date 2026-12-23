@@ -3,10 +3,17 @@
 <% content_for :title, "Shared #{@share.species.downcase} catch" %>
 <% content_for :og_title, @share.title %>
 <% content_for :meta_description, @share.description %>
+<% photo = @share.photo %>
+<% content_for :og_image, catch_share_photo_url(params[:token]) if photo %>
 
 <article class="m3-catch-share">
   <h1><%= capitalize_name(@share.species) %></h1>
   <p class="m3-catch-share__angler">Caught by <%= @share.angler_name %></p>
+
+  <% if photo %>
+    <%= image_tag catch_share_photo_path(params[:token]), class: 'm3-catch-share__photo',
+                                                          alt: "#{capitalize_name(@share.species)} caught by #{@share.angler_name}" %>
+  <% end %>
 
   <dl class="m3-catch-share__facts">
     <% { 'Length' => @share.length, 'Weight' => @share.weight, 'Date' => @share.caught_on, 'Place' => @share.place }.compact.each do |label, value| %>
