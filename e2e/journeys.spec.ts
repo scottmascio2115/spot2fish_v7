@@ -44,6 +44,23 @@ async function logCatchThroughForm(page: Page, testInfo: TestInfo, entry: CatchE
   return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
 }
 
+// A day `days` after `from`, at 09:00 local time, as the "Y-m-d H:i" text the
+// trip form's date fields submit.
+function daysFrom(from: Date, days: number): string {
+  const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days, 9, 0);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// flatpickr owns the trip's date fields (a calendar on desktop, the native
+// picker on phones); set them through it.
+async function pickTripDate(page: Page, field: 'start_date' | 'end_date', value: string): Promise<void> {
+  await page.evaluate(({ field, value }) => {
+    const input = document.querySelector(`#trip_${field}`) as HTMLInputElement & { _flatpickr: { setDate: (d: string, fire: boolean) => void } };
+    input._flatpickr.setDate(value, true);
+  }, { field, value });
+}
+
 test.describe('angler journeys', () => {
   test('new angler: sign up, confirm, accept terms, tour, profile and avatar', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
@@ -674,19 +691,8 @@ test.describe('angler journeys', () => {
     await navigate(creator, testInfo, '/trips');
     await creator.getByRole('link', { name: /trip/i }).filter({ hasText: /new|create|plan/i }).first().click();
     await typeInto(creator, '#trip_name', tripName);
-    // flatpickr owns the date fields (a calendar on desktop, the native picker
-    // on phones); set them through it.
-    await creator.evaluate(() => {
-      const day = 24 * 60 * 60 * 1000;
-      const pick = (selector: string, offset: number) => {
-        const input = document.querySelector(selector) as HTMLInputElement & { _flatpickr: { setDate: (d: Date, fire: boolean) => void } };
-        const date = new Date(Date.now() + offset * day);
-        date.setHours(9, 0, 0, 0);
-        input._flatpickr.setDate(date, true);
-      };
-      pick('.start_date', 7);
-      pick('.end_date', 9);
-    });
+    await pickTripDate(creator, 'start_date', daysFrom(new Date(), 7));
+    await pickTripDate(creator, 'end_date', daysFrom(new Date(), 9));
     const chooseSpot = async (row: number, name: string) => {
       const select = creator.locator('.nested-form-wrapper md-outlined-select').nth(row);
       await chooseOption(select, select.locator('md-select-option').filter({ hasText: name }));
@@ -750,6 +756,38 @@ test.describe('angler journeys', () => {
     await expect(creator.getByText(tripName)).toHaveCount(0);
     await member.goto(tripPath);
     await expectFlash(member, 'Record not found');
+  });
+
+  test('trips: dates that cross into the next year save, on a phone too', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }]);
+    const spot = `Year End Spot ${run}`;
+    await backdoor('spot', { user_id: anglers.creator.id, name: spot, lat: 28.7, long: -81.4, visibility: 'private_spot',
+      city: 'Stubhaven', state: 'Florida' });
+    const tripName = `New Year Run ${run}`;
+    const creator = await signedInPage(browser, anglers.creator);
+    // The browser believes it is Dec 30 of this year, whatever day CI runs on,
+    // so the trip always runs from this year into the next.
+    const year = new Date().getFullYear();
+    const today = new Date(year, 11, 30, 10, 0);
+    await creator.clock.setFixedTime(today);
+
+    await navigate(creator, testInfo, '/trips');
+    await creator.getByRole('link', { name: /trip/i }).filter({ hasText: /new|create|plan/i }).first().click();
+    await typeInto(creator, '#trip_name', tripName);
+    await pickTripDate(creator, 'start_date', daysFrom(today, 1));
+    await pickTripDate(creator, 'end_date', daysFrom(today, 3));
+    const select = creator.locator('.nested-form-wrapper md-outlined-select').first();
+    await chooseOption(select, select.locator('md-select-option').filter({ hasText: spot }));
+    await creator.locator('form[action="/trips"] md-filled-button[type="submit"]').click();
+    await expectFlash(creator, 'Trip was successfully created.');
+
+    // Both dates were saved, either side of New Year.
+    await creator.goto('/trips');
+    await creator.locator('turbo-frame[id^="trip_"]').filter({ hasText: tripName }).getByRole('link', { name: tripName }).click();
+    await expect(creator).toHaveURL(/\/trips\/\d+$/);
+    await expect(creator.getByText(`Start Date: ${year}-12-31 09:00`)).toBeVisible();
+    await expect(creator.getByText(`End Date: ${year + 1}-01-02 09:00`)).toBeVisible();
   });
 
   test('trip forecast: members see wind, gusts and rain for each trip spot', async ({ browser }, testInfo) => {

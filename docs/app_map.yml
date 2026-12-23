@@ -225,6 +225,7 @@ features:
       - spec/system/trips_spec.rb
       - spec/tasks/trips_backfill_creators_spec.rb
       - spec/javascript/controllers/flatpickr_controller.test.js
+      - spec/javascript/controllers/flatpickr_controller_mobile.test.js
       - spec/javascript/controllers/combobox_controller.test.js
       - spec/services/nws_forecast_spec.rb
       - spec/services/trip_forecast_spec.rb
