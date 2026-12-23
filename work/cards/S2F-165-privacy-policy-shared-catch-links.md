@@ -64,6 +64,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - The specs compare text with whitespace collapsed, since the ERB wraps lines.
 
 ## Log
+- 2026-12-23 orchestrator: merged main a290526f (trip-date test fix) into PR 418; policy text unchanged; CI running.
 - 2026-12-21 refiner: created
 - 2026-12-21 judge: revise (gate 1 round 1); needs Scott as well (product: legal text and the email promise). Fixes:
   1. `depends_on` is empty, but the Notes say to check the text against what S2F-160, S2F-161 and S2F-163 shipped. Set it to those three.
