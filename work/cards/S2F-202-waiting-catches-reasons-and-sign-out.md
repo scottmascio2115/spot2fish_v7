@@ -78,3 +78,4 @@ S2F-201 never drops a waiting catch, but it doesn't say why one is stuck or prot
 - 2026-12-23 refiner: created
 - 2026-12-23 judge: approve (with the Judge: lines above; the developer follows them)
 - 2026-12-23 orchestrator: from S2F-201: code that takes an unsent fish off the phone (Remove, sign-out) must leave its `error` or `undone` set, or an open bite page counts it as saved.
+- 2026-12-23 orchestrator, from S2F-201's privacy audit and QA: account deletion must clear the phone's queue like sign-out does, and refused items need an end (Remove, or an age limit), or they stay on the phone for good. Also still open for the flag: Undo and tally after Back (I-157).

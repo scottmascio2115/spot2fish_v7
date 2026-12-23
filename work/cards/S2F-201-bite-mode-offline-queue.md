@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 1, qa: 0, tests: 0, conflicts: 1, refine: 0 }
+attempts: { review: 2, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: null
 pr: 446
 ---
@@ -141,6 +141,15 @@ For the reviewer:
 ## Review
 Verdict: approve
 
+Catch-up review, 2026-12-23, new head cc4998c2. Findings: none.
+- Diff identity: same for 20 of the 21 files, including all app code. `e2e/journeys.spec.ts` differs only in hunk line numbers (moved by 5).
+- Shas: old a428f581ff10d94a1732c5f203a20c28b4373772..296be49cbe741d84618dabbad6205657dd70c1ec, new c956b1258473bdf54125d442b7134049f6603584..cc4998c2efc51ccb1217d913609fef5844d08c80.
+- `bin/catch-up-check`: not clean, only because main also changed `e2e/journeys.spec.ts`. In that file this card's added and removed lines are the same before and after, and so are main's five lines (the "Catches sent late" panel in the admin dashboard journey). Both sides' intent is kept.
+- The merge has no hand edits: its tree equals git's own automatic merge of the two parents (58b8380b).
+- Main's change (S2F-204) only reads `sent_late` for admin counts and shares no code file with this card. Its text for late catches (a retry, or logged with no signal) matches when this card sends `late=1`.
+- `CI gate` is green on cc4998c2, Playwright and XCUITest included. No specs were rerun for this check.
+- The round 2 verdict, known limits, optional items and review-only results below still stand.
+
 Round 2, 2026-12-23, range a428f581..296be49c. `CI gate` is green on 296be49c. Rerun here: 117 Vitest and 63 request examples, all green.
 History: round 1 (11e4e1fb): changes, 1 finding (Undo took the wrong saved fish, or was disabled, when another tab sent the newest one).
 
@@ -162,6 +171,40 @@ Optional:
 
 Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at 360 and 412 px, desktop and mobile projects), 12 ok (the PR body has the platform's own "Requested by" line with the owner's first name and a project link; nothing else personal)
 
+## QA
+Verdict: pass
+
+2026-12-23, on cc4998c2 plus one test-only commit, b4a0a51b (new head; **re-score risk on it**). First QA round. No fish was lost and none was logged twice in any attack. One wrong count found, not blocking (finding 1).
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Offline taps wait, then send at their own time | pass | Journey "taps wait on the phone..." on desktop and mobile. Vitest "sends oldest first and keeps the tap time". Screenshot `tmp/qa/S2F-201/360-waiting.png` |
+| 2 | Logged once: lost reply, closed page, two tabs; only a confirmed UUID leaves | pass | Journey "a lost reply and two tabs...". New journey "bad answers, reloads and a second tab...": lost reply, 503, Wi-Fi sign-in page, redirect, another UUID as `saved`, no signal |
+| 3 | A double tap is one fish, two species are two | pass | Journey "a double tap is one fish". By hand: a button, then the same species under Other species, is one fish |
+| 4 | Undo takes the newest, waiting or saved | pass | Journeys "undo takes back a waiting fish..." and "a fish another tab sent...". New journey "undo while the fish is being sent, and undo from another tab" |
+| 5 | Buttons never move, hint before any tap | pass | Journey "the species buttons never move" (360 and 412 px). No sideways scroll at 360 px |
+| 6 | Flag off: today's page, waiting fish still sent | pass | Request specs "flag off renders today's bite page" and "signed-in pages carry the angler id whatever the flag". By hand: server restarted with the flag off while 2 fish waited; the open page sent both, and one more was sent from the feed page. The flag-off page stored nothing |
+
+Also tried:
+- Expired session, then another angler signing in on the same phone (new journey): nothing was sent as theirs, their logbook stayed empty, and the first angler's fish were logged once when that session came back.
+- By hand: storage refused (sent, or "Not saved"), a tap before the script loads, the iOS page in Chromium with the app's user agent. Bait is kept. The phone stores only the pinned fields.
+- The three existing bite-mode journeys with the flag off (mobile): green, one of them with the line this card changed put back to its original.
+
+Findings, none blocking:
+1. **The waiting count can be too low after a quick reload.** Tap offline, reload within 2 seconds of the last tap, and let the first answer be an error (503). With 3 fish on the phone the page said "2 waiting"; it was still wrong at 20 seconds and right at 34. All 3 stayed on the phone and were logged once. Cause: a tap sets a redraw for when it turns 2 seconds old, but a reloaded page does not. Likely fix: the same redraw in `connect()` of `offline_bite_controller.js`. Fix it before the flag goes past admins; it could go into S2F-202. My journey reloads after the 2 seconds, so **no test covers this yet**.
+2. **Back to bite mode can show an old tally.** Tap on a slow signal, press Done at once, let the fish be saved, then Back: "No fish yet this session" with Undo disabled, though the fish is saved. An angler could log it again by hand. This is Turbo's own page cache, not the browser cache in I-157, but it belongs in the same fix. With the flag off, the same steps showed the same old tally and lost the fish. With an earlier fish saved, Undo still took the right one.
+
+Checks:
+- Tests added: three journeys in `e2e/journeys.spec.ts`. The final versions passed 90 of 90 (15 repeats, both viewports). An earlier version of "bad answers" was unreliable: once from its own timing, then from finding 1.
+- Proven to fail on broken code: "bad answers" when any 200 counts as saved; "undo while..." when an undo during the send is ignored; "expired session" when anglers share one queue.
+- Request specs: 147 examples green at the normal clock and under utc-midnight, month-end, year-end and leap-day. The card's Vitest: 117 green.
+- `bin/verify --fast`, `bin/lint` and `bin/spec-for --no-system` green (3123 examples, 0 failures; 232 Vitest). No file in `config/mutation.yml` is touched.
+- `bin/risk-score` on b4a0a51b: `auto_merge`, tier medium, 35 points, no gaps. This card changes no controller and adds no Ruby file under `app/` or `lib/`.
+- No test-file line starts with `pending`, no test was removed, and the flag's variable name is not in the diff outside `spec/` and `e2e/`.
+- CI on b4a0a51b: RSpec, Playwright, Vitest, tests accompany code and changed JS lines are green. `CI gate` was still waiting for a macOS runner (XCUITest) when this was written.
+
+Not tested: a real iPhone, Safari, and a real phone going to sleep.
+
 ## Conflicts
 Verdict: resolved
 
@@ -179,3 +222,42 @@ Catch-up: not clean
 - main changed e2e/journeys.spec.ts, which the card's diff touches
 - the card's diff of e2e/journeys.spec.ts differs after the catch-up
 - (registry docs/app_map.yml changed on both sides: allowed)
+
+## Visual
+Verdict: fail
+
+2026-12-23, branch cc4998c2 against main c956b125. One breakage, flag on only. First visual check of this card.
+
+Covered: the default page list plus `/catches/bite`, `/menu` and `/catches/new`, desktop and Pixel 7, compared twice with `offline_catch_queue` off. Then bite mode at 360x740, 412x915 and 1280x800, light and dark, flag off and on: nothing logged, one logged, three waiting offline, sent, undo refused offline, undone, forms open. Overlap was also measured at seven phone sizes from 360x640 to 412x915.
+
+**Breakage (1): "Mark Spot" covers a species button.** Mobile web, flag on, page at the top, from page load on. The reserved space puts the first species button at 442px (flag off: 290px before a catch, 366px after one). The third button, and on short screens the second, then sits under the fixed Mark Spot button and the bottom bar. Share of each button that can be tapped, after one catch:
+
+| Phone viewport | Flag off (same as main) | Flag on |
+| --- | --- | --- |
+| 360x740 | all three 100% | third 60% |
+| 360x780 | all three 100% | third 88% |
+| 393x727 | all three 100% | third 49% |
+| 390x664 | third 63% | second 74%, third 0% |
+| 360x640 | third 39% | second 46%, third 0% |
+| 412x839, 412x915 | all three 100% | all three 100% |
+
+- Before the first catch, flag off leaves all three clear except at 360x640 (third 92%); flag on is as in the table.
+- A tap on the covered part goes to Mark Spot, which is wired to save a new spot, not to log the fish (read from the code, not tapped). Scrolling down clears it. The iOS layout at 360x740 is clear.
+- Shots: `tmp/visual/S2F-201/on-360x740-logged.png`, `on-393x727-logged.png`, `on-390x664-logged.png`, each with an `off-` twin.
+- Possible fix: hide Mark Spot on the bite page when the flag is on (`show_mark_spot_fab?`), and reserve less height. Hiding it alone still leaves the third button under the bottom bar on short screens.
+
+**Intended:** the hint, the waiting line, the disabled "Undo last" and the reserved space (criterion 5: "the species buttons stay in the same place from page load through the first tap, a waiting tap and the send"). The buttons had identical positions in every state, at each of the three sizes, in both themes. Text is readable in light and dark, and there is no sideways scroll.
+
+**Flag off matches main:** all 24 bite mode screenshots are byte-identical to main, and the page list passed apart from the noise below.
+
+**Noise:** `/profiles` on mobile differed in the second comparison only. The same anglers are listed in another order, because the order is reshuffled at each sign-in. `tmp/visual/S2F-201/results/`
+
+Minor, not blocking: with eight species logged, the tally shows two of its four lines at 360px and nothing visible says it scrolls (`tmp/visual/S2F-201/long-web.png`).
+
+Waiting state: `/mnt/project-files/feature-loop-2026-12-23/S2F-201-bite-mode-waiting-phone.png` and `S2F-201-bite-mode-waiting-desktop.png`.
+
+## Privacy
+- 2026-12-23 privacy-auditor on c956b125..cc4998c2: 0 high, 0 medium, 3 low. Stored fields match the card's list; no coordinates or spot names; one angler's queue is never shown to or sent as another.
+- LOW 1 app/javascript/offline_queue/queue.js:46: waiting fish stay in localStorage after sign-out and account deletion, and refused items never expire. S2F-202 covers sign-out; it must also cover account deletion and old refused items. Flag stays off until then.
+- LOW 2 config/initializers/sentry.rb:62, 87-96 (not in this range): Sentry breadcrumbs keep controller params (angler id, uuid, spot id, bait). Filed as I-159.
+- LOW 3 app/javascript/controllers/offline_bite_controller.js:54-64: `confirmed()` renders tally_html without checking whose request it was. Fix: in sender.js call `page.confirmed` only when `currentQueue()?.angler === queue.angler`.

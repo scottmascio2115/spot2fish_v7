@@ -670,3 +670,4 @@ the bottom. Format:
 - 2026-12-23 releaser: S2F-204 (PR 445, fd712a75) squash-merged as c956b125; rollback target Heroku v284 (a428f581); CI gate green, hard stops none, slot free; handed to release-watcher.
 - 2026-12-23 release-watcher: S2F-204 released (c956b125, Heroku v285); post-deploy gate 51333148388 success, Sentry healthy 30 min; nothing rolled back.
 - 2026-12-23 orchestrator: S2F-204 released (v285, gate 51333148388, Sentry healthy to 13:04Z). S2F-201 caught up to c956b125 (cc4998c2), not clean only via auto-merged e2e/journeys.spec.ts -> review identity, QA, visual, privacy on the new head.
+- 2026-12-23 orchestrator: S2F-201 QA pass, privacy 3 low, visual FAIL (with the flag on, Mark Spot and the bottom bar cover a species button on small phones) -> fresh developer, with the two small QA/privacy fixes. I-159 filed.

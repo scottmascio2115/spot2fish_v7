@@ -1535,6 +1535,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence: read from the code by the reviewer on 2026-12-23, not reproduced. The flag is off, so no angler is affected.
 - Proposal: re-read the queue on `pageshow` when `persisted` is true, with a unit test (the reviewer's suggested fix is in S2F-201's `## Review`). The iOS check is one try in the real app, for Scott.
 - Value: medium  ·  Effort: S
+- Also (QA, 2026-12-23): tap on a slow signal, press Done at once, then Back: Turbo's cached page shows "No fish yet this session" with Undo disabled although the fish was saved.
 - Risks: must be settled before `offline_catch_queue` goes past admins.
 
 ## I-158: Move the US map and marker clustering out of application.js
@@ -1546,3 +1547,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: load that controller and `leaflet.markercluster` from their own bundle on those two pages, then lower the budget again.
 - Value: medium  ·  Effort: S
 - Risks: Turbo visits between pages must still load the map. Visual check on both pages.
+
+## I-159: Sentry breadcrumbs keep the full parameters of catch requests
+- Kind: health
+- Source: privacy-auditor (S2F-201, PR 446)
+- Status: new
+- Problem: sentry-rails records controller params in breadcrumbs by default, and `config/initializers/sentry.rb` only removes `path` and `key`. An error report can then carry an angler's id, spot id and free-text bait. No coordinates or spot names are in these requests.
+- Evidence: read from the gem defaults and the config on 2026-12-23; no event was captured.
+- Proposal: drop `params` from those breadcrumbs, with a spec that builds one and checks it.
+- Value: medium  ·  Effort: S
+- Risks: slightly less context when debugging. No migration.
