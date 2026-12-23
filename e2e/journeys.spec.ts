@@ -3327,4 +3327,18 @@ test.describe('bite mode offline (S2F-201)', () => {
     }
     await expect(page.locator('.m3-fab--mark-spot')).toHaveCount(0);
   });
+
+  // Two lines push the buttons down. On the smallest phone the bottom bar then
+  // covers part of the third, no more than it did before this queue (75% clear).
+  test('bite mode offline: a two-line spot name still leaves the buttons on a small phone', async ({ browser }, testInfo) => {
+    const { page, path } = await atTheWater(browser, testInfo, 'The long sandbar behind the old pier');
+    for (const [width, height, third] of [[360, 640, 0.74], [390, 664, 1]]) {
+      await page.setViewportSize({ width, height });
+      await openBite(page, path);
+      await fontsReady(page);
+      expect(await tappable(buttons(page).nth(0)), `button 1 at ${width}x${height}`).toBe(1);
+      expect(await tappable(buttons(page).nth(1)), `button 2 at ${width}x${height}`).toBe(1);
+      expect(await tappable(buttons(page).nth(2)), `button 3 at ${width}x${height}`).toBeGreaterThanOrEqual(third);
+    }
+  });
 });
