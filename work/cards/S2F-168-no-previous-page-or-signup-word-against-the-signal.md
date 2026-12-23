@@ -99,6 +99,7 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-23 reviewer: approve batch A's catch-up (PR 437, head `a46a1e43`, main `a290526f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): sign-up word, admin count and Sentry (after PR 438 changed its initializer) re-checked
 - 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-23 conflict-resolver: main `0ff5c11a` merged as `a60aa1db` and pushed, no conflicts, our lines unchanged; quick checks, sign-up and privacy signal journeys pass; catch-up not clean (`sentry.rb`, its spec and `docs/operations.md` changed on both sides)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -209,3 +210,23 @@ Verdict: auto_merge
 - CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
 - Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
 - This card in the batch: `signup_ref.rb` and `sentry.rb`. It must be live before or together with PR 418 (S2F-165).
+
+## Conflicts
+Verdict: resolved (2026-12-23, main `0ff5c11a` merged into the branch as `a60aa1db`)
+
+History: first catch-up of this branch itself; batch A (PR 437, not used for now) merged the same head earlier without conflicts.
+
+Git merged every file without a conflict and nothing was edited by hand. This card's added and removed lines are the same before and after in all 9 files. Files both sides changed:
+- `config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb`: main (S2F-140) made the trace sample rate parse strictly, with a boot warning; this card removes the previous page from events. Different parts of the files, both kept.
+- `docs/operations.md`: main (S2F-145) added rows about photo re-scrubs, this card the paragraph about the previous page. Both kept.
+- `docs/app_map.yml`: both sides' entries kept.
+
+Meaning: S2F-170 on main also reads DNT and GPC (`PrivacySignal#privacy_signal?`). This card's `signup_ref_refused?` applies the same rule, so the two agree; it is duplicate code, left as it is.
+
+Checks on `a60aa1db`: before the push, this card's specs plus Sentry, privacy signal, analytics and registration specs: 171 examples, 0 failures; `bin/app-map --check` pass. After it, `bin/verify --fast` pass (2,638 examples, 0 failures, 63 pending; 13 JS tests); `bin/lint` pass; `bin/e2e` sign-up journeys on desktop and phone and the privacy signal tests: 12 passed, setup included, on the local Chromium 1243 (CI uses 1259). Not run: `script/runtime_smoke.rb sentry`, which this card changes; CI runs it. `CI gate` on this head not read.
+
+Catch-up: not clean
+Old base `95300df524f95b09df3c9d2c93a631eac96033b9`, old head `bb5b8628512a6f16a17e3e88337348d9302a3c83`, new main `0ff5c11afec389cd91448462351b8692e28a04f9`, new head `a60aa1db16002c4a2f682ac04cc9b2e04f5139a1`. Reasons from `bin/catch-up-check`:
+- main changed `config/initializers/sentry.rb`, `docs/operations.md` and `spec/initializers/sentry_spec.rb`, which the card's diff touches
+- the card's diff of those three files differs after the catch-up
+- (registry `docs/app_map.yml` changed on both sides: allowed)

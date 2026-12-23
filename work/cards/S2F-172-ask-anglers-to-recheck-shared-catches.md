@@ -1,7 +1,7 @@
 ---
 id: S2F-172
 title: Anglers with older shared catches are asked once to check what they share
-status: deploying
+status: released
 idea: I-021
 branch: card/S2F-172-ask-anglers-to-recheck-shared-catches
 depends_on: []
@@ -143,6 +143,7 @@ Verdict: pass, 0 findings (privacy-auditor, 2026-12-22, `d7f2b7eb..dcdea4a2`, by
 - 2026-12-23 risk-scorer: `fd56cd28` (PR 431 alone, main `98afacbf`): auto_merge/high, changed lines 34/34, 0 gaps, no hard stop, `CI gate` success
 - 2026-12-23 qa: pass (round 3) at `fd56cd28` (PR 431 alone, main `98afacbf`): all six criteria, flag on and off; a catch with a photo, the personal-best chip and the trophy after "Make private"
 - 2026-12-23 releaser: **not merged**. Every check passed on `fd56cd28` (06:29Z), but the Claude Code auto mode classifier denied the merge command ("Destructive or Unwanted Actions"); not retried another way. Rollback target when it merges, if nothing else deploys first: Heroku v280, commit `98afacbfd952eeb8bff8b1469f3c278a5ece1e79`
+- 2026-12-23 release-watcher: **released** as v281 (06:33:47Z, `0ff5c11a`); post-deploy gate success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51267077041), Sentry healthy for 30 minutes, `/up/ready` ok, `/shared_catches` redirects a signed-out visitor to sign-in. Flag `share_recheck_note` left off
 
 ## Dev
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head 7cfb89f3cc8e5f5371d96222be990c8885f512e5, base d7f2b7eb; main not merged in yet, as asked)
@@ -316,3 +317,15 @@ Old base `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, old head `7cfb89f3cc8e5f537
 - main changed `e2e/journeys.spec.ts`, which the card's diff touches
 - the card's diff of `e2e/journeys.spec.ts` differs after the catch-up
 - (registry `docs/app_map.yml` changed on both sides: allowed)
+
+## Release
+- Merged: PR 431, `0ff5c11afec389cd91448462351b8692e28a04f9`, 2026-12-23T06:29:55Z.
+- Heroku: v281, created **2026-12-23T06:33:47Z**. Previous and rollback target: v280, commit `98afacbfd952eeb8bff8b1469f3c278a5ece1e79`.
+- Migration: `20261222200000_add_share_recheck_done_at_to_users` (nullable `users.share_recheck_done_at`). `/up/ready` reports migrations ok. A code rollback does not need `db:rollback`.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51267077041 (curl checks 26 of 26; Playwright 72 passed).
+- Sentry watch: healthy, no regression reasons, to 07:05:57Z. Foreground windows with the same `--since`: 8 min (5 checks, ended 06:43:26Z), 8 min (5, 06:51:39Z), 8 min (5, 06:59:47Z), 5 min (4, 07:05:57Z). `monitor.yml` did not run inside the watch.
+- Live, read-only, `https://www.spot2fish.com` (06:35Z and 07:05Z): `/up/ready` ok, `/up/revision` is this commit, `/shared_catches` answers 302 to `/users/sign_in` when signed out. The signed-in note was not checked live (flag off).
+- Later release during the watch: v282 at 07:04:02Z, "Set FEATURE_PERSONAL_BESTS config vars", same commit. It came after the 30 minutes (ended 07:03:47Z) and needs its own watch.
+- Flag: `share_recheck_note` off; not changed by this stage.
+- Undone: nothing.
+- Status: released.
