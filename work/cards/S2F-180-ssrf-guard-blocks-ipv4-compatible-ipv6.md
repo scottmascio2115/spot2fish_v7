@@ -198,3 +198,5 @@ History: round 1, head e6d455b5 vs origin/main 7d1dca60, auto_merge/low; this is
 - `main` (87f9f6b2) holds code production does not run: the next merge to `main` deploys both changes again.
 - Fix idea: I-128 (release attempt 1).
 - Status: rolled_back
+
+- 2026-12-23: re-released with PR 434 (fix for the 427 browser test) as v277 (27ad1470), live 23:55:21Z 12-22; post-deploy gate passed (run 51202687671), Sentry healthy to 00:27Z. Also in v278 (a290526f, gate run 51233435699).
