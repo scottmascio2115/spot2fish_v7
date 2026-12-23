@@ -129,61 +129,36 @@ Fixed choices the developer must follow. Do not invent alternatives.
   - Heroku `FEATURE_TRIP_FORM_WITHOUT_EMAILS` untouched (orchestrator, after the release watch).
 
 ## Conflicts
-- 2026-12-22 resolver: merged origin/main 5fca45fa into the branch (merge commit b23a7a35, no rebase, no force-push). Precondition: trip_form_without_emails on for everyone since 2026-12-18T09:56Z, `bin/flag status` cleanup action retire (per orchestrator).
-- docs/app_map.yml (Trips): branch rewrote the summary for the trip_emails cleanup; main added the forecast card sentence and `/trips/:id/forecast`. Combined: branch's cleanup text plus main's forecast sentence, main's routes. (The old "hidden behind flag trip_form_without_emails" sentence is dropped, as the card intends.)
-- docs/feature_flags.yml: branch deleted the trip_form_without_emails entry; main added want_to_try_spots, winter_species_content, trip_forecast, smart_catch_form, spot_bite_reports, personal_bests. Combined: all of main's entries, without trip_form_without_emails.
-- e2e/journeys.spec.ts: branch renamed the trips journey ("trips: create with spots, no emails field, only the creator can delete"); main added three want-to-try journeys before it. Combined: main's three journeys kept, then the trips journey under the branch's title.
-- e2e/support/backdoor/commands.rb (COMMANDS): branch removed trip_invites; main added trip (forecast journey) and recent_catch. Combined: trip and recent_catch kept, trip_invites gone.
-- Auto-merged without conflict: app/controllers/trips_controller.rb, spec/requests/trips_spec.rb, spec/system/trips_spec.rb, db/schema.rb (main's; branch has no migration). No code use of TripEmail/trip_emails/trip_form_without_emails reintroduced by main (grep).
-- Quick checks: trip model/request/controller, trips_query_growth, db_integrity_preflight, rollback_roundtrip, flag_registry, factories specs 96 examples 0 failures; `bin/verify --fast` passed (2621 examples, 0 failures; vitest 71 passed); `bin/lint` clean; rubocop on commands.rb clean. System spec and Playwright: CI only.
-- Catch-up: not clean (old base 7f84162d, old head d6b8c4fc, new main 5fca45fa, new head b23a7a35). bin/catch-up-check reasons: merging the old head with the new main conflicts; main changed app/controllers/trips_controller.rb, docs/feature_flags.yml, e2e/journeys.spec.ts, e2e/support/backdoor/commands.rb, spec/requests/trips_spec.rb, spec/system/trips_spec.rb, which the card's diff touches; the card's diff of trips_controller.rb, app_map.yml, feature_flags.yml, journeys.spec.ts, commands.rb differs after the catch-up (registry app_map.yml changed on both sides: allowed).
+- History: 2026-12-22 merged main 5fca45fa (merge b23a7a35; app_map, feature_flags, journeys.spec.ts, backdoor commands combined; resolved, catch-up not clean).
+- 2026-12-23 resolver: merged origin/main a428f581 (includes #431 S2F-172 share recheck, #444 S2F-200 additive catches migration) into the branch, merge commit 8821060f, no rebase, no force-push.
+- e2e/support/backdoor/commands.rb (COMMANDS), the only conflict: branch removed trip_invites (its command method is gone, trip_emails has no model); main (#431, S2F-172) added old_shared_catch. Combined: old_shared_catch kept, trip_invites still gone. Main's old_shared_catch method auto-merged.
+- db/schema.rb: not conflicted; branch has no migration, so the merged schema is main's (with 20261223100000_add_client_uuid_and_sent_late_to_catches); test DB migrated cleanly, no schema diff.
+- docs/app_map.yml: auto-merged; the card's own +/- lines against main are identical to its diff before the merge (main's S2F-172/S2F-200 catches entries all kept). docs/feature_flags.yml and e2e/journeys.spec.ts auto-merged.
+- No use of TripEmail/trip_emails/trip_invites reintroduced by main (grep; remaining mentions are the card's raw-SQL cleanup, specs, upgrade-path/rollback scripts and docs).
+- Quick checks: trip model/request/controller, trips_query_growth, flag_registry, factories, rollback_roundtrip specs 97 examples 0 failures; `bin/verify --fast` passed (3532 examples, 0 failures, 63 pending; vitest 181 passed). spec/system/trips_spec.rb could not run locally (ChromeDriver/Chrome version mismatch in this container); system spec and Playwright: CI.
+- Catch-up: not clean (old base 98afacbf, old head d3679e35, new main a428f581, new head 8821060f). bin/catch-up-check reasons: merging the old head with the new main conflicts; main changed docs/feature_flags.yml, e2e/journeys.spec.ts, e2e/support/backdoor/commands.rb, which the card's diff touches; the card's diff of e2e/support/backdoor/commands.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
 - Verdict: resolved
 
 ## Review
-History: round 1 (head b23a7a35, after an unclean catch-up onto 5fca45fa): approve, 0 findings. This is round 2: a full re-review after the unclean catch-up onto 98afacbf.
+History: round 1 (head b23a7a35, unclean catch-up onto 5fca45fa): approve, 0 findings. Round 2 (head d3679e35, unclean catch-up onto 98afacbf): full re-review, approve, 0 findings. This is round 3, a re-review after the unclean catch-up onto a428f581.
 
 Verdict: approve
 
-Reviewed `git diff 98afacbf d3679e35` in full (the merge-base is the new main 98afacbf; head d3679e35, PR 334; 17 files, +200/-257). Diff identity does not apply. `bin/catch-up-check --old-base 6410a451 --old-head 0c456047 --new-main 98afacbf --new-head d3679e35` reports not clean. Since the last round, main changed app/models/trip.rb, e2e/journeys.spec.ts, spec/models/trip_spec.rb and spec/requests/trips_spec.rb (S2F-185 trip dates across the new year, S2F-154, S2F-155), so the whole card was reviewed again.
+Re-review of head 8821060f (PR 334) against main a428f581, which is also the merge-base. `git diff a428f581 8821060f` is 17 files, +200/-257, the same as round 2. `bin/catch-up-check --old-base 98afacbf --old-head d3679e35 --new-main a428f581 --new-head 8821060f` reports not clean. The causes are the merge conflict in e2e/support/backdoor/commands.rb and main touching docs/feature_flags.yml, e2e/journeys.spec.ts and commands.rb. So I compared the card's added and removed lines file by file: in all 17 files they are identical to the approved round-2 diff (98afacbf..d3679e35), commands.rb included.
 
 The orchestrator asked for three checks:
-- **Every trip_emails use is still removed.** At head, a grep of app, lib, config, e2e, script, db/seeds.rb, docs/feature_flags.yml and spec for `TripEmail|trip_emails|trip_form_without_emails|TRIP_FORM_WITHOUT_EMAILS|add_emails_to_trip|trip_invites|participant_emails` leaves only the expected matches:
-  - `Trip#delete_stored_invite_emails` (app/models/trip.rb:12-16 and 42-50, verbatim from the card).
-  - The raw-SQL rows and counts in the specs.
-  - The `#trip_emails` absence assertions in e2e/journeys.spec.ts:715 and spec/system/trips_spec.rb:17.
-  - The raw INSERT in script/rollback_safety/migration_roundtrip.rb, with `trip_emails` still in `COUNTED`.
-  - The lookup-index migration spec's own scratch table.
-  - script/upgrade_path, which the card leaves unchanged.
+- **The card still only removes trip_emails uses and the one flag entry.** docs/feature_flags.yml drops only the 10-line `trip_form_without_emails` entry. commands.rb drops only `trip_invites`, from `COMMANDS` and its method. journeys.spec.ts has only the test rename, the removed invitee, wait and backdoor lines, and two comments. I grepped head for TripEmail, trip_emails, the flag name, `add_emails_to_trip`, `trip_invites` and `participant_emails`. Every match is one of the round-2 expected matches, or main's own upgrade-path and sql_audit work for the S2F-073/074 drop. Nothing in main's new code (S2F-172 share recheck, S2F-200 client catch uuid) reads TripEmail or the flag.
+- **No main change is lost.** Main's `old_shared_catch` is still in `COMMANDS` (commands.rb:7), and its method in e2e/support/backdoor/old_shared_catch.rb is required from backdoor.rb:25; the card does not touch either file. Since the merge-base is a428f581, every main hunk outside the card's lines is in head unchanged.
+- **CI.** `CI gate` on 8821060f is completed/success. Every other check run succeeded, except the "Already passed on its pull request?" fast-path jobs, which were skipped and are not tests.
 
-  Nothing main added reads TripEmail or the flag. The `trip_invites` backdoor command and method are gone; `trip`, `trip_member` and `recent_catch` are kept.
-- **The new-year date fix (S2F-185) is kept.** The card's journeys.spec.ts hunks against 98afacbf are only the test rename, the deleted invitee lines, wait and backdoor call, and one comment. Main's `pickTripDate` helper (line 62) and its calls in the renamed journey (lines 705-706) are untouched. So is the "trips: dates that cross into the next year save, on a phone too" journey (765, 782-783).
-- **No main change is lost.** The diff against 98afacbf contains only the card's intended hunks; none of them reverts a main line. trip.rb keeps main's code around the swapped association and the new private callback. Main's examples in trip_spec.rb (the after_create callbacks check and others) and trips_spec.rb (forecast, show) are still there. docs/feature_flags.yml removes only the 10-line `trip_form_without_emails` entry, which meets the judge's condition. docs/app_map.yml keeps main's forecast sentence and route and drops `app/models/trip_email.rb`.
-
-Runs on d3679e35 (worktree /home/user/wt/S2F-072, TEST_DATABASE_NAME=spot2fish_test_s2f072):
-- `bin/e2e e2e/journeys.spec.ts -g "trips:"` passed 4 of 4. Both trips journeys ran on journeys-desktop and journeys-mobile: "trips: create with spots, no emails field, only the creator can delete" and "trips: dates that cross into the next year save, on a phone too".
-- 107 examples, 0 failures, across the trip model, trips request and controller, trips_query_growth, flag_registry, factories, rollback_roundtrip and db_integrity_preflight specs.
-- `bin/app-map --check` OK.
-- CI: `CI gate` is completed/success on d3679e35. Every other check run succeeded, except "Already passed on its pull request?", which was skipped. That one is the gate's own fast path, not a test.
-
-Checks:
-1. Criteria 1-6 are all implemented, and each has the Verify test the card names. The QA examples (array or hash `trip[emails]`, refused deletes, stale schema cache, rolled-back destroy) assert on their results. The only removed tests are the flag-off and admins-stage contexts, which the card says to remove. Nothing is skipped or loosened.
-2. Correctness: `before_destroy` deletes the trip's rows before the trips DELETE, scoped to `trip_id` and sanitized. The `to_regclass` guard makes it a no-op once the table is gone. `authenticate_user!`, `ensure_eula!` and `set_trip` scoping are unchanged, and `trip_params` never permitted `:emails`.
-3. Invariants: one statement per destroyed trip, so no N+1. There is no coordinate, AI or feed code, and `Reportable` is not affected.
-4. Conventions are followed and there is no migration. The app map is accurate.
-5. Security: the raw SQL is sanitized and the views only lose markup.
-6. Scope: only the files the card lists, plus the one-line system-spec change from round 1.
-7. Untrusted input: no new host, env var, route, surface or logging.
-8. CI: green, as above. Nothing under .github/, script/ci/ or bin/ci-* is touched. The `gate_integrity` hard stop is the one-entry removal from feature_flags.yml, which the judge approved.
-9. See the line below.
-10. No coverage skips, and config/mutation.yml is untouched.
-11. In `git log --reverse`, 7856ccf1 (specs and e2e only) comes before 93ea4de8 and d6b8c4fc (code). `## Dev` has a Red first line for each spec. Criterion 1 has its Playwright journey. There is no new GET route.
+Checks 1-11 carry over from round 2 unchanged, because the card's diff is line-identical.
 
 Findings: none.
 
 Optional:
-- The QA observation still stands. `to_regclass` returns an untyped OID 2205, which logs one "unknown OID" warning per connection; `::text` would silence it. The callback goes away after S2F-074.
+- Unchanged from earlier rounds: `to_regclass` logs an "unknown OID 2205" warning once per connection. `::text` would silence it, and the callback goes away with S2F-074.
 
-Review-only principles: 1 ok · 2 n/a · 3 ok (no disabled checks) · 4 n/a · 5 ok (no new failure path) · 6 n/a · 7 n/a · 8 n/a (no backfill or migration) · 9 ok · 10 ok · 11 n/a (markup removed only; journeys ran on desktop and mobile) · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 ok (no disabled checks) · 4 n/a · 5 ok (no new failure path) · 6 n/a · 7 n/a · 8 n/a (no backfill or migration) · 9 ok · 10 ok · 11 n/a (markup removed only; journeys run on desktop and mobile) · 12 ok
 
 ## QA
 History: first QA round (2026-12-22, head b23a7a35, after review approved the unclean catch-up).
