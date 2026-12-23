@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <%= render "layouts/meta_app" %>
-    <%# Whose waiting catches this page may send (S2F-201). Never in _meta: public,
-        shared-cacheable pages render that. %>
+    <%# Whose waiting catches this page may send (S2F-201). Never in _meta, which
+        is also on public, shared-cacheable pages. %>
     <%= tag.meta name: 'angler-id', content: current_user.id if user_signed_in? %>
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
