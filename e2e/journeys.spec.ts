@@ -3065,6 +3065,42 @@ test.describe('bite mode offline (S2F-201)', () => {
     expect(await logged(page, names[0])).toHaveLength(1);
   });
 
+  test('bite mode offline: a fish another tab sent is counted here, and undo takes that one back', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    await openBite(page, path);
+    // Only this tab has no way to send; the logbook in the other one does.
+    const cannotSend = () => page.route('**/catches/bite', (route) => route.abort('connectionreset'));
+    const elsewhere = await page.context().newPage();
+    const otherTabSends = async () => {
+      await elsewhere.goto('/catches');
+      await expect.poll(() => stored(elsewhere)).toBe(0);
+    };
+
+    // The first fish: the tally catches up without another tap.
+    await cannotSend();
+    await buttons(page).nth(0).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    await otherTabSends();
+    await expect(status(page)).toHaveText('');
+    await expect(tally(page)).toContainText(`1 ${names[0]} this session`);
+    await expect(undo(page)).toBeEnabled();
+
+    // One saved here, then one more sent there: that one is the newest.
+    await page.unroute('**/catches/bite');
+    await buttons(page).nth(1).click();
+    await expect(tally(page)).toContainText(`1 ${names[1]}`);
+    await cannotSend();
+    await buttons(page).nth(2).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    await otherTabSends();
+    await expect(tally(page)).toContainText(`1 ${names[2]}`);
+    await undo(page).click();
+    await expect(tally(page)).toContainText('Removed the last catch.');
+
+    expect(await logged(page, names[2])).toHaveLength(0);
+    for (const name of [names[0], names[1]]) expect(await logged(page, name)).toHaveLength(1);
+  });
+
   test('bite mode offline: the species buttons never move', async ({ browser }, testInfo) => {
     const { page, names, path } = await atTheWater(browser, testInfo);
     for (const width of [360, 412]) {

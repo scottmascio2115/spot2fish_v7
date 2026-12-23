@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { currentQueue, newItem } from "../../../app/javascript/offline_queue/queue.js"
 import { Sender } from "../../../app/javascript/offline_queue/sender.js"
-import { ANGLER, fakeServer, noSignal, online, reply, signedIn } from "./support.js"
+import { ANGLER, fakeServer, inAnotherTab, noSignal, online, reply, signedIn } from "./support.js"
 
 const START = new Date("2026-06-01T06:00:00.000Z")
 let clock = 0
@@ -318,6 +318,21 @@ describe("offline queue sender", () => {
       await sending
       expect(queue.list()).toEqual([])
     })
+  })
+
+  // How a bite page in another tab knows a saved fish from a refused one that
+  // the angler removed: the last error is gone when a confirmed fish leaves.
+  it("a fish confirmed after an error leaves the phone without the error", async () => {
+    const left = []
+    const note = ({ oldValue, newValue }) => { if (newValue === null) left.push(JSON.parse(oldValue)) }
+    window.addEventListener("storage", note)
+    listeners.push([window, "storage", note])
+    const { uuid } = keep()
+    server.next.push(() => reply(500, "oops"))
+    await sender.wake()
+    expect(queue.find(uuid).error).toBe("http_500")
+    await inAnotherTab(() => sender.wake())
+    expect(left).toMatchObject([{ uuid, attempted: true, undone: false, error: null }])
   })
 
   describe("on every signed-in page", () => {

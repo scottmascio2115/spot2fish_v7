@@ -32,8 +32,8 @@ export function fakeServer() {
     if (result === "saved") server.logbook.set(client_uuid, body)
     return reply(200, { client_uuid, result })
   }
-  server.fetch = vi.fn(async (url, options) => {
-    const call = { url, method: options.method, body: JSON.parse(options.body), options }
+  server.fetch = vi.fn(async (url, options = {}) => {
+    const call = { url, method: options.method ?? "GET", body: JSON.parse(options.body ?? "null"), options }
     server.calls.push(call)
     return (server.next.shift() ?? server.answer)(call)
   })
@@ -42,3 +42,21 @@ export function fakeServer() {
 }
 
 export const noSignal = () => { throw new TypeError("Failed to fetch") }
+
+// What another tab does to the queue. A browser tells every tab but that one,
+// with the value before and after; jsdom has one tab, so this tells it.
+export async function inAnotherTab(work) {
+  const { setItem, removeItem } = Storage.prototype
+  const told = (change) => function (key, value = null) {
+    const oldValue = this.getItem(key)
+    change.call(this, key, value)
+    window.dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue: value }))
+  }
+  const spies = [vi.spyOn(Storage.prototype, "setItem").mockImplementation(told(setItem)),
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(told(removeItem))]
+  try {
+    return await work()
+  } finally {
+    spies.forEach((spy) => spy.mockRestore())
+  }
+}

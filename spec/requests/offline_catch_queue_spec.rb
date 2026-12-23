@@ -65,14 +65,21 @@ RSpec.describe 'Offline catch queue', type: :request do
 
     it 'always shows Undo last, disabled until the session has a catch' do
       get bite_catches_path(spot_id: spot.id)
-      expect(page.at_css('.m3-bite-mode__undo').to_h).to include('disabled', 'data-saved' => 'false')
+      expect(page.at_css('.m3-bite-mode__undo').to_h).to include('disabled', 'data-saved' => '')
 
       log_bass
       expect(stream_tally.at_css('.m3-bite-mode__undo')['disabled']).to be_nil
-      expect(stream_tally.at_css('.m3-bite-mode__undo')['data-saved']).to eq('true')
+      expect(stream_tally.at_css('.m3-bite-mode__undo')['data-saved']).to eq('2026-06-01T06:00:00.000Z')
 
       undo_last
-      expect(stream_tally.at_css('.m3-bite-mode__undo').to_h).to include('disabled', 'data-saved' => 'false')
+      expect(stream_tally.at_css('.m3-bite-mode__undo').to_h).to include('disabled', 'data-saved' => '')
+    end
+
+    it 'Undo last says when the catch it would remove was caught, as the phone writes a time' do
+      create(:catch, user:, spot:, fish: bass, caught_at: Time.utc(2026, 6, 1, 5, 59, 30.25r))
+      get bite_catches_path(spot_id: spot.id, since: start.to_i)
+
+      expect(page.at_css('.m3-bite-mode__undo')['data-saved']).to eq('2026-06-01T05:59:30.250Z')
     end
 
     it 'keeps the room for the "Logged" line whether or not there is one' do
@@ -171,7 +178,7 @@ RSpec.describe 'Offline catch queue', type: :request do
 
       answer = Nokogiri::HTML5.fragment(page['tally_html'])
       expect(answer.at_css('#bite_tally .m3-bite-mode__line').text.strip).to eq('Logged Largemouth Bass.')
-      expect(answer.at_css('.m3-bite-mode__undo')['data-saved']).to eq('true')
+      expect(answer.at_css('.m3-bite-mode__undo')['data-saved']).to eq('2026-06-01T03:15:30.250Z')
     end
   end
 end
