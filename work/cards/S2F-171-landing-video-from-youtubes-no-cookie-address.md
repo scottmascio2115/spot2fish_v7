@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: auto_merge/high
+risk: auto_merge/low
 pr: 430
 ---
 
@@ -101,6 +101,9 @@ from our server).
 - 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): embeds re-checked; real playback still not tested
 - 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
 - 2026-12-23 conflict-resolver: main `85343cba` merged as `1c2a335b` and pushed, no conflicts, our lines unchanged; quick checks, pages, gates and landing journeys pass; catch-up not clean (`e2e/pages.spec.ts`, `spec/requests/posts_spec.rb` changed on both sides)
+- 2026-12-23 reviewer: approve (round 2) PR 430 on its own at `1c2a335b`, main `85343cba`: 0 findings, our lines unchanged, nothing new on main frames `www.youtube.com`; `CI gate` green on that head
+- 2026-12-23 qa: pass (round 3) at `1c2a335b` (PR 430 alone, main `85343cba`): all 4 criteria, desktop and phone; real playback still not tested
+- 2026-12-23 risk-scorer: `1c2a335b` (PR 430 alone, main `85343cba`): auto_merge/low, changed lines 1/1, 0 gaps, no hard stop, `CI gate` success; visual review due on this head, no privacy audit on the card
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -133,7 +136,9 @@ For the reviewer and QA:
 - Release before PR 418.
 
 ## Review
-Verdict: approve (round 1). Head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, base `d7f2b7eb`, PR 430.
+Verdict: approve (round 2, 2026-12-23, PR 430 on its own, head `1c2a335b`; see "Alone, caught up with main" below)
+
+History: round 1, approve at head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, base `d7f2b7eb`, its text follows; then approve in batch A (PR 437) at `aee1f63f` and `a46a1e43`.
 `CI gate`: green on that exact sha (11 applicable workflows passed). `RSpec (system)` ran all of `spec/system`: 296 examples, 0 failures, so `landing_page_spec.rb` and `feed_spec.rb` have now run in a browser. Playwright: 223 passed, 1 skipped (`bundle_budget.spec.ts` on the mobile project, unrelated); the new landing test and the landing budget at both sizes passed.
 
 Findings: none.
@@ -164,32 +169,34 @@ Verdict: approve, 0 findings. PR 437, head `a46a1e437d29a0fedd8daa28717efb287cad
 - Own run in a scratch copy, in four parallel parts with a database each: 1,938 examples, 0 failures (system specs and the browser journeys left to CI).
 - PR 438 touches neither the video embeds nor the content security policy. Playback of either video is still unchecked.
 
-## QA
-Verdict: pass (round 1). Head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`. No tests added, so the head is unchanged.
+### Alone, caught up with main (2026-12-23)
+Verdict: approve, 0 findings. PR 430, head `1c2a335bfc04f472e950a6e3718a99dd4f27d1f3`, main `85343cba8ccdabea311d01f12b9dcda074ef90b0`. `CI gate` is green on that exact head (14:28:32Z).
+- Diff identity: same added and removed lines in all 10 files; old `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22..e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, new `85343cba..1c2a335b`. The merge is exactly what git produces by itself. `bin/catch-up-check` says not clean only because of the two spec files below.
+- `e2e/pages.spec.ts`: main added S2F-170's privacy signal tests, in another part of the file. They look only for analytics hosts, so the video frame does not affect them.
+- `spec/requests/posts_spec.rb`: main added S2F-180's link fetch example, which turns WebMock on and off again inside itself. This card's Vimeo example is untouched; the file passes in two different orders.
+- Nothing new on main embeds a video or changes the policy: none of its added or removed lines outside `docs/` and `work/` mentions YouTube, Vimeo, an iframe or `frame-src`. The app still has two iframes, the landing page's and the one for posts. The remaining `www.youtube.com` addresses are stored links, seeds and URL parsing.
+- Probed: eight pages, signed out and as an admin, the new `/shared_catches` included, all send the same `frame-src` list without `www.youtube.com`, and none has a frame from it.
+- Own run in a scratch copy: 136 examples, 0 failures, twice (posts, policy, landing page, embeds, analytics signal, feed). System specs and Playwright left to CI.
+- Still unchecked: that either video plays. Play each once on the live site after release, before PR 418 goes live.
 
-**Not tested: real playback.** The network here refuses `www.youtube-nocookie.com`, `player.vimeo.com` and Vimeo's developer site. In the browser checks a placeholder page stood in for each player. That shows our page requests the right address and the policy lets the frame load. It does not show that either video plays, that the no-cookie host sets no cookies, or that Vimeo honours `dnt=1`. Play the landing video and one Vimeo post on the live site after release, before PR 418.
+## QA
+Verdict: pass
+
+Round 3, 2026-12-23, PR 430 alone, head `1c2a335bfc04f472e950a6e3718a99dd4f27d1f3`, caught up with main `85343cba`. `CI gate` is success on this head.
+History: round 1 pass at e4ea37b9; batch A (PR 437) pass at aee1f63f and a46a1e43.
+
+**Not tested: real playback.** YouTube and Vimeo are refused from here, so a stand-in page answered for both players. That shows our pages ask for the right address and the policy lets the frame load. It does not show that either video plays, that the no-cookie address sets no cookies, or that Vimeo honours `dnt=1`. Play the landing video and one Vimeo post on the live site after release, before PR 418.
 
 | # | Criterion | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Landing video from the no-cookie address | pass | `home_spec.rb` and `e2e/pages.spec.ts` examples pass. Running app at 1280 px, 390 px and with the "Turbo Native" user agent: the only iframe is `https://www.youtube-nocookie.com/embed/VKieO1LZz6w?autoplay=0` (same video id), with no sideways scroll. |
-| 2 | `www.youtube.com` gone from `frame-src` | pass | `content_security_policy_spec.rb` exact-list example passes. The header served by the running app has the same five entries. A `www.youtube.com` frame added by hand was blocked at all three sizes. |
-| 3 | Nothing blocked; post videos still embed | pass | Landing performance test passes at both sizes. No policy violation on any page visited, apart from that deliberate frame. System specs: CI only (296 examples, 0 failures on this sha); all 18 in `landing_page_spec.rb` fail to start here because ChromeDriver 147 does not match Chrome 158. |
-| 4 | Vimeo gets `?dnt=1`; stored link and YouTube unchanged | pass | `embeddable_link_spec.rb` and `posts_spec.rb` examples pass. YouTube, Shorts and Vimeo links shared through the composer at all three sizes embed at the right address. |
+| 1 | Landing video from the no-cookie address | pass | `home_spec.rb` and `e2e/pages.spec.ts` examples pass. By hand, desktop and phone, plain, with `DNT: 1` and with the iOS user agent: the only video frame is `https://www.youtube-nocookie.com/embed/VKieO1LZz6w?autoplay=0`; no sideways scroll |
+| 2 | `www.youtube.com` gone from `frame-src` | pass | `content_security_policy_spec.rb` passes. The running app's header has the five expected entries, and a `www.youtube.com` frame added by hand was blocked every time |
+| 3 | Nothing blocked; post videos still embed | pass | Landing performance test passes on both sizes. By hand, the frame loaded on the landing page and in posts with no policy violation. `landing_page_spec.rb` and `feed_spec.rb` (system specs) were left to CI |
+| 4 | Vimeo gets `?dnt=1`; stored link and YouTube unchanged | pass | `embeddable_link_spec.rb` and `posts_spec.rb` pass. Posted through the composer on both sizes, seen by the poster, a follower and the iOS variant: `https://player.vimeo.com/video/76979871?dnt=1` and `https://www.youtube-nocookie.com/embed/VKieO1LZz6w`; the stored links are as typed |
 
-Also checked in the running app:
-- **Other link shapes:** `youtu.be`, `m.youtube.com`, `/live/` and `/embed/` all become no-cookie addresses. A Vimeo player link carrying `dnt=0`, a channel link and an upper-case host all get exactly `?dnt=1`. Stored links were unchanged. A Vimeo category page, a YouTube channel page and a look-alike host get no embed.
-- **No `www.youtube.com` frame** on the landing page, 9 other guest pages, the feed (all and videos), Discover, anglers, spots, trips, catches, a post, a profile, `/admin` and `/admin/reports`. The code has only two iframes, both covered. The Skipper chat page was not opened.
-- **Who sees it:** another angler and an admin see the same embeds; a signed-out visitor to a post or profile is sent to sign in. Blocked users were not retried: the card does not touch that code.
-- **Old posts:** post cards are not cached, so old Vimeo posts get the new address at once.
+**Ran:** the four request and model spec files, 63 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; `bin/e2e` on `pages`, `gates/performance` and `gates/third_party`, 93 passed (Chromium 1259); own browser walk, 8 of 8.
 
-Runs: the four request and model spec files (62 examples, 0 failures), again under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day; `bin/e2e` on `pages`, `gates/performance` and `gates/third_party` (88 passed); `bin/verify --fast` (2854 examples, 0 failures, 63 pending; Vitest 117 passed); `bin/spec-for --no-system` on the three app files (454 examples, 0 failures); `bin/tests-accompany-code` and `bin/changed-lines-coverage` ok. `CI gate` is green on this sha. No changed file is in `config/mutation.yml`. By reading, undoing any of the three changes would fail a named example. No flag, not iOS.
-
-### Batch A
-Verdict: pass (round 2, 2026-12-23), PR 437 at `a46a1e43`, caught up with main `a290526f` (PR 438). The batch's own added and removed lines are the same as at `aee1f63f`. No tests added, nothing pushed; `CI gate` green on this head.
-History: round 1 pass at `aee1f63f`.
-Ran: the four cards' spec files plus PR 438's personal-best, catches, feed and env-number specs (701 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 35 Playwright tests, and the round 1 browser walk again with a new personal-best check (14 of 14, desktop and phone). `bin/verify --fast` not re-run on this head. Browser here: Chromium build 1243, older than the 1259 Playwright now asks for.
-- Landing page, with and without `DNT`: the only frame is the `www.youtube-nocookie.com` one, no policy violation, no sideways scroll. Vimeo and YouTube links posted through the composer embed at `?dnt=1` and the no-cookie address; stored links unchanged.
-- Not tested: real playback, cookies, and Vimeo honouring `dnt=1` (both hosts are refused from here). Still to be played on the live site before PR 418.
+**Not run:** `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); system specs here. No tests added, nothing pushed. Screenshots: `/tmp/qa171/shots/`.
 
 ## Visual
 Round 1, 2026-12-22. Head `e4ea37b9`, baseline `d7f2b7eb` (the PR's base; `main` has moved on since). Same scratch database and port for both.
@@ -217,16 +224,21 @@ Differences (all under the suite's threshold, found by comparing files; no inten
 Screenshots (this checkout, not committed): `tmp/visual/S2F-171/` with `frames/` (players), `embeds/` (full page), `main/` and `branch/` (standard suite), `control/`, `scripts/`.
 
 ## Risk
-Batch A, 2026-12-23: PR 437 (S2F-168, 171, 172, 164, one release), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `origin/main` `a290526f4d5aea611892acc0489a2beea1106052`. One score for the whole diff. History: card branch round 1 (`e4ea37b9`, PR 430): auto_merge/low, 1/1, `CI gate` success.
+Round 3, 2026-12-23, this card alone (PR 430), head `1c2a335bfc04f472e950a6e3718a99dd4f27d1f3`, base `origin/main` `85343cba8ccdabea311d01f12b9dcda074ef90b0`.
+History: round 1 (`e4ea37b9`): auto_merge/low, 1/1, `CI gate` success; round 2 (batch A, PR 437, `a46a1e43`): auto_merge/high for the four cards, 49/49.
 
 Verdict: auto_merge
 
-- Tier high, 95 structural points: auth 20 (`concerns/signup_ref.rb`), schema 15, config 15 (`content_security_policy.rb`, `sentry.rb`), feed 10, routes 5, admin 5, size 25. 54 files, 1,685 lines.
-- Changed-line coverage 100% (49/49), tier needs 95%. Branch arms 18/18.
-- Gaps: none. Hard stops: none. No raise (app, config, migration and flag diff read).
-- CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
-- Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
-- This card in the batch: the content security policy only loses a `frame-src` host. Neither video has been played: play both on the live site after release, before PR 418.
+- Tier low, 15 structural points: config 15 (`config/initializers/content_security_policy.rb`, which only loses a `frame-src` host). 10 files, 71 lines.
+- Changed-line coverage 100% (1/1), tier needs 80%. Branch arms 2/2.
+- Gaps: none. Hard stops: none. No raise: the added and removed lines are the same as at `e4ea37b9`.
+- CI on the head: `CI gate` success (completed 14:28:32Z, read 14:32Z), no failed check.
+- Local run: a subset (`embeddable_link`, content security policy, `home` and `posts` request specs): 63 examples, 0 failures. System specs are CI's.
+
+Not gaps, for the releaser:
+- Catch-up is not clean, so under `docs/agent_workflow.md` step 7 the `## Visual` pass on `e4ea37b9` does not carry over: visual review is due on this head.
+- The diff changes the landing page, a public page, and the card has no `## Privacy` section, which the pre-merge table asks for on public pages.
+- Neither video has been played: play both on the live site after release, before PR 418.
 
 ## Conflicts
 Verdict: resolved (2026-12-23, main `85343cba` merged into the branch as `1c2a335b`)

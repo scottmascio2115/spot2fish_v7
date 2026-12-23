@@ -1,7 +1,7 @@
 ---
 id: S2F-164
 title: Admins see how many signups came from shared catch links
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-164-shared-catch-signups-admin-count
 depends_on: [S2F-163]
@@ -62,6 +62,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: approve batch A's catch-up (PR 437, head `a46a1e43`, main `a290526f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): counts re-checked with the signal on and off
 - 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-23 conflict-resolver: merged `main` `85343cba` (S2F-204), one conflict in `spec/requests/admin_spec.rb`, both panels kept; head `60208c29` pushed. Catch-up not clean, card lines unchanged; quick checks passed.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -174,3 +175,24 @@ Verdict: auto_merge
 - CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
 - Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
 - This card in the batch: admin-only counts, no schema change.
+
+## Conflicts
+Verdict: resolved
+
+Merged `main` `85343cba` (S2F-204 / PR 445, among others) into the branch, 2026-12-23. New head `60208c29`, pushed normally. One text conflict; the card's own added and removed lines are the same before and after (7 files, 0 differ).
+
+- `spec/requests/admin_spec.rb` (the conflict): S2F-164 and S2F-204 each added a `describe` for their own dashboard panel at the same place. Kept both whole, side by side: main's file as is, with this card's 127 lines after the "catches sent late" block.
+- `app/services/admin_metrics.rb` (merged by git, read): S2F-204 adds the late-catch counts, this card the shared-link signup counts. Separate constants and methods; both kept.
+- `app/views/admin/dashboard/index.html.erb` (merged by git, read): "Catches sent late" stays right after bite mode, "Shared catch signups" right before blog views. Specs for both positions pass.
+- `docs/app_map.yml`, `e2e/journeys.spec.ts`, `spec/services/admin_metrics_spec.rb` (merged by git, read): both sides' entries and checks kept.
+
+Checks: `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb` 194 examples, 0 failures; `bin/app-map --check` OK; `bin/verify --fast` passed (2,709 examples, 0 failures, 63 pending because Azurite is not running here); `bin/lint` passed; Playwright admin and Skipper journeys plus the admin accessibility gate 14 passed (desktop and phone, local Chromium 1243, not CI's 1259). `CI gate` on the new head was not read.
+
+Catch-up: not clean
+- old base `f5ff5f3b681201018b1ea96ef9b90713f18943f9`, old head `d2d97d5ca049d42fa34a565221fcfed4fed0e078`, new main `85343cba8ccdabea311d01f12b9dcda074ef90b0`, new head `60208c2939145a6e18c57333f7c14018b6bbc8bc`
+- merging the old head with the new main conflicts
+- main changed `app/services/admin_metrics.rb`, `app/views/admin/dashboard/index.html.erb`, `e2e/journeys.spec.ts`, `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb`, which the card's diff touches
+- the card's diff of `app/services/admin_metrics.rb`, `app/views/admin/dashboard/index.html.erb`, `e2e/journeys.spec.ts` and `spec/requests/admin_spec.rb` differs after the catch-up
+- registry `docs/app_map.yml` changed on both sides: allowed
+
+History: 2026-12-22 and 2026-12-23 merged into batch A (PR 437), no conflicts; 2026-12-23 this branch's own first catch-up, onto `85343cba` (resolved).
