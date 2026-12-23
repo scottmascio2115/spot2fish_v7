@@ -1,7 +1,7 @@
 ---
 id: S2F-168
 title: Signing up with Do Not Track or Global Privacy Control on records no signup word, and our error monitor never gets the previous page's address
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-168-no-previous-page-or-signup-word-against-the-signal
 depends_on: [S2F-163]
@@ -110,6 +110,7 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-23 conflict-resolver: round 3: main `c956b125` (S2F-204) merged as `f0942fd6` and pushed, no conflicts, our lines unchanged; catch-up clean; quick checks, sign-up and privacy signal journeys pass
 - 2026-12-23 reviewer: diff identity same at `f0942fd6` (PR 425, main `c956b125`), approve kept; `CI gate` still running on that head
 - 2026-12-23 risk-scorer: `f0942fd6` (PR 425, main `c956b125`): auto_merge/high, changed lines 7/7, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-23 release-watcher: **released** as v286 (13:45:47Z, `85343cba`); post-deploy gate success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51347501309), Sentry watch healthy to 14:17:48Z. **Not confirmed**: that Sentry still receives error events or traces from this release, or that live events carry no Referer (see Release)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -258,3 +259,14 @@ Old base `a428f581ff10d94a1732c5f203a20c28b4373772`, old head `306234d7dcbfb4f82
 ## Release
 - 2026-12-23 before the merge: live is Heroku v283 (a config release), commit `0ff5c11afec389cd91448462351b8692e28a04f9`; this is the rollback target.
 - Not merged: auto mode denied the merge command. Nothing was released.
+- 2026-12-23 merged: PR 425, `85343cba8ccdabea311d01f12b9dcda074ef90b0`, 13:42:05Z. This supersedes "Not merged" above, and the rollback target is now v285, commit `c956b1258473bdf54125d442b7134049f6603584`.
+- Heroku: v286, created **2026-12-23T13:45:47Z**. No migration, no flag: live for everyone.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51347501309 (curl checks 26 of 26; Playwright 72 passed, including "a new angler signs up, confirms, signs in to the feed, and is removed again").
+- Sentry watch: healthy, no regression reasons, to 14:17:48Z. Foreground windows with the same `--since`: 8 min (5 checks, ended 13:54:56Z), 8 min (5, 14:03:18Z), 8 min (5, 14:11:34Z), 4 min (3, 14:15:37Z), 1 min (2, 14:17:48Z).
+- Sentry receipt: the `operations-check` cron check-ins are ok at 13:50, 14:00 and 14:10Z, so production still reaches Sentry. The project shows 0 error events received in the last 24 hours, before and after this release; the newest error event listed is 2026-12-17T17:21:34Z. So the healthy watch had no new events to judge.
+- Traces: **not checked**. The session's Sentry token gets 403 on the organization queries that list transactions and ingest outcomes.
+- Referer: **not checked on a live event** (there was none to read). The specs and the `Runtime smoke` sentry stage passed for this merge.
+- Live, read-only: `/up/ready` ok, `/up/revision` is this commit, `/users/sign_up` 200.
+- To close the gap: in Sentry, look for transactions with `release:85343cba8ccdabea311d01f12b9dcda074ef90b0` and check that their request headers have no Referer.
+- Undone: nothing.
+- Status: released.

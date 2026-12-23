@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -100,6 +100,7 @@ from our server).
 - 2026-12-23 reviewer: approve batch A's catch-up (PR 437, head `a46a1e43`, main `a290526f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): embeds re-checked; real playback still not tested
 - 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-23 conflict-resolver: main `85343cba` merged as `1c2a335b` and pushed, no conflicts, our lines unchanged; quick checks, pages, gates and landing journeys pass; catch-up not clean (`e2e/pages.spec.ts`, `spec/requests/posts_spec.rb` changed on both sides)
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -226,3 +227,21 @@ Verdict: auto_merge
 - CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
 - Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
 - This card in the batch: the content security policy only loses a `frame-src` host. Neither video has been played: play both on the live site after release, before PR 418.
+
+## Conflicts
+Verdict: resolved (2026-12-23, main `85343cba` merged into the branch as `1c2a335b`)
+
+History: first catch-up of this branch itself; batch A (PR 437) merged the same head earlier without conflicts.
+
+Git merged every file without a conflict and nothing was edited by hand. This card's added and removed lines are the same before and after in all 10 files. Files both sides changed:
+- `e2e/pages.spec.ts`: main (S2F-170, S2F-174) added the privacy signal tests, this card the no-cookie video test. Both kept.
+- `spec/requests/posts_spec.rb`: main (S2F-180) added an example that never fetches a link resolving to an IPv4-compatible IPv6 address, this card one about embedded videos. Both kept.
+
+Meaning: nothing main added embeds from `www.youtube.com`, which this card takes out of the content security policy; the only such addresses left in the code are links to videos, not frames.
+
+Checks on `1c2a335b`: before the push, this card's specs (63 examples, 0 failures) and `bin/app-map --check`. After it, `bin/verify --fast` pass (2,951 examples, 0 failures, 63 pending; 117 JS tests); `bin/lint` pass; `bin/e2e` `pages.spec.ts`, `turbo.spec.ts`, every gate (performance, third party, accessibility, keyboard, hygiene, bundle budget) and the landing, link post and Skipper journeys: 138 passed, 1 skipped, on the local Chromium 1243. Not run: system specs, `landing_page_spec.rb` included (ChromeDriver does not match Chrome here; CI runs them). `CI gate` on this head not read.
+
+Catch-up: not clean
+Old base `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, old head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, new main `85343cba8ccdabea311d01f12b9dcda074ef90b0`, new head `1c2a335bfc04f472e950a6e3718a99dd4f27d1f3`. Reasons from `bin/catch-up-check`:
+- main changed `e2e/pages.spec.ts` and `spec/requests/posts_spec.rb`, which the card's diff touches
+- the card's diff of `spec/requests/posts_spec.rb` differs after the catch-up
