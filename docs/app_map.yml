@@ -363,6 +363,10 @@ features:
       unclear answers, waits for the next page load, signal or look at the page.
       offline_bite_controller.js runs only with the flag; the turbo-stream paths
       above are bite mode without it (or without JavaScript).
+      When another tab sends a fish, the bite page learns it from the `storage`
+      event (sent, undone=false and error=null means saved) and reads its tally
+      again with a GET. Code that takes an unsent fish off the phone must leave
+      its error or undone set, or an open bite page counts it as saved.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
