@@ -293,6 +293,20 @@ describe("offline queue sender", () => {
       expect(queue.list()).toEqual([])
     })
 
+    it("a page that fails to redraw is not mistaken for a tab that never let go", async () => {
+      locks(async (_name, _options, work) => work())
+      sender.page = { confirmed: () => { throw new Error("no tally here") }, changed: vi.fn() }
+      keep()
+      const second = keep()
+      await expect(sender.wake()).rejects.toThrow("no tally here")
+      expect(server.calls).toHaveLength(1)
+      expect(queue.list().map(({ uuid }) => uuid)).toEqual([second.uuid])
+
+      sender.page = null
+      await sender.wake()
+      expect(queue.list()).toEqual([])
+    })
+
     it("goes ahead when a frozen tab never lets go", async () => {
       locks((_name, { signal }) => new Promise((_resolve, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason))

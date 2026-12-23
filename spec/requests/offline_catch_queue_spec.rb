@@ -31,7 +31,9 @@ RSpec.describe 'Offline catch queue', type: :request do
 
   def stream_tally = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream template #bite_tally')
 
-  def log_bass = post(bite_catches_path, params: { spot_id: spot.id, since: start.to_i, fish_id: bass.id }, headers: turbo)
+  def log_bass
+    post bite_catches_path, params: { spot_id: spot.id, since: start.to_i, fish_id: bass.id }, headers: turbo
+  end
 
   def undo_last = delete(bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i }, headers: turbo)
 
@@ -78,7 +80,8 @@ RSpec.describe 'Offline catch queue', type: :request do
       expect(page.at_css('#bite_tally .m3-bite-mode__line').text.strip).to eq('')
 
       log_bass
-      expect(stream_tally.at_css('.m3-bite-mode__line .m3-bite-mode__last-action').text).to eq('Logged Largemouth Bass.')
+      line = stream_tally.at_css('.m3-bite-mode__line .m3-bite-mode__last-action')
+      expect(line.text).to eq('Logged Largemouth Bass.')
     end
 
     it 'is the same page in the iOS app' do
