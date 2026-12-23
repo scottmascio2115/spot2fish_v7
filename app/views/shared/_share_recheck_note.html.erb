@@ -1,0 +1,21 @@
+<%# Asks anglers who share a catch from before the S2F-166 fix to check what they
+    share (S2F-172). Rendered only when share_recheck_due? says so, on the "All"
+    feed and the first page of the logbook. No spot names, places or catch
+    details. Dismiss is remembered on the account; when it has answered, the
+    dismissible controller removes the note and focuses the list below it. It is
+    tonal, not text: the text button's colour is too faint on this background.
+    Local: focus_target – CSS selector of that list. %>
+<section id="share-recheck-note" class="m3-next-step" aria-labelledby="share-recheck-title" data-controller="dismissible" data-dismissible-focus-target-value="<%= focus_target %>">
+  <div class="m3-next-step__body">
+    <%= m3_icon('info', css: 'm3-next-step__icon') %>
+    <div>
+      <p id="share-recheck-title" class="m3-next-step__title">Please check which catches you share</p>
+      <p class="m3-next-step__text">Until December 22, 2026, unticking "Share this catch with your crew" on a catch you had shared didn't work. We said the catch was updated, but other anglers could still see it. That was our bug. It's fixed, but we can't tell which catches it affected, so please check yours. We're sorry.</p>
+    </div>
+  </div>
+  <div class="m3-next-step__actions">
+    <%= link_to 'Check my shared catches', shared_catches_path, class: 'm3-btn m3-btn--filled' %>
+    <%= button_to 'Dismiss', note_shared_catches_path, method: :delete, class: 'm3-btn m3-btn--tonal',
+                                                       form: { data: { action: 'turbo:submit-end->dismissible#close' } } %>
+  </div>
+</section>

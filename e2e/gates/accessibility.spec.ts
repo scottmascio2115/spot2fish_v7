@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import { ROLES, openAs, pagesFor, seedWorld, visit, type World } from '../support/gates';
+import { backdoor, newVisitor, runId, seedAnglers, signIn } from '../support/journey';
 
 // Accessibility gate: axe-core on every page the journeys visit, at both
 // viewports (the two `gates-*` projects) and in both themes. A violation axe
@@ -60,4 +61,27 @@ for (const theme of ['light', 'dark'] as const) {
       await page.context().close();
     });
   }
+}
+
+// S2F-172: the share re-check note needs an angler who shared a catch before
+// the fix. The world's angler did not, so the pages above never show it; it
+// gets an angler of its own, so the world the other gates measure stays as it is.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the share re-check note has no serious accessibility violations (${theme} theme)`, async ({ browser }, testInfo) => {
+    const { anglers, fish } = await seedAnglers(runId(testInfo), [{ key: 'angler' }], { fish: true });
+    await backdoor('old_shared_catch', { user_id: anglers.angler.id, fish_id: fish?.id, weight: 4.4 });
+    const context = await newVisitor(browser);
+    await context.addInitScript((value) => localStorage.setItem('theme', value), theme);
+    const page = await context.newPage();
+    await signIn(page, anglers.angler.email);
+
+    for (const path of ['/feed', '/catches']) {
+      await visit(page, path);
+      await expect(page.getByRole('region', { name: 'Please check which catches you share' }), `the note is on ${path}`).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.dataset.theme === 'dark'), `${theme} theme applied`)
+        .toBe(theme === 'dark');
+      expect.soft(await seriousViolations(page), `${path}, ${theme} theme`).toEqual([]);
+    }
+    await context.close();
+  });
 }
