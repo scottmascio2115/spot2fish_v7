@@ -1,7 +1,7 @@
 ---
 id: S2F-172
 title: Anglers with older shared catches are asked once to check what they share
-status: in_checks
+status: ready_to_release
 idea: I-021
 branch: card/S2F-172-ask-anglers-to-recheck-shared-catches
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, frontend, feed, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/high
 pr: 431
 ---
 
@@ -125,6 +125,10 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437), flag on and off
 - 2026-12-23 conflict-resolver: batch A (PR 437) caught up with main `a290526f` (PR 438): head `a46a1e43`, no conflicts, no lines of ours changed; quick checks and journeys pass, trips included; catch-up not clean (`config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb`, `e2e/journeys.spec.ts`)
+- 2026-12-23 reviewer: approve batch A's catch-up (PR 437, head `a46a1e43`, main `a290526f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): flag on and off re-checked, and the personal-best chip after "Make private"
+- 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-23 migration-guard: pass at `a46a1e43` (PR 437, main and production v278 `a290526f`), 0 findings; round trip clean; v278's non-browser specs pass on the new schema (3700 examples, 0 failures)
 
 ## Dev
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head 7cfb89f3cc8e5f5371d96222be990c8885f512e5, base d7f2b7eb; main not merged in yet, as asked)
@@ -194,37 +198,43 @@ Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585
 - With a privacy signal on, probed against S2F-170's code: the list, "Make private", "Dismiss" and the note all work, and the list and "Make private" answers carry `Vary: DNT, Sec-GPC`.
 - The migration is the only one in the batch and the newest version in `schema.rb`; upgrade path and rollback safety passed in CI.
 
+### Batch A catch-up (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `a46a1e437d29a0fedd8daa28717efb287cad6673`, caught up with main `a290526f` (PR 438). `CI gate` is green on that exact head.
+- Diff identity: same added and removed lines in every file; old `27ad1470..aee1f63f`, new `a290526f..a46a1e43`. `bin/catch-up-check` says not clean only because main also edited `config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb` and `e2e/journeys.spec.ts`, so those were read for meaning. Both merges are exactly what git produces by itself.
+- Own run in a scratch copy, in four parallel parts with a database each: 1,938 examples, 0 failures (system specs and the browser journeys left to CI).
+- "Make private" with PR 438's new personal best rule, probed with mixed lengths and weights: hiding a catch can move the badge other anglers see to another public catch, or remove it when fewer than two measured public catches are left. The owner's own badge does not move, so no notice is missed, and the hidden catch stays closed to others.
+
 ## Migrations
 Verdict: pass
-Head dcdea4a2b6449122378cc4562b64641dc735af0f. `db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb` (the only one).
 
-**Script:** `bin/migration-guard --base d7f2b7eb` and `--base origin/main` (6410a451): `Migration guard: pass (1 migration(s))`, exit 0 both.
+2026-12-23, PR 437 (batch A), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `a290526f` (main, and production v278). `db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb` is the batch's only migration.
+History: 2026-12-22 pass at `dcdea4a2` (PR 431, base `d7f2b7eb`), 0 findings.
 
-**Findings:** none. Read by hand:
-- Expand only: `users.share_recheck_done_at`, datetime, nullable, no default, no index, no backfill, no row written by the migration. Old code ignores it, so a code rollback is safe.
-- Lock: `with_lock_retries` + `disable_ddl_transaction!` + `if_not_exists` / `if_exists`, the house pattern.
-- Version 20261222200000 is newer than main's 20261221120000; no other remote branch adds a newer or equal one. `db/schema.rb` changes by the version and that column only.
+**Script:** `bin/migration-guard --base a290526f` and `--base origin/main` (the same commit): `Migration guard: pass (1 migration(s))`, exit 0.
 
-**Round trip** (scratch `spot2fish_guard_s2f172`, dropped afterwards):
+**Findings:** none. Read again against this head: one nullable datetime on `users`, no default, index or backfill; `with_lock_retries`, `disable_ddl_transaction!`, `if_not_exists` / `if_exists`. `db/schema.rb` differs from v278's by the version and that column.
+
+**Round trip** (scratch `spot2fish_guard_s2f172`, dropped):
 
 | Step | Result |
 | --- | --- |
-| load main's schema | ok |
+| load v278's schema | ok |
 | `db:migrate` | ok |
 | committed `db/schema.rb` matches | ok |
 | `db:rollback STEP=1` | ok |
-| rolled-back schema equals main's (version line aside) | ok, empty diff |
+| rolled-back schema equals v278's (version line aside) | ok, empty diff |
 | `db:migrate` again, schema matches | ok |
 | `up` again with the column already there (version row deleted) | ok, schema matches |
 
-**Against production's release:**
-- `db/rollback_safety.yml` pins 954fc19c (schema 20260705222036). CI on dcdea4a2 is green for "Old release on the new schema", "Deployed schema migrates to this commit" and "CI gate". Not repeated here: that release's gems are not installed on this machine.
-- The pin is old. `work/decisions.md` (2026-12-22) has production on v274, d7f2b7eb. Its code booted against the migrated scratch database and created, read, updated and destroyed a user (rolled back). This is a model-level check, not the HTTP and mixed-release run CI does.
+**v278's code on the migrated schema:** a worktree of `a290526f` with this head's `db/schema.rb` loaded: `bin/rspec spec/models spec/requests spec/services spec/controllers spec/jobs`, 3700 examples, 0 failures, 13 pending. The column was still there afterwards. Scratch database dropped.
+Not run here: system and browser tests, and the production-mode HTTP and mixed-release run against v278.
+
+**CI on `a46a1e43`:** "Old release on the new schema", "Deployed schema migrates to this commit" and `CI gate` are success. The first two start from the pin, 954fc19c, not from v278.
 
 **Notes, not findings against this PR:**
-- The pin in `db/rollback_safety.yml` and `DEPLOYED_SHA` in `bin/ci-upgrade-path` were not moved after later releases.
-- main is now 6410a451 (#427, no `db/` change), which `work/decisions.md` records as not released (release freeze). Merging this would put both in the next release; a rollback would then go to d7f2b7eb, checked above.
-- The later card that drops the column needs `ignored_columns` shipped in an earlier release first; the deferred note in Out of scope does not say so.
+- `db/rollback_safety.yml` still pins 954fc19c (and, at the last run, so did `DEPLOYED_SHA` in `bin/ci-upgrade-path`); production is v278.
+- `card/S2F-160-161-162-167-batch` carries the same migration file (identical blob), so it adds no second migration or version clash.
+- The later card that drops the column needs `ignored_columns` shipped in an earlier release first.
 
 ## QA
 Verdict: pass
@@ -253,9 +263,23 @@ History: round 1 card-wrong at dcdea4a2: all six criteria passed, but the text b
 No tests added, nothing pushed. Screenshots: `/tmp/s172-qa/vis/` (overviews `phone.png`, `desk-light.png`, `desk-dark.png`).
 
 ### Batch A
-Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
-Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+Verdict: pass (round 2, 2026-12-23), PR 437 at `a46a1e43`, caught up with main `a290526f` (PR 438). The batch's own added and removed lines are the same as at `aee1f63f`. No tests added, nothing pushed; `CI gate` green on this head.
+History: round 1 pass at `aee1f63f`.
+Ran: the four cards' spec files plus PR 438's personal-best, catches, feed and env-number specs (701 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 35 Playwright tests, and the round 1 browser walk again with a new personal-best check (14 of 14, desktop and phone). `bin/verify --fast` not re-run on this head. Browser here: Chromium build 1243, older than the 1259 Playwright now asks for.
 - Flag on, with and without `DNT`: note on the feed, the logbook and the iOS variant; "Make private" hides the catch from a follower; Dismiss moves focus to the list and lasts in a second browser. Another angler's catch stays public; signed out goes to sign-in.
 - Flag off (second server, same data and session): no note, no list; plain-HTML "Make private" still works and ends on the logbook.
 - An account made through a shared link on this head, then given a new public catch, sees no note.
+- Personal-best chip after "Make private" (one species, three old shared catches: 7.7 lb with no length; 20 in and 4.4 lb; 25 in with no weight). A follower saw the chip on the 7.7 lb catch; once that was private, on the 25 in one; with that private too, no chip on the one left. The owner's logbook kept it on the 7.7 lb catch throughout. With `personal_bests` off, no chip.
 - Not tested: a real iPhone, a screen reader, the `admins` and `pct:25` stages.
+
+## Risk
+Batch A, 2026-12-23: PR 437 (S2F-168, 171, 172, 164, one release), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `origin/main` `a290526f4d5aea611892acc0489a2beea1106052`. One score for the whole diff. No earlier rounds.
+
+Verdict: auto_merge
+
+- Tier high, 95 structural points: auth 20 (`concerns/signup_ref.rb`), schema 15, config 15 (`content_security_policy.rb`, `sentry.rb`), feed 10, routes 5, admin 5, size 25. 54 files, 1,685 lines.
+- Changed-line coverage 100% (49/49), tier needs 95%. Branch arms 18/18.
+- Gaps: none. Hard stops: none. No raise (app, config, migration and flag diff read).
+- CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
+- Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
+- This card in the batch: the one migration (`users.share_recheck_done_at`, nullable, no default, no backfill; `bin/migration-guard` pass) and the flag `share_recheck_note`, which starts off.

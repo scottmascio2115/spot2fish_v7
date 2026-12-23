@@ -1,7 +1,7 @@
 ---
 id: S2F-168
 title: Signing up with Do Not Track or Global Privacy Control on records no signup word, and our error monitor never gets the previous page's address
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-168-no-previous-page-or-signup-word-against-the-signal
 depends_on: [S2F-163]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/high
 pr: 425
 ---
 
@@ -96,6 +96,9 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437): sign-up word and admin count agree with the signal on and off
 - 2026-12-23 conflict-resolver: batch A (PR 437) caught up with main `a290526f` (PR 438): head `a46a1e43`, no conflicts, no lines of ours changed; quick checks and journeys pass, trips included; catch-up not clean (`config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb`, `e2e/journeys.spec.ts`)
+- 2026-12-23 reviewer: approve batch A's catch-up (PR 437, head `a46a1e43`, main `a290526f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): sign-up word, admin count and Sentry (after PR 438 changed its initializer) re-checked
+- 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -129,7 +132,7 @@ For the reviewer:
 - Open notes 1 (Google Analytics) and 2 (events already in Sentry) are untouched and still for Scott.
 
 ## Review
-Verdict: approve (round 2, 2026-12-23, in batch A, PR 437, head `aee1f63f`; see "Batch A" below)
+Verdict: approve (round 2, 2026-12-23, in batch A, PR 437, head `aee1f63f`, and again after the catch-up at `a46a1e43`; see the "Batch A" notes below)
 
 History: round 1, `changes` on 2026-12-22 at head `bb5b8628`, base `95300df5`, only for a red `CI gate`. Its text follows.
 
@@ -162,6 +165,12 @@ Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585
 - Optional, after release: make `signup_ref_refused?` call `privacy_signal?`, the clean-up S2F-170's card already plans, so a later change to one cannot miss the other. The comment in `signup_ref.rb` ("same test as BlogController") goes with it.
 - Round 1's only finding, the red `CI gate`, is settled by the green gate on the batch head.
 
+### Batch A catch-up (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `a46a1e437d29a0fedd8daa28717efb287cad6673`, caught up with main `a290526f` (PR 438). `CI gate` is green on that exact head.
+- Diff identity: same added and removed lines in every file; old `27ad1470..aee1f63f`, new `a290526f..a46a1e43`. `bin/catch-up-check` says not clean only because main also edited `config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb` and `e2e/journeys.spec.ts`, so those were read for meaning. Both merges are exactly what git produces by itself.
+- Own run in a scratch copy, in four parallel parts with a database each: 1,938 examples, 0 failures (system specs and the browser journeys left to CI).
+- `sentry.rb`: PR 438 only changes how the share of traced requests is read; a mistyped value now traces 10%, where it used to trace none. The hook that removes the previous page still runs on errors and traced requests alike, and the redirect target is still dropped. With main's `sentry.rb` put back, 5 of the Sentry examples fail. The Sentry gems did not change.
+
 ## QA
 Verdict: pass (round 1, 2026-12-22, head `bb5b8628512a6f16a17e3e88337348d9302a3c83`). `CI gate` on this head is still red (Playwright job cancelled at its time limit, see `## Review`), so it needs a green re-run before gate 2.
 
@@ -181,9 +190,22 @@ Verdict: pass (round 1, 2026-12-22, head `bb5b8628512a6f16a17e3e88337348d9302a3c
 **Not tested**: production, the real Sentry service, and a browser's own privacy setting (the tests set the headers). In the browser I tried only follow; like, recast and report were probed by the reviewer. Open notes 1 and 2 are still for Scott.
 
 ### Batch A
-Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
-Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+Verdict: pass (round 2, 2026-12-23), PR 437 at `a46a1e43`, caught up with main `a290526f` (PR 438). The batch's own added and removed lines are the same as at `aee1f63f`. No tests added, nothing pushed; `CI gate` green on this head.
+History: round 1 pass at `aee1f63f`.
+Ran: the four cards' spec files plus PR 438's personal-best, catches, feed and env-number specs (701 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 35 Playwright tests, and the round 1 browser walk again with a new personal-best check (14 of 14, desktop and phone). `bin/verify --fast` not re-run on this head. Browser here: Chromium build 1243, older than the 1259 Playwright now asks for.
 - 11 sign-ups per screen size. The word was stored with no signal, with `DNT: 0`, and when refused then resent with no signal. It was not stored with `DNT` or `Sec-GPC` throughout, on the sign-up only, on arrival only (`DNT`), or when refused with `DNT` then resent without.
 - With S2F-164: each stored word added 1 to the admin count; each sign-up with the signal added 0 there and 1 to all signups.
-- Sentry, to a local listener: a 500 reached from another site, a follow, and S2F-172's new Dismiss redirecting back sent no `Referer` and nothing of the previous page; the redirect breadcrumb held only its status.
+- Sentry after PR 438's change to `config/initializers/sentry.rb` (sample-rate parsing only), to a local listener with every request traced: a 500 reached from another site, a follow, and S2F-172's Dismiss redirecting back sent no `Referer`, no redirect target and nothing of the previous page.
 - Not tested: a browser's own privacy setting (headers were set by the test); `Sec-GPC: 0` in a browser (Chromium refuses it; specs cover it); the real Sentry service; production.
+
+## Risk
+Batch A, 2026-12-23: PR 437 (S2F-168, 171, 172, 164, one release), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `origin/main` `a290526f4d5aea611892acc0489a2beea1106052`. One score for the whole diff. No earlier rounds.
+
+Verdict: auto_merge
+
+- Tier high, 95 structural points: auth 20 (`concerns/signup_ref.rb`), schema 15, config 15 (`content_security_policy.rb`, `sentry.rb`), feed 10, routes 5, admin 5, size 25. 54 files, 1,685 lines.
+- Changed-line coverage 100% (49/49), tier needs 95%. Branch arms 18/18.
+- Gaps: none. Hard stops: none. No raise (app, config, migration and flag diff read).
+- CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
+- Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
+- This card in the batch: `signup_ref.rb` and `sentry.rb`. It must be live before or together with PR 418 (S2F-165).

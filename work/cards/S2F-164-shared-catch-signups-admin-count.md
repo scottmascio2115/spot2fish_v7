@@ -1,7 +1,7 @@
 ---
 id: S2F-164
 title: Admins see how many signups came from shared catch links
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-164-shared-catch-signups-admin-count
 depends_on: [S2F-163]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: auto_merge/low
+risk: auto_merge/high
 pr: 407
 ---
 
@@ -59,6 +59,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437): counts sign-ups without the signal, not those with it
 - 2026-12-23 conflict-resolver: batch A (PR 437) caught up with main `a290526f` (PR 438): head `a46a1e43`, no conflicts, no lines of ours changed; quick checks and journeys pass, trips included; catch-up not clean (`config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb`, `e2e/journeys.spec.ts`)
+- 2026-12-23 reviewer: approve batch A's catch-up (PR 437, head `a46a1e43`, main `a290526f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): counts re-checked with the signal on and off
+- 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -114,6 +117,12 @@ Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585
 - The panel sits after "Bite reports" and before the blog views, with the newer panels on `main` intact. Its hint about Do Not Track and Global Privacy Control stays true with S2F-168.
 - The commit added after round 1 (`d2d97d5c`) is tests only; read here.
 
+### Batch A catch-up (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `a46a1e437d29a0fedd8daa28717efb287cad6673`, caught up with main `a290526f` (PR 438). `CI gate` is green on that exact head.
+- Diff identity: same added and removed lines in every file; old `27ad1470..aee1f63f`, new `a290526f..a46a1e43`. `bin/catch-up-check` says not clean only because main also edited `config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb` and `e2e/journeys.spec.ts`, so those were read for meaning. Both merges are exactly what git produces by itself.
+- Own run in a scratch copy, in four parallel parts with a database each: 1,938 examples, 0 failures (system specs and the browser journeys left to CI).
+- PR 438 does not touch the admin metrics, the dashboard or how a sign-up's source is recorded.
+
 ## QA
 Verdict: pass
 
@@ -133,8 +142,9 @@ Round 1, 2026-12-22. App code tested: `8a3c60f0` (`CI gate` green, all checks li
 QA history: round 1 pass (2026-12-22).
 
 ### Batch A
-Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
-Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+Verdict: pass (round 2, 2026-12-23), PR 437 at `a46a1e43`, caught up with main `a290526f` (PR 438). The batch's own added and removed lines are the same as at `aee1f63f`. No tests added, nothing pushed; `CI gate` green on this head.
+History: round 1 pass at `aee1f63f`.
+Ran: the four cards' spec files plus PR 438's personal-best, catches, feed and env-number specs (701 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 35 Playwright tests, and the round 1 browser walk again with a new personal-best check (14 of 14, desktop and phone). `bin/verify --fast` not re-run on this head. Browser here: Chromium build 1243, older than the 1259 Playwright now asks for.
 - With S2F-168, first time together: over 11 sign-ups per screen size the shared-link figures rose by 1 for each sign-up from a shared link without the signal and by 0 for each with it. All signups rose by 1 every time, as designed. A new public catch for one counted account raised "active" by 1 (that catch was added in the database, not through the form).
 - Panel fits a phone; a member sees no panel.
 - Not tested: production data.
@@ -154,14 +164,13 @@ Pages, desktop 1280 and phone Pixel 7 412: `/`, `/discover`, `/feed`, `/spots`, 
 - Seen, not caused by this card: at 320 px `/admin` is 12 px wider than the screen. Main measures the same.
 
 ## Risk
+Batch A, 2026-12-23: PR 437 (S2F-168, 171, 172, 164, one release), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `origin/main` `a290526f4d5aea611892acc0489a2beea1106052`. One score for the whole diff. History: card branch round 1 (`d2d97d5c`, PR 407): auto_merge/low, 7/7, `CI gate` success.
+
 Verdict: auto_merge
 
-Round 1, 2026-12-22. Head `d2d97d5ca049d42fa34a565221fcfed4fed0e078`, base `origin/main` `32868fd34af35c3f2d7f2049b9a4a2ede212a5ab` (merge base `f5ff5f3b`).
-
-- `bin/risk-score`: exit 0, tier low, 11 structural points (admin +5: `app/services/admin_metrics.rb`, the new partial, `dashboard/index.html.erb`; size +6: 7 files, 267 lines).
-- Changed-line coverage: 100% (7 of 7); the tier needs 80%. `bin/changed-lines-coverage --only ruby` agrees; no conditionals changed.
-- Hard stops: none. Gaps: none.
-- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (system specs cannot start Chrome here): 5816 examples, 0 failures, 63 pending (those seen in the output need Azurite). System and Azurite specs rely on CI.
-- `CI gate` on the exact head: success (2026-12-22T10:38:41Z). RSpec (system and non-system), Playwright e2e and storage checks: success.
-- Sanity check, no raise: two aggregate queries returning counts only, values bound; no new route, controller, public page, schema change or coordinates; the admin gate is untouched.
-- Release queue: this card goes last, so re-score after its catch-up. The head is one commit behind main (S2F-166, #409), which also edits `docs/app_map.yml` and `e2e/journeys.spec.ts`; a trial merge (`git merge-tree`) has no conflicts.
+- Tier high, 95 structural points: auth 20 (`concerns/signup_ref.rb`), schema 15, config 15 (`content_security_policy.rb`, `sentry.rb`), feed 10, routes 5, admin 5, size 25. 54 files, 1,685 lines.
+- Changed-line coverage 100% (49/49), tier needs 95%. Branch arms 18/18.
+- Gaps: none. Hard stops: none. No raise (app, config, migration and flag diff read).
+- CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
+- Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
+- This card in the batch: admin-only counts, no schema change.

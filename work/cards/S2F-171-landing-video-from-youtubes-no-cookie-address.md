@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: auto_merge/low
+risk: auto_merge/high
 pr: 430
 ---
 
@@ -97,6 +97,9 @@ from our server).
 - 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437); real playback still not tested
 - 2026-12-23 conflict-resolver: batch A (PR 437) caught up with main `a290526f` (PR 438): head `a46a1e43`, no conflicts, no lines of ours changed; quick checks and journeys pass, trips included; catch-up not clean (`config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb`, `e2e/journeys.spec.ts`)
+- 2026-12-23 reviewer: approve batch A's catch-up (PR 437, head `a46a1e43`, main `a290526f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass (round 2) at `a46a1e43` (PR 437, caught up with PR 438): embeds re-checked; real playback still not tested
+- 2026-12-23 risk-scorer: batch A (PR 437, head `a46a1e43`, main `a290526f`): auto_merge/high, changed lines 49/49, 0 gaps, no hard stop, `CI gate` success
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -154,6 +157,12 @@ Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585
 - Own run in a scratch copy: the batch's changed specs (system specs left to CI) plus the caching, analytics, blog, feed and logbook specs, 980 examples, 0 failures.
 - No other change in the batch or on newer `main` touches the content security policy or frames another host. Playback of either video is still unchecked.
 
+### Batch A catch-up (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `a46a1e437d29a0fedd8daa28717efb287cad6673`, caught up with main `a290526f` (PR 438). `CI gate` is green on that exact head.
+- Diff identity: same added and removed lines in every file; old `27ad1470..aee1f63f`, new `a290526f..a46a1e43`. `bin/catch-up-check` says not clean only because main also edited `config/initializers/sentry.rb`, `spec/initializers/sentry_spec.rb` and `e2e/journeys.spec.ts`, so those were read for meaning. Both merges are exactly what git produces by itself.
+- Own run in a scratch copy, in four parallel parts with a database each: 1,938 examples, 0 failures (system specs and the browser journeys left to CI).
+- PR 438 touches neither the video embeds nor the content security policy. Playback of either video is still unchecked.
+
 ## QA
 Verdict: pass (round 1). Head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`. No tests added, so the head is unchanged.
 
@@ -175,8 +184,9 @@ Also checked in the running app:
 Runs: the four request and model spec files (62 examples, 0 failures), again under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day; `bin/e2e` on `pages`, `gates/performance` and `gates/third_party` (88 passed); `bin/verify --fast` (2854 examples, 0 failures, 63 pending; Vitest 117 passed); `bin/spec-for --no-system` on the three app files (454 examples, 0 failures); `bin/tests-accompany-code` and `bin/changed-lines-coverage` ok. `CI gate` is green on this sha. No changed file is in `config/mutation.yml`. By reading, undoing any of the three changes would fail a named example. No flag, not iOS.
 
 ### Batch A
-Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
-Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+Verdict: pass (round 2, 2026-12-23), PR 437 at `a46a1e43`, caught up with main `a290526f` (PR 438). The batch's own added and removed lines are the same as at `aee1f63f`. No tests added, nothing pushed; `CI gate` green on this head.
+History: round 1 pass at `aee1f63f`.
+Ran: the four cards' spec files plus PR 438's personal-best, catches, feed and env-number specs (701 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 35 Playwright tests, and the round 1 browser walk again with a new personal-best check (14 of 14, desktop and phone). `bin/verify --fast` not re-run on this head. Browser here: Chromium build 1243, older than the 1259 Playwright now asks for.
 - Landing page, with and without `DNT`: the only frame is the `www.youtube-nocookie.com` one, no policy violation, no sideways scroll. Vimeo and YouTube links posted through the composer embed at `?dnt=1` and the no-cookie address; stored links unchanged.
 - Not tested: real playback, cookies, and Vimeo honouring `dnt=1` (both hosts are refused from here). Still to be played on the live site before PR 418.
 
@@ -206,16 +216,13 @@ Differences (all under the suite's threshold, found by comparing files; no inten
 Screenshots (this checkout, not committed): `tmp/visual/S2F-171/` with `frames/` (players), `embeds/` (full page), `main/` and `branch/` (standard suite), `control/`, `scripts/`.
 
 ## Risk
-Round 1, 2026-12-22, head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, against `origin/main` `87f9f6b296f01441b917320ab5036e1f4314d8a1` (merge base `d7f2b7eb`). No earlier rounds.
+Batch A, 2026-12-23: PR 437 (S2F-168, 171, 172, 164, one release), head `a46a1e437d29a0fedd8daa28717efb287cad6673`, base `origin/main` `a290526f4d5aea611892acc0489a2beea1106052`. One score for the whole diff. History: card branch round 1 (`e4ea37b9`, PR 430): auto_merge/low, 1/1, `CI gate` success.
 
-Verdict: auto_merge (for this head; catch up with main and score again before release)
+Verdict: auto_merge
 
-- Tier low, 15 structural points: config 15 (`config/initializers/content_security_policy.rb`, which only loses a `frame-src` host). 71 lines, 10 files.
-- Changed-line coverage 100% (1/1), tier needs 80%. Branch arms 2/2.
-- Gaps: none. Hard stops: none. No raise (app and config diff read).
+- Tier high, 95 structural points: auth 20 (`concerns/signup_ref.rb`), schema 15, config 15 (`content_security_policy.rb`, `sentry.rb`), feed 10, routes 5, admin 5, size 25. 54 files, 1,685 lines.
+- Changed-line coverage 100% (49/49), tier needs 95%. Branch arms 18/18.
+- Gaps: none. Hard stops: none. No raise (app, config, migration and flag diff read).
 - CI on the head: `CI gate` success (25 check runs succeeded, the gate included; none failed).
-- Local run: a subset (`embeddable_link`, content security policy, `home` and `posts` request specs): 62 examples, 0 failures. System specs are left to CI.
-
-Not gaps, for the releaser:
-- The branch is behind main by two commits, `6410a451` (PR 427) and `87f9f6b2` (PR 417). A trial merge has no conflict.
-- Neither video has been played (`## QA`): play them on the live site after release and before PR 418.
+- Local run: a subset (the batch's non-system specs, `spec/routing`, `user`, `feed` and `catches` specs): 1,754 examples, 0 failures. The whole suite, system specs included, is left to CI.
+- This card in the batch: the content security policy only loses a `frame-src` host. Neither video has been played: play both on the live site after release, before PR 418.
