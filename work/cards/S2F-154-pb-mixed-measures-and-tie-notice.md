@@ -2,7 +2,6 @@
 id: S2F-154
 title: A heavier fish of the same length says what improved, and a length-only catch never beats a weighed-only best
 status: released
-status: ready_to_release
 idea: I-121             # the work/ideas.md entry this came from
 branch: card/S2F-154-pb-mixed-measures-and-tie-notice
 depends_on: []          # S2F-150/151/152/153 are all on main

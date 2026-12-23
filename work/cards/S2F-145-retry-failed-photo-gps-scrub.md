@@ -319,18 +319,18 @@ Ran: card specs (234 examples, 0 failures); `bin/verify --fast` (2502 examples, 
 Verdict: pass
 
 ## Risk
-History: round 1: head c499456c, auto_merge/medium, 43/43 lines, no gaps. Round 2: head 4b19ef5f, auto_merge/medium, 60/60 lines, no gaps.
+History: round 1: head c499456c, auto_merge/medium, 43/43 lines, no gaps. Round 2: head 4b19ef5f, auto_merge/medium, 60/60 lines, no gaps. Round 3: head f6b88eae, auto_merge/medium, 60/60 lines, no gaps.
 
 Verdict: auto_merge
 
-- Head f6b88eae (catch-up of main 5fca45fa), PR 400. origin/main was d7f2b7eb at scoring; the one commit not in the branch changes only work/.
+- Head 38a92fe0 (catch-up of main a290526f, not clean, full re-review approved), PR 400, scored 2026-12-23 against origin/main a290526f (the merge base).
 - Tier: medium. 25 structural points: jobs_mail +5 (app/jobs/discard_photo_variants_job.rb, app/jobs/scrub_photo_location_job.rb), size +20 (15 files, 1041 lines).
 - Changed-line coverage: 100% (60/60), tier needs 90%.
 - Gaps: none.
 - Hard stops: none.
-- Local specs: all non-system specs in two legs (cloud session, system specs cannot start Chrome): 6090 examples, 0 failures, 63 pending. System specs rely on CI.
-- `CI gate` on f6b88eae: completed success; no failed check runs ("RSpec (system)" success).
-- Sanity check of the script: no raise. spec/coverage/floor.rb has two added lines and no changed number. The only destroy is of variant records (derived files). No new route, param, env var or host.
+- Local specs: `bin/rspec` without system specs (cloud session, system specs cannot start Chrome): 6220 examples, 0 failures, 63 pending. System specs rely on `CI gate`.
+- `CI gate` on 38a92fe0: completed success; no failed check runs ("RSpec (system)" success).
+- Sanity check of the script: no raise. The catch-up changed no card line; spec/coverage/floor.rb still only adds two entries against main. The only destroy is of variant records (derived files). No new route, param, env var or host.
 
 ## Privacy audit
 - 2026-12-22 privacy-auditor on 5382eb65..c499456c: 3 findings (0 high / 2 med / 1 low). MED 1: stored_photo_location_scrub.rb:30-39, cleanup (checksum, variant discard) runs only in the run that rewrites the file; a retry after a mid-cleanup failure returns :unchanged and leaves unscrubbed variants and a stale checksum. MED 2: a variant generated concurrently with the job is recorded after the discard and survives (HEIC/HEIF only, variant_with_record create_or_find_by!). LOW 3: job spec covers only the clean path. Sent back to the developer.
