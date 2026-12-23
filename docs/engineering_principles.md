@@ -108,7 +108,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | --- | --- | --- |
 | `# frozen_string_literal: true` at the top of every Ruby file. | No accidental string mutation. | `Style/FrozenStringLiteralComment`. |
 | Rails, RSpec, Capybara, FactoryBot and performance idioms follow the RuboCop plugins. | One spelling per idiom, and several of these cops catch real bugs (`Rails/HasManyOrHasOneDependent`, `Rails/InverseOf`, `Rails/UniqueValidationWithoutIndex`). | `bin/rubocop`. Cops left off each have a one-line reason in `.rubocop.yml`. |
-| No generated RuboCop todo file. A finding is fixed, or the cop is disabled on that line with the reason after `--`. | A todo file hides findings in bulk. | There is no `.rubocop_todo.yml`; `Lint/RedundantCopDisableDirective` fails a disable that no longer applies. |
+| No generated RuboCop todo file. A finding is fixed, or the cop is disabled on that line with the reason after `--`. | A todo file hides findings in bulk. | There is no `.rubocop_todo.yml`; `Spot2fish/DisableNeedsReason` fails a `rubocop:disable` or `rubocop:todo` without a reason of three words or more after ` -- ` on its own line; `Lint/RedundantCopDisableDirective` fails a disable that no longer applies. |
 
 ## Repository hygiene
 
@@ -126,7 +126,7 @@ diff; the numbers match the checklist in `.claude/agents/reviewer.md`.
 
 1. **Location leaks that are not a `lat` / `long` read.** Coordinates inside a URL, a bounding box, a distance, photo metadata, or street-level text in a shared view. Only region-level text (`Spot#location_label`) is shown to non-owners.
 2. **Spots reaching signed-out visitors outside a controller.** A helper, service, job, mailer or sitemap builder that feeds a public surface starts from `Spot.publicly_listed`.
-3. **Every disabled check has a true reason.** An inline `rubocop:disable`, `erblint:disable`, `eslint-disable`, `simplecov:disable`, `allow_n_plus_one: true`, a prosopite allowlist entry, an `exclude` in a lint config or a gitleaks allowlist entry names what makes the code safe, and that is true.
+3. **Every disabled check has a true reason.** An inline `rubocop:disable`, `erblint:disable`, `eslint-disable`, `simplecov:disable`, `allow_n_plus_one: true`, a prosopite allowlist entry, an `exclude` in a lint config or a gitleaks allowlist entry names what makes the code safe, and that is true. For inline `rubocop:disable` and `rubocop:todo` the reason is required on the directive's own line by `Spot2fish/DisableNeedsReason` (RuboCop, every file); the reviewer still checks that the reason is true, and the other kinds stay review-only.
 4. **New Skipper entry points pass through the caps.** Any new path that calls `AzureService` counts against the guest, user and global limits and rescues `AzureServiceError`.
 5. **Forms inside a turbo-frame.** Every failure path of a frame-embedded form answers with a turbo stream, not a bare redirect, including new `rescue_from` handlers.
 6. **Feed recency uses the anchor.** New feed code never derives weights or pool membership from the wall clock; a new paginated surface threads its seed the same way.

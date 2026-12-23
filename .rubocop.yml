@@ -76,6 +76,10 @@ Spot2fish/RailsEnvTest:
   Include:
     - 'app/**/*.rb'
     - 'app/views/**/*'
+# Principle 3: every rubocop:disable/todo names its reason after ` -- `.
+# No Include: it covers every file RuboCop inspects.
+Spot2fish/DisableNeedsReason:
+  Enabled: true
 
 Metrics/BlockLength:
   Exclude:
