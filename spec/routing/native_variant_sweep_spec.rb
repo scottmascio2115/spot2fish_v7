@@ -104,7 +104,7 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
 
   # GET routes that cannot be requested meaningfully. Keep this short.
   not_swept = {
-    'application#sentry_test' => 'raises on purpose for admins and answers 404 to everyone else'
+    'admin/sentry_tests#show' => 'raises on purpose for admins; everyone else is refused by the admin gate'
   }
 
   # Pages the chrome rule does not apply to, each with its reason.

@@ -96,7 +96,6 @@ subjects:
   - name: Controller guards
     file: app/controllers/application_controller.rb
     only:
-      - "#sentry_test"
       - "#ensure_eula!"
       - "#session_expired"
       - "#hide_from_blocked!"
@@ -105,7 +104,6 @@ subjects:
       - spec/requests/application_guards_spec.rb
       - spec/requests/expired_session_spec.rb
       - spec/requests/blocks_spec.rb
-      - spec/requests/admin_spec.rb
     equivalent:
       - mutant: "#ensure_eula!: flip boolean: true -> false"
         reason: "Rails ignores the return value of a before_action; only a render or redirect halts the request."
@@ -254,3 +252,13 @@ subjects:
     equivalent:
       - mutant: ".crew_recent: drop call: `viewer.following.select(:id)`: drop `.select`"
         reason: "ActiveRecord selects the primary key of a relation used as a subquery for an id, which is the column the explicit select names."
+
+  # The admin gate (S2F-184): every admin page, including the endpoint that
+  # raises on purpose for Sentry (/admin/sentry_test), is refused through it.
+  - name: Admin gate
+    file: app/controllers/admin/base_controller.rb
+    only:
+      - "#authorize_admin!"
+    specs:
+      - spec/requests/admin_spec.rb
+      - spec/routing/route_safety_net_spec.rb
