@@ -26,7 +26,7 @@ export const BUDGETS = {
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,
-  "application.css": 21_120, // +100 B (S2F-155): the trip Forecast card's styles; +20 B (S2F-201): bite mode's fixed-height lines (50 B gzipped after merging two pairs of duplicate rules)
+  "application.css": 21_140, // +100 B (S2F-155): the trip Forecast card's styles; +40 B (S2F-201): bite mode's fixed-height lines, low enough to keep its buttons on a small phone's screen
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
 }
 

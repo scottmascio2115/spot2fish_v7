@@ -147,7 +147,8 @@ export class Sender {
     // an error it was not saved.
     queue.update(item.uuid, { error: null })
     queue.remove(item.uuid)
-    this.page?.confirmed(item, body)
+    // The answer shows that angler's catches: not for whoever signed in since.
+    if (currentQueue()?.angler === queue.angler) this.page?.confirmed(item, body)
   }
 
   // Whether to stop here. A refused fish makes room for the next one. An

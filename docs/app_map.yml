@@ -362,6 +362,10 @@ features:
       (application layouts, signed in only), whatever the flag, and drops a fish
       only for a JSON answer naming its UUID. A refused fish, or one with 3
       unclear answers, waits for the next page load, signal or look at the page.
+      With the flag the bite page has no Mark Spot button (content_for
+      :no_mark_spot_fab, read by show_mark_spot_fab?) and its text above the
+      species buttons has a fixed, low height: nothing may cover the first three
+      from 360x640 up (journey "nothing covers a species button").
       offline_bite_controller.js runs only with the flag; the turbo-stream paths
       above are bite mode without it (or without JavaScript).
       When another tab sends a fish, the bite page learns it from the `storage`

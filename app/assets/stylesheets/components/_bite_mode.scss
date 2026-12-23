@@ -43,26 +43,36 @@
 }
 
 // S2F-201: everything above the species buttons that changes has a fixed
-// height, so a button never moves under a thumb: three lines for what waits (the
-// longest text at 360px), three for the last tap beside Undo last, two for the
-// counts. More than that scrolls.
+// height, so a button never moves under a thumb: two lines each for what waits
+// (the longest text at 360px), the counts beside Undo last, and the last tap.
+// More than that scrolls. Kept low: at 360x640 the third button ends just above
+// the bottom bar (e2e "nothing covers a species button on a small phone").
 .m3-bite-mode__waiting,
 .m3-bite-mode__line {
-  flex: 1;
-  height: 3.75rem;
+  height: 2.5rem;
+  font-size: 0.8125rem; // the largest that fits
+  line-height: 1.25rem;
   margin: 0;
   overflow-y: auto;
 }
 
 .m3-bite-mode--steady {
+  gap: 0.5rem;
+  padding-top: 0;
+
+  .m3-bite-mode__tally {
+    gap: 0 0.5rem;
+    padding: 0.25rem 1rem;
+  }
+
   .m3-bite-mode__summary {
-    flex-basis: 100%;
-    height: 3rem;
+    flex: 1;
+    height: 2.5rem;
     overflow-y: auto;
   }
 
-  .m3-bite-mode__tally form {
-    order: 1; // Undo last, after the line
+  .m3-bite-mode__line {
+    flex-basis: 100%;
   }
 }
 

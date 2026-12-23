@@ -31,12 +31,14 @@ export default class extends Controller {
     this.swaps = new MutationObserver(this.render)
     this.swaps.observe(this.element, { childList: true })
     this.render()
+    this.renderLater() // for fish tapped just before a reload
   }
 
   disconnect() {
     window.removeEventListener("storage", this.elsewhere)
     this.swaps.disconnect()
     clearTimeout(this.reader)
+    clearTimeout(this.redraw)
     if (sender.page === this) sender.page = null
   }
 
@@ -131,7 +133,7 @@ export default class extends Controller {
     this.idle = ""
     if (queue.add(item)) {
       sender.take(item)
-      setTimeout(this.render, WAITING_AFTER + 50)
+      this.renderLater()
     } else {
       this.sendUnkept(item, queue)
     }
@@ -189,6 +191,12 @@ export default class extends Controller {
       this.undoing = false
       this.render()
     }, UNDO_PAUSE)
+  }
+
+  // When every fish on the phone now is old enough to count as waiting.
+  renderLater() {
+    clearTimeout(this.redraw)
+    this.redraw = setTimeout(this.render, WAITING_AFTER + 50)
   }
 
   say(alert) {
