@@ -921,7 +921,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-130: S2F-170 never deployed because iOS UI got no macOS runner on `main`
 - Kind: health
 - Source: release
-- Status: picked
+- Status: done
 - Fixes: S2F-170
 - Release attempt: 1
 - Evidence: `CI gate` on merge `6410a451` failed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087330). The only failed job is `XCUITest (app + dev server)` (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087040), cancelled on attempt 2 because no hosted runner acquired it. Heroku stayed on v274 (`d7f2b7eb`). No Sentry issues (nothing was deployed).

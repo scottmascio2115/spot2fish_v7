@@ -92,6 +92,7 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-22 developer: PR 425 opened at bb5b8628, all 4 criteria implemented; quick checks and the smoke `sentry` stage pass locally, `CI gate` still running
 - 2026-12-22 reviewer: changes (round 1) at bb5b8628: the code passes review; the one finding is a red `CI gate` (the Playwright job hit its 15-minute limit after a slow package download). Re-run it and the gate, no code change
 - 2026-12-22 qa: pass (round 1) on bb5b8628: all 4 criteria, with specs, 16 browser sign-ups and a local Sentry listener; no tests added; CI gate still red and needs its re-run
+- 2026-12-22 conflict-resolver: PR 425 head `bb5b8628` merged as `3ec1b3d1` into `card/S2F-168-171-172-164-batch` (head `0733542f`, on PR 434's `6f0b77eb`), no conflicts, no lines lost; quick checks and journeys pass, system specs left to CI; original branch untouched
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

@@ -1,7 +1,7 @@
 ---
 id: S2F-170
 title: A browser that sends Do Not Track or Global Privacy Control loads no Google Analytics or Plausible
-status: rolled_back        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-170-no-analytics-against-the-signal
 depends_on: []
@@ -102,6 +102,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 risk-scorer: `2d7a3a66` against main `d7f2b7eb`: auto_merge/medium, changed lines 14/14, 0 gaps; `CI gate` still running at 20:16Z (no failures), must be green before merge
 - 2026-12-22 releaser: merged PR 427 (squash, head `2d7a3a66`) as `6410a451` at 20:48:14Z; rollback target Heroku v274, `d7f2b7eb`. Re-checked: `CI gate` success, QA pass, Risk auto_merge, hard stops none, PR clean and up to date, slot free (`--cap 99`). No `## Visual` or `## Privacy` section: neither check ran. S2F-165 (PR 418) not live before 2026-12-23 02:48Z at the earliest
 - 2026-12-22 release-watcher: **not released**. Heroku held `6410a451`: `CI gate` on `main` failed at 21:20Z only because iOS UI got no macOS runner (both attempts). Production stays on v274 (`d7f2b7eb`), nothing rolled back, no code defect found. Fix idea I-130; needs Scott to re-run iOS UI and then `CI gate`
+- 2026-12-23 release-watcher: **released** as v277 (2026-12-22T23:55:21Z, merge S2F-174 (PR 434, `27ad1470`)); post-deploy gate 72 of 72 and health checks passed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51202687671), Sentry healthy for 30 minutes, live signal checks pass. PR 418 not before 2026-12-23T05:55:21Z
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -253,3 +254,12 @@ Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `6c89dc0764d496bb3
   - `main` holds code production does not run: release freeze (workflow rule 8). A later merge that does not trigger iOS UI could pass `CI gate` and deploy this change with it.
   - Fix idea: I-130 (release attempt 1).
   - Status: needs_scott.
+- 2026-12-22 v275 (`87f9f6b2`, with PR 417) went live at 22:26:49Z, failed the post-deploy gate on one browser test (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51186337065) and was rolled back as v276 at 22:30:20Z. This supersedes "never deployed" above.
+- **Released** with S2F-174 (release-watcher, 2026-12-23). The entries above about the failure, the freeze and needs_scott are history.
+  - Heroku: v277, commit `27ad14706293970f24788fd3f1f220c846f847e7`, created **2026-12-22T23:55:21Z**. Previous and rollback target: v276, code `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`. It carries S2F-174 (PR 434), S2F-170 (PR 427) and PR 417.
+  - Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51202687671 (curl checks 26 of 26; Playwright 72 passed, including "switching the privacy signal on reloads the next page once" and the no-analytics tests).
+  - Sentry watch: healthy from release to 00:27:35Z, no regression reasons. Foreground windows with the same `--since`: 9 min (6 checks, ended 00:06:12Z), 8 min (5, 00:14:36Z), 9 min (6, 00:24:47Z), 2 min (2, 00:27:35Z). `monitor.yml` did not run inside the watch. `/up/ready` ok at the end.
+  - Live, read-only, `https://www.spot2fish.com` (at 23:55Z and 00:27Z): `/`, `/faq`, `/users/sign_in`, `/privacy-policy` each load Google's script with no signal and not with `DNT: 1` or `Sec-GPC: 1`; `Vary` names `DNT` and `Sec-GPC` on all 12 responses.
+  - Undone: nothing.
+  - S2F-165 (PR 418): not before **2026-12-23T05:55:21Z**.
+  - Status: released.

@@ -93,6 +93,7 @@ from our server).
 - 2026-12-22 qa: pass (round 1) at `e4ea37b9`, no tests added; real playback of both videos and Vimeo's own page on `dnt` not checked (both sites refused from here)
 - 2026-12-22 visual: pass (round 1) at `e4ea37b9` against `d7f2b7eb`: no visible change on the landing page or video posts, desktop and phone, light and dark; a placeholder stood in for both players on both sides, real players not seen
 - 2026-12-22 risk-scorer: `e4ea37b9`: auto_merge/low (15 points), changed lines 1/1, 0 gaps, no hard stop, `CI gate` success; behind main `87f9f6b2`, catch up and re-score before release
+- 2026-12-22 conflict-resolver: PR 430 head `e4ea37b9` merged as `6dc118e4` into `card/S2F-168-171-172-164-batch` (head `0733542f`, on PR 434's `6f0b77eb`), no conflicts, no lines lost; quick checks and journeys pass, system specs left to CI; original branch untouched
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

@@ -1,7 +1,7 @@
 ---
 id: S2F-174
 title: The post-deploy gate no longer fails when a page's scripts arrive after its heading (privacy signal test)
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-174-privacy-signal-test-waits-for-turbo
 depends_on: []
@@ -101,6 +101,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 qa: pass (round 1) on `6f0b77eb`: fixed test 35 of 35, live failure reproduced with the old one; all 72 production-safe tests pass in 5 production-mode runs with up to 3 s of delay; each signal reloads once, no loop. Criterion 3 waits for the release
 - 2026-12-22 risk-scorer: `6f0b77eb` against main `87f9f6b2`: auto_merge/low, 0 gaps, no hard stop, `CI gate` success; the whole release from `d7f2b7eb` (with S2F-170 and PR 417) is auto_merge/medium, no hard stop
 - 2026-12-22 releaser: **not merged**. Every check passed on `6f0b77eb` (23:35Z), but the Claude Code auto mode classifier denied the merge command ("Destructive or Unwanted Actions"); not retried another way. Rollback target when it merges, if nothing else deploys first: Heroku v276 (rollback to v274), commit `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`
+- 2026-12-23 release-watcher: **released** as v277 (2026-12-22T23:55:21Z, merge S2F-174 (PR 434, `27ad1470`)); post-deploy gate 72 of 72 and health checks passed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51202687671), Sentry healthy for 30 minutes, live signal checks pass. PR 418 not before 2026-12-23T05:55:21Z
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -212,3 +213,12 @@ The release this merge starts also carries S2F-170 (PR 427) and S2F-180 (PR 417)
 - Undo is a code rollback to the release running now. Criterion 3 is open until the post-deploy gate and Sentry watch pass. If the same assertion fails again, the judge's line applies: revert S2F-170, no second patch.
 - S2F-165's six-hour wait starts when this release is live.
 
+## Release
+- 2026-12-22 merged: PR 434, `27ad14706293970f24788fd3f1f220c846f847e7`, 23:51:40Z.
+- Heroku: v277, commit `27ad14706293970f24788fd3f1f220c846f847e7`, created **2026-12-22T23:55:21Z**. Previous and rollback target: v276, code `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`. It carries S2F-174 (PR 434), S2F-170 (PR 427) and PR 417.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51202687671 (curl checks 26 of 26; Playwright 72 passed, including "switching the privacy signal on reloads the next page once" and the no-analytics tests).
+- Sentry watch: healthy from release to 00:27:35Z, no regression reasons. Foreground windows with the same `--since`: 9 min (6 checks, ended 00:06:12Z), 8 min (5, 00:14:36Z), 9 min (6, 00:24:47Z), 2 min (2, 00:27:35Z). `monitor.yml` did not run inside the watch. `/up/ready` ok at the end.
+- Live, read-only, `https://www.spot2fish.com` (at 23:55Z and 00:27Z): `/`, `/faq`, `/users/sign_in`, `/privacy-policy` each load Google's script with no signal and not with `DNT: 1` or `Sec-GPC: 1`; `Vary` names `DNT` and `Sec-GPC` on all 12 responses.
+- Undone: nothing.
+- S2F-165 (PR 418): not before **2026-12-23T05:55:21Z**.
+- Status: released.
