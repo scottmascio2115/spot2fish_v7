@@ -103,6 +103,7 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-23 reviewer: approve (round 3) PR 425 on its own at `a60aa1db`, main `0ff5c11a`: 0 findings, our lines unchanged; `CI gate` green on that head
 - 2026-12-23 qa: pass (round 3) at `a60aa1db` (PR 425 alone, main `0ff5c11a`): all 4 criteria; 34 browser sign-ups, and a local Sentry stand-in with main as the control
 - 2026-12-23 risk-scorer: `a60aa1db` (PR 425 alone, main `0ff5c11a`): auto_merge/high, changed lines 7/7, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-23 releaser: **not merged**. Every check passed on `a60aa1db`, but the Claude Code auto mode classifier denied the merge command ("Destructive or Unwanted Actions"); tried once, no other route. PR 425 left open
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -239,3 +240,7 @@ Old base `95300df524f95b09df3c9d2c93a631eac96033b9`, old head `bb5b8628512a6f16a
 - main changed `config/initializers/sentry.rb`, `docs/operations.md` and `spec/initializers/sentry_spec.rb`, which the card's diff touches
 - the card's diff of those three files differs after the catch-up
 - (registry `docs/app_map.yml` changed on both sides: allowed)
+
+## Release
+- 2026-12-23 before the merge: live is Heroku v283 (a config release), commit `0ff5c11afec389cd91448462351b8692e28a04f9`; this is the rollback target.
+- Not merged: auto mode denied the merge command. Nothing was released.
