@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# The shared-catch journeys (S2F-160). No page hands out a link yet (the Share
-# button is S2F-162), so the link comes from here.
+# The shared-catch journeys (S2F-160): a catch and its link, without a tap on
+# the Share button (S2F-162, which has journeys of its own).
 module E2eBackdoor
   module_function
 
