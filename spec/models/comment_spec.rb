@@ -129,10 +129,10 @@ RSpec.describe Comment, type: :model do
       expect(described_class.visible_to(viewer)).to contain_exactly(own, from_other)
     end
 
-    it 'shows the blocker every other comment, its own included, when the block is one way' do
+    it 'hides the blocker\'s comments from the angler they blocked' do
       viewer.block(blocked_author)
 
-      expect(described_class.visible_to(blocked_author)).to contain_exactly(own, from_blocked, from_other)
+      expect(described_class.visible_to(blocked_author)).to contain_exactly(from_blocked, from_other)
     end
 
     it 'reads the block graph once however often it is applied for the same viewer' do
