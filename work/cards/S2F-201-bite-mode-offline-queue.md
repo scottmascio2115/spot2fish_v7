@@ -98,3 +98,4 @@ The judge's "bite-mode queue" is split in two because it needs more than six cri
 ## Log
 - 2026-12-23 refiner: created
 - 2026-12-23 judge: approve (with the Judge: lines above; the developer follows them)
+- 2026-12-23 orchestrator, from S2F-200 review and QA: treat any 5xx as not confirmed and never retry it for ever (a null byte in bait/notes gives a 500); always send ISO 8601 times (without late=1 "junk" parses as 1 June); always send `Accept: application/json` (a JSON Content-Type alone gets an HTML redirect that ignores the uuid); answers name the uuid in lower case.

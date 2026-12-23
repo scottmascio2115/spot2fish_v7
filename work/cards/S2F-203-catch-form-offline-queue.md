@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -9,7 +9,7 @@ touches_schema: false
 ios: false
 flag: offline_catch_queue
 hard_stop: []
-overlaps: [S2F-160, S2F-161, S2F-162, S2F-167, S2F-164, S2F-072, S2F-201, S2F-202]
+overlaps: [S2F-160, S2F-161, S2F-162, S2F-167, S2F-164, S2F-072, S2F-201, S2F-202, S2F-204]
 fixes_release: null
 release_attempt: 0
 sentry_issues: []
@@ -23,30 +23,38 @@ pr: null
 Anglers who log with the full form lose the catch the same way when Save fails (I-036). Species, spot, size, bait and time can wait on the phone. A photo, notes and conditions can't, so for those the form must say plainly that nothing is saved yet.
 
 ## Acceptance criteria
-1. An angler opens the catch form with signal, loses it, fills in species, spot, size, bait, time and the share choice, and taps Save. The page says "Saved on this phone. It will be sent when you have signal." and clears the form. When the signal returns, the logbook holds that catch once, with the same values and share choice.
-   Verify: e2e: e2e/journeys.spec.ts "catch form offline: a simple catch waits and is logged once" (journeys-mobile) · unit: spec/javascript/controllers/offline_catch_form_controller.test.js "stores only the allowed fields"
-2. If the form has a photo, notes or conditions, or a time that is in the future or more than 7 days old, a save without signal keeps nothing on the phone. Everything stays filled in, and the page says "Not saved yet. Keep this page open and tap Save again when you have signal." Tapping Save again with signal logs the catch once, with its photo and notes.
-   Verify: e2e: e2e/journeys.spec.ts "catch form offline: a photo or notes keeps the form open and says it isn't saved" · unit: spec/javascript/controllers/offline_catch_form_controller.test.js "does not queue" (one case each: photo, notes, conditions, future, too old)
+1. An angler opens the catch form with signal, loses it, fills in species, spot, size, bait, time and the share choice, and taps Save. The page says "Saved on this phone. It will be sent when you have signal." and clears the form. When the signal returns, the logbook holds that catch once, with the same values and share choice. This works in every US time zone with the "When?" field left as it opened.
+   Verify: e2e: e2e/journeys.spec.ts "catch form offline: a simple catch waits and is logged once" (journeys-mobile) · unit: spec/javascript/controllers/offline_catch_form_controller.test.js "stores only the allowed fields", "queues the untouched default time on a phone in Los Angeles"
+2. If the form has a photo, notes or conditions, or a "When?" time that is in the future or more than 7 days old (read as UTC, as the server reads it), a save without signal keeps nothing on the phone. Everything stays filled in, and the page says "Not saved yet. Keep this page open and tap Save again when you have signal." Tapping Save again with signal logs the catch once, with its photo and notes.
+   Verify: e2e: e2e/journeys.spec.ts "catch form offline: a photo or notes keeps the form open and says it isn't saved" · unit: spec/javascript/controllers/offline_catch_form_controller.test.js "does not queue" (one case each: photo, notes, conditions, no species, a size of 0, future, too old), "a time over 7 days old is not queued on a phone in Los Angeles", "allows a phone clock up to 5 minutes slow"
 3. If the server saved the catch but the reply was lost, the angler ends up with one catch, whether the phone sends it again or they tap Save again on the same form.
-   Verify: e2e: e2e/journeys.spec.ts "catch form offline: a lost reply still logs one catch" · integration: spec/requests/catch_client_uuid_spec.rb "form HTML repeat" (from S2F-200)
+   Verify: e2e: e2e/journeys.spec.ts "catch form offline: a lost reply still logs one catch" · integration: spec/requests/catch_client_uuid_spec.rb "a repeated uuid logs one catch and answers already_saved (bite mode, form JSON, form HTML)" (from S2F-200)
 4. Two separate catches are never mistaken for one. After a save, logging an identical second fish, including by going back to the form with the browser's Back button, logs two catches.
    Verify: e2e: e2e/journeys.spec.ts "catch form offline: the next fish is a new catch, also after Back" · unit: spec/javascript/controllers/offline_catch_form_controller.test.js "a new uuid on connect, on pageshow and after a save"
-5. On a signal too weak to answer within 20 seconds, Save stops waiting and does what criterion 1 or 2 says, and the button works again.
-   Verify: unit: spec/javascript/controllers/offline_catch_form_controller.test.js "stops after 20 seconds, then queues or keeps the form"
+5. Without a photo, on a signal too weak to answer within 20 seconds, Save stops waiting, does what criterion 1 or 2 says, and the button works again. With a photo, Save has no time limit: a slow upload carries on as it does today, and criterion 2 applies only if the request itself fails.
+   Verify: unit: spec/javascript/controllers/offline_catch_form_controller.test.js "without a photo, stops after 20 seconds, then queues or keeps the form", "a form with a photo is never stopped by the timer"
 6. With the flag off, or when editing an existing catch, the form is what it is today. A catch from the form that is already waiting is still sent.
-   Verify: integration: spec/requests/offline_catch_queue_spec.rb "flag off renders today's catch form", "the edit form never queues" · unit: spec/javascript/offline_queue/sender.test.js "sends a waiting form catch without the form controller"
+   Verify: integration: spec/requests/offline_catch_queue_spec.rb "flag off renders today's catch form", "the edit form never queues" · unit: spec/javascript/offline_queue/sender.test.js "sends a waiting form catch to POST /catches without the form controller"
 
 ## Design decisions
 - **With signal nothing changes:** the form still submits through Turbo. The controller only adds a hidden top-level `client_uuid`, so the UUID is on the first attempt.
-- **Failure** is `turbo:fetch-request-error` on this form, or the 20-second timer, which stops the submission itself. An aborted request may not raise that event, so call the same handler directly. A server answer of any kind, including 422 and 500, is not a lost signal and behaves as today.
+- **Failure** is `turbo:fetch-request-error` on this form, or the 20-second timer, which stops the submission itself. Never start the timer when a photo is attached: a photo on a slow signal can take longer than that and still save. Turbo doesn't raise that event for a request the timer stopped, so call the same handler directly. A server answer of any kind, including 422 and 500, is not a lost signal and behaves as today.
 - **A waiting form catch** is sent by S2F-201's sender as JSON to `POST /catches` with `late=1`, using only `fish_id`, `spot_id`, `bait_used`, `length`, `weight`, `caught_at` and `public`. Mark it `attempted`, since the first request may have landed.
-- **The time is the form's "When?" field as shown**, sent as written, not the moment of the Save tap. The angler can see and change it, and today's form saves the same value.
+- **What can be queued:** a form with a species and, if a length or weight is filled in, a value above 0. Otherwise the server would refuse the catch after the form was cleared, so treat it as criterion 2. Do the same if the phone refuses to store.
+- **Telling form catches from bite-mode taps:** S2F-201's stored list is final, so add no field. A form catch is the item that has a share choice (true or false); a bite-mode tap has none. The sender picks the address by it, and bite mode's "Undo last" skips form catches, because S2F-200's undo by UUID only removes bite-mode catches. Add a unit example for the skip to `queue.test.js`.
+- **The time is the form's "When?" field as shown**, sent as written, not the moment of the Save tap. The angler can see and change it, and today's form saves the same value. Store it exactly as typed, with no time zone added (S2F-202 shows it that way).
+- **"When?" is UTC.** The app runs in UTC: the form opens with the current UTC time and the server reads the field back as UTC. Everything on the phone that compares or sorts this value reads it as UTC (add `Z` before parsing; without it JavaScript uses the phone's zone). Compare with the phone's `Date.now()`: more than 5 minutes ahead is "in the future", and more than 7 days back is too old (exactly 7 days is kept, as on the server). The 5 minutes allow for a phone clock that runs slow; the server turns a slightly future time into now.
+- **After a catch is queued,** the cleared form's "When?" is the current UTC time in the field's own format, not the time the page opened, so the next fish isn't saved with an old time.
 - **The UUID is replaced** when the controller connects (a Turbo cached page reconnects), on `pageshow` from the back-forward cache, and after a successful save or a queued catch. It stays the same after a failure that wasn't queued, so tapping Save again can't log two.
 - If that second Save finds the catch already saved, S2F-200's notice applies: "This catch was already saved. Open it to make changes." Later edits on the form are not applied silently.
 - `from` and `prefill` are not stored, so a catch sent late has no `spot_patterns` or smart-form marker in `logged_via`. This is accepted: storing them would add fields beyond the agreed list, and S2F-204 counts late catches from `sent_late`.
 - Next to Save, with the flag on, show: "No signal? A catch without a photo, notes or conditions is saved on this phone and sent later. You need signal to open this page."
 - Messages use an inline `role="status"` area on the form, not a snackbar.
 - Judge: losing the `logged_via` marker on a late form catch is accepted. It slightly lowers the What works here and Smart catch form counts, and storing `from` and `prefill` isn't worth more data on the phone.
+- Judge: a form with no species, a size of 0 or less, or a phone that refuses to store stays open, filled in, with criterion 2's "Not saved yet" message. Do the same when "When?" is empty or can't be read, because the server refuses a late form catch without a time (`invalid`). Clear the form only after the item is confirmed stored. Add unit examples to "does not queue" for a refused store and an empty "When?".
+- Judge: after a catch is queued, "When?" becomes the current UTC time, as a freshly opened form shows. Keep the field's own format (`YYYY-MM-DDTHH:MM`, no zone); the server reads that as UTC.
+- Judge: "clears the form" means species, size and bait are empty and "Share this catch with your crew" is unticked, so one fish's share choice never carries over to the next. The spot may stay. Remove the hidden `from` and `prefill` fields too, so the next catch isn't counted as coming from them, and keep `catch-prefill` working after the clear. Add a unit example for the unticked share choice.
+- Judge: from S2F-200 as built: compare UUIDs in lower case. Only the sender's JSON carries `late=1`; the form's own Turbo submit never does, and a second tap on Save with signal is an ordinary save.
 
 ## Out of scope
 - Keeping photos, notes or conditions on the phone.
@@ -58,6 +66,8 @@ Anglers who log with the full form lose the catch the same way when Save fails (
 - Files: `app/views/catches/_form.html.erb`, a new `offline_catch_form_controller.js` and `controllers/index.js`, `app/javascript/offline_queue/`, `docs/app_map.yml`.
 - The form already runs `file-preview` (which disables Save while sending) and `catch-prefill`; Save must be usable again after every failure. The species field is a combobox, so clear it through its controller.
 - The hidden `catch[public]=0` precedes the checkbox: read the checkbox's state, not the first value.
+- Time zone examples: set `process.env.TZ = "America/Los_Angeles"` inside the test, restore it after, and assert `new Date().getTimezoneOffset()` is not 0 so they can't pass on UTC by accident. Playwright on a UTC machine won't catch this mistake.
+- `application.css` has no room (`yarn budget`): reuse existing classes. Don't start a line in a test file with the word `pending`: `bin/risk-score` reads it as a switched-off test.
 - In the iOS app the form is a modal. Plain web behaviour is enough; change nothing under `ios/`.
 - PR 440 changes how `CatchesController#create` answers and touches `controllers/index.js`; its journeys and those in PRs 437, 407 and 334 share `e2e/journeys.spec.ts`.
 - Release this before the flag goes past admins, or the form change would reach members without its own soak.
@@ -68,3 +78,6 @@ Anglers who log with the full form lose the catch the same way when Save fails (
 - 2026-12-23 judge: revise (round 1). Fixes:
   1. Criterion 5's 20-second limit must not apply when a photo is attached. A photo on a slow signal can take longer than that and saves today; with the limit every try would be cut off and it could never be saved. Reword criterion 5 and the "Failure" design line, and add a unit example that a form with a photo is never stopped by the timer.
   2. Say that the "When?" field is read as UTC when checking for "in the future" and "more than 7 days old". The app runs in UTC: the form opens with the current UTC time and the server reads the field back as UTC. Read as phone time, the untouched default is hours in the future for every US angler, so criterion 2 would refuse to keep the simple catch in criterion 1. Allow about 5 minutes for a phone clock that runs slow (the server already turns a future time into now). Add unit examples that run in a US time zone, for the untouched default and for a time over 7 days old; Playwright on a UTC machine won't catch this.
+- 2026-12-23 refiner: revised (round 1). Fix 1: criterion 5, the "Failure" line and a photo unit example. Fix 2: criteria 1 and 2, the "When? is UTC" line and Los Angeles unit examples. Matched to S2F-200, S2F-201 and S2F-202: how a form catch is told from a bite-mode tap within the final stored list, the time stored as typed, and the name of S2F-200's repeat example. Also settled: no species or a size of 0 keeps the form open, and "When?" is reset to the current UTC time after a catch is queued.
+- 2026-12-23 judge: approve (round 2; with the Judge: lines above, the developer follows them)
+- 2026-12-23 orchestrator, from S2F-200 review and QA: treat any 5xx as not confirmed and never retry it for ever (a null byte in bait/notes gives a 500); always send ISO 8601 times (without late=1 "junk" parses as 1 June); always send `Accept: application/json` (a JSON Content-Type alone gets an HTML redirect that ignores the uuid); answers name the uuid in lower case.
