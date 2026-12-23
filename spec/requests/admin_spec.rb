@@ -236,7 +236,10 @@ RSpec.describe 'Admin', type: :request do
         expect(winback_section).to be_nil
         expect(response.body).not_to include('Active &amp; lapsed anglers', 'Came back this week')
         expect(response.body).to include('Total Anglers', 'New Anglers')
-        winback_methods.each { |name| expect(metrics).not_to have_received(name) }
+        # The catches sent late panel (S2F-204, never behind this flag) reads the
+        # weekly active anglers, once; the win-back section itself runs nothing.
+        (winback_methods - [:weekly_active_anglers]).each { |name| expect(metrics).not_to have_received(name) }
+        expect(metrics).to have_received(:weekly_active_anglers).once
       end
     end
 
@@ -1075,7 +1078,7 @@ RSpec.describe 'Admin', type: :request do
         log_catch(second)
         log_catch(second, at: now - 2.weeks, late: true)
         # Active without a catch: in the weekly active anglers only.
-        create(:user_spot, user: create(:user), spot: create(:spot), created_at: now - 1.day)
+        UserSpot.create!(user: create(:user), spot: create(:spot), created_at: now - 1.day)
 
         get admin_root_path
 
