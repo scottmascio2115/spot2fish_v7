@@ -110,6 +110,14 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Migration first: it runs in the release phase, before the new code serves. No open PR carried a migration on 2026-12-22; check again. `20261221120000` is main's newest version.
 - Invariants: owner-scoped lookups only; no spot names or coordinates on the note or list; feed seed/anchor unchanged; no N+1 (prosopite); `ensure_eula!` stays on. No Skipper use. No Swift: `/shared_catches` opens as a normal screen in the app.
 
+## Privacy
+Verdict: pass, 0 findings (privacy-auditor, 2026-12-22, `d7f2b7eb..dcdea4a2`, by reading the code).
+- The list and "Make private" are scoped to the signed-in angler; only the id is read from the request.
+- The page names no spot, place or coordinate, and `share_recheck_done_at` reaches no payload, view or log.
+- "Make private" leaves no public copy: feed, trophy and the catch's own address all close.
+- Existing behaviour, not from this card: a saved photo link still opens (I-131); a public spot page can list the species for up to 5 minutes; trophy comments stay with the record.
+- Later heads changed only the Dismiss button's class, the flag-off redirect and tests; the auditor has not re-run on them.
+
 ## Log
 - 2026-12-22 refiner: created
 - 2026-12-22 judge: approve (gate 1 round 1): 6 observable criteria with Verify paths, one PR, one additive migration, no hard stop. Changed by the judge: the note also shows in the logbook, through a helper instead of a concern; shorter text; the `/admin` count is a card of its own. No tests run by the judge
