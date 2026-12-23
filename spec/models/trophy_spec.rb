@@ -52,6 +52,37 @@ RSpec.describe Trophy, type: :model do
       expect(create(:trophy, fish: catch.fish, catch: catch).public_spot?).to be(false)
     end
 
+    it 'is false when the winning catch sits on a public spot that is under review' do
+      spot = create(:spot, visibility: :public_spot)
+      catch = create(:catch, spot: spot)
+      create(:report, reportable: spot)
+
+      expect(create(:trophy, fish: catch.fish, catch: catch).public_spot?).to be(false)
+    end
+
+    it 'is true again once the report on the public spot is dismissed' do
+      spot = create(:spot, visibility: :public_spot)
+      catch = create(:catch, spot: spot)
+      create(:report, reportable: spot, status: :dismissed)
+
+      expect(create(:trophy, fish: catch.fish, catch: catch).public_spot?).to be(true)
+    end
+
+    it 'reads a preloaded reports list instead of querying' do
+      spot = create(:spot, visibility: :public_spot)
+      catch = create(:catch, spot: spot)
+      trophy = create(:trophy, fish: catch.fish, catch: catch)
+      create(:report, reportable: spot)
+      loaded = described_class.includes(catch: { spot: :reports }).find(trophy.id)
+
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] }
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+        expect(loaded.public_spot?).to be(false)
+      end
+      expect(queries).to be_empty
+    end
+
     it 'is false when the winning catch has no spot' do
       catch = create(:catch, :spotless)
       expect(create(:trophy, fish: catch.fish, catch: catch).public_spot?).to be(false)
