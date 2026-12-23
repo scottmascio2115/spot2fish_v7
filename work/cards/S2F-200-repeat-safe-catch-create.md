@@ -237,3 +237,7 @@ History: round 1, 4 gaps closed.
 ## Log
 - 2026-12-23 refiner: created
 - 2026-12-23 judge: approve (with the Judge: lines above; the developer follows them)
+
+## Release
+- 2026-12-23 before the merge: live is Heroku v283 (a config release), commit `0ff5c11afec389cd91448462351b8692e28a04f9`; this is the rollback target. Releaser re-checked head `c981e4bc`: `CI gate` and `Rollback safety` success, hard stops none, slot free, spec-only commits since `ee64f793`.
+- 2026-12-23 releaser: squash-merged PR 444 (head `c981e4bc`, sha pinned) as `a428f581ff10d94a1732c5f203a20c28b4373772`. Heroku release, gate and Sentry watch are with the release-watcher.
