@@ -1471,9 +1471,10 @@ features:
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
       smoke, and the agent-loop gate scripts.
-    routes: [/up, /up/revision, /smoke_test/signups, /sentry_test]
+    routes: [/up, /up/revision, /smoke_test/signups, /admin/sentry_test, /sentry_test]
     code:
       - app/controllers/application_controller.rb
+      - app/controllers/admin/sentry_tests_controller.rb
       - app/controllers/revisions_controller.rb
       - app/controllers/smoke_signups_controller.rb
       - app/models/application_record.rb
@@ -1528,6 +1529,7 @@ features:
       - spec/requests/smoke_signup_spec.rb
       - spec/lib/smoke_gate_spec.rb
       - spec/requests/application_guards_spec.rb
+      - spec/requests/admin/sentry_tests_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
@@ -1567,3 +1569,6 @@ features:
       docs/env_vars.yml is the list of environment variables the app reads
       (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
       keeps it in sync with the code under app/, config/, lib/ and the Procfile.
+      The Sentry test error is raised by Admin::SentryTestsController#show at
+      /admin/sentry_test, behind Admin::BaseController's gate (S2F-184); the
+      old /sentry_test is a bare 301 there, with no controller behind it.

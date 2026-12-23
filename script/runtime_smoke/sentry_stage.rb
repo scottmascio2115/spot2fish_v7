@@ -12,7 +12,7 @@ module RuntimeSmoke
   # listener inside this script, so nothing leaves the machine; what arrives
   # there is exactly what Sentry would have been sent.
   #
-  # The failing request is the app's own admin-only /sentry_test, reached by
+  # The failing request is the app's own admin-only /admin/sentry_test, reached by
   # creating an admin in the throwaway database and signing in over HTTP.
   module SentryStage
     extend RuntimeSmoke
@@ -150,15 +150,15 @@ module RuntimeSmoke
         runner(CREATE_ADMIN, stdin: "#{email}\n#{password}\n").include?('created')
       end
 
-      anonymous = server.get('/sentry_test')
-      check('/sentry_test is not reachable signed out') { %w[302 303 404].include?(anonymous.code) }
+      anonymous = server.get('/admin/sentry_test')
+      check('/admin/sentry_test is not reachable signed out') { %w[302 303 404].include?(anonymous.code) }
 
       cookie = sign_in(server, email, password)
-      response = server.get("/sentry_test?lat=#{LATITUDE}&lng=#{LONGITUDE}", headers: {
+      response = server.get("/admin/sentry_test?lat=#{LATITUDE}&lng=#{LONGITUDE}", headers: {
                               'Cookie' => cookie, 'X-Forwarded-For' => FORWARDED_IP,
                               'Referer' => "https://example.test/discover?lat=#{LATITUDE}&lng=#{LONGITUDE}"
                             })
-      check('the signed-in admin gets a 500 from /sentry_test') { response.code == '500' }
+      check('the signed-in admin gets a 500 from /admin/sentry_test') { response.code == '500' }
 
       events = wait_until(30) { error_events(listener).then { |found| found unless found.empty? } }
       check('an error envelope arrives at the DSN') { events }
@@ -191,9 +191,9 @@ module RuntimeSmoke
 
     def inspect_event(event, listener, secrets)
       exception = event.dig('exception', 'values').to_a.last.to_h
-      check('it is the RuntimeError raised by ApplicationController#sentry_test') do
+      check('it is the RuntimeError raised by Admin::SentryTestsController#show') do
         exception['type'] == 'RuntimeError' && exception['value'].to_s.include?('This is a test error for Sentry.') &&
-          event['transaction'] == 'ApplicationController#sentry_test'
+          event['transaction'] == 'Admin::SentryTestsController#show'
       end
       check('it is marked production, unhandled, with a stack trace and a request id tag') do
         event['environment'] == 'production' && exception.dig('mechanism', 'handled') == false &&
@@ -213,7 +213,7 @@ module RuntimeSmoke
 
       transactions = wait_until(20) do
         found = listener.items.select { |item| item[:type] == 'transaction' }
-        found if found.any? { |item| item[:payload]['transaction'] == 'ApplicationController#sentry_test' }
+        found if found.any? { |item| item[:payload]['transaction'] == 'Admin::SentryTestsController#show' }
       end
       check('with the sample rate at 1.0, transactions arrive too, the failing request among them') { transactions }
 

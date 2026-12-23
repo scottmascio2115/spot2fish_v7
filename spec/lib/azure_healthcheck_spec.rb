@@ -32,7 +32,7 @@ RSpec.describe AzureHealthcheck do
         captured = nil
         # Plain double: the real AzureBlobService class isn't loaded in test
         # (azure-blob is require:false and this env uses disk storage).
-        svc = double('AzureBlobService', container: 'test-container') # rubocop:disable RSpec/VerifiedDoubles
+        svc = double('AzureBlobService', container: 'test-container') # rubocop:disable RSpec/VerifiedDoubles -- AzureBlobService is not loaded in test (azure-blob is require: false)
         allow(svc).to receive(:upload) { |_key, io, **| captured = io.read }
         allow(svc).to receive(:download) { captured }
         allow(svc).to receive(:delete)

@@ -102,8 +102,7 @@ class CommentsController < ApplicationController
     if params[:post_id]
       Post.find(params[:post_id])
     elsif params[:spot_id]
-      # set_commentable, the only caller, raises unless viewable_commentable?.
-      Spot.find(params[:spot_id]) # rubocop:disable Spot2fish/UnscopedParamsFinder
+      Spot.find(params[:spot_id]) # rubocop:disable Spot2fish/UnscopedParamsFinder -- set_commentable, the only caller, raises RecordNotFound unless viewable_commentable?
     elsif params[:trophy_id]
       Trophy.find(params[:trophy_id])
     else

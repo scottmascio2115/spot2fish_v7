@@ -159,9 +159,9 @@ RSpec.describe 'Structured request log', type: :request do
   it 'logs the status and the error class of a request that fails, not its message' do
     sign_in create(:user, :admin)
 
-    expect { get '/sentry_test?lat=27.951234' }.to raise_error(RuntimeError)
+    expect { get '/admin/sentry_test?lat=27.951234' }.to raise_error(RuntimeError)
 
-    expect(request_lines.last).to include('route' => 'application#sentry_test', 'status' => 500,
+    expect(request_lines.last).to include('route' => 'admin/sentry_tests#show', 'status' => 500,
                                           'error' => 'RuntimeError')
     expect_clean_log
   end
