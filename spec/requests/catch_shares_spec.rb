@@ -67,6 +67,19 @@ RSpec.describe 'Shared catch page', type: :request do
   end
 
   describe 'what it shows' do
+    it 'links its own stylesheet, on the web and in the app, and its 404 does not' do
+      [{}, { 'User-Agent' => 'Turbo Native iOS' }].each do |headers|
+        get link, headers: headers
+        sheets = response.parsed_body.css('head link[rel=stylesheet]')
+        expect(sheets.pluck('href')).to match([%r{/application-}, %r{/catch_share-}])
+        expect(sheets.pluck('data-turbo-track')).to eq(%w[reload dynamic])
+      end
+
+      get '/c/never-a-link'
+      expect(response.parsed_body.css('link[rel=stylesheet]').pluck('href')).to match([%r{/application-}])
+      expect(Rails.application.assets['application.css'].to_s).not_to include('.m3-catch-share')
+    end
+
     it 'shows a public catch to a signed-out visitor' do
       get link
 

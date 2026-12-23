@@ -120,6 +120,37 @@ test.describe('every public page, as a guest', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Technical lesson learned' })).toBeVisible();
   });
 
+  // The blog's styles are a stylesheet of its own. A Turbo visit brings it in
+  // and takes it out again without reloading the page.
+  test('the blog brings its own stylesheet and drops it on the way out', async ({ page }) => {
+    const sheet = page.locator('link[rel="stylesheet"][href*="/blog-"]');
+    const sameDocument = page.locator('html[data-same-document="yes"]');
+    await page.goto('/faq');
+    await expect(sheet).toHaveCount(0);
+    await page.waitForFunction(() =>
+      (window as unknown as { Turbo?: { session?: { started?: boolean } } }).Turbo?.session?.started === true);
+    await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+
+    await page.locator('footer').getByRole('link', { name: 'Engineering Blog', exact: true }).click();
+    await expect(h1(/engineering blog/i)(page)).toBeVisible();
+    await expect(sheet).toHaveCount(1);
+    await expect(page.locator('.blog-list')).toHaveCSS('list-style-type', 'none');
+
+    await page.locator('.blog-list__title a').first().click();
+    await expect(page.locator('article.blog-post h1')).toBeVisible();
+    await expect(sheet).toHaveCount(1);
+    await expect(page.locator('.blog-post__footer')).toHaveCSS('border-top-style', 'solid');
+
+    await page.locator('footer.m3-public-footer').getByRole('link', { name: 'FAQ', exact: true }).click();
+    await expect(page).toHaveURL(/\/faq$/);
+    await expect(sheet).toHaveCount(0);
+
+    // Back restores the post with its styles.
+    await page.goBack();
+    await expect(page.locator('.blog-post__footer')).toHaveCSS('border-top-style', 'solid');
+    await expect(sameDocument, 'every step was a Turbo visit').toHaveCount(1);
+  });
+
   test('the blog index sorts by oldest, most viewed and newest', async ({ page }) => {
     await expectPage(page, '/blog', h1(/engineering blog/i));
     const titles = () => page.locator('.blog-list__title').allTextContents();

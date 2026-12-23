@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import {
-  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFitsScreen, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -2672,7 +2672,10 @@ test.describe('angler journeys', () => {
     const html = await visitor.content();
     for (const secret of [`Listed ${run}`, `Notes ${run}`, '46.78', '92.10']) expect(html).not.toContain(secret);
     // Nothing is wider than the screen, on a phone too.
-    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expectFitsScreen(visitor);
+    // The page's own stylesheet is there and applied.
+    await expect(visitor.locator('link[rel="stylesheet"][href*="/catch_share-"]')).toHaveCount(1);
+    await expect(visitor.locator('.m3-catch-share')).toHaveCSS('text-align', 'center');
 
     await visitor.evaluate(() => { (window as Window & { sharePage?: boolean }).sharePage = true; });
     await main.getByRole('link', { name: 'Log your own catches on Spot2fish' }).click();
@@ -2682,6 +2685,32 @@ test.describe('angler journeys', () => {
       'the move to the landing page was a full page load').toBeUndefined();
     await visitor.goBack();
     await expect(main.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+  });
+
+  // S2F-160's QA: a one-word place longer than the card is wide (this one is a
+  // real lake) breaks inside the card instead of pushing the page sideways.
+  test('shared catch: a very long one-word city stays inside the card', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const city = 'Chargoggagoggmanchauggagoggchaubunagungamaugg';
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const spot = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.angler.id, name: `Listed ${run}`, lat: '42.04123', long: '-71.84678', visibility: 'public_spot',
+      city, state: 'Massachusetts',
+    });
+    const { path } = await backdoor<{ path: string }>('shared_catch', {
+      user_id: anglers.angler.id, spot_id: spot.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+
+    const visitor = await (await newVisitor(browser)).newPage();
+    expect((await visitor.goto(path))?.status()).toBe(200);
+    await visitor.evaluate(async () => { await document.fonts.ready; });
+    const facts = visitor.locator('.m3-catch-share__facts');
+    await expect(facts).toContainText(`${city}, Massachusetts`);
+    await expectFitsScreen(visitor);
+    expect(await facts.evaluate((card) => card.scrollWidth - card.clientWidth), 'nothing sticks out of the card').toBe(0);
+    // The label keeps its word whole: only the value gives way.
+    const label = facts.locator('dt', { hasText: 'Place' });
+    expect(await label.evaluate((dt) => dt.scrollWidth - dt.clientWidth)).toBe(0);
   });
 
   test('shared catch: turning the catch private kills the link', async ({ browser }, testInfo) => {
@@ -2856,7 +2885,7 @@ test.describe('angler journeys', () => {
     await expect(photo).toBeVisible();
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1200, 800]);
     // Nothing is wider than the screen, on a phone too.
-    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expectFitsScreen(visitor);
     await expect(previews).toHaveCount(2);
     const image = new URL(`${path}/photo`, visitor.url()).href;
     for (const preview of await previews.all()) await expect(preview).toHaveAttribute('content', image);
@@ -2926,7 +2955,7 @@ test.describe('angler journeys', () => {
       const button = shareButton(card, fish!.name);
       await expect(button).toBeVisible();
       // Nothing is wider than the screen, on a phone too.
-      expect(await angler.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await expectFitsScreen(angler);
 
       await button.click();
       const url = new URL(path, angler.url()).href;
@@ -2993,7 +3022,7 @@ test.describe('angler journeys', () => {
     await expect(field).not.toBeEditable();
     expect(await field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0))).toBe(link);
     await expect(card.getByRole('status')).toHaveText('');
-    expect(await angler.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expectFitsScreen(angler);
   });
 
   test('share a catch: making it public adds Share, private removes it', async ({ browser }, testInfo) => {
