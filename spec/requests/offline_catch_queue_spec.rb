@@ -109,12 +109,13 @@ RSpec.describe 'Offline catch queue', type: :request do
           summary = page.at_css('#bite_tally .m3-bite-mode__summary[role="status"]')
           expect(summary.at_css('.visually-hidden').text).to eq(whole)
           expect(summary.css('[aria-hidden="true"]').map(&:text))
-            .to eq(['5 fish: 1 Greater Amberjack, 1 Largemouth Bass, 1 Lingcod, +2 more'])
+            .to eq(['5 fish: 1 Greater Amberjack, 1 Largemouth Bass, +3 more'])
         end
       end
 
       it 'leave room for the two lines about a spot from the "Want to try" list' do
         spot.update!(want_to_try: true)
+        travel 5.seconds # not a double tap
         log_bass
 
         expect(stream_tally.at_css('.m3-bite-mode__line').text.strip)

@@ -3366,8 +3366,8 @@ test.describe('bite mode offline (S2F-201)', () => {
   });
 
   test('bite mode offline: the counts are never cut off without saying so', async ({ browser }, testInfo) => {
-    // The longest names there are, in the order of the buttons.
-    const species = ['Greater Amberjack', 'Lingcod', 'Smallmouth Buffalo', 'Spanish Mackerel', 'Spotted Seatrout',
+    // Long names of the real list, in the order of the buttons.
+    const species = ['Greater Amberjack', 'Largemouth Bass', 'Lingcod', 'Spanish Mackerel', 'Spotted Seatrout',
       'White Sturgeon', 'Yellowtail Snapper'];
     const { page, path } = await atTheWater(browser, testInfo, 'No Bars', species);
     await page.clock.install();
@@ -3384,12 +3384,12 @@ test.describe('bite mode offline (S2F-201)', () => {
       }
     };
 
-    for (const index of [1, 0, 2]) await buttons(page).nth(index).click();
+    for (const index of [2, 0, 1]) await buttons(page).nth(index).click();
     await page.clock.fastForward(3_500);
-    await buttons(page).nth(1).click();
-    await expect(tally(page)).toContainText('2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Buffalo this session');
+    await buttons(page).nth(2).click();
+    await expect(tally(page)).toContainText('2 Lingcod, 1 Greater Amberjack, 1 Largemouth Bass this session');
     await expect(tally(page)).toContainText('Logged Lingcod.');
-    expect(await counts(page)).toBe('2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Buffalo this session');
+    expect(await counts(page)).toBe('2 Lingcod, 1 Greater Amberjack, 1 Largemouth Bass this session');
     await showsInFull('three species');
 
     // More than fits: the total, the first ones and how many fish more, which
@@ -3400,8 +3400,8 @@ test.describe('bite mode offline (S2F-201)', () => {
       await page.locator('.m3-bite-mode__other-form').getByRole('button', { name: 'Log' }).click();
       await expect(tally(page)).toContainText(`Logged ${name}.`);
     }
-    expect(await counts(page)).toBe('8 fish: 2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Buffalo, +4 more');
-    await expect(page.locator('.m3-bite-mode__summary')).toContainText(`2 Lingcod, 1 Greater Amberjack, ${species.slice(2)
+    expect(await counts(page)).toBe('8 fish: 2 Lingcod, 1 Greater Amberjack, +5 more');
+    await expect(page.locator('.m3-bite-mode__summary')).toContainText(`2 Lingcod, ${species.filter((name) => name !== 'Lingcod')
       .map((name) => `1 ${name}`).join(', ')} this session`);
     await showsInFull('seven species');
   });

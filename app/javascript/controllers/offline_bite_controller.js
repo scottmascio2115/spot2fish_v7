@@ -24,6 +24,7 @@ export default class extends Controller {
     this.idle = this.hintValue // the line when nothing waits
     this.alert = ""
     this.undoing = false
+    this.redraws = []
     sender.page = this
     this.render = this.render.bind(this)
     window.addEventListener("storage", this.elsewhere)
@@ -38,7 +39,7 @@ export default class extends Controller {
     window.removeEventListener("storage", this.elsewhere)
     this.swaps.disconnect()
     clearTimeout(this.reader)
-    clearTimeout(this.redraw)
+    this.redraws.forEach(clearTimeout)
     if (sender.page === this) sender.page = null
   }
 
@@ -193,10 +194,10 @@ export default class extends Controller {
     }, UNDO_PAUSE)
   }
 
-  // When every fish on the phone now is old enough to count as waiting.
+  // When every fish on the phone now is old enough to count as waiting. Each
+  // tap has its own, or quick taps would put off the line of the first.
   renderLater() {
-    clearTimeout(this.redraw)
-    this.redraw = setTimeout(this.render, WAITING_AFTER + 50)
+    this.redraws.push(setTimeout(this.render, WAITING_AFTER + 50))
   }
 
   say(alert) {

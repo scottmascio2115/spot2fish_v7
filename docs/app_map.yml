@@ -366,6 +366,9 @@ features:
       :no_mark_spot_fab, read by show_mark_spot_fab?) and its text above the
       species buttons has a fixed, low height: nothing may cover the first three
       from 360x640 up (journey "nothing covers a species button").
+      Counts that do not fit there are shortened to a total and "+N more" fish
+      (BiteModeSession#short_summary), never cut; screen readers get them all
+      (journey "the counts are never cut off").
       offline_bite_controller.js runs only with the flag; the turbo-stream paths
       above are bite mode without it (or without JavaScript).
       When another tab sends a fish, the bite page learns it from the `storage`

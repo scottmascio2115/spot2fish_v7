@@ -19,7 +19,7 @@ module E2eBackdoor
     names = payload['names'] || Array.new(payload.fetch('count')) do |index|
       "Bitefish #{payload.fetch('run')} #{(index + 65).chr}"
     end
-    names.each { |name| caught_yesterday(user, spot, Fish.create_or_find_by!(name:) { |f| f.water_type = 'freshwater' }) }
+    names.each { |name| caught_yesterday(user, spot, Fish.find_or_create_by!(name:) { |f| f.water_type = 'freshwater' }) }
   end
 
   def caught_yesterday(user, spot, fish)
