@@ -1459,3 +1459,15 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 
 ## I-151: bootsnap advisory GHSA-g89x-j74c-fw84 fails bundle-audit on every branch
 - Fix: bump to 1.27.1. Status: picked (S2F-187)
+
+## I-152: S2F-187 never deployed: the OperationsCheck check-in turned Runtime smoke, and so CI gate, red on main
+- Kind: health
+- Source: release
+- Status: picked
+- Fixes: S2F-187
+- Release attempt: 1
+- Problem: `CI gate` failed on 1f294148, so Heroku never released it (production stays on v288, 5ee046d2). The failing check is "only events, transactions, sessions and client reports were sent (check_in, event, transaction)" in `script/runtime_smoke/sentry_stage.rb`. Same defect as I-074.
+- Evidence: CI gate https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51408877783/job/158847438553; Runtime smoke https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51408877969/job/158847551141; release step: Heroku auto-deploy, `bin/release-watch released` timeout at 19:13:55Z. No Sentry issues involved.
+- Rollback: none needed; the change never ran in production.
+- Proposal: the I-074 fix (allow `check_in` items in that check, with a spec that an unknown type still fails). The fix merge would deploy the bootsnap bump with it.
+- Risks: `script/runtime_smoke/` is a CI check, so this may be gate_integrity (Scott merges).
