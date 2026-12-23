@@ -947,3 +947,12 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: measure it, change it to `m3-btn--tonal` as S2F-172 does, and add an axe check of a page showing the note in both themes. Look at "Trophy Case" beside it, which is tonal already.
 - Value: low  ·  Effort: S
 - Risks: none known; no new CSS.
+
+## I-133: Sentry can receive a working shared-catch link
+- Kind: health
+- Source: privacy-auditor (PR 440, 2026-12-23), from the SDK and config, not captured
+- Status: new
+- Problem: `scrub_event` in `config/initializers/sentry.rb` does not redact `/c/<token>` in the request URL, transaction name or span data. Traces are sampled at 10%, so about one in ten page or photo views of a shared catch would send its link.
+- Proposal: replace the token in those fields, with a spec that reads the event sent for a page view and for an error.
+- Value: medium  ·  Effort: S
+- Risks: none known. Ship before `catch_share_link` goes past `admins`.
