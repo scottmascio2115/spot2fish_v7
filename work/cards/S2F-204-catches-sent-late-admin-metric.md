@@ -1,7 +1,7 @@
 ---
 id: S2F-204
 title: Admins see how many catches were sent late each week
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-204-catches-sent-late-admin-metric
 depends_on: [S2F-200]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: 445
 ---
 
@@ -148,3 +148,19 @@ Optional: on a 360px phone "Weekly active anglers" starts off screen or cut off,
 Not from this card: at 768px `/admin` scrolls sideways because of the top nav links (content 1148px wide). Main measures the same.
 
 Screenshots are in this session's `/tmp` and go away with it.
+
+## Risk
+Verdict: auto_merge
+
+Round 1, 2026-12-23. Head `fd712a752678bc8099275ec05c1909d3fa8a7c52` against main `a428f581`.
+
+- Tier: medium, 32 structural points, 8 files, 332 lines. Factors: admin 5, raw_coordinates 15, size 12. The raw_coordinates hit is a false positive (`week.to_fs(:long)` in `_late_catches.html.erb` matches `long`; the diff renders no coordinates). It is left as scored.
+- Changed-line coverage: 100% (9 of 9), tier needs 90%. The request spec and UI test the tier asks for are there (`spec/requests/admin_spec.rb`, `e2e/journeys.spec.ts`).
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, 6408 examples, 0 failures, 63 pending (includes Azurite storage specs with no local Azurite). System specs and Playwright were not run here; they rest on CI.
+- CI: `CI gate` success on the head; no failed check (RSpec system and non-system, Playwright e2e, storage and Redis specs, lint, Brakeman, gitleaks all green).
+- Gaps: none.
+- Hard stops: none.
+
+## Release
+2026-12-23. Before the merge: live is Heroku v284, commit a428f581ff10d94a1732c5f203a20c28b4373772 (rollback target).
+2026-12-23. PR 445 squash-merged (head fd712a752678bc8099275ec05c1909d3fa8a7c52) as c956b1258473bdf54125d442b7134049f6603584. Handed to the release-watcher.
