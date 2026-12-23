@@ -217,7 +217,7 @@ variables:
     required_in_production: false
     secret: false
     purpose: Google Maps JavaScript API key for the places search; the value is public (sent to the browser).
-    when_unset: Falls back to the Rails credential of the same name.
+    when_unset: Falls back to the Rails credential of the same name (a blank value counts as unset).
 
   - name: GOOGLE_SITE_VERIFICATION
     read_in: [app/views/layouts/_meta.html.erb]
@@ -460,20 +460,20 @@ variables:
     when_unset: The test database is named after the worktree folder.
 
   - name: TURNSTILE_SECRET_KEY
-    read_in: [app/services/turnstile_verifier.rb, config/environments/test.rb]
+    read_in: [app/services/turnstile_verifier.rb]
     kind: runtime
     required_in_production: false
     secret: true
-    purpose: Cloudflare Turnstile secret used to verify CAPTCHA answers on sign-up; the test environment blanks it.
-    when_unset: Falls back to the Turnstile Rails credential; with neither, the CAPTCHA is not enforced.
+    purpose: Cloudflare Turnstile secret used to verify CAPTCHA answers on sign-up.
+    when_unset: Falls back to the Turnstile Rails credential (a blank value counts as unset); with neither, the CAPTCHA is not enforced.
 
   - name: TURNSTILE_SITE_KEY
-    read_in: [app/services/turnstile_verifier.rb, config/environments/test.rb]
+    read_in: [app/services/turnstile_verifier.rb]
     kind: runtime
     required_in_production: false
     secret: false
-    purpose: Cloudflare Turnstile site key for the CAPTCHA widget; the value is public (sent to the browser). The test environment blanks it.
-    when_unset: Falls back to the Turnstile Rails credential; with neither, no CAPTCHA widget is shown.
+    purpose: Cloudflare Turnstile site key for the CAPTCHA widget; the value is public (sent to the browser).
+    when_unset: Falls back to the Turnstile Rails credential (a blank value counts as unset); with neither, no CAPTCHA widget is shown.
 
   - name: WEB_CONCURRENCY
     read_in: [config/puma.rb]

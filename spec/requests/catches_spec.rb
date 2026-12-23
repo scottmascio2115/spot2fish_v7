@@ -1167,6 +1167,24 @@ RSpec.describe 'Catches', type: :request do
           expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
         end
 
+        it 'DELETE the weight-only best moves the chip back to the longest catch, no notice line' do
+          weighed = log(weight: 5)
+          log(length: 20, weight: 4)
+          longest = log(length: 25)
+
+          get catches_path
+          expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+
+          delete catch_path(weighed), headers: turbo_stream
+
+          expect(response.body).not_to include('personal best')
+          expect(stream_replacements).to eq(["catch_#{longest.id}"])
+          expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+
+          get catches_path
+          expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+        end
+
         it 'DELETE /catches/:id with personal_bests off replaces nothing' do
           flag_off!
           log(length: 9)
@@ -1278,6 +1296,24 @@ RSpec.describe 'Catches', type: :request do
             get catch_path(shown)
 
             expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
+          end
+
+          # By length the 25 in wins, by weight the 20 in / 4 lb: only the
+          # private weight-only catch could put others on weight.
+          it 'a private weight-only catch does not change the crew chip on a public length-only best' do
+            longest = theirs(25)
+            weighed = theirs(20, weight: 4)
+            theirs(nil, public: false, weight: 2)
+
+            get catch_path(longest)
+            expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+            get catch_path(weighed)
+            expect(chips).to be_empty
+            expect(response.body).not_to include('2.0 lb')
+
+            sign_in owner
+            get catches_path
+            expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
           end
 
           it 'one public measured catch plus a private one shows no chip to others' do
@@ -1614,6 +1650,16 @@ RSpec.describe 'Catches', type: :request do
         expect(row_for('Walleye').text.squish).to include('2 catches', 'No size logged yet')
         expect(row_for('Walleye').text).not_to include('Best:')
         expect(row_for('Black Crappie').text).not_to include('No size logged yet')
+      end
+
+      it 'GET /catches: Your species shows the weighed best when the species has a weight-only catch' do
+        log(weight: 5, at: Time.zone.local(2026, 12, 2, 9, 0, 0))
+        log(length: 20, weight: 4)
+        log(length: 25)
+
+        get catches_path
+
+        expect(row_for('Black Crappie').text.squish).to include('3 catches', 'Best: — · 5 lb · Dec 2, 2026')
       end
 
       it 'Your species rows print length and weight together on a fully measured best' do

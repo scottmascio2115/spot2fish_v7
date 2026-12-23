@@ -33,7 +33,7 @@ class PersonalBests
       before = @before&.fetch(record.fish_id, nil)
       return unless @after && before && before.id != record.id && @after[record.fish_id]&.id == record.id
 
-      PersonalBests.announcement_for(record, previous_best: before)
+      PersonalBests.announcement_for(record, previous_best: before, by_weight: @after[record.fish_id].by_weight)
     end
 
     # The success notice after the save or delete, with the line if any.

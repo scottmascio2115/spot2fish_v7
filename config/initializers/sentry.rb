@@ -67,8 +67,12 @@ Sentry.init do |config|
   config.dsn = ENV.fetch('SENTRY_DSN', nil)
   # Share of requests traced for performance monitoring (0.0-1.0). Defaults to
   # 10%; set SENTRY_TRACES_SAMPLE_RATE=1.0 to trace every request, 0 to trace
-  # none. Error reporting is not sampled by this.
-  config.traces_sample_rate = ENV.fetch('SENTRY_TRACES_SAMPLE_RATE', '0.1').to_f
+  # none. Error reporting is not sampled by this. A non-number or a number
+  # outside 0.0-1.0 falls back to 10% with a boot warning (EnvNumber); it is
+  # never clamped, so a typo cannot turn on tracing for every request.
+  config.traces_sample_rate = EnvNumber.float(
+    ENV.fetch('SENTRY_TRACES_SAMPLE_RATE', nil), name: 'SENTRY_TRACES_SAMPLE_RATE', default: 0.1, range: 0.0..1.0
+  )
   # sentry-ruby 6+ skips transactions for 301, 305-399 and 401-404 responses by
   # default. Keep tracing them, as before the upgrade, so 404 and auth-failure
   # rates stay visible in performance data. Delete this line to take the

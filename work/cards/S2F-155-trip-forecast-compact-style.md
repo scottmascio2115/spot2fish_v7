@@ -2,6 +2,7 @@
 id: S2F-155
 title: The trip Forecast card is styled, short on a phone and lists spots in the same order as the trip's spot cards
 status: in_review
+status: ready_to_release
 idea: I-055
 branch: card/S2F-155-trip-forecast-compact-style
 depends_on: []          # S2F-080/081/082 (NwsForecast, TripForecast, the card, mark_shown!) are already on main
@@ -16,6 +17,7 @@ sentry_issues: []
 skills: [frontend, test, spot-privacy]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
+risk: auto_merge/low
 pr: 424
 ---
 
@@ -139,3 +141,56 @@ Optional:
 - `e2e/support/backdoor/trip.rb:15`: the new comment says "the trip page lists spots in the order they were added". Since the judge's ruling the page lists them by name. Reword it to "keep the payload's order, so a journey can add spots out of name order".
 
 Review-only principles: 1 ok (frame renders names and NWS text only; spot cards still go through `spots/_spot` display_lat/long) · 2 n/a · 3 ok (three `:allow_n_plus_one`, reason verified true) · 4 n/a · 5 n/a (no form) · 6 n/a · 7 n/a · 8 n/a · 9 ok (only the flag is stubbed, in the flag-off twin; nothing under test is stubbed) · 10 n/a (no new content surface; spot cards unchanged) · 11 ok (journey runs on desktop and `journeys-mobile`, 400px check on Pixel 7) · 12 ok
+
+## QA
+History: round 1 (this one), 2026-12-22, head db1a324b, worktree /home/user/wt/S2F-155.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Material 3 card, title rows, unbulleted label+body rows, tokens only, axe clean light/dark | pass | Journey "a compact card ... readable on a phone" (desktop + mobile) green; request spec "renders each spot as a title row ..." green. QA journey (below) checks in dark theme + app shell that the computed background = surface-container-low, name = on-surface, details/source = on-surface-variant, divider = outline-variant, icon = primary, when 14px/500, details 14px/400, source 12px, no bullets; proved it fails when the scss background token is changed. Screenshots `/tmp/s2f155-qa/light-journeys-{mobile,desktop}.png`, `/tmp/s2f155-qa/dark-app-journeys-{mobile,desktop}.png` |
+| 2 | Short card: first `:ok` spot open, rest closed `<details>`, unavailable one line, <=400px on phone | pass | Journey (400px on journeys-mobile, closed row opens on click); request specs "opens only the first ...", "... when the first spot has none", "shows an unavailable spot as one line ..." green. QA journey: unavailable spot first among the `:ok` ones does not open on click (one `details[open]`), the summary is a >=44px tap target, a 60-char unbroken spot name wraps (no sideways scroll) at Pixel 7 width |
+| 3 | Same name order in forecast and spot cards; first 5 by name; "first 5 spots" note | pass | Journey + request "lists spots in the order of the trip's spot cards", "first 5 spots on a 6-spot trip", trips_spec "spot cards in name order" (flag on and off), trip_spec "#ordered_spots ... ties by id", service "takes the first 5 spots by name" all green. QA journey: spots added [unavailable, M, B] as a non-creator member, both lists come out B, C, M |
+| 4 | Words unchanged; credit line last, body-small/on-surface-variant | pass | Existing journey "members see wind, gusts and rain ..." green with its assertions unchanged; request "ends with the National Weather Service credit line"; service `details_for`/`line_for` specs green; QA journey checks source 12px and on-surface-variant |
+| 5 | Flag off: no card/frame; names only; `:later` styled; fixed query count | pass | Request specs "hides the card and 404s the frame when trip_forecast is off", "shows spot names only ...", "same number of queries for 1 and 5 spots", trips_query_growth_spec green; `:later` sentence is `p.trip-forecast__note` (request spec). Member sees rounded coordinates on the spot cards (screenshot dark-app-mobile), exact on the creator's |
+
+Unhappy paths: signed out, non-member, left member, user without EULA, flag off: covered by the existing request specs (green). App-shell (`:app`) variant and a non-creator member: QA journey. Time: card specs (134 examples) green under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day. Mutation: `app/models/trip.rb` is a subject (`#deletable_by?` only); `bin/mutation-test --subject app/models/trip.rb`: 7 mutants, 7 killed, 0 survivors.
+
+Ran: card specs x4 clocks; `bin/e2e e2e/journeys.spec.ts -g "trip forecast"` (6 passed: both existing journeys + QA journey, desktop + mobile); `bin/test-hygiene`, tsc/eslint over e2e; `bin/verify --fast` (passed); `bin/spec-for --no-system` (2640 examples, 0 failures). Not run: full `bin/verify` (CI gate covers it).
+
+QA test added but NOT pushed: "trip forecast: a member in the app shell sees the themed card in name order" in `e2e/journeys.spec.ts` (describe "trip forecast card layout"), left uncommitted in /home/user/wt/S2F-155 because the commit/push was refused by the session's permission check. Head is still db1a324b; no re-score needed unless it is pushed.
+
+Verdict: pass
+
+## Visual
+History: round 1 (this one), 2026-12-22, baseline origin/main 5fca45fa (it differs from the branch's main 7d1dca60 only in the blog), branch head db1a324b. Scratch dev DB `spot2fish_visual_s2f_155`, port 3155. The worktree is removed; the screenshots are kept in `/tmp/s2f155-visual/{main,branch,diff}/`.
+
+Setup: dev cannot reach api.weather.gov (the proxy refuses it), so NWS went to the e2e stub (`e2e/support/stubs.mjs`, copied to /tmp). I used a scratch rackup that sets `config.x.nws_base_url` before boot, with no app code changed. Dev user (first non-admin) trips: "Visual Under Way Trip" (/trips/3, today to tomorrow; spots added as Zander Bend Visual, Abbot Cove Visual, Zephyr Reef (south of the equator, so unavailable)) and "Visual Later Trip" (/trips/4, 12 days out, `:later`).
+
+Covered: the default `e2e-visual` list (/, /discover, /feed, /spots, /catches, /trophies, /trips, /profiles, /me/edit, /admin) plus /trips/3 and /trips/4 (`VISUAL_PATHS`), on desktop (Desktop Chrome) and mobile (Pixel 7), with `FEATURE_TRIP_FORECAST=on`. A scratch spec also covered /trips/3 and /trips/4 in light and dark (`localStorage.theme`) with the flag on and with the flag off (unset), on both viewports, after waiting for `turbo-frame#trip_forecast[complete]`. I ran the comparison twice; both runs gave the same results.
+
+Differences:
+- Every default page on both viewports: no diff in either run.
+- /trips/3, flag on, desktop and mobile, light and dark: **intended** (criteria 1-3). On main the card had a grey Bootstrap header, `<h6>` names, bulleted periods, and about 686px of height on the phone. On the branch it is a flat M3 card: the header has a primary icon, spot names are title rows in name order (Abbot open, Zander a closed row with a chevron, then "Zephyr Reef Forecast unavailable" on one line), periods are unbulleted label-plus-body rows, and the NWS credit is a body-small footer. Card height is 386px on Pixel 7 (at most 400) and 318px on desktop. No horizontal scroll (scrollWidth minus clientWidth is 0 on mobile). In dark mode every surface, divider and text colour follows the tokens, and the text is readable. The spot cards below come in name order (Abbot, Zander, Zephyr) instead of order added. Files: `/tmp/s2f155-visual/main/*-trip_3_*_flag-on-full.png`, `/tmp/s2f155-visual/branch/*-trip_3_*_flag-on-full.png`, `/tmp/s2f155-visual/diff/trip-trip-3-*-diff.png`, `visual-angler-angler-trips-3-*-diff.png`.
+- /trips/4 (`:later`), flag on: **intended** (criterion 5: "the `:later` sentence is styled like the rest of the card"). The same shell holds one note line. The card is 78px tall on mobile (117px on main), and the spot cards come in name order. Files: `.../{main,branch}/*-trip_4_*_flag-on-full.png`, `.../diff/trip-trip-4-*-diff.png`.
+- /trips/3 and /trips/4, flag off, both viewports and themes: **intended** (Judge: "spot-card order outside the flag is allowed"; criterion 5). There is no `.trip-forecast` and no frame (frames=0), and the spot cards look the same as on main. The only change is the order: Zander, Abbot, Zephyr on main, Abbot, Zander, Zephyr on the branch. This stays under the 1% pixel threshold, so I checked it by eye. Files: `.../{main,branch}/*-trip_{3,4}_*_flag-off-full.png`.
+- Noise: none.
+
+Unchanged and outside this card: the fixed "Mark Spot" FAB and the bottom nav cover content in full-page captures on main and on the branch alike (S2F-112, out of scope).
+
+Verdict: pass
+
+## Risk
+History: round 1 (this one), 2026-12-22, head db1a324b.
+
+- Verdict: auto_merge
+- Tier: low. 12 structural points, all from size (472 lines, 15 files).
+- Changed-line coverage: 100% (10/10 executable lines); tier low needs 80% and a spec for every new Ruby file (no new Ruby file under app/ or lib/).
+- Gaps: none.
+- Hard stops: none. `docs/feature_flags.yml` is not in the diff (0e1e07d0 dropped the line), so the `gate_integrity` stop recorded in `## Review` no longer applies.
+- `script/bundle_budget.mjs` (application.css 21_000 -> 21_100): checked, not raised to a stop. It is in neither the `gate_integrity` paths of `script/agent_loop/risk_score.rb` nor the list in `docs/agent_workflow.md` "Hard stops", it follows the raise procedure in the file's header (trimmed first, reason on the line), and it moves one size limit by 100 B without disabling a check.
+- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs): 6039 examples, 0 failures, 63 pending. System specs are covered by `CI gate` ("RSpec (system)" success). A first local run was cut off by the scorer's own 590 s timeout and was discarded.
+- `CI gate`: success on db1a324b.
+- Main has moved to 5fca45fa (#416, adds blog styles) since the branch's last merge. A trial merge is conflict-free and `script/bundle_budget.mjs` passes on the merged tree (application.css 21.1 kB of 21.1 kB). There is almost no headroom left, so any further CSS on main before this merges can turn the budget red.
+
+## Privacy
+- 2026-12-22 privacy-auditor on db1a324b: 0 findings. Forecast frame shows spot names, NWS period text and fixed copy only; `ordered_spots` is the same trip association ordered by name; viewer scoping and `spots/_spot` (display_lat/display_long) unchanged. Verdict: clean.

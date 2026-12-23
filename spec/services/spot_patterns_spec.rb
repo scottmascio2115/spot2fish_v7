@@ -117,10 +117,12 @@ RSpec.describe SpotPatterns do
   end
 
   describe 'personal best prefers length, then weight, then leaves it out' do
+    # S2F-154: the weight-only 12 lb catch this example also had would now put
+    # the spot on weight (mixed-measures rule), so it is length-bearing here.
     it 'takes the longest catch with a length, even when another one is heavier' do
       log(fish: gill, length: 9, weight: 9)
       longest = log(fish: bass, length: 22, weight: 4, at: Time.zone.local(2026, 5, 3))
-      log(fish: gill, length: nil, weight: 12)
+      log(fish: gill, length: 8, weight: 12)
 
       best = patterns.personal_best
       expect(best.id).to eq(longest.id)
@@ -160,6 +162,33 @@ RSpec.describe SpotPatterns do
     it 'leaves it out when no catch is measured' do
       3.times { log }
       expect(patterns.personal_best).to be_nil
+      expect(patterns.personal_best_measure).to be_nil
+    end
+
+    # S2F-154: the spot's catches rank by weight once one of them is weight-only.
+    it '#personal_best uses PersonalBests.best_of' do
+      log(fish: gill, length: 9)
+      weighed = log(fish: bass, weight: 5)
+      allow(PersonalBests).to receive(:best_of).and_call_original
+
+      expect(patterns.personal_best.id).to eq(weighed.id)
+      expect(PersonalBests).to have_received(:best_of).once
+    end
+
+    it 'ranks by weight and names the weight when the spot has a weight-only catch' do
+      log(fish: gill, weight: 2)
+      best = log(fish: bass, length: 20, weight: 6)
+      log(fish: crappie, length: 25)
+
+      expect(patterns.personal_best.id).to eq(best.id)
+      expect(patterns.personal_best_measure).to eq(:weight)
+    end
+
+    it 'names the length when every measured catch has one' do
+      log(length: 20, weight: 6)
+      log(length: 21)
+
+      expect(patterns.personal_best_measure).to eq(:length)
     end
   end
 
