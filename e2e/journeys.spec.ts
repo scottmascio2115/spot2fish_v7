@@ -3303,6 +3303,11 @@ test.describe('bite mode offline (S2F-201)', () => {
       await fontsReady(page);
       const allClear = async (when: string) => {
         await page.evaluate(() => window.scrollTo(0, 0));
+        // The room above the buttons is small, and still shows its text in full
+        // (a phone's; a desktop scrollbar takes 15 px of the width).
+        const cut = await page.locator('.m3-bite-mode__waiting, .m3-bite-mode__line')
+          .evaluateAll((boxes) => boxes.filter((box) => box.scrollHeight > box.clientHeight).map((box) => box.textContent));
+        if (isMobile(testInfo)) expect.soft(cut, `text cut off at ${width}x${height}, ${when}`).toEqual([]);
         for (const index of [0, 1, 2]) {
           expect.soft(await tappable(buttons(page).nth(index)), `button ${index + 1} at ${width}x${height}, ${when}`).toBe(1);
         }
