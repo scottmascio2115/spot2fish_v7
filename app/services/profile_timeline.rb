@@ -65,6 +65,7 @@ class ProfileTimeline
 
   def trophies
     Trophy.visible.joins(:catch).where(catches: { user_id: @user.id })
-          .includes(:fish, :likes, catch: [{ spot: :reports }, { photo_attachment: :blob, user: { avatar_attachment: :blob } }]).to_a
+          .includes(:fish, :likes,
+                    catch: { spot: :reports, photo_attachment: :blob, user: { avatar_attachment: :blob } }).to_a
   end
 end
