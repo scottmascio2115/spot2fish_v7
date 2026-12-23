@@ -80,21 +80,61 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: the three older sentences are fixed word for word, committed locally at da49d277 and not pushed (on the coordinator's word, CI runners); PR 418 on GitHub is still at c87bb54f, its body is already updated
 - 2026-12-22 orchestrator: Scott chose "Use the fuller wording" at 19:38Z. The answer under "Does our site allow third-party behavioral tracking?" is now, word for word: "We do not allow third-party advertising on Spot2fish. We use Google Analytics, described under "Automatically Collected Information" above. Embedded videos, maps and link preview images load from other companies, such as YouTube, Vimeo and Google Maps, which may receive your IP address and set their own cookies." It replaces the 18:25Z text (1).
 - 2026-12-22 developer: the fuller third-party answer is in place word for word; `origin/main` merged in and everything pushed; PR 418 at head 14f95686, to merge once PRs 408, 413, 425 and 430 (S2F-171) are live and at least 6 hours after S2F-170 (PR 427); CI not waited for
+- 2026-12-23 developer: `origin/main` (27ad1470) merged in, "Last Edited on" set to 2026-12-23, pushed; PR 418 at head 4f67bfaf. Approved text re-checked against main plus both batch branches: no false sentence, four limits listed in ## Dev, with the final text word for word for the member email; CI gate still running
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
 
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `14f9568639a9a144da855933bfd7be90e0e93bc8`, base `main` (merged in at `206837de`).
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `4f67bfaf7a4768aac0c707d0686d74a16d7fc456`, base `main` (`27ad1470` merged in at `8beef969`).
 
-**Release order**: after PRs 408, 413, 425 and 430 (S2F-171) are live, and at least 6 hours after S2F-170 (PR 427) is live. "Last Edited on" must be the day this goes live: it says 2026-12-22, in the policy and in `spec/requests/home_spec.rb`. If S2F-170 is rolled back, the last sentence of the Google Analytics paragraph must come out.
+**Release order**: after PR 437 (S2F-168, 171, 172, 164) and the share feature (S2F-160, 161, 162, 167) are live, and at least 6 hours after S2F-170 (PR 427) went live. "Last Edited on" says 2026-12-23, in the policy and in `spec/requests/home_spec.rb`; change both if it goes out on another day. If S2F-170 is rolled back, the last sentence of the Google Analytics paragraph must come out.
 
-**Quick checks (2026-12-22, fourth round, on the head)**
-- Passed: `bin/verify --fast` (226 Ruby examples, 20 JS tests), `bin/lint`, `bin/tests-accompany-code --base origin/main`.
+**Quick checks (2026-12-23, fifth round, on the head)**
+- Passed: `bin/verify --fast` (252 Ruby examples, 20 JS tests), `bin/lint`, `bin/tests-accompany-code --base origin/main`.
 - `spec/requests/home_spec.rb`: 25 examples, 0 failures; the same under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`.
-- `bin/e2e e2e/pages.spec.ts -g "privacy-policy"`: 3 passed (two sign-in setup tests and the existing page check). Run from a copy of the script with its own ports and Redis database.
+- `bin/e2e` not run again this round (only the date changed). Last run, on 2026-12-22 at `14f95686`: `e2e/pages.spec.ts -g "privacy-policy"`, 3 passed.
+- `git merge-tree` finds no conflict with either batch branch (`aee1f63f`, `3787444d`).
 
-**CI gate**: started by the push, not waited for.
+**CI gate**: started by the push, still running at hand-off. The mobile trips journey is known to be red everywhere since midnight UTC and is fixed elsewhere.
+
+### Final new and changed policy text, word for word
+
+**New: "Information You Share Publicly or With Other Users", last paragraph**
+> If you share one of your public catches, we create a link that anyone can open, including people without a Spot2fish account. The page behind the link shows the species, size, date and your display name, and the city and state only if the spot is public. It never shows the spot's name, coordinates or map. If the birth date on your account shows that you are under 18, you cannot create these links. The page and its link preview show the catch's photo only after the photo has passed an automated check. That applies to the shared page and its preview only: elsewhere in Spot2fish, photos appear without waiting for a check, as described in "How content is moderated" and "Images and Photos" below. The link stops working if you make the catch private, if it is reported and under review, or if it is deleted. Apps that already loaded a preview may keep their own copy.
+
+**New: "Automatically Collected Information", last two paragraphs**
+> When you create an account, we may record one word for how you found us, such as a shared catch link. We do not store the address of the page you came from with your account, and we do not record this word when your browser sends a Do Not Track or Global Privacy Control signal. We keep this word with your account until the account is deleted.
+
+> We use Google Analytics to understand how people find and use Spot2fish. It sets cookies and receives the address of the page you came from. We do not load it when your browser sends a Do Not Track or Global Privacy Control signal.
+
+**Changed: "Do we use 'cookies'?", first sentence only**
+> We use cookies and similar technologies to operate the service, such as keeping you signed in, and, through Google Analytics, to see how people use it.
+
+**Changed: "Third-party disclosure and service providers", new list entry, before Sentry**
+> Google Analytics, which measures how people find and use Spot2fish;
+
+**Changed: "Does our site allow third-party behavioral tracking?", whole answer**
+> We do not allow third-party advertising on Spot2fish. We use Google Analytics, described under "Automatically Collected Information" above. Embedded videos, maps and link preview images load from other companies, such as YouTube, Vimeo and Google Maps, which may receive your IP address and set their own cookies.
+
+**Changed: "Contacting Us", last words**
+> Last Edited on 2026-12-23
+
+### Text against the code (2026-12-23)
+
+Read at `3787444d`, which contains main `27ad1470` and the PR 437 batch `aee1f63f`; line numbers are from there. Read, not run together. **No approved sentence was found to be false.** Limits and things the code cannot settle, for Scott to know; no wording was changed:
+
+1. "a link that anyone can open": one exception. A signed-in angler who blocked the sharer, or was blocked by them, gets the 404 page (`app/services/catch_share.rb:60`). They can still open it signed out.
+2. "If you share one of your public catches, we create a link": true for a member only while `catch_share_link` is on for them (`app/services/catch_share/rules.rb:31`). At the admins stage members have no Share button.
+3. "We do not allow third-party advertising on Spot2fish": the app has no ad code, but it embeds YouTube and Vimeo players (`app/views/home/index.html.erb:165`, `app/views/posts/_link.html.erb:3`), and whether a player shows its own ads is up to that company. Not checked.
+4. The Google Analytics sentences hold if production has `GA_MEASUREMENT_ID` set (`app/views/layouts/_analytics.html.erb:9-16`). Not checked: this session cannot reach spot2fish.com.
+
+What backs the rest:
+- Shared page: species, size, date, display name, place (`app/views/catch_shares/show.html.erb:10-25`); place only from a publicly listed spot (`catch_share.rb:70`); under 18 by birth date refused (`rules.rb:42`); photo and preview only with a `safe` verdict (`catch_share.rb:78`, `show.html.erb:6-7`); private, under review or deleted closes the link (`catch_share.rb:46-60`).
+- Elsewhere photos show without waiting for a check (`app/jobs/moderate_photo_job.rb:15`).
+- Signup word: one word from a fixed list (`app/models/user.rb:59`), dropped when the signal is sent (`app/controllers/concerns/signup_ref.rb:15-38`), no expiry, stored on the user's row. The previous page's address is not saved on the account and no longer goes to Sentry (`config/initializers/sentry.rb:46`).
+- Analytics is left out on either signal (`_analytics.html.erb:9`, `app/controllers/concerns/privacy_signal.rb:19`), live with S2F-170.
+- Third parties: YouTube and Vimeo players as above, Google Maps on signed-in map pages (`app/views/layouts/application.html.erb:17`), preview images from the linked site (`app/helpers/posts_helper.rb:33`).
 
 **Red first** (`bin/rspec spec/requests/home_spec.rb`)
 - Round 1, commit `6c1f4097` (20 examples, 5 failures):
@@ -112,15 +152,10 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `14f9568639a9
   - "privacy policy lists Google Analytics among the service providers": got "Our cloud file-storage provider..." in the place before Sentry
 - Round 4, commit `c22a54e9` (25 examples, 1 failure):
   - "privacy policy says which third parties a visit reaches": expected "...We use Google Analytics, described under...", got "...The only third-party tracking is Google Analytics..."
+- Round 5, commit `feec0d31` (25 examples, 1 failure):
+  - "privacy policy shows the new last edited date": expected "Last Edited on 2026-12-23", got "Last Edited on 2026-12-22"
 
 **Files**: `app/views/home/privacy_policy.html.erb`, `spec/requests/home_spec.rb`. No new e2e test: the card names the existing page check.
-
-**Text against the code**
-- Final text 1 matches S2F-160 (`64a2f73d`) and S2F-161 (`184bafe3`).
-- Final text 2: the signup word sent against the signal is fixed by PR 425 (S2F-168), which also stops sending the previous page's address to Sentry. Read in its diff, not run.
-- "We do not load it when your browser sends..." becomes true with S2F-170 (PR 427). Read in its diff, not run.
-
-- The third-party answer (19:38Z text) matches the code: posts embed YouTube and Vimeo videos and load link preview images from the linked site, and the signed-in map pages load Google Maps. S2F-171 (PR 430) moves the landing video to the no-cookie address and adds `dnt=1` for Vimeo. Read in its diff, not run.
 
 **Older sentences the Google Analytics paragraph makes doubtful** (fixed on Scott's word: third-party tracking, cookies, Google missing from the provider list; the rest stay as they are)
 1. The text around the provider list says providers use the data only to serve us and have no independent use of it: depends on the Google Analytics data-sharing settings, not checked.
@@ -132,6 +167,3 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/418, head `14f9568639a9
 7. "Blog view counts": "no cookie is set" and "visits cannot be linked to you or followed from one day to the next" are true of our own counter, but blog pages load Google Analytics too.
 8. "all of which activities will take place in the United States": Google may process data elsewhere; not checked.
 9. "When do we collect information?" lists only things a person does (registering, posting), not simply visiting a page.
-
-**For the reviewer**
-- The Share button that creates the links is S2F-162 (PR 415). Until it ships, nobody can create one. The age rule is enforced when the link is opened (404 for an angler under 18).

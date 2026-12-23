@@ -84,10 +84,23 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: approve (round 3) on 4a88b720: no button moves on a tap, checked in the browser at six widths, light and dark; CI gate green; no findings, 1 optional
 - 2026-12-22 qa: pass (round 2) on `4a88b720`: reworded criterion 2 holds in 48 cases on phone and desktop widths, no button moves; the other criteria re-checked by specs and journeys; no tests added
 - 2026-12-23 conflict-resolver: PR 415 head `4a88b720` merged as `3787444d` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); conflicts in `catches_controller.rb` (`show` keeps S2F-152's `for_viewer` and this card's `offer_share`), `docs/app_map.yml` and an import line in `e2e/journeys.spec.ts`, both sides kept; quick checks and journeys pass; original branch untouched
+- 2026-12-23 developer: three last jobs on the batch branch `card/S2F-160-161-162-167-batch`, head `baa0a02e` (was `3787444d`), pushed, no PR yet: blog and share page styles moved out of `application.css` (20,585 bytes; 20,850 with PR 424), long one-word city wraps, "Make private" closes the share page and photo (spec); CI not waited for
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
 ## Dev
+
+**On the batch branch (2026-12-23), `3787444d..baa0a02e`** (`card/S2F-160-161-162-167-batch`, pushed, no PR yet; covers S2F-160, 161, 162, 167)
+1. Stylesheets. The blog and the share page now load `blog.css` and `catch_share.css`, linked only by their own views through the public layout's `:stylesheets` slot (web and app variants). They are tracked `dynamic`, not `reload` as `agentic_flow.css` is: Turbo adds and removes them without a full page load. `_share.scss` (the Share button) stays in `application.css`.
+   - Gzipped bytes, budget 21,000: `application.css` 20,984 before, 20,585 now; 20,850 with PR 424 (`db1a324b`) merged in a scratch copy. PR 424 itself raises the budget to 21,100; that is no longer needed. `blog.css` 466 (new budget 700), `catch_share.css` 361 (600).
+   - Same look: screenshots before and after of 13 pages (blog index in two orders, all four posts, three share pages, a dead link, FAQ, agentic flow, landing) at 1280, 412 and 320 px and with the iOS app's user agent, light and dark. 98 of 104 are pixel for pixel the same; the other 6 are the long one-word city, changed on purpose. Hover and focus were not captured.
+   - `assets:precompile` (test environment) writes both files. No content security policy change: they are same-origin.
+2. Long one-word city: `overflow-wrap: anywhere` on `dd`. New journey "shared catch: a very long one-word city stays inside the card". All four width checks of the share journeys now use `expectFitsScreen` (`e2e/support/journey.ts`), which compares with the configured viewport.
+3. `shared_catches_spec.rb` "closes the share page and its photo at once". It passed from the start, being a guard; with the action changed to leave the catch public it fails (`expected [404, 404], got [200, 200]`).
+- Red first (commit `a6ea150f`): `blog_spec` and `catch_shares_spec` "links its own stylesheet ...": only `/assets/application-...css` found; `bin/e2e` "the blog brings its own stylesheet ...": `Expected: 1 Received: 0`; "reaches sign-up": the same for `catch_share`; long city, phone: `Expected: <= 412 Received: 524` (desktop passed before too).
+- Passed: `bin/verify --fast` (4,459 examples, 0 failures, 64 pending; 217 JS tests), `bin/lint`, `bin/rubocop`, `bin/tests-accompany-code`, app map; the four cards' and the blog's specs on the real clock and four `SPEC_CLOCK` values (443 each); 38 Playwright tests (blog pages, shared catch, share a catch, unticking share, privacy signal; setup included); performance and bundle budget gates.
+- Failed, not from this change: the accessibility gate "admin pages (light theme)" on desktop, grey chart text on `/admin/ai_usage` (contrast 2.84). It fails the same way on `3787444d`. The rest of that gate passes.
+- Not run: `spec/system`, the other journeys, a real iOS app. `CI gate`: no result read.
 
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/415, head `4a88b72029f8f102ea1790554e34dbcf19d50181`. Base is `card/S2F-161-shared-catch-photo-and-preview`, with S2F-167 merged in at `8eaf767a`; this card's own commits come after that. Do not merge before PRs 408, 412 and 413, then retarget to `main`. `origin/main` has moved on (`00b9ad95`) and is not merged in.
 
