@@ -32,3 +32,39 @@ pr: null
 
 ## History
 - 2026-12-23 15:20Z orchestrator: created from I-150. Test flake that can block every PR's gate, so it is needed to get the open PRs out (Scott: no new work except what that needs).
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/447 (branch `card/S2F-186-spot-seeder-spec-active-job`, head cc37cf7b, off origin/main 85343cba). Assigned to scottmascio2115.
+- Change: `spec/lib/starter_feed/spot_seeder_spec.rb` describe gets the existing `:active_job` tag (`spec/support/active_job.rb` includes `RSpec::Rails::RailsExampleGroup` -> `ActiveJob::TestHelper`, which clears the test adapter's queue before each example). This is the only file changed. No app code, no new helper, assertion unchanged.
+- Cause: typed specs enqueue into the global `TestAdapter` and only clear it in their own setup, so jobs left by the last typed example stay queued for whatever untyped spec runs next. With `--seed 48286` the last typed example before the seeder spec is `spec/requests/want_to_try_spec.rb[1:1:9]` (line 134), which leaves 1 GeocodeSpotJob. Then 35 untyped `spec/ci/gate_spec.rb` examples run, then the seeder spec. Found with a temporary after-hook probe (in /tmp, not committed) over the full non-system order. The starting set `spec/lib spec/jobs` with that seed (510 examples) did not reproduce, and neither did `spec/lib spec/services`.
+- Red first (origin/main 85343cba):
+  - `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb" --seed 48286` -> `StarterFeed::SpotSeeder seeds public verified spots ... expected not to enqueue at least 1 jobs, but enqueued 1`
+  - `bin/rspec spec/requests/want_to_try_spec.rb spec/lib/starter_feed/spot_seeder_spec.rb --seed 48286` -> `36 examples, 1 failure`, same line. Adding `spec/ci/gate_spec.rb` -> `71 examples, 1 failure`.
+- Green: the same two commands give `36 examples, 0 failures` and `71 examples, 0 failures`. Also 0 failures under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day.
+- Still bites: a temporary `GeocodeSpotJob.perform_later(spot.id)` in `SpotSeeder#build` (reverted, not committed) -> `expected not to enqueue at least 1 jobs, but enqueued 23`, both in the seeded order and alone.
+- Quick checks (2026-12-23): `bin/verify --fast`, `bin/lint` and `bin/tests-accompany-code --base origin/main` all passed. bin/e2e: n/a (spec-only change).
+- CI gate on cc37cf7b: green (every check succeeded or was skipped as not applicable, including both RSpec legs).
+- Reviewer: one-line spec metadata change. Other untyped specs that assert `not_to have_been_enqueued` without the tag could have the same order dependence. I did not change them here because that is outside this card.
+
+## Review
+Verdict: approve (round 1, 2026-12-23; main 85343cba, head cc37cf7b)
+
+Findings: none.
+
+- Root cause confirmed: `ActiveJob::TestHelper` (via `RSpec::Rails::RailsExampleGroup`) clears the test adapter's queue in `before_setup` only for typed groups; untyped `spec/lib` groups inherit whatever the last typed example left. `spec/support/active_job.rb` already provides the `:active_job` tag for exactly this, and the diff uses it (one line, `spec/lib/starter_feed/spot_seeder_spec.rb:8`).
+- Assertion not weakened: `expect(GeocodeSpotJob).not_to have_been_enqueued` unchanged; no skips, retries or stubs. A temporary `GeocodeSpotJob.perform_later` in `SpotSeeder#build` (reverted) fails it with "enqueued 23".
+- Scope: only the one spec file; no app code, app map unaffected (no new files). Source is an internal test flake, no untrusted-input surface.
+- CI: `CI gate` check run on cc37cf7b = completed/success; PR 447 head is cc37cf7b.
+- Test-driven: spec-only fix; red shown on main with the reproducing order (below), so check 11 is met in spirit; no user-visible criterion, no e2e needed.
+
+Optional: other untyped specs asserting `not_to have_been_enqueued` without `:active_job` may share the order dependence (Dev noted it); worth an idea, not this card.
+
+Review-only principles: 1 n/a, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 n/a, 12 ok
+
+## QA
+Verdict: pass (2026-12-23, worktree /home/user/wt/S2F-186 at cc37cf7b, TEST_DATABASE_NAME=spot2fish_test_s2f186)
+
+- `bin/rspec spec/requests/want_to_try_spec.rb spec/lib/starter_feed/spot_seeder_spec.rb --seed 48286` on head: 36 examples, 0 failures.
+- Same command with main's spec file (85343cba) put back temporarily: 36 examples, 1 failure ("expected not to enqueue at least 1 jobs, but enqueued 1"). Restored afterwards.
+- `bin/rspec spec/lib/starter_feed/spot_seeder_spec.rb` alone: 2 examples, 0 failures.
+- Mutation: temporary enqueue in `SpotSeeder#build` -> spec fails ("enqueued 23"). Reverted; worktree clean.
