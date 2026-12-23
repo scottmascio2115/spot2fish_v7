@@ -393,6 +393,43 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       expect(answers.join).not_to match(/27\.12|82\.65|Dawn Cove/)
     end
 
+    it 'a repeat sent after the 7-day limit is still confirmed, not refused as too_old' do
+      bite(caught_at: (start - 6.days).iso8601)
+      form({ client_uuid: other_uuid, late: '1' }, caught_at: (start - 6.days).iso8601)
+      travel 2.days
+      sign_in user
+
+      expect { bite(caught_at: (start - 6.days).iso8601) }.not_to change(Catch, :count)
+      expect_answer('already_saved')
+      expect { form({ client_uuid: other_uuid, late: '1' }, caught_at: (start - 6.days).iso8601) }
+        .not_to change(Catch, :count)
+      expect_answer('already_saved', named: other_uuid)
+    end
+
+    it 'a co-owner of the spot logs their own fish there, even with the same uuid' do
+      partner = create(:user)
+      shared = create(:spot, users: [user, partner])
+      create(:catch, user: partner, spot: shared, fish: bass, client_uuid: uuid)
+
+      bite(spot_id: shared.id)
+
+      expect_answer('saved')
+      expect(tally.at_css('.m3-bite-mode__summary').text).to eq('1 Largemouth Bass this session')
+      expect(shared.catches.pluck(:user_id)).to contain_exactly(partner.id, user.id)
+    end
+
+    it 'a photo sent as JSON is kept and moderated once', :photo_moderation do
+      photo = -> { fixture_file_upload('sample.png', 'image/png') }
+
+      form(photo: photo.call)
+      expect_answer('saved')
+      expect(user.catches.sole.photo).to be_attached
+      form(photo: photo.call)
+      expect_answer('already_saved')
+
+      expect(ModeratePhotoJob).to have_been_enqueued.with('Catch', user.catches.sole.id, 'photo').once
+    end
+
     describe "the same side effects as today's save, once" do
       let(:spot) { create(:spot, users: [user], name: 'Dawn Cove', want_to_try: true) }
 
@@ -417,6 +454,15 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
         expect_answer('already_saved')
         form(headers: {})
         expect(flash[:notice]).to eq(already_saved_notice)
+        expect(spot.reload.want_to_try).to be(true)
+      end
+
+      it 'a refused save leaves the mark' do
+        bite(caught_at: (start - 8.days).iso8601)
+        expect_refusal(:unprocessable_content, 'too_old')
+        form(weight: '-1')
+        expect_refusal(:unprocessable_content, 'invalid')
+
         expect(spot.reload.want_to_try).to be(true)
       end
 
