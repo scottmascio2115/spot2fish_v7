@@ -17,7 +17,10 @@ module RuntimeSmoke
   module SentryStage
     extend RuntimeSmoke
 
-    ALLOWED_ITEM_TYPES = %w[event transaction sessions client_report].freeze
+    # check_in: the OperationsCheck recurring task's cron monitor check-in, sent
+    # every 10 minutes by the Puma-hosted Solid Queue supervisor; it can land
+    # while this stage listens. The leak check below still scans it.
+    ALLOWED_ITEM_TYPES = %w[event transaction sessions client_report check_in].freeze
     LATITUDE = '27.951234'
     LONGITUDE = '-82.456789'
     FORWARDED_IP = '203.0.113.201'
@@ -222,7 +225,8 @@ module RuntimeSmoke
       leaked = secrets.select { |secret| everything.include?(secret) }
       check('no envelope contains the email, password, session cookie, coordinates or client IP') { leaked.empty? }
       types = listener.items.map { |item| item[:type] }.uniq
-      check("only events, transactions, sessions and client reports were sent (#{types.sort.join(', ')})") do
+      sent = types.sort.join(', ')
+      check("only events, transactions, sessions, client reports and cron check-ins were sent (#{sent})") do
         (types - ALLOWED_ITEM_TYPES).empty?
       end
     end
