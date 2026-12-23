@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -108,6 +108,7 @@ Privacy audit 2026-12-23, PR 430, head 1c2a335b on main 85343cba: **pass**, 0 fi
 - 2026-12-23 qa: pass (round 3) at `1c2a335b` (PR 430 alone, main `85343cba`): all 4 criteria, desktop and phone; real playback still not tested
 - 2026-12-23 risk-scorer: `1c2a335b` (PR 430 alone, main `85343cba`): auto_merge/low, changed lines 1/1, 0 gaps, no hard stop, `CI gate` success; visual review due on this head, no privacy audit on the card
 - 2026-12-23 visual: pass (round 2) at `1c2a335b` (PR 430 alone) against main `85343cba`: no visible change on the landing page or video posts, desktop and phone, light and dark; placeholder players on both sides, real players not seen
+- 2026-12-23 release-watcher: **released** as v287 (16:31:54Z, `623ff3f7`); post-deploy gate success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51382787037), Sentry watch healthy to 17:03:09Z (weak evidence: no error events since 12-17), live landing page and CSP use the no-cookie host. Playback not checked: needs a person
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -260,3 +261,14 @@ Catch-up: not clean
 Old base `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, old head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`, new main `85343cba8ccdabea311d01f12b9dcda074ef90b0`, new head `1c2a335bfc04f472e950a6e3718a99dd4f27d1f3`. Reasons from `bin/catch-up-check`:
 - main changed `e2e/pages.spec.ts` and `spec/requests/posts_spec.rb`, which the card's diff touches
 - the card's diff of `spec/requests/posts_spec.rb` differs after the catch-up
+
+## Release
+- 2026-12-23 merged: PR 430, `623ff3f74d34057b0ce7d7a941b5fc720ae9bee5`, 16:27:57Z.
+- Heroku: v287, created **2026-12-23T16:31:54Z**. Previous and rollback target: v286, commit `85343cba8ccdabea311d01f12b9dcda074ef90b0`. No migration, no flag: live for everyone.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51382787037 (curl checks 26 of 26; Playwright 73 passed, including "the landing page embeds its video from the no-cookie address").
+- Sentry watch: healthy, no regression reasons, to 17:03:09Z. Foreground windows with the same `--since`: 8 min (5 checks, ended 16:40:42Z), 8 min (5, 16:48:59Z), 8 min (5, 16:57:04Z), 6 min (4, 17:03:09Z).
+- What the quiet is worth: little. The project shows 0 error events received in the last 24 hours and the newest is 2026-12-17T17:21:34Z. `operations-check` check-ins are ok at 16:40, 16:50 and 17:00Z, so production reaches Sentry, but that does not show that an error event would arrive. The evidence for health is the gate, `/up/ready` and the live reads.
+- Live, read-only, `https://www.spot2fish.com/`: the one iframe is `https://www.youtube-nocookie.com/embed/VKieO1LZz6w?autoplay=0`; the page names `www.youtube.com` nowhere; CSP `frame-src` is `'self' https://www.youtube-nocookie.com https://player.vimeo.com https://*.google.com https://challenges.cloudflare.com`. `/up/ready` ok.
+- Not checked: that the video plays (needs a person in a real browser), and a Vimeo post's `?dnt=1` on the live site.
+- Undone: nothing.
+- Status: released.
