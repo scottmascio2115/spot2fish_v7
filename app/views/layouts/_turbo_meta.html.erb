@@ -5,4 +5,10 @@
     heavy aggregations - none of which should fire for a link nobody clicked.
     Rendered by every layout; spec/requests/turbo_prefetch_spec.rb and
     spec/system/turbo_drive_spec.rb fail if a layout drops it. %>
+<%# Turbo keeps a script once it has loaded. This tag comes and goes with the
+    browser's privacy signal, so the first visit after the signal changes is a
+    full page load, which drops an analytics script loaded before it. %>
+<% if privacy_signal? %>
+  <meta name="privacy-signal" content="on" data-turbo-track="reload">
+<% end %>
 <meta name="turbo-prefetch" content="false">
