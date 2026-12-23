@@ -1,0 +1,346 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
+import OfflineBiteController from "../../../app/javascript/controllers/offline_bite_controller.js"
+import { currentQueue, newItem } from "../../../app/javascript/offline_queue/queue.js"
+import { sender } from "../../../app/javascript/offline_queue/sender.js"
+import { mount, teardown } from "../test_helper.js"
+import { fakeServer, noSignal, online, reply, signedIn } from "../offline_queue/support.js"
+
+const START = new Date("2026-06-01T06:00:00.000Z")
+const HINT = "Keep this page open."
+const CANNOT_UNDO = "Can't undo a saved catch without signal. You can delete it from your logbook later."
+const waitingFor = (count) => `Saved on this phone. ${count} waiting for signal.`
+
+// The tally as the server draws it, with the bait of the catch it answers.
+const tallyHtml = (count, line = "", bait = "Worm") => `
+  <div id="bite_tally"><p>${count} this session</p>
+    <form method="post" action="/catches/bite/last"><input type="hidden" name="_method" value="delete">
+      <button class="m3-bite-mode__undo" data-saved="${count > 0}"${count ? "" : " disabled"}>Undo last</button>
+      <input type="hidden" name="bait" value="${bait}"></form>
+    <div class="line">${line}</div></div>`
+
+const species = (id, name) => `
+  <form method="post" action="/catches/bite"><button> ${name} </button>
+    <input type="hidden" name="fish_id" value="${id}"><input type="hidden" name="bait" value="Worm"></form>`
+
+const page = (count = 0) => `
+  <div class="m3-bite-mode" data-controller="offline-bite"
+       data-action="submit->offline-bite#submit turbo:fetch-request-error->offline-bite#unanswered"
+       data-offline-bite-spot-value="3" data-offline-bite-since-value="${START.getTime() / 1000 - 60}"
+       data-offline-bite-bait-value="Worm" data-offline-bite-hint-value="${HINT}">
+    <p data-offline-bite-target="status">${HINT}</p>
+    ${tallyHtml(count)}
+    <div id="species">${species(1, "Bluegill")}${species(2, "Walleye")}</div>
+    <form id="other" method="post" action="/catches/bite"><input type="hidden" name="bait" value="Worm">
+      <select name="fish_id"><option value="1">Bluegill</option><option value="9" selected>Rare Sturgeon</option></select>
+      <button>Log</button></form>
+    <form id="bait" method="get" action="/catches/bite"><input name="bait"><button>Use this bait</button></form>
+  </div>`
+
+describe("offline_bite_controller", () => {
+  let server, element, passedOn
+
+  const $ = (selector) => document.querySelector(selector)
+  const status = () => $("[data-offline-bite-target=status]").textContent
+  const undoButton = () => $(".m3-bite-mode__undo")
+  const tap = (index = 0) => document.querySelectorAll("#species button")[index].click()
+  const settle = () => vi.advanceTimersByTimeAsync(0)
+  const later = (ms) => vi.advanceTimersByTimeAsync(ms)
+  const undo = async () => { undoButton().click(); await later(600) }
+  const waiting = () => currentQueue().waiting()
+  const open = async (count) => { ({ element } = await mount("offline-bite", OfflineBiteController, page(count))) }
+
+  // Forms the controller leaves alone reach the document, where Turbo listens.
+  const listen = (event) => { if (!event.defaultPrevented) passedOn.push(event.target.id || event.target.action); event.preventDefault() }
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: START })
+    localStorage.clear()
+    signedIn()
+    server = fakeServer()
+    const names = { 1: "Bluegill", 2: "Walleye", 9: "Rare Sturgeon" }
+    const plain = server.answer
+    server.answer = (call) => {
+      const answer = plain(call)
+      const removed = call.method === "DELETE"
+      return { ...answer, text: async () => JSON.stringify({ ...JSON.parse(await answer.text()),
+        tally_html: tallyHtml(server.logbook.size, removed ? "Removed the last catch." : `Logged ${names[call.body.fish_id]}.`, "Old bait") }) }
+    }
+    passedOn = []
+    document.addEventListener("submit", listen)
+    await open(0)
+  })
+
+  afterEach(() => {
+    document.removeEventListener("submit", listen)
+    teardown()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    localStorage.clear()
+    document.head.innerHTML = ""
+  })
+
+  it("keeps a tap, sends it and shows the server's tally with this page's bait", async () => {
+    expect(status()).toBe(HINT)
+    tap()
+    expect(waiting()).toMatchObject([{ fish_id: "1", fish_name: "Bluegill", spot_id: "3", bait: "Worm" }])
+    expect(status()).toBe("")
+    await settle()
+
+    expect(passedOn).toEqual([])
+    expect(server.calls[0].body).toMatchObject({ fish_id: "1", since: String(START.getTime() / 1000 - 60) })
+    expect($("#bite_tally").textContent).toContain("Logged Bluegill.")
+    expect($("#bite_tally [name=bait]").value).toBe("Worm")
+    expect(undoButton().disabled).toBe(false)
+    expect(waiting()).toEqual([])
+    await later(2_100)
+    expect(status()).toBe("")
+  })
+
+  it("logs the species chosen under Other species", async () => {
+    $("#other button").click()
+    expect(waiting()).toMatchObject([{ fish_id: "9", fish_name: "Rare Sturgeon" }])
+    await settle()
+    expect(server.logbook.size).toBe(1)
+  })
+
+  it("leaves the bait form, and every form when nobody is named, to the page", async () => {
+    $("#bait button").click()
+    expect(passedOn).toEqual(["bait"])
+    signedIn(null)
+    tap()
+    expect(passedOn).toHaveLength(2)
+    expect(server.calls).toEqual([])
+    expect(localStorage.length).toBe(0)
+  })
+
+  it("ignores the same species within three seconds", async () => {
+    tap()
+    await later(1_500)
+    tap()
+    await later(1_499)
+    tap()
+    expect(server.calls).toHaveLength(1)
+    tap(1)
+    await settle()
+    expect(server.calls).toHaveLength(2)
+    await later(1)
+    tap()
+    await settle()
+    expect([...server.logbook.values()].map(({ fish_id }) => fish_id)).toEqual(["1", "2", "1"])
+  })
+
+  it("the phone's clock being set back does not swallow taps", async () => {
+    tap()
+    await later(3_000)
+    vi.setSystemTime(START.getTime() - 3_600_000)
+    tap()
+    await settle()
+    expect(server.logbook.size).toBe(2)
+  })
+
+  it("says it is waiting as soon as an attempt fails, and clears when it is sent", async () => {
+    server.next.push(noSignal)
+    tap()
+    await settle()
+    expect(status()).toBe(waitingFor(1))
+    expect(undoButton().disabled).toBe(false)
+    await sender.wake()
+    expect(status()).toBe("")
+  })
+
+  it("says it is waiting after two seconds without an answer, without holding up the next tap", async () => {
+    let release
+    server.next.push((call) => new Promise((resolve) => { release = () => resolve(server.answer(call)) }))
+    tap()
+    await later(1_900)
+    expect(status()).toBe("")
+    await later(200)
+    expect(status()).toBe(waitingFor(1))
+    tap(1)
+    expect(waiting()).toHaveLength(2)
+    release()
+    await settle()
+    expect(server.logbook.size).toBe(2)
+    expect(status()).toBe("")
+  })
+
+  it("with no signal it counts each tap at once and sends nothing", async () => {
+    online(false)
+    tap()
+    tap(1)
+    expect(status()).toBe(waitingFor(2))
+    await settle()
+    expect(server.calls).toEqual([])
+  })
+
+  it("shows fish left from an earlier visit until another tab sends them", async () => {
+    server.next.push(noSignal)
+    const left = newItem({ fishId: "1", fishName: "Bluegill", spotId: "4", bait: "" })
+    currentQueue().add(left)
+    await later(5_000)
+    await open(0)
+    expect(status()).toBe(waitingFor(1))
+    // Not of this session, so Undo has nothing to take back.
+    expect(undoButton().disabled).toBe(true)
+
+    currentQueue().remove(left.uuid)
+    window.dispatchEvent(new Event("storage"))
+    expect(status()).toBe(HINT)
+  })
+
+  it("does not show the tally of a fish from another spot", async () => {
+    currentQueue().add(newItem({ fishId: "1", fishName: "Bluegill", spotId: "4", bait: "" }))
+    await sender.wake()
+    expect(server.logbook.size).toBe(1)
+    expect($("#bite_tally").textContent).toContain("0 this session")
+  })
+
+  it("keeps the tally it has when an answer brings none", async () => {
+    server.next.push(({ body }) => reply(200, { client_uuid: body.client_uuid, result: "saved" }))
+    tap()
+    await settle()
+    expect($("#bite_tally").textContent).toContain("0 this session")
+    // The fish is saved, so it can be undone.
+    expect(undoButton().disabled).toBe(false)
+  })
+
+  it("stops telling a page that is gone", async () => {
+    expect(sender.page).not.toBeNull()
+    element.remove()
+    await settle()
+    expect(sender.page).toBeNull()
+  })
+
+  it("a page that replaced this one keeps the sender's attention", async () => {
+    const next = { confirmed() {}, changed() {} }
+    sender.page = next
+    element.remove()
+    await settle()
+    expect(sender.page).toBe(next)
+    sender.page = null
+  })
+
+  describe("a phone that refuses to store", () => {
+    beforeEach(() => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full") })
+    })
+
+    it("still sends the tap, and can undo it", async () => {
+      tap()
+      await settle()
+      expect(server.logbook.size).toBe(1)
+      expect($("#bite_tally").textContent).toContain("Logged Bluegill.")
+      expect(status()).toBe("")
+      await undo()
+      expect(server.logbook.size).toBe(0)
+    })
+
+    it("says it is not saved when that fails too, and takes the next tap at once", async () => {
+      server.next.push(noSignal)
+      tap()
+      await settle()
+      expect(status()).toBe("Not saved. Try again when you have signal.")
+      tap()
+      await settle()
+      expect(server.logbook.size).toBe(1)
+      expect(status()).toBe("")
+    })
+  })
+
+  describe("Undo last", () => {
+    it("deletes a fish that was never sent, and lets the species be tapped again", async () => {
+      online(false)
+      tap()
+      await undo()
+      expect(localStorage.length).toBe(0)
+      expect(status()).toBe("Removed the last catch.")
+      expect(undoButton().disabled).toBe(true)
+      expect(passedOn).toEqual([])
+      tap()
+      expect(waiting()).toHaveLength(1)
+    })
+
+    it("takes back a sent but unconfirmed fish on the server", async () => {
+      server.next.push((call) => { server.answer(call); return noSignal() })
+      tap()
+      await settle()
+      expect(server.logbook.size).toBe(1)
+      await undo()
+      expect(server.logbook.size).toBe(0)
+      expect(localStorage.length).toBe(0)
+      expect($("#bite_tally").textContent).toContain("Removed the last catch.")
+    })
+
+    it("takes the newest first, waiting or saved", async () => {
+      // The older fish is refused and stays; the newer one is saved.
+      server.next.push(({ body }) => reply(422, { client_uuid: body.client_uuid, error: "invalid" }))
+      tap()
+      await later(10)
+      tap(1)
+      await settle()
+      expect(server.logbook.size).toBe(1)
+      await undo()
+      expect(server.logbook.size).toBe(0)
+      expect(waiting()).toHaveLength(1)
+      await undo()
+      expect(waiting()).toEqual([])
+    })
+
+    it("takes back a saved fish by its uuid, one per press", async () => {
+      tap()
+      await later(10)
+      tap(1)
+      await settle()
+      undoButton().click()
+      expect(undoButton().disabled).toBe(true)
+      undoButton().click()
+      await settle()
+      expect(server.calls.filter(({ method }) => method === "DELETE").map(({ body }) => body.client_uuid))
+        .toEqual([server.calls[1].body.client_uuid])
+      expect([...server.logbook.values()].map(({ fish_id }) => fish_id)).toEqual(["1"])
+      expect(passedOn).toEqual([])
+    })
+
+    it("without signal, a saved fish stays and the page says why", async () => {
+      tap()
+      await settle()
+      online(false)
+      await undo()
+      expect(status()).toBe(CANNOT_UNDO)
+      expect(server.logbook.size).toBe(1)
+      expect(passedOn).toEqual([])
+
+      online(true)
+      server.next.push(noSignal)
+      await undo()
+      expect(status()).toBe(CANNOT_UNDO)
+      // Asked again by the same uuid, so a lost reply never costs a second fish.
+      await undo()
+      expect(server.logbook.size).toBe(0)
+      expect(status()).toBe("")
+    })
+
+    it("a fish from before the page was reloaded goes through today's undo", async () => {
+      await open(2)
+      expect(undoButton().disabled).toBe(false)
+      undoButton().click()
+      expect(passedOn).toEqual([expect.stringContaining("/catches/bite/last")])
+
+      const failed = (target) => target.dispatchEvent(new CustomEvent("turbo:fetch-request-error", { bubbles: true }))
+      failed($("#bait"))
+      expect(status()).toBe(HINT)
+      failed(undoButton().form)
+      expect(status()).toBe(CANNOT_UNDO)
+    })
+
+    it("counts a waiting fish of this session after a reload", async () => {
+      online(false)
+      tap()
+      await open(0)
+      expect(undoButton().disabled).toBe(false)
+      await undo()
+      expect(localStorage.length).toBe(0)
+    })
+  })
+})

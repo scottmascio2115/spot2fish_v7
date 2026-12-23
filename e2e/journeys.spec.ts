@@ -1,7 +1,7 @@
-import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { test, expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
-  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -1743,7 +1743,7 @@ test.describe('angler journeys', () => {
     await expect(angler.getByRole('heading', { level: 1 })).toContainText(spotName);
     const tally = angler.locator('#bite_tally');
     await expect(tally).toContainText('No fish yet this session');
-    await expect(angler.getByRole('button', { name: /undo last/i })).toHaveCount(0);
+    await expect(angler.getByRole('button', { name: /undo last/i })).toBeDisabled();
 
     // S2F-041: the page says which bait the next catch gets (none yet: no
     // recent bait at this spot), and the angler can change it for the session.
@@ -2891,5 +2891,203 @@ test.describe('personal bests mixed measures (S2F-154)', () => {
     await angler.reload();
     await expect(chip(cards)).toHaveCount(1);
     await expect(chip(cardBy(angler, { weight: '5' }))).toBeVisible();
+  });
+});
+
+// S2F-201: bite mode with no signal. Each tap is kept on the phone first, then
+// sent; the server logs a UUID once however often it is sent.
+test.describe('bite mode offline (S2F-201)', () => {
+  const HINT = 'Keep this page open. If the signal drops, your taps are saved on this phone. You need signal to open it.';
+  const CANNOT_UNDO = "Can't undo a saved catch without signal. You can delete it from your logbook later.";
+  const waitingFor = (count: number) => `Saved on this phone. ${count} waiting for signal.`;
+  const status = (page: Page) => page.locator('.m3-bite-mode__waiting');
+  const tally = (page: Page) => page.locator('#bite_tally');
+  const buttons = (page: Page) => page.locator('.m3-bite-mode__species').getByRole('button');
+  const undo = (page: Page) => page.getByRole('button', { name: /undo last/i });
+  const stored = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('s2f:catch-queue:')).length);
+
+  // An angler at one of their own spots, where each of `names` (the three
+  // buttons) was caught once, yesterday.
+  async function atTheWater(browser: Browser, testInfo: TestInfo) {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'angler' }]);
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: `No Bars ${run}`, lat: 28.4,
+      long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const names = await backdoor<string[]>('bite_history', { run, user_id: anglers.angler.id, spot_id: spot.id, count: 3 });
+    const page = await signedInPage(browser, anglers.angler);
+    return { page, names, path: `/catches/bite?spot_id=${spot.id}` };
+  }
+
+  async function openBite(page: Page, path: string): Promise<void> {
+    await page.goto(path);
+    await expect(status(page)).toHaveText(HINT);
+  }
+
+  // The logbook's cards of one species, newest first, without the one planted.
+  async function logged(page: Page, name: string): Promise<string[]> {
+    await page.goto('/catches');
+    const cards = page.locator('turbo-frame[id^="catch_"]').filter({ hasText: name });
+    await expect(cards.first()).toBeVisible();
+    const ids = await cards.evaluateAll((nodes) => nodes.map((node) => node.id.replace('catch_', '')));
+    return ids.sort((a, b) => Number(b) - Number(a)).slice(0, -1);
+  }
+
+  test('bite mode offline: taps wait on the phone and each fish is logged once', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    // The phone's clock runs two hours behind the send, as if the signal had
+    // been gone that long: the logbook must show the tap's time.
+    const tapped = new Date(Date.now() - 2 * 3_600_000);
+    await page.clock.install({ time: tapped });
+    await openBite(page, path);
+
+    await page.context().setOffline(true);
+    for (const index of [0, 1, 2]) await buttons(page).nth(index).click();
+    await page.clock.fastForward(3_500);
+    await buttons(page).nth(0).click();
+    await expect(status(page)).toHaveText(waitingFor(4));
+    await expect(tally(page)).toContainText('No fish yet this session');
+
+    await page.context().setOffline(false);
+    await expect(status(page)).toHaveText('');
+    await expect(tally(page)).toContainText(`2 ${names[0]}, 1 ${names[1]}, 1 ${names[2]} this session`);
+    expect(await stored(page)).toBe(0);
+
+    const counts = [];
+    for (const name of names) {
+      const ids = await logged(page, name);
+      counts.push(ids.length);
+      for (const id of ids) {
+        await page.goto(`/catches/${id}/edit`);
+        const caught = await page.locator('[name="catch[caught_at]"]').evaluate((field) => (field as HTMLInputElement).value);
+        const minutesAfterTap = (Date.parse(`${caught}Z`) - tapped.getTime()) / 60_000;
+        expect(minutesAfterTap).toBeGreaterThan(-1.1);
+        expect(minutesAfterTap).toBeLessThan(5);
+        await expect(page.locator('md-checkbox[name="catch[public]"]')).toHaveJSProperty('checked', false);
+      }
+    }
+    expect(counts).toEqual([2, 1, 1]);
+  });
+
+  test('bite mode offline: a lost reply and two tabs still log one fish', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    const context = page.context();
+    await openBite(page, path);
+
+    // The server saves the fish; the reply never reaches the phone.
+    let reached = 0;
+    await context.route('**/catches/bite', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const answer = await route.fetch();
+      if (answer.ok()) reached += 1;
+      return route.abort('connectionreset');
+    });
+    await buttons(page).nth(0).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    expect(reached).toBeGreaterThan(0);
+    await page.close();
+
+    // Closed before it was confirmed, then opened again, twice at once.
+    await context.unroute('**/catches/bite');
+    const answers: string[] = [];
+    context.on('response', async (response) => {
+      if (response.request().method() !== 'POST' || !response.url().endsWith('/catches/bite')) return;
+      answers.push(((await response.json()) as { result: string }).result);
+    });
+    const tabs = [await context.newPage(), await context.newPage()];
+    await Promise.all(tabs.map((tab) => tab.goto(path)));
+    for (const tab of tabs) await expect.poll(() => stored(tab)).toBe(0);
+    await expect.poll(() => answers.length).toBeGreaterThan(0);
+    expect(new Set(answers)).toEqual(new Set(['already_saved']));
+
+    expect(await logged(tabs[0], names[0])).toHaveLength(1);
+  });
+
+  test('bite mode offline: a double tap is one fish', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    await openBite(page, path);
+
+    // With signal: one species twice, then another right away.
+    await buttons(page).nth(0).dblclick();
+    await buttons(page).nth(1).click();
+    await expect(tally(page)).toContainText(`1 ${names[0]}, 1 ${names[1]} this session`);
+
+    // Without.
+    await page.context().setOffline(true);
+    await buttons(page).nth(2).dblclick();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    await page.context().setOffline(false);
+    await expect(tally(page)).toContainText(`1 ${names[0]}, 1 ${names[1]}, 1 ${names[2]} this session`);
+
+    for (const name of names) expect(await logged(page, name)).toHaveLength(1);
+  });
+
+  test('bite mode offline: undo takes back a waiting fish, then a saved one', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    await openBite(page, path);
+    await expect(undo(page)).toBeDisabled();
+    await buttons(page).nth(0).click();
+    await expect(tally(page)).toContainText(`1 ${names[0]} this session`);
+
+    // The second fish reaches the server, but the phone cannot know.
+    let reached = 0;
+    await page.route('**/catches/bite', async (route) => {
+      if ((await route.fetch()).ok()) reached += 1;
+      await route.abort('connectionreset');
+    });
+    await buttons(page).nth(1).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    expect(reached).toBeGreaterThan(0);
+
+    // Undone with no signal: it leaves the count now, the server later.
+    await page.context().setOffline(true);
+    await undo(page).click();
+    await expect(status(page)).not.toContainText('waiting');
+
+    // What is left is saved, and that needs signal.
+    await undo(page).click();
+    await expect(status(page)).toHaveText(CANNOT_UNDO);
+    await expect(tally(page)).toContainText(`1 ${names[0]} this session`);
+
+    await page.unroute('**/catches/bite');
+    await page.context().setOffline(false);
+    await expect.poll(() => stored(page)).toBe(0);
+    await expect(tally(page)).toContainText(`1 ${names[0]} this session`);
+    expect(await logged(page, names[1])).toHaveLength(0);
+    expect(await logged(page, names[0])).toHaveLength(1);
+
+    // With signal, Undo takes the saved one back.
+    await page.goto(path);
+    await buttons(page).nth(0).click();
+    await expect(tally(page)).toContainText(`1 ${names[0]} this session`);
+    await undo(page).click();
+    await expect(tally(page)).toContainText('Removed the last catch.');
+    await expect(undo(page)).toBeDisabled();
+    expect(await logged(page, names[0])).toHaveLength(1);
+  });
+
+  test('bite mode offline: the species buttons never move', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    for (const width of [360, 412]) {
+      await page.setViewportSize({ width, height: 800 });
+      await openBite(page, path);
+      await fontsReady(page);
+      const top = () => buttons(page).first().evaluate((button) => button.getBoundingClientRect().top + window.scrollY);
+      const start = await top();
+
+      await buttons(page).nth(0).click();
+      await expect(tally(page)).toContainText(`Logged ${names[0]}.`);
+      expect(await top(), `after the first tap at ${width}`).toBe(start);
+
+      await page.context().setOffline(true);
+      await buttons(page).nth(1).click();
+      await buttons(page).nth(2).click();
+      await expect(status(page)).toHaveText(waitingFor(2));
+      expect(await top(), `with taps waiting at ${width}`).toBe(start);
+
+      await page.context().setOffline(false);
+      await expect(tally(page)).toContainText(`1 ${names[2]} this session`);
+      await expect(status(page)).toHaveText('');
+      expect(await top(), `after the send at ${width}`).toBe(start);
+    }
   });
 });
