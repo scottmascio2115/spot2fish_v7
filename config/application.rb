@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'boot'
+require_relative '../lib/env_number'
 
 require 'rails/all'
 
@@ -41,9 +42,12 @@ module Spot2fishClone
     # would interrupt (and so re-run) a job that is mid-way through an SMTP
     # conversation; the platform sends SIGKILL 30s after SIGTERM, and Puma needs
     # part of that to finish its in-flight requests first.
-    # SOLID_QUEUE_SHUTDOWN_TIMEOUT (seconds) overrides it; CI uses that to keep
-    # its shutdown check short.
-    config.solid_queue.shutdown_timeout = ENV.fetch('SOLID_QUEUE_SHUTDOWN_TIMEOUT', 15).to_i.seconds
+    # SOLID_QUEUE_SHUTDOWN_TIMEOUT (whole seconds, 0 or more) overrides it; CI
+    # uses that to keep its shutdown check short. A value that is not a whole
+    # number falls back to 15 with a boot warning (EnvNumber).
+    config.solid_queue.shutdown_timeout = EnvNumber.integer(
+      ENV.fetch('SOLID_QUEUE_SHUTDOWN_TIMEOUT', nil), name: 'SOLID_QUEUE_SHUTDOWN_TIMEOUT', default: 15, min: 0
+    ).seconds
 
     # Configuration for the application, engines, and railties goes here.
     #

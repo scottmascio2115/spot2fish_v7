@@ -2,9 +2,12 @@
 
 require 'rails_helper'
 require 'turbo/broadcastable/test_helper'
+require 'webmock/rspec/matchers'
 
 RSpec.describe UnfurlLinkJob, type: :job do
   include Turbo::Broadcastable::TestHelper
+  include WebMock::API
+  include WebMock::Matchers
 
   let(:post) { create(:post, body: nil, link_url: 'https://example.com/article', link_provider: 'web') }
   let(:metadata) do
@@ -77,6 +80,29 @@ RSpec.describe UnfurlLinkJob, type: :job do
         expect_any_instance_of(described_class).not_to receive(:fetch_metadata)
 
         described_class.new.perform(post.id)
+      end
+
+      # Deprecated IPv6 forms that wrap an IPv4 address (S2F-180): nothing is
+      # stubbed but DNS and the site, so a request would show up in WebMock.
+      it 'skips a link whose host resolves to ::127.0.0.1 or ::ffff:0:7f00:1 without fetching it' do
+        WebMock.enable!
+        WebMock.disable_net_connect!
+        page = stub_request(:any, /.*/)
+               .to_return(status: 200, body: '<meta property="og:title" content="Internal admin">')
+
+        %w[::127.0.0.1 ::ffff:0:7f00:1].each do |address|
+          allow(Resolv).to receive(:getaddresses).and_return([address])
+
+          described_class.new.perform(post.id)
+
+          expect(post.reload).to have_attributes(link_title: be_blank, link_description: be_blank,
+                                                 link_image_url: be_blank)
+        end
+        expect(page).not_to have_been_requested
+      ensure
+        WebMock.allow_net_connect!
+        WebMock.reset!
+        WebMock.disable!
       end
 
       it 'proceeds for a host that resolves to a public address' do

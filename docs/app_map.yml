@@ -73,8 +73,9 @@ features:
       founder follows back) instead of following inline; smoke accounts skip it.
       users.signup_source (S2F-163) holds one word of User::SIGNUP_SOURCES or
       NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
-      / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
-      RegistrationsController sets it on the new account, never from a form.
+      / or /users/sign_up and RegistrationsController sets it on the new
+      account, never from a form. A request to any of the three with DNT: 1 or
+      Sec-GPC: 1 stores nothing and forgets a word kept earlier (S2F-168).
 
   - id: spots
     name: Fishing spots ("honey holes")
@@ -169,7 +170,10 @@ features:
       the panel and whether SpotsController#show records the viewer as shown
       (SpotPatterns.mark_shown!: users.spot_patterns_seen_at via update_column,
       at most once per SEEN_THROTTLE = 1 hour, no updated_at bump). The empty
-      state's link carries from=spot_patterns.
+      state's link carries from=spot_patterns. "Personal best here" ranks with
+      PersonalBests.best_of over the angler's catches at the spot (S2F-154:
+      by weight when one of them is weight-only) and names the measure
+      SpotPatterns#personal_best_measure says ranked.
       want_to_try (S2F-083): owner-only mark, all flag reads in WantToTry;
       chip only where callers pass want_to_try_chip: true (My Spots, spot page,
       create/update streams; never the feed, trips or public pages). The form
@@ -216,6 +220,7 @@ features:
       - lib/tasks/trips.rake
       - app/services/nws_forecast.rb
       - app/services/trip_forecast.rb
+      - app/assets/stylesheets/components/_trip_forecast.scss
       - db/migrate/20261218100000_add_trip_forecast_seen_at_to_users.rb
     specs:
       - spec/models/trip_spec.rb
@@ -225,6 +230,7 @@ features:
       - spec/system/trips_spec.rb
       - spec/tasks/trips_backfill_creators_spec.rb
       - spec/javascript/controllers/flatpickr_controller.test.js
+      - spec/javascript/controllers/flatpickr_controller_mobile.test.js
       - spec/javascript/controllers/combobox_controller.test.js
       - spec/services/nws_forecast_spec.rb
       - spec/services/trip_forecast_spec.rb
@@ -236,7 +242,8 @@ features:
       No invites and no AI: the switched-off invite jobs and trip summary email
       were deleted (S2F-071).
       NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
-      TripForecast (S2F-081): first 5 spots by name, periods on trip days in
+      TripForecast (S2F-081): first 5 spots by name (Trip#ordered_spots; the trip
+      page's spot cards use the same order, S2F-155), periods on trip days in
       the spot's local time, an 8 s NWS budget per frame and a stop after one
       slow unavailable answer; the frame shows spot names only, and 404s
       without calling NWS outside the 7-day window. GET and HEAD are throttled
@@ -244,6 +251,10 @@ features:
       A frame that renders marks the member as shown (S2F-082:
       TripForecast.mark_shown!, users.trip_forecast_seen_at via update_column,
       at most hourly); the trip page, a 404 and a 429 record nothing.
+      The card (S2F-155, components/_trip_forecast.scss, tokens only): one
+      <details> title row per spot with a forecast, only the first open; an
+      unavailable spot is one line; period rows are unbulleted name + details
+      (TripForecast::Line).
 
   - id: catches
     name: Catch logbook and species catalog data
@@ -256,10 +267,19 @@ features:
       default) and lets the angler change it for the session. Behind
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
+      Behind share_recheck_note (temporary, S2F-172), anglers with a catch
+      shared before the S2F-166 fix see a note on the "All" feed and the
+      logbook asking them to check what they share; it opens "Your shared
+      catches", where one tap makes a catch private.
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /shared_catches, /shared_catches/:id, /shared_catches/note]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/bite_mode_controller.rb
+      - app/controllers/concerns/client_catch_answers.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/services/client_catch.rb
+      - app/controllers/shared_catches_controller.rb
+      - app/services/share_recheck.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
       - app/services/smart_catch_defaults.rb
@@ -267,6 +287,9 @@ features:
       - app/services/personal_bests.rb
       - app/services/personal_bests/*.rb
       - app/helpers/catches_helper.rb
+      - app/helpers/share_recheck_helper.rb
+      - app/views/shared/_share_recheck_note.html.erb
+      - app/views/shared_catches/**
       - app/views/bite_mode/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/assets/stylesheets/components/_species_summary.scss
@@ -277,12 +300,23 @@ features:
       - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
+      - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
+      - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
       - spec/models/fish_spec.rb
       - spec/requests/catches_spec.rb
+      - spec/requests/share_recheck_note_spec.rb
+      - spec/requests/shared_catches_spec.rb
+      - spec/services/share_recheck_spec.rb
+      - spec/migrations/add_share_recheck_done_at_to_users_spec.rb
       - spec/requests/bite_mode_spec.rb
       - spec/requests/bite_mode_qa_spec.rb
+      - spec/requests/catch_client_uuid_spec.rb
+      - spec/controllers/concerns/client_catch_answers_spec.rb
+      - spec/controllers/concerns/catch_form_from_phone_spec.rb
+      - spec/services/client_catch_spec.rb
+      - spec/migrations/add_client_uuid_and_sent_late_to_catches_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
@@ -291,6 +325,7 @@ features:
       - spec/requests/personal_bests_qa_spec.rb
       - spec/services/personal_bests/*_spec.rb
       - spec/helpers/catches_helper_spec.rb
+      - spec/helpers/share_recheck_helper_spec.rb
       - spec/system/catches_spec.rb
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
@@ -303,6 +338,16 @@ features:
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
+      Catches the phone names (S2F-200, no page sends them yet): a top-level
+      client_uuid, unique per angler (catches.client_uuid), makes a repeat log
+      nothing. JSON to POST /catches/bite, POST /catches and DELETE
+      /catches/bite/last (undo by UUID) answers { client_uuid, result: saved |
+      already_saved | removed } or { client_uuid, error } (codes and order of
+      checks in ClientCatchAnswers, UUID, spot, species and 7-day time rules in
+      ClientCatch) and must name the sender in angler_id. JSON bite mode sends
+      its own caught_at and skips the double-tap rule and the bite_mode flag;
+      late=1 sets sent_late. The controllers set client_uuid and sent_late,
+      never catch_params; no answer carries coordinates or a spot name.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -336,7 +381,14 @@ features:
       list!"); update, undo and the spot form's catch pinning never do.
       Personal bests (S2F-150): PersonalBests ranks an angler's measured
       catches of a species (length, weight, newer, id), computed at render
-      time, never stored; SpotPatterns uses the same sort key. Behind
+      time, never stored. Mixed-measures rule (S2F-154): a species with a
+      weight-only catch ranks by weight (weight, length, newer, id), so a
+      length-only catch never takes the chip from or announces over a
+      weighed one; the measure is decided per (angler, species) over the
+      rows the viewer may rank (BOOL_OR window in PersonalBests.winners,
+      still one query) and ORDER_SQL's Ruby twin is PersonalBests.best_of,
+      which SpotPatterns uses. A heavier fish of the same length names both
+      measures (PersonalBests::Announcement). Behind
       personal_bests: catches#index and catches#show set @personal_bests (one
       query a page) and the card shows a PB chip
       (CatchesHelper#personal_best_chip?, never a lookup of its own);
@@ -355,6 +407,19 @@ features:
       catches/_species_summary renders it outside the catches frame. Rows
       carry no spot field; the best is the same ranking winner even with one
       measured catch, and links to /catches/:id.
+      Share re-check (S2F-172, flag share_recheck_note, temporary):
+      ShareRecheckHelper#share_recheck_due? (never on ?page= or a Turbo frame
+      request, then the flag, then ShareRecheck#due?) decides whether
+      feed/index ("All" only) and catches/index render
+      shared/_share_recheck_note. Due: a public catch created before
+      ShareRecheck::FIXED_AT; updated_at is no evidence. "Nothing more to
+      tell" is users.share_recheck_done_at (update_column), written by Dismiss
+      or, on a GET, the first time an older account has no such catch.
+      SharedCatchesController: the flag hides the list only; PATCH (public=false,
+      save!(validate: false), callbacks run) and DELETE note work without it,
+      and a plain-HTML PATCH then goes to the logbook. No spot field on the
+      note or the list. e2e/gates/accessibility.spec.ts runs axe on the note
+      with an angler of its own (the shared gates world never shows it).
 
   - id: trophies
     name: Trophy Case
@@ -705,7 +770,8 @@ features:
     summary: >-
       Any feed item (bite reports included) can be reported and is hidden
       until an admin reviews it. Uploaded photos must be images, have their GPS position stripped, and are
-      screened by Azure Content Safety.
+      screened by Azure Content Safety. A failed upload scrub is retried by ScrubPhotoLocationJob, so the
+      stored photo loses its location seconds after upload.
     routes: [POST /reports, /admin/reports]
     code:
       - app/controllers/reports_controller.rb
@@ -720,6 +786,8 @@ features:
       - lib/tasks/photos.rake
       - app/jobs/report_notification_job.rb
       - app/jobs/moderate_photo_job.rb
+      - app/jobs/scrub_photo_location_job.rb
+      - app/jobs/discard_photo_variants_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
       - app/services/content_moderation_service.rb
       - app/services/content_moderation_service/*.rb
@@ -737,6 +805,7 @@ features:
     specs:
       - spec/models/report_spec.rb
       - spec/models/concerns/photo_moderatable_spec.rb
+      - spec/models/concerns/uploaded_image_spec.rb
       - spec/requests/photo_uploads_spec.rb
       - spec/services/photo_location_scrubber_spec.rb
       - spec/services/png_chunk_checksums_spec.rb
@@ -744,6 +813,8 @@ features:
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
       - spec/jobs/moderate_photo_job_edges_spec.rb
+      - spec/jobs/scrub_photo_location_job_spec.rb
+      - spec/jobs/discard_photo_variants_job_spec.rb
       - spec/jobs/photo_moderation_chain_spec.rb
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
@@ -766,6 +837,18 @@ features:
       ModeratePhotoJob retries 429/5xx and network errors (ATTEMPTS), but
       records a PermanentError (any other 4xx, unreadable image) once, with no
       retry; logs and Sentry carry Azure's status/code/message, never the image.
+      A failed upload scrub is retried by ScrubPhotoLocationJob: UploadedImage
+      keeps the upload (fail-open) and enqueues it with the blob id from a
+      transaction after_commit (after Active Storage stored the file); it runs
+      StoredPhotoLocationScrub.scrub_blob (same key, new checksum, variants
+      discarded), retries 5 times, then reports unscrubbed_photo_blob_id once.
+      With repair: true every job run repairs a stale checksum and discards
+      variants even when the file is already clean, so a retry finishes a
+      clean-up an earlier run left half done (the rake path cleans up only
+      after a rewrite). A successful run queues DiscardPhotoVariantsJob a
+      minute later, which discards that blob's variants again (a variant
+      recorded from the old bytes during the scrub) without touching the file.
+      It never deletes the photo or its record.
 
   - id: admin
     name: Admin dashboard and analytics
@@ -833,7 +916,8 @@ features:
       non-official anglers only); counts
       only, a fixed number of aggregate queries. Rendered only by
       admin/dashboard/_winback (counts only, never per-angler rows), inside the
-      lapsed_anglers_admin flag check so flag-off runs none of them. The
+      lapsed_anglers_admin flag check so flag-off runs none of them
+      (weekly_active_anglers is also read once by _late_catches, unflagged). The
       /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
       "active" means the catch, spot or bite report definition only.
       WinbackAudience follows it only to take anglers out: a bite report in
@@ -853,6 +937,14 @@ features:
       in the last 7 days, AnglerActivity.anglers only; share_pct a whole
       percent, 0 with no catches) on every dashboard load, whatever the
       bite_mode flag stage.
+      Catches sent late panel (S2F-204, the offline_catch_queue metric):
+      admin/dashboard/_late_catches, right after the bite mode panel, renders
+      AdminMetrics#late_catch_stats (one aggregate query over catches.sent_late
+      and created_at, last 7 days, AnglerActivity.anglers only; late_pct a whole
+      percent, 0 with no catches) and #late_catches_per_week (two group_by_week
+      queries, zero-filled, newest week first, next to weekly_active_anglers) on
+      every dashboard load, whatever the flag stage. Late is the sent_late mark
+      only, never worked out from caught_at.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
@@ -1012,6 +1104,7 @@ features:
     routes: [/, /fishing-spots, /fishing-spots/map, /fishing-spots/state/:state, /fishing-spots/:slug, /fish, /fish/:slug, /fishing-spot-finder, /best-times-to-fish, /faq, /sitemap.xml, /terms-and-conditions, /privacy-policy]
     code:
       - app/controllers/base_public_controller.rb
+      - app/controllers/concerns/privacy_signal.rb
       - app/controllers/home_controller.rb
       - app/controllers/public_spots_controller.rb
       - app/controllers/fish_controller.rb
@@ -1041,6 +1134,9 @@ features:
       - lib/tasks/spot_slugs.rake
     specs:
       - spec/controllers/home_controller_spec.rb
+      - spec/controllers/base_public_controller_spec.rb
+      - spec/controllers/concerns/privacy_signal_spec.rb
+      - spec/requests/analytics_signal_spec.rb
       - spec/models/spot_seo_spec.rb
       - spec/lib/us_states_spec.rb
       - spec/services/public_spot_search_spec.rb
@@ -1065,6 +1161,12 @@ features:
     notes: >-
       Every public surface must build on Spot.publicly_listed and fuzzed
       coordinates. Copy refresh: /seo-refresh (work/seo/).
+      A browser that sends DNT: 1 or Sec-GPC: 1 (PrivacySignal#privacy_signal?,
+      on every controller and view) gets no Google Analytics or Plausible, as
+      the privacy policy says. So every response names both headers in Vary
+      (Back reuses even a private stored copy), the public pages' ETag includes
+      the signal, and layouts/_turbo_meta adds a tracked tag so Turbo reloads
+      once when the signal changes.
 
   - id: agentic_flow
     name: Agentic workflow showcase page
@@ -1357,6 +1459,7 @@ features:
       - lib/allowed_hosts.rb
       - lib/app_revision.rb
       - lib/cache_error_reporter.rb
+      - lib/env_number.rb
       - lib/feature_flag.rb
       - lib/redis_config.rb
       - lib/smoke_gate.rb
@@ -1375,6 +1478,7 @@ features:
       - spec/jobs/retry_policy_spec.rb
       - spec/lib/allowed_hosts_spec.rb
       - spec/lib/cache_error_reporter_spec.rb
+      - spec/lib/env_number_spec.rb
       - spec/lib/feature_flag_spec.rb
       - spec/lib/redis_config_spec.rb
       - spec/lib/db_integrity/safe_constraints_spec.rb
@@ -1424,6 +1528,11 @@ features:
       explicit gems (bundled, not default, since 3.4). spec/support/ruby_deprecation_guard.rb
       turns on Ruby deprecation warnings in the suite and raises on one located in
       our code (spec/config/ruby_deprecation_guard_spec.rb).
+      Numeric boot variables (SOLID_QUEUE_SHUTDOWN_TIMEOUT, SENTRY_TRACES_SAMPLE_RATE,
+      JOB_THREADS, JOB_CONCURRENCY) go through EnvNumber (lib/env_number.rb, loaded
+      by config/application.rb before queue.yml and database.yml render): a blank
+      value is the default, a non-number or out-of-range one falls back to the
+      default with a one-line stderr warning naming the variable, never the value.
       Solid Queue runs inside Puma (config/puma.rb). FeatureFlag.enabled?(:name,
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
