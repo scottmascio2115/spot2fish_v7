@@ -978,7 +978,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-096: One tap deletes a catch, spot or trip with no confirm
 - Kind: health
 - Source: loop (S2F-130 refiner note; judge confirmed 2026-12-21)
-- Status: new
+- Status: carded (S2F-210)
 - Problem: "Delete catch" (`catches/edit.html.erb:12`), "Delete" (`spots/edit.html.erb:12`) and "Delete trip" on the trip page have no confirm dialog; one tap removes the record with its photos and trophies.
 - Proposal: add `data-turbo-confirm` (house pattern used by Delete account) to the three buttons, with journeys that dismiss and accept.
 - Value: medium · Effort: S
@@ -1344,7 +1344,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-135: Comments and trophy cards still show content across a block or a review
 - Kind: health
 - Source: loop (S2F-138 privacy audit, PR 406)
-- Status: new
+- Status: carded (S2F-211)
 - Problem: (1) `app/models/comment.rb:20-21` `Comment.visible_to` hides only anglers the viewer blocked, not anglers who blocked the viewer, so their comments render on feed cards. (2) `app/views/trophies/_trophy.html.erb:45` with `app/models/trophy.rb:93`: `public_spot?` checks visibility only, so a public spot that is reported and under review still shows its name and city/state on a trophy card (no coordinates).
 - Proposal: use `blocked_either_way_ids` in Comment.visible_to; make `public_spot?` also require `not_under_review`; request specs for both.
 - Value: medium (UGC/App Store consistency) · Effort: S
