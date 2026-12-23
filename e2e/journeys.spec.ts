@@ -3106,6 +3106,144 @@ test.describe('bite mode offline (S2F-201)', () => {
     for (const name of [names[0], names[1]]) expect(await logged(page, name)).toHaveLength(1);
   });
 
+  // Independent checks (QA). A phone that gets every wrong answer there is, is
+  // reloaded in between, and has a second tab sending as well.
+  test('bite mode offline: bad answers, reloads and a second tab lose no fish and log none twice', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    const context = page.context();
+    await page.clock.install();
+    await openBite(page, path);
+
+    // Each answer in turn, then again: saved but the reply is lost, saved but
+    // answered by something that is not the app, never sent at all.
+    let sent = 0;
+    const html = { status: 200, contentType: 'text/html', body: '<h1>Sign in to the campground Wi-Fi</h1>' };
+    await context.route('**/catches/bite', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      switch (sent++ % 6) {
+        case 0: await route.fetch(); return route.abort('connectionreset');
+        case 1: return route.fulfill({ status: 503, body: 'down' });
+        case 2: await route.fetch(); return route.fulfill(html);
+        case 3: return route.fulfill({ status: 302, headers: { Location: '/users/sign_in' } });
+        case 4: return route.fulfill({ status: 200, json: { client_uuid: '00000000-0000-4000-8000-000000000000', result: 'saved' } });
+        default: return route.abort('internetdisconnected');
+      }
+    });
+
+    for (const index of [0, 1, 2]) await buttons(page).nth(index).click();
+    await expect(status(page)).toHaveText(waitingFor(3));
+    await page.clock.fastForward(4_000);
+    await context.setOffline(true);
+    for (const index of [0, 1]) await buttons(page).nth(index).click();
+    await expect(status(page)).toHaveText(waitingFor(5));
+    await context.setOffline(false);
+    // A lost answer ends the round, so the signal comes back until each of the
+    // six has been given.
+    await expect.poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      return sent;
+    }).toBeGreaterThan(6);
+
+    // Past the two seconds in which a new tap is not yet counted as waiting: a
+    // reload inside them can show too low a count (QA finding on the card).
+    await page.clock.fastForward(3_000);
+    await page.reload();
+    await expect(status(page)).toHaveText(waitingFor(5));
+    expect(await stored(page)).toBe(5);
+
+    // The signal is good again, for two tabs at the same moment.
+    await context.unroute('**/catches/bite');
+    const other = await context.newPage();
+    await Promise.all([page.reload(), other.goto('/catches')]);
+    await expect.poll(() => stored(page)).toBe(0);
+    await expect(status(page)).not.toContainText('waiting');
+    expect(await logged(other, names[0])).toHaveLength(2);
+    expect(await logged(other, names[1])).toHaveLength(2);
+    expect(await logged(other, names[2])).toHaveLength(1);
+  });
+
+  test('bite mode offline: a fish waits through an expired session and another angler signing in', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    const { anglers } = await seedAnglers(`${run}9`, [{ key: 'other' }]);
+    const context = page.context();
+    await openBite(page, path);
+    const mine = await context.cookies();
+
+    await context.clearCookies();
+    await buttons(page).nth(0).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+
+    // Somebody else on the same phone: nothing of it is theirs, and the page
+    // left open by the first angler saves nothing into their logbook.
+    const posts: string[] = [];
+    context.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/catches/bite')) posts.push(request.url());
+    });
+    const theirs = await context.newPage();
+    await signIn(theirs, anglers.other.email);
+    await theirs.goto('/catches');
+    await expect(theirs.locator('turbo-frame[id^="catch_"]')).toHaveCount(0);
+    expect(posts).toEqual([]);
+    const refused = page.waitForResponse((response) => response.url().endsWith('/catches/bite'));
+    await buttons(page).nth(1).click();
+    expect((await refused).ok()).toBe(false);
+    await expect(status(page)).toHaveText(waitingFor(2));
+    await theirs.goto('/catches');
+    await expect(theirs.locator('turbo-frame[id^="catch_"]')).toHaveCount(0);
+    expect(await stored(theirs)).toBe(2);
+
+    // The first angler is back.
+    await context.clearCookies();
+    await context.addCookies(mine);
+    await theirs.goto('/catches');
+    await expect.poll(() => stored(theirs)).toBe(0);
+    for (const name of [names[0], names[1]]) expect(await logged(theirs, name)).toHaveLength(1);
+  });
+
+  test('bite mode offline: undo while the fish is being sent, and undo from another tab', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    const context = page.context();
+    await openBite(page, path);
+
+    // The server has saved it; the answer is still on its way when Undo is pressed.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let saved = false;
+    await context.route('**/catches/bite', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const response = await route.fetch();
+      saved = response.ok();
+      await held;
+      return route.fulfill({ response });
+    });
+    await buttons(page).nth(0).click();
+    await expect.poll(() => saved).toBe(true);
+    await undo(page).click();
+    release();
+    await expect.poll(() => stored(page)).toBe(0);
+    await expect(tally(page)).toContainText('No fish yet this session');
+    await context.unroute('**/catches/bite');
+
+    // Kept with no signal here, undone in a second tab of the same session.
+    await context.setOffline(true);
+    await buttons(page).nth(1).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    await context.route('**/catches/bite', (route) => (route.request().method() === 'POST' ? route.abort('connectionreset') : route.fallback()));
+    await context.setOffline(false);
+    const second = await context.newPage();
+    const since = await page.locator('.m3-bite-mode').getAttribute('data-offline-bite-since-value');
+    await second.goto(`${path}&since=${since}`);
+    await expect(status(second)).toHaveText(waitingFor(1));
+    await context.unroute('**/catches/bite');
+    await undo(second).click();
+    await expect.poll(() => stored(second)).toBe(0);
+    await expect(status(page)).not.toContainText('waiting');
+
+    expect(await logged(second, names[0])).toHaveLength(0);
+    expect(await logged(second, names[1])).toHaveLength(0);
+  });
+
   test('bite mode offline: the species buttons never move', async ({ browser }, testInfo) => {
     const { page, names, path } = await atTheWater(browser, testInfo);
     for (const width of [360, 412]) {
