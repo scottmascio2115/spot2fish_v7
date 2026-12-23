@@ -299,7 +299,13 @@ test.describe('the privacy signals, as a guest', () => {
   }
 
   test('switching the privacy signal on reloads the next page once', async ({ page }) => {
-    const mark = () => page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+    // A page shows before its deferred bundle runs, and a link followed before
+    // Turbo has started is an ordinary page load: mark only once it has (S2F-174).
+    const mark = async () => {
+      await page.waitForFunction(() =>
+        (window as unknown as { Turbo?: { session?: { started?: boolean } } }).Turbo?.session?.started === true);
+      await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+    };
     const marked = page.locator('html[data-same-document="yes"]');
     const follow = async (name: string, path: string, landmark: Landmark) => {
       await page.locator('footer').getByRole('link', { name, exact: true }).click();
@@ -313,6 +319,12 @@ test.describe('the privacy signals, as a guest', () => {
     await follow('Engineering Blog', '/blog', h1(/engineering blog/i));
     await expect(marked).toHaveCount(1);
 
+    // The bundle arrives late for the reloaded page, as it can on the live site.
+    await page.route(/\/assets\/application-[^/]*\.js$/, async (route) => {
+      // sleep-ok: late scripts are the condition under test
+      await new Promise((resolve) => { setTimeout(resolve, 1000); });
+      await route.fallback();
+    });
     await page.setExtraHTTPHeaders({ DNT: '1' });
     await follow('Fishing Spot Finder', '/fishing-spot-finder', h1(/fishing spot finder/i));
     await expect(marked).toHaveCount(0);

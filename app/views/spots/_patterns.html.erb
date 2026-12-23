@@ -16,7 +16,7 @@
         <dt>Best months:</dt>
         <dd><%= patterns.best_months.map { |month| Date::MONTHNAMES[month] }.join(', ') %></dd>
         <% if (best = patterns.personal_best) %>
-          <% size, unit = best.length ? [best.length, Catch::LENGTH_UNIT] : [best.weight, Catch::WEIGHT_UNIT] %>
+          <% size, unit = patterns.personal_best_measure == :length ? [best.length, Catch::LENGTH_UNIT] : [best.weight, Catch::WEIGHT_UNIT] %>
           <dt>Personal best here:</dt>
           <dd>
             <%= number_with_precision(size, precision: 2, strip_insignificant_zeros: true) %> <%= unit %>

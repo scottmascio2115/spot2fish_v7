@@ -95,7 +95,9 @@ RSpec.describe 'config/puma.rb' do
   describe 'the database pool' do
     def pool(env)
       cleared = %w[DB_POOL RAILS_MAX_THREADS JOB_THREADS].index_with { nil }
-      script = 'require "erb"; require "yaml"; ' \
+      # The app renders database.yml after config/application.rb has loaded
+      # EnvNumber (lib/env_number.rb), which the pool line calls; so does this.
+      script = 'require "erb"; require "yaml"; require "./lib/env_number"; ' \
                'puts YAML.load(ERB.new(File.read("config/database.yml")).result, aliases: true)["production"]["pool"]'
       output, = Open3.capture2e(cleared.merge(env), RbConfig.ruby, '-e', script, chdir: Rails.root.to_s)
       Integer(output.strip)
