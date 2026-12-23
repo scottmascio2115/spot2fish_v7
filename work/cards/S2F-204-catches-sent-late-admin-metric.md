@@ -1,7 +1,7 @@
 ---
 id: S2F-204
 title: Admins see how many catches were sent late each week
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-204-catches-sent-late-admin-metric
 depends_on: [S2F-200]
@@ -164,3 +164,11 @@ Round 1, 2026-12-23. Head `fd712a752678bc8099275ec05c1909d3fa8a7c52` against mai
 ## Release
 2026-12-23. Before the merge: live is Heroku v284, commit a428f581ff10d94a1732c5f203a20c28b4373772 (rollback target).
 2026-12-23. PR 445 squash-merged (head fd712a752678bc8099275ec05c1909d3fa8a7c52) as c956b1258473bdf54125d442b7134049f6603584. Handed to the release-watcher.
+2026-12-23. Release watch.
+- Heroku: released, v285 (c956b125), live 2026-12-23T12:32:36Z. Previous v284 (a428f581). No migration, no flag.
+- Post-deploy gate: success, first attempt, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51333148388
+- Sentry (since 12:32:36Z): healthy, no reasons. Windows: 9 min (6 checks, to 12:43:59Z), 8 min (5 checks, to 12:52:17Z), 8 min (5 checks, to 13:00:28Z), 3 min (3 checks, to 13:04:34Z). 30 minutes covered.
+- Production monitor: latest run 2026-12-22T18:14Z, success, before this release.
+- Config releases during the watch: none seen (v285 still current at 13:04Z).
+- Undone: nothing. Fix idea: none.
+Status: released

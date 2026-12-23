@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: null
 pr: 446
 ---
@@ -161,3 +161,21 @@ Optional:
 - A fish another tab sends while the bite page is loading (after the server drew it, before the controller connects) is missed by the event, so the tally can be old and Undo disabled until a tap or reload.
 
 Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at 360 and 412 px, desktop and mobile projects), 12 ok (the PR body has the platform's own "Requested by" line with the owner's first name and a project link; nothing else personal)
+
+## Conflicts
+Verdict: resolved
+
+2026-12-23, merge of origin/main c956b125 (S2F-204, PR 445) into the branch. No conflicts and no hand edits. New head cc4998c2.
+History: first catch-up of this card.
+
+Files both sides changed, merged by git:
+- `docs/app_map.yml`: main added the notes for the "Catches sent late" admin panel; this card added its own files and notes. Both kept.
+- `e2e/journeys.spec.ts`: main added five lines to the admin dashboard journey; this card changed two bite mode lines and added its offline journeys. Both kept. This card's own lines are the same before and after; only the hunk line numbers moved by 5.
+
+Quick checks on cc4998c2: `bin/verify --fast`, `bin/lint`, the card's Vitest specs (117) and the bite mode, offline queue and admin specs all green. Journeys "bite mode" and "admin: dashboard": 20 of 20 green on desktop and mobile, run with the installed Chromium 1243 in place of the revision Playwright asks for (1259, not installed here).
+
+Catch-up: not clean
+- old base a428f581ff10d94a1732c5f203a20c28b4373772, old head 296be49cbe741d84618dabbad6205657dd70c1ec, new main c956b1258473bdf54125d442b7134049f6603584, new head cc4998c2efc51ccb1217d913609fef5844d08c80
+- main changed e2e/journeys.spec.ts, which the card's diff touches
+- the card's diff of e2e/journeys.spec.ts differs after the catch-up
+- (registry docs/app_map.yml changed on both sides: allowed)
