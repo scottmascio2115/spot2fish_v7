@@ -44,9 +44,7 @@ RSpec.describe 'config/environments/test.rb' do
     {
       'deprecation' => config.active_support.deprecation.to_s,
       'deprecation_raised' => deprecation_raised,
-      'turnstile_site_key_env' => ENV.fetch('TURNSTILE_SITE_KEY', nil),
-      'turnstile_secret_key_env' => ENV.fetch('TURNSTILE_SECRET_KEY', nil),
-      'turnstile_site_key_blank' => TurnstileVerifier.site_key.blank?,
+      'turnstile_disabled' => config.x.turnstile_disabled,
       'turnstile_configured' => TurnstileVerifier.configured?,
       'cache_store' => Rails.cache.class.name,
       'queue_adapter' => config.active_job.queue_adapter.to_s,
@@ -86,9 +84,7 @@ RSpec.describe 'config/environments/test.rb' do
 
   it 'forces Turnstile off, overriding keys from the shell' do
     expect(boot(:default)).to include(
-      'turnstile_site_key_env' => '',
-      'turnstile_secret_key_env' => '',
-      'turnstile_site_key_blank' => true,
+      'turnstile_disabled' => true,
       'turnstile_configured' => false
     )
   end

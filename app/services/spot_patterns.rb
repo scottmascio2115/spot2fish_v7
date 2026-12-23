@@ -2,6 +2,8 @@
 
 # "What works here" (S2F-060): what an angler's own catches at one spot say
 # about it: top species, top baits, best months, personal best and last catch.
+# The personal best ranks with PersonalBests' mixed-measures rule over all the
+# angler's catches at the spot, so "Personal best here" changes with it.
 #
 # Reads only `user.catches` at the spot (private and public alike), never
 # another angler's, co-owners included. Two queries at most, whatever the
@@ -74,13 +76,25 @@ class SpotPatterns
                          .map(&:first)
   end
 
-  # The longest catch with a length (ties: heavier, then newer, then higher
-  # id), else the heaviest with a weight (ties: newer, then higher id), else nil. Built from the plucked
-  # values, never re-loaded; name its species with #species_name.
+  # The best measured catch here by the personal bests ranking
+  # (PersonalBests.best_of, S2F-154's mixed-measures rule over the angler's
+  # catches at the spot): the heaviest when one of them has a weight and no
+  # length, else the longest; nil without a measured catch. Built from the
+  # plucked values, never re-loaded; name its species with #species_name.
   def personal_best
     return @personal_best if defined?(@personal_best)
 
-    @personal_best = best_row&.then { |row| Catch.new(row.to_h).tap(&:readonly!) }
+    @personal_best = PersonalBests.best_of(rows)&.then { |row| Catch.new(row.to_h).tap(&:readonly!) }
+  end
+
+  # The measure "Personal best here" names, the one that ranked: :weight when
+  # the spot ranks by weight or the best has no length, else :length; nil
+  # without a personal best. The view reads it rather than re-deriving the rule.
+  def personal_best_measure
+    best = personal_best
+    return unless best
+
+    best.length && !PersonalBests.by_weight?(rows) ? :length : :weight
   end
 
   def last_caught_at = rows.map(&:caught_at).max
@@ -88,11 +102,6 @@ class SpotPatterns
   def species_name(fish_id) = species_names[fish_id]
 
   private
-
-  # The same ranking as an angler's personal bests (PersonalBests.sort_key).
-  def best_row
-    rows.select { |row| row.length || row.weight }.max_by { |row| PersonalBests.sort_key(row) }
-  end
 
   def rows
     @rows ||= @user.catches.where(spot_id: @spot.id).pluck(*COLUMNS).map { |values| Row.new(*values) }

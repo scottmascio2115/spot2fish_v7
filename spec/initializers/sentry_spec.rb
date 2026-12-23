@@ -47,27 +47,39 @@ RSpec.describe 'Sentry initializer' do
     RUBY
     boots = {}
 
+    # Each boot is [probe result, everything the child printed].
     define_method(:boot) do |env|
-      boots[env] ||= BootProbe.read(rails_env: 'test', script: probe, env:,
-                                    unset: %w[SOLID_QUEUE_SHUTDOWN_TIMEOUT SENTRY_DSN SENTRY_TRACES_SAMPLE_RATE])
+      boots[env] ||= BootProbe.read_with_output(
+        rails_env: 'test', script: probe, env:,
+        unset: %w[SOLID_QUEUE_SHUTDOWN_TIMEOUT SENTRY_DSN SENTRY_TRACES_SAMPLE_RATE]
+      )
     end
 
-    let(:without_dsn) { boot('SENTRY_TRACES_SAMPLE_RATE' => 'abc') }
-    let(:with_dsn) { boot('SENTRY_DSN' => placeholder_dsn, 'SENTRY_TRACES_SAMPLE_RATE' => '10') }
+    let(:without_dsn_boot) { boot('SENTRY_TRACES_SAMPLE_RATE' => 'abc') }
+    let(:with_dsn_boot) { boot('SENTRY_DSN' => placeholder_dsn, 'SENTRY_TRACES_SAMPLE_RATE' => '10') }
+    let(:without_dsn) { without_dsn_boot.first }
+    let(:with_dsn) { with_dsn_boot.first }
+    let(:without_dsn_output) { without_dsn_boot.last }
+    let(:with_dsn_output) { with_dsn_boot.last }
 
     it 'SENTRY_DSN: absent leaves Sentry unable to send; present enables it' do
       expect(without_dsn).to include('dsn_host' => nil, 'sending_allowed' => false, 'tracing_enabled' => false)
       expect(with_dsn).to include('dsn_host' => 'sentry.invalid', 'dsn_valid' => true, 'sending_allowed' => true)
     end
 
-    # Known gap, see I-090 notes: neither value is range-checked by the app.
-    # "abc".to_f is 0.0, so a typo traces nothing. 10 (meant as 10%?) is kept
-    # as 10.0; sentry-ruby 7.3 does not clamp it but treats a rate outside
-    # 0.0..1.0 as no sampler at all, so tracing is off even with a DSN.
-    it 'SENTRY_TRACES_SAMPLE_RATE: a non-number disables tracing; an out-of-range number is passed through ' \
-       'as observed (known gap, see I-090 notes)' do
-      expect(without_dsn).to include('traces_sample_rate' => 0.0)
-      expect(with_dsn).to include('traces_sample_rate' => 10.0, 'sending_allowed' => true, 'tracing_enabled' => false)
+    # "abc".to_f used to be 0.0 (no tracing), and 10 (meant as 10%?) was kept
+    # as 10.0, which sentry-ruby 7.3 treats as no sampler at all. Both now fall
+    # back to the 10% default with a boot warning naming only the variable;
+    # nothing is clamped (1.0 would trace every request and spend Sentry quota).
+    it 'SENTRY_TRACES_SAMPLE_RATE: a non-number or an out-of-range number falls back to 10%' do
+      expect(without_dsn).to include('traces_sample_rate' => 0.1)
+      expect(with_dsn).to include('traces_sample_rate' => 0.1, 'sending_allowed' => true, 'tracing_enabled' => true)
+
+      warning = '[boot] SENTRY_TRACES_SAMPLE_RATE is not a valid number in 0.0..1.0; using 0.1'
+      [without_dsn_output, with_dsn_output].each do |output|
+        # The one line naming the variable is the warning, which has no value in it.
+        expect(output.lines.grep(/SENTRY_TRACES_SAMPLE_RATE/).map(&:chomp)).to eq([warning])
+      end
     end
   end
 
