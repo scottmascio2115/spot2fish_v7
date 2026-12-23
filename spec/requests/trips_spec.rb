@@ -328,6 +328,37 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).to include('Delete Legacy Trip')
       end
 
+      # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query per spot on main; this
+      # card (S2F-155) only orders them and leaves the partial alone.
+      it "shows the trip's spot cards in name order", :allow_n_plus_one do
+        trip = create(:trip, users: [user], creator: user, name: 'Ordered')
+        # Created and added out of name order.
+        charlie, alpha, bravo = %w[Charlie Alpha Bravo].map { |name| create(:spot, users: [user], name: name) }
+        [bravo, charlie, alpha].each { |spot| trip.spots << spot }
+
+        get trip_path(trip)
+
+        titles = response.parsed_body.css('turbo-frame#spots .m3-spot-card__title').map { |title| title.text.strip }
+        expect(titles).to eq(%w[Alpha Bravo Charlie])
+      end
+
+      # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query per spot on main; this
+      # card (S2F-155) only orders them and leaves the partial alone.
+      it 'shows the spot cards in name order with trip_forecast off', :allow_n_plus_one do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:trip_forecast, anything).and_return(false)
+        trip = create(:trip, users: [user], creator: user, name: 'Ordered')
+        # Created and added out of name order.
+        charlie, alpha, bravo = %w[Charlie Alpha Bravo].map { |name| create(:spot, users: [user], name: name) }
+        [bravo, charlie, alpha].each { |spot| trip.spots << spot }
+
+        get trip_path(trip)
+
+        expect(response.parsed_body.css('.trip-forecast')).to be_empty
+        titles = response.parsed_body.css('turbo-frame#spots .m3-spot-card__title').map { |title| title.text.strip }
+        expect(titles).to eq(%w[Alpha Bravo Charlie])
+      end
+
       it 'still redirects a non-member to Spots with Record not found' do
         trip = create(:trip, users: [creator], creator: creator, name: 'Not Yours')
         get trip_path(trip)

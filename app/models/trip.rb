@@ -23,6 +23,14 @@ class Trip < ApplicationRecord
 
   scope :ordered, -> { order(id: :desc) }
 
+  # The trip's spots by name, ties by id, in one query: the trip page's spot
+  # cards and its Forecast card (TripForecast) both list them this way, so
+  # the two always agree (S2F-155). spot_trips has no id or timestamps, so
+  # the order spots were added is not recorded.
+  def ordered_spots
+    spots.order(:name, :id)
+  end
+
   # Only the creator can delete a trip. A trip with no recorded creator keeps
   # the old rule (any member), so legacy trips are never left undeletable.
   def deletable_by?(user)

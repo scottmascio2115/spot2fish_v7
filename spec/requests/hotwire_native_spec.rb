@@ -37,6 +37,8 @@ RSpec.describe 'Hotwire Native support', type: :request do
       create(:spot, users: [user], name: 'Native Maps Lake')
       allow(ENV).to receive(:[]).and_call_original
       allow(ENV).to receive(:[]).with('GOOGLE_KEY').and_return('test-maps-key')
+      allow(Rails.application.credentials).to receive(:dig).and_call_original
+      allow(Rails.application.credentials).to receive(:dig).with(:GOOGLE_KEY).and_return('test-credential-maps-key')
       maps_tags = lambda do |path|
         get path, headers: { 'User-Agent' => native_ua }
         expect(response).to have_http_status(:ok)
@@ -49,6 +51,12 @@ RSpec.describe 'Hotwire Native support', type: :request do
       expect(feed_tags.first['src']).to include('key=test-maps-key&')
 
       expect(maps_tags.call(spots_path)).to be_empty
+
+      # S2F-139: a blank variable counts as unset and falls back to the credential.
+      allow(ENV).to receive(:[]).with('GOOGLE_KEY').and_return('')
+      blank_tags = maps_tags.call(feed_path(type: 'public_spots'))
+      expect(blank_tags.size).to eq(1)
+      expect(blank_tags.first['src']).to include('key=test-credential-maps-key&')
     end
   end
 

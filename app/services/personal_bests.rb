@@ -4,20 +4,44 @@
 #
 # The ranking rule, the one place it lives: among one angler's catches of one
 # species that have a length or a weight (private, public and under review
-# alike: the record is the angler's own), the longest wins; ties go to the
-# heavier (no weight ranks below any weight), then the newer caught_at, then
-# the higher id. With no length in the species, the heaviest wins. The winner
-# is a PB only once the angler has MIN_MEASURED such catches of the species.
+# alike: the record is the angler's own), one measure ranks, decided per
+# (angler, species) group (S2F-154, the mixed-measures rule):
+#
+# - By weight when the group has at least one catch with a weight and no
+#   length: heaviest first; equal weights go to the longer (no length ranks
+#   below any length); then the newer caught_at, then the higher id. A
+#   length-only catch ranks below every weighed catch, longest first among
+#   themselves, so it never takes the chip from (or announces over) a catch
+#   it cannot be compared with.
+# - By length otherwise (every measured catch has a length): longest first;
+#   equal lengths go to the heavier (no weight ranks below any weight); then
+#   newer, then higher id.
+#
+# Accepted consequence: logging the first weight-only catch of a species can
+# move the chip from the longest catch to the heaviest weighed one without a
+# notice line, and deleting or measuring the last weight-only catch moves it
+# back the same way. With a 2 lb weight-only, a 20 in / 4 lb and a 25 in
+# length-only catch, the chip is on the 20 in / 4 lb catch, not the longer
+# 25 in one: by weight, length-only catches rank last.
+#
+# The winner is a PB only once the angler has MIN_MEASURED such catches of
+# the species.
 #
 # To a viewer who is not the catch's owner (S2F-152), only the owner's public,
-# not-under-review measured catches rank, for the winner and the count alike:
-# the chip then tells others nothing the public cards do not already show.
+# not-under-review measured catches rank, for the winner, the count and the
+# ranking measure alike: the chip then tells others nothing the public cards
+# do not already show.
 #
-# Computed at render time, never stored. SpotPatterns ranks with the same
-# rule (.sort_key); S2F-151/152 build on this interface.
+# Computed at render time, never stored. ORDER_SQL is the rule in SQL and
+# .best_of its Ruby twin (SpotPatterns ranks with it); S2F-151/152 build on
+# this interface.
 class PersonalBests
-  ORDER_SQL = 'catches.length DESC NULLS LAST, catches.weight DESC NULLS LAST, ' \
+  # Reads `catches.by_weight`, the group's ranking measure, computed by
+  # .winners in a subquery aliased `catches`.
+  ORDER_SQL = 'CASE WHEN catches.by_weight THEN catches.weight END DESC NULLS LAST, ' \
+              'catches.length DESC NULLS LAST, catches.weight DESC NULLS LAST, ' \
               'catches.caught_at DESC, catches.id DESC'
+  BY_WEIGHT_SQL = 'BOOL_OR(catches.length IS NULL AND catches.weight IS NOT NULL)'
   MEASURED_SQL = 'catches.length IS NOT NULL OR catches.weight IS NOT NULL'
   MIN_MEASURED = 2
 
@@ -26,10 +50,24 @@ class PersonalBests
     def pb?(record) = ids.include?(record.id)
   end
 
-  # The ORDER_SQL ranking as a Ruby key, for `max_by` over measured rows
-  # (anything answering id, length, weight and caught_at). A stored weight is
-  # always > 0, so counting a missing one as 0 matches NULLS LAST.
-  def self.sort_key(row) = [row.length ? 1 : 0, row.length || 0, row.weight || 0, row.caught_at, row.id]
+  # The ranking winner among `rows` (anything answering id, length, weight
+  # and caught_at), the Ruby twin of ORDER_SQL: the ranking measure is decided
+  # from `rows`, then the best measured row wins; nil without one.
+  def self.best_of(rows)
+    measured = rows.select { |row| row.length || row.weight }
+    by_weight = by_weight?(measured)
+    measured.max_by { |row| sort_key(row, by_weight:) }
+  end
+
+  # Whether `rows` rank by weight: one of them has a weight and no length.
+  def self.by_weight?(rows) = rows.any? { |row| row.length.nil? && row.weight }
+
+  # ORDER_SQL as a Ruby key. A stored length or weight is always > 0, so
+  # counting a missing one as 0 matches NULLS LAST.
+  def self.sort_key(row, by_weight:)
+    [(by_weight ? row.weight || 0 : 0), row.length || 0, row.weight || 0, row.caught_at, row.id]
+  end
+  private_class_method :sort_key
 
   def self.enabled?(user) = FeatureFlag.enabled?(:personal_bests, user)
 
@@ -71,47 +109,31 @@ class PersonalBests
   private_class_method :pairs_sql
 
   # The winner of each (angler, species) in `scope`, with its count of
-  # measured catches as `measured`: a FROM (subquery) AS ranked relation.
+  # measured catches as `measured` and its group's ranking measure as
+  # `by_weight`: a FROM (subquery) AS ranked relation, one query. The measure
+  # is decided over `scope`, the same rows the winner is ranked in.
   def self.winners(scope)
     partition = 'PARTITION BY catches.user_id, catches.fish_id'
-    ranked = scope.select("catches.*, ROW_NUMBER() OVER (#{partition} ORDER BY #{ORDER_SQL}) AS rank, " \
+    measured = scope.select("catches.*, #{BY_WEIGHT_SQL} OVER (#{partition}) AS by_weight")
+    ranked = Catch.from(measured, :catches)
+                  .select("catches.*, ROW_NUMBER() OVER (#{partition} ORDER BY #{ORDER_SQL}) AS rank, " \
                           "COUNT(*) OVER (#{partition}) AS measured")
     Catch.from(ranked, :ranked).select('ranked.*').where('ranked.rank = 1')
   end
 
   # The notice line for `record`, the ranking winner after its save, when
-  # `previous_best` was the winner before it; nil without one. Names only the
-  # species, the values and the old record's month, never a spot.
-  def self.announcement_for(record, previous_best:)
-    return unless previous_best
-
-    measure = record.length ? :length : :weight
-    species = record.fish.name.titleize
-    value = measurement(record, measure)
-    if record.length == previous_best.length && record.weight == previous_best.weight
-      return "Ties your personal best #{species}: #{value}."
-    end
-
-    "New personal best #{species}: #{value} " \
-      "(was #{measurement(previous_best, measure)}, #{previous_best.caught_at.strftime('%B %Y')})."
+  # `previous_best` was the winner before it; nil without one. `by_weight` is
+  # the after-ranking's measure (PersonalBests::Announcement has the rules).
+  def self.announcement_for(record, previous_best:, by_weight:)
+    Announcement.new(record, previous_best, by_weight:).line if previous_best
   end
-
-  # "15 in", "2.4 lb": the preferred measure, else the one the catch has.
-  def self.measurement(record, measure)
-    measure = :weight if record.length.nil?
-    unit = measure == :length ? Catch::LENGTH_UNIT : Catch::WEIGHT_UNIT
-    number = ActiveSupport::NumberHelper.number_to_rounded(record.public_send(measure),
-                                                           precision: 2, strip_insignificant_zeros: true)
-    "#{number} #{unit}"
-  end
-  private_class_method :measurement
 
   def initialize(user)
     @user = user
   end
 
   # The ranking winner of the angler's catches of each species in `fish_ids`
-  # (with `measured`), in one query: { fish_id => Catch }.
+  # (with `measured` and `by_weight`), in one query: { fish_id => Catch }.
   def winners_for(fish_ids)
     scope = Catch.where(user_id: @user.id, fish_id: fish_ids).where(MEASURED_SQL)
     self.class.winners(scope).index_by(&:fish_id)
@@ -142,7 +164,8 @@ class PersonalBests
   # Every species the angler logged (private and public), by name, with its
   # catch count and best, in one query (species names joined in). Ranked over
   # all the angler's catches: ORDER_SQL puts a catch without a length or weight
-  # last, so the winner is unmeasured only when the whole species is, and the
+  # last in either measure (and it never makes a species rank by weight), so
+  # the winner is unmeasured only when the whole species is, and the
   # winners' `measured` count is then every catch of the species.
   def species_summary
     self.class.winners(Catch.where(user_id: @user.id))
