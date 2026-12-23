@@ -21,9 +21,10 @@ class BasePublicController < ApplicationController
   # Request specs that cover the caching switch it on for themselves.
   class_attribute :http_caching_enabled, default: Rails.configuration.x.public_http_caching != false
 
-  # Part of every ETag this controller family sends: the two things the shared
-  # layout varies on besides the action's own data.
-  etag { [user_signed_in?, public_layout_version] if http_caching_enabled }
+  # Part of every ETag this controller family sends: the three things the shared
+  # layout varies on besides the action's own data. The privacy signal is here
+  # as well as in Vary (PrivacySignal), or a 304 could keep the wrong copy.
+  etag { [user_signed_in?, privacy_signal?, public_layout_version] if http_caching_enabled }
 
   # Override ApplicationController#record_not_found (which redirects to the
   # auth-gated spots_path): anonymous visitors get a branded, crawlable 404 —

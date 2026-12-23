@@ -259,6 +259,85 @@ test.describe('every public page, as a guest', () => {
   });
 });
 
+// S2F-170. The privacy policy says analytics is not loaded for a browser that
+// sends Do Not Track or Global Privacy Control. CI renders no analytics tag, so
+// there the first test can only pass: it proves the rule on the live site, in
+// the post-deploy gate. The tags themselves are in
+// spec/requests/analytics_signal_spec.rb.
+const ANALYTICS_HOSTS = /(^|\.)(googletagmanager\.com|google-analytics\.com|plausible\.io)$/;
+
+async function expectNoAnalytics(page: Page, header: string, paths: string[]): Promise<void> {
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    const { hostname } = new URL(request.url());
+    if (ANALYTICS_HOSTS.test(hostname)) requested.push(`${hostname} from ${page.url()}`);
+  });
+  await page.setExtraHTTPHeaders({ [header]: '1' });
+
+  for (const path of paths) {
+    await page.goto(path);
+    // The server saw the signal: without this the empty list means nothing.
+    await expect(page.locator('meta[name="privacy-signal"]'), path).toHaveAttribute('content', 'on');
+    expect(await page.evaluate(() => 'gtag' in window || 'plausible' in window), path).toBe(false);
+  }
+  expect(requested).toEqual([]);
+}
+
+for (const header of ['DNT', 'Sec-GPC']) {
+  test(`a browser that asks not to be tracked requests no analytics (${header}, signed in)`, async ({ page }) => {
+    await expectNoAnalytics(page, header, ['/trips', '/faq']);
+  });
+}
+
+test.describe('the privacy signals, as a guest', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  for (const header of ['DNT', 'Sec-GPC']) {
+    test(`a browser that asks not to be tracked requests no analytics (${header}, guest)`, async ({ page }) => {
+      await expectNoAnalytics(page, header, ['/', '/faq', '/fishing-spots/no-such-spot-e2e', '/users/sign_in']);
+    });
+  }
+
+  test('switching the privacy signal on reloads the next page once', async ({ page }) => {
+    // A page shows before its deferred bundle runs, and a link followed before
+    // Turbo has started is an ordinary page load: mark only once it has (S2F-174).
+    const mark = async () => {
+      await page.waitForFunction(() =>
+        (window as unknown as { Turbo?: { session?: { started?: boolean } } }).Turbo?.session?.started === true);
+      await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+    };
+    const marked = page.locator('html[data-same-document="yes"]');
+    const follow = async (name: string, path: string, landmark: Landmark) => {
+      await page.locator('footer').getByRole('link', { name, exact: true }).click();
+      await expect(page).toHaveURL(path);
+      await expect(landmark(page)).toBeVisible();
+    };
+
+    await page.goto('/faq');
+    await mark();
+    // Control: with nothing changed, a link is a Turbo visit in the same document.
+    await follow('Engineering Blog', '/blog', h1(/engineering blog/i));
+    await expect(marked).toHaveCount(1);
+
+    // The bundle arrives late for the reloaded page, as it can on the live site.
+    await page.route(/\/assets\/application-[^/]*\.js$/, async (route) => {
+      // sleep-ok: late scripts are the condition under test
+      await new Promise((resolve) => { setTimeout(resolve, 1000); });
+      await route.fallback();
+    });
+    await page.setExtraHTTPHeaders({ DNT: '1' });
+    await follow('Fishing Spot Finder', '/fishing-spot-finder', h1(/fishing spot finder/i));
+    await expect(marked).toHaveCount(0);
+
+    await mark();
+    // The landing page has another layout: still an ordinary visit.
+    await page.locator('header').getByRole('link', { name: 'Get started', exact: true }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('form[action="/users"]')).toBeVisible();
+    await expect(marked).toHaveCount(1);
+  });
+});
+
 test.describe('every read-only member page, as the smoke account', () => {
   for (const { path, landmark } of MEMBER_PAGES) {
     test(`${path} renders`, async ({ page }) => {

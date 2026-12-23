@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import {
   NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
@@ -42,6 +43,34 @@ async function logCatchThroughForm(page: Page, testInfo: TestInfo, entry: CatchE
   const card = page.locator('turbo-frame[id^="catch_"]').filter({ hasText: entry.notes });
   await expect(card).toBeVisible();
   return `/catches/${((await card.getAttribute('id')) as string).replace('catch_', '')}`;
+}
+
+// A day `days` after `from`, at 09:00 local time, as the "Y-m-d H:i" text the
+// trip form's date fields submit.
+function daysFrom(from: Date, days: number): string {
+  const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days, 9, 0);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// flatpickr owns the trip's date fields. On a phone it hides them behind the
+// phone's own date-time input, which a person fills in; the test does the same
+// (S2F-185: calling setDate(date, true) on that phone instance crashes in
+// flatpickr's buildMonthSwitch when the year changes, because it has no
+// calendar, but no angler's tap goes through that call). On desktop the
+// calendar has no typing, so the date is set through flatpickr's own API.
+async function pickTripDate(page: Page, field: 'start_date' | 'end_date', value: string): Promise<void> {
+  const onPhone = await page.locator(`#trip_${field}`).evaluate(
+    (input) => (input as HTMLInputElement & { _flatpickr: { isMobile: boolean } })._flatpickr.isMobile);
+  if (onPhone) {
+    await page.locator(`input.${field}.flatpickr-mobile`).fill(value.replace(' ', 'T'));
+    await expect(page.locator(`#trip_${field}`)).toHaveValue(value);
+    return;
+  }
+  await page.locator(`#trip_${field}`).evaluate((input, date) => {
+    (input as HTMLInputElement & { _flatpickr: { setDate: (d: string, fire: boolean) => void } })._flatpickr.setDate(date, true);
+  }, value);
+  await expect(page.locator(`#trip_${field}`)).toHaveValue(value);
 }
 
 test.describe('angler journeys', () => {
@@ -674,19 +703,8 @@ test.describe('angler journeys', () => {
     await navigate(creator, testInfo, '/trips');
     await creator.getByRole('link', { name: /trip/i }).filter({ hasText: /new|create|plan/i }).first().click();
     await typeInto(creator, '#trip_name', tripName);
-    // flatpickr owns the date fields (a calendar on desktop, the native picker
-    // on phones); set them through it.
-    await creator.evaluate(() => {
-      const day = 24 * 60 * 60 * 1000;
-      const pick = (selector: string, offset: number) => {
-        const input = document.querySelector(selector) as HTMLInputElement & { _flatpickr: { setDate: (d: Date, fire: boolean) => void } };
-        const date = new Date(Date.now() + offset * day);
-        date.setHours(9, 0, 0, 0);
-        input._flatpickr.setDate(date, true);
-      };
-      pick('.start_date', 7);
-      pick('.end_date', 9);
-    });
+    await pickTripDate(creator, 'start_date', daysFrom(new Date(), 7));
+    await pickTripDate(creator, 'end_date', daysFrom(new Date(), 9));
     const chooseSpot = async (row: number, name: string) => {
       const select = creator.locator('.nested-form-wrapper md-outlined-select').nth(row);
       await chooseOption(select, select.locator('md-select-option').filter({ hasText: name }));
@@ -750,6 +768,38 @@ test.describe('angler journeys', () => {
     await expect(creator.getByText(tripName)).toHaveCount(0);
     await member.goto(tripPath);
     await expectFlash(member, 'Record not found');
+  });
+
+  test('trips: dates that cross into the next year save, on a phone too', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }]);
+    const spot = `Year End Spot ${run}`;
+    await backdoor('spot', { user_id: anglers.creator.id, name: spot, lat: 28.7, long: -81.4, visibility: 'private_spot',
+      city: 'Stubhaven', state: 'Florida' });
+    const tripName = `New Year Run ${run}`;
+    const creator = await signedInPage(browser, anglers.creator);
+    // The browser believes it is Dec 30 of this year, whatever day CI runs on,
+    // so the trip always runs from this year into the next.
+    const year = new Date().getFullYear();
+    const today = new Date(year, 11, 30, 10, 0);
+    await creator.clock.setFixedTime(today);
+
+    await navigate(creator, testInfo, '/trips');
+    await creator.getByRole('link', { name: /trip/i }).filter({ hasText: /new|create|plan/i }).first().click();
+    await typeInto(creator, '#trip_name', tripName);
+    await pickTripDate(creator, 'start_date', daysFrom(today, 1));
+    await pickTripDate(creator, 'end_date', daysFrom(today, 3));
+    const select = creator.locator('.nested-form-wrapper md-outlined-select').first();
+    await chooseOption(select, select.locator('md-select-option').filter({ hasText: spot }));
+    await creator.locator('form[action="/trips"] md-filled-button[type="submit"]').click();
+    await expectFlash(creator, 'Trip was successfully created.');
+
+    // Both dates were saved, either side of New Year.
+    await creator.goto('/trips');
+    await creator.locator('turbo-frame[id^="trip_"]').filter({ hasText: tripName }).getByRole('link', { name: tripName }).click();
+    await expect(creator).toHaveURL(/\/trips\/\d+$/);
+    await expect(creator.getByText(`Start Date: ${year}-12-31 09:00`)).toBeVisible();
+    await expect(creator.getByText(`End Date: ${year + 1}-01-02 09:00`)).toBeVisible();
   });
 
   test('trip forecast: members see wind, gusts and rain for each trip spot', async ({ browser }, testInfo) => {
@@ -2640,5 +2690,206 @@ test.describe('angler journeys', () => {
     await owner.goto(`/spots/${hidden.id}`);
     await expectNativeChrome(owner, '/spots/:id (owner)');
     await expect(owner.getByText(hiddenName).first()).toBeVisible();
+  });
+});
+
+// S2F-155: the trip Forecast card is short on a phone, styled with the
+// Material tokens in both themes, and lists spots in the trip's own order.
+test.describe('trip forecast card layout', () => {
+  async function seriousForecastViolations(page: Page): Promise<string[]> {
+    const results = await new AxeBuilder({ page }).include('.trip-forecast').analyze();
+    return results.violations
+      .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+      .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
+  }
+
+  test('trip forecast: a compact card with spots in trip order, readable on a phone', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }]);
+    // Run-unique exact US positions (digits 1-4, so rounding never carries)
+    // and a spot south of the equator, which the NWS stand-in answers
+    // "outside coverage", as in the forecast journey above. 29/-82, not that
+    // journey's 28/-81: a cached NWS answer for a shared position would hide
+    // the call it asserts on.
+    const digits = [...run.slice(-4)].map((digit) => (Number(digit) % 4) + 1);
+    const lat = `29.${digits[0]}${digits[1]}`;
+    const long = `-82.${digits[2]}${digits[3]}`;
+    const zander = `Zander Bend ${run}`;
+    const abbot = `Abbot Cove ${run}`;
+    // Short and without the run id, so its line fits a phone in any font: the
+    // creator is new each run and the backdoor finds spots among theirs only.
+    const reef = 'Zephyr Reef';
+    await backdoor('spot', { user_id: anglers.creator.id, name: zander, lat: `${lat}2345`, long: `${long}2345`,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    await backdoor('spot', { user_id: anglers.creator.id, name: abbot, lat: `${lat}3456`, long: `${long}3456`,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    await backdoor('spot', { user_id: anglers.creator.id, name: reef, lat: -33.86, long: 151.21,
+      visibility: 'private_spot', city: 'Sydney', state: 'New South Wales' });
+    // Added to the trip in an order that is not name order (Zander before Abbot).
+    const trip = await backdoor<{ id: number }>('trip', { name: `Compact Forecast ${run}`,
+      creator_id: anglers.creator.id, spots: [zander, abbot, reef], start_in_days: 0, end_in_days: 1 });
+
+    const page = await signedInPage(browser, anglers.creator);
+    await page.goto(`/trips/${trip.id}`);
+    const card = page.locator('.trip-forecast');
+    await expect(card.getByText('Forecast', { exact: true })).toBeVisible();
+    await card.scrollIntoViewIfNeeded();
+    const frame = card.locator('turbo-frame#trip_forecast[complete]');
+    const spots = frame.locator('.trip-forecast__spot');
+    await expect(spots).toHaveCount(3);
+    await expectNoBrokenFrame(page);
+
+    // Same order as the spot cards below: by name.
+    const names = (await frame.locator('.trip-forecast__spot-name').allTextContents()).map((name) => name.trim());
+    const titles = (await page.locator('turbo-frame#spots .m3-spot-card__title').allTextContents()).map((title) => title.trim());
+    expect(names).toEqual([abbot, zander, reef]);
+    expect(titles).toEqual(names);
+
+    // The first spot is open; the second is a closed row; the third has no forecast.
+    const [first, second, third] = [spots.nth(0), spots.nth(1), spots.nth(2)];
+    await expect(first.locator('li.trip-forecast__period')).toHaveCount(4);
+    await expect(first.locator('li.trip-forecast__period').first()).toBeVisible();
+    await expect(second.locator('li.trip-forecast__period')).toHaveCount(4);
+    for (const row of await second.locator('li.trip-forecast__period').all()) await expect(row).toBeHidden();
+    await expect(third).toHaveText(new RegExp(`^\\s*${reef}\\s*Forecast unavailable\\s*$`));
+    await expect(third.locator('details, summary, li')).toHaveCount(0);
+    const reefName = await third.locator('.trip-forecast__spot-name').boundingBox();
+    const reefNote = await third.locator('.trip-forecast__note').boundingBox();
+    expect(Math.abs(reefName!.y + reefName!.height - (reefNote!.y + reefNote!.height)),
+      'the unavailable note sits on the name\'s line').toBeLessThan(6);
+
+    // Rows: no bullets; the period name and its details start on one line.
+    expect(await frame.locator('.trip-forecast__periods').first()
+      .evaluate((list) => getComputedStyle(list).listStyleType)).toBe('none');
+    const when = await first.locator('.trip-forecast__when').first().boundingBox();
+    const details = await first.locator('.trip-forecast__details').first().boundingBox();
+    expect(Math.abs(when!.y - details!.y), 'details start on the period name\'s line').toBeLessThan(6);
+    await expect(first.locator('li.trip-forecast__period').first()).toContainText(': 68°F · NW 10 to 15 mph, gusts to 25 mph');
+    // Spot names are title rows (title-medium), not h6 headings.
+    const nameStyle = await first.locator('.trip-forecast__spot-name').evaluate((name) => {
+      const style = getComputedStyle(name);
+      return { size: style.fontSize, weight: style.fontWeight };
+    });
+    expect(nameStyle).toEqual({ size: '16px', weight: '500' });
+    await expect(card.locator('h6')).toHaveCount(0);
+    await expect(frame.locator('.trip-forecast__source')).toHaveText('Forecast from the National Weather Service');
+
+    // Short on a phone, with the first spot card in view below it.
+    if (isMobile(testInfo)) {
+      const box = await card.boundingBox();
+      expect(box!.height, 'the filled Forecast card on a phone').toBeLessThanOrEqual(400);
+      await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const viewport = page.viewportSize()!;
+      const scrolled = await card.boundingBox();
+      expect(scrolled!.y + scrolled!.height).toBeLessThanOrEqual(viewport.height);
+      await expect(page.locator('turbo-frame#spots .m3-spot-card__title').first()).toBeInViewport({ ratio: 1 });
+    }
+
+    expect(await seriousForecastViolations(page), 'axe on the Forecast card, light theme').toEqual([]);
+
+    // A closed spot opens on tap.
+    await second.locator('summary.trip-forecast__summary').click();
+    for (const row of await second.locator('li.trip-forecast__period').all()) await expect(row).toBeVisible();
+
+    // Dark theme, as the app bar's toggle stores it.
+    await page.context().addInitScript(() => localStorage.setItem('theme', 'dark'));
+    await page.reload();
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+    await card.scrollIntoViewIfNeeded();
+    await expect(frame.locator('.trip-forecast__spot')).toHaveCount(3);
+    expect(await seriousForecastViolations(page), 'axe on the Forecast card, dark theme').toEqual([]);
+  });
+});
+
+// S2F-154 (personal_bests, I-121): a species ranks by weight once it has a
+// weight-only catch, and a heavier fish of the same length names both
+// measures. Its own block, so sibling cards editing the journeys above do not
+// collide with it.
+test.describe('personal bests mixed measures (S2F-154)', () => {
+  // Logs a catch from the logbook's own form (the page stays put and the stream
+  // updates the cards in place). Blank weight or length is left empty.
+  const logFromLogbook = async (page: Page, species: string, sizes: { weight?: string; length?: string }) => {
+    await page.getByRole('link', { name: /log a catch|log your first catch/i }).first().click();
+    const picker = page.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(species);
+    await picker.locator('[role="option"]').filter({ hasText: species }).click();
+    await page.locator('.m3-catch-details__summary').click();
+    if (sizes.weight) await typeInto(page, '#catch_weight', sizes.weight);
+    if (sizes.length) await typeInto(page, '#catch_length', sizes.length);
+    await submitForm(page, page.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+  };
+
+  // Once `card` is on the page (the stream arrived), the newest snackbar (the
+  // stream prepends it) is the save notice alone: no personal best line. The
+  // snackbars remove themselves, so a later "not.toContainText" proves nothing.
+  const expectPlainNotice = async (page: Page, card: Locator) => {
+    await expect(card).toHaveCount(1);
+    await expect(page.locator('#flash .m3-snackbar').first()).toHaveText(/^\s*Catch was successfully logged\.\s*$/);
+  };
+
+  // A card by the meta line it prints ("6.0 lb · 22.0 in", "5.0 lb", "— · 9.0 in").
+  const cardBy = (page: Page, sizes: { weight?: string; length?: string }) => {
+    const cards = page.locator('turbo-frame[id^="catch_"]');
+    const w = sizes.weight ? `${sizes.weight}(\\.0)? lb` : '—';
+    const text = sizes.length ? `${w} · ${sizes.length}(\\.0)? in\\b` : `${w}(?!\\s*·)`;
+    return cards.filter({ hasText: new RegExp(text) });
+  };
+
+  test('personal bests: a heavier fish of the same length names both measures', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+
+    await navigate(angler, testInfo, '/catches');
+    await logFromLogbook(angler, species, { length: '18' });
+    await expectFlash(angler, 'Catch was successfully logged.');
+    await logFromLogbook(angler, species, { weight: '6', length: '22' });
+    await expectFlash(angler, 'Catch was successfully logged.');
+    await expect(chip(cardBy(angler, { weight: '6', length: '22' }))).toBeVisible();
+
+    // Same length, heavier: the line names length and weight of both catches.
+    await logFromLogbook(angler, species, { weight: '7', length: '22' });
+    await expectFlash(angler, new RegExp(
+      `New personal best ${species}: 22 in, 7 lb \\(was 22 in, 6 lb, [A-Z][a-z]+ \\d{4}\\)\\.`));
+    await expect(chip(cardBy(angler, { weight: '7', length: '22' }))).toBeVisible();
+    await expect(chip(cardBy(angler, { weight: '6', length: '22' }))).toHaveCount(0);
+    await expect(chip(cards)).toHaveCount(1);
+
+    // Equal on both: still a tie, and the line names the length alone.
+    await logFromLogbook(angler, species, { weight: '7', length: '22' });
+    await expectFlash(angler, `Ties your personal best ${species}: 22 in.`);
+    await expect(chip(cards)).toHaveCount(1);
+  });
+
+  test('personal bests: a length-only catch never takes the chip from a weight-only best', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const angler = await signedInPage(browser, anglers.angler);
+    const chip = (scope: Locator) => scope.getByLabel(`Personal best ${species}`);
+    const cards = angler.locator('turbo-frame[id^="catch_"]');
+
+    await navigate(angler, testInfo, '/catches');
+    await logFromLogbook(angler, species, { weight: '5' });
+    await expectFlash(angler, 'Catch was successfully logged.');
+
+    // A 9 in length-only catch: no line, and the chip goes to the 5 lb catch.
+    await logFromLogbook(angler, species, { length: '9' });
+    await expectPlainNotice(angler, cardBy(angler, { length: '9' }));
+    await expect(chip(cardBy(angler, { weight: '5' }))).toBeVisible();
+    await expect(chip(cardBy(angler, { length: '9' }))).toHaveCount(0);
+
+    // However long.
+    await logFromLogbook(angler, species, { length: '60' });
+    await expectPlainNotice(angler, cardBy(angler, { length: '60' }));
+    await expect(chip(cardBy(angler, { length: '60' }))).toHaveCount(0);
+
+    await angler.reload();
+    await expect(chip(cards)).toHaveCount(1);
+    await expect(chip(cardBy(angler, { weight: '5' }))).toBeVisible();
   });
 });
