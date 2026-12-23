@@ -93,6 +93,8 @@ Neither stops this card. Note 1 bears on whether S2F-165's first sentence is tru
 - 2026-12-22 reviewer: changes (round 1) at bb5b8628: the code passes review; the one finding is a red `CI gate` (the Playwright job hit its 15-minute limit after a slow package download). Re-run it and the gate, no code change
 - 2026-12-22 qa: pass (round 1) on bb5b8628: all 4 criteria, with specs, 16 browser sign-ups and a local Sentry listener; no tests added; CI gate still red and needs its re-run
 - 2026-12-22 conflict-resolver: PR 425 head `bb5b8628` merged as `3ec1b3d1` into `card/S2F-168-171-172-164-batch` (head `0733542f`, on PR 434's `6f0b77eb`), no conflicts, no lines lost; quick checks and journeys pass, system specs left to CI; original branch untouched
+- 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437): sign-up word and admin count agree with the signal on and off
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -126,7 +128,9 @@ For the reviewer:
 - Open notes 1 (Google Analytics) and 2 (events already in Sentry) are untouched and still for Scott.
 
 ## Review
-Verdict: changes (round 1, 2026-12-22, head `bb5b8628`, base `95300df5`)
+Verdict: approve (round 2, 2026-12-23, in batch A, PR 437, head `aee1f63f`; see "Batch A" below)
+
+History: round 1, `changes` on 2026-12-22 at head `bb5b8628`, base `95300df5`, only for a red `CI gate`. Its text follows.
 
 The code has no blocking finding. The verdict is `changes` only because `CI gate` is red on this head.
 
@@ -149,6 +153,14 @@ Optional:
 
 Review-only principles: 1 ok, 2 n/a, 3 n/a (no disabled check in the diff), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (the `DNT: 0` / `Sec-GPC: 0` examples pass on the old code too; they guard existing behaviour), 10 n/a, 11 n/a, 12 ok
 
+### Batch A (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585324c`, base `27ad1470`. `CI gate` is green on that exact head.
+- This card's added and removed lines are the same in the batch as on `bb5b8628`, and every merge is exactly what git produces by itself.
+- Own run in a scratch copy: the batch's changed specs (system specs left to CI) plus the caching, analytics, blog, feed and logbook specs, 980 examples, 0 failures.
+- The signal test exists twice: `SignupRef#signup_ref_refused?` and `PrivacySignal#privacy_signal?` (S2F-170). They cannot disagree today: same two headers, same comparison, same request; 121 pairs of header values gave the same answer. `/` is not publicly cached, so no stored copy skips the check.
+- Optional, after release: make `signup_ref_refused?` call `privacy_signal?`, the clean-up S2F-170's card already plans, so a later change to one cannot miss the other. The comment in `signup_ref.rb` ("same test as BlogController") goes with it.
+- Round 1's only finding, the red `CI gate`, is settled by the green gate on the batch head.
+
 ## QA
 Verdict: pass (round 1, 2026-12-22, head `bb5b8628512a6f16a17e3e88337348d9302a3c83`). `CI gate` on this head is still red (Playwright job cancelled at its time limit, see `## Review`), so it needs a green re-run before gate 2.
 
@@ -166,3 +178,11 @@ Verdict: pass (round 1, 2026-12-22, head `bb5b8628512a6f16a17e3e88337348d9302a3c
 - No file in this card is a subject in `config/mutation.yml`. No tests added, so the head is unchanged.
 
 **Not tested**: production, the real Sentry service, and a browser's own privacy setting (the tests set the headers). In the browser I tried only follow; like, recast and report were probed by the reviewer. Open notes 1 and 2 are still for Scott.
+
+### Batch A
+Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
+Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+- 11 sign-ups per screen size. The word was stored with no signal, with `DNT: 0`, and when refused then resent with no signal. It was not stored with `DNT` or `Sec-GPC` throughout, on the sign-up only, on arrival only (`DNT`), or when refused with `DNT` then resent without.
+- With S2F-164: each stored word added 1 to the admin count; each sign-up with the signal added 0 there and 1 to all signups.
+- Sentry, to a local listener: a 500 reached from another site, a follow, and S2F-172's new Dismiss redirecting back sent no `Referer` and nothing of the previous page; the redirect breadcrumb held only its status.
+- Not tested: a browser's own privacy setting (headers were set by the test); `Sec-GPC: 0` in a browser (Chromium refuses it; specs cover it); the real Sentry service; production.

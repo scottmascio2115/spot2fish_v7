@@ -108,6 +108,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 conflict-resolver: resolved (round 6): main `6410a451` (S2F-170) merged as `5bb9f466`, no textual conflicts, no hand edits; no-store and turbo-root kept, no reload loop in Chromium; quick checks and journeys pass; catch-up not clean (`_turbo_meta`, `e2e/pages.spec.ts`)
 - 2026-12-22 reviewer: changes (round 7) on `5bb9f466`, 1 finding: `CI gate` red at 21:27Z only because iOS UI got no macOS runner on both attempts; re-run iOS UI by hand, then the gate. Code approved, no edit needed: S2F-170 does not weaken no-store, turbo-root or the analytics skip; the dead-link reload gap is latent and must be settled in S2F-162 (`data-turbo="false"`); `gate_integrity` stop still stands
 - 2026-12-22 qa: pass (round 2) on `5bb9f466`: all 6 criteria by specs, e2e and the running app, desktop and phone; no tests added, head unchanged; one minor phone layout note (very long one-word city), not blocking; `CI gate` still red at 21:46Z (iOS UI cancelled)
+- 2026-12-23 conflict-resolver: PR 408 head `5bb9f466` merged as `0beba049` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); conflicts in `docs/feature_flags.yml`, `e2e/route_coverage.yml` and the e2e backdoor (`backdoor.rb`, `commands.rb`) with S2F-172, both sides kept; quick checks and journeys pass; original branch untouched
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

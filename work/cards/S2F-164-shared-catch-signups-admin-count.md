@@ -56,6 +56,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 judge: approve (gate 1 round 1): 3 observable criteria with Verify paths, counts only, the smallest metric strategy asks for; judge added one hint line
 - 2026-12-22 risk: auto_merge/low on d2d97d5c (11 points, changed-line coverage 7/7, 0 gaps, no hard stops, CI gate success); re-score after catch-up
 - 2026-12-22 conflict-resolver: PR 407 head `d2d97d5c` merged as `0733542f` into `card/S2F-168-171-172-164-batch` (head `0733542f`, on PR 434's `6f0b77eb`), no conflicts, no lines lost; quick checks and journeys pass, system specs left to CI; original branch untouched
+- 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437): counts sign-ups without the signal, not those with it
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -104,6 +106,13 @@ Optional:
 
 Review-only principles: 1 ok (counts only) · 2 n/a · 3 n/a (no disabled checks added) · 4 n/a · 5 n/a · 6 n/a · 7 ok · 8 n/a · 9 ok · 10 n/a (counts only, no content shown) · 11 ok (see judgement calls) · 12 ok
 
+### Batch A (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585324c`, base `27ad1470`. `CI gate` is green on that exact head.
+- This card's added and removed lines are the same in the batch as on `d2d97d5c`, and every merge is exactly what git produces by itself.
+- Own run in a scratch copy: the batch's changed specs (system specs left to CI) plus the caching, analytics, blog, feed and logbook specs, 980 examples, 0 failures.
+- The panel sits after "Bite reports" and before the blog views, with the newer panels on `main` intact. Its hint about Do Not Track and Global Privacy Control stays true with S2F-168.
+- The commit added after round 1 (`d2d97d5c`) is tests only; read here.
+
 ## QA
 Verdict: pass
 
@@ -121,6 +130,13 @@ Round 1, 2026-12-22. App code tested: `8a3c60f0` (`CI gate` green, all checks li
 - Findings: none.
 
 QA history: round 1 pass (2026-12-22).
+
+### Batch A
+Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
+Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+- With S2F-168, first time together: over 11 sign-ups per screen size the shared-link figures rose by 1 for each sign-up from a shared link without the signal and by 0 for each with it. All signups rose by 1 every time, as designed. A new public catch for one counted account raised "active" by 1 (that catch was added in the database, not through the form).
+- Panel fits a phone; a member sees no panel.
+- Not tested: production data.
 
 ## Visual
 Round 1, 2026-12-22. Baseline `origin/main` `32868fd3`, branch `d2d97d5c`, same scratch database. Compared twice, same result both times. The branch is one release behind main (S2F-166, a hidden field on the catch form, nothing visible).

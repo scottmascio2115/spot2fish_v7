@@ -70,6 +70,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: approve (round 2), head b115cbe5, 0 blocking findings; CI gate success on that head
 - 2026-12-22 qa: pass (round 1), 3 of 3 criteria on `b115cbe5`; specs-only commit pushed, new head `78af5e1d`, `CI gate` queued, risk to be scored on it
 - 2026-12-22 visual-reviewer: pass (round 1) on `78af5e1d` against `64a2f73d`: only the link card's title changes, desktop and phone, light and dark; no breakage
+- 2026-12-23 conflict-resolver: PR 412 head `78af5e1d` merged as `ba697779` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); no conflicts; quick checks and journeys pass; original branch untouched
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

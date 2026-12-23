@@ -94,6 +94,8 @@ from our server).
 - 2026-12-22 visual: pass (round 1) at `e4ea37b9` against `d7f2b7eb`: no visible change on the landing page or video posts, desktop and phone, light and dark; a placeholder stood in for both players on both sides, real players not seen
 - 2026-12-22 risk-scorer: `e4ea37b9`: auto_merge/low (15 points), changed lines 1/1, 0 gaps, no hard stop, `CI gate` success; behind main `87f9f6b2`, catch up and re-score before release
 - 2026-12-22 conflict-resolver: PR 430 head `e4ea37b9` merged as `6dc118e4` into `card/S2F-168-171-172-164-batch` (head `0733542f`, on PR 434's `6f0b77eb`), no conflicts, no lines lost; quick checks and journeys pass, system specs left to CI; original branch untouched
+- 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437); real playback still not tested
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -145,6 +147,12 @@ Optional (none blocks):
 
 Review-only principles: 1 n/a, 2 n/a, 3 ok (no disabled checks), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (one guard passes either way and `## Dev` says so; the system example's red run was not seen, but its address check cannot match the old host), 10 n/a, 11 n/a (no new UI; the landing budget ran at both sizes), 12 ok.
 
+### Batch A (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585324c`, base `27ad1470`. `CI gate` is green on that exact head.
+- This card's added and removed lines are the same in the batch as on `e4ea37b9`, and every merge is exactly what git produces by itself.
+- Own run in a scratch copy: the batch's changed specs (system specs left to CI) plus the caching, analytics, blog, feed and logbook specs, 980 examples, 0 failures.
+- No other change in the batch or on newer `main` touches the content security policy or frames another host. Playback of either video is still unchecked.
+
 ## QA
 Verdict: pass (round 1). Head `e4ea37b9edc7d9bbc0e37cf89e63bb48ddec7138`. No tests added, so the head is unchanged.
 
@@ -164,6 +172,12 @@ Also checked in the running app:
 - **Old posts:** post cards are not cached, so old Vimeo posts get the new address at once.
 
 Runs: the four request and model spec files (62 examples, 0 failures), again under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day; `bin/e2e` on `pages`, `gates/performance` and `gates/third_party` (88 passed); `bin/verify --fast` (2854 examples, 0 failures, 63 pending; Vitest 117 passed); `bin/spec-for --no-system` on the three app files (454 examples, 0 failures); `bin/tests-accompany-code` and `bin/changed-lines-coverage` ok. `CI gate` is green on this sha. No changed file is in `config/mutation.yml`. By reading, undoing any of the three changes would fail a named example. No flag, not iOS.
+
+### Batch A
+Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
+Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+- Landing page, with and without `DNT`: the only frame is the `www.youtube-nocookie.com` one, no policy violation, no sideways scroll. Vimeo and YouTube links posted through the composer embed at `?dnt=1` and the no-cookie address; stored links unchanged.
+- Not tested: real playback, cookies, and Vimeo honouring `dnt=1` (both hosts are refused from here). Still to be played on the live site before PR 418.
 
 ## Visual
 Round 1, 2026-12-22. Head `e4ea37b9`, baseline `d7f2b7eb` (the PR's base; `main` has moved on since). Same scratch database and port for both.

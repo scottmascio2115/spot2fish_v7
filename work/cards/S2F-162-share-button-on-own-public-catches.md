@@ -83,6 +83,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 judge: criterion 2 reworded: "Link copied" and the link field go on their own line directly below the buttons, and neither moves a button. A button that jumps 48 px from under the finger is worse than a message one line lower. This matches `4a88b720` as read in the code; Verify names unchanged. Review, QA and visual passed on `87d30426`, so the change since then still needs its checks
 - 2026-12-22 reviewer: approve (round 3) on 4a88b720: no button moves on a tap, checked in the browser at six widths, light and dark; CI gate green; no findings, 1 optional
 - 2026-12-22 qa: pass (round 2) on `4a88b720`: reworded criterion 2 holds in 48 cases on phone and desktop widths, no button moves; the other criteria re-checked by specs and journeys; no tests added
+- 2026-12-23 conflict-resolver: PR 415 head `4a88b720` merged as `3787444d` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); conflicts in `catches_controller.rb` (`show` keeps S2F-152's `for_viewer` and this card's `offer_share`), `docs/app_map.yml` and an import line in `e2e/journeys.spec.ts`, both sides kept; quick checks and journeys pass; original branch untouched
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 

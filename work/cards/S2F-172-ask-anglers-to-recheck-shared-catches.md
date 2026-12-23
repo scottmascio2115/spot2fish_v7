@@ -122,6 +122,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: approve (round 2) at 7cfb89f3, 0 findings; axe test fails with the text button and without the note; CI gate success on that head; catch-up with main 6410a451 still needed
 - 2026-12-22 qa: pass (round 2) at 7cfb89f3: criteria 1, 4 and 5 re-tested; "Dismiss" contrast 6.78 light, 5.71 dark; no visual breakage against main d7f2b7eb; catch-up with main (87f9f6b2) still needed
 - 2026-12-22 conflict-resolver: PR 431 head `7cfb89f3` merged as `84b11940` into `card/S2F-168-171-172-164-batch` (head `0733542f`, on PR 434's `6f0b77eb`), no conflicts, no lines lost; quick checks and journeys pass, system specs left to CI; original branch untouched
+- 2026-12-23 reviewer: approve in batch A (PR 437, head `aee1f63f`), 0 findings; this card's lines unchanged; `CI gate` green on that head
+- 2026-12-23 qa: batch A pass at `aee1f63f` (PR 437), flag on and off
 
 ## Dev
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head 7cfb89f3cc8e5f5371d96222be990c8885f512e5, base d7f2b7eb; main not merged in yet, as asked)
@@ -184,6 +186,13 @@ Optional: none.
 
 Review-only principles: 1 ok (no spot or place on the note or list), 2 n/a, 3 n/a (no disabled checks), 4 n/a, 5 n/a (no form inside a turbo-frame), 6 ok (feed seed, anchor and items untouched), 7 n/a, 8 ok (no backfill, no callbacks), 9 ok (each new test fails without its change), 10 ok (own catches only; visibility only narrows), 11 ok (journey and axe test run on desktop and mobile), 12 ok (diff and commits; the PR body has the standard requester line)
 
+### Batch A (2026-12-23)
+Verdict: approve, 0 findings. PR 437, head `aee1f63f0997bd8b3d34c0ad05751850f585324c`, base `27ad1470`. `CI gate` is green on that exact head.
+- This card's added and removed lines are the same in the batch as on `7cfb89f3`, and every merge is exactly what git produces by itself.
+- Own run in a scratch copy: the batch's changed specs (system specs left to CI) plus the caching, analytics, blog, feed and logbook specs, 980 examples, 0 failures.
+- With a privacy signal on, probed against S2F-170's code: the list, "Make private", "Dismiss" and the note all work, and the list and "Make private" answers carry `Vary: DNT, Sec-GPC`.
+- The migration is the only one in the batch and the newest version in `schema.rb`; upgrade path and rollback safety passed in CI.
+
 ## Migrations
 Verdict: pass
 Head dcdea4a2b6449122378cc4562b64641dc735af0f. `db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb` (the only one).
@@ -241,3 +250,11 @@ History: round 1 card-wrong at dcdea4a2: all six criteria passed, but the text b
 **Not tested:** a real iPhone or a screen reader; the `pct:25` stage; the note and the welcome-back card together by eye (a spec covers their order); system specs here (green in CI); the branch caught up with main, now 87f9f6b2.
 
 No tests added, nothing pushed. Screenshots: `/tmp/s172-qa/vis/` (overviews `phone.png`, `desk-light.png`, `desk-dark.png`).
+
+### Batch A
+Verdict: pass (2026-12-23), PR 437 at `aee1f63f`, the four cards combined. No tests added, nothing pushed; `CI gate` green on this head.
+Ran: the four cards' spec files together (376 examples, 0 failures; again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day), 23 Playwright tests covering the four cards, `bin/verify --fast` (4119 examples, 0 failures, 63 pending; 203 JS tests), and a browser walk on desktop and phone.
+- Flag on, with and without `DNT`: note on the feed, the logbook and the iOS variant; "Make private" hides the catch from a follower; Dismiss moves focus to the list and lasts in a second browser. Another angler's catch stays public; signed out goes to sign-in.
+- Flag off (second server, same data and session): no note, no list; plain-HTML "Make private" still works and ends on the logbook.
+- An account made through a shared link on this head, then given a new public catch, sees no note.
+- Not tested: a real iPhone, a screen reader, the `admins` and `pct:25` stages.

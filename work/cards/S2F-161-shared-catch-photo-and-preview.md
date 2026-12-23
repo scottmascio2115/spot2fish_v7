@@ -72,6 +72,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 developer: orphaned rendition fixed (stored again in place, never dropped), tests first; head f66c1f39, CI not waited for
 - 2026-12-22 reviewer: approve (round 3) on `f66c1f39`: 0 blocking findings, 2 optional; `CI gate` green on this head; the orphaned rendition is closed, a rarer leftover original is optional 1
 - 2026-12-22 visual-reviewer: pass (round 1) on `f66c1f39` against `64a2f73d`: photo right in landscape, portrait and small, desktop and phone, light and dark; no breakage
+- 2026-12-23 conflict-resolver: PR 413 head `f66c1f39` merged as `d56c6731` into `card/S2F-160-161-162-167-batch` (head `3787444d`, on batch A `aee1f63f`); `spec/config/development_environment_spec.rb` was added on both sides: main's file kept, this card's image variant example moved onto its shared boot probe, same assertion; quick checks and journeys pass; original branch untouched
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
