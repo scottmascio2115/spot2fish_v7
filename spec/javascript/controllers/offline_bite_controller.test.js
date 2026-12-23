@@ -48,7 +48,8 @@ describe("offline_bite_controller", () => {
   const later = (ms) => vi.advanceTimersByTimeAsync(ms)
   const undo = async () => { undoButton().click(); await later(600) }
   const waiting = () => currentQueue().waiting()
-  const open = async (count) => { ({ element } = await mount("offline-bite", OfflineBiteController, page(count))) }
+  const close = async () => { element?.remove(); await settle() } // so it lets go of its listeners
+  const open = async (count) => { await close(); ({ element } = await mount("offline-bite", OfflineBiteController, page(count))) }
 
   // Forms the controller leaves alone reach the document, where Turbo listens.
   const listen = (event) => { if (!event.defaultPrevented) passedOn.push(event.target.id || event.target.action); event.preventDefault() }
@@ -72,7 +73,8 @@ describe("offline_bite_controller", () => {
     await open(0)
   })
 
-  afterEach(() => {
+  afterEach(async () => {
+    await close()
     document.removeEventListener("submit", listen)
     teardown()
     vi.useRealTimers()
@@ -257,7 +259,7 @@ describe("offline_bite_controller", () => {
   describe("another tab", () => {
     const otherTabSends = async () => {
       await inAnotherTab(() => new Sender().wake())
-      await settle()
+      await later(300)
     }
     const tapUnsent = async (index = 0) => {
       online(false)
@@ -356,15 +358,8 @@ describe("offline_bite_controller", () => {
     it("sent several: the tally is read again once, not once per fish", async () => {
       await tapUnsent()
       await tapUnsent(1)
-      let release
-      const answer = server.answer
-      server.answer = (call) => (call.method === "GET" && !release
-        ? new Promise((resolve) => { release = () => resolve(reply(200, "")) }) : answer(call))
       await otherTabSends()
       expect(read()).toHaveLength(1)
-      release()
-      await settle()
-      expect(read()).toHaveLength(2)
       expect($("#bite_tally").textContent).toContain("2 this session")
     })
 
@@ -377,8 +372,9 @@ describe("offline_bite_controller", () => {
       await otherTabSends()
       tap(1)
       await settle()
+      expect($("#bite_tally").textContent).toContain("2 this session")
       release()
-      await settle()
+      await later(300)
       expect($("#bite_tally").textContent).toContain("2 this session")
       expect(read()).toHaveLength(2)
     })

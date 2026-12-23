@@ -18,8 +18,8 @@ export function newItem({ fishId, fishName, spotId, bait }) {
 
 // crypto.randomUUID is missing on iOS before 15.4.
 function uuid() {
-  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (digit) =>
-    (digit ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (digit / 4)))).toString(16))
+  return "00000000-0000-4000-8000-000000000000".replace(/0/g, () =>
+    (crypto.getRandomValues(new Uint8Array(1))[0] & 15).toString(16))
 }
 
 // The queue of the angler this page is signed in as (the layout's
@@ -53,7 +53,13 @@ export class Queue {
   list() {
     const keys = readable(() => Object.keys(localStorage)) ?? []
     return keys.filter((key) => key.startsWith(this.#key(""))).map(read).filter(Boolean)
-      .sort((a, b) => Date.parse(a.caught_at) - Date.parse(b.caught_at))
+      .sort(oldestFirst)
+  }
+
+  // The fish another tab took off the phone, from the browser's `storage`
+  // event, as it was last kept.
+  removedElsewhere({ key, oldValue, newValue }) {
+    return key?.startsWith(this.#key("")) && newValue === null ? parse(oldValue) : null
   }
 
   // What the angler still counts as waiting.
@@ -81,7 +87,10 @@ export class Queue {
   }
 }
 
-const read = (key) => readable(() => JSON.parse(localStorage.getItem(key)))
+export const oldestFirst = (a, b) => Date.parse(a.caught_at) - Date.parse(b.caught_at)
+
+export const parse = (text) => readable(() => JSON.parse(text))
+const read = (key) => parse(readable(() => localStorage.getItem(key)))
 
 function readable(work) {
   try {

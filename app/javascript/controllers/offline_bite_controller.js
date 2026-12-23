@@ -1,11 +1,13 @@
 import { Controller } from "@hotwired/stimulus"
-import { currentQueue, newItem } from "../offline_queue/queue"
+import { currentQueue, newItem, oldestFirst } from "../offline_queue/queue"
 import { sender, WAITING_AFTER } from "../offline_queue/sender"
 
 const DOUBLE_TAP = 3_000 // the server's own rule for a page without the queue (BiteModeSession::DOUBLE_TAP)
 const UNDO_PAUSE = 500 // so a double tap on Undo takes back one fish
 const NOT_SAVED = "Not saved. Try again when you have signal."
 const CANNOT_UNDO = "Can't undo a saved catch without signal. You can delete it from your logbook later."
+const READ_AFTER = 250 // the tally, after another tab changed the queue
+const READ_AGAIN = 30_000 // the same, when there was no signal for it
 
 // Bite mode with the offline queue (S2F-201, flag offline_catch_queue): each
 // tap is kept on the phone first and then sent (offline_queue/sender.js), and
@@ -16,20 +18,25 @@ export default class extends Controller {
   static values = { spot: String, since: String, bait: String, hint: String }
 
   connect() {
-    this.taps = new Map() // fish id => when it was last tapped
+    this.taps = new Map() // fish id => when it was last tapped, by both clocks
     this.mine = new Set() // uuids tapped on this page
-    this.saved = [] // this session's fish the server confirmed here, oldest first
+    this.saved = [] // this session's fish the server confirmed, whichever tab sent them, oldest first
     this.idle = this.hintValue // the line when nothing waits
     this.alert = ""
     this.undoing = false
     sender.page = this
     this.render = this.render.bind(this)
-    window.addEventListener("storage", this.render)
+    window.addEventListener("storage", this.elsewhere)
+    // Whoever swaps the tally, today's undo included, brings a new Undo button.
+    this.swaps = new MutationObserver(this.render)
+    this.swaps.observe(this.element, { childList: true })
     this.render()
   }
 
   disconnect() {
-    window.removeEventListener("storage", this.render)
+    window.removeEventListener("storage", this.elsewhere)
+    this.swaps.disconnect()
+    clearTimeout(this.reader)
     if (sender.page === this) sender.page = null
   }
 
@@ -54,11 +61,11 @@ export default class extends Controller {
 
   confirmed(item, { tally_html: tally }) {
     if (item.undone) this.saved = this.saved.filter(({ uuid }) => uuid !== item.uuid)
-    else if (this.inSession(item)) this.saved.push(item)
+    else if (this.inSession(item)) this.keepSaved(item)
     if (tally && item.spot_id === this.spotValue) {
-      this.element.querySelector("#bite_tally").outerHTML = tally
+      this.tally.outerHTML = tally
       // The answer carries the bait of that fish; the next one gets this page's.
-      const bait = this.element.querySelector("#bite_tally [name=bait]")
+      const bait = this.tally.querySelector("[name=bait]")
       if (bait) bait.value = this.baitValue
     }
     this.say("")
@@ -70,11 +77,52 @@ export default class extends Controller {
 
   // private
 
+  get tally() { return this.element.querySelector("#bite_tally") }
+  get undoButton() { return this.element.querySelector(".m3-bite-mode__undo") }
+
+  // Another tab changed the queue. When it took a fish of this session away,
+  // the fish was saved there, unless it was undone, never sent or refused.
+  elsewhere = (event) => {
+    const item = currentQueue()?.removedElsewhere(event)
+    if (item?.attempted && this.inSession(item)) {
+      if (!item.undone && !item.error) this.keepSaved(item)
+      this.readTally()
+    }
+    this.render()
+  }
+
+  // In the order of the taps, not of the answers.
+  keepSaved(item) {
+    this.saved = [...this.saved, item].sort(oldestFirst)
+  }
+
+  // Reads this session's page again for its tally: a GET, so no fish is sent
+  // for it. A moment later, so several changes at once are one read.
+  readTally(wait = READ_AFTER) {
+    clearTimeout(this.reader)
+    this.reader = setTimeout(async () => {
+      const old = this.tally
+      const session = new URLSearchParams({ spot_id: this.spotValue, since: this.sinceValue, bait: this.baitValue })
+      try {
+        const page = new DOMParser().parseFromString(await (await fetch(`/catches/bite?${session}`)).text(), "text/html")
+        const tally = page.querySelector("#bite_tally")
+        if (this.tally !== old) this.readTally() // an answer came first, and may be newer
+        // Not when somebody else signed in meanwhile.
+        else if (tally && page.querySelector('meta[name="angler-id"]')?.content === currentQueue()?.angler) old.replaceWith(tally)
+      } catch {
+        if (this.element.isConnected) this.readTally(READ_AGAIN)
+      }
+    }, wait)
+  }
+
   tap(form, queue) {
     const { elements } = form
     const choice = elements.fish_id
-    const now = performance.now() // not the wall clock, which can be set back
-    if (now - this.taps.get(choice.value) < DOUBLE_TAP) return
+    // By both clocks: the wall clock can be set back, and the page's own may
+    // stop while the phone sleeps.
+    const now = [performance.now(), Date.now()]
+    const last = this.taps.get(choice.value)
+    if (last && now.every((time, clock) => time >= last[clock] && time - last[clock] < DOUBLE_TAP)) return
 
     this.taps.set(choice.value, now)
     const name = choice.selectedOptions ? choice.selectedOptions[0].text : form.querySelector("button").textContent.trim()
@@ -102,7 +150,10 @@ export default class extends Controller {
   undo(event, queue) {
     const waiting = this.sessionWaiting(queue).pop()
     const saved = this.saved[this.saved.length - 1]
-    if (waiting && !(saved?.caught_at > waiting.caught_at)) {
+    // Nothing saved since the page opened: the tally names the time of the
+    // newest catch from before, if any.
+    const savedAt = saved?.caught_at ?? this.undoButton.dataset.saved
+    if (waiting && !(savedAt > waiting.caught_at)) {
       event.preventDefault()
       queue.undo(waiting.uuid)
       this.taps.delete(waiting.fish_id)
@@ -154,9 +205,9 @@ export default class extends Controller {
 
     // With the flag switched off under an open page, the tally that comes back
     // has Undo only when there is a catch to undo, and does not say so.
-    const button = this.element.querySelector(".m3-bite-mode__undo")
+    const button = this.undoButton
     if (!button) return
-    const something = button.dataset.saved !== "false" || this.saved.length || (queue && this.sessionWaiting(queue).length)
+    const something = button.dataset.saved !== "" || this.saved.length || (queue && this.sessionWaiting(queue).length)
     button.disabled = this.undoing || !something
   }
 

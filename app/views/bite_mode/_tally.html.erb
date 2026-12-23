@@ -6,7 +6,7 @@
     (S2F-042); the summary's role="status" already announces the change.
     With offline_catch_queue on (S2F-201) Undo last is always there, disabled
     until the session has a catch (data-saved tells offline_bite_controller.js
-    which), and the line keeps its room when it is empty. %>
+    when the catch it would remove was caught, '' for none), and the line keeps its room when it is empty. %>
 <% last_action = local_assigns[:last_action] %>
 <% offline_queue = FeatureFlag.enabled?(:offline_catch_queue, current_user) %>
 <% saved = bite_session.tally.any? %>
@@ -17,7 +17,7 @@
                   params: { spot_id: spot.id, since: since.to_i, bait: bait.to_s },
                   class: 'm3-btn m3-btn--outlined m3-bite-mode__undo',
                   disabled: !saved,
-                  data: { turbo_submits_with: 'Undoing…', saved: (saved if offline_queue) } %>
+                  data: { turbo_submits_with: 'Undoing…', saved: (bite_session.last_catch&.caught_at&.utc&.iso8601(3).to_s if offline_queue) } %>
   <% end %>
   <% line = capture do %>
     <% if last_action %>

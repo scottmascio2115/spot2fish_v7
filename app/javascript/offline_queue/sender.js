@@ -1,4 +1,4 @@
-import { currentQueue } from "./queue"
+import { currentQueue, parse } from "./queue"
 
 // Sends the catches waiting on this phone (queue.js), on every signed-in page
 // and whatever the flag, so turning bite mode's queue off strands no fish.
@@ -143,6 +143,9 @@ export class Sender {
       this.#again = true
       return
     }
+    // A bite page in another tab reads from what is removed how it went: with
+    // an error it was not saved.
+    queue.update(item.uuid, { error: null })
     queue.remove(item.uuid)
     this.page?.confirmed(item, body)
   }
@@ -173,14 +176,6 @@ function understand(item, status, text) {
     if (status >= 400 && status < 500 && /^[a-z_]+$/.test(body.error)) return { kind: "refused", code: body.error }
   }
   return { kind: "unclear", code: `http_${status}` }
-}
-
-function parse(text) {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
 }
 
 // One tab sends at a time where the browser can arrange it. A tab the phone
