@@ -1121,7 +1121,8 @@ RSpec.describe 'Admin', type: :request do
         expect(tiles['Catches sent late']).to eq('1')
         html = section.to_html
         expect(html).not_to include(angler.display_name, angler.email)
-        expect(html).not_to include(spot.name, 'Secretfin Trout', 'Secret Spinnerbait', '28.12', '-81.65', '21.5', '4.25')
+        expect(html).not_to include(spot.name, 'Secretfin Trout', 'Secret Spinnerbait')
+        expect(html).not_to include('28.12', '-81.65', '21.5', '4.25')
         expect(section.css('a, li, img')).to be_empty
       end
 
