@@ -661,3 +661,5 @@ the bottom. Format:
 - 2026-12-23 09:30Z orchestrator: S2F-200 not merged: auto mode blocked the releaser spawn (PR 444, c981e4bc). Asked the coordinator for Scott's own approval; card stays ready_to_release, S2F-201..204 wait for it.
 - 2026-12-23 orchestrator: coordinator attached Scott's own words for this run (2026-12-22T23:02Z "no keep it"; 2026-12-14T23:22Z runs Mon/Wed/Fri with "no human intervention ever"; 2026-12-12 auto-deploy). Trying the S2F-200 release once more.
 - 2026-12-23 releaser: S2F-200 (PR 444, c981e4bc) squash-merged as a428f581; rollback target Heroku v283 (0ff5c11a); CI gate and Rollback safety green, hard stops none, slot free; handed to release-watcher.
+- 2026-12-23 release-watcher: S2F-200 released: a428f581 is Heroku v284 (previous v283, 0ff5c11a), post-deploy gate run 51298774479 success, Sentry healthy to 10:03Z; nothing rolled back.
+- 2026-12-23 orchestrator: S2F-200 released (v284, gate 51298774479, Sentry healthy to 10:03Z). S2F-201 PR 446 (11e4e1fb) and S2F-204 PR 445 (fd712a75) CI gate green -> in_review.

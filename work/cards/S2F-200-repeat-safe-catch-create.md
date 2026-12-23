@@ -1,7 +1,7 @@
 ---
 id: S2F-200
 title: Sending the same catch twice logs one fish
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-200-repeat-safe-catch-create
 depends_on: []
@@ -241,3 +241,9 @@ History: round 1, 4 gaps closed.
 ## Release
 - 2026-12-23 before the merge: live is Heroku v283 (a config release), commit `0ff5c11afec389cd91448462351b8692e28a04f9`; this is the rollback target. Releaser re-checked head `c981e4bc`: `CI gate` and `Rollback safety` success, hard stops none, slot free, spec-only commits since `ee64f793`.
 - 2026-12-23 releaser: squash-merged PR 444 (head `c981e4bc`, sha pinned) as `a428f581ff10d94a1732c5f203a20c28b4373772`. Heroku release, gate and Sentry watch are with the release-watcher.
+- 2026-12-23 release-watcher: merge `a428f581ff10d94a1732c5f203a20c28b4373772` released as Heroku v284 at 09:31:49Z (previous v283, `0ff5c11a`).
+- Gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51298774479 success (first attempt, started by the deployment).
+- Sentry watch, all with `--since 2026-12-23T09:31:49Z`: healthy, 5 checks, ended 09:41:10Z; second window cut off by the shell time limit with no verdict (ended 09:51Z); healthy, 5 checks, ended 09:59:15Z; healthy, 3 checks, ended 10:03:41Z. No regression reasons. The later windows re-read everything since release and cover past the 30 minutes.
+- Latest `monitor.yml` run is from 2026-12-22, before this release (success). No config release from the flag rollout job had appeared by 10:03Z (v284 current).
+- Nothing undone; no fix idea.
+- Status: released

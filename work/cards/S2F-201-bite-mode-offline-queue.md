@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 446
 ---
 
 ## Why
@@ -99,3 +99,28 @@ The judge's "bite-mode queue" is split in two because it needs more than six cri
 - 2026-12-23 refiner: created
 - 2026-12-23 judge: approve (with the Judge: lines above; the developer follows them)
 - 2026-12-23 orchestrator, from S2F-200 review and QA: treat any 5xx as not confirmed and never retry it for ever (a null byte in bait/notes gives a 500); always send ISO 8601 times (without late=1 "junk" parses as 1 June); always send `Accept: application/json` (a JSON Content-Type alone gets an HTML redirect that ignores the uuid); answers name the uuid in lower case.
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/446
+- Quick checks, 2026-12-23: `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code`, `yarn test:coverage` (394 tests), `bin/changed-lines-coverage --only js` (218 of 218 lines, 137 of 137 arms), `yarn budget`, brakeman: all green. No Ruby under `app/` or `lib/` changed except views. Request specs also green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+- `CI gate`: green on head 11e4e1fb (2026-12-23), XCUITest and the full Playwright suite included. The first push (6f8622c7) was red on `template_digests_spec`, which read a layout comment as a render; the comment is reworded.
+- `bin/e2e e2e/journeys.spec.ts -g "bite mode|bite-mode"`: all 16 bite-mode journeys green (8 on each of desktop and mobile), run locally with the installed Chromium 1243 linked to the revision Playwright asks for.
+
+Red first (commit f5c8cffd, before any app code):
+- `bin/e2e e2e/journeys.spec.ts -g "bite mode offline"`: 10 failed (5 journeys, 2 viewports), each `Error: expect(locator).toHaveText(expected) failed ... Expected: "Keep this page open. If the signal drops, ..." ... element(s) not found`
+- `bin/rspec spec/requests/offline_catch_queue_spec.rb spec/requests/bite_mode_spec.rb`: 8 failures. The bite page example: `expected {"class" => "m3-bite-mode"} to include {"data-controller" => "offline-bite", ...}`. Undo: `expected {} to include "disabled"`. Angler id: `expected: ["58"] got: []`. The reserved line and the iOS page failed on the missing markup. One of the 8 (the late tap and its undo) failed on a mistake in the spec, a cached association, fixed before that commit; it and the two "flag off" examples describe behaviour that already held, so they were green before the code.
+- `npx vitest run spec/javascript/offline_queue spec/javascript/controllers/offline_bite_controller.test.js`: `Failed to resolve import "../../../app/javascript/offline_queue/queue.js" ... Does the file exist?` (the modules are the missing behaviour)
+- `npx vitest run spec/javascript/application.test.js`: "sends what waits on the phone from any signed-in page": `AssertionError: expected 1 to be +0`
+- Added after the code, so never red: "carries on when the flag goes off under an open page", "a page that fails to redraw is not mistaken for a tab that never let go".
+
+Files: `app/javascript/offline_queue/{queue,sender}.js`, `app/javascript/controllers/offline_bite_controller.js`, `controllers/index.js` (generated), `application.js`, `app/views/bite_mode/{show,_tally}.html.erb`, both `application` layouts, `_bite_mode.scss`, `script/bundle_budget.mjs`, `docs/feature_flags.yml` (new entry only), `docs/app_map.yml`, and the specs.
+
+For the reviewer:
+1. **Unclear answers (orchestrator note on 5xx).** A 5xx, redirect or sign-in page ends the pass the first time a fish meets it; after that the sender moves on, so one bad fish cannot block the rest. After 3 such answers, or one refusal, the timer and taps leave that fish alone until a page load, the signal returning or a look at the page. No signal, a timeout and 429 keep retrying every 30 seconds.
+2. **The waiting area is three lines, not two.** The criterion 5 text wraps to three lines at 360 px. It sits inside `.header`, so the existing assertion on the page's order stays unedited. The counts have a fixed two lines and scroll beyond that.
+3. **Undo of a fish saved on this page goes by its UUID**, not through the session undo, so a lost reply followed by a second press never removes a second fish. After a reload the page no longer knows the UUID and today's undo runs; there, a lost reply can still cost a second fish, as it can now.
+4. After an undo, the button is disabled for half a second, so a double tap takes back one fish.
+5. With `navigator.onLine` false nothing is sent, so those fish stay unattempted and Undo simply deletes them.
+6. **Known limits.** If one tab sends a fish tapped in another, the other tab's count clears but its tally only catches up on its next tap. If a request given up after 15 seconds is still on its way and lands after the undo, the fish would be logged; the server keeps no record of undone UUIDs.
+7. **Budgets.** `application.css` +20 B (21,116 B now) after merging two pairs of duplicate rules. PR 440 lowers the same line, so expect a conflict there. `application.js` grew 2.6 kB to 163.5 of 165.0 kB, which leaves 1.5 kB for S2F-202 and S2F-203.
+8. Two existing assertions changed in place (Undo is disabled instead of absent), as the Judge lines allow. No example was removed.
