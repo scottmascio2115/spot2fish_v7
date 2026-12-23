@@ -195,6 +195,31 @@ describe("offline_bite_controller", () => {
     expect(status()).toBe(HINT)
   })
 
+  it("after a quick reload it counts every waiting fish once they are two seconds old", async () => {
+    online(false)
+    tap()
+    tap(1)
+    await later(500)
+    online(true)
+    await open(0)
+    server.next.push(() => reply(503, "busy"))
+    await sender.wake()
+    expect(status()).toBe(waitingFor(1)) // the one that met the error
+    await later(2_100)
+    expect(status()).toBe(waitingFor(2))
+  })
+
+  it("a page left within two seconds is not drawn again", async () => {
+    const draw = vi.spyOn(Object.getPrototypeOf(sender.page), "countsAsWaiting")
+    online(false)
+    tap()
+    await open(0)
+    await close()
+    draw.mockClear()
+    await later(3_000)
+    expect(draw).not.toHaveBeenCalled()
+  })
+
   it("does not show the tally of a fish from another spot", async () => {
     currentQueue().add(newItem({ fishId: "1", fishName: "Bluegill", spotId: "4", bait: "" }))
     await sender.wake()

@@ -270,6 +270,24 @@ describe("offline queue sender", () => {
     expect(sender.page.confirmed.mock.calls.map(([sent]) => sent.undone)).toEqual([true])
   })
 
+  it("a page of another angler is not told about a fish saved for the one before", async () => {
+    sender.page = { spotId: "3", since: "1", confirmed: vi.fn(), changed: vi.fn() }
+    keep()
+    server.next.push((call) => { signedIn("8"); return server.answer(call) })
+    await sender.wake()
+    expect(server.logbook.size).toBe(1)
+    expect(queue.list()).toEqual([])
+    expect(sender.page.confirmed).not.toHaveBeenCalled()
+
+    // Nor when nobody is signed in any more.
+    signedIn()
+    keep()
+    server.next.push((call) => { signedIn(null); return server.answer(call) })
+    await sender.wake()
+    expect(server.logbook.size).toBe(2)
+    expect(sender.page.confirmed).not.toHaveBeenCalled()
+  })
+
   it("skips a fish another tab sent or undid meanwhile, and stops when the angler changes", async () => {
     keep()
     const second = keep()

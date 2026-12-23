@@ -91,6 +91,24 @@ RSpec.describe 'Offline catch queue', type: :request do
       expect(line.text).to eq('Logged Largemouth Bass.')
     end
 
+    it 'has no Mark Spot button over the species buttons, on the web or in the iOS app' do
+      [{}, native].each do |headers|
+        get(bite_catches_path(spot_id: spot.id), headers:)
+        expect(page.css('.m3-fab--mark-spot, body.has-mark-spot-fab')).to be_empty
+
+        get(spots_path, headers:)
+        expect(page.at_css('body.has-mark-spot-fab .m3-fab--mark-spot')).to be_present
+      end
+    end
+
+    it 'flag off keeps the Mark Spot button' do
+      flag_off!
+      [{}, native].each do |headers|
+        get(bite_catches_path(spot_id: spot.id), headers:)
+        expect(page.at_css('body.has-mark-spot-fab .m3-fab--mark-spot')).to be_present
+      end
+    end
+
     it 'is the same page in the iOS app' do
       get bite_catches_path(spot_id: spot.id), headers: native
 

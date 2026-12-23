@@ -2913,10 +2913,10 @@ test.describe('bite mode offline (S2F-201)', () => {
 
   // An angler at one of their own spots, where each of `names` (the three
   // buttons) was caught once, yesterday.
-  async function atTheWater(browser: Browser, testInfo: TestInfo) {
+  async function atTheWater(browser: Browser, testInfo: TestInfo, spotName?: string) {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'angler' }]);
-    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: `No Bars ${run}`, lat: 28.4,
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName ?? `No Bars ${run}`, lat: 28.4,
       long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
     const names = await backdoor<string[]>('bite_history', { run, user_id: anglers.angler.id, spot_id: spot.id, count: 3 });
     const page = await signedInPage(browser, anglers.angler);
@@ -3268,5 +3268,58 @@ test.describe('bite mode offline (S2F-201)', () => {
       await expect(status(page)).toHaveText('');
       expect(await top(), `after the send at ${width}`).toBe(start);
     }
+  });
+
+  // Tapped, reloaded at once, and the first answer is an error: the others are
+  // too young to count as waiting when the page draws its line.
+  test('bite mode offline: every waiting fish is counted after a quick reload', async ({ browser }, testInfo) => {
+    const { page, path } = await atTheWater(browser, testInfo);
+    await openBite(page, path);
+    await page.route('**/catches/bite', (route) => (route.request().method() === 'POST'
+      ? route.fulfill({ status: 503, contentType: 'text/plain', body: 'busy' }) : route.fallback()));
+    await page.context().setOffline(true);
+    for (const index of [0, 1, 2]) await buttons(page).nth(index).click();
+    await page.context().setOffline(false);
+    await page.reload();
+    expect(await stored(page)).toBe(3);
+    await expect(status(page)).toHaveText(waitingFor(3));
+  });
+
+  // The share of a button that a finger at the top of the page can hit: what is
+  // neither off the screen nor under something fixed (Mark Spot, the bottom bar).
+  // What shows at its round corners is what it lies on, so those are not covered.
+  const tappable = (button: Locator) => button.evaluate((node) => {
+    const { left, top, width, height } = node.getBoundingClientRect();
+    const steps = [...Array(20).keys()].map((step) => (step + 0.5) / 20);
+    const hits = steps.flatMap((x) => steps.map((y) => document.elementFromPoint(left + x * width, top + y * height)));
+    return hits.filter((hit) => hit && (node.contains(hit) || hit.contains(node))).length / hits.length;
+  });
+
+  test('bite mode offline: nothing covers a species button on a small phone', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo, 'No Bars'); // one line, as most names are
+    for (const [width, height] of [[360, 640], [360, 740], [360, 780], [390, 664], [393, 727], [412, 839]]) {
+      await page.setViewportSize({ width, height });
+      await openBite(page, path);
+      await fontsReady(page);
+      const allClear = async (when: string) => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        for (const index of [0, 1, 2]) {
+          expect.soft(await tappable(buttons(page).nth(index)), `button ${index + 1} at ${width}x${height}, ${when}`).toBe(1);
+        }
+      };
+      await allClear('before any tap');
+
+      await buttons(page).nth(0).click();
+      await expect(tally(page)).toContainText(`Logged ${names[0]}.`);
+      await allClear('after a tap');
+
+      await page.context().setOffline(true);
+      await buttons(page).nth(1).click();
+      await expect(status(page)).toHaveText(waitingFor(1));
+      await allClear('with a tap waiting');
+      await page.context().setOffline(false);
+      await expect(status(page)).toHaveText('');
+    }
+    await expect(page.locator('.m3-fab--mark-spot')).toHaveCount(0);
   });
 });
