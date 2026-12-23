@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -139,25 +139,25 @@ For the reviewer:
 8. Two existing assertions changed in place (Undo is disabled instead of absent), as the Judge lines allow. No example was removed. In round 2, this card's own `data-saved` assertions changed from true/false to the time.
 
 ## Review
-Verdict: changes
+Verdict: approve
 
-Round 1, 2026-12-23, range a428f581..11e4e1fb. `CI gate` is green on 11e4e1fb. Rerun here: 102 Vitest and 62 request examples, all green.
+Round 2, 2026-12-23, range a428f581..296be49c. `CI gate` is green on 296be49c. Rerun here: 117 Vitest and 63 request examples, all green.
+History: round 1 (11e4e1fb): changes, 1 finding (Undo took the wrong saved fish, or was disabled, when another tab sent the newest one).
 
-1. **Undo removes the wrong saved fish when another tab sent the newest one** (`app/javascript/controllers/offline_bite_controller.js:100-120`, `render` at 144, `connect` at 25; criterion 4). The bite page adds to `this.saved` only the fish its own sender confirms. When another page's sender sends one, the `storage` event only clears the count. This is not rare: every signed-in page runs a sender, hidden ones also wake on `online`, one pass sends the whole queue, and the iOS app keeps one web view per native tab. Both cases below were reproduced with a throwaway Vitest example, using a second `Sender` as the other tab:
-   - Fish A is saved here, B is tapped with no signal, and the other tab sends B. "Undo last" then deletes **A** by its UUID and keeps B. The angler loses a real fish and keeps the mistaken one.
-   - The first fish is tapped with no signal and the other tab sends it. The waiting line clears, the tally still says no fish, and Undo is **disabled**. It looks as if the fish vanished, which invites a second log. This is the "lagging tally" in `## Dev`, and it is more than a display lag.
+Findings: none blocking.
 
-   Done looks like: when a fish of this session leaves the queue because another tab got it confirmed, this page treats it as saved. It becomes the newest for Undo in tap order, and Undo is enabled. The tally catches up without another tap. A fish another tab undid must not be counted as saved, and must not be logged again by the refresh: do not re-POST its UUID to get the tally; a read such as the bite page's own GET is safe. The stored field list stays as pinned. Add controller tests for both cases above and for "the other tab undid it", each red first, and correct Dev note 6.
+1. **Round 1 finding 1: fixed.** A fish of this session that another tab got confirmed now joins `this.saved` in tap order, so Undo takes it and is enabled. The tally is read again with a GET; no UUID is POSTed for it. A fish undone, never sent or refused is not counted as saved. The stored field list is unchanged. The specs guard this: I broke each of these six pieces in turn and one example failed each time: clearing the error on confirm, the `error`, `undone` and `attempted` checks, the tap-order sort, and the re-read when a newer tally arrived first. The new journey covers both reported cases in two real tabs.
+2. **The three round 1 optional items: fixed**, each with an example (Undo after a reload, double tap while the phone sleeps, Undo after a swapped tally).
+
+Storage-event code, checked by reading unless noted: a fish that is both sent here and reported by the event can be listed twice in `this.saved`, but one undo clears both entries. A late write cannot bring back a removed fish, because `update` writes only what is still there. An undo during another tab's request is still taken back on the server, and the removal then carries `undone`. A tally from a sign-in page or another angler's page is never used.
 
 Known limits, ruled on:
-- A create landing after its undo: not blocking. The code does what the design says (undo by UUID, dropped on `removed`), and an undo during a live request is handled and tested. What is left needs a request given up after 15 seconds to be processed after the later DELETE. Closing that needs a server record of undone UUIDs, which is a schema change this card excludes. File it as a follow-up idea before the flag goes past admins.
-- Lagging tally: blocking, see finding 1.
-
-Checked and fine: the queue is read again for each fish, and the server refuses a mismatched `angler_id`, so one angler's fish is never saved as another's. An empty queue makes no request and starts no timer. Only a 200 naming the UUID removes a fish. With the flag off the page and tally are today's, and waiting fish are still sent. Public layouts carry no `angler-id`. The flag entry is the only change in its file, the flag's environment name is not in the diff, and the budget rise is 20 B with a reason. No test was removed or loosened beyond the Judge lines.
+- A create landing after its undo: still not blocking, as in round 1. File the follow-up idea before the flag goes past admins.
+- Back-forward cache (Dev note 6): not blocking. It needs an unsent fish, leaving the app for another document in the same tab, and coming back. Its effect is worse than the note says: with A saved and B sent meanwhile, Undo would remove A, not just show an old tally. Read from the code, not reproduced. Fix it before the flag goes past admins, for example on `pageshow` with `persisted`: empty `this.saved` and read the tally again.
+- iOS app: whether separate web views pass `storage` events to each other is untested. If they do not, the round 1 finding still happens there. Try it on a simulator or phone before the flag goes past admins.
 
 Optional:
-- After a reload `this.saved` is empty, so Undo takes a refused or 5xx fish that is still waiting ahead of a newer fish saved before the reload (`offline_bite_controller.js:101-103`; reproduced). The waiting fish is deleted for good. Worth fixing with finding 1 or handing to S2F-202.
-- `DOUBLE_TAP` uses `performance.now()` (line 73), which some phones stop while asleep. Tap, lock, unlock and tap the same species soon after, and the second fish may be dropped silently. Ignoring a tap only when the wall clock also says under 3 seconds (or went backwards) would cover both cases. Not reproduced.
-- Today's undo (after a reload) swaps the tally by turbo stream without calling `render()`, so Undo can stay disabled while a fish of this session still waits. Read from the code, not reproduced.
+- `readTally` (`offline_bite_controller.js:101-116`) does not ask again after a 429 or 5xx, so the tally stays old until the next tap. Undo is still right.
+- A fish another tab sends while the bite page is loading (after the server drew it, before the controller connects) is missed by the event, so the tally can be old and Undo disabled until a tap or reload.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at 360 and 412 px, desktop and mobile projects), 12 ok
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at 360 and 412 px, desktop and mobile projects), 12 ok (the PR body has the platform's own "Requested by" line with the owner's first name and a project link; nothing else personal)

@@ -1526,3 +1526,23 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: keep a short-lived server record of undone client UUIDs and answer a later create for one of them as already undone. Needs one additive table or column, so a migration card.
 - Value: low  ·  Effort: S
 - Risks: decide before `offline_catch_queue` goes past admins. Additive migration only.
+
+## I-157: Bite mode's Undo can miss a fish another page sent, after the Back button or in the iOS app
+- Kind: health
+- Source: reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: the bite page learns that another tab sent its waiting fish from a browser `storage` event. A page restored with the Back button misses events that happened while it was away, so "Undo last" could remove the wrong fish. Nobody has checked whether the iOS app's separate web views pass these events to each other.
+- Evidence: read from the code by the reviewer on 2026-12-23, not reproduced. The flag is off, so no angler is affected.
+- Proposal: re-read the queue on `pageshow` when `persisted` is true, with a unit test (the reviewer's suggested fix is in S2F-201's `## Review`). The iOS check is one try in the real app, for Scott.
+- Value: medium  ·  Effort: S
+- Risks: must be settled before `offline_catch_queue` goes past admins.
+
+## I-158: Move the US map and marker clustering out of application.js
+- Kind: health
+- Source: judge (S2F-202/203 budget ruling)
+- Status: new
+- Problem: application.js is about 1 kB from its size budget, and every signed-in page downloads map code that only the landing page and the public spots map use.
+- Evidence: the judge stubbed out `us_map_controller.js` and saved 9,127 B gzipped on 2026-12-23.
+- Proposal: load that controller and `leaflet.markercluster` from their own bundle on those two pages, then lower the budget again.
+- Value: medium  ·  Effort: S
+- Risks: Turbo visits between pages must still load the map. Visual check on both pages.

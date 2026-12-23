@@ -1,7 +1,7 @@
 ---
 id: S2F-204
 title: Admins see how many catches were sent late each week
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-204-catches-sent-late-admin-metric
 depends_on: [S2F-200]
