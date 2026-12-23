@@ -52,13 +52,24 @@ function daysFrom(from: Date, days: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-// flatpickr owns the trip's date fields (a calendar on desktop, the native
-// picker on phones); set them through it.
+// flatpickr owns the trip's date fields. On a phone it hides them behind the
+// phone's own date-time input, which a person fills in; the test does the same
+// (S2F-185: calling setDate(date, true) on that phone instance crashes in
+// flatpickr's buildMonthSwitch when the year changes, because it has no
+// calendar, but no angler's tap goes through that call). On desktop the
+// calendar has no typing, so the date is set through flatpickr's own API.
 async function pickTripDate(page: Page, field: 'start_date' | 'end_date', value: string): Promise<void> {
-  await page.evaluate(({ field, value }) => {
-    const input = document.querySelector(`#trip_${field}`) as HTMLInputElement & { _flatpickr: { setDate: (d: string, fire: boolean) => void } };
-    input._flatpickr.setDate(value, true);
-  }, { field, value });
+  const onPhone = await page.locator(`#trip_${field}`).evaluate(
+    (input) => (input as HTMLInputElement & { _flatpickr: { isMobile: boolean } })._flatpickr.isMobile);
+  if (onPhone) {
+    await page.locator(`input.${field}.flatpickr-mobile`).fill(value.replace(' ', 'T'));
+    await expect(page.locator(`#trip_${field}`)).toHaveValue(value);
+    return;
+  }
+  await page.locator(`#trip_${field}`).evaluate((input, date) => {
+    (input as HTMLInputElement & { _flatpickr: { setDate: (d: string, fire: boolean) => void } })._flatpickr.setDate(date, true);
+  }, value);
+  await expect(page.locator(`#trip_${field}`)).toHaveValue(value);
 }
 
 test.describe('angler journeys', () => {
