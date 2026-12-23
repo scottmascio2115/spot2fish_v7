@@ -1,7 +1,7 @@
 ---
 id: S2F-171
 title: The landing page's demo video plays from YouTube's no-cookie address
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-171-landing-video-from-youtubes-no-cookie-address
 depends_on: []
@@ -85,6 +85,9 @@ Not contacted by the browser: Google Fonts for our own pages (self-hosted; Googl
 own), preset avatars (ours), Sentry, Azure OpenAI, the weather service and place-name lookups (all
 from our server).
 
+## Privacy
+Privacy audit 2026-12-23, PR 430, head 1c2a335b on main 85343cba: **pass**, 0 findings (recorded by the orchestrator from the auditor's report). `frame-src` only gets narrower; no new host, spot data or member data. Limit: both players still receive the viewer's IP address when they load. Real playback not verified.
+
 ## Log
 - 2026-12-22 refiner: created from Scott's 18:25Z wording; read on `origin/main` at `5fca45fa`, no spec run, YouTube not reachable from here
 - 2026-12-22 judge: approve (gate 1 round 1): 4 observable criteria with Verify paths, one PR, no migration, no hard stop; the content security policy only loses a host. Judge added criterion 4 (Vimeo `dnt=1`), kept the landing page's host budget to one swapped host, and added S2F-162, S2F-165 and S2F-167 to the overlaps. No tests run, and neither YouTube nor Vimeo was reachable
@@ -104,6 +107,7 @@ from our server).
 - 2026-12-23 reviewer: approve (round 2) PR 430 on its own at `1c2a335b`, main `85343cba`: 0 findings, our lines unchanged, nothing new on main frames `www.youtube.com`; `CI gate` green on that head
 - 2026-12-23 qa: pass (round 3) at `1c2a335b` (PR 430 alone, main `85343cba`): all 4 criteria, desktop and phone; real playback still not tested
 - 2026-12-23 risk-scorer: `1c2a335b` (PR 430 alone, main `85343cba`): auto_merge/low, changed lines 1/1, 0 gaps, no hard stop, `CI gate` success; visual review due on this head, no privacy audit on the card
+- 2026-12-23 visual: pass (round 2) at `1c2a335b` (PR 430 alone) against main `85343cba`: no visible change on the landing page or video posts, desktop and phone, light and dark; placeholder players on both sides, real players not seen
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -199,29 +203,28 @@ History: round 1 pass at e4ea37b9; batch A (PR 437) pass at aee1f63f and a46a1e4
 **Not run:** `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); system specs here. No tests added, nothing pushed. Screenshots: `/tmp/qa171/shots/`.
 
 ## Visual
-Round 1, 2026-12-22. Head `e4ea37b9`, baseline `d7f2b7eb` (the PR's base; `main` has moved on since). Same scratch database and port for both.
+Round 2, 2026-12-23. PR 430 alone, head `1c2a335b`, baseline main `85343cba`. Same scratch database and port for both.
+History: round 1 (2026-12-22) pass at `e4ea37b9` against `d7f2b7eb`.
 
 Verdict: pass
 
-**Real players not seen.** The network refuses YouTube and Vimeo. In the player captures the same plain blue "PLACEHOLDER PLAYER" page stood in for them on both sides, so this covers the frame's place, size and styling, and that the policy lets it load. It does not cover how the real players look or whether they play.
+**Real players not seen.** The network refuses YouTube and Vimeo, so a plain blue "PLACEHOLDER PLAYER" page stood in for both on main and on the branch. This covers the frame's place, size and styling, and that the page's policy lets it load. It does not cover how the real players look or whether they play.
 
 Viewports: desktop (1280) and phone (Pixel 7, 412). Seeded data has no video posts, so I added three (YouTube, YouTube Short, Vimeo).
 
 | Check | Pages | Result |
 | --- | --- | --- |
-| Each player scrolled into view, light and dark | landing, the three posts, all three in the feed's Videos tab | Placeholder visible in all 28 captures; branch files byte-identical to main; two comparison runs passed |
-| Full page, light and dark | the same, plus the feed's All tab | 24 of 24 passed twice, no pixel difference allowed; no policy violation; no sideways scroll; frame sizes equal |
-| Standard suite (1% threshold; frames, maps and charts masked) | `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, the three posts, the Videos tab | 28 of 28 passed twice |
+| Each player scrolled into view, light and dark | landing, the three posts, all three in the feed's Videos tab | placeholder visible every time; branch files byte-identical to main |
+| Full page, light and dark | the same, plus the feed's All tab | no pixel difference allowed, none found; no policy violation, no sideways scroll |
+| Standard suite (1% threshold; frames, maps and charts masked) | `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, the three posts, the Videos tab | 28 of 28 passed, twice |
 
-- Control: on the landing page a frame from a host the policy does not list shows as an empty box, so a blocked player would have been noticed.
-- The full-page captures leave players below the fold blank on both sides (including the landing one), so the scrolled captures are the evidence for the players.
-- The onboarding tour was hidden in the scrolled captures; it covers the first feed post in the others, on both sides.
+The first two rows are one run of 44 tests; it passed twice.
 
-Differences (all under the suite's threshold, found by comparing files; no intended change, no breakage):
-- noise: `/profiles`, both viewports: anglers of equal rank swap places. The order is seeded from the sign-in time, which differs per run; the layout is the same.
-- noise: `/trips`, phone: 8 pixels. Cause not traced; the card does not touch that page.
+Differences (both under the suite's threshold; no intended change, no breakage):
+- noise: `/profiles`, both viewports: two more runs of main differ from the baseline too.
+- noise: `/trips`, phone: 8 pixels at the bottom edge of the top bar. Two more runs of main show the same 8.
 
-Screenshots (this checkout, not committed): `tmp/visual/S2F-171/` with `frames/` (players), `embeds/` (full page), `main/` and `branch/` (standard suite), `control/`, `scripts/`.
+Screenshots (this checkout, not committed): `tmp/visual/S2F-171-164-r2/embeds-171-branch/baseline/` (branch), `tmp/visual/S2F-171-164-r2/embeds/baseline/` (main), `tmp/visual/S2F-171-164-r2/suite-171-branch/baseline/` and `tmp/visual/S2F-171-164-r2/suite/baseline/` (standard suite), `tmp/visual/S2F-171-164-r2/scripts/`.
 
 ## Risk
 Round 3, 2026-12-23, this card alone (PR 430), head `1c2a335bfc04f472e950a6e3718a99dd4f27d1f3`, base `origin/main` `85343cba8ccdabea311d01f12b9dcda074ef90b0`.

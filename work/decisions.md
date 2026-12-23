@@ -565,3 +565,4 @@ the bottom. Format:
 - 2026-12-23 orchestrator: Scott chose "Merge PR 425 only" at 13:30Z (card). Covers one merge, PR 425; 430 and 407 need a new yes.
 - 2026-12-23 orchestrator: merged PR 425 (S2F-168) at 13:42Z as 85343cba, on Scott's card answer of 13:30Z; all checks on f0942fd6. Rollback target v285 (c956b125).
 - 2026-12-23 release-watcher: S2F-168 (85343cba) released as v286 at 13:45:47Z; gate 51347501309 success, Sentry watch healthy to 14:17:48Z; Sentry shows no error events since before the release and traces could not be read (403), so receipt of traces and the missing Referer are unconfirmed live.
+- 2026-12-23 orchestrator: S2F-171 (PR 430) passed every check at 1c2a335b; S2F-164 (PR 407) passed all but CI gate, red on I-150 (order-dependent spec main has too). No re-run; its catch-up after 430 gets fresh checks. Scott asked on a card about merging 430, then 407.

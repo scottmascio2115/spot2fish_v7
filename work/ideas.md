@@ -956,3 +956,21 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: replace the token in those fields, with a spec that reads the event sent for a page view and for an error.
 - Value: medium  ·  Effort: S
 - Risks: none known. Ship before `catch_share_link` goes past `admins`.
+
+## I-150: The spot seeder spec fails when another test leaves a job behind
+- Kind: health
+- Source: reviewer (S2F-164, PR 407, 2026-12-23), reproduced on main with CI's order (seed 48286)
+- Status: new
+- Problem: `spec/lib/starter_feed/spot_seeder_spec.rb:23` expects no `GeocodeSpotJob` in the queue but lacks the `:active_job` tag, so it also counts jobs left by an earlier test. It turned the CI gate of PR 407 red and can hit any branch by chance.
+- Proposal: add `:active_job` to that `describe`. The reviewer tried it on main in the same order and all 71 tests passed.
+- Value: high  ·  Effort: S
+- Risks: none known.
+
+## I-151: The admin AI usage page fails the contrast check when its chart is empty
+- Kind: health
+- Source: qa (S2F-164, 2026-12-23), seen locally; cause not confirmed
+- Status: new
+- Problem: `/admin/ai_usage` failed the light-theme accessibility gate on `#chart-2` (contrast 2.84, needs 4.5) when run without the Skipper journey. Probably the faint "No data" text of an empty chart.
+- Proposal: confirm the cause, then give the empty state a readable colour and test the page with no data.
+- Value: low  ·  Effort: S
+- Risks: none known.
