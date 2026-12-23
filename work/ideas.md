@@ -1450,3 +1450,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: flatpickr's mobile instance throws in buildMonthSwitch on `setDate` with a date in the next year. The trips journey e2e fails on mobile from 2026-12-23 until 2027-01-01, blocking every CI gate.
 - Evidence: run 51205902394, job 158160157851 (batch PR 438, but main is affected too).
 - Status: picked (card S2F-185)
+
+## I-139: Sentry has received no error events since 2026-12-17 17:21Z, though cron check-ins arrive
+- Problem: post-deploy Sentry watches since 12-17 had no error signal to judge; a broken error path would look "healthy".
+- Evidence: catch-share thread's release-watcher, 2026-12-23 (v286 watch). Check-ins still arrive, so the DSN reaches Sentry; error capture (before_send filtering, sampling, environment, or the initializer change on main 12-22) is the suspect.
+- Next: once PR 441 is live, trigger /admin/sentry_test and confirm the event arrives; if not, triage config/initializers/sentry.rb.
+- Status: new (health, urgent: it blinds every release watch)
