@@ -262,19 +262,20 @@ Not tested: a real iPhone, Safari, a phone going to sleep, XCUITest on this code
 ## Conflicts
 Verdict: resolved
 
-2026-12-23, merge of origin/main c956b125 (S2F-204, PR 445) into the branch. No conflicts and no hand edits. New head cc4998c2.
-History: first catch-up of this card.
+2026-12-23, merge of origin/main 1f294148 (S2F-180, 181, 183, 184, 187 and the voice check) into the branch. No conflicts and no hand edits. New head c5df657c, pushed.
+History: first catch-up merged main c956b125, head cc4998c2, not clean (both sides changed `e2e/journeys.spec.ts`); later catch-ups are in `## Dev`.
 
-Files both sides changed, merged by git:
-- `docs/app_map.yml`: main added the notes for the "Catches sent late" admin panel; this card added its own files and notes. Both kept.
-- `e2e/journeys.spec.ts`: main added five lines to the admin dashboard journey; this card changed two bite mode lines and added its offline journeys. Both kept. This card's own lines are the same before and after; only the hunk line numbers moved by 5.
+File both sides changed, merged by git:
+- `docs/app_map.yml`: main updated the entries for its own cards; this card added its own files and notes. Both kept.
 
-Quick checks on cc4998c2: `bin/verify --fast`, `bin/lint`, the card's Vitest specs (117) and the bite mode, offline queue and admin specs all green. Journeys "bite mode" and "admin: dashboard": 20 of 20 green on desktop and mobile, run with the installed Chromium 1243 in place of the revision Playwright asks for (1259, not installed here).
+The new cop that wants a reason on every `rubocop:disable` does not affect this card: its diff adds no such directive. bootsnap 1.27.1 installed with `bundle install`.
 
-Catch-up: not clean
-- old base a428f581ff10d94a1732c5f203a20c28b4373772, old head 296be49cbe741d84618dabbad6205657dd70c1ec, new main c956b1258473bdf54125d442b7134049f6603584, new head cc4998c2efc51ccb1217d913609fef5844d08c80
-- main changed e2e/journeys.spec.ts, which the card's diff touches
-- the card's diff of e2e/journeys.spec.ts differs after the catch-up
+Quick checks on c5df657c: `bin/verify --fast` (3187 examples, 236 Vitest), `bin/lint`, and the card's request and service specs (97 examples) green. `bin/e2e` not run here.
+
+`CI gate` on c5df657c: red, only for XCUITest (iOS UI run 51415294884). No macOS runner took it on either attempt and 0 steps ran. Everything else that applies passed, Playwright included. Not re-run by me.
+
+Catch-up: clean
+- old base 623ff3f74d34057b0ce7d7a941b5fc720ae9bee5, old head dc880898d05ff04a5ab57e964ff97a80834d412a, new main 1f29414801daff4918e65105bd12b9573c4181cd, new head c5df657c1bbbd50e808188e0a2b678c86ad6f96e
 - (registry docs/app_map.yml changed on both sides: allowed)
 
 ## Visual
