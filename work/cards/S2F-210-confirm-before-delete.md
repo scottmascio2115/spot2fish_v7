@@ -63,3 +63,40 @@ One tap on "Delete catch" (app/views/catches/edit.html.erb:13), "Delete" (app/vi
 - bin/e2e: not runnable locally; in CI "delete catch asks first", "delete spot asks first", "delete trip asks first" passed on journeys-desktop and journeys-mobile, and the existing spots, trips and S2F-130 catch journeys passed.
 - Files: app/views/catches/edit.html.erb, app/views/spots/edit.html.erb, app/views/trips/show.html.erb, docs/feature_flags.yml, docs/app_map.yml (notes for spots/trips/catches), e2e/journeys.spec.ts, spec/requests/{catches,spots,trips}_spec.rb, spec/system/{catches,spots,trips}_spec.rb.
 - For the reviewer: flag off passes `"turbo-confirm": nil`, which Rails omits, so the markup is byte-for-byte the old link (pinned by the attribute-set examples). The existing spots and trips journeys now answer the dialog explicitly through a new `answerDeleteConfirm` helper (Playwright would auto-dismiss it otherwise); the S2F-130 journey only had its comment updated. Overlap: S2F-185 / PR 446 also touches e2e/journeys.spec.ts.
+
+## Review
+Round 1 (2026-12-23), main 5ee046d2, head aeb82c69 (merge-base 5ee046d2).
+
+Verdict: approve
+
+Findings: none blocking.
+
+Checks:
+- Criteria 1-3: the three views add `data-turbo-confirm` with the card's copy, gated by `FeatureFlag.enabled?(:delete_confirm, current_user)`. Request specs assert the copy (red first recorded), system specs accept and dismiss inside the existing `across_viewports` blocks, and e2e journeys "delete catch/spot/trip asks first" dismiss (record kept, URL unchanged) then accept (record gone). The existing spots, trips and S2F-130 journeys now answer the dialog explicitly.
+- Criterion 4: flag-off examples stub `FeatureFlag.enabled?` for `:delete_confirm` only (the documented pattern in lib/feature_flag.rb) and pin the exact attribute set, so markup with the flag off is unchanged. They were green before the code, which is expected for a "renders as before" pin, and the pair kills a mutant that always or never adds the confirm.
+- Criterion 5: entry in docs/feature_flags.yml, class ui; flag_registry_spec was red before the views read it.
+- No controller, route, schema, auth or deletion-scope changes. Scope matches the card. app_map notes updated for spots, trips and catches; no new files. Idea I-096 is Source: loop (not untrusted). No coverage skips, mutation entries or disabled checks.
+- CI gate on aeb82c69: success.
+- Test-first: 7b6ef6f0 (tests + registry) comes before ce56723f (views); `Red first:` lines are present. The system and e2e reds were not seen locally (no browser) and are disclosed.
+
+Optional:
+- The flag-plus-copy ternary appears three times in long ERB lines. A small helper (e.g. `delete_confirm_data(kind)`) would be easier to retire when the flag is removed.
+- The card's Design decisions say `button_to`, but the three controls are `link_to` with `data-turbo-method`. The implementation is correct; only the card's wording is off.
+
+Review-only principles: 1 ok (no coordinates or location text added) · 2 n/a · 3 n/a (no disabled checks added) · 4 n/a · 5 ok (no new failure path; confirm is client-side before the request) · 6 n/a · 7 n/a · 8 n/a · 9 ok (the stub replaces the flag, not the view under test) · 10 n/a (no new way to see content) · 11 ok (system specs run inside across_viewports; e2e ran on journeys-desktop and journeys-mobile) · 12 ok
+
+## QA
+Round 1 (2026-12-23), head aeb82c69, worktree /home/user/wt/S2F-210 (test DB spot2fish_test_s2f210_qa). No tests added, nothing committed or pushed.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | Delete catch asks first; dismiss keeps, accept deletes | pass | CI Playwright job 158825222130: "delete catch asks first" passed on journeys-desktop and journeys-mobile (asserts the exact copy, dismiss leaves the URL and logbook unchanged, accept deletes and the URL then reads "Record not found"); S2F-130 catch journey green. CI RSpec (system) 158825221262: 302 examples, 0 failures, including "keeps the catch when the confirm is dismissed" and the accept_confirm example. Locally: spec/requests/catches_spec.rb (all, including the existing destroy examples) green |
+| 2 | Same for Delete (spot) | pass | CI: "delete spot asks first" passed on desktop and mobile; the existing spots journey (accepts through answerDeleteConfirm) green; system spots dismiss/accept green. Locally: spec/requests/spots_spec.rb green |
+| 3 | Same for Delete trip | pass | CI: "delete trip asks first" passed on desktop and mobile; the existing trips journey green; system trips dismiss/accept green. Locally: spec/requests/trips_spec.rb green |
+| 4 | Flag off: buttons render as today | pass | Request examples "renders without a confirm, as before, with delete_confirm off" pin the exact attribute set (catch: href/class/data-turbo-method; spot and trip: plus data-method/rel) and "asks ... with delete_confirm on" checks the copy. Inverting the ternary or hard-coding the confirm would fail one of the pair. Extra ad hoc check (in /tmp, not committed): with FEATURE_DELETE_CONFIRM=admins, a member gets no confirm and an admin gets it, so the per-user gate is wired to current_user; a non-creator trip member sees no Delete link |
+| 5 | Listed in docs/feature_flags.yml, class ui, starts off | pass | Entry present (class ui, added 2026-12-23, code globs, metric); spec/agent_loop/flag_registry_spec.rb 7/7 green. "Starts off": the registry stores no stage by design; FeatureFlag returns off when FEATURE_DELETE_CONFIRM is unset outside test. bin/flag status not run (it reads production config) |
+
+Other checks: SPEC_CLOCK utc-midnight, month-end, year-end and leap-day all green for the new request examples (6/6 each). No `:app` variant templates for these views (the iOS shell shows turbo_confirm natively, out of scope). Signed-out and other-user access are unchanged (no controller or route diff). CI gate success on aeb82c69, including Tests accompany code and Changed JS lines are tested. No file in the diff is in config/mutation.yml. Local system/e2e not run (Chrome/chromedriver mismatch), so those results come from CI.
+Ran: `bin/verify --fast` (pass) and `bin/spec-for --no-system` over the three views and docs/feature_flags.yml (1292 examples, 0 failures).
+
+Verdict: pass
