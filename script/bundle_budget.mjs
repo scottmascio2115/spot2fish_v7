@@ -3,7 +3,7 @@
 //
 // Weighs what a deploy ships: the JavaScript bundles built exactly as
 // `NODE_ENV=production yarn build` builds them (esbuild.config.mjs, minified)
-// and the stylesheet as `yarn build:css` builds it, each gzipped at level 9,
+// and the stylesheets as `yarn build:css` builds them, each gzipped at level 9,
 // which is what the asset pipeline writes next to every file and what a
 // browser downloads. Nothing is written to disk.
 //
@@ -28,6 +28,8 @@ export const BUDGETS = {
   "frame_missing.js": 300,
   "application.css": 21_000,
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
+  "blog.css": 700,          // /blog only, likewise
+  "catch_share.css": 600,   // /c/<token> only, likewise
 }
 
 const gzipped = (bytes) => gzipSync(bytes, { level: 9 }).length
@@ -51,7 +53,7 @@ export async function measure() {
     const output = Object.entries(result.metafile.outputs).find(([path]) => basename(path) === name)?.[1]
     return { name, raw: file.contents.length, gzip: gzipped(file.contents), detail: heaviest(output) }
   })
-  for (const name of ["application", "agentic_flow"]) {
+  for (const name of ["application", "agentic_flow", "blog", "catch_share"]) {
     const css = sass.compile(`app/assets/stylesheets/${name}.scss`, { style: "compressed", loadPaths: ["node_modules"] }).css
     sizes.push({ name: `${name}.css`, raw: Buffer.byteLength(css), gzip: gzipped(Buffer.from(css)), detail: "" })
   }

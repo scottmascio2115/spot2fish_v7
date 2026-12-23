@@ -1,4 +1,6 @@
 <%= render 'private_address' %>
+<%# Tracked "dynamic", not "reload": the 404 of a dead link does not have it. %>
+<% content_for :stylesheets, stylesheet_link_tag('catch_share', 'data-turbo-track': 'dynamic') %>
 <%# No name in the <title>: page_title escapes it a second time. %>
 <% content_for :title, "Shared #{@share.species.downcase} catch" %>
 <% content_for :og_title, @share.title %>

@@ -1137,6 +1137,7 @@ features:
       - app/services/catch_share.rb
       - app/services/catch_share/*.rb
       - app/views/catch_shares/**
+      - app/assets/stylesheets/catch_share.scss
       - app/assets/stylesheets/components/_catch-share.scss
       - app/assets/stylesheets/components/_share.scss
       - app/javascript/controllers/share_controller.js
@@ -1165,6 +1166,8 @@ features:
       data-turbo=false. CatchShare.link? spots a share link by its signature,
       with no query; posts use it to keep no copy of the catch (S2F-167).
       A signed-out visit to a working link remembers signup ref catch_share.
+      The page's styles are a stylesheet of its own (catch_share.scss); the Share
+      button's (_share.scss) stay in application.css.
       Throttled at 120 a minute per address, photo included (rack_attack.rb).
       Photo: only with a `safe` PhotoScreening row for the current file, no row
       means not shown. /c/<token>/photo asks every rule again and sends the
@@ -1230,6 +1233,7 @@ features:
       - app/javascript/controllers/blog_view_controller.js
       - db/migrate/20261221010000_create_blog_page_views.rb
       - app/views/blog/**
+      - app/assets/stylesheets/blog.scss
       - app/assets/stylesheets/components/_blog.scss
       - content/blog/**
     specs:
@@ -1245,6 +1249,8 @@ features:
       when its PR merges (published: true); BlogPost#problems lists format
       problems and the spec fails on any. Markdown is rendered with HTML
       filtered and sanitized.
+      Its styles are a stylesheet of its own (blog.scss), linked by both views
+      and tracked "dynamic", so Turbo visits in and out stay Turbo visits.
       View counts: the page sends a beacon (blog_view_controller.js) to POST
       /blog/views or /blog/:slug/views after it loads, so publicly cached pages
       still count and crawlers without JavaScript never do. BlogController#view
