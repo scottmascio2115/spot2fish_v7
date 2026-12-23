@@ -1,7 +1,7 @@
 ---
 id: S2F-211
 title: Blocks hide comments both ways, and trophy cards hide a spot under review
-status: in_review
+status: ready_to_release
 idea: I-135
 branch: card/S2F-211-blocks-hide-comments-both-ways
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, feed, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: 449
 ---
 
@@ -111,3 +111,71 @@ pr: 449
   - `Trophy#public_spot?` is false for everyone, the owner included, while the spot is under review.
   - The four trophy list paths now preload `catch: { spot: :reports }`. A new trophy list surface must do the same, or prosopite will raise.
   - `comments/_count` still counts without `visible_to` (out of scope).
+
+## Review (round 2)
+History: round 1 `changes` (two findings: no Playwright coverage for criteria 1-3; `config/mutation.yml` edit was gate_integrity).
+
+Verdict: approve
+
+Reviewed `git diff 1f294148 392727c9` (merge-base with origin/main `1f294148`, head `392727c9`). `CI gate` on `392727c9`: completed, success. Local run of `spec/requests/block_hides_comments_and_reviewed_trophy_spots_spec.rb`, `spec/models/comment_spec.rb` and `spec/models/trophy_spec.rb`: 58 examples, 0 failures. `bin/risk-score` reports `auto_merge`, with no hard stop.
+
+Round 1 findings:
+1. Resolved. `e2e/journeys.spec.ts` has two new checks:
+   - The social journey now asserts that the fan's comment shows on `/feed?type=posts` and `/posts/<id>` before the block and is gone from both after the fan blocks the author. This covers criterion 1, the blocker-to-blocked direction. The old one-way scope would fail it, because the author's `blocked_user_ids` does not hold the fan.
+   - The new "trophies: a reported public spot is redacted on its trophy card" test asserts that the spot name and city are present before the report and replaced by "Private spot" after it, for a crew member and for the owner. This covers criterion 3, and it would fail without the `Trophy#public_spot?` change.
+   - Criterion 2 is the existing behaviour and stays covered by the request-spec guards.
+2. Resolved. `config/mutation.yml` is no longer in the diff (identical to main), and the CI mutation jobs are green.
+
+The backdoor changes are test-only and outside gate_integrity:
+- `e2e/support/backdoor.rb` aborts unless `Rails.env.test?` and `E2E_REAL_BACKENDS=1`, and listens on 127.0.0.1 only.
+- No route, initializer or production config loads it.
+- `e2e/support/**` matches none of the gate_integrity patterns in `script/agent_loop/risk_score.rb`. Only `e2e/tsconfig.json` and `playwright*.config.ts` are listed there, and neither is touched.
+- `report` now also takes `spot_id`. `trophy_catch` builds a catch at the angler's own spot (`user.spots.find`) and uses a committed house asset with `skip_photo_moderation`.
+
+Findings: none.
+
+Optional:
+- The e2e tests went in after the code they cover. That was unavoidable, because round 1 asked for them after the code had landed. Each one would fail on the pre-change code (reasoned above), and the unit and request specs were committed red first (a021411b, a371d01b, before aab12f55).
+- `comments/_count` still counts without `visible_to`, so a comment count can include hidden comments. The card puts this out of scope; it is worth an idea.
+
+Review-only principles: 1 ok (a spot under review now hides more, never less; the e2e asserts no name or town) · 2 ok (FeedSources and ProfileTimeline only add a preload to existing scopes that are already filtered) · 3 n/a (no disabled checks) · 4 n/a · 5 n/a · 6 ok (preload only, no change to recency or seed) · 7 n/a · 8 n/a · 9 ok (the new specs fail without the change; nothing under test is stubbed) · 10 ok (this change extends Block to both directions; Reportable now reaches trophy cards) · 11 n/a (no new UI) · 12 ok
+
+## QA
+History: 2026-12-23 QA round 1 on `392727c9`: pass.
+
+I checked out head `392727c9` (the same as origin) in /home/user/wt/S2F-211 and left the worktree unchanged. My extra checks are in a scratch spec, /tmp/qa_s2f211/qa_s2f211_spec.rb, which I did not commit (13 examples, all green on the branch). Test DB: `spot2fish_test_s2f211_qa`.
+
+| # | Criterion | Result | Evidence |
+|---|-----------|--------|----------|
+| 1 | B blocked A: B's comments hidden from A on feed card top comments and in the comments list | pass | Dev's request spec, "when the commenter has blocked the viewer": feed card, comments list and post thread. Dev's comment_spec visible_to examples. My scratch spec extends this to trophy threads, the trophy and spot comments lists, and spot/trophy feed cards on the All, spots and catches tabs. It also shows the comments again after an unblock, hides them once for a mutual block, and still shows them to a third angler. e2e "social: …block" passed in CI Playwright on desktop and mobile. |
+| 2 | A blocked B: B's comments stay hidden | pass | Dev's request spec, "when the viewer has blocked the commenter" (the guard group). Existing comment_spec one-way example. |
+| 3 | Trophy on a public spot under review is redacted for non-owners (no name, city/state or coordinates) | pass | Dev's trophy_spec "is false when … under review" and the request spec (trophy case, trophy page, Catches tab, profile). My scratch spec checks every trophy card on those 4 pages plus the All feed for 3 things: no spot name or town, no `href` to the spot, and no lat/long digits. It also checks that the owner and an admin see "Private spot", and that only the spot with a dismissed report is named again. e2e "trophies: a reported public spot is redacted" passed in CI on desktop and mobile. The card never printed coordinates before or after the change. `public_spot?` is the only gate and is now stricter, so nothing shows more than before. |
+| 4 | Trophy on a public spot not under review renders as today | pass | Dev's "names the spot again once the reports are dismissed" and the dismissed-report unit guards. Existing trophy specs green. My scratch spec checks that a private spot with a dismissed report stays redacted. |
+| 5 | No new per-comment queries; prosopite clean | pass | All the request specs above run under prosopite (raise mode) and pass. I proved prosopite enforces this: with the branch's trophy.rb but main's preloads (trophies_controller, feed_sources, profile_timeline), 10 examples raised `Prosopite::NPlusOneQueriesError` (4 dev, 6 mine). The comment_spec memo example shows the block graph is read once (2 plucks). |
+
+Proved against main: I made a scratch `git worktree` with the 5 app files at origin/main, then removed it. 9 of my 13 examples failed there: every new-behaviour example. The 4 guards passed (unblock, mutual block, third angler, private spot).
+
+Time: I ran the card's specs (request, comment_spec, trophy_spec; 58 examples) under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. All were green, and the new request spec freezes the clock (`travel_to`).
+
+PR checks on `392727c9`: CI gate, Tests accompany code, RSpec (system and non-system), the 4 mutation jobs and Playwright e2e (244 passed; 1 skipped, the unrelated mobile bundle-budget gate) are all success.
+
+Ran here: `bin/verify --fast` (passed) and `bin/spec-for --no-system` over the 13 changed files (3035 examples, 0 failures, 63 pending: Azurite storage, which needs the environment). I did not run system specs or e2e locally because of the Chrome/chromedriver mismatch; those results come from CI.
+
+Notes, not blockers:
+- `comments/_count` still counts the hidden comments, so a card can say "3 comments" and list 2. The dev flagged this and it is out of scope; worth an idea.
+- An admin also sees "Private spot" on a trophy while its spot is under review. That is harmless and in line with "may only hide more".
+
+Verdict: pass
+
+## Risk
+History: 2026-12-23 round 1 on `392727c9`: auto_merge/medium.
+
+Verdict: auto_merge
+
+- Head `392727c9`, base origin/main `1f294148`. `bin/risk-score` exit 0: tier medium, 22 structural points (feed +10 for `app/services/feed_sources.rb`, size +12; 13 files, 351 lines).
+- Changed-line coverage: 100% (7/7); the tier needs 90%.
+- Hard stops: none.
+- Gaps: none.
+- `CI gate` on `392727c9`: completed, success; no failed check runs (RSpec system and non-system, Playwright e2e and the 4 mutation jobs succeeded).
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 6500 examples, 0 failures, 63 pending (the tail of the log shows Azurite not reachable). System specs were not run locally (cloud session); they rely on `CI gate`.
+- Sanity check of the script, no raise: the trophy card's spot name and place are behind `public_spot?` (`app/views/trophies/_trophy.html.erb:45`), the trophy-beaten mailer and job state they never read a spot, and the changed comment scope and spot check only hide more.

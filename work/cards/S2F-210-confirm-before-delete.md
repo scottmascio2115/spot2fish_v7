@@ -1,7 +1,7 @@
 ---
 id: S2F-210
 title: Deleting a catch, spot or trip asks "are you sure?" first
-status: in_review
+status: ready_to_release
 idea: I-096
 branch: card/S2F-210-confirm-before-delete
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: 448
 ---
 
@@ -100,3 +100,17 @@ Other checks: SPEC_CLOCK utc-midnight, month-end, year-end and leap-day all gree
 Ran: `bin/verify --fast` (pass) and `bin/spec-for --no-system` over the three views and docs/feature_flags.yml (1292 examples, 0 failures).
 
 Verdict: pass
+
+## Risk
+Verdict: auto_merge
+
+Round 1 (2026-12-23), head aeb82c698751427f2e2b25bca6b000e87b735f8a, base origin/main 1f294148. `bin/risk-score` exit 0.
+
+- Tier: medium, 26 structural points: spot_privacy +20 (app/views/spots/edit.html.erb), size +6 (12 files, 270 lines).
+- Changed-line coverage: 100% reported, but 0/0 measurable lines (the app changes are ERB only); the tier needs 90%. The evidence for the views is the flag-on and flag-off request examples for all three pages, plus the system and e2e specs.
+- Gaps: none.
+- Hard stops: none. The new docs/feature_flags.yml entry (delete_confirm, class ui, off by default) raised no gate_integrity stop.
+- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, system specs cannot start Chrome): 6487 examples, 0 failures, 63 pending; line coverage 98.27%. System specs rely on CI.
+- CI: `CI gate` success on aeb82c69; RSpec (system), RSpec (non-system) and Playwright e2e success.
+- Sanity check: no raise. The spot_privacy factor comes from the file path; the diff only adds a confirm attribute to the Delete link and renders no coordinates or location text. No controller, route, schema or deletion-scope change.
+- Note for merge: origin/main is one commit ahead of the merge-base (#450, Gemfile.lock only, no file in common with this branch). PR 446 (S2F-185) also touches e2e/journeys.spec.ts.

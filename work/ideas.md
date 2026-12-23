@@ -1472,3 +1472,12 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: stream the species list on create, update and destroy; re-rank the "before" catches by the measure used after the save, or leave out the "was" part when the measure changes. Request and system specs for both.
 - Value: medium  ·  Effort: S
 - Risks: owner-only surfaces; keep the crew chip ranked on public catches only. Touches schema: no. iOS: no.
+
+## I-170: Comment counts still include comments hidden by a block or a review
+- Kind: health
+- Source: loop (S2F-211 review + QA, 2026-12-23)
+- Status: new
+- Problem: `comments/_count` counts every comment, while `Comment.visible_to` now hides comments across a block in both directions, so a card can say "3 comments" over a list of 2.
+- Proposal: count through `Comment.visible_to(viewer)` (batched in `CommentPreload`, no per-card query), with request specs in both block directions.
+- Value: low · Effort: S
+- Risks: N+1 on feed cards if not batched.
