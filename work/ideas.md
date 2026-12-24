@@ -1377,7 +1377,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: extend the cop to push/next with a negative argument. gate_integrity (Scott).
 
 ## I-126: Order-dependent spec failures from leftover Redis-outage clients and unordered Spot.near
-- Source: S2F-184 dev/review (2026-12-22). `spec/sentry/request_reporting_spec.rb:138` sees an extra Redis::CannotConnectError event after an earlier Redis-outage example (seed 61375). Related to I-120.
+- Source: S2F-184 dev/review (2026-12-22). `spec/sentry/request_reporting_spec.rb:138` sees an extra Redis::CannotConnectError event after an earlier Redis-outage example (seed 61375). Related to I-120. Seen again in S2F-205 QA (2026-12-24, seed 54472): `spec/sentry/request_reporting_spec.rb:140`, with and without that card's new examples, and once `spec/sentry/error_context_spec.rb:84`; the extra event was not confirmed to be the Redis one.
 - Proposal: reset the Redis client / Rack::Attack store after outage examples in a shared after hook.
 
 ## I-127: SSRF guard treats other reserved 0000::/8 addresses as public

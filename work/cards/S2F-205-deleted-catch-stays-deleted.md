@@ -1,7 +1,7 @@
 ---
 id: S2F-205
 title: A catch you deleted stays deleted when your phone sends it again
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-162             # also covers I-156
 branch: card/S2F-205-deleted-catch-stays-deleted
 depends_on: [S2F-200]   # released; does not wait for S2F-201 to S2F-203
@@ -14,9 +14,9 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [migration, spot-privacy, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
-pr: null
+attempts: { review: 1, qa: 0, tests: 1, conflicts: 0, refine: 0 }
+risk: more_tests/high
+pr: 461
 ---
 
 ## Why
@@ -79,3 +79,166 @@ There is no e2e test because no page changes. The phone side has its journeys in
 ## Log
 - 2026-12-24 refiner: created from I-162 and I-156, per the judge's ruling of 2026-12-24
 - 2026-12-24 judge: approve (with the Judge: lines above; the developer follows them)
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/461 (head `cc6a6a16`, base `f7c7a08f`)
+
+Quick checks, 2026-12-24: `bin/verify --fast` passed (3300 examples, 0 failures), `bin/lint` passed, `bin/tests-accompany-code` passed, `bin/test-hygiene` clean, brakeman 0 warnings, `bin/changed-lines-coverage --only ruby` 56 of 56 lines and 24 of 24 arms. The new and edited spec files (all but the parameter filter and upgrade-path ones) also pass with `SPEC_CLOCK` at `utc-midnight`, `month-end`, `year-end` and `leap-day`; the "same moment" examples passed 6 runs in a row. No JavaScript change, so no `yarn test:coverage`. `bin/e2e`: nothing added, no page changes.
+`CI gate`: green on `cc6a6a16`
+
+**Proof of failure (judge)**, `bin/rspec spec/requests/catch_client_uuid_spec.rb -e "same moment"` with `in_turn` edited, then restored (run on `98ea3f29`, which had 7 such examples; there are 8 now):
+- `uncached` taken out: 3 of 7 fail. Both "delete and resend ... asked before the first copy was saved and deleted" examples (bite mode: expected `already_saved`, got `saved`; page form: the catch card instead of the deleted notice), and "undo and create ... when the undo goes first" (got `saved`).
+- Lock taken out: 2 of 7 fail. "undo and create ... when the undo goes first" (expected `already_saved`, got `saved`) and "... when the create goes first" (expected 0 catches, got 1).
+
+**Answers to review round 1** (commit `cc6a6a16`; tests, plus a rewrapped comment in `client_catch.rb`; no behaviour change). Each rule was broken by hand, `client_catch_spec` and `catch_client_uuid_spec` run (97 examples), then restored; both files pass on the current code.
+1. Live catch first: new `client_catch_spec` example ".repeat looks for the live catch first, so a delete between its two looks is not missed". With the lookups swapped it is the only failure: `expected nil to be a kind of ClientCatch::Repeated`.
+   Correction: "when the resend arrives before the delete is finished" proves only that a delete writes the record. It fails without the `Catch` callback, and passes without the lock and without `uncached`. It says nothing about the order of the lookups.
+2. The callback takes no lock: new "same moment" example "undo and logbook delete at the same moment both succeed and leave no catch". With the lock taken in the callback it is the only failure: `ActiveRecord::Deadlocked: PG::TRDeadlockDetected`.
+Optional 1 (comment) done; optional 2 (no rate limit on undo) left as it is. After the change the "same moment" examples passed 6 runs in a row, and both files pass at the four `SPEC_CLOCK` values.
+
+**Red first** (commit `caa30390`, before any app code; `bin/rspec <file>`):
+- catch_client_uuid_spec, the four ways of deleting: expected `already_saved`, got `"result" => "saved"`
+- "a deleted uuid is confirmed before suspension ...": expected 200, got 403
+- "a page form that repeats a deleted uuid ..." (HTML, Turbo, iOS): `Catch.count` changed from 0 to 1
+- "has no side effects when it is sent again": expected want_to_try true, got false
+- "an undo that arrives first stops the late create": `Catch.count` changed from 0 to 1
+- "a deleted uuid never comes back ...", "another angler's deleted uuid ..." (2), "undo of a form catch's uuid ...": `uninitialized constant DeletedCatchUuid`
+- "a catch without a uuid ...": `ClientCatch does not implement: in_turn`
+- "at the same moment": "undo goes first" got `["removed", nil]`; the other four stopped on `ClientCatch` lacking `repeat` or `remember_deleted`. These stopped on the missing methods, so the proof of failure above is the better evidence for them.
+- "a new uuid for the same fish is saved after a delete": passed before the code too. It guards criterion 3 against blocking too much.
+- account_deletion_spec, deleted_catch_uuid_spec (whole file), request_reporting_spec, catch_spec: `uninitialized constant DeletedCatchUuid` (one catch_spec example: `ClientCatch does not implement: remember_deleted`)
+- client_catch_spec "repeats": `undefined method 'repeat'` / `'once'` / `'undo'` for module ClientCatch
+- recurring_tasks_spec: `key not found: "prune_deleted_catch_uuids"`
+- filter_parameter_logging_spec: got the UUID, expected `[FILTERED]`
+- verify_data_spec: `deleted_catch_uuids: unexpected new table; teach this check about it`
+- create_deleted_catch_uuids_spec: `uninitialized constant CreateDeletedCatchUuids`
+- client_catch_spec "writes the UUID into no SQL text" was added after the code (see the second point below), so it has no red run.
+
+**Files**: `app/services/client_catch.rb` (`repeat`, `once`, `undo`, `remember_deleted`, `in_turn`), `app/models/deleted_catch_uuid.rb`, `app/models/catch.rb`, both concerns, `catches_controller.rb`, `bite_mode_controller.rb`, migration `20261224100000_create_deleted_catch_uuids.rb`, `db/schema.rb`, `config/recurring.yml` (daily, 4:37am), `filter_parameter_logging.rb`, `script/upgrade_path/verify_data.rb`, `docs/app_map.yml`, specs.
+
+**For the reviewer**
+1. The card says Sentry's controller breadcrumbs carry parameters (I-159). With the installed sentry-rails 7.3.0 they carried none in this spec's requests: `params` is dropped. The filter is added as asked, and I-159 may be out of date.
+2. That SDK also masks literals in SQL text (a UUID put there on purpose arrived as `'?'`), so `request_reporting_spec` cannot notice a UUID in our SQL. The extra client_catch_spec example checks the SQL itself.
+3. `ClientCatch.once` raises `Repeated` when the check under the lock finds the UUID. `rescue_from` answers it after the transaction has ended, so nothing is rendered under the lock.
+4. `NEW_TABLE` in `verify_data.rb` is now an `/x` regex, to stay within the line length.
+5. "Want to try" is cleared after the save's transaction, as before, not under the lock.
+
+## Review
+Verdict: changes
+
+Round 3, 2026-12-24, head `d71420a5`, base (main) `1b987bb3`. The code and tests are fine. The only thing in the way is a red `CI gate`, caused by the runner and not by this diff.
+
+Findings:
+1. `CI gate` failed on `d71420a5` (`docs/ci.md`: red is never a pass). The one failed check is "Mutants of the critical files are killed (4/4)", job 159372843624. It stopped after 20 seconds in "Initialize containers": Docker Hub refused all three pulls of `postgres:16.6`, so no mutant and no test ran. The same check passed on `27d7929b`, whose diff is identical.
+   Done: the failed job re-run and `CI gate` green on `d71420a5`. No code change and no new review of the diff needed; the verdict is then approve.
+
+Diff identity: same. Old range `f7c7a08f4ccb2e5694d17d79b2b914db3db12dc0..27d7929b13bb3ae8fa8286ba747b8af06bbb2e19`, new range `1b987bb3cc8cda39734710af5d2a2e19151c9dcf..d71420a54cc15c69c30551b224f63ebeeada7f72`. `bin/catch-up-check` says clean, and a plain compare of the two diffs without `index` lines is identical too. Main brought in 16 files, all under `work/`.
+
+QA delta `cc6a6a16..27d7929b`: three new examples, 67 lines added and 0 removed in `bite_mode_spec.rb` and `catches_spec.rb`, so no existing example was edited. On `d71420a5` the two files plus the five card spec files give 342 examples, 0 failures. Each new example fails when its rule is broken: undo no longer remembering (the first), the `Catch` callback off (second and third), a "Logged" line on `already_saved` (first and second), the "already saved" notice instead of the deleted one (third).
+
+History: round 1 (`98ea3f29`) `changes`, 2 findings: no test for "live catch first", none for "the callback takes no lock". Round 2 (`cc6a6a16`) `approve`: both fixed, each new example fails when its rule is broken (`client_catch_spec.rb:100`, `catch_client_uuid_spec.rb:311`).
+
+Checked in round 1 on `98ea3f29`, still true (no app code has changed since, only a comment):
+- Lock: taken first in its own transaction, on creates and undos with a UUID only, and gone before anything is rendered (`Repeated` is answered by `rescue_from`, after the rollback). No caller has a transaction open; if one did, the lock would last until that one ended. A hash collision only makes two saves wait for each other. The checks after it are fresh statements at the default isolation level, so they see what the last holder committed.
+- Overlaps of undo and delete (three ways), two undos and two deletes on real connections, by a throwaway probe, three runs: no error, no catch, one record each.
+- The developer's proof repeated: without `uncached` 3 examples fail, without the lock 2, without the second look 3 request examples and 1 unit. The "same moment" examples passed 5 more runs in a row.
+- Paths that delete a catch: logbook, both undos, admin removal and the smoke-account purge all run callbacks. Nothing uses `delete` or `delete_all` on catches, `Spot` nullifies and `Fish` restricts. Account deletion skips the callback (its test fails if the condition is removed) and the foreign key clears the rows.
+- Tests came first: `caa30390` alone gives 56 failures over eight of the changed spec files. Later edits loosen one assertion, the Sentry breadcrumb value; it is disclosed, and the UUID's absence is still asserted.
+
+Optional:
+1. An undo now stores a row for any well-formed UUID, and that route has no rate limit. Signed-in only and pruned after 8 days, like unthrottled creates today, so not blocking. Left as it is.
+
+Review-only principles: 1 ok, 2 n/a, 3 ok (one `Security/Eval` disable in `recurring_tasks_spec.rb`, reason true), 4 n/a, 5 ok (the deleted answer is a stream that closes the form), 6 n/a, 7 n/a, 8 ok (no backfill), 9 ok (the new stub only times the delete; the real lookups run), 10 ok (only the angler's own catches), 11 n/a (no new UI), 12 ok
+
+## QA
+Verdict: pass
+
+Round 1, 2026-12-24, head `cc6a6a16`. No commits added. All six criteria pass, and the S2F-201 failure is gone with both branches together. "Live" below means requests to a running app with its own database and real sign-ins.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | A resend of a deleted catch logs nothing | pass | The three named examples. Live: deleted from the logbook, by both undos and by an admin, then resent as bite mode (also with the UUID in capitals) and form JSON: always 200 `already_saved`, no catch, no word about a delete. Suspension is covered by the named example only. Page form in Chromium, desktop and phone size: notice shown, form closed, no card; with the iOS user agent: redirect carrying the notice, no catch. Screenshots |
+| 2 | Undo first, and the same moment | pass | The four named examples; the 8 "same moment" examples 6 runs in a row. Live races: undo and create 150, delete and two resends 150, undo, delete and resend 100: no catch left, no error, no deadlock. Undo of a form catch: `removed`, catch kept, nothing remembered |
+| 3 | Real fish are still saved | pass | The three named examples; `bite_mode_spec` and `catches_spec` unedited and green. Live: a new UUID, and another angler with a deleted UUID, are saved. In the browser the same species tapped again after a delete is logged |
+| 4 | Remembered 8 days, pruned daily | pass | The named unit, recurring-task and request examples, including exactly 8 days, one second more, and 7 days with the prune in between |
+| 5 | Account deletion | pass | Both named examples. Live: the account and its remembered UUID are gone, the other anglers' records stay |
+| 6 | Only angler, UUID and time; UUID nowhere else | pass | The named examples. Live: nine admin pages without a UUID; parameters logged as `[FILTERED]`; the only log lines with a UUID were development's SQL debug lines, which production's `info` level does not write |
+
+**With S2F-201** (`cc6a6a16` plus `594ce813` in a throwaway worktree, queue flag on, desktop and phone size). The only merge conflict is in `docs/app_map.yml`: keep both notes.
+- One phone, every reply lost, catch deleted in the logbook, signal back: 4 of 4 stay deleted. Deleted on a second device: 4 of 4. A save that lands after its own undo (I-156): 4 of 4. The phone gets `already_saved`, stops waiting and shows no error.
+- The same three journeys with this card's server code taken out: 6 of 6 fail, the server answers `saved`. So they do reproduce the bug.
+- Ordinary use: 50 of 50 journeys (all bite mode ones, delete, "asks first", "Want to try", and the three above), 413 Vitest and 354 Ruby examples green.
+- Queue flag off: main's own bite mode, delete and "Want to try" journeys, 10 of 10.
+
+Findings, none blocking:
+1. Merge note: whichever of PR 446 and PR 461 merges second has the `docs/app_map.yml` conflict above.
+2. Cosmetic: when the deleted catch was the only one, the page form's notice leaves an empty white card until the next page load, because the opened form had replaced the "no catches" text. Nobody can reach it before S2F-203.
+
+Checks: the 12 spec files (424 examples) green at the normal clock and at utc-midnight, month-end, year-end and leap-day. `bin/verify --fast` and `bin/spec-for --no-system` on the card's files: exit 0, 3300 examples, 0 failures, 63 pending. On GitHub `CI gate`, `Tests accompany code` and the mutation checks are green on this head; `bin/mutation-test` was not run here (`catch.rb` is a subject).
+
+Not tested: a real iPhone, Safari, the native shell showing the notice, production's own logs and Sentry, a real 8-day wait.
+Screenshots: `/home/user/wt/S2F-205/tmp/qa/S2F-205-round1/`. The throwaway worktree and databases are removed; nothing was pushed.
+
+**Risk gaps closed**, 2026-12-24, head `27d7929b` (tests only, on top of `cc6a6a16`; no existing example edited). Both gaps in `## Risk` have request examples in the controllers' own specs:
+- `bite_mode_spec.rb` "an undo that arrives before its create stops the late create" and "a resend after the undo logs nothing and has no Logged line"
+- `catches_spec.rb` "when the form that logged the catch is sent again logs nothing and says the catch was deleted"
+
+Each was seen to fail, then the app code was restored: with the app files as on main all three fail (`Catch.count` 0 to 1); without remembering in `ClientCatch.undo` only the first; without the `Catch` callback the second and third; with a "Logged" line added to `already_saved` the first two; with the "already saved" notice the third.
+Checks: both files 201 examples, 0 failures, also at the four `SPEC_CLOCK` values; `bin/lint` and `bin/verify --fast` passed (3303 examples, 0 failures). `bin/risk-score`: `auto_merge`, tier high, 75 points, changed lines 56 of 56.
+`CI gate`: green on `27d7929b`. A later local `bin/spec-for --no-system` run (seed 54472) had 2 failures, `request_reporting_spec.rb:140` and `error_context_spec.rb:84`, each with one Sentry event too many. The same seed again fails only the first, with or without these examples, so they are not the cause. It looks like the known order-dependent flake I-126 (extra Redis event); main was not run with this seed.
+
+## Risk
+Verdict: more_tests
+
+Round 1, 2026-12-24, head `cc6a6a16`, diff against `origin/main` `1b987bb3` (only `work/` changed since base `f7c7a08f`). First scoring, no earlier rounds.
+
+- Tier high, 75 structural points: auth 20 (the two controller concerns), schema 15, config 15 (`filter_parameter_logging.rb`, `recurring.yml`), size 25 (931 lines, 23 files).
+- Changed-line coverage 100% (56/56), tier needs 95%. No uncovered lines.
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, Chrome cannot start): 6572 examples, 0 failures, 63 pending. System specs rest on `CI gate`.
+- CI: `CI gate` success on `cc6a6a16`, no failed check run (`RSpec (system)` success). PR 461 is open and mergeable (`clean`).
+
+Gaps (both from `bin/risk-score`, `request_spec_not_updated`: a high-tier change needs the controller's own request spec updated in this PR). The behaviour is exercised in `spec/requests/catch_client_uuid_spec.rb`, which the script does not count for these controllers. Add new examples only: criterion 3 keeps the existing ones unedited.
+
+1. `app/controllers/bite_mode_controller.rb` (`undo_named_by_phone`, lines 70-72; `log_catch`, lines 91-95; no uncovered lines): add request examples to `spec/requests/bite_mode_spec.rb`, as JSON with a `client_uuid`: a named undo followed by its late create logs nothing and answers `already_saved`; a named create, undo, then resend of the same UUID answers `already_saved` with no catch and no "Logged" line.
+2. `app/controllers/catches_controller.rb` (`create`, `save_catch` at line 58; no uncovered lines): add a request example to `spec/requests/catches_spec.rb`: a page form carrying a `client_uuid`, its catch deleted with `DELETE /catches/:id`, then the same form sent again logs nothing and shows the deleted notice.
+
+Hard stops: none.
+- `user_data_deletion`, judged on the diff: no existing table, column or stored row is dropped or newly deleted. `DeletedCatchUuid.prune!` (`app/models/deleted_catch_uuid.rb:15`, run daily by `config/recurring.yml`) does a `delete_all`, only on the new table's own records (angler id, UUID, time) older than 8 days; the script's scope would not look there. The foreign key's `on_delete: :cascade` (migration line 32) removes only those records with their account. The undo's `destroy!` (`app/services/client_catch.rb:77`) deletes what the old controller line did: the signed-in angler's own bite-mode catch with that UUID. `drop_table` is in `down` only (line 25); per `## Migrations`, do not run it with a code rollback.
+- `gate_integrity`: no listed gate file changed, no test skipped or deleted. `script/upgrade_path/verify_data.rb` adds the new table to the upgrade check's known new tables (it must still be empty); that file is not on the hard-stop list.
+- `billing`, `secrets`, `app_store`: nothing in the diff. The advisory lock adds no paid service.
+
+No raise beyond the script.
+
+## Migrations
+Verdict: pass (2026-12-24, head `98ea3f29`, base `f7c7a08f`; first run)
+
+**Script:** `bin/migration-guard --base origin/main`: pass, 1 migration, exit 0.
+
+**Findings** (none blocks; 1 is older than this card)
+1. `db/rollback_safety.yml:14` pins `954fc19c`, but production is `f7c7a08f` (Heroku v298, `bin/release-watch current`). The green `Rollback safety` run on this head checked out `954fc19c`, so CI did not boot the live release. `bin/ci-upgrade-path:45` defaults to the same old sha. The live release was checked by hand below. Safe pattern: set `deployed_release`, `deployed_schema_version` and `DEPLOYED_SHA` to the running release after a deploy that stays.
+
+**Read of the migration** (`db/migrate/20261224100000_create_deleted_catch_uuids.rb`): one new, empty table; no backfill, no column change. The FK (ON DELETE CASCADE, validated) is inside the CREATE TABLE; the unique index is a second statement on the new table, so it needs no concurrent build. Adding the FK blocks writes to `users` (sign-in updates them) while it waits for its lock: at most 5s per attempt, 20 attempts, then the release fails.
+
+**Round trip** (scratch database, dropped)
+- load `origin/main` schema, then `db:migrate`: ok
+- committed `db/schema.rb` matches: ok
+- `db:rollback STEP=1`: ok; dumped schema equals base (version line aside): ok
+- migrate again, schema matches: ok
+- rerun with the version row removed: ok; with the table left without its unique index: ok, index rebuilt
+- migrate while another session held a write lock on `users` for 14s: ok on the third attempt
+
+**Production's release (`f7c7a08f` code) on the migrated schema:** 271 examples, 0 failures (its account deletion, catch_client_uuid, bite_mode and catches request specs, plus 4 temporary ones).
+- Deleting a catch from the logbook works, with a record for that UUID present; the old code writes no record.
+- Deleting an account with remembered UUIDs works: the database removes that angler's rows and keeps other anglers'.
+
+**What a Heroku rollback leaves behind**
+- The table, its index, sequence and FK, the rows, and version `20261224100000` in `schema_migrations`. Rows are not pruned while the old code runs; account deletion still removes them.
+- The old code ignores the table: a resend of a deleted UUID logs the fish again (confirmed, bite mode), as production does today. Deletes made while rolled back are never recorded. Keep `offline_catch_queue` off while rolled back.
+- Do not run `db:rollback` with a code rollback: `down` drops the table and every record.
+- Redeploying needs no schema step; the next daily prune removes expired rows.
+
+**Not checked:** production's database itself (its size, locks, long transactions); a booted production-mode `f7c7a08f` server, or old and new side by side; admin removal of a reported catch on the old code; Solid Queue dropping the `prune_deleted_catch_uuids` task on rollback (a prune job already queued at that moment would fail on the old code, which has no `DeletedCatchUuid`).
+
+## Privacy
+- 2026-12-24 orchestrator: 98ea3f29..cc6a6a16 changes only a comment under app/ and adds two specs, so this audit and `## Migrations` carry over to cc6a6a16.
+- 2026-12-24 privacy-auditor on f7c7a08f..98ea3f29: 0 findings. Only user id, UUID and deletion time are stored; nothing in logs, Sentry or admin; the foreign key clears the records on account deletion. For S2F-203: send `client_uuid` in the request body, never in a query string.
