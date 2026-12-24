@@ -1474,5 +1474,5 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 
 ## I-153: rdoc 8.2.0 for GHSA-f2h7-gh53-jh39 / GHSA-r7hm-9qmr-qfh4
 - Source: orchestrator (advisory reported by the blog post thread, confirmed by local bundle-audit 2026-12-24)
-- Status: picked (S2F-189)
+- Status: done (shipped via PR 452, d770072b)
 - Every CI run now fails bundle-audit on rdoc 8.1.0. One-line lockfile bump.
