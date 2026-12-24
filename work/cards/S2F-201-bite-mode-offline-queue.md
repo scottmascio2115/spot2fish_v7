@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 2, qa: 0, tests: 0, conflicts: 2, refine: 0 }
-risk: null               # re-score on the next head
+risk: auto_merge/medium
 pr: 446
 ---
 
@@ -203,6 +203,18 @@ For the reviewer:
 
 ## Review
 Verdict: approve
+
+Catch-up check, 2026-12-24, head 2638d7b5. Findings: none. The round 6 verdict is kept.
+Diff identity: same
+- old: 43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb..3dadace3f9980649951a4741ad19d545166800d4
+- new: 1ff45dca9b6d050452b9a5566343c58056ef0077..2638d7b5c0242499dd504c1b4d336715c25b1ec0
+- `bin/catch-up-check`: `Catch-up: clean`, exit 0. A separate `diff` of the two diffs without `index` lines is empty (26 files, `docs/app_map.yml` included).
+- The merge commit's tree is exactly git's automatic merge of 3dadace3 and 1ff45dca (c5f44385). Main brought only #456, nine record files under `work/`; none is in the card's diff, and outside `work/` the old and new heads are the same.
+- **`CI gate` had not finished on 2638d7b5** at 07:33 UTC: Playwright and RSpec (non-system) were running, XCUITest was queued, nothing had failed. It must be green on 2638d7b5 before the merge. On 3dadace3 the gate ended red; the only check there that did not pass was Storage production mode (cancelled, job 159236374199), which is green on 2638d7b5.
+
+Review-only principles (carried over from round 6, the diff being the same): 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok, 12 ok
+
+Earlier rounds, as written then:
 
 Round 6, 2026-12-24, head 3dadace3. Findings: none.
 - old: d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9..058b6252a3e89da176b3fddc0bbe30cfbbb2300d
@@ -410,17 +422,21 @@ Waiting state, new shots of this head: `/mnt/project-files/feature-loop-2026-12-
 - LOW 3 app/javascript/controllers/offline_bite_controller.js:54-64: `confirmed()` renders tally_html without checking whose request it was. Fix: in sender.js call `page.confirmed` only when `currentQueue()?.angler === queue.angler`.
 
 ## Risk
-Verdict: red
+Verdict: auto_merge
 
-- **Why red: `CI gate` is `failure` on head c5df657c** (check run 158869659599). The only other check that is neither success nor skipped is XCUITest (app + dev server), `cancelled` (job 158880325046): "The job was not acquired by Runner of type hosted even after multiple attempts". No test failed, but XCUITest has not run on this head, so the gate is not passed.
-- **What would change it:** the script's verdict is `auto_merge`. This becomes `auto_merge` only once XCUITest runs and `CI gate` is green on c5df657c. If XCUITest or the gate fails when it does run, it stays `red`. A new head needs a new score. Nothing here is for QA to close.
-- **XCUITest matters here:** the branch changes the bite page and both application layouts, which the iOS app renders. Per `## Dev`, XCUITest last passed on cc4998c2, before the round 3 to 5 changes.
-- **Script** (`bin/risk-score --base origin/main --head HEAD`, origin/main 1f294148): `auto_merge`, exit 0. Tier **medium**, 35 structural points: `ios_contract` +10 (`app/views/layouts/application.html+app.erb`), `size` +25 (26 files, 2856 lines). Hard stops: none.
+Head 2638d7b5c0242499dd504c1b4d336715c25b1ec0, origin/main 1ff45dca9b6d050452b9a5566343c58056ef0077, 2026-12-24.
+
+- **Script** (`bin/risk-score --base origin/main --head HEAD`): `auto_merge`, exit 0. Tier **medium**, 35 structural points: `ios_contract` +10 (`app/views/layouts/application.html+app.erb`), `size` +25 (26 files, 2856 lines).
 - **Changed-line coverage:** Ruby 11/11 (100%), tier needs 90%. `bin/changed-lines-coverage`: Ruby 11/11 lines and 6/6 branch arms, JS 249/249 lines and 166/166 branch arms.
-- **Local runs on c5df657c:** full `bin/rspec`, system specs included: 6802 examples, 0 failures, 63 pending; 98.30% of lines. `yarn test:coverage`: 413 tests passed. `bin/e2e` not run by me; Playwright passed in CI.
-- **Sanity check:** no raise. No new public page, no coordinates or spot names added to storage or answers (`queue.js` keeps the spot id only). The two assertions changed in place are the ones the judge's lines allow.
+- **CI:** `CI gate` `success` on this head (check run 159273982166, 07:53Z). XCUITest, Playwright, RSpec and Vitest passed; the only other conclusions are `skipped` "Already passed on its pull request?" jobs.
+- **Local runs on this head:** full `bin/rspec`, system specs included: 6852 examples, 0 failures, 63 pending; 98.30% of lines. `yarn test:coverage`: 413 tests passed. `bin/e2e` not run by me.
+- **I-162 (a deleted catch is logged again on a resend): no raise.** The defect is real and no test covers it. `ClientCatch.find` (`app/services/client_catch.rb:31`, not changed by this PR) knows a UUID only while its catch exists; this PR adds the sender that can resend it. With `offline_catch_queue` off from release, the bite page keeps nothing on the phone, so there is nothing to resend. It is not a gap QA can close with a test: a correct test would fail until the code changes.
+- **What the verdict does not cover:** turning the flag on, admins included, makes I-162 reachable, and turning it off again still sends what is already waiting. Neither the flag entry nor card S2F-202 names I-162; the flag entry's conditions (S2F-202 to S2F-204) could all be met with it unfixed.
+- **Sanity check:** no other reason to raise. No new public page, and `## Privacy` covers the same diff (3dadace3): 0 high, 0 medium, 3 low.
 - **Gaps:** none.
 - **Hard stops:** none.
-- **For the orchestrator, not scored:** `## Privacy` records only c956b125..cc4998c2. App code changed after that range (`application_helper.rb`, `sender.js`, `offline_bite_controller.js`, `bite_mode_session.rb`, bite views).
 
-History: round 1 (c5df657c): red, `CI gate` failed (XCUITest got no runner); script `auto_merge`, medium, 35 points, 0 gaps.
+History: round 1 (c5df657c): red, `CI gate` failed (XCUITest got no runner); round 2 (2638d7b5): auto_merge, medium, 35 points, 0 gaps.
+
+## Release
+- 2026-12-24 08:18Z releaser: NOT merged. The pre-merge checks held on 2638d7b5, but the Claude Code auto mode classifier denied the merge command for PR 446 ([Destructive or Unwanted Actions]). Not retried. Production: Heroku v297, commit 1ff45dca9b6d050452b9a5566343c58056ef0077 (the rollback target if it is merged while that is still live).
