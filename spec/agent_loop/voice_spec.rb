@@ -131,6 +131,15 @@ RSpec.describe AgentLoop::Voice do
       expect(out.string).to include('FAIL', 'long_words', '0 of 1 match')
     end
 
+    it 'passes a post that quotes a blog post title AiTells would refuse' do
+      title = AgentLoop::AiTells.blog_titles(voice.root).find { |t| t.include?('deep dive') }
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, 'post.md')
+        File.write(path, "#{approved('less-local-compute')}\nI called it #{title}.\n")
+        expect(cli(path)).to eq(0)
+      end
+    end
+
     it 'fails on a phrase AiTells refuses, a missing file and an option' do
       Dir.mktmpdir do |dir|
         path = File.join(dir, 'post.md')

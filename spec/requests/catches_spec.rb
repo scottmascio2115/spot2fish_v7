@@ -623,6 +623,29 @@ RSpec.describe 'Catches', type: :request do
         get edit_catch_path(catch)
         expect(response).to have_http_status(:ok)
       end
+
+      # S2F-210 (delete_confirm): Delete catch asks first; with the flag off the link is as before.
+      describe 'the Delete catch link' do
+        let(:catch) { create(:catch, user: user, fish: fish, spot: spot) }
+        let(:delete_link) { response.parsed_body.at_css(%(a[href="#{catch_path(catch)}"][data-turbo-method="delete"])) }
+
+        it 'asks "Delete this catch?" before deleting with delete_confirm on' do
+          get edit_catch_path(catch)
+
+          expect(delete_link.text).to include('Delete catch')
+          expect(delete_link['data-turbo-confirm']).to eq("Delete this catch? This can't be undone.")
+        end
+
+        it 'renders without a confirm, as before, with delete_confirm off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:delete_confirm, anything).and_return(false)
+
+          get edit_catch_path(catch)
+
+          expect(delete_link.text).to include('Delete catch')
+          expect(delete_link.attributes.keys).to contain_exactly('href', 'class', 'data-turbo-method')
+        end
+      end
     end
 
     describe 'POST /catches' do

@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'date'
+require 'yaml'
+
 module AgentLoop
   # What Scott's blog posts and LinkedIn posts must never contain: phrases that
   # make writing read as machine-written (Scott, 2026-12-20: posts must read as
@@ -21,9 +24,25 @@ module AgentLoop
       'hype emoji' => /[\u{1F680}\u2728\u{1F525}\u{1F4A1}]/
     }.freeze
 
-    def self.found(text)
+    # Scott words his own titles, so the stock words and phrases don't apply to
+    # one that is quoted whole (post 5 is "Part 2: A deep dive into ..."). The
+    # employer rule and the rest still do.
+    TITLE_EXEMPT = ['stock AI word', 'stock AI phrase'].freeze
+    POSTS = 'content/blog/*.md'
+
+    def self.found(text, titles: [])
+      untitled = titles.reduce(text) { |rest, title| rest.gsub(title, '') }
       PATTERNS.filter_map do |name, re|
-        "#{name}: #{text.scan(re).flatten.compact.first || text[re]}" if text.match?(re)
+        checked = TITLE_EXEMPT.include?(name) ? untitled : text
+        "#{name}: #{checked.scan(re).flatten.compact.first || checked[re]}" if checked.match?(re)
+      end
+    end
+
+    # The titles of the posts in content/blog.
+    def self.blog_titles(root)
+      Dir.glob(POSTS, base: root).filter_map do |path|
+        front = File.read(File.join(root, path), encoding: Encoding::UTF_8)[/\A---\s*\n(.*?)\n---\s*\n/m, 1]
+        front && YAML.safe_load(front, permitted_classes: [Date])['title']&.to_s
       end
     end
   end
