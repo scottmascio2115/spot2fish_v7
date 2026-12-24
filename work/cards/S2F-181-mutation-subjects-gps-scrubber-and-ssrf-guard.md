@@ -1,7 +1,7 @@
 ---
 id: S2F-181
 title: The GPS scrubber, its PNG re-signer and the link-preview SSRF guard are mutation-test subjects, so a weakened spec fails CI
-status: in_checks
+status: released
 idea: I-102             # with I-103 (and the mutation results of I-104's batch): the config/mutation.yml half that S2F-142 and S2F-144 left out
 branch: card/S2F-181-mutation-subjects-gps-scrubber-and-ssrf-guard
 depends_on: [S2F-127, S2F-142, S2F-144, S2F-180]  # S2F-127/S2F-142 arrive in batch PR 411, S2F-144 is PR 402 (stacked on 411); S2F-180 changes public_page_fetcher.rb, so its survivors are measured after it

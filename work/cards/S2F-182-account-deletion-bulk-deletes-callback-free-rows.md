@@ -188,13 +188,16 @@ Other checks: SPEC_CLOCK utc-midnight, month-end, year-end and leap-day: 59/59 e
 Verdict: pass
 
 ## Risk
-Verdict: hard_stop
-History: round 1 (this one), head 2648acf6 scored against origin/main 7d1dca60.
+History: round 1: head 2648acf6 against origin/main 7d1dca60, hard_stop/high, 6/6 lines, no gaps.
 
-- Tier high, 62 structural points: auth +20 (`app/models/user.rb`), skipper_ai +15 and raw_coordinates +15 (`app/models/chat.rb`; the latter is a false match on the word "long" in a comment), size +12 (8 files, 358 lines). The tier is high without the false match too (47).
-- Changed-line coverage 100% (6/6), tier needs 95%.
-- Gaps: none. Without the approved stop the verdict would be auto_merge.
-- Hard stop (raised by the scorer; the script printed `auto_merge`, exit 0, because its delete-data patterns only cover `db/` and `lib/tasks`):
-  1. user_data_deletion: the account-deletion cascade changes from `destroy` to `delete_all` in `app/models/user.rb:12,21-22,29,35`, `app/models/chat.rb:7`, `app/models/concerns/follow_graph.rb:13,15` and `app/models/concerns/blocking.rb:12,14`. Scott approved 2026-12-22T14:34Z ('Should I go ahead with these five? yes').
-- CI: `CI gate` success on 2648acf6 (26 success, 5 skipped, none failed; mutants 1/4 to 4/4 green).
-- Coverage run: `bin/rspec` without system specs (no Chrome in a cloud session), 5828 examples, 0 failures, 63 pending. System specs rest on `CI gate`. The old `coverage/` folder was not removed (the removal was refused by a safety check); instead the run had its own SimpleCov name and only that entry was passed to `bin/risk-score --coverage`.
+Verdict: hard_stop
+
+- Head 7d2f3c5a (clean catch-up of main a290526f, diff identity same), PR 419, scored 2026-12-23 against origin/main a290526f (the merge base).
+- Tier: high. 62 structural points: auth +20 (`app/models/user.rb`), skipper_ai +15 and raw_coordinates +15 (`app/models/chat.rb`; the latter is a false match on the word "long" in a comment), size +12 (8 files, 358 lines). The tier is high without the false match too (47).
+- Changed-line coverage: 100% (6/6), tier needs 95%.
+- Gaps: none. Without the stop the verdict would be auto_merge.
+- Hard stop (raised by the scorer; the script again printed `auto_merge`, exit 0, with no hard stops, because its delete-data patterns only cover `db/` and `lib/tasks`):
+  1. user_data_deletion: the account-deletion cascade changes from `destroy` to `delete_all` in `app/models/user.rb:12,21-22,28,35`, `app/models/chat.rb:7`, `app/models/concerns/follow_graph.rb:13,15` and `app/models/concerns/blocking.rb:12,14`. The card records Scott's approval at 2026-12-22T14:34Z; he presses merge himself.
+- Local specs: `bin/rspec` without system specs (cloud session, no Chrome): 6169 examples, 0 failures, 63 pending. System specs rely on `CI gate`.
+- `CI gate` on 7d2f3c5a: completed success; no failed check runs ("RSpec (system)" success, mutants 1/4 to 4/4 success).
+
