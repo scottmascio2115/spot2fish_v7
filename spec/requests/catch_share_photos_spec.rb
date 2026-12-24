@@ -258,6 +258,24 @@ RSpec.describe 'Shared catch photo', type: :request do
     end
   end
 
+  # What storage or the database refuses because the photo changed under the
+  # request is one more closed link, not a server error.
+  describe 'a photo that changes while the request is being answered' do
+    include ActiveJob::TestHelper
+
+    let!(:blob) { attach_screened_photo(shared_catch) }
+
+    # ScrubPhotoLocationJob writes the new file first and its checksum second.
+    it '404s between the two steps of a location scrub, and shows the photo once the scrub is done' do
+      scrubbed = PhotoLocationScrubber.scrub(blob.download)
+      blob.service.upload(blob.key, StringIO.new(scrubbed), checksum: Digest::MD5.base64digest(scrubbed))
+      expect_no_photo
+
+      ScrubPhotoLocationJob.perform_now(blob.id)
+      expect_photo
+    end
+  end
+
   # Every rule of the page (S2F-160, criterion 2), asked again for the photo.
   # Each starts from a photo that is served, so it is the rule that closes it.
   describe 'when the link does not work' do
