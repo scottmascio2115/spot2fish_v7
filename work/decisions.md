@@ -572,3 +572,4 @@ the bottom. Format:
 - 2026-12-24 orchestrator: CI on f559c48a red only because Docker Hub refused the postgres:16.6 pull in "Jobs run inside Puma (single mode)"; commented on PR 407. Fresh checks come with the last catch-up.
 - 2026-12-24 orchestrator: S2F-164 (PR 407) passed every check at d7ad7a95 on main 87835a6b, CI gate green 03:43Z. Merges on Scott's 12-23 16:18Z approval once 447's watch ends.
 - 2026-12-24 orchestrator: merged PR 407 (S2F-164) at 04:09Z as 8b39db92, on Scott's card answer of 12-23 16:18Z. Rollback target v292 (87835a6b).
+- 2026-12-24 release-watcher: S2F-164 (8b39db92) released as v293 at 04:12:52Z; gate 51507138626 success, Sentry watch healthy to 04:44:09Z; no Sentry test error has arrived (0 events in 24h), so error receipt is still unproven.

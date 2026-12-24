@@ -1,7 +1,7 @@
 ---
 id: S2F-160
 title: A shared catch link opens a no-login page for that catch, and stops working the moment the catch should be hidden
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-160-public-catch-share-page
 depends_on: [S2F-150, S2F-163]   # S2F-150 (PR 386) adds app/helpers/catches_helper.rb, named in the flag entry; S2F-163 adds remember_signup_ref
@@ -114,6 +114,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 conflict-resolver: batch B (PR 440) caught up with batch A `a46a1e43` and main `a290526f` (PR 438): head `e623edc7`; one conflict, `spec/services/personal_bests/change_spec.rb`, both sides' examples kept; `application.css` limit back to 21,000 (it is 20,853); quick checks and journeys pass, trips included; catch-up not clean
 - 2026-12-23 reviewer: approve in batch B (PR 440, round 2, head `e623edc7`), 0 findings: `CI gate` green with iOS UI; catch-up with main `a290526f` leaves this card's lines unchanged
 - 2026-12-23 risk-scorer: batch B (PR 440, head `e623edc7`, base `a46a1e43`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 150/150, 0 gaps, `CI gate` success; for Scott to merge, after PR 437
+- 2026-12-24 conflict-resolver: batch B (PR 440) merged with `main` `8b39db92`, head `5902bbc5` pushed, PR base now `main`. One real conflict (`app/controllers/catches_controller.rb`); a catch sent twice (S2F-200) keeps its Share button. Catch-up not clean; quick checks and mapped browser tests passed.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -213,28 +214,28 @@ Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIU
 - Judge's Back-button note: closed for every link on the page and its 404 (read in code, not reproduced in a browser with real analytics).
 
 ## Conflicts
-Verdict: resolved (2026-12-22, main `6410a451` merged into the branch as `5bb9f466`)
+Verdict: resolved
 
-History: round 1, main `32868fd3` merged as `42110f1d`. Round 2, main `95300df5` as `9c3a1f43`. Round 3, main `7d1dca60` as `51edae23` (`e2e/journeys.spec.ts` conflicted, both sides kept) plus `882c0f22`, one spec line naming the `catch_shares/ip` throttle for main's new guard. Round 4, main `5fca45fa` as `59c3df1c`. Round 5, main `d7f2b7eb` as `baa0291e`, catch-up clean. All resolved; 1 to 4 not clean. Round 6, this one: S2F-170 (PR 427).
+Batch B (PR 440: S2F-160, 161, 162, 167) merged with `main` `8b39db92`, 2026-12-24. New head `5902bbc5` (merge `4db4ead3` plus one fix commit), pushed normally; the PR's base is now `main`. This card's lines are unchanged.
 
-Git merged every file without a conflict and nothing was edited by hand. This card's added and removed lines are the same before and after in all three files both sides changed:
-- `app/views/layouts/_turbo_meta.html.erb`: main added the tracked `privacy-signal` tag, this card the `turbo-root` tag. Both kept.
-- `e2e/pages.spec.ts`: main added the privacy signal tests, this card the invalid shared-catch link test. Both kept.
-- `docs/app_map.yml`: both sides' notes kept.
+The branch was stacked on PR 437's branch, whose four cards are on main as squash merges. Git's own merge therefore showed 10 conflicts, 9 of them false. The merge was redone from the stack base `a46a1e43`, so main's version of those cards' lines is used as it is. The diff against main holds only the four share cards (67 files) plus the fix (2 more files).
 
-Meaning: S2F-170 wanted no analytics for a browser that sends DNT or GPC, and stored copies kept apart by those headers.
-- Headers: `PrivacySignal` only appends to `Vary`; the share page and its 404 still send `no-store`, now with `Vary` naming both headers. They set no ETag of their own through `cache_listing`. The share page skips analytics with or without a signal.
-- Reload loop: none. Checked in Chromium with a temporary test (not committed), counting requests for a live and a dead link, each header, desktop and phone. With the signal on, opening the link, leaving by a link and pressing Back make one full page request each, and a Turbo visit into `/c/` makes one fetch. If the signal changed since the last page, a Turbo visit to a live link makes one fetch and one full load, then stops.
-- Seen, not changed: a Turbo visit to a dead link (404) does not do that extra reload when the signal has changed, so an analytics script loaded earlier in that tab would stay until the next full load. No page links to `/c/` yet; S2F-162 making those links full page loads (Privacy item 2) covers it here.
+- `app/controllers/catches_controller.rb` (the one real conflict): S2F-200 added `include CatchFormFromPhone`, S2F-162 `include CatchCards`. Both apply. Together the class was 101 lines (limit 100), so `CatchFormFromPhone`, which now calls `CatchCards`, includes it.
+- `app/controllers/concerns/catch_form_from_phone.rb` (S2F-200, no text conflict): a catch sent twice came back without its Share button. It now answers with `respond_with_saved_cards`, as create, update and destroy do. New example in `spec/requests/catch_client_uuid_spec.rb`, seen failing first.
+- `application.css` budget: main still has 21,100, ours stays 21,000; the built file is 20,850 bytes gzipped.
+- rubocop:disable reasons: the four cards add no disable; RuboCop passes on the changed files.
+- `config/routes.rb`, `spec/support/route_access.rb`, `e2e/route_coverage.yml`, both routing sweeps (Sentry test route) and `docs/app_map.yml`: merged by git, both sides' entries kept. `docs/feature_flags.yml`: main's, plus `catch_share_link` (off).
 
-Quick checks on `5bb9f466`: `bin/verify --fast` pass (2,946 examples, 0 failures, 63 pending; 141 JS tests); `bin/lint` pass; this card's specs plus S2F-170's, routing, font loading and blog: 1,356 examples, 0 failures; `bin/e2e` shared-catch journeys and 404 page, "unticking share" and S2F-170's privacy signal tests: 16 passed, setup included, plus the 8 temporary runs. `yarn budget` pass for `application.css` (20.9 kB of 21.0 kB). `CI gate` on this head not read.
+Checks: before the push, the changed specs and their neighbours (2,119 examples, 0 failures, 14 pending), the catch and share specs again on the final code (384, 0 failures), `bin/app-map --check` and `bundle-audit`. After it, `bin/verify --fast` (4,182 examples, 0 failures, 64 pending; 204 JS tests), `bin/lint`, and Playwright on the share, catch, admin, Skipper, blog and gate tests (106 passed, 1 skipped; local Chromium 1243, not CI's 1259). Not run: `spec/system`. `CI gate` on this head not read.
 
 Catch-up: not clean
-Old base `d7f2b7ebad7cf9ffb941a9621676a42e13bebb22`, old head `baa0291efe4c01474b432310e0519125043136f0`, new main `6410a45136fefe575df89ca0803b29acdd0b323e`, new head `5bb9f46659877067274673a3ed57f4c3155866fb`. Reasons from `bin/catch-up-check`:
-- main changed `app/views/layouts/_turbo_meta.html.erb`, which the card's diff touches
-- main changed `e2e/pages.spec.ts`, which the card's diff touches
-- the card's diff of `app/views/layouts/_turbo_meta.html.erb` differs after the catch-up
-- (registry `docs/app_map.yml` changed on both sides: allowed)
+- old base `a46a1e437d29a0fedd8daa28717efb287cad6673`, old head `e623edc702200d3534ae75499a6b89cf253df599`, new main `8b39db9287df7c398412a87786a420c6188d9db4`, new head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`
+- merging the old head with the new main conflicts
+- main changed `app/controllers/catches_controller.rb`, `config/routes.rb`, `e2e/journeys.spec.ts`, `e2e/route_coverage.yml`, `spec/requests/azure_storage_flow_spec.rb`, `spec/requests/catches_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb`, `spec/routing/native_variant_sweep_spec.rb` and `spec/support/route_access.rb`, which the card's diff touches
+- the card's diff of `app/controllers/catches_controller.rb`, `app/controllers/concerns/catch_cards.rb`, `app/controllers/concerns/catch_form_from_phone.rb`, `e2e/journeys.spec.ts`, `spec/requests/catch_client_uuid_spec.rb` and `spec/requests/catches_spec.rb` differs after the catch-up
+- registry `docs/app_map.yml` changed on both sides: allowed
+
+History: rounds 1 to 6 (2026-12-22, S2F-160's own branch, mains `32868fd3` to `6410a451`, last head `5bb9f466`), all resolved; then merged into batch B (PR 440, head `e623edc7`); 2026-12-24 batch B onto main (this one).
 
 ## QA
 Round 2, 2026-12-22, on `5bb9f46659877067274673a3ed57f4c3155866fb` (main `6410a451` in). No tests added, nothing pushed: the head has not moved.

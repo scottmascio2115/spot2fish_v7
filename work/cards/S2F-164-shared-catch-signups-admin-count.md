@@ -1,7 +1,7 @@
 ---
 id: S2F-164
 title: Admins see how many signups came from shared catch links
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-164-shared-catch-signups-admin-count
 depends_on: [S2F-163]
@@ -78,6 +78,7 @@ Privacy audit 2026-12-23, PR 407, head 60208c29 on main 85343cba: **pass**, 0 fi
 - 2026-12-24 qa: pass (round 4) at `d7ad7a95` (PR 407, main `87835a6b`): all 3 criteria, same figures as round 3, both panels right together; `CI gate` green on that head
 - 2026-12-24 risk-scorer: `d7ad7a95` (PR 407, main `87835a6b`): auto_merge/low, changed lines 7/7, 0 gaps, no hard stop, `CI gate` success
 - 2026-12-24 visual: pass (round 3) at `d7ad7a95` against main `87835a6b`: only `/admin` changes, by the new panel; "Catches sent late" identical to main; desktop and phone, light and dark
+- 2026-12-24 release-watcher: **released** as v293 (04:12:52Z, `8b39db92`); post-deploy gate success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51507138626), Sentry watch healthy to 04:44:09Z (weak evidence: no error event since 12-17, no test error seen). The new counts on `/admin` were not viewed live
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -230,3 +231,14 @@ Catch-up: clean
 - old base `d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9`, old head `f559c48aa8f5aaee44d3e4f6fdb0abb5b4f5daad`, new main `87835a6b713a9590728fcde95f47c3ad74f001c7`, new head `d7ad7a95a25029b3f89938c8e7610bb8691f2154`
 
 History: 2026-12-22 and 2026-12-23 merged into batch A (PR 437), no conflicts; 2026-12-23 onto `85343cba` (S2F-204), head `60208c29`, one conflict in `spec/requests/admin_spec.rb`, both panels kept, not clean; 2026-12-24 onto `d770072b`, head `f559c48a`, no conflicts, not clean (`app/services/admin_metrics.rb`, `spec/requests/admin_spec.rb`); 2026-12-24 onto `87835a6b` (this one), clean.
+
+## Release
+- 2026-12-24 merged: PR 407, `8b39db9287df7c398412a87786a420c6188d9db4`, 04:09:15Z.
+- Heroku: v293, created **2026-12-24T04:12:52Z**. Previous and rollback target: v292, commit `87835a6b713a9590728fcde95f47c3ad74f001c7`. No migration, no flag.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51507138626 (curl checks 26 of 26; Playwright 73 passed, including "admin pages are refused to a member").
+- Sentry watch: healthy, no regression reasons, to 04:44:09Z. Foreground windows with the same `--since`: 8 min (5 checks, ended 04:21:42Z), 8 min (5, 04:29:58Z), 8 min (5, 04:38:04Z), 6 min (4, 04:44:09Z).
+- Sentry test error (PR 441, merged 2026-12-23T17:37:07Z): none seen. The project shows 0 error events received in the last 24 hours and the newest listed is 2026-12-17T17:21:34Z. So it is still unproven that an error event gets through. `operations-check` check-ins are ok through 04:40Z.
+- Live, read-only: `/up/ready` ok, `/up/revision` is this commit, signed-out `/admin` redirects to sign-in.
+- Not checked: the two new counts on the admin dashboard (no admin sign-in here; the smoke account is a member).
+- Undone: nothing.
+- Status: released.
