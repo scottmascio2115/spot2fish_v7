@@ -23,7 +23,7 @@ Scott (2026-12-21) wants the posts to build on each other. Start where the last 
 
 - Em dashes. Use a comma, a period or parentheses.
 - Stock words: delve, tapestry, testament to, realm, seamless, robust, leverage, elevate, unlock, supercharge, harness, landscape, ever-evolving, paradigm, pivotal, meticulous, underscore.
-- Stock phrases: "Here's the thing", "Let that sink in", "In today's...", "deep dive", "The result?", "The kicker", "It's not just X, it's Y", "Not only... but also", "In conclusion", "navigating the...".
+- Stock phrases: "Here's the thing", "Let that sink in", "In today's...", "deep dive", "The result?", "The kicker", "It's not just X, it's Y", "Not only... but also", "In conclusion", "navigating the...". (A blog post title quoted whole is fine: Scott words his own titles.)
 - The "X, not Y" closer used as a punchline ("a bug report, not a note"). Once in a long piece at most.
 - Lists of exactly three adjectives or three parallel clauses. Real lists are whatever length they are.
 - Every paragraph ending on a tidy one-line moral.

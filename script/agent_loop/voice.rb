@@ -179,7 +179,7 @@ module AgentLoop
     def matches?(path, out, numbers: false)
       text = read(path)
       prose = self.class.prose(text)
-      found = problems(text) + AiTells.found(prose)
+      found = problems(text) + AiTells.found(prose, titles: AiTells.blog_titles(root))
       out.puts "#{found.empty? ? 'ok  ' : 'FAIL'} #{path}"
       found.each { |problem| out.puts "  - #{problem}" }
       out.puts "  #{summary(prose)}" if numbers
