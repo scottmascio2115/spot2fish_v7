@@ -276,6 +276,8 @@ features:
       default) and lets the angler change it for the session. Behind
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
+      Behind catch_share_link the owner's own public catches carry a Share
+      button (see catch_share).
       Behind share_recheck_note (temporary, S2F-172), anglers with a catch
       shared before the S2F-166 fix see a note on the "All" feed and the
       logbook asking them to check what they share; it opens "Your shared
@@ -283,6 +285,7 @@ features:
     routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /shared_catches, /shared_catches/:id, /shared_catches/note]
     code:
       - app/controllers/catches_controller.rb
+      - app/controllers/concerns/catch_cards.rb
       - app/controllers/bite_mode_controller.rb
       - app/controllers/concerns/client_catch_answers.rb
       - app/controllers/concerns/catch_form_from_phone.rb
@@ -646,6 +649,11 @@ features:
       - spec/javascript/controllers/composer_controller.test.js
       - spec/javascript/controllers/lightbox_controller.test.js
     skills: [frontend]
+    notes: >-
+      Post#previewable_link? decides who fetches, waits for and stores a link
+      preview: web links, never a shared catch (CatchShare.link?), whose card
+      has a fixed title. UnfurlLinkJob also stores nothing when a link
+      redirects to a shared catch.
 
   - id: comments
     name: Comments
@@ -1202,6 +1210,69 @@ features:
       the signal, and layouts/_turbo_meta adds a tracked tag so Turbo reloads
       once when the signal changes.
 
+  - id: catch_share
+    name: Shared catch page
+    summary: >-
+      The no-login page behind a shared catch link, /c/<token>, behind
+      catch_share_link: species, size, date, the angler's display name, and the
+      city and state of a publicly listed spot ("a secret spot" otherwise), and
+      the photo once it passed screening. One 404 page for every link that does
+      not work.
+    routes: [/c/:token, /c/:token/photo]
+    code:
+      - app/controllers/catch_shares_controller.rb
+      - app/services/catch_share.rb
+      - app/services/catch_share/*.rb
+      - app/views/catch_shares/**
+      - app/assets/stylesheets/catch_share.scss
+      - app/assets/stylesheets/components/_catch-share.scss
+      - app/assets/stylesheets/components/_share.scss
+      - app/javascript/controllers/share_controller.js
+    specs:
+      - spec/services/catch_share_spec.rb
+      - spec/requests/catch_shares_spec.rb
+      - spec/requests/catch_share_photos_spec.rb
+      - spec/requests/catch_share_throttle_spec.rb
+      - spec/javascript/controllers/share_controller.test.js
+      - spec/requests/catches_spec.rb
+    skills: [spot-privacy, frontend]
+    notes: >-
+      CatchShare holds every rule and is asked on each request: catch public and
+      not under review; angler not a smoke account, not suspended from posting,
+      not under 18 by birthdate (no birthdate may share; Scott, 2026-12-21); no
+      block between angler and viewer; flag on for the ANGLER, never the viewer.
+      The token is Catch#signed_id(purpose: :catch_share), no expiry, no table:
+      turning the catch private is the off switch (catches/_form sends a hidden
+      public=0, so unticking Share is saved). Place comes from
+      Spot.publicly_listed's city and state columns only, never location_label.
+      200 and 404 are noindex, no-store, strict-origin and load no analytics;
+      turbo-root /c (layouts/_turbo_meta) makes links from the page full page
+      loads, so analytics on the landing page never sees the token via Back.
+      turbo-visit-control reload does the same for a Turbo visit into the page,
+      but not into a 404, so in-app links to /c/ need target=_blank or
+      data-turbo=false. CatchShare.link? spots a share link by its signature,
+      with no query; posts use it to keep no copy of the catch (S2F-167).
+      A signed-out visit to a working link remembers signup ref catch_share.
+      The page's styles are a stylesheet of its own (catch_share.scss); the Share
+      button's (_share.scss) stay in application.css.
+      Throttled at 120 a minute per address, photo included (rack_attack.rb).
+      Photo: only with a `safe` PhotoScreening row for the current file, no row
+      means not shown. /c/<token>/photo asks every rule again and sends the
+      bytes of one stripped JPEG variant as catch.jpg; never link or redirect to
+      an Active Storage URL, which would outlive the link. A rendition whose file
+      is missing is stored again under the same row and key; the request never
+      drops the row, as another one may still be uploading that file. Rows do go
+      elsewhere (DiscardPhotoVariantsJob, a deleted catch): CatchShare#kept? then
+      removes a file that arrives late. A photo rewritten by
+      ScrubPhotoLocationJob or deleted while it is being answered is the same 404.
+      The angler gets the link from the Share button on their own public catches
+      (S2F-162): CatchesController (CatchCards) sets the ids from CatchShare.shareable_ids
+      (the rules of find!, batched) and .photo_pending_ids for every card its
+      logbook, catch page and save streams render; the card only reads them
+      (CatchesHelper#share_button?), so the feed and profiles show no button and
+      run no query. share_controller.js opens the share sheet, else copies, else
+      shows the link in a field; it calls no server. Never make it an <a>.
+
   - id: agentic_flow
     name: Agentic workflow showcase page
     summary: >-
@@ -1252,6 +1323,7 @@ features:
       - app/javascript/controllers/blog_view_controller.js
       - db/migrate/20261221010000_create_blog_page_views.rb
       - app/views/blog/**
+      - app/assets/stylesheets/blog.scss
       - app/assets/stylesheets/components/_blog.scss
       - content/blog/**
     specs:
@@ -1267,6 +1339,8 @@ features:
       when its PR merges (published: true); BlogPost#problems lists format
       problems and the spec fails on any. Markdown is rendered with HTML
       filtered and sanitized.
+      Its styles are a stylesheet of its own (blog.scss), linked by both views
+      and tracked "dynamic", so Turbo visits in and out stay Turbo visits.
       View counts: the page sends a beacon (blog_view_controller.js) to POST
       /blog/views or /blog/:slug/views after it loads, so publicly cached pages
       still count and crawlers without JavaScript never do. BlogController#view

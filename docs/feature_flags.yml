@@ -228,3 +228,19 @@ flags:
       - app/views/spots/edit.html.erb
       - app/views/trips/show.html.erb
     metric: none (safety; deletions of catches, spots and trips per week on /admin should not fall sharply)
+  catch_share_link:
+    added: "2026-12-22"
+    summary: The no-login page behind a shared catch link, /c/<token> (S2F-160), checked against the catch's angler, not the viewer; off kills every link. Later the photo (S2F-161) and the Share button (S2F-162).
+    class: privacy
+    code:
+      - app/controllers/catch_shares_controller.rb
+      - app/services/catch_share.rb
+      - app/views/catch_shares/**
+      - app/controllers/catches_controller.rb
+      - app/views/catches/_catch.html.erb
+      - app/helpers/catches_helper.rb
+      - app/services/catch_share/rules.rb
+      - app/controllers/concerns/catch_cards.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/javascript/controllers/share_controller.js
+    metric: /admin Shared catch signups panel (S2F-164)

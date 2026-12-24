@@ -256,6 +256,26 @@ RSpec.describe 'Block visibility', type: :request do
     expect(response.body).to include('Blockercove')
   end
 
+  # The one signed-out page that knows who is looking (S2F-160): a member on
+  # either side of a block gets the page's own 404, the same one a bad link gets.
+  it 'a shared catch link is a 404 on either side of a block' do
+    theirs = create(:catch, :public, user: blocked)
+    { blocked => their_catch, blocker => theirs }.each do |viewer, record|
+      sign_in viewer
+      get catch_share_path(CatchShare.token_for(record))
+      expect(response).to have_http_status(:not_found)
+      hidden = response.parsed_body.at_css('main').text
+
+      get '/c/not-a-link'
+      expect(response.parsed_body.at_css('main').text).to eq(hidden)
+    end
+
+    sign_in bystander
+    get catch_share_path(CatchShare.token_for(their_catch))
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('Blocker Bea')
+  end
+
   # Bite reports (S2F-091): a spot owner sees every crew report on their spot,
   # except one from across a block, in either direction.
   describe 'bite reports on a spot page' do

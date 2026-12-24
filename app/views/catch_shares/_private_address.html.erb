@@ -1,0 +1,10 @@
+<%# This page's address carries the link's token. Analytics scripts send the
+    address themselves, so none is loaded here; and turbo-root makes every link
+    from here a full page load. A Turbo visit to the landing page would load
+    analytics into this same document, and Back would then report the address.
+    turbo-visit-control does the same for a Turbo visit that arrives here. It
+    does not help on a 404, which Turbo renders in place, so any link to /c/
+    needs target="_blank" or data-turbo="false". %>
+<% content_for :skip_analytics, true %>
+<% content_for :turbo_root, '/c' %>
+<% content_for :turbo_visit_control, 'reload' %>
