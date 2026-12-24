@@ -1,7 +1,7 @@
 ---
 id: S2F-164
 title: Admins see how many signups came from shared catch links
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-164-shared-catch-signups-admin-count
 depends_on: [S2F-163]
