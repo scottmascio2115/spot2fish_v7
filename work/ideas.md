@@ -991,3 +991,10 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Status: new
 - Evidence: Scott saw the note on 2026-12-24 (21:08Z) and decided against it: "no don't add it, its a bug and now resolved, nothing we can do and nothing we need to share with our anglers". This replaces the 2026-12-22 yes. The flag went from admins to off at 21:10:15Z (v301). Never advance it again.
 - Proposal: delete the note, `ShareRecheck`, its helper, `SharedCatchesController`, its routes and views, specs, journey, backdoor command, app map lines and the flag's registry entry. Tell the models to ignore `users.share_recheck_done_at`; a later card drops the column (hard stop: user_data_deletion). Keep the S2F-166 fix and its tests. The registry edit is gate_integrity, so Scott merges it. Build after the open PRs are merged.
+
+## I-174: The scheduled smoke run can block a deploy that is waiting on `main`
+- Kind: health
+- Source: release
+- Status: new
+- Evidence: on 2026-12-24 `main` (`dd84b2cd`) was merged but not deployed. The daily run of `smoke.yml` (run 51633347755, 17:20Z) checked out `main` and ran its new specs against the old production release (v300), failed 3 of 76, and left a red check on `dd84b2cd`. Heroku's "wait for CI" counts it, so the commit could no longer deploy by itself.
+- Proposal: a scheduled smoke run compares the live revision with `main` first and skips, with a clear message, when they differ (or checks out the live revision). Gate change under `.github/`, so Scott merges it.
