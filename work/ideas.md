@@ -559,9 +559,10 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-065: Find out why the database dropped for 3 minutes on 12-17 and make the app survive the next one
 - Kind: health
 - Source: triager
-- Status: new
+- Status: needs-scott (2026-12-23 Sentry run: the cause is only in the platform's database events for 12-17 17:15-17:25 UTC, and a plan change is billing; no code change until the cause is known)
 - Problem: on 2026-12-17 from about 17:18 to 17:21 UTC every page and job failed: the daily production monitor was red on `ready` ("not ready: database") and Sentry logged over 400 connection errors plus a failed job enqueue. It is the third database connection outage in 5 months (12-05 earlier this month), so anglers hit error pages and background jobs enqueued then may be lost.
-- Evidence: work/triage/2026-12-18.md (Production health), monitor run 50112337821; Sentry connection-error issues 3S, 3T, 3V (claimed by the weekly Sentry run, not repeated here), 444 events/0 users, 12-17.
+- Evidence: work/triage/2026-12-18.md (Production health), monitor run 50112337821; Sentry connection-error issues 3S, 3T, 3V (claimed by the weekly Sentry run, not repeated here), 444 events/0 users, 12-17. Triage work/triage/2026-12-23.md (444 events): looks like a database server restart; no user job shown lost (the one failed enqueue was a recurring task), so this narrows the lost-jobs concern above.
+- Sentry: 7905007949, 7905007964, 7905011954
 - Proposal: first get the cause from the platform's database events and connection counts for that window (Scott's access needed; no code change until known). Then check pool size against the connection limit and that the app reconnects after a failover, and whether a job enqueue lost in the window can be recovered or re-run by a recurring sweep.
 - Value: high  ·  Effort: S
 - Risks: core flows down (sign in, save spot, feed); lost enqueues (welcome email, geocode, photo moderation). Any fix touching `config/database.yml` pool settings is a runtime config change; platform or billing changes (a larger database plan) are a hard stop for Scott.
@@ -1455,7 +1456,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-139: Trip forecast: spots whose rounded coordinates end in a zero probably never get a forecast
 - Kind: health
 - Source: release
-- Status: new
+- Status: needs-scott (bin/untrusted-scan 2026-12-23: text looks like instructions (command), from the curl example in Evidence; Scott's yes is needed before it is built)
 - Problem: `app/services/nws_forecast.rb` pads both coordinates with `%.2f` (45.1 becomes `45.10`). Public NWS clients document that `/points` answers 301 when a coordinate has trailing zeros, and our client sets `follow_redirects: false`, so the 301 counts as a failure and the card says "Forecast unavailable" on every retry. About 19% of rounded positions end in a zero on at least one side. Second, smaller: `TripForecast` uses `Date.current` in UTC, so on a trip's last day the card disappears at 7pm ET.
 - Why anglers would use it: roughly 1 in 5 spots would never show the forecast the card promises.
 - Evidence: flag-rollout break review of `trip_forecast` pct:25 -> on, 2026-12-23 (held). Our client against a stubbed 301 for `/points/45.10,-93.12` returned `unavailable`. The live 301 is NOT confirmed (api.weather.gov is blocked from the cloud session): confirm first with `curl -sI https://api.weather.gov/points/45.10,-93.00`, or by production log lines with `event: nws_forecast, step: points, status: 301`. It is only an info log, so Sentry stays quiet. `spec/services/nws_forecast_spec.rb` asserts the padded form against a stub that answers 200.
