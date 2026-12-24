@@ -5,7 +5,7 @@ require 'rails_helper'
 # SpotSeeder turns the committed spots.yml into public, verified spots owned by
 # the official personas. It reads the real data files (not stubbed), so this
 # also proves they load. Seeded timestamps are fixed per row index.
-RSpec.describe StarterFeed::SpotSeeder do
+RSpec.describe StarterFeed::SpotSeeder, :active_job do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:data_dir) { described_class::DATA_DIR }
