@@ -1,7 +1,7 @@
 ---
 id: S2F-167
 title: A share link pasted into a post stores nothing about the catch, and opening one from the app never reports its address to analytics
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-167-share-links-leave-no-copy-in-posts-or-analytics
 depends_on: [S2F-160]

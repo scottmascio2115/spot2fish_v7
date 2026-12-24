@@ -1,7 +1,7 @@
 ---
 id: S2F-161
 title: A shared catch link previews and shows the fish photo once the photo has passed screening
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-161-shared-catch-photo-and-preview
 depends_on: [S2F-160]

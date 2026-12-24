@@ -1,7 +1,7 @@
 ---
 id: S2F-169
 title: The shared-catch flag's reviewers are pointed at all of its main code
-status: proposed        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-169-flag-entry-lists-all-share-link-code
 depends_on: [S2F-162]
