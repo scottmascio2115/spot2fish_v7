@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLength
+class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLength -- owner CRUD plus viewability and report-hiding guards; size only, no split idea filed yet
   before_action :set_spot, only: %i[edit update destroy]
   before_action :set_viewable_spot, only: %i[show]
   before_action :block_suspended_poster, only: %i[create quick]

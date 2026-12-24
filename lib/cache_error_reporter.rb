@@ -25,7 +25,7 @@ module CacheErrorReporter
   class << self
     # Signature required by ActiveSupport::Cache::RedisCacheStore's
     # `error_handler:` option.
-    def call(method:, exception:, returning: nil) # rubocop:disable Lint/UnusedMethodArgument
+    def call(method:, exception:, returning: nil) # rubocop:disable Lint/UnusedMethodArgument -- RedisCacheStore's error_handler passes returning:, which the reporter does not need
       Rails.logger.warn("[cache] Redis cache #{method} failed: #{exception.class}: #{exception.message}")
 
       suppressed = claim_report_slot

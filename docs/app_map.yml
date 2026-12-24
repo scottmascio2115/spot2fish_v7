@@ -73,8 +73,9 @@ features:
       founder follows back) instead of following inline; smoke accounts skip it.
       users.signup_source (S2F-163) holds one word of User::SIGNUP_SOURCES or
       NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
-      / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
-      RegistrationsController sets it on the new account, never from a form.
+      / or /users/sign_up and RegistrationsController sets it on the new
+      account, never from a form. A request to any of the three with DNT: 1 or
+      Sec-GPC: 1 stores nothing and forgets a word kept earlier (S2F-168).
 
   - id: spots
     name: Fishing spots ("honey holes")
@@ -274,6 +275,9 @@ features:
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/bite_mode_controller.rb
+      - app/controllers/concerns/client_catch_answers.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/services/client_catch.rb
       - app/controllers/shared_catches_controller.rb
       - app/services/share_recheck.rb
       - app/services/bite_mode_species.rb
@@ -296,6 +300,7 @@ features:
       - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
+      - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -307,6 +312,11 @@ features:
       - spec/migrations/add_share_recheck_done_at_to_users_spec.rb
       - spec/requests/bite_mode_spec.rb
       - spec/requests/bite_mode_qa_spec.rb
+      - spec/requests/catch_client_uuid_spec.rb
+      - spec/controllers/concerns/client_catch_answers_spec.rb
+      - spec/controllers/concerns/catch_form_from_phone_spec.rb
+      - spec/services/client_catch_spec.rb
+      - spec/migrations/add_client_uuid_and_sent_late_to_catches_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
@@ -328,6 +338,16 @@ features:
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
+      Catches the phone names (S2F-200, no page sends them yet): a top-level
+      client_uuid, unique per angler (catches.client_uuid), makes a repeat log
+      nothing. JSON to POST /catches/bite, POST /catches and DELETE
+      /catches/bite/last (undo by UUID) answers { client_uuid, result: saved |
+      already_saved | removed } or { client_uuid, error } (codes and order of
+      checks in ClientCatchAnswers, UUID, spot, species and 7-day time rules in
+      ClientCatch) and must name the sender in angler_id. JSON bite mode sends
+      its own caught_at and skips the double-tap rule and the bite_mode flag;
+      late=1 sets sent_late. The controllers set client_uuid and sent_late,
+      never catch_params; no answer carries coordinates or a spot name.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -896,7 +916,8 @@ features:
       non-official anglers only); counts
       only, a fixed number of aggregate queries. Rendered only by
       admin/dashboard/_winback (counts only, never per-angler rows), inside the
-      lapsed_anglers_admin flag check so flag-off runs none of them. The
+      lapsed_anglers_admin flag check so flag-off runs none of them
+      (weekly_active_anglers is also read once by _late_catches, unflagged). The
       /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
       "active" means the catch, spot or bite report definition only.
       WinbackAudience follows it only to take anglers out: a bite report in
@@ -916,6 +937,14 @@ features:
       in the last 7 days, AnglerActivity.anglers only; share_pct a whole
       percent, 0 with no catches) on every dashboard load, whatever the
       bite_mode flag stage.
+      Catches sent late panel (S2F-204, the offline_catch_queue metric):
+      admin/dashboard/_late_catches, right after the bite mode panel, renders
+      AdminMetrics#late_catch_stats (one aggregate query over catches.sent_late
+      and created_at, last 7 days, AnglerActivity.anglers only; late_pct a whole
+      percent, 0 with no catches) and #late_catches_per_week (two group_by_week
+      queries, zero-filled, newest week first, next to weekly_active_anglers) on
+      every dashboard load, whatever the flag stage. Late is the sent_late mark
+      only, never worked out from caught_at.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
@@ -1415,9 +1444,10 @@ features:
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
       smoke, and the agent-loop gate scripts.
-    routes: [/up, /up/revision, /smoke_test/signups, /sentry_test]
+    routes: [/up, /up/revision, /smoke_test/signups, /admin/sentry_test, /sentry_test]
     code:
       - app/controllers/application_controller.rb
+      - app/controllers/admin/sentry_tests_controller.rb
       - app/controllers/revisions_controller.rb
       - app/controllers/smoke_signups_controller.rb
       - app/models/application_record.rb
@@ -1472,6 +1502,7 @@ features:
       - spec/requests/smoke_signup_spec.rb
       - spec/lib/smoke_gate_spec.rb
       - spec/requests/application_guards_spec.rb
+      - spec/requests/admin/sentry_tests_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
@@ -1511,3 +1542,6 @@ features:
       docs/env_vars.yml is the list of environment variables the app reads
       (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
       keeps it in sync with the code under app/, config/, lib/ and the Procfile.
+      The Sentry test error is raised by Admin::SentryTestsController#show at
+      /admin/sentry_test, behind Admin::BaseController's gate (S2F-184); the
+      old /sentry_test is a bare 301 there, with no controller behind it.

@@ -25,7 +25,7 @@ module AgentLoop
 
       # shard: [index, of], both 1-based, to run every `of`-th mutant only (CI
       # splits the run over parallel jobs so each stays inside its time limit).
-      def initialize(subjects:, root: Dir.pwd, jobs: 4, budget: 780, mutant: nil, shard: nil, log: $stderr) # rubocop:disable Metrics/ParameterLists
+      def initialize(subjects:, root: Dir.pwd, jobs: 4, budget: 780, mutant: nil, shard: nil, log: $stderr) # rubocop:disable Metrics/ParameterLists -- all keywords, defaulted to match the command-line options
         @subjects = subjects
         @root = root
         @jobs = jobs

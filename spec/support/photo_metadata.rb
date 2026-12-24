@@ -85,6 +85,12 @@ module PhotoMetadata
   RATIONAL = 5
   UNDEFINED = 7
 
+  # Bytes per value of each TIFF 6.0 field type (section 2, "Types"), written
+  # out here rather than read from the scrubber: BYTE, ASCII, SHORT, LONG,
+  # RATIONAL, SBYTE, UNDEFINED, SSHORT, SLONG, SRATIONAL, FLOAT, DOUBLE.
+  TIFF_TYPE_BYTES = { 1 => 1, 2 => 1, 3 => 2, 4 => 4, 5 => 8, 6 => 1,
+                      7 => 1, 8 => 2, 9 => 4, 10 => 8, 11 => 4, 12 => 8 }.freeze
+
   # Lays out a TIFF block byte by byte: header, `gap`, a first directory
   # pointing at the GPS directory, then the GPS directory and its out-of-line
   # values (values first when `values_first`), then `tail`.

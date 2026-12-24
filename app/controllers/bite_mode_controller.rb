@@ -10,13 +10,21 @@
 #
 # A session is the angler's catches at the spot since `since` (epoch seconds
 # set when the page opens and carried on every form; BiteModeSession.since).
+#
+# A JSON create or undo names its catch with a client_uuid (S2F-200,
+# ClientCatchAnswers): there the client also sends caught_at, and neither the
+# double-tap rule nor the flag applies, so turning bite_mode off cannot strand
+# a fish on a phone. A UUID on any other format is ignored.
 class BiteModeController < ApplicationController
+  include ClientCatchAnswers
+
   # Every refusal here is a plain 404, the same answer as a spot that does
   # not exist (the app-wide handler would redirect an HTML request instead).
   rescue_from ActiveRecord::RecordNotFound, with: :bite_not_found
 
-  before_action :require_bite_mode
-  before_action :set_spot
+  before_action :check_catch_sender, if: :named_by_phone?
+  before_action :confirm_saved_catch, if: :named_by_phone?, only: :create
+  before_action :require_bite_mode, :set_spot, unless: :named_by_phone?
   before_action :block_suspended_poster, only: :create
 
   def show
@@ -28,21 +36,16 @@ class BiteModeController < ApplicationController
   end
 
   def create
+    return create_named_by_phone if named_by_phone?
+
     fish = Fish.find(params[:fish_id])
     load_session
-    notice = nil
-    unless @bite_session.duplicate?(fish)
-      new_catch = current_user.catches.create!(spot: @spot, fish: fish, caught_at: Time.current, public: false,
-                                               bait_used: bait, logged_via: 'bite_mode')
-      notice = "Logged #{fish.name}."
-      # S2F-084: the first fish at a spot from the "Want to try" list takes it
-      # off the list; undo never puts it back.
-      notice = "#{notice} First catch at a spot from your list!" if WantToTry.clear_for_catch!(new_catch)
-    end
-    respond_with_tally(notice)
+    respond_with_tally(@bite_session.duplicate?(fish) ? nil : log_catch(fish, caught_at: Time.current))
   end
 
   def undo
+    return undo_named_by_phone if named_by_phone?
+
     load_session
     last = @bite_session.last_catch
     last&.destroy!
@@ -50,6 +53,51 @@ class BiteModeController < ApplicationController
   end
 
   private
+
+  def named_by_phone? = request.format.json? && action_name.in?(%w[create undo])
+
+  def create_named_by_phone
+    @spot = ClientCatch.spot!(current_user, params[:spot_id])
+    fish = ClientCatch.fish!(params[:fish_id])
+    caught_at = ClientCatch.caught_at(params[:caught_at])
+    load_session
+    answer_with_tally(:saved, log_catch(fish, caught_at:, client_uuid:, sent_late: sent_late?))
+  end
+
+  # Only the angler's own bite-mode catch, wherever it was logged. Nothing to
+  # remove is the same answer, so a lost reply can be asked for again.
+  def undo_named_by_phone
+    named = current_user.catches.find_by(client_uuid:, logged_via: 'bite_mode')
+    named&.destroy!
+    answer_with_tally(:removed, named && 'Removed the last catch.')
+  end
+
+  def answer_already_saved(_saved) = answer_with_tally(:already_saved)
+
+  # The tally for the spot and session sent, left out when that spot is not
+  # (or no longer) the angler's.
+  def answer_with_tally(result, last_action = nil)
+    @spot = current_user.spots.find_by(id: params[:spot_id].to_s)
+    return answer_catch(result) unless @spot
+
+    load_session
+    tally_html = render_to_string(partial: 'bite_mode/tally', formats: :html,
+                                  locals: { bite_session: @bite_session, spot: @spot, since: @since, bait:,
+                                            last_action: })
+    answer_catch(result, tally_html:)
+  end
+
+  # Saves the catch and returns the line that confirms it.
+  def log_catch(fish, **)
+    new_catch = current_user.catches.create!(spot: @spot, fish: fish, public: false, bait_used: bait,
+                                             logged_via: 'bite_mode', **)
+    notice = "Logged #{fish.name}."
+    # S2F-084: the first fish at a spot from the "Want to try" list takes it
+    # off the list; undo never puts it back.
+    return notice unless WantToTry.clear_for_catch!(new_catch)
+
+    "#{notice} First catch at a spot from your list!"
+  end
 
   def require_bite_mode
     raise ActiveRecord::RecordNotFound unless FeatureFlag.enabled?(:bite_mode, current_user)
