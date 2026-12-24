@@ -275,3 +275,6 @@ Old base `1b987bb3cc8cda39734710af5d2a2e19151c9dcf`, old head `d71420a54cc15c69c
 - main changed `catches_controller.rb`, `catch_form_from_phone.rb`, `bite_mode_spec.rb`, `catch_client_uuid_spec.rb` and `catches_spec.rb`, which the card's diff touches
 - the card's diff of `catches_controller.rb`, `catch_form_from_phone.rb` and `catch_client_uuid_spec.rb` differs after the catch-up (for the first and last only the surrounding lines)
 - (registry `docs/app_map.yml` changed on both sides: allowed)
+
+## Release
+- 2026-12-24 23:09Z releaser: NOT merged. The pre-merge checks held on 5726f67a (main a2e98804, slot free), but the Claude Code auto mode classifier denied the merge command for PR 461 ([Destructive or Unwanted Actions]). Not retried. Production: Heroku v303, commit a2e98804c0bee2e1d055304b4944cdc014bd84ba (the rollback target if it is merged while that is still live). Code-only rollback: never run db:rollback for this migration; keep `offline_catch_queue` off.
