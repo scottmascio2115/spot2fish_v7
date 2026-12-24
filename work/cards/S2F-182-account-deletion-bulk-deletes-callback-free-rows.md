@@ -142,25 +142,23 @@ Evidence: work/ideas.md I-134; `app/models/chat.rb:5`, `app/models/user.rb:10-30
   4. Criterion 6 also pins the exact set of delete_all associations, so a new delete_all has to be added to the list and pass the same checks.
 
 ## Review
-Round 1 (2026-12-22, code-reviewer): PR 419, head 5a81a456, merge-base with origin/main 95300df5. Earlier rounds: none.
+History: round 1 (2026-12-22): approve, head 5a81a456 (merge-base 95300df5), no blocking findings. QA's test-only commit then moved the head to 2648acf6.
 
-Verdict: approve
+Round 2 (2026-12-23, code-reviewer): diff-identity check after the clean catch-up merge with main a290526f.
+
+Diff identity: same. Old base ffd1bca8 (`git merge-base 2648acf6 a290526f`), old head 2648acf6, new main a290526f, new head 7d2f3c5a.
+- `bin/catch-up-check --old-base ffd1bca8 --old-head 2648acf6 --new-main a290526f --new-head 7d2f3c5a` reports `Catch-up: clean` (exit 0). docs/app_map.yml changed on both sides, which is allowed.
+- A direct comparison of `git diff ffd1bca8 2648acf6` and `git diff a290526f 7d2f3c5a`, ignoring `index` lines, is byte-identical. Both cover the same 8 files: chat.rb, blocking.rb, follow_graph.rb, user.rb, app_map.yml, chat_spec, user_spec and account_deletion_spec.
+- 7d2f3c5a is a two-parent merge (2648acf6, a290526f) with no extra commits.
+- `CI gate` on 7d2f3c5a is completed success (26 success, 5 skipped, none failed).
+
+Verdict: approve (round 1 verdict kept)
 
 Findings: none blocking.
 
-What was checked:
-- Every new `delete_all` target has nothing that runs on destroy. Message, UserSpot, Like, Recast, DeviceToken, SpotShare, Follow and Block have no destroy or commit callbacks (Follow and Block have `after_create` only), no attachments, are not Reportable, have no `dependent:` children and no counter caches. No table has a foreign key into any of them (db/schema.rb add_foreign_key list), and no polymorphic column (likeable/commentable/reportable/record) can point at them, so nothing is orphaned. Criterion 6's spec pins the exact set of delete_all associations and fails if one gains a callback, attachment, Reportable or children.
-- Order: `destroy_solely_owned_spots` is still `prepend: true`, so it runs before the `user_spots` delete_all. The `chats` destroy (messages first, FK restricts) and the destroy cascades for posts, catches, comments, reports and spot_reports are unchanged.
-- Safety net was green before the change. I re-ran `spec/requests/account_deletion_spec.rb` in a detached worktree at a19bc2a6 (old models): 14 examples, 0 failures. At 80ddc50f the four new tests fail (user_spec:200, account_deletion_spec:174 and :212, chat_spec:29) and the rest pass. At 5a81a456: account_deletion, chat, user, block, follow and blocks request specs give 97 examples, 0 failures. Commits put tests before code.
-- The `:allow_n_plus_one` count goes from 2 to 4. I accept it. The card contradicts itself here: criteria 1-2 name two separate examples that need a "full history" (several posts, comments, a catch and an avatar), criterion 7 keeps the existing examples, and the design keeps those cascades row by row on purpose. So any full-history example must trip prosopite. I removed the tags at head and confirmed this: the two group examples and the renamed example raise `Prosopite::NPlusOneQueriesError`. The repeated queries are per-record reports, likes, comments, recasts and active_storage_attachments lookups, which matches the tag comments (principle 3: reason stated and true). What the rule was there to protect still holds: the criteria 3-4 budget examples, which prove the cascades this card changes, have no tag. Putting the tag once on the `describe` group is the clearest structure. Merging criteria 1 and 2 into one example would cut the count by one, but criteria 1-2 name them as separate examples.
-- Scope: only the eight files named in the card and the app map. `docs/app_map.yml` accounts notes describe the new behaviour truthfully. No migration, route, flag, mutation.yml or coverage-skip change.
-- CI gate on 5a81a456: completed, success. Criterion 7's e2e journey ("account deletion: ...") is unchanged and ran in CI.
+Optional (carried from round 1): QA added the counter-cache check. Trimming the "spots cascade their own children" wording in the tag comment at spec/requests/account_deletion_spec.rb:20 is still optional.
 
-Optional:
-- spec/models/user_spec.rb:190 `runs_something_on_destroy` does not see a future `belongs_to ..., counter_cache: true` on a target: Rails decrements counter caches in `destroy_row`, not in a destroy callback, so delete_all would leave the count stale. Checking `model.reflect_on_all_associations(:belongs_to).any? { |a| a.options[:counter_cache] }` would close the gap.
-- spec/requests/account_deletion_spec.rb:20 the tag comment's "spots cascade their own children" did not show up among the flagged queries in the current history (only one solely-owned spot). It is harmless but could be trimmed.
-
-Review-only principles: 1 ok (no coordinates or location data touched) · 2 n/a · 3 ok (both `:allow_n_plus_one` reasons verified true by removing the tags) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a (no backfill or migration) · 9 ok (each new test was red at 80ddc50f; no stub replaces the thing under test) · 10 ok (Block and Report rows still removed with the account; Reportable models stay on destroy) · 11 n/a (no UI) · 12 ok (commit messages and code comments carry no personal details)
+Review-only principles: 1 ok · 2 n/a · 3 ok (both `:allow_n_plus_one` reasons verified true in round 1, unchanged) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 ok · 11 n/a · 12 ok
 
 ## QA
 Round 1 (2026-12-22, qa): PR 419, branch head 5a81a456, then 2648acf6 (QA test-only commit). Earlier rounds: none.
@@ -190,13 +188,16 @@ Other checks: SPEC_CLOCK utc-midnight, month-end, year-end and leap-day: 59/59 e
 Verdict: pass
 
 ## Risk
-Verdict: hard_stop
-History: round 1 (this one), head 2648acf6 scored against origin/main 7d1dca60.
+History: round 1: head 2648acf6 against origin/main 7d1dca60, hard_stop/high, 6/6 lines, no gaps.
 
-- Tier high, 62 structural points: auth +20 (`app/models/user.rb`), skipper_ai +15 and raw_coordinates +15 (`app/models/chat.rb`; the latter is a false match on the word "long" in a comment), size +12 (8 files, 358 lines). The tier is high without the false match too (47).
-- Changed-line coverage 100% (6/6), tier needs 95%.
-- Gaps: none. Without the approved stop the verdict would be auto_merge.
-- Hard stop (raised by the scorer; the script printed `auto_merge`, exit 0, because its delete-data patterns only cover `db/` and `lib/tasks`):
-  1. user_data_deletion: the account-deletion cascade changes from `destroy` to `delete_all` in `app/models/user.rb:12,21-22,29,35`, `app/models/chat.rb:7`, `app/models/concerns/follow_graph.rb:13,15` and `app/models/concerns/blocking.rb:12,14`. Scott approved 2026-12-22T14:34Z ('Should I go ahead with these five? yes').
-- CI: `CI gate` success on 2648acf6 (26 success, 5 skipped, none failed; mutants 1/4 to 4/4 green).
-- Coverage run: `bin/rspec` without system specs (no Chrome in a cloud session), 5828 examples, 0 failures, 63 pending. System specs rest on `CI gate`. The old `coverage/` folder was not removed (the removal was refused by a safety check); instead the run had its own SimpleCov name and only that entry was passed to `bin/risk-score --coverage`.
+Verdict: hard_stop
+
+- Head 7d2f3c5a (clean catch-up of main a290526f, diff identity same), PR 419, scored 2026-12-23 against origin/main a290526f (the merge base).
+- Tier: high. 62 structural points: auth +20 (`app/models/user.rb`), skipper_ai +15 and raw_coordinates +15 (`app/models/chat.rb`; the latter is a false match on the word "long" in a comment), size +12 (8 files, 358 lines). The tier is high without the false match too (47).
+- Changed-line coverage: 100% (6/6), tier needs 95%.
+- Gaps: none. Without the stop the verdict would be auto_merge.
+- Hard stop (raised by the scorer; the script again printed `auto_merge`, exit 0, with no hard stops, because its delete-data patterns only cover `db/` and `lib/tasks`):
+  1. user_data_deletion: the account-deletion cascade changes from `destroy` to `delete_all` in `app/models/user.rb:12,21-22,28,35`, `app/models/chat.rb:7`, `app/models/concerns/follow_graph.rb:13,15` and `app/models/concerns/blocking.rb:12,14`. The card records Scott's approval at 2026-12-22T14:34Z; he presses merge himself.
+- Local specs: `bin/rspec` without system specs (cloud session, no Chrome): 6169 examples, 0 failures, 63 pending. System specs rely on `CI gate`.
+- `CI gate` on 7d2f3c5a: completed success; no failed check runs ("RSpec (system)" success, mutants 1/4 to 4/4 success).
+

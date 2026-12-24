@@ -49,6 +49,12 @@ Rails.application.routes.draw do
     end
   end
 
+  # "Your shared catches" (S2F-172, flag share_recheck_note): the list, "Make
+  # private", and the note's "Dismiss". Temporary, see docs/feature_flags.yml.
+  resources :shared_catches, only: %i[index update] do
+    delete :note, on: :collection, action: :dismiss_note
+  end
+
   resources :trophies, only: %i[index show] do
     resources :comments, only: %i[index create destroy]
   end
@@ -156,11 +162,15 @@ Rails.application.routes.draw do
     end
 
     post :invoke_welcome_email, to: 'dashboard#send_welcome_email'
+
+    # Raises on purpose so an admin can confirm errors reach Sentry.
+    get :sentry_test, to: 'sentry_tests#show'
   end
 
   get 'ai/fishing_guide', to: 'ai#chat_index'
   post 'ai/fishing_guide', to: 'ai#chat_completions'
-  get 'sentry_test', to: 'application#sentry_test'
+  # Old address of the Sentry test endpoint (S2F-184): 301, query string dropped.
+  get 'sentry_test', to: redirect('/admin/sentry_test')
   post 'email', to: 'home#email'
   get 'email_enroll', to: 'home#email_enroll'
   # Signed one-click unsubscribe; the token travels in the query string (?token=&type=)

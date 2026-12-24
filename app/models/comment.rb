@@ -15,10 +15,12 @@ class Comment < ApplicationRecord
 
   after_create :notify_post_author
 
-  # Hides comments authored by anglers the viewer has blocked. nil viewer (or
-  # no blocks) is a no-op so admin/unfiltered surfaces keep seeing everything.
+  # Hides comments authored by anglers the viewer has a block with, either way
+  # (the viewer blocked them, or they blocked the viewer). nil viewer (or no
+  # blocks) is a no-op so admin/unfiltered surfaces keep seeing everything.
+  # `blocked_either_way_ids` is memoized on the viewer: one read per request.
   scope :visible_to, lambda { |viewer|
-    ids = viewer&.blocked_user_ids
+    ids = viewer&.blocked_either_way_ids
     ids.present? ? where.not(user_id: ids) : all
   }
 

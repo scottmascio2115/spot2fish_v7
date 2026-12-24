@@ -123,6 +123,31 @@ RSpec.describe Comment, type: :model do
       expect(described_class.visible_to(viewer)).to contain_exactly(own, from_other)
     end
 
+    it 'hides comments written by anglers who blocked the viewer, and only those' do
+      blocked_author.block(viewer)
+
+      expect(described_class.visible_to(viewer)).to contain_exactly(own, from_other)
+    end
+
+    it 'hides the blocker\'s comments from the angler they blocked' do
+      viewer.block(blocked_author)
+
+      expect(described_class.visible_to(blocked_author)).to contain_exactly(from_blocked, from_other)
+    end
+
+    it 'reads the block graph once however often it is applied for the same viewer' do
+      blocked_author.block(viewer)
+      viewer.reload
+
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?('"blocks"') }
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+        2.times { described_class.visible_to(viewer).to_a }
+      end
+
+      expect(queries.size).to eq(2) # one pluck per direction, memoized on the viewer
+    end
+
     it 'shows everything, the viewer\'s own comments included, to a viewer with no blocks' do
       expect(described_class.visible_to(viewer)).to contain_exactly(own, from_blocked, from_other)
     end

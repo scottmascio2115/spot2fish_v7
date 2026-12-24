@@ -8,7 +8,7 @@
 # Trend windows default to 30 days. Note that AI-usage history is bounded by
 # ThrottleLog retention (ThrottleLog::RETENTION, 31 days), so prompt trends
 # only have as much history as the prune window keeps.
-class AdminMetrics # rubocop:disable Metrics/ClassLength
+class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregation lives here on purpose; the split is idea I-045
   DEFAULT_DAYS = 30
   WINBACK_WEEKS = 12
   LAPSED_BUCKETS = ['Active (<30 days)', 'Quiet 30–59 days', 'Quiet 60–89 days', 'Quiet 90+ days'].freeze
@@ -61,6 +61,13 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
     'COUNT(DISTINCT catches.user_id)', "COUNT(DISTINCT catches.user_id) FILTER (WHERE #{BITE_MODE_SQL})"
   ].freeze
 
+  # Catches sent late (S2F-204): the three counts late_catch_stats reads, in
+  # order: all catches, those the server marked sent_late, anglers who sent one.
+  LATE_CATCH_COUNTS_SQL = [
+    'COUNT(*)', 'COUNT(*) FILTER (WHERE catches.sent_late)',
+    'COUNT(DISTINCT catches.user_id) FILTER (WHERE catches.sent_late)'
+  ].freeze
+
   # Smart catch form (S2F-101): the five counts smart_catch_form_stats reads,
   # in order: all catches, form catches (all but bite mode), prefilled form
   # catches, those saved with the prefill unchanged, anglers who logged.
@@ -95,6 +102,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   BITE_REPORT_COUNTS_SQL = [
     'COUNT(*)', 'COUNT(DISTINCT spot_reports.user_id)',
     'COUNT(*) FILTER (WHERE spot_reports.ice_thickness_in IS NOT NULL)'
+  ].freeze
+
+  # Shared catch signups (S2F-164): the three counts catch_share_signup_stats
+  # reads, in order; :since and :source are bound by Arel.sql.
+  CATCH_SHARE_SIGNUP_COUNTS_SQL = [
+    'COUNT(*) FILTER (WHERE users.signup_source = :source AND users.created_at >= :since)',
+    'COUNT(*) FILTER (WHERE users.created_at >= :since)',
+    'COUNT(*) FILTER (WHERE users.signup_source = :source)'
   ].freeze
 
   def initialize(days: DEFAULT_DAYS)
@@ -334,6 +349,26 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
       bite_anglers: bite_anglers, catches_per_active_angler: none ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
+  # Catches sent late (S2F-204), last 7 days (created_at: when the catch
+  # arrived), real non-official anglers (the bite mode exclusion): catches the
+  # server marked sent_late, all catches, the late share as a whole percent (0
+  # with no catches), and anglers who sent one. Never worked out from caught_at:
+  # anglers log old catches by hand. Counts only, one aggregate query.
+  def late_catch_stats
+    all, late, late_anglers = personal_bests_catches.where(created_at: 7.days.ago..)
+                                                    .pick(*LATE_CATCH_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+    { late: late, all_catches: all, late_pct: all.zero? ? 0 : (late * 100.0 / all).round, late_anglers: late_anglers }
+  end
+
+  # { week start Date => { late:, all_catches: } }, the weekly_active_anglers
+  # weeks, a week without catches as zeros. Two grouped queries whatever the
+  # number of catches.
+  def late_catches_per_week(weeks: WINBACK_WEEKS)
+    by_week = personal_bests_catches.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week)
+    late = by_week.where(sent_late: true).count
+    by_week.count.to_h { |week, all| [week, { late: late[week], all_catches: all }] }
+  end
+
   # What works here (S2F-062), last 7 days, real non-official anglers (the
   # bite mode exclusion): anglers shown the panel (users.spot_patterns_seen_at),
   # catches logged from its link (logged_via) and the anglers who logged them,
@@ -421,6 +456,21 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
   # weekly_active_anglers and the same population as bite_report_stats.
   def bite_reports_per_week(weeks: WINBACK_WEEKS)
     bite_reports_by_anglers.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week).count
+  end
+
+  # Shared catch signups (S2F-164), real non-official anglers (the bite mode
+  # exclusion), unconfirmed accounts included: signups from a shared catch link
+  # (users.signup_source, S2F-163) in the last 7 days, all signups in the last
+  # 7 days, signups from a shared link in total, and how many of that total
+  # were ever active (AnglerActivity: a catch, a saved spot or a bite report).
+  # Counts only, two aggregate queries.
+  def catch_share_signup_stats
+    source = 'catch_share'
+    week, all_week, total =
+      AnglerActivity.anglers
+                    .pick(*CATCH_SHARE_SIGNUP_COUNTS_SQL.map { |sql| Arel.sql(sql, since: 7.days.ago, source:) })
+    active = AnglerActivity.anglers.where(signup_source: source, id: AnglerActivity.events.select(:user_id)).count
+    { week:, all_week:, total:, active: }
   end
 
   # ------------------------------------------------ Activation & retention ----
@@ -548,7 +598,8 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength
          .pick(*SMART_CATCH_FORM_COUNTS_SQL.map { |sql| Arel.sql(sql) })
   end
 
-  # Catches by AnglerActivity.anglers (the bite_mode_counts population), any time.
+  # Catches by AnglerActivity.anglers (the bite_mode_counts population), any
+  # time; also read by the catches sent late figures.
   def personal_bests_catches
     Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id))
   end

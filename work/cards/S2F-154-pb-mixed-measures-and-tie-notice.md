@@ -1,8 +1,7 @@
 ---
 id: S2F-154
 title: A heavier fish of the same length says what improved, and a length-only catch never beats a weighed-only best
-status: in_review
-status: ready_to_release
+status: released
 idea: I-121             # the work/ideas.md entry this came from
 branch: card/S2F-154-pb-mixed-measures-and-tie-notice
 depends_on: []          # S2F-150/151/152/153 are all on main
@@ -240,3 +239,6 @@ Verdict: auto_merge
 
 ## Privacy
 - 2026-12-22 privacy-auditor on 72741193: 0 findings. Crew chip: `PersonalBests.measured_for` (personal_bests.rb:100) filters to own or public-and-not-under-review rows before `winners` computes by_weight (BOOL_OR window inside the filtered subquery); feed, profile and catch page go through `for_viewer`. SpotPatterns reads only the user's own catches at the spot. Notice names species, values and month only. Verdict: clean.
+
+## Release
+- 2026-12-23: v278 (a290526f), batch PR 438, released 02:59:56Z; post-deploy gate 72/72; Sentry healthy through 03:33Z.

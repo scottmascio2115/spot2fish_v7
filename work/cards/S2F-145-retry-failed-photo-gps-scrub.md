@@ -1,7 +1,7 @@
 ---
 id: S2F-145
 title: A photo whose GPS scrub fails at upload is re-scrubbed in the background until its location is gone
-status: ready_to_release
+status: released
 idea: I-130             # the work/ideas.md entry this came from
 branch: card/S2F-145-retry-failed-photo-gps-scrub
 depends_on: [S2F-127]          # floor.rb order (judge 2026-12-22); independent of S2F-144 code
@@ -243,34 +243,42 @@ For the reviewer:
 Privacy re-audit LOW (docs/operations.md:93), 2026-12-22: fixed in 4b19ef5f. The `unscrubbed_photo_blob_id` runbook step now repairs the named blob from a Rails console first (`StoredPhotoLocationScrub.scrub_blob(ActiveStorage::Blob.find(<blob id>), repair: true)`, with the reason the rake task cannot) and keeps `rake photos:scrub_locations` for the general case. Docs only; no spec pins that text. `bin/verify --fast` passed; `CI gate` green on 4b19ef5f.
 
 ## Review
-History: round 1 (2026-12-22): approve, head 01bde4b7, no findings. Round 2 (2026-12-22): approve, privacy-audit fixes, head 74c8fcc9 (range c499456c..74c8fcc9), no blocking findings.
+History: round 1 (2026-12-22): approve, head 01bde4b7, no findings. Round 2 (2026-12-22): approve, privacy-audit fixes, head 74c8fcc9, no blocking findings. Round 3 (2026-12-22): changes, catch-up 7d1dca60..83298090, card diff intact, one finding (red `CI gate` from a gate timing miss). The later catch-up f6b88eae (main 5fca45fa) was clean with `CI gate` green, which closed that finding.
 
-Round 3 (2026-12-22, code-reviewer): full re-review after the catch-up merge with main 7d1dca60. The catch-up was not clean because the card's `spec/coverage/floor.rb` hunk moved. Old range 5382eb65..4b19ef5f, new range 7d1dca60..83298090. The merge base of 83298090 with main is 7d1dca60, and PR 400's head is 83298090.
+Round 4 (2026-12-23, code-reviewer): full re-review after the catch-up to main a290526f, which was not clean (conflict in `spec/coverage/floor.rb`). Old range 5fca45fa..f6b88eae, new range a290526f..38a92fe0. `git merge-base a290526f 38a92fe0` is a290526f, and PR 400's head is 38a92fe0.
 
-Verdict: changes
+Verdict: approve
 
-The card's own change is intact. I compared `git diff 5382eb65 4b19ef5f` with `git diff 7d1dca60 83298090`, ignoring `index` lines. They are the same 15 files, with the same added and removed lines. The only differences are hunk line numbers and the surrounding context in `docs/app_map.yml` (moderation specs list) and `spec/coverage/floor.rb`. floor.rb is still exactly two added lines under "Spot location privacy" (`uploaded_image.rb` 100/95, `scrub_photo_location_job.rb` 100/100). Nothing else in floor.rb changed, OVERALL included. Neither file had an entry on main before.
+Findings: none blocking.
 
-Findings:
-1. CI: `CI gate` on the head 83298090 is red (check run in Actions run 51132428900, attempt 1, conclusion failure). The gate log says `FAIL | PR gates | MISSING: should have run for this change but no run exists after 600s`. The `PR gates` run (51132428892) did finish later with success, and every other workflow on the sha (CI, Lint, Heroku build, Runtime smoke, Queue in Puma, Storage, Secret scan) succeeded. So this looks like a gate timing failure, not a code failure. But a red `CI gate` on the head sha is never a pass (docs/ci.md), and the gate does not re-evaluate by itself. Done looks like: re-run the `CI gate` workflow for 83298090 (or push the next head) until `CI gate` is `completed success` on PR 400's head. No code change is needed, and once the gate is green nothing else in this review blocks.
+Catch-up:
+- `bin/catch-up-check --old-base 5fca45fa --old-head f6b88eae --new-main a290526f --new-head 38a92fe0` reports not clean (exit 1). The reasons: the old head conflicts with the new main, main changed floor.rb, and the card's floor.rb diff differs. docs/app_map.yml changed on both sides, which is allowed.
+- I compared `git diff 5fca45fa f6b88eae` with `git diff a290526f 38a92fe0`, ignoring `index` lines. They are the same 15 files with the same added and removed lines. The only differences are hunk line numbers in `docs/app_map.yml`, plus the floor.rb context line, which is now main's new `photo_location_scrubber.rb` entry.
+- floor.rb resolution, raise-only: against main, the card's floor.rb diff is exactly two added lines after main's `'app/services/photo_location_scrubber.rb' => { line: 100, branch: 100 }`:
+  - `uploaded_image.rb` 100/95
+  - `scrub_photo_location_job.rb` 100/100
 
-Whole diff against main, re-read in full:
-- Criteria 1-5: each is implemented, with its named example (photo_uploads_spec, scrub_photo_location_job_spec, discard_photo_variants_job_spec, uploaded_image_spec, stored_photo_location_scrub_spec, retry_policy_spec, call_sites_spec, solid_queue_end_to_end_spec). At 83298090 those eight spec files gave 208 examples, 0 failures. No spec was deleted, skipped or loosened. The fail-open pin "still stores the photo if scrubbing fails, and reports it" is unchanged.
-- Main-side interaction: between the old base 5382eb65 and 7d1dca60, main changed `app/controllers/catches_controller.rb` (S2F-150/151/152 personal bests: a `before_action` and notice wrapping around `@catch.update`) and `app/models/user.rb` (`signup_source`). Neither adds a transaction or another way to attach a photo. The re-scrub still hangs off the `accepts_image` setter (Post, Catch, User) and `current_transaction.after_commit`. The image-attach paths on the head are the three `accepts_image` models plus `DefaultAvatars.attach` (house asset, out of scope as before). No other photo, variant or scrubber file changed on main.
-- Privacy (photo GPS), re-checked against the merged code:
-  - The upload stays fail-open, and the stored file is re-scrubbed after commit under the same key. The checksum is repaired, and variants built from the unscrubbed bytes are destroyed, then destroyed again by `DiscardPhotoVariantsJob` a minute later.
-  - Logs and Sentry carry the blob id, job id and error class only: `[uploads] Location re-scrub gave up: blob=<id> <Class>`, `extra: { unscrubbed_photo_blob_id: }`, and the variant re-discard log. They never carry a filename, key, bytes or coordinate. The call_sites_spec example still asserts that the event holds no filename.
-  - Only variant records (derived files) are destroyed. No photo, blob, attachment or record is purged, so there is no `user_data_deletion`.
-  - Hiding a photo while its re-scrub is pending stays out of scope (judge ruling).
-- Scope: the card's files, plus the second job inventory and `DiscardPhotoVariantsJob` from the round-2 audit fix. No `config/recurring.yml`, Procfile, `config/mutation.yml`, `.github/`, `script/ci/`, `bin/ci-*` or `.claude/` change. No new route, host or env var. `docs/app_map.yml` (moderation summary, code, specs, notes) and `docs/operations.md` (Sentry row, caught-error rows) still describe the behaviour truthfully.
-- Gates: no coverage skip, no `config/mutation.yml` change, no disabled check. floor.rb entries are added lines only.
-- Test-driven: the history keeps the failing specs before their code: `68609659` before `2149ad6c`, and `476602b2` before `74c8fcc9`. QA's commits `c499456c` and `61739bdd` and the docs commit `4b19ef5f` come next, then the merge `83298090`. `## Dev` has `Red first:` lines. There is no user-visible criterion (flag none, nothing an angler sees changes) and no new route.
+  No existing number changed, OVERALL included, and main's S2F-144 entry is kept unchanged. This matches the judge's floor.rb order (S2F-144 first, then this card, with added lines only).
+
+Interaction with S2F-144 (PR 402) on main:
+- S2F-144 changed no app code. It added `spec/services/photo_location_scrubber_spec.rb` examples, the `PhotoMetadata` GPS-block builder in `spec/support/photo_metadata.rb` (additions only, no renamed or removed helper), and the floor entry.
+- This card's `scrub_blob` still relies on `PhotoLocationScrubber.scrub` returning the same object when nothing changed (`scrubbed.equal?(original)`). The scrubber is unchanged on main, and its 100/100 floor now pins it harder.
+- The card's specs stub only `scrub_file!` on the upload path, and the job runs the real `scrub`, so neither card's specs mask the other.
+- Main's other changes since 5fca45fa that touch these paths are `config/initializers/sentry.rb` (EnvNumber for the traces rate), `config/queue.yml` (EnvNumber for the thread and process counts) and `config/environments/test.rb` (Turnstile switch). None touches photos, Active Storage, breadcrumbs or job retry behaviour.
+- At 38a92fe0, a local run of the scrubber, card and floor specs passed: photo_location_scrubber, scrub_photo_location_job, discard_photo_variants_job, stored_photo_location_scrub, uploaded_image, photo_uploads, retry_policy, sentry/call_sites, photo_moderatable, solid_queue_end_to_end and spec/coverage. Result: 275 examples, 0 failures.
+
+Whole card diff against a290526f, re-read in full (app code, specs, docs):
+- Criteria 1-5: all implemented, each with its named example, as in rounds 1-3. No spec was deleted, skipped or loosened. The fail-open pin is unchanged.
+- Privacy: fail-open is kept. The re-scrub keeps the same key and repairs the checksum. Variants are discarded on every job run and again a minute later. Logs and Sentry carry only the blob id, the job id and the error class. Only variant records are destroyed.
+- docs/operations.md: the runbook row now gives the `scrub_blob(..., repair: true)` step, which closes the privacy re-audit LOW.
+- Scope: no `config/recurring.yml`, Procfile, `config/mutation.yml`, `.github/`, `script/ci/`, `bin/ci-*` or `.claude/` change. No new route, host or env var.
+- Test-driven: the history still has red commits before code (68609659 before 2149ad6c, and 476602b2 before 74c8fcc9), followed by QA and docs commits and three catch-up merges.
+- CI: `CI gate` on 38a92fe0 is completed success (22 success, 5 skipped, none failed).
 
 Optional:
-- Merge order: this head and S2F-144's head c52c0856 both add lines at the same spot in `spec/coverage/floor.rb`, and a trial merge of the two conflicts. Whichever merges second needs another catch-up (the judge's floor.rb order). A trial merge of 83298090 with current main 5fca45fa (PR 416) is clean.
 - Carried from round 2: give the rake path the same delayed variant discard, or strip metadata in every variant (`web_image`). Both would be separate ideas.
 
-Review-only principles: 1 ok (no coordinates, key or filename in logs or Sentry; blob id and class names only; re-scrub removes GPS from the stored file and its variants) · 2 n/a · 3 ok (no disables added) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 ok (no migration or backfill; both jobs idempotent, variant discard uses `find_each`, no callbacks fired from a migration) · 9 ok (red-first commits precede code; the fail-once wrappers call the original method, the scrubber and discard run for real) · 10 n/a · 11 n/a · 12 ok
+Review-only principles: 1 ok (no coordinates, key or filename in logs or Sentry; the re-scrub removes GPS from the stored file and its variants) · 2 n/a · 3 ok (no disables added) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 ok (no migration or backfill; both jobs idempotent, the variant discard uses `find_each`) · 9 ok (red-first commits precede the code; the scrubber and the discard run for real) · 10 n/a · 11 n/a · 12 ok
 
 ## QA
 History: round 1 (2026-12-22, QA): head 01bde4b7 -> c499456c (test-only commit), pass. Round 2 (2026-12-22, QA): head 74c8fcc9 -> 61739bdd (test-only commit), pass.
@@ -311,18 +319,18 @@ Ran: card specs (234 examples, 0 failures); `bin/verify --fast` (2502 examples, 
 Verdict: pass
 
 ## Risk
-History: round 1: head c499456c, auto_merge/medium, 43/43 lines, no gaps. Round 2: head 4b19ef5f, auto_merge/medium, 60/60 lines, no gaps.
+History: round 1: head c499456c, auto_merge/medium, 43/43 lines, no gaps. Round 2: head 4b19ef5f, auto_merge/medium, 60/60 lines, no gaps. Round 3: head f6b88eae, auto_merge/medium, 60/60 lines, no gaps.
 
 Verdict: auto_merge
 
-- Head f6b88eae (catch-up of main 5fca45fa), PR 400. origin/main was d7f2b7eb at scoring; the one commit not in the branch changes only work/.
+- Head 38a92fe0 (catch-up of main a290526f, not clean, full re-review approved), PR 400, scored 2026-12-23 against origin/main a290526f (the merge base).
 - Tier: medium. 25 structural points: jobs_mail +5 (app/jobs/discard_photo_variants_job.rb, app/jobs/scrub_photo_location_job.rb), size +20 (15 files, 1041 lines).
 - Changed-line coverage: 100% (60/60), tier needs 90%.
 - Gaps: none.
 - Hard stops: none.
-- Local specs: all non-system specs in two legs (cloud session, system specs cannot start Chrome): 6090 examples, 0 failures, 63 pending. System specs rely on CI.
-- `CI gate` on f6b88eae: completed success; no failed check runs ("RSpec (system)" success).
-- Sanity check of the script: no raise. spec/coverage/floor.rb has two added lines and no changed number. The only destroy is of variant records (derived files). No new route, param, env var or host.
+- Local specs: `bin/rspec` without system specs (cloud session, system specs cannot start Chrome): 6220 examples, 0 failures, 63 pending. System specs rely on `CI gate`.
+- `CI gate` on 38a92fe0: completed success; no failed check runs ("RSpec (system)" success).
+- Sanity check of the script: no raise. The catch-up changed no card line; spec/coverage/floor.rb still only adds two entries against main. The only destroy is of variant records (derived files). No new route, param, env var or host.
 
 ## Privacy audit
 - 2026-12-22 privacy-auditor on 5382eb65..c499456c: 3 findings (0 high / 2 med / 1 low). MED 1: stored_photo_location_scrub.rb:30-39, cleanup (checksum, variant discard) runs only in the run that rewrites the file; a retry after a mid-cleanup failure returns :unchanged and leaves unscrubbed variants and a stale checksum. MED 2: a variant generated concurrently with the job is recorded after the discard and survives (HEIC/HEIF only, variant_with_record create_or_find_by!). LOW 3: job spec covers only the clean path. Sent back to the developer.
@@ -330,11 +338,21 @@ Verdict: auto_merge
 
 ## Conflicts
 
-- 2026-12-22: merged origin/main (7d1dca60, includes batch PR 411) into card/S2F-145-retry-failed-photo-gps-scrub with a normal merge commit. Conflicted files: none (git merged cleanly; 0 hunks resolved by hand). Main side: PRs since 5382eb65 incl. 411; this side: background re-scrub of photos whose upload-time GPS scrub failed. Card specs: photo_uploads, scrub_photo_location_job, retry_policy, sentry call_sites, photo_moderatable, stored_photo_location_scrub, discard_photo_variants_job, uploaded_image, solid_queue_end_to_end, spec/coverage 242 examples, 0 failures. `bin/verify --fast`: pass. Pushed.
-- Catch-up: not clean (old base 5382eb65, old head 4b19ef5f, new main 7d1dca60, new head 83298090). Reasons from bin/catch-up-check: main changed spec/coverage/floor.rb, which the card's diff touches, and the card's diff of it differs after the catch-up (its two added floor lines are unchanged; main's surrounding lines moved; registry docs/app_map.yml changed on both sides: allowed).
+History: 2026-12-22 merged 7d1dca60 -> 83298090 (no conflicts, Catch-up: not clean, floor.rb moved lines) · 2026-12-22 merged 5fca45fa -> f6b88eae (no conflicts, Catch-up: clean, CI gate green).
+
+- 2026-12-23: merged origin/main (a290526f, v278, includes S2F-144 / PR 402) into card/S2F-145-retry-failed-photo-gps-scrub with a normal merge commit 38a92fe0. Pushed.
+- Conflicted file: `spec/coverage/floor.rb` (one hunk). Main (S2F-144, PR 402) added a 100/100 floor for `app/services/photo_location_scrubber.rb`; this branch added floors for `app/models/concerns/uploaded_image.rb` (100/95) and `app/jobs/scrub_photo_location_job.rb` (100/100) at the same place. Combined: all three entries are kept with their values unchanged (main's line first, then this branch's two). No floor was lowered or dropped.
+- Quick checks: scrubber, photo and floor specs (photo_location_scrubber, scrub_photo_location_job, stored_photo_location_scrub, uploaded_image, photo_uploads, photo_screening, spec/coverage/coverage_floor_spec) passed with 137 examples and 0 failures. The remaining card Verify specs (retry_policy, sentry call_sites, photo_moderatable, solid_queue_end_to_end) passed with 139 examples and 0 failures. `bin/verify --fast` passed (2653 examples, 0 failures, 63 pending; vitest 9/9).
+- Catch-up: not clean (old base 5fca45fa, old head f6b88eae, new main a290526f, new head 38a92fe0). Reasons from bin/catch-up-check: merging the old head with the new main conflicts; main changed spec/coverage/floor.rb, which the card's diff touches; the card's diff of spec/coverage/floor.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
 - Verdict: resolved
-- CI gate on 83298090: red only because it stopped waiting ("PR gates: MISSING ... after 600s", "CI"/"Queue in Puma"/"Runtime smoke" still queued on busy runners); every workflow then passed (PR gates, CI, Queue in Puma, Runtime smoke, Lint, Heroku build, Secret scan, Storage). The gate run (51132428900) needs a re-run; the agent token could not re-run it (403).
-- 2026-12-22 (second catch-up, for a fresh CI gate): merged origin/main (5fca45fa, blog sort PR 416) into card/S2F-145-retry-failed-photo-gps-scrub with a normal merge commit f6b88eae. Conflicted files: none (0 hunks by hand). Card Verify specs (retry_policy, scrub_photo_location_job, photo_moderatable, photo_uploads, sentry call_sites, stored_photo_location_scrub): 190 examples, 0 failures. `bin/verify --fast`: pass. Pushed.
-- Catch-up: clean (old base 7d1dca60, old head 83298090, new main 5fca45fa, new head f6b88eae). bin/catch-up-check: registry docs/app_map.yml changed on both sides: allowed.
-- Verdict: resolved
-- CI gate on f6b88eae: green (2026-12-22 20:12Z).
+
+## Release
+- 2026-12-23 05:06Z releaser: squash-merged PR 400 (head 38a92fe013b0b8bf901879a961020f01e18c65f3) as 98afacbfd952eeb8bff8b1469f3c278a5ece1e79 (merged 05:05:58Z).
+- Previous release (rollback target): v279, commit 04cd30e754d6d082a57b800d035e0a450496709d.
+- Checked before merge: QA pass; Risk auto_merge/medium at 38a92fe0; hard_stops empty (re-run against 04cd30e7); no schema change; no HIGH privacy finding; CI gate success on 38a92fe0 and on main 04cd30e7; PR mergeable (clean); slot free.
+- The branch was one records-only merge (PR 442, work/ only) behind main. No branch rule requires it to be up to date, so per the orchestrator's instruction it was not caught up (releaser.md's ancestor check did not pass).
+- 2026-12-23 release-watcher: CI gate on 98afacbf success at 05:15:23Z (run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51252952198). Heroku v280 (98afacbf) released 2026-12-23T05:16:57Z; previous v279 (04cd30e7).
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51254780574 (post-deploy-check HEALTHY, 26 checks; Playwright 72 passed).
+- Sentry watch (since 05:16:57Z, four 8-minute windows, 5 checks each): healthy at 05:25:37Z, 05:33:46Z, 05:41:55Z and 05:50:02Z; no regression reasons. Latest monitor.yml run predates the release (2026-12-22 18:14Z, success).
+- Undone: nothing. No fix idea.
+- Status: released

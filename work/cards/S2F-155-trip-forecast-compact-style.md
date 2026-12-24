@@ -1,8 +1,7 @@
 ---
 id: S2F-155
 title: The trip Forecast card is styled, short on a phone and lists spots in the same order as the trip's spot cards
-status: in_review
-status: ready_to_release
+status: released
 idea: I-055
 branch: card/S2F-155-trip-forecast-compact-style
 depends_on: []          # S2F-080/081/082 (NwsForecast, TripForecast, the card, mark_shown!) are already on main
@@ -194,3 +193,6 @@ History: round 1 (this one), 2026-12-22, head db1a324b.
 
 ## Privacy
 - 2026-12-22 privacy-auditor on db1a324b: 0 findings. Forecast frame shows spot names, NWS period text and fixed copy only; `ordered_spots` is the same trip association ordered by name; viewer scoping and `spots/_spot` (display_lat/display_long) unchanged. Verdict: clean.
+
+## Release
+- 2026-12-23: v278 (a290526f), batch PR 438, released 02:59:56Z; post-deploy gate 72/72; Sentry healthy through 03:33Z.

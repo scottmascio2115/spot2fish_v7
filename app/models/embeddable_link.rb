@@ -68,9 +68,10 @@ class EmbeddableLink
     @uri.path.split('/').reject(&:empty?)
   end
 
+  # dnt=1 asks Vimeo's player not to track the viewer.
   def vimeo_embed_url
     id = @uri.path[%r{/(\d+)}, 1]
-    "https://player.vimeo.com/video/#{id}" if id.present?
+    "https://player.vimeo.com/video/#{id}?dnt=1" if id.present?
   end
 
   def parse(url)
