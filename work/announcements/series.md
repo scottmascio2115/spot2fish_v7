@@ -10,7 +10,7 @@ Each new post opens by picking up where the last one ended (a line or two, in Sc
 | 2 | Running a team of AI agents without a supercomputer (`less-local-compute-for-ai-agents`) | Compute solved: tests in GitHub Actions, agents in the cloud. So why not just run more agents? |
 | 3 | Roll back first, debug second (`roll-back-first-debug-second`) | Written first (Dec 19), listed third. A failed release is undone before anyone knows why. |
 | 4 | Keeping a team of AI agents out of each other's way (`agents-out-of-each-others-way`) | More agents collide on shared things; main is one lane, six releases a day. With agents shipping that fast, the tests are the only thing between them and production. |
-| 5 | Part 2: Running a team of AI agents without a supercomputer (`agents-write-github-checks`) | Scott asked for this follow-up to post 2 (2026-12-23), the topic people ask him about most. Judgment goes to Claude, repeatable checks go to GitHub Actions. It all depends on the checks being good, so the agents were pointed at the test suite next. |
+| 5 | Part 2: A deep dive into running a team of AI agents without a supercomputer (`agents-write-github-checks`) | Scott asked for this follow-up to post 2 (2026-12-23), the topic people ask him about most. Judgment goes to Claude, repeatable checks go to GitHub Actions. It all depends on the checks being good, so the agents were pointed at the test suite next. |
 
 ## Next up
 

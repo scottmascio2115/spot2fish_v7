@@ -1,6 +1,6 @@
 ---
 slug: agents-write-github-checks
-title: "Part 2: Running a team of AI agents without a supercomputer"
+title: "Part 2: A deep dive into running a team of AI agents without a supercomputer"
 date: 2026-12-23
 summary: The question I get most about my AI agents is how I run so many without spending all my tokens and compute on test runs. Claude Code writes the code, GitHub Actions checks it for free, and Claude only looks at the results when something fails.
 cover: /blog/agents-write-github-checks/01-who-does-what.jpg
