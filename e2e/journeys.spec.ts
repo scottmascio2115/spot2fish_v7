@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
-  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFlash, expectNoBrokenFrame, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
+  NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFitsScreen, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
   runId, seedAnglers, signIn, signedInPage, stubCalls, submitForm, submitSignIn, typeInto, waitForMail,
 } from './support/journey';
 
@@ -2868,6 +2868,424 @@ test.describe('angler journeys', () => {
     await owner.goto(`/spots/${hidden.id}`);
     await expectNativeChrome(owner, '/spots/:id (owner)');
     await expect(owner.getByText(hiddenName).first()).toBeVisible();
+  });
+
+  // S2F-160 (catch_share_link): the page behind a link an angler sent. Its
+  // button and header links are full page loads (turbo-root), so analytics on
+  // the landing page never sees the link's address through the Back button.
+  test('shared catch: a signed-out visitor opens the link and reaches sign-up', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const spot = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.angler.id, name: `Listed ${run}`, lat: '46.78123', long: '-92.10678', visibility: 'public_spot',
+      city: 'Duluth', state: 'Minnesota',
+    });
+    const { path } = await backdoor<{ path: string }>('shared_catch', {
+      user_id: anglers.angler.id, spot_id: spot.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+
+    const visitor = await (await newVisitor(browser)).newPage();
+    const response = await visitor.goto(path);
+    expect(response?.status()).toBe(200);
+    const main = visitor.locator('main');
+    await expect(main.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+    await expect(main).toContainText('24 in');
+    await expect(main).toContainText('5.5 lb');
+    await expect(main).toContainText(anglers.angler.name);
+    await expect(main).toContainText('Duluth, Minnesota');
+    const html = await visitor.content();
+    for (const secret of [`Listed ${run}`, `Notes ${run}`, '46.78', '92.10']) expect(html).not.toContain(secret);
+    // Nothing is wider than the screen, on a phone too.
+    await expectFitsScreen(visitor);
+    // The page's own stylesheet is there and applied.
+    await expect(visitor.locator('link[rel="stylesheet"][href*="/catch_share-"]')).toHaveCount(1);
+    await expect(visitor.locator('.m3-catch-share')).toHaveCSS('text-align', 'center');
+
+    await visitor.evaluate(() => { (window as Window & { sharePage?: boolean }).sharePage = true; });
+    await main.getByRole('link', { name: 'Log your own catches on Spot2fish' }).click();
+    await expect(visitor).toHaveURL(/\/\?ref=catch_share$/);
+    await expect(visitor.locator('form[action="/users"]')).toBeVisible();
+    expect(await visitor.evaluate(() => (window as Window & { sharePage?: boolean }).sharePage),
+      'the move to the landing page was a full page load').toBeUndefined();
+    await visitor.goBack();
+    await expect(main.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+  });
+
+  // S2F-160's QA: a one-word place longer than the card is wide (this one is a
+  // real lake) breaks inside the card instead of pushing the page sideways.
+  test('shared catch: a very long one-word city stays inside the card', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const city = 'Chargoggagoggmanchauggagoggchaubunagungamaugg';
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const spot = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.angler.id, name: `Listed ${run}`, lat: '42.04123', long: '-71.84678', visibility: 'public_spot',
+      city, state: 'Massachusetts',
+    });
+    const { path } = await backdoor<{ path: string }>('shared_catch', {
+      user_id: anglers.angler.id, spot_id: spot.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+
+    const visitor = await (await newVisitor(browser)).newPage();
+    expect((await visitor.goto(path))?.status()).toBe(200);
+    await visitor.evaluate(async () => { await document.fonts.ready; });
+    const facts = visitor.locator('.m3-catch-share__facts');
+    await expect(facts).toContainText(`${city}, Massachusetts`);
+    await expectFitsScreen(visitor);
+    expect(await facts.evaluate((card) => card.scrollWidth - card.clientWidth), 'nothing sticks out of the card').toBe(0);
+    // The label keeps its word whole: only the value gives way.
+    const label = facts.locator('dt', { hasText: 'Place' });
+    expect(await label.evaluate((dt) => dt.scrollWidth - dt.clientWidth)).toBe(0);
+  });
+
+  test('shared catch: turning the catch private kills the link', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const visitor = await (await newVisitor(browser)).newPage();
+    expect((await visitor.goto(path))?.status()).toBe(200);
+
+    const angler = await signedInPage(browser, anglers.angler);
+    const setPublic = async (shared: boolean) => {
+      await angler.goto(`/catches/${id}/edit`);
+      const box = angler.locator('md-checkbox[name="catch[public]"]');
+      await expect(box).toHaveJSProperty('checked', !shared);
+      await box.click();
+      await expect(box).toHaveJSProperty('checked', shared);
+      await submitForm(angler, angler.locator(`form[action="/catches/${id}"] md-filled-button[type="submit"]`));
+      await expectFlash(angler, 'Catch was successfully updated.');
+    };
+
+    await setPublic(false);
+    expect((await visitor.goto(path))?.status()).toBe(404);
+    await expect(visitor.getByRole('heading', { level: 1, name: /couldn.t find that page/i })).toBeVisible();
+    expect(await visitor.content()).not.toContain(fish!.name);
+
+    await setPublic(true);
+    expect((await visitor.goto(path))?.status()).toBe(200);
+    await expect(visitor.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+  });
+
+  // S2F-167: the post keeps no copy of the catch, which may turn private later.
+  test('shared catch: a link pasted into a post shows a plain card and keeps nothing', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const angler = await signedInPage(browser, anglers.angler);
+    await angler.goto('/feed'); // waits for the deferred bundle: an earlier click on the composer opens nothing
+    const body = `Shared link ${run}`;
+    await angler.locator('.m3-composer__trigger').click();
+    await typeInto(angler, '#post_body', body);
+    await typeInto(angler, '#post_link_url', new URL(path, angler.url()).href);
+    await angler.locator('#post_composer md-filled-button[type="submit"]').click();
+
+    const post = angler.locator('.m3-post-card').filter({ hasText: body });
+    const card = post.locator('a.m3-post-card__link-card');
+    const expectPlainCard = async () => {
+      await expect(card.locator('.m3-post-card__link-title')).toHaveText('A catch shared on Spot2fish');
+      await expect(card.locator('img, .m3-post-card__link-desc')).toHaveCount(0);
+      await expect(post).not.toContainText('Loading preview');
+      await expect(post).not.toContainText(fish!.name);
+    };
+    // Tapping the card leaves the feed where it is and opens a tab of its own.
+    const openCard = async () => {
+      const [tab] = await Promise.all([angler.context().waitForEvent('page'), card.click()]);
+      await expect(tab).toHaveURL(new RegExp(`${path}$`));
+      return tab;
+    };
+    await expectPlainCard();
+    const open = await openCard();
+    await expect(open.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+    await open.close();
+
+    await angler.goto(`/catches/${id}/edit`);
+    const box = angler.locator('md-checkbox[name="catch[public]"]');
+    await expect(box).toHaveJSProperty('checked', true);
+    await box.click();
+    await expect(box).toHaveJSProperty('checked', false);
+    await submitForm(angler, angler.locator(`form[action="/catches/${id}"] md-filled-button[type="submit"]`));
+    await expectFlash(angler, 'Catch was successfully updated.');
+
+    await angler.goto('/feed?type=posts');
+    await expectPlainCard();
+    const closed = await openCard();
+    await expect(closed.getByRole('heading', { level: 1, name: /couldn.t find that page/i })).toBeVisible();
+  });
+
+  // S2F-167: scripts of the app page (analytics) must not live on to see the
+  // link's address. The page asks Turbo for a full load before it is shown.
+  test('shared catch: a Turbo visit into the page is a full page load', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { path } = await backdoor<{ path: string }>('shared_catch', { user_id: anglers.angler.id, fish_id: fish!.id });
+    const page = await signedInPage(browser, anglers.angler);
+    await page.goto('/feed'); // waits for the deferred bundle that sets window.Turbo
+    type AppWindow = Window & { appPage?: boolean; Turbo: { visit: (url: string) => void } };
+    const seen: string[] = [];
+    await page.exposeFunction('reportAddress', (address: string) => { seen.push(address); });
+    const visit = (to: string) => page.evaluate((url) => { (window as unknown as AppWindow).Turbo.visit(url); }, to);
+    const marked = () => page.evaluate(() => (window as unknown as AppWindow).appPage);
+
+    // What an analytics script does: report each address this document takes.
+    await page.evaluate(() => {
+      (window as unknown as AppWindow).appPage = true;
+      const report = (window as unknown as { reportAddress: (address: string) => void }).reportAddress;
+      for (const name of ['pushState', 'replaceState'] as const) {
+        const original = history[name].bind(history);
+        history[name] = (state, title, url) => { original(state, title, url); report(window.location.pathname); };
+      }
+    });
+    // An ordinary visit keeps the document, so the marker can tell the two apart.
+    await visit('/catches');
+    await expect(page).toHaveURL(/\/catches$/);
+    expect(await marked()).toBe(true);
+    await expect.poll(() => seen).toContain('/catches');
+
+    await visit(path);
+    await expect(page.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    expect(await marked(), 'the visit was a full page load').toBeUndefined();
+    expect(seen.filter((address) => address.startsWith('/c/')), 'the app page never held the address').toEqual([]);
+  });
+
+  test('shared catch: a private spot is only ever a secret spot', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const name = `Honey Hole ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', {
+      user_id: anglers.angler.id, name, lat: '46.78123', long: '-92.10678', visibility: 'private_spot',
+      city: 'Duluth', state: 'Minnesota',
+    });
+    const { path } = await backdoor<{ path: string }>('shared_catch', {
+      user_id: anglers.angler.id, spot_id: spot.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+
+    // A stranger and the angler, who owns the spot, read the same words.
+    const visitor = await (await newVisitor(browser)).newPage();
+    const angler = await signedInPage(browser, anglers.angler);
+    for (const page of [visitor, angler]) {
+      expect((await page.goto(path))?.status()).toBe(200);
+      await expect(page.locator('main')).toContainText('a secret spot');
+      const html = await page.content();
+      for (const secret of [name, 'Duluth', 'Minnesota', '46.78', '92.10']) expect(html).not.toContain(secret);
+    }
+  });
+
+  // S2F-161. Adds a photo to a shared catch through its edit form, the way an
+  // angler does, and waits for the screening verdict: the photo has its own
+  // address under the link, a 404 until the verdict is in.
+  async function addScreenedPhoto(angler: Page, visitor: Page, id: number, photoPath: string, photo: Buffer) {
+    expect((await visitor.request.get(photoPath)).status(), 'no photo yet').toBe(404);
+    await angler.goto(`/catches/${id}/edit`);
+    await angler.locator('#catch_photo').setInputFiles({ name: 'secret-dock.png', mimeType: 'image/png', buffer: photo });
+    await expect(angler.locator('.m3-photo-feedback')).toBeVisible();
+    await submitForm(angler, angler.locator(`form[action="/catches/${id}"] md-filled-button[type="submit"]`));
+    await expectFlash(angler, 'Catch was successfully updated.');
+    await expect.poll(async () => (await visitor.request.get(photoPath)).status(),
+      { message: 'the photo is served once screened', timeout: 30_000, intervals: [1000] }).toBe(200);
+  }
+
+  test('shared catch: the page and its preview show the screened photo', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const visitor = await (await newVisitor(browser)).newPage();
+    const previews = visitor.locator('meta[property="og:image"], meta[name="twitter:image"]');
+    await visitor.goto(path);
+    await expect(visitor.locator('main img')).toHaveCount(0);
+    for (const preview of await previews.all()) await expect(preview).toHaveAttribute('content', /logo_black/);
+
+    const angler = await signedInPage(browser, anglers.angler);
+    await addScreenedPhoto(angler, visitor, id, `${path}/photo`,
+      pngFixture(`shared ${run}`, [30, 120, 200], { width: 1500, height: 1000 }));
+
+    await visitor.goto(path);
+    const photo = visitor.locator('main').getByRole('img', { name: `${fish!.name} caught by ${anglers.angler.name}` });
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1200, 800]);
+    // Nothing is wider than the screen, on a phone too.
+    await expectFitsScreen(visitor);
+    await expect(previews).toHaveCount(2);
+    const image = new URL(`${path}/photo`, visitor.url()).href;
+    for (const preview of await previews.all()) await expect(preview).toHaveAttribute('content', image);
+    const html = await visitor.content();
+    for (const secret of ['active_storage', 'secret-dock']) expect(html).not.toContain(secret);
+
+    const served = await visitor.request.get(image);
+    expect(served.headers()['content-type']).toBe('image/jpeg');
+    expect(served.headers()['content-disposition']).toContain('filename="catch.jpg"');
+    expect(served.headers()['cache-control']).toContain('no-store');
+  });
+
+  test('shared catch: turning the catch private kills the photo URL', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const visitor = await (await newVisitor(browser)).newPage();
+    const angler = await signedInPage(browser, anglers.angler);
+    await addScreenedPhoto(angler, visitor, id, `${path}/photo`, pngFixture(`private ${run}`));
+    expect((await visitor.goto(`${path}/photo`))?.status()).toBe(200);
+
+    await angler.goto(`/catches/${id}/edit`);
+    const box = angler.locator('md-checkbox[name="catch[public]"]');
+    await expect(box).toHaveJSProperty('checked', true);
+    await box.click();
+    await submitForm(angler, angler.locator(`form[action="/catches/${id}"] md-filled-button[type="submit"]`));
+    await expectFlash(angler, 'Catch was successfully updated.');
+
+    // In the browser that has just shown it, and for anyone who asks.
+    expect((await visitor.reload())?.status()).toBe(404);
+    const answer = await visitor.request.get(`${path}/photo`);
+    expect(answer.status()).toBe(404);
+    expect(await answer.text()).toBe('');
+  });
+
+  // S2F-162. The owner's card for one catch in the logbook, and its Share button.
+  const shareCard = (page: Page, id: number) => page.locator(`turbo-frame#catch_${id}`);
+  const shareButton = (card: Locator, species: string) => card.getByRole('button', { name: `Share ${species}`, exact: true });
+
+  test('share a catch: the owner shares a public catch and the link opens signed out', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const angler = await signedInPage(browser, anglers.angler);
+    const errors: string[] = [];
+    angler.on('pageerror', (error) => { errors.push(error.message); });
+    // No headless browser has a share sheet: this stands in for it, and keeps
+    // what the page handed over.
+    type SheetWindow = Window & { handedOver: { title: string; url: string }[]; dismiss?: boolean };
+    await angler.addInitScript(() => {
+      const page = window as unknown as SheetWindow;
+      page.handedOver = [];
+      Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: (data: { title: string; url: string }) => {
+        page.handedOver.push(data);
+        return page.dismiss ? Promise.reject(new DOMException('Share canceled', 'AbortError')) : Promise.resolve();
+      } });
+    });
+    const handedOver = () => angler.evaluate(() => (window as unknown as SheetWindow).handedOver);
+
+    for (const place of ['/catches', `/catches/${id}`]) {
+      await angler.goto(place);
+      const card = shareCard(angler, id);
+      const button = shareButton(card, fish!.name);
+      await expect(button).toBeVisible();
+      // Nothing is wider than the screen, on a phone too.
+      await expectFitsScreen(angler);
+
+      await button.click();
+      const url = new URL(path, angler.url()).href;
+      await expect.poll(handedOver).toEqual([{ title: `24 in ${fish!.name.toLowerCase()} on Spot2fish`, url }]);
+
+      // Closing the sheet without choosing anything is not an error.
+      await angler.evaluate(() => { (window as unknown as SheetWindow).dismiss = true; });
+      await button.click();
+      await expect.poll(async () => (await handedOver()).length).toBe(2);
+      await expect(card.getByRole('status')).toHaveText('');
+      await expect(card.getByRole('textbox')).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+
+    const [{ url }] = await handedOver();
+    const visitor = await (await newVisitor(browser)).newPage();
+    expect((await visitor.goto(url))?.status()).toBe(200);
+    await expect(visitor.getByRole('heading', { level: 1, name: fish!.name })).toBeVisible();
+  });
+
+  test('share a catch: copies the link where there is no share sheet', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id, path } = await backdoor<{ id: number; path: string }>('shared_catch', {
+      user_id: anglers.angler.id, fish_id: fish!.id, notes: `Notes ${run}`,
+    });
+    const angler = await signedInPage(browser, anglers.angler);
+    await angler.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await angler.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined });
+    });
+    await angler.goto('/catches');
+    const card = shareCard(angler, id);
+    const link = new URL(path, angler.url()).href;
+    // Where each button of the card sits, measured from the card's own corner:
+    // what a tap shows must not move one from under the finger.
+    const buttonPlaces = () => card.evaluate((frame) => {
+      const corner = frame.querySelector('.m3-spot-card')!.getBoundingClientRect();
+      return [...frame.querySelectorAll('.m3-spot-card__actions .m3-btn')].map((button) => {
+        const box = button.getBoundingClientRect();
+        return { text: button.textContent!.trim(), left: Math.round(box.left - corner.left), top: Math.round(box.top - corner.top) };
+      });
+    });
+    await fontsReady(angler);
+    const before = await buttonPlaces();
+    expect(before).toHaveLength(3);
+
+    await shareButton(card, fish!.name).click();
+    await expect(card.getByRole('status')).toHaveText('Link copied');
+    expect(await buttonPlaces(), '"Link copied" moves no button').toEqual(before);
+    expect(await angler.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    await expect(card.getByRole('textbox')).toHaveCount(0);
+
+    // A browser that refuses the clipboard: the link itself, ready to copy.
+    await angler.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError'));
+    });
+    await shareButton(card, fish!.name).click();
+    const field = card.getByRole('textbox', { name: 'Link to this catch' });
+    await expect(field).toBeVisible();
+    await expect(field).toBeFocused();
+    expect(await buttonPlaces(), 'the link field moves no button').toEqual(before);
+    await expect(field).toHaveValue(link);
+    await expect(field).not.toBeEditable();
+    expect(await field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0))).toBe(link);
+    await expect(card.getByRole('status')).toHaveText('');
+    await expectFitsScreen(angler);
+  });
+
+  test('share a catch: making it public adds Share, private removes it', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const seeded = { user_id: anglers.angler.id, fish_id: fish!.id };
+    const { id } = await backdoor<{ id: number }>('shared_catch', { ...seeded, notes: `Edited ${run}` });
+    const other = await backdoor<{ id: number }>('shared_catch', { ...seeded, notes: `Left alone ${run}` });
+    const angler = await signedInPage(browser, anglers.angler);
+    await angler.goto('/catches');
+    await angler.evaluate(() => { (window as Window & { sameLoad?: boolean }).sameLoad = true; });
+    const card = shareCard(angler, id);
+    const button = shareButton(card, fish!.name);
+    const otherButton = shareButton(shareCard(angler, other.id), fish!.name);
+
+    // Edits the catch in its card, on the logbook itself.
+    const setPublic = async (shared: boolean) => {
+      await card.getByRole('link', { name: /edit/i }).click();
+      const box = card.locator('md-checkbox[name="catch[public]"]');
+      await expect(box).toHaveJSProperty('checked', !shared);
+      await box.click();
+      await expect(box).toHaveJSProperty('checked', shared);
+      await submitForm(angler, card.locator('md-filled-button[type="submit"]'));
+      await expect(card).toContainText(`Edited ${run}`);
+    };
+
+    await expect(button).toBeVisible();
+    await setPublic(false);
+    await expect(button).toHaveCount(0);
+    await expect(otherButton).toBeVisible();
+
+    await setPublic(true);
+    await expect(button).toBeVisible();
+    await expect(otherButton).toBeVisible();
+    expect(await angler.evaluate(() => (window as Window & { sameLoad?: boolean }).sameLoad), 'no reload').toBe(true);
+
+    // The same after a reload.
+    await angler.reload();
+    await expect(button).toBeVisible();
   });
 });
 

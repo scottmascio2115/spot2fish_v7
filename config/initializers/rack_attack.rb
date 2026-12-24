@@ -53,9 +53,7 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
       req.params['type'] == 'public_spots' && req.params['q'].present?
   end
 
-  def self.registration_request?(req)
-    req.post? && route_path(req) == '/users'
-  end
+  def self.registration_request?(req) = req.post? && route_path(req) == '/users'
 
   def self.login_request?(req)
     req.post? && route_path(req) == '/users/sign_in'
@@ -93,6 +91,14 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
   # load; each visitor counts once a day anyway, so this only stops a flood
   # from writing rows.
   throttle('blog_views/ip', limit: 30, period: 1.minute) { |req| client_ip(req) if blog_view_request?(req) }
+
+  # The page behind a shared catch link (CatchSharesController), open to anyone.
+  # The limit is loose because chat apps fetch link previews from a few shared
+  # addresses. HEAD runs the action too, and Rails squeezes repeated slashes
+  # before it routes, so //c/<token> is the same page.
+  def self.catch_share_request?(req) = (req.get? || req.head?) && route_path(req).match?(%r{\A/+c/})
+
+  throttle('catch_shares/ip', limit: 120, period: 1.minute) { |req| client_ip(req) if catch_share_request?(req) }
 
   # Per-IP burst limit on AI POSTs.
   throttle('ai/ip', limit: 15, period: 1.hour) do |req|

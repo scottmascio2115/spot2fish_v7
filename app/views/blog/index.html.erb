@@ -1,6 +1,10 @@
 <% content_for :title, 'Engineering Blog: Problems Solved Building Spot2Fish' %>
 <% content_for :meta_description, 'Short engineering notes from building Spot2Fish, a Rails and iOS app for anglers run with an AI agent workflow: the problem, the fix, and what it taught about the product and the code.' %>
 <% content_for :canonical, blog_url %>
+<%# Its own stylesheet (blog.scss). Tracked "dynamic": Turbo removes it on the
+    way out. "reload" would turn every visit into or out of the blog into a
+    second, full page load. %>
+<% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
 <% content_for :head_json_ld do %>
   <%= json_ld(breadcrumb_schema([['Home', root_url], ['Engineering Blog', blog_url]])) %>
 <% end %>

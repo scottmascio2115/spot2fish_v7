@@ -115,6 +115,75 @@ RSpec.describe UnfurlLinkJob, type: :job do
       end
     end
 
+    # S2F-167: a post keeps no copy of a shared catch, which may turn private.
+    context 'with a shared-catch link' do
+      let(:share_url) { "https://spot2fish.com/c/#{CatchShare.token_for(create(:catch, :public))}" }
+      let(:html) { '<html><head><meta property="og:title" content="24 in walleye"></head></html>' }
+      let(:preview) { post.reload.attributes.values_at('link_title', 'link_description', 'link_image_url') }
+
+      before { allow(Resolv).to receive(:getaddresses).and_return(['93.184.216.34']) }
+
+      it 'never fetches a shared-catch link' do
+        post.update!(link_url: share_url)
+        expect(PublicPageFetcher).not_to receive(:fetch)
+
+        described_class.new.perform(post.id)
+
+        expect(preview).to all(be_nil)
+      end
+
+      it 'stores nothing when a link redirects to a shared catch' do
+        allow(PublicPageFetcher).to receive(:fetch).with(post.link_url)
+                                                   .and_return(PublicPageFetcher::Page.new(share_url, html))
+        expect(Turbo::StreamsChannel).not_to receive(:broadcast_update_to)
+
+        described_class.new.perform(post.id)
+
+        expect(PublicPageFetcher).to have_received(:fetch).once
+        expect(preview).to all(be_nil)
+      end
+
+      # Through the real fetcher: the check needs the address it ended at, after
+      # every hop, not the one that was pasted or the one the redirect spelled.
+      context 'when real redirects are followed' do
+        include WebMock::API
+        include WebMock::Matchers
+
+        around do |example|
+          WebMock.enable!
+          WebMock.disable_net_connect!
+          example.run
+        ensure
+          WebMock.allow_net_connect!
+          WebMock.reset!
+          WebMock.disable!
+        end
+
+        it 'stores nothing when a chain of redirects ends at a shared catch' do
+          share_path = URI(share_url).path
+          stub_request(:get, post.link_url).to_return(status: 301, headers: { 'Location' => 'http://spot2fish.com/x' })
+          stub_request(:get, 'http://spot2fish.com/x')
+            .to_return(status: 302, headers: { 'Location' => "/x/..#{share_path}?utm_source=short" })
+          page = stub_request(:get, "http://spot2fish.com#{share_path}?utm_source=short").to_return(body: html)
+
+          described_class.new.perform(post.id)
+
+          expect(page).to have_been_requested.once
+          expect(preview).to all(be_nil)
+        end
+      end
+
+      it "still unfurls another site's /c/ page" do
+        url = 'https://video.example.com/c/some-channel'
+        post.update!(link_url: url)
+        allow(PublicPageFetcher).to receive(:fetch).with(url).and_return(PublicPageFetcher::Page.new(url, html))
+
+        described_class.new.perform(post.id)
+
+        expect(post.reload.link_title).to eq('24 in walleye')
+      end
+    end
+
     context 'fetching and parsing Open Graph metadata' do
       before { allow(Resolv).to receive(:getaddresses).and_return(['93.184.216.34']) }
 
