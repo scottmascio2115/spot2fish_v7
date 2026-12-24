@@ -31,6 +31,8 @@ None of this happens on my laptop. The code is written in the cloud, in Claude C
 
 What kicks it all off is a cron job, which in Claude Code is called a scheduled task. It's really just a schedule and a prompt. Mine is set to `53 1 * * 1,3,5` in Eastern time, so 1:53 AM every Monday, Wednesday and Friday. The prompt tells Claude to get the latest `main`, finish any work that's still open, and if there isn't any, build one new feature. When it fires it opens a brand new cloud session, and that session starts all the other agents. I get a short summary when it's done.
 
+If you've never used Claude in the cloud, it's easier to try than it sounds. You need a paid Claude plan and a GitHub account. Go to [claude.ai/code](https://claude.ai/code), connect GitHub, pick a repository and describe a small task, like fixing one failing test. Claude copies the repo onto a machine in the cloud, makes the change and pushes a branch for you to look at. It keeps going if you close the tab. Once you're comfortable with that, type `/schedule` in Claude Code to run a prompt on a timer. Anthropic's [quickstart](https://code.claude.com/docs/en/web-quickstart) walks you through the setup, and their [scheduled tasks page](https://code.claude.com/docs/en/routines) covers the cron part.
+
 Here's one feature from start to finish:
 
 1. The scheduled task starts the loop. One agent brainstorms, another picks an idea, and a third turns it into cards, which are small written tasks.
