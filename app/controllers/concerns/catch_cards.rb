@@ -25,8 +25,9 @@ module CatchCards
     @share_photo_pending_ids = CatchShare.photo_pending_ids(shareable)
   end
 
-  # The answer to a create, update or destroy. Its stream renders the catch
-  # (gone after a destroy) and the cards whose PB status changed.
+  # The answer to a create (a repeated one too, CatchFormFromPhone), update or
+  # destroy. Its stream renders the catch (gone after a destroy) and the cards
+  # whose PB status changed.
   def respond_with_saved_cards(notice)
     notice = with_personal_best(notice)
     offer_share([@catch, *@personal_bests&.changed_catches(except: @catch)])

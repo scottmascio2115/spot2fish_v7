@@ -7,7 +7,6 @@
 # A new catch may carry the UUID the phone gave it, and may be sent as JSON
 # (S2F-200, CatchFormFromPhone).
 class CatchesController < ApplicationController
-  include CatchCards
   include CatchFormFromPhone
 
   before_action :set_catch, only: %i[edit update destroy]
