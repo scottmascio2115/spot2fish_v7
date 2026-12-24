@@ -20,7 +20,7 @@ pr: null
 ---
 
 ## Why
-I-074 / I-152: `script/runtime_smoke/sentry_stage.rb`'s "only events, transactions, sessions and client reports were sent" check fails whenever the OperationsCheck recurring task's Sentry cron check-in (every 10 minutes) lands in the Sentry stage. On 2026-12-23 18:41Z it turned main's CI gate red on 1f294148 (bootsnap security fix, S2F-187), so Heroku never deployed it and the release order froze. Fourth occurrence.
+I-074 / I-165: `script/runtime_smoke/sentry_stage.rb`'s "only events, transactions, sessions and client reports were sent" check fails whenever the OperationsCheck recurring task's Sentry cron check-in (every 10 minutes) lands in the Sentry stage. On 2026-12-23 18:41Z it turned main's CI gate red on 1f294148 (bootsnap security fix, S2F-187), so Heroku never deployed it and the release order froze. Fourth occurrence.
 
 ## Acceptance criteria
 1. A `check_in` envelope item is accepted by the item-type check; an unknown item type still fails it; the secret-leak checks still scan check_in items.
@@ -33,7 +33,7 @@ I-074 / I-152: `script/runtime_smoke/sentry_stage.rb`'s "only events, transactio
 - Gate file: Scott merges (gate_integrity).
 
 ## History
-- 2026-12-23 19:15Z orchestrator: created from I-074 / I-152 after the freeze on main.
+- 2026-12-23 19:15Z orchestrator: created from I-074 / I-165 after the freeze on main.
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/451 (head c9df5d26, branch card/S2F-188-runtime-smoke-allows-check-ins from origin/main 1f294148; assigned to scottmascio2115). Gate file: Scott merges (stated in the PR body).

@@ -32,6 +32,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'catches#show' => -> { [catch_path(public_catch), catch_path(private_catch)] },
     'catches#new' => -> { [new_catch_path] },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
+    'shared_catches#index' => -> { [shared_catches_path] },
     'bite_mode#show' => lambda {
       [bite_catches_path(spot_id: private_spot.id), bite_catches_path(spot_id: honey_hole.id),
        bite_catches_path(spot_id: shared_spot.id)]
@@ -102,7 +103,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'admin/analytics#growth' => -> { [admin_growth_path] },
     'admin/email_prospects#index' => -> { [admin_email_prospects_path] },
     'admin/reports#index' => -> { [admin_reports_path] },
-    'application#sentry_test' => -> { [sentry_test_path] }
+    'admin/sentry_tests#show' => -> { [admin_sentry_test_path] }
   }
 
   let(:owner)  { create(:user, display_name: 'Owner Olive') }

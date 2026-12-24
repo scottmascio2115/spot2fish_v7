@@ -2,7 +2,7 @@
 id: S2F-187
 title: bootsnap 1.27.1 clears the new advisory that turns every CI gate red
 status: released
-idea: I-151
+idea: I-164
 branch: card/S2F-187-bootsnap-1-27-1
 depends_on: []
 touches_schema: false
@@ -85,7 +85,7 @@ Release-watcher, 2026-12-23:
 - Cause (inferred): the known flake I-074. The 10-minute OperationsCheck cron check-in fired at 18:40:00Z, inside the Sentry stage. Nothing points at bootsnap. Not re-run (rule: never re-run a failed test hoping for green).
 - Heroku: `bin/release-watch released` returned `timeout` on every window up to 19:13:55Z, past the 35-minute release wait; live release v288. Auto-deploy waits for CI, so it held the commit back.
 - Post-deploy gate: no run for 1f294148. Sentry watch: not run. No flag changed.
-- New idea: I-152 (release attempt 1). Release freeze: nothing merges to `main` except its fix until that is released or Scott says otherwise.
+- New idea: I-165 (release attempt 1). Release freeze: nothing merges to `main` except its fix until that is released or Scott says otherwise.
 - Status: rolled_back (never deployed).
 
 Release-watcher, 2026-12-24:

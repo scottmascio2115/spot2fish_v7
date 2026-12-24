@@ -219,6 +219,24 @@ RSpec.describe 'Comments', type: :request do
       end.to change(private_spot.comments, :count).by(1)
     end
 
+    # find_commentable looks the spot up unscoped (Spot2fish/UnscopedParamsFinder
+    # is disabled there) because set_commentable, its only caller, refuses what
+    # the viewer cannot see. An id that is not a spot answers like a private one,
+    # so probing ids cannot tell which exist.
+    it 'answers a spot id that does not exist exactly like a private spot, and creates nothing' do
+      missing_id = Spot.maximum(:id).to_i + 1
+
+      expect do
+        post spot_comments_path(spot_id: missing_id), params: { comment: { body: 'Hello?' } }, headers: turbo
+      end.not_to change(Comment, :count)
+      expect(response).to have_http_status(:not_found)
+
+      get spot_comments_path(spot_id: missing_id), headers: turbo
+      missing = [response.status, response.body]
+      get spot_comments_path(private_spot), headers: turbo
+      expect([response.status, response.body]).to eq(missing)
+    end
+
     it 'still lets a shared-with angler comment' do
       shared = create(:spot, users: [owner], visibility: :shared)
       create(:spot_share, spot: shared, user: user)

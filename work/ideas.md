@@ -394,7 +394,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-036: Keep logging when the signal drops: catches wait on the phone and send themselves later
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: carded (S2F-200 to S2F-204; judge 2026-12-23, feature 1 of 1, score 4.0)
 - Problem: plenty of good water has one bar or none. Today, if an angler taps Save on the catch form or a species button in bite mode while the signal is gone, the request fails, the catch is lost, and nothing tells them. On a weak-signal day the logbook misses exactly the fish they cared about, and a failed save teaches them not to bother at the water.
 - Why anglers would use it: you opened the spot at the truck where you had signal, walked down the bank, and the bite turned on. Each tap still says "Saved on this phone, will send when you have signal (2 waiting)". Back at the truck the badge clears and the catches are in your logbook with the times you caught them, not the time they uploaded.
 - Evidence: creative bet, backed by the strategy and the market. Strategy theme 2 (fit 5) names "works ... on weak signal" and gives "offline queue" as an example. work/market/2026-12-16.md section 2: Fishing Knots Pro stays installed because it works with no signal, and "Spot2fish has no offline mode (known since 2026-12-15)". The bite-mode card left it out on purpose (work/cards/S2F-039-bite-mode-screen.md, out of scope: "Offline logging"). No app/javascript controller stores anything locally today (only the theme toggle uses localStorage).
@@ -559,9 +559,10 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-065: Find out why the database dropped for 3 minutes on 12-17 and make the app survive the next one
 - Kind: health
 - Source: triager
-- Status: new
+- Status: needs-scott (2026-12-23 Sentry run: the cause is only in the platform's database events for 12-17 17:15-17:25 UTC, and a plan change is billing; no code change until the cause is known)
 - Problem: on 2026-12-17 from about 17:18 to 17:21 UTC every page and job failed: the daily production monitor was red on `ready` ("not ready: database") and Sentry logged over 400 connection errors plus a failed job enqueue. It is the third database connection outage in 5 months (12-05 earlier this month), so anglers hit error pages and background jobs enqueued then may be lost.
-- Evidence: work/triage/2026-12-18.md (Production health), monitor run 50112337821; Sentry connection-error issues 3S, 3T, 3V (claimed by the weekly Sentry run, not repeated here), 444 events/0 users, 12-17.
+- Evidence: work/triage/2026-12-18.md (Production health), monitor run 50112337821; Sentry connection-error issues 3S, 3T, 3V (claimed by the weekly Sentry run, not repeated here), 444 events/0 users, 12-17. Triage work/triage/2026-12-23.md (444 events): looks like a database server restart; no user job shown lost (the one failed enqueue was a recurring task), so this narrows the lost-jobs concern above.
+- Sentry: 7905007949, 7905007964, 7905011954
 - Proposal: first get the cause from the platform's database events and connection counts for that window (Scott's access needed; no code change until known). Then check pool size against the connection limit and that the app reconnects after a failover, and whether a job enqueue lost in the window can be recovered or re-run by a recurring sweep.
 - Value: high  ·  Effort: S
 - Risks: core flows down (sign in, save spot, feed); lost enqueues (welcome email, geocode, photo moderation). Any fix touching `config/database.yml` pool settings is a runtime config change; platform or billing changes (a larger database plan) are a hard stop for Scott.
@@ -761,6 +762,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence (2): 2026-12-19 on desktop too: [journeys-desktop] e2e/journeys.spec.ts:585, PR 354 head 71761a2 (S2F-084, no trips code), job 155720748907; same stall at the second `.nested-form-wrapper md-outlined-select`.
 - Value: medium  ·  Effort: S
 - Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
+- More evidence (2026-12-23, PR 446 head 0af16564, job 158742498776): the trips journey failed on mobile at journeys.spec.ts:691, one step later: the "Trip was successfully created." message never came. That change touches no trip code, and the journey passed 24 of 24 locally.
 
 ## I-082: An angler can always delete their own bite report
 - Kind: health
@@ -1451,16 +1453,16 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence: run 51205902394, job 158160157851 (batch PR 438, but main is affected too).
 - Status: picked (card S2F-185)
 
-## I-139: Sentry has received no error events since 2026-12-17 17:21Z, though cron check-ins arrive
+## I-163: Sentry has received no error events since 2026-12-17 17:21Z, though cron check-ins arrive
 - Problem: post-deploy Sentry watches since 12-17 had no error signal to judge; a broken error path would look "healthy".
 - Evidence: catch-share thread's release-watcher, 2026-12-23 (v286 watch). Check-ins still arrive, so the DSN reaches Sentry; error capture (before_send filtering, sampling, environment, or the initializer change on main 12-22) is the suspect.
 - Next: once PR 441 is live, trigger /admin/sentry_test and confirm the event arrives; if not, triage config/initializers/sentry.rb.
 - Status: new (health, urgent: it blinds every release watch)
 
-## I-151: bootsnap advisory GHSA-g89x-j74c-fw84 fails bundle-audit on every branch
+## I-164: bootsnap advisory GHSA-g89x-j74c-fw84 fails bundle-audit on every branch
 - Fix: bump to 1.27.1. Status: picked (S2F-187)
 
-## I-152: S2F-187 never deployed: the OperationsCheck check-in turned Runtime smoke, and so CI gate, red on main
+## I-165: S2F-187 never deployed: the OperationsCheck check-in turned Runtime smoke, and so CI gate, red on main
 - Kind: health
 - Source: release
 - Status: done (S2F-188, v289)
@@ -1472,12 +1474,170 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: the I-074 fix (allow `check_in` items in that check, with a spec that an unknown type still fails). The fix merge would deploy the bootsnap bump with it.
 - Risks: `script/runtime_smoke/` is a CI check, so this may be gate_integrity (Scott merges).
 
-## I-153: rdoc 8.2.0 for GHSA-f2h7-gh53-jh39 / GHSA-r7hm-9qmr-qfh4
+## I-166: rdoc 8.2.0 for GHSA-f2h7-gh53-jh39 / GHSA-r7hm-9qmr-qfh4
 - Source: orchestrator (advisory reported by the blog post thread, confirmed by local bundle-audit 2026-12-24)
 - Status: done (shipped via PR 452, d770072b)
 - Every CI run now fails bundle-audit on rdoc 8.1.0. One-line lockfile bump.
 
-## I-154: CI service images from Docker Hub get "denied" (Cloudflare challenge) and turn CI gates red
+## I-167: CI service images from Docker Hub get "denied" (Cloudflare challenge) and turn CI gates red
 - Source: orchestrator (2026-12-24: PR 453 "Storage production mode (Azurite)" 00:19Z; PR 407 "Jobs run inside Puma" 01:53Z; both pulled postgres:16.6 from registry-1.docker.io, denied three times, no code ran)
 - Status: new
 - Idea: mirror the CI service images (postgres, redis, azurite) to GHCR, or pull them through an authenticated mirror, so a Docker Hub block cannot redden the gate. Touches .github/ (gate_integrity, Scott merges).
+## I-139: Trip forecast: spots whose rounded coordinates end in a zero probably never get a forecast
+- Kind: health
+- Source: release
+- Status: needs-scott (bin/untrusted-scan 2026-12-23: text looks like instructions (command), from the curl example in Evidence; Scott's yes is needed before it is built)
+- Problem: `app/services/nws_forecast.rb` pads both coordinates with `%.2f` (45.1 becomes `45.10`). Public NWS clients document that `/points` answers 301 when a coordinate has trailing zeros, and our client sets `follow_redirects: false`, so the 301 counts as a failure and the card says "Forecast unavailable" on every retry. About 19% of rounded positions end in a zero on at least one side. Second, smaller: `TripForecast` uses `Date.current` in UTC, so on a trip's last day the card disappears at 7pm ET.
+- Why anglers would use it: roughly 1 in 5 spots would never show the forecast the card promises.
+- Evidence: flag-rollout break review of `trip_forecast` pct:25 -> on, 2026-12-23 (held). Our client against a stubbed 301 for `/points/45.10,-93.12` returned `unavailable`. The live 301 is NOT confirmed (api.weather.gov is blocked from the cloud session): confirm first with `curl -sI https://api.weather.gov/points/45.10,-93.00`, or by production log lines with `event: nws_forecast, step: points, status: 301`. It is only an info log, so Sentry stays quiet. `spec/services/nws_forecast_spec.rb` asserts the padded form against a stub that answers 200.
+- Proposal: drop trailing zeros after rounding (45.1, -93), still at most 2 decimals; make the spec's stub answer 301 to padded coordinates; keep the card until the trip's last day ends in the angler's own evening, not at 00:00 UTC. Check how long a slow NWS success holds a request (the 8s budget is checked only before each call, so up to about 20s) and cap it if production timings say so.
+- Value: high (gate for `trip_forecast` going to everyone)  ·  Effort: S
+- Risks: spot privacy: never send more than the 2 decimals sent today. Touches schema: no. iOS: no.
+
+## I-140: Personal bests: refresh "Your species" after a save, and fix the "was" figure when the measure changes
+- Kind: health
+- Source: release
+- Status: new
+- Problem: (1) logging a catch on /catches does not refresh the "Your species" list, so with the list open it shows the old best or "No size logged yet" until a reload (`app/views/catches/create.turbo_stream.erb` has no stream for `#your_species`). (2) When a species' first weight-only catch switches its ranking from length to weight, the notice can name the wrong previous best: with 25 in / 2 lb and 20 in / 4 lb logged, a new 5 lb catch says "was 2 lb" (`app/services/personal_bests/change.rb`: the old winner was ranked by length but is compared by weight).
+- Why anglers would use it: a personal best is only worth showing if the numbers next to it are right.
+- Evidence: both flag-rollout reviews of `personal_bests` admins -> pct:25, 2026-12-23 (approved; both asked for this before the flag reaches everyone). (1) seen in the running app, (2) reproduced in the test database.
+- Proposal: stream the species list on create, update and destroy; re-rank the "before" catches by the measure used after the save, or leave out the "was" part when the measure changes. Request and system specs for both.
+- Value: medium  ·  Effort: S
+- Risks: owner-only surfaces; keep the crew chip ranked on public catches only. Touches schema: no. iOS: no.
+
+## I-150: Say it in one line: "19 inch largemouth on a green senko" becomes a filled-in catch
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: size and bait sit behind "Add details" on the catch form, and filling them in means a species search plus three more fields with cold, wet hands. Bite mode is one tap but keeps only the species, spot and bait, so the size that drives personal bests and patterns is often never logged.
+- Why anglers would use it: you release the fish, tap one box, hit the microphone on the phone's own keyboard and say "nineteen and a half inch smallie on a ned rig". The form fills in species, length and bait, you glance at it and tap Save. It also suits anyone who thinks of a catch as a sentence, not a form.
+- Evidence: creative bet (bold). Strategy theme 2 asks for "fewer taps to log a catch", one-handed, with wet hands. BassResource loggers repeat "keep it simple or you'll stop" (work/market/2026-12-17.md). `catches` already has `fish_id`, `length`, `weight`, `bait_used` and `notes`. No existing idea or card parses a typed or spoken line.
+- Proposal: Slice 1 (S/M): a "Say or type it" box at the top of `catches#new`, with a "Fill in" button. A pure parser (plain rules, no AI) finds one species from the catalog plus a small committed nickname list (smallie, largie, laker, 'eyes), a length ("19", "19.5 in", "nineteen and a half inch"), a weight ("3 lb 4 oz", "3.2 pounds") and a bait after "on" or "with". It only fills empty or untouched fields, shows what it understood, puts the whole line in Notes so nothing said is lost, and never saves by itself. An ambiguous word ("bass", "trout") leaves species open with the likely matches on top. Dictation is the phone keyboard's own microphone, so there is no speech code, no microphone permission and no iOS build. Slice 2 (S): the same box in bite mode. No migration. Flag `one_line_catch`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: wrong guesses cost trust, so test the parser against a fixture list of 50 or more real-sounding lines, including dictation spellings ("sinko", "19 and 1/2"), and leave a field blank when unsure. Do not use the browser's Web Speech API: in an app shell it needs an extra iOS usage permission (https://bugs.webkit.org/show_bug.cgi?id=239816). Coordinate with `smart_catch_form`: a parsed bait replaces the prefilled one, and the admin "prefill kept" number must count that as changed. Overlap: I-019 is taps for many fish, I-025 is prefill; this is for details. The line is parsed on our server or in the page and sent to no third party. Dictation needs signal on some phones. Admin metric: catches saved after "Fill in" (a new `logged_via` value) and their share with a length, next to all form catches.
+
+## I-151: The shoebox: turn up to 10 old fish photos into logbook entries in one sitting
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a new angler's logbook starts empty in the middle of winter, while years of fish sit in their camera roll. Adding them today means opening the catch form once per fish, so nobody does it, and personal bests, "What works here" and the species list stay blank for the people who most need a reason to return.
+- Why anglers would use it: on a January evening you pick ten fish photos, and get a page of ten small cards with the picture, species, date and spot to fill in. Fifteen minutes later your logbook has a history, your first personal bests and maybe a pattern at your home lake. Going through old fish photos is fun already; this gives it an end product.
+- Evidence: creative bet (bold), with a caveat. work/market/2026-12-16.md section 5 rejected "log a catch from a photo's time and place" because iPhones strip photo metadata and the iOS shell is our main phone surface. This idea is batch entry and does not need metadata: the date is only prefilled when the photo has one. Comments on the WebKit bug report capture times surviving library picks since iOS 16.4 (https://bugs.webkit.org/show_bug.cgi?id=207088). Our own iOS picker still re-encodes one photo at a time (`PhotoPickerComponent.swift`), so it would lose the date.
+- Proposal: Slice 1 (M): `GET /catches/shoebox`, linked from the empty logbook and the logbook header. A normal multi-photo input (10 at most) makes one card per photo in the page: species (existing combobox), date (from the photo's capture time when readable, otherwise empty and required), own spot (optional), length (optional). "Same species" and "same spot" copy from the card above. Each card saves through the existing `catches#create`, one at a time, always private, so one failure never loses the rest. The capture time is read in the browser and shown for the angler to confirm; location metadata is never read or suggested as a spot. Slice 2 (iOS, a card for Scott): the native picker accepts several photos and passes their dates. No migration. Flag `photo_shoebox`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: Azure: every photo goes through the existing screening, so 10 at a time adds Content Safety calls; keep the batch cap, add a daily cap per angler (for example 30), and check it against docs/azure_cost_controls.md. If it would raise spend it becomes `needs-scott`. Privacy: photos use the same GPS scrub as any upload, and entries are private, so old fish don't flood the crew feed or take trophies. iOS: slice 1 must bypass the single-photo bridge with a plain file input; try it in the shell before widening the flag, and hide the link there if it fails. Metric honesty: `AnglerActivity` counts `created_at`, so ten old fish make someone "active" that week; mark them (`logged_via = shoebox`) and report them separately on /admin. Admin metric: anglers whose first catch came from the shoebox, and how many logged another catch within 30 days. Overlap: I-063's step 3 opens the single form for an old fish and could link here.
+
+## I-152: Guess the length: your crew guesses before the tape is revealed
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a shared catch gets a like and is forgotten. The feed gives a crew nothing to do with someone else's fish, and nothing to come back for later that day.
+- Why anglers would use it: "no way that's 20 inches" is what anglers say about every fish photo. You post a bass, switch on "Let my crew guess the length", and the card says "Guess the length". Each buddy makes one guess. A day later the card shows the real number and who came closest. The angler gets attention for the fish, and the crew has two reasons to open the app: to guess, and to see who won.
+- Evidence: creative bet (bold). Strategy theme 4 (fit 4) and behaviour 2, "comes back between trips because their crew did something". Public catches already carry `length` and a photo and show in the crew feed. No fishing app covered in work/market/*.md is reported to do this.
+- Proposal: Slice 1 (M): one additive migration: `catches.guessing_ends_at` (nullable) and a table `catch_guesses` (catch_id, user_id, length_in, timestamps, unique on catch and user). The catch form shows the switch only for a shared catch with a photo and a length. For 24 hours everyone but the angler sees "Guess the length" in place of the length and weight. Signed-in followers of the angler get one guess, which can't be changed, and see only the number of guesses. After that, computed at read time with no job, the card shows the length, the three closest guesses and your own. The angler can reveal early. Slice 2 (S): "Closest guesser this month" within your crew. No emails or pushes. Flag `guess_the_length`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: the length must stay hidden everywhere until the reveal: feed, Discover, profile, catch page, page source, trophy card and the trophy-beaten email. Simplest rule: a catch that takes a trophy reveals at once. One shared helper should decide "may this viewer see the size", with a request spec per surface. Blocks apply both ways, a reported catch takes no guesses, and guesses go when the catch or account is deleted. Guesses are numbers only, so there is no new text to moderate. With the flag off, sizes simply show. Batch guess lookups on the feed (prosopite). Small crews may see few guesses: with none, reveal quietly rather than show an empty result. Guessing does not count as "active" in the strategy, so judge it by its effect. Admin metric: anglers who guessed in 7 days and the share who logged a catch, saved a spot or posted a bite report in the same 7 days.
+
+## I-153: "Where did I do well this time of year?": your own spots ranked for the next two weeks
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: choosing where to go on Saturday is the first decision of every trip, and the app can only answer it one spot at a time. "What works here" lives on each spot page, so an angler with 15 spots has to open 15 pages to learn which ones have been good in late December.
+- Why anglers would use it: the night before, you open Spots and see "This time of year: Mill Pond, 9 catches in past Decembers and Januaries, mostly crappie on a small jig. Creek mouth, 4 catches, your biggest walleye." You pick one and tap "Plan a trip here". It is your own memory, sorted by the calendar, and no one else sees it.
+- Evidence: creative bet. Strategy "Who it's for": anglers who fish the same waters many times a season and want to "remember what worked (where, when, what bait)"; theme 7 names "smarter spot suggestions from your own history". Fishing Points reviewers complain that generic forecasts don't match the day (work/market/2026-12-17.md), so this shows plain counts and no score. `catches` has `spot_id`, `caught_at`, `bait_used` and an index on `[user_id, caught_at]`.
+- Proposal: Slice 1 (S): a "This time of year" card at the top of the "Mine" tab on `spots#index`: up to 3 of the angler's own spots, ranked by their own catches from any earlier year whose date falls within 21 days either side of today, wrapping correctly over New Year. Rank by number of different days with a catch, then by catches, so one hot afternoon doesn't win. Each row shows the count and years, top species, top bait and a "Log a catch here" link; "Plan a trip here" opens the trip form with the spot picked if that form can preselect one, otherwise leave it for slice 2. With under 3 matching catches the card is hidden. Slice 2 (S): the same list for a chosen trip date. No migration, no API, no AI. Flag `spots_this_time_of_year`.
+- Value: medium  ·  Effort: S
+- Risks: thin data: many members have less than a year of logs, so few would see it at first. Check how many anglers qualify before widening the flag; I-151 would help fill it. Say "you logged", never "best", because blank days aren't recorded (I-114 would add them). Privacy: only the viewer's own catches at their own spots, never anyone else's at a shared or public spot. Overlap: I-018 is one spot over all months, I-040 sorts by last fished, I-061 is an email reminder the angler sets; reuse `SpotPatterns`' bait folding. One grouped query, only on page one. It is a theme 7 bet by the strategy's wording, which allows one a month. Admin metric: anglers shown the card in 7 days and the share who logged a catch at a listed spot within 14 days.
+
+## I-154: "How much did it weigh?": a free public fish weight calculator that ends in a logbook entry
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: plenty of anglers release a fish with a length and no scale, then look up what it weighed. Our public pages have nothing for that moment, and it is one of the few searches made by someone who has just caught a fish.
+- Why anglers would use it: you taped a 21 inch walleye and let it go. You type the species and length, add girth if you have it, and read "about 3.4 lb, an estimate". Below it: "Keep this fish: start a free logbook." It's useful with no account, and a new signup already has a first catch to log.
+- Evidence: creative bet on the search demand (no volume data checked). The topic is well served by state agencies and general sites: Wisconsin DNR (https://dnr.wisconsin.gov/topic/Fishing/questions/estfishweight), Florida FWC and Omni Calculator all appear in a search for it. Strategy theme 5 (fit 4) wants public pages with real content that lead to a first catch, and behaviour 3 is a first catch within 7 days.
+- Proposal: Slice 1 (S): `GET /fish-weight-calculator`, no login: species, length and optional girth, worked out in the page by a small Stimulus controller, plus a server-rendered length-to-weight table so the page reads without JavaScript. Formulas live in a committed `db/data/fish_weight_formulas.yml` with a source per entry. Wisconsin DNR publishes simple ones in inches and pounds: walleye length cubed / 2,700, pike length cubed / 3,500, sunfish length cubed / 1,200, bass length squared x girth / 1,200, trout length x girth squared / 800. Launch with only those groups. The sign-up button carries species and length through sign-up into `catches#new`; the estimate goes in Notes as "about 3.4 lb (estimated)", never in the weight field. Title, description, FAQ structured data, sitemap entry and links from the matching species pages. Slice 2 (S): more species from Michigan DNR's length-weight table (https://www2.dnr.state.mi.us/Publications/PDFS/IFR/manual/SMII%20Chapter17.pdf), and an "Estimate" link beside the weight field. Flag `fish_weight_calculator`.
+- Value: medium  ·  Effort: S
+- Risks: strong competition in search, so traffic may take months or never come; the page has to earn its place through the logbook step. Accuracy: always say "about" and "estimate", since a fat pre-spawn fish and a thin one differ a lot, and keep estimates out of the weight field so they can't win a trophy or a personal best. A person must check each formula against its source page before it ships. Values carried through sign-up are untrusted: accept only a catalog species and a length in a sane range. With the flag off, the route returns 404 and leaves the sitemap. No migration, API, key or AI. Admin metric: catches started from the calculator (`logged_via = weight_calculator`), and new signups among them. Naming the signup source itself belongs to I-075 and is left to that work.
+
+## I-155: Fix the queue-down alarm firing when a deploy restart skips one operations check
+- Kind: health
+- Source: triager
+- Status: new
+- Problem: no angler sees anything. On 12-19 one `operations-check` check-in was missed and Sentry opened a cron failure, the same alarm that means the queue or the whole process is down.
+- Evidence: work/triage/2026-12-23-signals.md, 1 missed of 1,051 check-ins (12-16 to 12-23, excluding the separate database outage miss) / 0 users, 2026-12-19 11:20 UTC, 100 s after a deploy
+- Sentry: 7896911416
+- Proposal: first confirm from the platform log that the restart covered 11:20. If so, run the check once after boot (or similar) so a deploy cannot skip it, without delaying detection of a real outage; prove it in `spec/services/operations_check_spec.rb`.
+- Value: low  ·  Effort: S
+- Risks: weakening the alarm (a longer check-in margin delays real outage detection). The Sentry id is also on I-006.
+
+## I-156: A delayed bite-mode save that lands after its own undo still logs the fish
+- Kind: health
+- Source: reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline catch queue, a create request that is stuck in the network can reach the server after the undo for the same fish. The undo finds nothing to remove, then the create saves the fish the angler took back.
+- Evidence: listed as a known limit in S2F-201's `## Dev` and confirmed by its reviewer on 2026-12-23. No report from an angler; the flag is off.
+- Proposal: keep a short-lived server record of undone client UUIDs and answer a later create for one of them as already undone. Needs one additive table or column, so a migration card.
+- Value: low  ·  Effort: S
+- Risks: decide before `offline_catch_queue` goes past admins. Additive migration only.
+
+## I-157: Bite mode's Undo can miss a fish another page sent, after the Back button or in the iOS app
+- Kind: health
+- Source: reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: the bite page learns that another tab sent its waiting fish from a browser `storage` event. A page restored with the Back button misses events that happened while it was away, so "Undo last" could remove the wrong fish. Nobody has checked whether the iOS app's separate web views pass these events to each other.
+- Evidence: read from the code by the reviewer on 2026-12-23, not reproduced. The flag is off, so no angler is affected.
+- Proposal: re-read the queue on `pageshow` when `persisted` is true, with a unit test (the reviewer's suggested fix is in S2F-201's `## Review`). The iOS check is one try in the real app, for Scott.
+- Value: medium  ·  Effort: S
+- Also (QA, 2026-12-23): tap on a slow signal, press Done at once, then Back: Turbo's cached page shows "No fish yet this session" with Undo disabled although the fish was saved.
+- Risks: must be settled before `offline_catch_queue` goes past admins.
+
+## I-158: Move the US map and marker clustering out of application.js
+- Kind: health
+- Source: judge (S2F-202/203 budget ruling)
+- Status: new
+- Problem: application.js is about 1 kB from its size budget, and every signed-in page downloads map code that only the landing page and the public spots map use.
+- Evidence: the judge stubbed out `us_map_controller.js` and saved 9,127 B gzipped on 2026-12-23.
+- Proposal: load that controller and `leaflet.markercluster` from their own bundle on those two pages, then lower the budget again.
+- Value: medium  ·  Effort: S
+- Risks: Turbo visits between pages must still load the map. Visual check on both pages.
+
+## I-159: Sentry breadcrumbs keep the full parameters of catch requests
+- Kind: health
+- Source: privacy-auditor (S2F-201, PR 446)
+- Status: new
+- Problem: sentry-rails records controller params in breadcrumbs by default, and `config/initializers/sentry.rb` only removes `path` and `key`. An error report can then carry an angler's id, spot id and free-text bait. No coordinates or spot names are in these requests.
+- Evidence: read from the gem defaults and the config on 2026-12-23; no event was captured.
+- Proposal: drop `params` from those breadcrumbs, with a spec that builds one and checks it.
+- Value: medium  ·  Effort: S
+- Risks: slightly less context when debugging. No migration.
+
+## I-160: Bite mode with the offline queue hides text when the phone's text size is large
+- Kind: health
+- Source: visual-reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on and text at about 130%, the fixed-height boxes hide part of the opening hint, including "You need signal to open it", and the "Logged ..." line. Nothing shows that they scroll.
+- Evidence: seen in Chromium with emulated larger text on 2026-12-23, not on a phone. The flag is off.
+- Proposal: let the two boxes grow with the text, or show that they scroll, with a check at 130%.
+- Value: medium  ·  Effort: S
+- Risks: the species buttons must still not move between states. Fix before `offline_catch_queue` goes past admins.
+
+## I-161: On a phone that refuses storage, a lost reply can still log a bite-mode fish twice
+- Kind: health
+- Source: qa (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on and the phone's storage full or blocked (private browsing), a fish can be saved while its reply is lost. The page says "Not saved. Try again when you have signal.", the angler taps again, and the logbook has two.
+- Evidence: 6 of 6 tries in QA on 2026-12-23 (head dc880898). Today's page has the same gap. The flag is off.
+- Proposal: keep that fish's UUID in memory and reuse it on the next tap of the same species, so the server answers "already saved".
+- Value: medium  ·  Effort: S
+- Risks: must not turn two real fish into one. Fix before `offline_catch_queue` goes past admins; could ride in S2F-202 if the judge agrees.
+
+## I-162: A catch the angler deleted can come back when the phone sends it again
+- Kind: health
+- Source: qa and privacy-auditor (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on, the server saves a fish but the reply is lost, the angler deletes that catch, and the phone then sends it again. The server knows a client UUID only while its catch exists, so it logs the fish a second time.
+- Evidence: QA on 2026-12-24 (head 3dadace3): 4 of 4 on one phone with every reply dropped, 2 of 2 with the delete made on another device. With normal signal on the same phone it does not happen. app/services/client_catch.rb:31. The flag is off.
+- Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
+- Value: medium  ·  Effort: S
+- Risks: probably needs a small table, so a migration. Fix before `offline_catch_queue` goes past admins; judge decides whether it rides in S2F-202 or gets its own card.

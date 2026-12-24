@@ -164,7 +164,8 @@ class FeedSources
   # a private catch, including one made private mid-scroll.
   def trophy_includes(scope)
     scope.visible
-         .includes(:fish, :likes, catch: [:spot, { photo_attachment: :blob, user: { avatar_attachment: :blob } }])
+         .includes(:fish, :likes,
+                   catch: { spot: :reports, photo_attachment: :blob, user: { avatar_attachment: :blob } })
   end
 
   # A recast renders the underlying post card (with a "recast this" lead-in), so

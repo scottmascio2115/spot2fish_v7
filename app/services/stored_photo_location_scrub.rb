@@ -2,6 +2,8 @@
 
 # Removes the GPS position from photos that were stored before uploads were
 # scrubbed on the way in (UploadedImage). Run by `rake photos:scrub_locations`.
+# `scrub_blob` does the same for one stored file; ScrubPhotoLocationJob uses it
+# when an upload's own scrub failed.
 #
 # For every post photo, catch photo and avatar: download the file, run it
 # through PhotoLocationScrubber and, only when that changed something, write
@@ -22,6 +24,40 @@ class StoredPhotoLocationScrub
     new.call(&)
   end
 
+  # Rewrites one stored file when it carries a position, under the same key
+  # with its new checksum, and discards its variants. Returns :scrubbed or
+  # :unchanged; raises when the file cannot be read or written.
+  #
+  # The rake path cleans up only after a rewrite. `repair: true` (the job
+  # path) cleans up on every run, so a retry after a run that rewrote the file
+  # and then failed part-way through its clean-up still ends with a checksum
+  # that matches the stored bytes and no variants made from the old bytes.
+  def self.scrub_blob(blob, repair: false)
+    original = blob.download
+    scrubbed = PhotoLocationScrubber.scrub(original)
+    rewritten = !scrubbed.equal?(original)
+    if rewritten
+      blob.service.upload(blob.key, StringIO.new(scrubbed), checksum: Digest::MD5.base64digest(scrubbed),
+                                                            content_type: blob.content_type)
+    end
+    clean_up(blob, scrubbed) if rewritten || repair
+    rewritten ? :scrubbed : :unchanged
+  end
+
+  # Destroys the variant records (derived files, rebuilt on next view) made
+  # from one blob. The photo itself is never touched.
+  def self.discard_variants(blob_id)
+    ActiveStorage::VariantRecord.where(blob_id: blob_id).find_each(&:destroy)
+  end
+
+  # `stored` is the bytes now in storage under the blob's key.
+  def self.clean_up(blob, stored)
+    checksum = Digest::MD5.base64digest(stored)
+    blob.update_columns(checksum: checksum) unless blob.checksum == checksum
+    discard_variants(blob.id)
+  end
+  private_class_method :clean_up
+
   def call(&)
     result = Result.new(0, 0, 0)
     blobs.find_each { |blob| tally(result, blob, &) }
@@ -40,7 +76,7 @@ class StoredPhotoLocationScrub
 
   def tally(result, blob)
     result.checked += 1
-    return unless scrub(blob) == :scrubbed
+    return unless self.class.scrub_blob(blob) == :scrubbed
 
     result.scrubbed += 1
     yield "scrubbed blob #{blob.id}" if block_given?
@@ -48,19 +84,5 @@ class StoredPhotoLocationScrub
     result.failed += 1
     Sentry.capture_exception(e, extra: { blob_id: blob.id })
     yield "FAILED blob #{blob.id}: #{e.class}" if block_given?
-  end
-
-  # Rewrites the stored file when it carries a position. Returns :scrubbed or
-  # :unchanged.
-  def scrub(blob)
-    original = blob.download
-    scrubbed = PhotoLocationScrubber.scrub(original)
-    return :unchanged if scrubbed.equal?(original)
-
-    checksum = Digest::MD5.base64digest(scrubbed)
-    blob.service.upload(blob.key, StringIO.new(scrubbed), checksum: checksum, content_type: blob.content_type)
-    blob.update_columns(checksum: checksum)
-    blob.variant_records.each(&:destroy)
-    :scrubbed
   end
 end

@@ -623,6 +623,29 @@ RSpec.describe 'Catches', type: :request do
         get edit_catch_path(catch)
         expect(response).to have_http_status(:ok)
       end
+
+      # S2F-210 (delete_confirm): Delete catch asks first; with the flag off the link is as before.
+      describe 'the Delete catch link' do
+        let(:catch) { create(:catch, user: user, fish: fish, spot: spot) }
+        let(:delete_link) { response.parsed_body.at_css(%(a[href="#{catch_path(catch)}"][data-turbo-method="delete"])) }
+
+        it 'asks "Delete this catch?" before deleting with delete_confirm on' do
+          get edit_catch_path(catch)
+
+          expect(delete_link.text).to include('Delete catch')
+          expect(delete_link['data-turbo-confirm']).to eq("Delete this catch? This can't be undone.")
+        end
+
+        it 'renders without a confirm, as before, with delete_confirm off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:delete_confirm, anything).and_return(false)
+
+          get edit_catch_path(catch)
+
+          expect(delete_link.text).to include('Delete catch')
+          expect(delete_link.attributes.keys).to contain_exactly('href', 'class', 'data-turbo-method')
+        end
+      end
     end
 
     describe 'POST /catches' do
@@ -791,6 +814,23 @@ RSpec.describe 'Catches', type: :request do
       it 'rejects a catch without a caught_at' do
         post catches_path, params: { catch: { fish_id: fish.id, spot_id: spot.id, caught_at: '' } }
         expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it 'stores the client_uuid the form carries, and a repeat logs nothing and changes nothing' do
+        named = valid_params.merge(client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11')
+
+        expect { post catches_path, params: named }.to change(user.catches, :count).by(1)
+        expect(user.catches.sole.client_uuid).to eq(named[:client_uuid])
+
+        expect { post catches_path, params: named.deep_merge(catch: { weight: '9' }) }.not_to change(Catch, :count)
+        expect(response).to redirect_to(catches_path)
+        expect(flash[:notice]).to eq('This catch was already saved. Open it to make changes.')
+        expect(user.catches.sole.weight).to eq(3.2)
+      end
+
+      it 'logs both of two identical forms that carry no client_uuid' do
+        expect { 2.times { post catches_path, params: valid_params } }.to change(user.catches, :count).by(2)
+        expect(user.catches.pluck(:client_uuid)).to eq([nil, nil])
       end
 
       it 'enqueues photo moderation when a catch is logged with a photo', :photo_moderation do

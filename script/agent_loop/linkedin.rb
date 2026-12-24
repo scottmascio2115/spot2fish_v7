@@ -9,6 +9,7 @@ require 'uri'
 require 'yaml'
 require_relative 'ai_tells'
 require_relative 'untrusted_text'
+require_relative 'voice'
 
 module AgentLoop
   # Posts an announcer draft, with its screenshots, to Scott's personal
@@ -102,13 +103,14 @@ module AgentLoop
       end
     end
 
-    attr_reader :env, :root
+    attr_reader :env, :root, :voice
 
-    def initialize(env: ENV, http: Http.new, clock: -> { Time.now.utc }, root: Dir.pwd)
+    def initialize(env: ENV, http: Http.new, clock: -> { Time.now.utc }, root: Dir.pwd, voice: Voice.new)
       @env = env
       @http = http
       @clock = clock
       @root = root
+      @voice = voice
     end
 
     # work/announcements/settings.yml (Scott edits it).
@@ -158,7 +160,9 @@ module AgentLoop
       out << 'post must mention spot2fish' unless text.match?(/spot2fish/i)
       out << "hype words: #{text.scan(HYPE).map { |m| Array(m).first }.uniq.join(', ')}" if text.match?(HYPE)
       LEAKS.each { |name, re| out << "looks like it contains #{name}" if text.match?(re) }
-      AiTells.found(text).each { |tell| out << "reads as AI-written (work/announcements/voice.md): #{tell}" }
+      tells = AiTells.found(text, titles: AiTells.blog_titles(root))
+      tells.each { |tell| out << "reads as AI-written (work/announcements/voice.md): #{tell}" }
+      voice.problems("## Post\n\n#{text}").each { |p| out << "does not match Scott's voice (bin/voice-check): #{p}" }
       suspects = UntrustedText.suspects(text)
       out << "untrusted-text tripwire: #{suspects.join(', ')}" if suspects.any?
       hashtags = text.scan(/(?<![[:alnum:]])#[[:alnum:]]+/).size
