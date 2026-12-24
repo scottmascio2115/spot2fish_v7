@@ -1651,6 +1651,10 @@ test.describe('angler journeys', () => {
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
     await expect(biteReports).toContainText('Anglers who posted one');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports per week', exact: true })).toBeVisible();
+    // S2F-164: the shared catch signups panel (counts only) shows whatever the catch_share_link flag stage.
+    const shareSignups = admin.locator('#catch-share-signups');
+    await expect(shareSignups.getByRole('heading', { name: 'Shared catch signups', exact: true })).toBeVisible();
+    await expect(shareSignups).toContainText('From shared links (total)');
     // S2F-153: a wide panel table scrolls inside its card; the page itself
     // never scrolls sideways on a phone. Compared with the configured
     // viewport, not window.innerWidth: a mobile browser widens its layout

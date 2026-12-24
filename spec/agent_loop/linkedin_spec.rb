@@ -88,6 +88,17 @@ RSpec.describe AgentLoop::LinkedIn do
       expect(bad).to include('reads as AI-written', 'em dash', 'stock AI word: delve', 'stock AI phrase')
     end
 
+    it 'lets a draft quote a blog post title whole, but not the phrase on its own or an employer in the title' do
+      FileUtils.mkdir_p(File.join(root, 'content/blog'))
+      File.write(File.join(root, 'content/blog/2026-12-23-x.md'),
+                 "---\ntitle: \"Part 2: A deep dive into my day job\"\ndate: 2026-12-23\n---\n\nBody\n")
+      quoted = "Part 2: A deep dive into my day job\nhttps://www.spot2fish.com/blog/x"
+      tells = ->(text) { poster.problems(described_class::Draft.read(draft(text: text))).join("\n") }
+      expect(tells.call(quoted)).to include('employer')
+      expect(tells.call(quoted)).not_to include('stock AI phrase')
+      expect(tells.call("#{quoted}\nA deep dive.")).to include('stock AI phrase: deep dive')
+    end
+
     context 'with the real voice check' do
       let(:voice) { AgentLoop::Voice.new }
 
