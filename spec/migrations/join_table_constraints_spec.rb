@@ -189,7 +189,7 @@ RSpec.describe 'join-table constraint migrations', :without_transaction do
   end
 
   # Duplicates, orphans and NULLs in every table, next to rows that must survive.
-  def plant_dirty_data # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+  def plant_dirty_data # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- plants every dirty row in one place so the fixture reads as a list
     @kept_user_spot = user_spot(1, 1, '2020-01-01')
     user_spot(1, 1, '2021-01-01')
     user_spot(1, 1, '2022-01-01')
@@ -526,7 +526,7 @@ RSpec.describe 'join-table constraint migrations', :without_transaction do
 
   # Columns, indexes and constraints of the four tables in the given schema,
   # with the schema name itself stripped so two schemas can be compared.
-  def shape(schema) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+  def shape(schema) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- one catalog query per kind of schema object, kept together to compare two schemas
     tables.index_with do |table|
       relation = "to_regclass('#{schema}.#{table}')"
       columns = connection.select_rows(

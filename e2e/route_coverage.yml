@@ -259,9 +259,6 @@ sitemap#index:
   public: true
   smoke: [e2e/pages.spec.ts]
   ci: [e2e/journeys.spec.ts]
-application#sentry_test:
-  public: false
-  other: Raises on purpose to test Sentry alerting; never opened by a test that runs against production.
 
 # Admin (CI only: the smoke account is not an admin, and pages.spec.ts checks it is refused).
 admin/dashboard#index:
@@ -298,3 +295,6 @@ admin/email_prospects#index:
 admin/reports#index:
   public: false
   ci: [e2e/journeys.spec.ts]
+admin/sentry_tests#show:
+  public: false
+  other: Raises on purpose for an admin to test Sentry alerting; never opened by a test that runs against production.

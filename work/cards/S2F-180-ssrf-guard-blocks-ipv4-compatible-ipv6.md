@@ -1,7 +1,7 @@
 ---
 id: S2F-180
 title: A pasted link that resolves to an IPv4-compatible or IPv4-translated IPv6 address (::127.0.0.1, ::ffff:0:a9fe:a9fe) is never fetched
-status: rolled_back
+status: released
 idea: I-118
 branch: card/S2F-180-ssrf-guard-blocks-ipv4-compatible-ipv6
 depends_on: [S2F-142]   # S2F-142 arrives in batch PR 411 (claude/test-batch-2026-12-22) with the "known gap (I-118)" examples this card flips
@@ -198,3 +198,5 @@ History: round 1, head e6d455b5 vs origin/main 7d1dca60, auto_merge/low; this is
 - `main` (87f9f6b2) holds code production does not run: the next merge to `main` deploys both changes again.
 - Fix idea: I-128 (release attempt 1).
 - Status: rolled_back
+
+- 2026-12-23: re-released with PR 434 (fix for the 427 browser test) as v277 (27ad1470), live 23:55:21Z 12-22; post-deploy gate passed (run 51202687671), Sentry healthy to 00:27Z. Also in v278 (a290526f, gate run 51233435699).

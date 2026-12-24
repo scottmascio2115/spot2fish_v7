@@ -110,7 +110,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
     'admin/analytics#growth' => -> { [admin_growth_path] },
     'admin/email_prospects#index' => -> { [admin_email_prospects_path] },
     'admin/reports#index' => -> { [admin_reports_path] },
-    'application#sentry_test' => -> { [sentry_test_path] }
+    'admin/sentry_tests#show' => -> { [admin_sentry_test_path] }
   }
 
   let(:owner)  { create(:user, display_name: 'Owner Olive') }

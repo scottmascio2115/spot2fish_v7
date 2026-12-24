@@ -119,4 +119,11 @@ RSpec.describe 'Application-wide guards', type: :request do
       expect { post posts_path, params: { post: { body: 'tight lines' } } }.to change(Post, :count).by(1)
     end
   end
+
+  describe 'actions every controller would inherit' do
+    it 'leaves no sentry_test action on ApplicationController' do
+      expect(ApplicationController.action_methods).not_to include('sentry_test')
+      expect('Admin::SentryTestsController'.safe_constantize&.superclass).to eq(Admin::BaseController)
+    end
+  end
 end

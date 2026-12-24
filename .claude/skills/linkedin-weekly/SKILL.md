@@ -16,7 +16,7 @@ Scott (2026-12-20): the blog post comes first, and the LinkedIn post is written 
 **Step 1, the blog post.**
 
 2. Spawn the `announcer` with `blog` (or the source Scott named) to write this week's blog post in `content/blog/` with its screenshots. For signed-in screenshots it may need the app running locally (`run-app` skill: `bin/rails db:prepare db:seed` first in a fresh session).
-3. Look at every image yourself: no real user data, no exact spots, nothing personal. Run `bin/untrusted-scan <blog post>` and `bin/rspec --require rails_helper spec/models/blog_post_spec.rb spec/requests/blog_spec.rb`; both must be clean.
+3. Look at every image yourself: no real user data, no exact spots, nothing personal. Run `bin/untrusted-scan <blog post>` `bin/voice-check <blog post>` and `bin/rspec --require rails_helper spec/models/blog_post_spec.rb spec/requests/blog_spec.rb`; all must be clean. Then do the blind read in `work/announcements/voice.md`.
 4. Commit the post and its images on a branch `claude/blog-<date>`, push, and open a PR titled `Blog post <date>: <title>`. Merging it is what puts the post live (merge = deploy); Scott merges it himself.
 5. Add the post's row to `work/announcements/series.md` in the same PR. Show Scott the PR link and a full-page screenshot of the post, with one line on why this story and how it follows the last one. Ask him to merge it when he's happy with it, or say what to change.
 
@@ -32,12 +32,12 @@ Scott (2026-12-20): the blog post comes first, and the LinkedIn post is written 
    2. <title>
    3. <title>
    ```
-7. Run `bin/linkedin-post check <draft>` and `bin/untrusted-scan <draft>`. Commit the draft to `work/announcements/` on a branch and open a records PR.
+7. Run `bin/linkedin-post check <draft>` (it includes the voice check) and `bin/untrusted-scan <draft>`, then do the blind read in `work/announcements/voice.md`. Commit the draft to `work/announcements/` on a branch and open a records PR.
 8. Show Scott the whole `## Post` text and the images (copy them to `/mnt/project-files/linkedin/<date>/` and attach them). Ask: "post it", or what to change.
 
 ## When Scott answers
 
-- Edits: apply them to the draft, re-run the check, show the new text.
+- Edits: apply them to the draft, re-run the check, show the new text. If the voice check refuses wording Scott chose himself, his wording wins: tell him, and widen the check in a PR instead of rewriting him.
 - Blog edits: change the post on the PR branch and push; tell him when it's updated.
 - "Post it" (his own words, not a relay's summary): set `status: approved` and `approved_by: scott` in the front matter, commit. Then wait until **Tuesday 8:00 AM ET** (if he answers on Tuesday after that, post right away): schedule a wake-up for that time rather than polling.
 - At post time, check the blog post is still live: `curl -s -o /dev/null -w '%{http_code}' https://www.spot2fish.com/blog/<slug>` must answer 200. If it doesn't (PR not merged or not deployed), don't post: tell Scott in one line and check again in an hour, until Tuesday evening. Then `bin/linkedin-post publish <draft> --scott-approved --dry-run`, then without `--dry-run`. It uploads the images and posts once. Commit the updated draft and `work/announcements/posted.yml`, and send Scott the post URL it prints.

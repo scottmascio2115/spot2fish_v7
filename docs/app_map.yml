@@ -278,6 +278,9 @@ features:
       - app/controllers/catches_controller.rb
       - app/controllers/concerns/catch_cards.rb
       - app/controllers/bite_mode_controller.rb
+      - app/controllers/concerns/client_catch_answers.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/services/client_catch.rb
       - app/controllers/shared_catches_controller.rb
       - app/services/share_recheck.rb
       - app/services/bite_mode_species.rb
@@ -300,6 +303,7 @@ features:
       - app/javascript/controllers/catch_prefill_controller.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
+      - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -311,6 +315,11 @@ features:
       - spec/migrations/add_share_recheck_done_at_to_users_spec.rb
       - spec/requests/bite_mode_spec.rb
       - spec/requests/bite_mode_qa_spec.rb
+      - spec/requests/catch_client_uuid_spec.rb
+      - spec/controllers/concerns/client_catch_answers_spec.rb
+      - spec/controllers/concerns/catch_form_from_phone_spec.rb
+      - spec/services/client_catch_spec.rb
+      - spec/migrations/add_client_uuid_and_sent_late_to_catches_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
@@ -332,6 +341,16 @@ features:
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
+      Catches the phone names (S2F-200, no page sends them yet): a top-level
+      client_uuid, unique per angler (catches.client_uuid), makes a repeat log
+      nothing. JSON to POST /catches/bite, POST /catches and DELETE
+      /catches/bite/last (undo by UUID) answers { client_uuid, result: saved |
+      already_saved | removed } or { client_uuid, error } (codes and order of
+      checks in ClientCatchAnswers, UUID, spot, species and 7-day time rules in
+      ClientCatch) and must name the sender in angler_id. JSON bite mode sends
+      its own caught_at and skips the double-tap rule and the bite_mode flag;
+      late=1 sets sent_late. The controllers set client_uuid and sent_late,
+      never catch_params; no answer carries coordinates or a spot name.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -759,7 +778,8 @@ features:
     summary: >-
       Any feed item (bite reports included) can be reported and is hidden
       until an admin reviews it. Uploaded photos must be images, have their GPS position stripped, and are
-      screened by Azure Content Safety.
+      screened by Azure Content Safety. A failed upload scrub is retried by ScrubPhotoLocationJob, so the
+      stored photo loses its location seconds after upload.
     routes: [POST /reports, /admin/reports]
     code:
       - app/controllers/reports_controller.rb
@@ -774,6 +794,8 @@ features:
       - lib/tasks/photos.rake
       - app/jobs/report_notification_job.rb
       - app/jobs/moderate_photo_job.rb
+      - app/jobs/scrub_photo_location_job.rb
+      - app/jobs/discard_photo_variants_job.rb
       - app/jobs/avatar_moderation_notification_job.rb
       - app/services/content_moderation_service.rb
       - app/services/content_moderation_service/*.rb
@@ -791,6 +813,7 @@ features:
     specs:
       - spec/models/report_spec.rb
       - spec/models/concerns/photo_moderatable_spec.rb
+      - spec/models/concerns/uploaded_image_spec.rb
       - spec/requests/photo_uploads_spec.rb
       - spec/services/photo_location_scrubber_spec.rb
       - spec/services/png_chunk_checksums_spec.rb
@@ -798,6 +821,8 @@ features:
       - spec/jobs/report_notification_job_spec.rb
       - spec/jobs/moderate_photo_job_spec.rb
       - spec/jobs/moderate_photo_job_edges_spec.rb
+      - spec/jobs/scrub_photo_location_job_spec.rb
+      - spec/jobs/discard_photo_variants_job_spec.rb
       - spec/jobs/photo_moderation_chain_spec.rb
       - spec/jobs/avatar_moderation_notification_job_spec.rb
       - spec/services/content_moderation_service_spec.rb
@@ -820,6 +845,18 @@ features:
       ModeratePhotoJob retries 429/5xx and network errors (ATTEMPTS), but
       records a PermanentError (any other 4xx, unreadable image) once, with no
       retry; logs and Sentry carry Azure's status/code/message, never the image.
+      A failed upload scrub is retried by ScrubPhotoLocationJob: UploadedImage
+      keeps the upload (fail-open) and enqueues it with the blob id from a
+      transaction after_commit (after Active Storage stored the file); it runs
+      StoredPhotoLocationScrub.scrub_blob (same key, new checksum, variants
+      discarded), retries 5 times, then reports unscrubbed_photo_blob_id once.
+      With repair: true every job run repairs a stale checksum and discards
+      variants even when the file is already clean, so a retry finishes a
+      clean-up an earlier run left half done (the rake path cleans up only
+      after a rewrite). A successful run queues DiscardPhotoVariantsJob a
+      minute later, which discards that blob's variants again (a variant
+      recorded from the old bytes during the scrub) without touching the file.
+      It never deletes the photo or its record.
 
   - id: admin
     name: Admin dashboard and analytics
@@ -889,7 +926,8 @@ features:
       non-official anglers only); counts
       only, a fixed number of aggregate queries. Rendered only by
       admin/dashboard/_winback (counts only, never per-angler rows), inside the
-      lapsed_anglers_admin flag check so flag-off runs none of them. The
+      lapsed_anglers_admin flag check so flag-off runs none of them
+      (weekly_active_anglers is also read once by _late_catches, unflagged). The
       /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
       "active" means the catch, spot or bite report definition only.
       WinbackAudience follows it only to take anglers out: a bite report in
@@ -909,6 +947,14 @@ features:
       in the last 7 days, AnglerActivity.anglers only; share_pct a whole
       percent, 0 with no catches) on every dashboard load, whatever the
       bite_mode flag stage.
+      Catches sent late panel (S2F-204, the offline_catch_queue metric):
+      admin/dashboard/_late_catches, right after the bite mode panel, renders
+      AdminMetrics#late_catch_stats (one aggregate query over catches.sent_late
+      and created_at, last 7 days, AnglerActivity.anglers only; late_pct a whole
+      percent, 0 with no catches) and #late_catches_per_week (two group_by_week
+      queries, zero-filled, newest week first, next to weekly_active_anglers) on
+      every dashboard load, whatever the flag stage. Late is the sent_late mark
+      only, never worked out from caught_at.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
@@ -1479,9 +1525,10 @@ features:
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
       smoke, and the agent-loop gate scripts.
-    routes: [/up, /up/revision, /smoke_test/signups, /sentry_test]
+    routes: [/up, /up/revision, /smoke_test/signups, /admin/sentry_test, /sentry_test]
     code:
       - app/controllers/application_controller.rb
+      - app/controllers/admin/sentry_tests_controller.rb
       - app/controllers/revisions_controller.rb
       - app/controllers/smoke_signups_controller.rb
       - app/models/application_record.rb
@@ -1536,6 +1583,7 @@ features:
       - spec/requests/smoke_signup_spec.rb
       - spec/lib/smoke_gate_spec.rb
       - spec/requests/application_guards_spec.rb
+      - spec/requests/admin/sentry_tests_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
@@ -1575,3 +1623,6 @@ features:
       docs/env_vars.yml is the list of environment variables the app reads
       (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
       keeps it in sync with the code under app/, config/, lib/ and the Procfile.
+      The Sentry test error is raised by Admin::SentryTestsController#show at
+      /admin/sentry_test, behind Admin::BaseController's gate (S2F-184); the
+      old /sentry_test is a bare 301 there, with no controller behind it.

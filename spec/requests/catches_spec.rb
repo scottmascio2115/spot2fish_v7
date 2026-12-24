@@ -793,6 +793,23 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
 
+      it 'stores the client_uuid the form carries, and a repeat logs nothing and changes nothing' do
+        named = valid_params.merge(client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11')
+
+        expect { post catches_path, params: named }.to change(user.catches, :count).by(1)
+        expect(user.catches.sole.client_uuid).to eq(named[:client_uuid])
+
+        expect { post catches_path, params: named.deep_merge(catch: { weight: '9' }) }.not_to change(Catch, :count)
+        expect(response).to redirect_to(catches_path)
+        expect(flash[:notice]).to eq('This catch was already saved. Open it to make changes.')
+        expect(user.catches.sole.weight).to eq(3.2)
+      end
+
+      it 'logs both of two identical forms that carry no client_uuid' do
+        expect { 2.times { post catches_path, params: valid_params } }.to change(user.catches, :count).by(2)
+        expect(user.catches.pluck(:client_uuid)).to eq([nil, nil])
+      end
+
       it 'enqueues photo moderation when a catch is logged with a photo', :photo_moderation do
         params = valid_params.deep_merge(catch: { photo: fixture_file_upload('sample.png', 'image/png') })
 

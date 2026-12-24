@@ -159,7 +159,7 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
 
       # test-off: a developer machine may have an ImageMagick without HEIC |
       # tracking: storage-azurite.yml installs one and sets AZURITE_REQUIRED, which turns this skip into a failure
-      skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending
+      skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending -- test-off skip tracked above; AZURITE_REQUIRED turns it into a failure in CI
     end
 
     def expect_jpeg(served)

@@ -29,7 +29,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
   def fail_request
     sign_in admin
     get '/', headers: headers # establishes the session cookie the failing request then carries
-    expect { get '/sentry_test?lat=27.951234&lng=-82.456789', headers: headers }
+    expect { get '/admin/sentry_test?lat=27.951234&lng=-82.456789', headers: headers }
       .to raise_error(RuntimeError, 'This is a test error for Sentry.')
   end
 
@@ -49,7 +49,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
                                    'value' => a_string_including('This is a test error for Sentry.'))
       expect(exception['mechanism']).to include('handled' => false)
       expect(exception['stacktrace']['frames']).not_to be_empty
-      expect(event['transaction']).to eq('ApplicationController#sentry_test')
+      expect(event['transaction']).to eq('Admin::SentryTestsController#show')
       expect(event['level']).to eq('error')
     end
 
@@ -71,7 +71,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     it 'sends the request URL without its query string and no body, query or cookies' do
       request = event['request']
 
-      expect(request['url']).to eq('http://www.example.com/sentry_test')
+      expect(request['url']).to eq('http://www.example.com/admin/sentry_test')
       expect(request.keys).to match_array(%w[method url cookies headers env])
       expect(request['cookies']).to eq({})
     end
@@ -215,11 +215,24 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
 
     it 'still traces 404 and redirect responses (trace_ignore_status_codes is empty)' do
       get '/no-such-page', headers: headers
-      get '/sentry_test' # signed out: redirected to sign in
+      get '/admin/sentry_test' # signed out: redirected to sign in
 
       expect(response).to have_http_status(:found)
       statuses = sentry_transactions.map { |t| sent(t).dig('contexts', 'trace', 'data', 'http.response.status_code') }
       expect(statuses).to eq([404, 302])
+      expect(sentry_error_events).to be_empty
+    end
+
+    it 'sends no error event when a signed-in non-admin tries the Sentry test endpoint, old or new address' do
+      sign_in create(:user)
+
+      expect { get '/sentry_test?lat=27.951234', headers: headers }.not_to raise_error
+      expect(response).to have_http_status(:moved_permanently)
+      expect { follow_redirect!(headers: headers) }.not_to raise_error
+      expect(response).to redirect_to(root_path)
+
+      transactions = sentry_transactions.map { |t| sent(t)['transaction'] }
+      expect(transactions).to include('Admin::SentryTestsController#show')
       expect(sentry_error_events).to be_empty
     end
 

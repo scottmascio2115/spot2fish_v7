@@ -160,7 +160,7 @@ module PostDeployCheckTest
   def self.on(matcher, scheme: 'https', &change)
     lambda do |request_scheme, path, response|
       next unless request_scheme == scheme
-      next unless matcher === path # rubocop:disable Style/CaseEquality
+      next unless matcher === path # rubocop:disable Style/CaseEquality -- === lets a fault target either an exact path String or a Regexp
 
       yield(response) || response
     end

@@ -120,9 +120,9 @@ module RouteAccess
   }.freeze
 
   # Actions outside the admin/ namespace that only an admin may run.
-  ADMIN_ONLY_OUTSIDE_NAMESPACE = {
-    'application#sentry_test' => 'raises on purpose so an admin can confirm errors reach Sentry'
-  }.freeze
+  # Empty: the Sentry test endpoint moved to Admin::SentryTestsController
+  # (S2F-184). Kept so a future exception has a home.
+  ADMIN_ONLY_OUTSIDE_NAMESPACE = {}.freeze
 
   class << self
     def public?(key)

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Renaming would orphan queued deliveries and the mailer's view folder.
-class WelcomeEmailer < ApplicationMailer # rubocop:disable Rails/MailerName
+class WelcomeEmailer < ApplicationMailer # rubocop:disable Rails/MailerName -- naming only: UserWelcomeJob, the admin preview and app/views/welcome_emailer all use this name
   default from: 'scott@spot2fish.com'
 
   def send_welcome_email(user_id)
