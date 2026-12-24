@@ -27,9 +27,13 @@ I split the work by one question: does this step need judgment? Picking a featur
 
 ![Which steps go to Claude Code and which go to GitHub Actions](/blog/agents-write-github-checks/02-judgment-or-not.jpg)
 
+None of this happens on my laptop. The code is written in the cloud, in Claude Code on the web, where every session gets its own container with the repo, Postgres and Redis in it. Even the quick checks run there. The full set runs on GitHub's machines. My laptop can be closed the whole time.
+
+What kicks it all off is a cron job, which in Claude Code is called a scheduled task. It's really just a schedule and a prompt. Mine is set to `53 1 * * 1,3,5` in Eastern time, so 1:53 AM every Monday, Wednesday and Friday. The prompt tells Claude to get the latest `main`, finish any work that's still open, and if there isn't any, build one new feature. When it fires it opens a brand new cloud session, and that session starts all the other agents. I get a short summary when it's done.
+
 Here's one feature from start to finish:
 
-1. On Monday, Wednesday and Friday nights a scheduled task in Claude Code starts the loop. One agent brainstorms, another picks an idea, and a third turns it into cards, which are small written tasks.
+1. The scheduled task starts the loop. One agent brainstorms, another picks an idea, and a third turns it into cards, which are small written tasks.
 2. A developer agent writes the tests and the code. It runs only the quick checks: lint on the files it changed and the specs for that feature.
 3. It pushes a branch and opens a pull request. That starts GitHub Actions, which runs the full suite, the linters, the security scans, a production boot and the rest.
 4. Claude is watching the pull request. If a check goes red, it reads the log for that one check, fixes the problem and pushes again. If everything's green, there's nothing to read.
