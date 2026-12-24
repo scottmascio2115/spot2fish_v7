@@ -1,0 +1,35 @@
+<%# Catches still on this phone (S2F-202), whatever offline_catch_queue's stage.
+    The server knows nothing of them, so this stays hidden and empty until
+    offline_waiting_controller.js fills it from the phone. Never a spot's name.
+    When the last one is removed the card goes and the logbook gets the focus.
+    spec/javascript/offline_queue/support.js holds a copy for the unit tests. %>
+<%= tag.div hidden: true, data: { controller: 'offline-waiting dismissible',
+                                  dismissible_focus_target_value: '#catches',
+                                  action: 'offline-waiting:empty->dismissible#close' } do %>
+  <section class="m3-next-step" aria-labelledby="waiting-catches-title">
+    <div class="m3-next-step__body">
+      <%= m3_icon('phishing', css: 'm3-next-step__icon') %>
+      <div>
+        <p id="waiting-catches-title" class="m3-next-step__title" role="status" tabindex="-1"
+           data-offline-waiting-target="title"></p>
+        <p class="m3-next-step__text" data-offline-waiting-target="advice"></p>
+        <ul class="m3-species-summary__list p-0 pt-2" data-offline-waiting-target="list"></ul>
+      </div>
+    </div>
+    <div class="m3-next-step__actions">
+      <%= link_to 'Refresh', catches_path, class: 'm3-btn m3-btn--filled' %>
+    </div>
+    <template data-offline-waiting-target="row">
+      <li class="m3-species-summary__row">
+        <strong data-slot="species"></strong>
+        <span class="m3-next-step__text" data-slot="time"></span>
+        <p class="m3-next-step__text" data-slot="reason"></p>
+        <div class="m3-next-step__actions" data-slot="actions">
+          <%= link_to 'Log it by hand', new_catch_path, class: 'm3-btn m3-btn--tonal', data: { slot: 'form' } %>
+          <button type="button" class="m3-btn m3-btn--tonal" data-slot="remove"
+                  data-action="offline-waiting#remove">Remove</button>
+        </div>
+      </li>
+    </template>
+  </section>
+<% end %>

@@ -3721,8 +3721,10 @@ test.describe('bite mode offline (S2F-201)', () => {
       }
     });
 
+    // One of the answers is a redirect to sign-in, which the line may say (S2F-202).
+    const eitherLine = (count: number) => new RegExp(`^(Saved on this phone\\. ${count} waiting for signal|${count} waiting\\. Sign in again to send them)\\.$`);
     for (const index of [0, 1, 2]) await buttons(page).nth(index).click();
-    await expect(status(page)).toHaveText(waitingFor(3));
+    await expect(status(page)).toHaveText(eitherLine(3));
     await page.clock.fastForward(4_000);
     await context.setOffline(true);
     for (const index of [0, 1]) await buttons(page).nth(index).click();
@@ -3739,7 +3741,7 @@ test.describe('bite mode offline (S2F-201)', () => {
     // reload inside them can show too low a count (QA finding on the card).
     await page.clock.fastForward(3_000);
     await page.reload();
-    await expect(status(page)).toHaveText(waitingFor(5));
+    await expect(status(page)).toHaveText(eitherLine(5));
     expect(await stored(page)).toBe(5);
 
     // The signal is good again, for two tabs at the same moment.
@@ -3763,7 +3765,7 @@ test.describe('bite mode offline (S2F-201)', () => {
 
     await context.clearCookies();
     await buttons(page).nth(0).click();
-    await expect(status(page)).toHaveText(waitingFor(1));
+    await expect(status(page)).toHaveText('1 waiting. Sign in again to send them.');
 
     // Somebody else on the same phone: nothing of it is theirs, and the page
     // left open by the first angler saves nothing into their logbook.
@@ -3779,7 +3781,7 @@ test.describe('bite mode offline (S2F-201)', () => {
     const refused = page.waitForResponse((response) => response.url().endsWith('/catches/bite'));
     await buttons(page).nth(1).click();
     expect((await refused).ok()).toBe(false);
-    await expect(status(page)).toHaveText(waitingFor(2));
+    await expect(status(page)).toHaveText('2 waiting. Reload this page to send them. You may need to sign in again.');
     await theirs.goto('/catches');
     await expect(theirs.locator('turbo-frame[id^="catch_"]')).toHaveCount(0);
     expect(await stored(theirs)).toBe(2);
@@ -4088,11 +4090,13 @@ test.describe('bite mode offline (S2F-201)', () => {
 
     await page.goto(`/catches/bite?spot_id=${other.id}`);
     await expect(status(page)).toHaveText("1 couldn't send: that spot isn't yours any more. See your logbook.");
+    await expect.poll(() => stored(page)).toBe(1); // the other one was sent
     await page.goto('/catches');
     await expect(cardTitle(page)).toHaveText("1 couldn't send");
     await expect(waitingRows(page)).toContainText(names[0]);
     await expect(waitingRows(page)).toContainText("Couldn't send: that spot isn't yours any more.");
     await expect(card(page)).not.toContainText('No Bars');
+    expect((await new AxeBuilder({ page }).include('[data-controller~="offline-waiting"]').analyze()).violations).toEqual([]);
     await expect(inLogbook(page, names[1])).toHaveCount(2);
     await expectFitsScreen(page);
 
@@ -4183,7 +4187,7 @@ test.describe('bite mode offline (S2F-201)', () => {
     const lines: [string, string[]][] = [
       ['12 waiting. Reload this page to send them. You may need to sign in again.', Array(12).fill('stale_token')],
       ["1 waiting. 12 couldn't send: the size, bait or time wasn't accepted. See your logbook.", ['http_500', ...Array(12).fill('invalid')]],
-      ["12 waiting. Your account is under review. We'll try again later. 1 couldn't send: see your logbook.", [...Array(12).fill('suspended'), 'invalid']],
+      ["12 waiting. Your account is under review. 1 couldn't send: see your logbook.", [...Array(12).fill('suspended'), 'invalid']],
       ["12 waiting. Reload this page to send them. 1 couldn't send: see your logbook.", [...Array(12).fill('stale_token'), 'too_old']],
     ];
     for (const [width, height] of [[360, 640], [412, 839]]) {

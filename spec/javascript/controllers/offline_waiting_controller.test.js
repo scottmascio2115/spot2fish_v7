@@ -160,6 +160,7 @@ describe("offline_waiting_controller", () => {
     it("after the last one the card goes and the focus is on the logbook", async () => {
       vi.spyOn(window, "confirm").mockReturnValue(true)
       remove()
+      await settle()
       remove()
       expect($("[data-controller~=offline-waiting]")).toBeNull()
       expect(document.activeElement.id).toBe("catches")

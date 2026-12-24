@@ -22,7 +22,10 @@ import { buildOptions } from "../esbuild.config.mjs"
 // Gzipped bytes. Sizes when set (2026-12): application.js 160.4 kB,
 // admin.js 96.5 kB, abraham.js 18.5 kB, application.css 19.8 kB.
 export const BUDGETS = {
-  "application.js": 165_000, // every page: Turbo, Stimulus, Material, Leaflet, flatpickr
+  // every page: Turbo, Stimulus, Material, Leaflet, flatpickr. +600 for S2F-202,
+  // which adds 1,446 B (waiting catches in the logbook, reasons, sign-out) after
+  // its markup moved to the page's HTML and its reasons became one module.
+  "application.js": 165_600,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,

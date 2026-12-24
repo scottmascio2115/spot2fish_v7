@@ -358,7 +358,7 @@ describe("offline_bite_controller", () => {
     })
 
     it("sent an older fish: Undo still goes by the order of the taps", async () => {
-      server.next.push(({ body }) => reply(422, { client_uuid: body.client_uuid, error: "invalid" }))
+      server.next.push(({ body }) => reply(422, { client_uuid: body.client_uuid, error: "suspended" }))
       tap()
       await later(10)
       tap(1)
