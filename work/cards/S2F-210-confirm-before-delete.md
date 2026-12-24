@@ -114,3 +114,13 @@ Round 1 (2026-12-23), head aeb82c698751427f2e2b25bca6b000e87b735f8a, base origin
 - CI: `CI gate` success on aeb82c69; RSpec (system), RSpec (non-system) and Playwright e2e success.
 - Sanity check: no raise. The spot_privacy factor comes from the file path; the diff only adds a confirm attribute to the Delete link and renders no coordinates or location text. No controller, route, schema or deletion-scope change.
 - Note for merge: origin/main is one commit ahead of the merge-base (#450, Gemfile.lock only, no file in common with this branch). PR 446 (S2F-185) also touches e2e/journeys.spec.ts.
+
+## Review (catch-up 8b39db92)
+Verdict: approve
+
+Diff identity: same in content (old base d770072b, old head e3efeb5b, new main 8b39db92, new head b490c5b3).
+- Merge delta: `git diff <old head> <new head>` equals `git diff d770072b 8b39db92` (main's 21 files) once `index` lines are dropped; the only differences are hunk line offsets in docs/app_map.yml and e2e/journeys.spec.ts. The card's own changes are untouched by the merge.
+- `bin/catch-up-check` reports "not clean" only because main changed e2e/journeys.spec.ts (docs/app_map.yml both sides: allowed).
+- Main's journeys change (S2F-164) is 4 read-only assertion lines inside the existing admin dashboard journey (the `#catch-share-signups` panel). It adds no test, renames no helper, and deletes no catch, spot or trip, so it needs no answer to a turbo confirm when delete_confirm is on in e2e. No duplicate test names in the merged file.
+- Dialog handling: answerDeleteConfirm and the existing `once('dialog')` answers are unchanged by the merge; main's new lines sit in the admin dashboard journey, which deletes nothing.
+- CI: `CI gate` on b490c5b3 was in progress at review time; merge waits for it to finish green.

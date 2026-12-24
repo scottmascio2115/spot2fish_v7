@@ -179,3 +179,14 @@ Verdict: auto_merge
 - `CI gate` on `392727c9`: completed, success; no failed check runs (RSpec system and non-system, Playwright e2e and the 4 mutation jobs succeeded).
 - Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 6500 examples, 0 failures, 63 pending (the tail of the log shows Azurite not reachable). System specs were not run locally (cloud session); they rely on `CI gate`.
 - Sanity check of the script, no raise: the trophy card's spot name and place are behind `public_spot?` (`app/views/trophies/_trophy.html.erb:45`), the trophy-beaten mailer and job state they never read a spot, and the changed comment scope and spot check only hide more.
+
+## Review (catch-up 8b39db92)
+Verdict: approve
+
+Diff identity: same in content (old base d770072b, old head 48abb4cb, new main 8b39db92, new head 68152323).
+- Merge delta: `git diff <old head> <new head>` equals `git diff d770072b 8b39db92` (main's 21 files) once `index` lines are dropped; the only differences are hunk line offsets in docs/app_map.yml and e2e/journeys.spec.ts. The card's own changes are untouched by the merge.
+- `bin/catch-up-check` reports "not clean" only because main changed e2e/journeys.spec.ts (docs/app_map.yml both sides: allowed).
+- Main's journeys change (S2F-164) is 4 read-only assertion lines inside the existing admin dashboard journey (the `#catch-share-signups` panel). It adds no test, renames no helper, and deletes no catch, spot or trip, so it needs no answer to a turbo confirm when delete_confirm is on in e2e. No duplicate test names in the merged file.
+- No clash with this card's block journeys: main's lines touch only the admin dashboard panel, not comments, blocks or any shared helper.
+- CI: `CI gate` on 68152323 was in progress at review time; merge waits for it to finish green.
+- Note: S2F-210 (PR 448) also edits e2e/journeys.spec.ts; whichever of the two merges second needs its own catch-up check.
