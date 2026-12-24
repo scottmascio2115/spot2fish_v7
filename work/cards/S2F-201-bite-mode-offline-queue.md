@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 2, qa: 0, tests: 0, conflicts: 1, refine: 0 }
+attempts: { review: 2, qa: 0, tests: 0, conflicts: 2, refine: 0 }
 risk: null               # re-score on the next head
 pr: 446
 ---
@@ -204,6 +204,25 @@ For the reviewer:
 ## Review
 Verdict: approve
 
+Round 6, 2026-12-24, head 3dadace3. Findings: none.
+- old: d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9..058b6252a3e89da176b3fddc0bbe30cfbbb2300d
+- new: 43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb..3dadace3f9980649951a4741ad19d545166800d4
+- **The card's own change is the same.** `bin/catch-up-check` says "not clean" because main also edited `docs/feature_flags.yml` and `e2e/journeys.spec.ts`. The added and removed lines are identical in all 26 files, and identical to round 5 (623ff3f7..dc880898). Only hunk line numbers moved, plus one unchanged context line in `docs/app_map.yml` (S2F-210 reworded the text beside it).
+- **Nothing was resolved by hand.** The merge commit's tree is exactly what git's automatic merge of 058b6252 and 43a3cb5b gives (ea57e22a).
+- **delete_confirm and Undo:** no conflict. The question is only on the Delete links of the catch and spot edit pages and the trip page. "Undo last" is a separate form without it, and the undo journeys pass with no dialog.
+- **delete_confirm and the sender:** no conflict. Tried in a temporary journey (since removed), desktop and mobile: a waiting fish was being sent while "Delete this catch?" stayed open for 17 seconds, past the sender's 15-second limit. The fish was sent twice (`saved`, then `already_saved`), logged once and left the phone; the deleted catch stayed deleted.
+- **Mark Spot:** main does not touch the helper or the bite page. The spot and catch edit pages hide the button already; the trip page still shows it, as on main.
+- **Blocks, trophies and the admin panel (S2F-211, S2F-164):** no file or code path shared with the bite page or the queue.
+- **Flag file:** both entries are there, `offline_catch_queue` right after `bite_mode`, `delete_confirm` last. `bin/risk-score`: `auto_merge`, medium, 35 points.
+- **Run on 3dadace3:** 40 of 40 journeys (bite mode, the three "asks first", the reported trophy spot; both viewports), 396 request, service and helper examples, 121 Vitest, `bin/app-map --check`, `tsc`, RuboCop on the changed Ruby files, `yarn budget`: all green.
+- **`CI gate` had not finished** at 06:20 UTC: RSpec (non-system), Playwright and Storage production mode were running and XCUITest was still queued. Nothing had failed. This verdict does not replace the gate; it must be green on 3dadace3 before the merge.
+
+Optional, for S2F-202: deleting a spot that still has a fish waiting leaves that fish on the phone with the error `spot_gone` (seen in the same temporary journey). That is this card's design, and S2F-202 shows the reason. Its text should cover a spot the angler deleted, since the delete question does not mention waiting fish.
+
+Review-only principles (the card's lines being the same, carried over from round 5): 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok, 12 ok
+
+Earlier rounds, as written then:
+
 Catch-up check, 2026-12-23. Findings: none. The round 5 verdict is kept.
 Diff identity: same
 - old: 623ff3f74d34057b0ce7d7a941b5fc720ae9bee5..dc880898d05ff04a5ab57e964ff97a80834d412a
@@ -230,6 +249,39 @@ Review-only principles (1 to 8 and 10 to 11 carried over from round 4, the diff 
 ## QA
 Verdict: pass
 
+Round 3, 2026-12-24, on 3dadace3 (main 43a3cb5b merged in). No commits added. All six criteria pass. One new finding, not blocking (finding 1). The card's code files are byte for byte those of dc880898 (`git diff` over them is empty).
+
+| # | Criterion | Result | Evidence, all run on 3dadace3 |
+|---|---|---|---|
+| 1 | Offline taps wait, then send at their own time | pass | Journey "taps wait on the phone and each fish is logged once"; Vitest "sends oldest first and keeps the tap time" |
+| 2 | Logged once; only a confirmed UUID leaves the phone | pass | Journeys "a lost reply and two tabs...", "bad answers, reloads and a second tab..."; Vitest "removes an item only for a confirmed uuid" (18 cases). See finding 1 for a fish the angler deletes in between |
+| 3 | A double tap is one fish, two species are two | pass | Journey "a double tap is one fish"; Vitest "ignores the same species within three seconds" |
+| 4 | Undo takes the newest, waiting or saved | pass | Journeys "undo takes back a waiting fish, then a saved one", "a fish another tab sent...", "undo while the fish is being sent..."; Vitest "an attempted item is removed on the server too" |
+| 5 | Buttons never move, hint before any tap | pass | Journeys "the species buttons never move", "nothing covers a species button..."; first button at one height at 360 and 412 px in my own run too; screenshots |
+| 6 | Flag off: today's page, waiting fish still sent | pass | Both named request specs; Vitest "sends waiting items on a page without the bite controller". App run with the flag off: today's page with Mark Spot, a tap keeps nothing on the phone, a planted waiting fish was sent once from the catch edit page |
+
+**With `delete_confirm`** (temporary journeys, since removed; desktop and mobile):
+- **Both on:** Undo last never asks a question. A saved bite fish deleted from the logbook (question first dismissed, then accepted), then Undo last on the open bite page: no other fish is removed, and the next Undo takes the right one.
+- **Delete accepted with no signal:** nothing is deleted, and the waiting fish is still logged once when the signal returns.
+- **Trip page, question dismissed:** the waiting fish was sent from that page.
+- **Spot deleted while a fish waits for it:** the fish stays on the phone and is refused as `spot_gone` at the next page load. That is this card's design; S2F-202 shows the reason.
+- **Queue off, question on:** main's own bite-mode and "asks first" journeys, unedited, and my flag-off check: 14 of 14. **Queue on, question off:** 32 of 32 bite-mode journeys.
+
+Findings, not blocking:
+1. **A deleted fish can come back.** The server saves a fish but the reply is lost, so it still waits on the phone. The angler deletes that catch in the logbook, then the phone sends it again and it is logged again. Seen on every try: 4 of 4 on one phone with every reply dropped, 2 of 2 when the delete is made on a second device. With normal signal on the same phone it does not happen, because opening the logbook settles the fish first (4 of 4). `delete_confirm` does not cause it: the server knows a UUID only while its catch exists. No test covers it. It needs an idea or a place in S2F-202 before the flag goes past admins.
+2. Round 2's finding 1 (storage refused and the reply lost can log a fish twice) is still open; the code has not changed.
+
+Checks:
+- 38 of 38 journeys: 32 bite mode, 6 "asks first".
+- 477 Ruby examples in 11 files, green at the normal clock and under utc-midnight, month-end, year-end and leap-day. 121 Vitest green.
+- `bin/verify --fast`: exit 0 (3196 examples, 0 failures, 63 pending; 236 Vitest). It runs the mapped specs, so `bin/spec-for` was not run separately. `bin/risk-score`: `auto_merge`, medium, 35 points, changed lines 11 of 11. `bin/app-map --check` green.
+- No test-file line starts with `pending`; the flag's variable name is not in the diff.
+- **`CI gate` is red on 3dadace3; do not merge yet.** It stopped after 600 s with "iOS UI: MISSING" and CI and Storage (Azurite) unfinished. Since then RSpec, Playwright and Vitest passed. "Storage production mode (Azurite)" was cancelled during "Install ImageMagick with HEIC support", before its specs. XCUITest was running when last read (about 06:35 UTC). Storage must be re-run, XCUITest must pass, then the gate must be re-run.
+
+Screenshots and logs: `/home/user/wt/S2F-201/tmp/qa/S2F-201-round3/`.
+Not tested: a real iPhone, Safari, a phone going to sleep, XCUITest. Not repeated from round 2, the code being the same: the random runs, the breaks on purpose, the iOS variant's screenshots.
+
+### Round 2, as written then
 Round 2, 2026-12-23, on dc880898. No commits added. No fish was lost. A fish was logged twice in one case only: storage refused and the reply lost (finding 1, not blocking).
 History: round 1 (cc4998c2 plus b4a0a51b): pass. Its finding 1 (count too low after a quick reload) is fixed. Its finding 2 (an old tally after Back) was left alone by the developer.
 
@@ -286,6 +338,30 @@ Catch-up: clean
 ## Visual
 Verdict: pass
 
+Round 4, 2026-12-24, branch 3dadace3 against main 43a3cb5b. No breakage. Both earlier failures stay fixed.
+
+Covered, desktop and Pixel 7:
+- The default page list plus bite mode, `/menu`, `/catches/new`, `/catches/1/edit`, `/spots/6` and `/spots/6/edit`: 32 shots, compared twice with `offline_catch_queue` off and twice with it on.
+- Bite mode, 660 states: main, flag off and flag on at 360x640, 360x740, 360x780, 390x664, 393x727, 412x839 and 1280x800. Light and dark, web and the iOS variant (its user agent in Chromium), one-line and two-line spot names. Dark was checked on web with the one-line name only.
+- Flag-on states (264): on load, after a tap, undo refused offline, two waiting, three species, one of them twice, eight species, eight with one waiting.
+
+**Species buttons (round 1 failure): fixed.** With a one-line spot name every button is 100% tappable in every flag-on state, 360x640 included, and none moves between states. With a two-line name at 360x640 on the web, the bottom bar covers the lower edge of the third button (75% tappable), as accepted in round 3. For comparison, main at 360x640 after three species: 100/75/0.
+
+**Session counts (round 2 failure): fixed.** No count, "Logged ..." or waiting line is cut off or runs under "Undo last" in any flag-on state. Long lists are shortened openly: "9 fish: 2 Greater Amberjack, 1 Flathead Catfish, +6 more". Texts at the length limit, with the longest species names, also fit at 360 px. Both measurements reported a fault when one was planted.
+
+| Difference from main | Class |
+| --- | --- |
+| Flag on, bite mode, both viewports, both runs: hint and waiting line, "Undo last" always there (disabled before a catch), smaller title, reserved space, no Mark Spot | intended (criterion 5: "the species buttons stay in the same place from page load through the first tap, a waiting tap and the send") |
+| `/profiles`, Pixel 7, flag off, second run only: same anglers in another order | noise: `AnglerRanker` reorders per sign-in; the other three mobile runs passed |
+
+Flag off: all 198 bite mode screenshots are byte-identical to main. No other page differed by more than the 1% of pixels the comparison allows, `/admin` with the new signup panel and the pages with delete buttons included.
+
+Not checked: the real iOS app or a real phone; the delete question itself (a browser dialog, not in screenshots, and `delete_confirm` was off); map tiles and the video (no network, and masked). Enlarged text was not measured again: the round 3 finding below still stands, as the card's own lines have not changed.
+
+Shots, in `tmp/visual/S2F-201/round4/`: `360x640-flag-on.png`, `360x640-counts-and-main.png` (last two panels are main), `other-phones-dark-app-twoline.png`, `desktop.png`, every state in `states/`, page diffs in `on-results-2/` and `off-results-2/`.
+
+---
+
 Round 3, 2026-12-23, branch 0af16564 against main 85343cba. The round 2 breakage is fixed. No breakage at normal text size. One non-blocking finding with enlarged text, flag on only.
 History: round 1 (cc4998c2): fail, "Mark Spot" covered the third (and sometimes second) species button. Round 2 (cac15140): fail, the counts were cut off with three species at 360 to 393 px.
 
@@ -326,6 +402,7 @@ Shots, in `tmp/visual/S2F-201/round3/`: `web-360.png` (0, 1, 2, 3 and 8 species)
 Waiting state, new shots of this head: `/mnt/project-files/feature-loop-2026-12-23/S2F-201-bite-mode-waiting-phone.png` and `S2F-201-bite-mode-waiting-desktop.png`.
 
 ## Privacy
+- 2026-12-24 privacy-auditor on 43a3cb5b..3dadace3: 0 high, 0 medium, 3 low. LOW 1 (storage after sign-out and account deletion) stays with S2F-202, LOW 3 is I-159. New LOW 2, app/services/client_catch.rb:31: a catch that was saved, whose reply was lost, and that the angler then deleted is logged again on the next send. QA reproduced it. Filed as I-162; flag stays off.
 - 2026-12-23 privacy-auditor on the delta b4a0a51b..dc880898: no new findings; LOW 3 fixed (sender.js:151). LOW 1 stays with S2F-202, LOW 2 is I-159. The later merge of main to c5df657c is a clean catch-up, so this carries over.
 - 2026-12-23 privacy-auditor on c956b125..cc4998c2: 0 high, 0 medium, 3 low. Stored fields match the card's list; no coordinates or spot names; one angler's queue is never shown to or sent as another.
 - LOW 1 app/javascript/offline_queue/queue.js:46: waiting fish stay in localStorage after sign-out and account deletion, and refused items never expire. S2F-202 covers sign-out; it must also cover account deletion and old refused items. Flag stays off until then.

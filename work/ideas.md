@@ -1600,3 +1600,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: keep that fish's UUID in memory and reuse it on the next tap of the same species, so the server answers "already saved".
 - Value: medium  ·  Effort: S
 - Risks: must not turn two real fish into one. Fix before `offline_catch_queue` goes past admins; could ride in S2F-202 if the judge agrees.
+
+## I-162: A catch the angler deleted can come back when the phone sends it again
+- Kind: health
+- Source: qa and privacy-auditor (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on, the server saves a fish but the reply is lost, the angler deletes that catch, and the phone then sends it again. The server knows a client UUID only while its catch exists, so it logs the fish a second time.
+- Evidence: QA on 2026-12-24 (head 3dadace3): 4 of 4 on one phone with every reply dropped, 2 of 2 with the delete made on another device. With normal signal on the same phone it does not happen. app/services/client_catch.rb:31. The flag is off.
+- Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
+- Value: medium  ·  Effort: S
+- Risks: probably needs a small table, so a migration. Fix before `offline_catch_queue` goes past admins; judge decides whether it rides in S2F-202 or gets its own card.
