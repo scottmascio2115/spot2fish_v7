@@ -8,7 +8,7 @@
 # Trend windows default to 30 days. Note that AI-usage history is bounded by
 # ThrottleLog retention (ThrottleLog::RETENTION, 31 days), so prompt trends
 # only have as much history as the prune window keeps.
-class AdminMetrics # rubocop:disable Metrics/ClassLength
+class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregation lives here on purpose; the split is idea I-045
   DEFAULT_DAYS = 30
   WINBACK_WEEKS = 12
   LAPSED_BUCKETS = ['Active (<30 days)', 'Quiet 30–59 days', 'Quiet 60–89 days', 'Quiet 90+ days'].freeze

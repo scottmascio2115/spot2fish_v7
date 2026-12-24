@@ -34,6 +34,15 @@ RSpec.describe Spot, '.near', type: :model do
     expect(near.map(&:name).first(2)).to eq(%w[Nearer Further])
   end
 
+  # Saved in an order that is neither nearest-first nor its reverse, so rows
+  # coming back in storage order (no ORDER BY) cannot pass by chance.
+  it 'orders every spot by distance, whatever order they were saved in' do
+    { 'Third' => 26.7300, 'First' => 26.7010, 'Fifth' => 26.7500, 'Second' => 26.7150,
+      'Fourth' => 26.7400 }.each { |name, lat| create(:spot, lat: lat, long: -82.2600, name: name) }
+
+    expect(near.map(&:name)).to eq(%w[First Second Third Fourth Fifth])
+  end
+
   it 'tightens results when the radius shrinks' do
     create(:spot, lat: 26.8000, long: -82.2600, name: 'SevenMiles') # ~11km away
 

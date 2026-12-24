@@ -96,7 +96,6 @@ subjects:
   - name: Controller guards
     file: app/controllers/application_controller.rb
     only:
-      - "#sentry_test"
       - "#ensure_eula!"
       - "#session_expired"
       - "#hide_from_blocked!"
@@ -105,7 +104,6 @@ subjects:
       - spec/requests/application_guards_spec.rb
       - spec/requests/expired_session_spec.rb
       - spec/requests/blocks_spec.rb
-      - spec/requests/admin_spec.rb
     equivalent:
       - mutant: "#ensure_eula!: flip boolean: true -> false"
         reason: "Rails ignores the return value of a before_action; only a render or redirect halts the request."
@@ -254,3 +252,65 @@ subjects:
     equivalent:
       - mutant: ".crew_recent: drop call: `viewer.following.select(:id)`: drop `.select`"
         reason: "ActiveRecord selects the primary key of a relation used as a subquery for an id, which is the column the explicit select names."
+
+  # The admin gate (S2F-184): every admin page, including the endpoint that
+  # raises on purpose for Sentry (/admin/sentry_test), is refused through it.
+  - name: Admin gate
+    file: app/controllers/admin/base_controller.rb
+    only:
+      - "#authorize_admin!"
+    specs:
+      - spec/requests/admin_spec.rb
+      - spec/routing/route_safety_net_spec.rb
+
+  # GPS scrubbing of uploaded photos (S2F-181): a wrong offset, size or bound
+  # here leaves the exact place a catch was landed inside a public photo.
+  - name: GPS scrubbing of uploaded photos
+    file: app/services/photo_location_scrubber.rb
+    specs:
+      - spec/services/photo_location_scrubber_spec.rb
+      - spec/services/png_chunk_checksums_spec.rb
+    equivalent:
+      - mutant: "TYPE_SIZES: change number: 0 -> -1"
+        reason: "Slot 0 is no TIFF type. A size of 0 or -1 times any count is never above 4 bytes, so either way only the 12-byte entry is zeroed."
+      - mutant: "#tiff_starts: drop call: `(with_prefix + match_offsets(BARE_TIFF)).uniq`: drop `.uniq`"
+        reason: "A block found by both patterns is scrubbed twice, and the second pass records the same zeros at the same offsets, so the edits are identical."
+      - mutant: "#gps_directory_offset: change number: 4 -> 5 (#2)"
+        reason: "Unpacking 'V'/'N' reads only the first four bytes, so a fifth byte matters only when the data ends 8 bytes after the header start (the mutant then reads nil); such data has no room for a directory entry, so the answer is nil either way."
+      - mutant: "#gps_directory_offset: drop call: `relative&.positive?`: drop `.positive?`"
+        reason: "A GPS pointer of 0 points at the header itself, whose byte-order mark read as an entry count ('II' = 18761, 'MM' = 19789) is above MAX_IFD_ENTRIES, so nothing is scrubbed either way."
+      - mutant: "#blank_entry: change number: 0 -> -1"
+        reason: "The default size of an unknown type: 0 or -1 times any count is never above 4 bytes, so either way only the 12-byte entry is zeroed."
+      - mutant: "#blank_entry: change number: 4 -> 5 (#2)"
+        reason: "The count is read at entry + 4 inside a 12-byte entry that directory_entries has already checked lies within the data, so a fifth byte is always there and 'V'/'N' ignores it."
+      - mutant: "#zero: keep right operand: `offset.negative? || offset + length > @data.bytesize`: keep only the right side"
+        reason: "Every offset passed in is a block start (a match position) plus an unsigned field or a directory offset, so it is never negative."
+      - mutant: '#zero: drop call: `"\x00".b`: drop `.b`'
+        reason: "The zeros are ASCII-only, so the UTF-8 string compares equal to the binary bytes it replaces and writes the same bytes into the binary copy."
+      - mutant: "#uint: keep right operand: `offset.negative? || offset + bytes > @data.bytesize`: keep only the right side"
+        reason: "Every offset read is a block start or entry offset plus a non-negative number, so it is never negative."
+
+  # PNG re-signing after a scrub (S2F-181): a wrong checksum makes browsers
+  # refuse the scrubbed photo, and a wrong bound corrupts or skips chunks.
+  - name: PNG re-signing after a scrub
+    file: app/services/png_chunk_checksums.rb
+    specs:
+      - spec/services/png_chunk_checksums_spec.rb
+      - spec/services/photo_location_scrubber_spec.rb
+    equivalent:
+      - mutant: "#chunk_length: change number: 12 -> 11"
+        reason: "With exactly 11 bytes left the mutant reads a length, but the next line needs offset + 12 + length within the data, which 11 bytes never satisfy, so the answer is nil either way."
+      - mutant: "#chunk_length: change number: 4 -> 5"
+        reason: "unpack1('N') reads only the first four bytes, and the guard above has already made sure at least 12 bytes are there, so the length is the same."
+
+  # SSRF guard for pasted links (S2F-181): the only thing between a link in a
+  # post and cloud metadata, Redis or Postgres on the private network.
+  - name: SSRF guard for pasted links
+    file: app/services/public_page_fetcher.rb
+    specs:
+      - spec/services/public_page_fetcher_spec.rb
+    equivalent:
+      - mutant: "#public_address: change number: 0 -> -1"
+        reason: "The numbers are only sort keys for min_by: IPv4 still sorts before IPv6, so the same address is chosen."
+      - mutant: "#public_address: change number: 1 -> 2"
+        reason: "The numbers are only sort keys for min_by: IPv4 still sorts before IPv6, so the same address is chosen."
