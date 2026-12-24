@@ -583,3 +583,4 @@ the bottom. Format:
 - 2026-12-24 release-watcher: a2e98804 (PRs 440, 455, 446) released as v302 at 21:51:59Z; gate 51673443433 success, Sentry watch healthy to 22:23:36Z, live checks pass; S2F-160/161/162/167/169 released, I-152 done; flags off; freeze over; no Sentry error event since 12-17.
 - 2026-12-24 Scott: "Turn on for admins" for catch_share_link (22:31Z, card). Admins only; members need a separate yes after the policy is live.
 - 2026-12-24 orchestrator: catch_share_link off -> admins 22:36:45Z (v303) on Scott's yes; both flag reviewers approved. Before members: policy live (PR 418), I-133 (Sentry gets /c/ links), I-175 (say what the link reveals), GA outbound clicks, Heroku router log, one real link and Share tapped in the iOS app, Sentry proven to receive an error, I-126.
+- 2026-12-24 orchestrator: v303 (catch_share_link at admins) watch healthy 23:08:17Z. 461 next, then 419, 334, 418.
