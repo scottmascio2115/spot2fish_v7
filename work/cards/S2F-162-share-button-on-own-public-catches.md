@@ -91,6 +91,10 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: approve in batch B (PR 440, round 2, head `e623edc7`), 0 findings: `CI gate` green with iOS UI; catch-up with main `a290526f` leaves this card's lines unchanged
 - 2026-12-23 risk-scorer: batch B (PR 440, head `e623edc7`, base `a46a1e43`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 150/150, 0 gaps, `CI gate` success; for Scott to merge, after PR 437
 - 2026-12-24 conflict-resolver: batch B (PR 440) merged with `main` `8b39db92`, head `5902bbc5` pushed, PR base now `main`. One real conflict (`app/controllers/catches_controller.rb`); a catch sent twice (S2F-200) keeps its Share button. Catch-up not clean; quick checks and mapped browser tests passed.
+- 2026-12-24 reviewer: approve in batch B (PR 440, round 3, head `5902bbc5` on main `8b39db92`), 0 findings, `CI gate` green; no unscrubbed copy through a share link; `main` has moved to `eda10b87` and conflicts in `docs/feature_flags.yml`, so one more catch-up is needed
+- 2026-12-24 qa: pass (round 4) in batch B (PR 440, head `5902bbc5` on main `8b39db92`), flag on, admins and off; a public catch sent twice keeps its Share button. Main has moved to `eda10b87`, so a new head follows
+- 2026-12-24 risk-scorer: batch B (PR 440, head `5902bbc5`, main `8b39db92`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 151/151, 0 gaps, `CI gate` success; `main` is now `eda10b87` and conflicts, so the next head needs a re-score
+- 2026-12-24 visual: batch B pass (round 1) at `5902bbc5` (PR 440) against main `8b39db92`: flag off nothing changed, blog pages included; flag on, Share button right and it no longer moves when tapped; desktop and phone, light and dark
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -184,6 +188,21 @@ History: round 1, changes on `2ed8ebb1`: `CI gate` red only because no macOS run
 
 Review-only principles: 1 ok; 2 n/a; 3 n/a (none added); 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok (fails with the old layout); 10 ok; 11 ok (journey runs at phone and desktop width; no system spec); 12 ok
 
+### Batch B, round 3 (2026-12-24)
+Verdict: approve, 0 findings. PR 440, now onto `main`: head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, base `8b39db9287df7c398412a87786a420c6188d9db4`. `CI gate` is `success` on that exact head, iOS UI included.
+**It cannot merge as it stands**: `main` has moved to `eda10b87` (S2F-210) and `docs/feature_flags.yml` conflicts. The catch-up makes a new head, which needs its own diff check and its own green gate.
+
+- **Merge** (not clean by `bin/catch-up-check`, exit 1): 65 of 69 files have the same added and removed lines as against `a46a1e43`. The other four are the ones the new commit touches; the only hand-resolved place is where `CatchesController` includes `CatchCards`.
+- **New commit** (`5902bbc5`): right. `CatchFormFromPhone` brings `CatchCards` in, so the controller still has it. A catch sent twice answers through `respond_with_saved_cards`: card, PB chip and Share button together, by the rules as they are at that moment. JSON answers, the iOS app's redirect and the lost race are unchanged. The new spec fails with the old answer put back. Test and code came in one commit, so there is no red commit in the history.
+- **Photo jobs of `main`** (`ScrubPhotoLocationJob`, `DiscardPhotoVariantsJob`): no window found in which a share link serves a location. It never sends the original; its copy is made with `strip`, so a copy made from bytes not yet scrubbed is clean too. Tried with a JPEG carrying GPS: before the scrub, during it, after it, after the discard, and with the jobs landing in the middle of a request. No answer had EXIF, GPS or XMP, and no file was left without a row. The HEIC fixture with GPS cannot be decoded by ImageMagick here, so HEIC was only read in the code.
+- Ran in a scratch copy: 2,573 examples (system specs left to CI), 0 failures, 20 pending; 52 Playwright tests (blog, share, logbook, personal bests, privacy signal), all passed; `application.css` 20.9 of 21.0 kB.
+
+**Optional**
+- `app/controllers/catch_shares_controller.rb:26-31`: while a photo is being re-scrubbed, one request can answer 500 (`ActiveStorage::IntegrityError`) instead of the photo: the file is already rewritten and the request still holds the old checksum. Reproduced; nothing leaks and the next request works once the job has saved the checksum. It needs an upload whose own scrub failed, so it is rare. Done: add that error to the rescue, together with `InvalidForeignKey` (S2F-161, optional 2).
+- `docs/app_map.yml:1239`: "never drop the row" is no longer true of the whole app, since the discard job drops it. That is safe: `CatchShare#kept?` removes a file that arrives late. The note could say so.
+
+Review-only principles (what is new): 1 ok; 2 n/a; 3 n/a; 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a (no new UI); 12 ok
+
 ### Batch B (2026-12-23)
 Verdict: approve, 0 findings (round 2). PR 440, head `e623edc702200d3534ae75499a6b89cf253df599`, base `a46a1e437d29a0fedd8daa28717efb287cad6673` (PR 437, with main `a290526f`). `CI gate` is `success` on that exact head: all 12 workflows that apply passed on attempt 1, iOS UI included.
 History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red `CI gate` (trips date bug on phones, iOS UI without a result); code approved. Closed: S2F-185 is in the base and iOS UI passed. The round 1 results below still stand.
@@ -219,67 +238,56 @@ History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red 
 Review-only principles (batch): 1 ok; 2 ok; 3 n/a (no check disabled); 4 n/a; 5 ok; 6 ok; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok (journeys on phone and desktop; no system spec); 12 ok
 
 ## QA
-Verdict: pass (round 2, 2026-12-22, head `4a88b72029f8f102ea1790554e34dbcf19d50181`). Checked the change since `87d30426`; no findings.
+Verdict: pass
 
-History: round 1, pass on `87d30426`: all 6 criteria, by specs and by hand; its layout note (Share dropped a line when tapped) is fixed in this head. The JavaScript and Ruby have not changed since.
+Round 4, 2026-12-24, in batch B (PR 440), head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, on main `8b39db92`. Flag on unless said.
+History: round 1 pass at 87d30426; round 2 pass at 4a88b720; batch B pass at baa0a02e (2026-12-23).
 
-| # | Result | Evidence |
+| # | Result | Evidence on this head |
 | --- | --- | --- |
-| 1 | pass; real share sheet not tested | Journey "the owner shares a public catch and the link opens signed out", desktop and mobile; `catches_spec`; Vitest |
-| 2 (reworded) | pass | Journey "copies the link where there is no share sheet", desktop and mobile; Vitest "copies and confirms", "shows the link when copying fails". By hand: below |
-| 3 | pass | `catches_spec`, `feed_spec`, `catch_share_spec`, with the flag off too |
-| 4 | pass | Journey "making it public adds Share, private removes it", desktop and mobile; `catches_spec` |
-| 5 | pass | `catches_spec`; by hand the photo line stays below the message and the field |
-| 6 | pass | `list_preloads_query_growth_spec` "logbook share buttons add no query per catch" |
+| 1 Share button and sheet | pass; real share sheet not tested | Named specs, Vitest, journey. By hand on the logbook and the catch page: with a stand-in share sheet the title is "24 in <species> on Spot2fish" and the link opens signed out; nothing names the spot |
+| 2 copy without a sheet | pass | Vitest, journey. By hand: "Link copied", and the copied link opens |
+| 3 no button when the link is closed | pass | Named specs. By hand none on a private, reported or another angler's catch, when suspended, 18 tomorrow or 14, on the feed or a profile, or with the flag off; there for an adult, no birthdate and 18 today. At the admins stage only the admin has it |
+| 4 editing adds and removes it | pass | Named specs, journey, both sizes |
+| 5 photo line | pass | Named specs |
+| 6 same number of queries | pass | Named spec |
 
-**Criterion 2 by hand** (Chromium, 48 cases: 320, 360, 412, 768, 1024 and 1280 px; light and dark; logbook and catch page; a plain card, and one with a photo, the photo line and a 60-character species name)
-- No button moved in any case, after "Link copied" or after the link field.
-- Both start 8 px below the lowest button and stay inside the card. The page gets no wider.
-- A second tap in the same place copies again. When copying fails, Enter shows the field focused, with the whole link selected, and the message is empty.
-- No script errors. Screenshots: `/tmp/qa162-r2/`.
+**New: a public catch sent twice (S2F-200) keeps its Share button.** In the open logbook, sent as a form twice, and as the phone's late JSON and then the form: one catch, one card, one button, and the copied link opens; still there after a reload. A private catch sent twice gets no button, nor does a public one with the flag off. Spec: `catch_client_uuid_spec.rb` "form Turbo Stream, which keeps the Share button on a public catch".
 
-**What I ran**
-- Six spec files, 292 examples, 0 failures, plain and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`. `share_controller.test.js`: 9 passed.
-- The "share a catch", "shared catch" and "unticking share" journeys: 22 passed, desktop and mobile.
-- `bin/verify --fast`: passed (3,635 examples, 0 failures, 64 pending; 200 JS tests). `bin/spec-for` over the change found no mapped specs. `CI gate` on this head: success.
-- No tests added: the copy journey already checks that no button moves. The head is unchanged.
-
-**Not tested**: a real share sheet, the iOS app, Safari or Firefox, a real screen reader, `spec/system` here (green in CI).
-
-**Batch B (2026-12-23), PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`: pass.** The four cards (S2F-160, 161, 162, 167) tested together in the running app. No tests added, nothing pushed.
-- Logbook and catch page: Share copies the working link and says "Link copied"; no button on private, reported or under-18 catches, for non-admins at `admins`, or with the flag off. The photo line shows while the photo has no safe verdict. The page is no wider than the screen.
-- On a phone the Share button and photo line make the card about 59 px taller; intended.
-- Setup: four servers on one scratch database (flag on, admins, off, and PR 437's head `aee1f63f`), Chromium at 1280 px and as a Pixel 7, light and dark, all four combinations. The analytics tag was switched on with a local stand-in for Google's script.
-- Flag off: on 11 pages (feeds, catch pages, logbook, shared list, blog, FAQ, agentic flow), web and iOS user agent, the HTML and the picture match PR 437's, apart from security tokens, "minutes ago" text and the spec file count on the agentic flow page. With the flag on only the Share button and the photo line differ.
-- Ran: this batch's 18 spec targets, 1,632 examples, 0 failures on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`; the named journeys and pages, 40 passed; `bin/verify --fast` pass (4,459 examples, 0 failures, 64 pending; 217 JS tests). `bin/spec-for` was only listed: its non-browser specs are in `--fast`, its 15 `spec/system` files were not run here. No file in `config/mutation.yml` is touched.
-- Not a merge signal: `CI gate` is red on this head. The one failed test is the mobile trips journey, with the same error as on two other branches (runs 51217085448, 51205902394). iOS UI was still running.
-- Not tested: the real iOS app and a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`. Screenshots: `/tmp/qabb/shots/` (temporary).
+**The batch on this head**
+- By hand: three servers on one scratch database (flag on, admins, off), Chromium 1259 at desktop size and as a Pixel 7, plus the iOS app's user agent. 8 of 8 walks passed.
+- Specs: every spec file the batch changes, 780 examples, 0 failures, 14 pending (they need Azurite; green in CI); the share, catch, block and preview specs again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day, 417 each, 0 failures; 22 JS tests.
+- `bin/e2e`: the share, shared-catch, logbook, personal-best, blog and privacy signal tests, 56 passed, setup included.
+- `CI gate` is success on this head, iOS UI included. **It is not the head that will merge:** `main` has moved to `eda10b87` and conflicts in `docs/feature_flags.yml`, so a new head follows.
+- Not run: `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); `spec/system` (CI). Not tested: the real iOS app, a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`.
+- No tests added, nothing pushed. Screenshots: `/tmp/qa440/shots/`.
 
 ## Visual
-Round 1, 2026-12-22, head `87d30426` against a scratch merge of S2F-161 (`f66c1f39`) and S2F-167 (`78af5e1d`), which merged without conflict. Not main.
+Batch B round 1, 2026-12-24. PR 440 (S2F-160, 161, 162, 167), head `5902bbc5`, baseline main `8b39db92`. Same scratch database and port for both. Main has moved on since (`43a3cb5b` when this was written); what it added is not covered.
+History: round 1 (2026-12-22) pass at `87d30426`, with one cosmetic point: the button dropped a line when tapped.
 
-Verdict: pass, with one cosmetic point
+Verdict: pass
 
-Viewports: desktop (1280) and phone (Pixel 7, 412). Default page list plus the card's own pages, one server at a time on one port and one scratch database, flag `catch_share_link` on. The card's pages were compared with zero tolerance, light and dark, two runs. Drawn photos, not real ones. The tap was also looked at on 320, 360, 768 and 1024 px wide screens, light only, with the share sheet and the clipboard replaced by stand-ins.
+**Flag off, against main** (desktop 1280, phone Pixel 7 412): nothing changed.
+- Standard suite, one run, 22 pages at each width: 43 of 44 passed. The other is `/profiles` on the phone, noise: the same anglers in another order, which is seeded from the sign-in time. `tmp/visual/batch-b-440/suite-off-run1/`
+- Compared again with no pixel difference allowed, light and dark: the blog index in its three orders, all five posts, `/faq`, `/fish`, `/fishing-spot-finder`, both 404 pages, the logbook and seven catch pages. 88 of 88 passed. It includes the blog under the iOS app's user agent, and going into and out of the blog by its links without a full page load, where the blog's own stylesheet has to arrive and leave.
+- `/c/<token>` is a 404 for all eight links tried.
+
+**Flag on, the Share button**, desktop and phone, light and dark:
 
 | Page | Class | What changed |
 | --- | --- | --- |
-| `/catches`, `/catches/<id>`, own public catch | intended | Criterion 1: an outlined "Share" button after "Edit", same height and style, icon drawn. Beside the PB chip and with a long species name nothing collides. At 320, 360 and 768 px it starts on its own line |
-| The same, photo not screened | intended | Criterion 5: the line under the buttons, two lines long, in the card's small grey text |
-| After a tap: "Link copied" | intended | Criterion 2: next to the button, readable in both themes. See the cosmetic point |
-| After a tap when copying fails | intended | Criterion 2: the field is as wide as the text column, whole address selected, focus ring visible in both themes. It shows the end of the address, not the start |
-| Private catch, reported catch | no difference | criterion 3 |
-| Posts feed, profile, share page, default pages | no difference | criterion 3 for the feed and profile |
+| `/catches` and the page of each own public catch | intended | Criterion 1: an outlined "Share" button after "Edit", same height and style, icon drawn |
+| The same, photo not screened | intended | Criterion 5: the small grey line under the buttons |
+| Private catch, reported catch | no difference | Criterion 3: no pixel differs from main |
 
-Cosmetic, not blocking: the tap moves the button. "Link copied" (or the field) no longer fits beside "Edit", so Share drops one line, 48 px, from under the finger, and what is below it moves down. The Dev note calls this "a narrow card", but it happens at 412, 1024 and 1280 px; at 320, 360 and 768 px it does not, because Share is already on its own line. Nothing overlaps or is cut off. Done looks like: the button stays where it was tapped, for example with the message on a line of its own below the row. See `mobile-tap-no-photo-light.png`, `desktop-tap-pending-photo-light.png`.
+- **Round 1's cosmetic point is fixed:** measured before and after each tap, the button does not move, for a catch with a photo, one with an unscreened photo and one without.
+- "Link copied", and the link field when copying fails, sit on their own line directly below the buttons (criterion 2) and are readable in both themes. The field shows the end of the address, not the start. The share sheet and the clipboard were stand-ins.
+- The iOS app's version of the catch card was not looked at.
 
-Not from this card: at 768 and 1024 px the top bar is wider than the screen and the page scrolls sideways; the same on the base.
+Photos are drawn, not real ones. Not checked: Safari, the real iOS app, the real share sheet, a real chat preview.
 
-Noise: none.
-
-Not checked: the real share sheet, Safari, the iOS app.
-
-Screenshots: `tmp/visual/S2F-162/` in the main checkout (`*-logbook-*-before-after.png`; `*-tap-*.png` show before, copied, field).
+Screenshots: `tmp/visual/batch-b-440/share/{desktop,mobile}-tap-{land,pending,nophoto}-{light,dark}-{1before,2copied,3field}.png`, `tmp/visual/batch-b-440/share/{desktop,mobile}-logbook-{light,dark}.png`, against main in `tmp/visual/batch-b-440/strict-on/`.
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2026-12-22, 8eaf767a..2ed8ebb1). HIGH 0 / MEDIUM 0 / LOW 0. Ran 287 Ruby specs and probes: no button or token for a closed catch, another angler, an under-18 account, or in the feed, profile or discover. Not tested with real analytics loaded, a real share sheet or the iOS app.
@@ -309,14 +317,14 @@ Catch-up: not clean
 History: 2026-12-22 S2F-161 (`f66c1f39`) and S2F-167 (`78af5e1d`) merged in as `272d1fa7`, conflicts in `app/services/catch_share.rb` and `docs/app_map.yml`, both sides kept; then batch B (PR 440, head `e623edc7`); 2026-12-24 batch B onto main (this one).
 
 ## Risk
-Batch B, 2026-12-23: PR 440 (S2F-160, 161, 162, 167, one release), head `e623edc702200d3534ae75499a6b89cf253df599`, base PR 437's head `a46a1e437d29a0fedd8daa28717efb287cad6673`. One score for the whole diff. No earlier rounds.
+Batch B, 2026-12-24: PR 440 (S2F-160, 161, 162, 167, one release), head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, base `origin/main` `8b39db9287df7c398412a87786a420c6188d9db4`. One score for the whole diff. History: batch B round 1 (`e623edc7`, base `a46a1e43`): hard_stop/high, 150/150, `gate_integrity` only.
 
 Verdict: hard_stop
 
 - Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml` (one appended entry, `catch_share_link`, `class: privacy`). Scott merges this one himself.
-- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 67 files, 3,499 lines.
-- Changed-line coverage 100% (150/150), tier needs 95%. Gaps: none.
-- CI on the head: `CI gate` success (26 check runs succeeded, none failed).
-- Local run: a subset (the batch's non-system specs, `spec/routing`, the throttle guard): 1,655 examples, 0 failures, 14 pending. System, Azurite and JS tests are CI's.
-- Re-score after PR 437 merges and PR 440 moves to `main`, if the head changes.
+- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `concerns/catch_form_from_phone.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 69 files, 3,519 lines.
+- Changed-line coverage 100% (151/151), tier needs 95%. Gaps: none.
+- CI on the head: `CI gate` success (completed 05:23:00Z; 26 check runs succeeded, none failed).
+- Local run: a subset (the batch's non-system specs, `spec/routing`, the throttle guard, `catch_client_uuid`, `bite_mode`): 1,767 examples, 0 failures, 14 pending. System, Azurite and JS tests are CI's.
+- **This head cannot be merged as it stands:** `main` moved to `eda10b87` (S2F-210, PR 448) and `docs/feature_flags.yml` conflicts. The new head needs a re-score.
 - What Scott should know before merging is listed under `## Risk` in the S2F-160 card.

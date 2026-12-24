@@ -79,6 +79,10 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: approve in batch B (PR 440, round 2, head `e623edc7`), 0 findings: `CI gate` green with iOS UI; catch-up with main `a290526f` leaves this card's lines unchanged
 - 2026-12-23 risk-scorer: batch B (PR 440, head `e623edc7`, base `a46a1e43`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 150/150, 0 gaps, `CI gate` success; for Scott to merge, after PR 437
 - 2026-12-24 conflict-resolver: batch B (PR 440) merged with `main` `8b39db92`, head `5902bbc5` pushed, PR base now `main`. One real conflict (`app/controllers/catches_controller.rb`); a catch sent twice (S2F-200) keeps its Share button. Catch-up not clean; quick checks and mapped browser tests passed.
+- 2026-12-24 reviewer: approve in batch B (PR 440, round 3, head `5902bbc5` on main `8b39db92`), 0 findings, `CI gate` green; no unscrubbed copy through a share link; `main` has moved to `eda10b87` and conflicts in `docs/feature_flags.yml`, so one more catch-up is needed
+- 2026-12-24 qa: pass (round 3) in batch B (PR 440, head `5902bbc5` on main `8b39db92`), flag on, admins and off; a public catch sent twice keeps its Share button. Main has moved to `eda10b87`, so a new head follows
+- 2026-12-24 risk-scorer: batch B (PR 440, head `5902bbc5`, main `8b39db92`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 151/151, 0 gaps, `CI gate` success; `main` is now `eda10b87` and conflicts, so the next head needs a re-score
+- 2026-12-24 visual: batch B pass (round 1) at `5902bbc5` (PR 440) against main `8b39db92`: flag off nothing changed, blog pages included; flag on, the shared page right with and without a photo; desktop and phone, light and dark
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -162,6 +166,21 @@ Outside this review: the privacy audit has not read this delta.
 
 Review-only principles (whole card): 1 ok (metadata stripped, tested), 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (stubs only time or fail the storage call), 10 ok (blocks and reports re-asked per request), 11 ok (journey runs at desktop and phone width; no system spec), 12 ok
 
+### Batch B, round 3 (2026-12-24)
+Verdict: approve, 0 findings. PR 440, now onto `main`: head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, base `8b39db9287df7c398412a87786a420c6188d9db4`. `CI gate` is `success` on that exact head, iOS UI included.
+**It cannot merge as it stands**: `main` has moved to `eda10b87` (S2F-210) and `docs/feature_flags.yml` conflicts. The catch-up makes a new head, which needs its own diff check and its own green gate.
+
+- **Merge** (not clean by `bin/catch-up-check`, exit 1): 65 of 69 files have the same added and removed lines as against `a46a1e43`. The other four are the ones the new commit touches; the only hand-resolved place is where `CatchesController` includes `CatchCards`.
+- **New commit** (`5902bbc5`): right. `CatchFormFromPhone` brings `CatchCards` in, so the controller still has it. A catch sent twice answers through `respond_with_saved_cards`: card, PB chip and Share button together, by the rules as they are at that moment. JSON answers, the iOS app's redirect and the lost race are unchanged. The new spec fails with the old answer put back. Test and code came in one commit, so there is no red commit in the history.
+- **Photo jobs of `main`** (`ScrubPhotoLocationJob`, `DiscardPhotoVariantsJob`): no window found in which a share link serves a location. It never sends the original; its copy is made with `strip`, so a copy made from bytes not yet scrubbed is clean too. Tried with a JPEG carrying GPS: before the scrub, during it, after it, after the discard, and with the jobs landing in the middle of a request. No answer had EXIF, GPS or XMP, and no file was left without a row. The HEIC fixture with GPS cannot be decoded by ImageMagick here, so HEIC was only read in the code.
+- Ran in a scratch copy: 2,573 examples (system specs left to CI), 0 failures, 20 pending; 52 Playwright tests (blog, share, logbook, personal bests, privacy signal), all passed; `application.css` 20.9 of 21.0 kB.
+
+**Optional**
+- `app/controllers/catch_shares_controller.rb:26-31`: while a photo is being re-scrubbed, one request can answer 500 (`ActiveStorage::IntegrityError`) instead of the photo: the file is already rewritten and the request still holds the old checksum. Reproduced; nothing leaks and the next request works once the job has saved the checksum. It needs an upload whose own scrub failed, so it is rare. Done: add that error to the rescue, together with `InvalidForeignKey` (S2F-161, optional 2).
+- `docs/app_map.yml:1239`: "never drop the row" is no longer true of the whole app, since the discard job drops it. That is safe: `CatchShare#kept?` removes a file that arrives late. The note could say so.
+
+Review-only principles (what is new): 1 ok; 2 n/a; 3 n/a; 4 n/a; 5 ok; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 n/a (no new UI); 12 ok
+
 ### Batch B (2026-12-23)
 Verdict: approve, 0 findings (round 2). PR 440, head `e623edc702200d3534ae75499a6b89cf253df599`, base `a46a1e437d29a0fedd8daa28717efb287cad6673` (PR 437, with main `a290526f`). `CI gate` is `success` on that exact head: all 12 workflows that apply passed on attempt 1, iOS UI included.
 History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red `CI gate` (trips date bug on phones, iOS UI without a result); code approved. Closed: S2F-185 is in the base and iOS UI passed. The round 1 results below still stand.
@@ -180,52 +199,45 @@ History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red 
 - New stylesheet: see S2F-162's Batch B note.
 
 ## QA
-Round 1, 2026-12-22, app code of `9f47f2ab`. QA then pushed `184bafe3` (specs only): risk needs scoring on that head.
+Verdict: pass
 
-Verdict: pass. Not a merge signal: `CI gate` was green on `9f47f2ab`, still running on `184bafe3` at hand-off.
+Round 3, 2026-12-24, in batch B (PR 440), head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, on main `8b39db92`. Flag on unless said.
+History: round 1 pass at 9f47f2ab (QA pushed 184bafe3, specs only); batch B pass at baa0a02e (2026-12-23).
 
-| # | Result | Evidence |
+| # | Result | Evidence on this head |
 | --- | --- | --- |
-| 1 photo and preview | pass | `catch_share_photos_spec.rb` "serves a screened photo as a JPEG", "the preview image is the share photo URL"; e2e "the page and its preview show the screened photo", phone and desktop. By hand: a 1600x1200 JPEG arrives at 1200 px wide; a 1:3 tall photo fits and causes no sideways scroll at either width; it loads with the iOS app's user agent and for another signed-in member |
-| 2 only screened photos | pass | the named examples. By hand: a photo the moderation stub flagged was a 404 at once and after its `flagged` verdict, page still 200. New spec: the real screening job files a report (whole link 404); after an admin allows it the page opens, the photo stays hidden |
-| 3 every rule, each request | pass | "answers 404 when ..." per case; e2e "turning the catch private kills the photo URL". By hand: Back in a browser that had shown the photo gives the 404 page. New spec: the flag's real values (unset, admins, off) |
-| 4 no storage URL, name or metadata | pass | "links to no storage URL", "names the file catch.jpg", "serves no metadata ...". By hand: uploaded "Honeyhole dock.jpg" with EXIF and GPS; none of it in the served bytes, and the page's only photo request was `/c/<token>/photo` |
-| 5 headers and limit | pass | header and throttle specs. By hand: same headers with doubled slashes, a trailing slash and a Range request; of 124 mixed page and photo requests in a minute, 120 were 200 and 4 were 429 |
+| 1 photo and preview | pass | Named specs; journey, both sizes. By hand: a 1600x1200 upload with a sideways flag is served upright at 900x1200; `og:image` and `twitter:image` are `/c/<token>/photo` |
+| 2 only screened photos | pass | Named specs (unscreened, failed, flagged, replaced). By hand the photo opened only after its real screening verdict |
+| 3 every rule, each request | pass | Named specs; journey. By hand the photo was an empty 404 in every closed case listed on S2F-160's card |
+| 4 no storage URL, name or metadata | pass | Named specs. By hand: "Honeyhole dock.jpg" with GPS uploaded through the edit form; the served file has no EXIF, GPS, XMP or name, and the page asked for no storage address |
+| 5 headers and limit | pass | Named specs. By hand: headers right on 200 and 404; photo requests count toward the 120 |
 
-- New specs, both in `spec/requests/catch_share_photos_spec.rb`. Each failed with its rule broken (a flagged photo let through; the flag ignored).
-- Ran: the card's four main spec files, 106 examples, on the real clock and under `utc-midnight`, `month-end`, `year-end`, `leap-day`; e2e `-g "shared.catch"` 16 passed; `bin/verify --fast` pass (2,849 examples, 0 failures, 64 pending). No file of the diff is in `config/mutation.yml`.
-- `bin/spec-for`: its non-browser specs are the ones in `--fast`. Its 7 system specs could not start here (ChromeDriver and Chrome versions differ); CI ran them green on `9f47f2ab`.
-- Cosmetic, not blocking: the transparent parts of a PNG come out black.
-- Not tested by QA: HEIC and the Azure adapter (CI's Azurite job covers them), a real chat app's preview, the iOS app itself.
-- Screenshots (seeded data, drawn picture): `/mnt/project-files/catch-share-link/share-page-photo-phone.png`, `share-page-photo-desktop.png`.
-
-**Batch B (2026-12-23), PR 440, head `baa0a02e787db3930408bdd54256a183d6a41581`: pass.** The four cards (S2F-160, 161, 162, 167) tested together in the running app. No tests added, nothing pushed.
-- A 1600x1200 JPEG with GPS, camera name and description, uploaded through the edit form as "Honeyhole dock.jpg": served as `catch.jpg`, 1200 px wide, with none of that in the bytes or headers. The preview tags point at `/c/<token>/photo`; title and description name no spot.
-- The photo address closed with the page in every case listed on S2F-160's card. A flagged photo is a 404 while the page stays open.
-- Setup: four servers on one scratch database (flag on, admins, off, and PR 437's head `aee1f63f`), Chromium at 1280 px and as a Pixel 7, light and dark, all four combinations. The analytics tag was switched on with a local stand-in for Google's script.
-- Flag off: on 11 pages (feeds, catch pages, logbook, shared list, blog, FAQ, agentic flow), web and iOS user agent, the HTML and the picture match PR 437's, apart from security tokens, "minutes ago" text and the spec file count on the agentic flow page. With the flag on only the Share button and the photo line differ.
-- Ran: this batch's 18 spec targets, 1,632 examples, 0 failures on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`; the named journeys and pages, 40 passed; `bin/verify --fast` pass (4,459 examples, 0 failures, 64 pending; 217 JS tests). `bin/spec-for` was only listed: its non-browser specs are in `--fast`, its 15 `spec/system` files were not run here. No file in `config/mutation.yml` is touched.
-- Not a merge signal: `CI gate` is red on this head. The one failed test is the mobile trips journey, with the same error as on two other branches (runs 51217085448, 51205902394). iOS UI was still running.
-- Not tested: the real iOS app and a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`. Screenshots: `/tmp/qabb/shots/` (temporary).
+**The batch on this head**
+- By hand: three servers on one scratch database (flag on, admins, off), Chromium 1259 at desktop size and as a Pixel 7, plus the iOS app's user agent. 8 of 8 walks passed.
+- Specs: every spec file the batch changes, 780 examples, 0 failures, 14 pending (they need Azurite; green in CI); the share, catch, block and preview specs again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day, 417 each, 0 failures; 22 JS tests.
+- `bin/e2e`: the share, shared-catch, logbook, personal-best, blog and privacy signal tests, 56 passed, setup included.
+- `CI gate` is success on this head, iOS UI included. **It is not the head that will merge:** `main` has moved to `eda10b87` and conflicts in `docs/feature_flags.yml`, so a new head follows.
+- Not run: `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); `spec/system` (CI). Not tested: the real iOS app, a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`.
+- No tests added, nothing pushed. Screenshots: `/tmp/qa440/shots/`.
 
 ## Visual
-Round 1, 2026-12-22, head `f66c1f39` against its base `64a2f73d` (S2F-160), not main.
+Batch B round 1, 2026-12-24. PR 440 (S2F-160, 161, 162, 167), head `5902bbc5`, baseline main `8b39db92`. Same scratch database and port for both. Main has moved on since (`43a3cb5b` when this was written); what it added is not covered.
+History: round 1 (2026-12-22) pass at `f66c1f39` against `64a2f73d`.
 
 Verdict: pass
 
-Viewports: desktop (1280) and phone (Pixel 7, 412). Default page list plus the card's own pages, one server at a time on one port and one scratch database, flag `catch_share_link` on. The card's pages were compared with zero tolerance, light and dark, two runs. Drawn photos, not real ones.
+**Flag off, against main** (desktop 1280, phone Pixel 7 412): nothing changed.
+- Standard suite, one run, 22 pages at each width: 43 of 44 passed. The other is `/profiles` on the phone, noise: the same anglers in another order, which is seeded from the sign-in time. `tmp/visual/batch-b-440/suite-off-run1/`
+- Compared again with no pixel difference allowed, light and dark: the blog index in its three orders, all five posts, `/faq`, `/fish`, `/fishing-spot-finder`, both 404 pages, the logbook and seven catch pages. 88 of 88 passed. It includes the blog under the iOS app's user agent, and going into and out of the blog by its links without a full page load, where the blog's own stylesheet has to arrive and leave.
+- `/c/<token>` is a 404 for all eight links tried.
 
-| Page | Class | What changed |
-| --- | --- | --- |
-| `/c/<token>`, screened photo | intended | Criterion 1 "the page shows the photo". Landscape, a 9:16 phone photo and a 240 px small photo, each both widths and themes. It sits centred between the angler's name and the facts, rounded like the facts box. The phone photo was stored sideways with an EXIF rotation and shows upright. Phone: 330 x 587; desktop: 284 x 504, so the height limit holds. The small one is not blown up. No sideways scroll |
-| `/c/<token>`, unscreened photo, no photo, closed link (404) | no difference | criterion 2: the page still works without the photo |
-| Default pages, logbook, catch pages, posts, feed | no difference, or noise below | |
+**Flag on, the photo on the shared page**, desktop and phone, light and dark, plus 320 px in light:
+- A landscape photo fills the column (512 x 320 on desktop, 340 x 213 on the phone). A tall phone photo is held to the height limit and centred (284 x 504 and 330 x 587). Both are rounded like the facts box, with no sideways scroll.
+- A catch whose photo is not screened yet, and one without a photo, show the page without a gap where the photo would be.
 
-Noise: `/profiles` on the phone in one run of two (the angler order depends on the login). On the angler's own profile (phone, light) the edges of the "4.3 lb" text over a trophy photo, 1,259 pixels, same words in the same place, trophy code untouched. "2 minutes ago" on posts in the first pass; repeated with fixed dates, gone.
+Photos are drawn, not real ones. Not checked: Safari, the real iOS app, the real share sheet, a real chat preview.
 
-Not checked: Safari, the iOS app, a real chat preview, a PNG with transparency (QA noted black there).
-
-Screenshots: `tmp/visual/S2F-161/` in the main checkout (`{desktop,mobile}-share-{land,port,small,pending}-{light,dark}.png`).
+Screenshots: `tmp/visual/batch-b-440/share/{desktop,mobile}-share-{land,port,pending,nophoto}-{light,dark}.png`.
 
 ## Privacy
 Delta 9f47f2ab..f66c1f39: pass, 0/0/0. The orphaned rendition is closed (four forced orderings, 0 files left).
@@ -238,16 +250,16 @@ Verdict: pass (privacy-auditor, 2026-12-22, 64a2f73d...fc6055e3). HIGH 0 / MEDIU
 - Not counted: Sentry `request.url` carries the token on photo requests (accepted on S2F-160).
 
 ## Risk
-Batch B, 2026-12-23: PR 440 (S2F-160, 161, 162, 167, one release), head `e623edc702200d3534ae75499a6b89cf253df599`, base PR 437's head `a46a1e437d29a0fedd8daa28717efb287cad6673`. One score for the whole diff. No earlier rounds.
+Batch B, 2026-12-24: PR 440 (S2F-160, 161, 162, 167, one release), head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, base `origin/main` `8b39db9287df7c398412a87786a420c6188d9db4`. One score for the whole diff. History: batch B round 1 (`e623edc7`, base `a46a1e43`): hard_stop/high, 150/150, `gate_integrity` only.
 
 Verdict: hard_stop
 
 - Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml` (one appended entry, `catch_share_link`, `class: privacy`). Scott merges this one himself.
-- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 67 files, 3,499 lines.
-- Changed-line coverage 100% (150/150), tier needs 95%. Gaps: none.
-- CI on the head: `CI gate` success (26 check runs succeeded, none failed).
-- Local run: a subset (the batch's non-system specs, `spec/routing`, the throttle guard): 1,655 examples, 0 failures, 14 pending. System, Azurite and JS tests are CI's.
-- Re-score after PR 437 merges and PR 440 moves to `main`, if the head changes.
+- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `concerns/catch_form_from_phone.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 69 files, 3,519 lines.
+- Changed-line coverage 100% (151/151), tier needs 95%. Gaps: none.
+- CI on the head: `CI gate` success (completed 05:23:00Z; 26 check runs succeeded, none failed).
+- Local run: a subset (the batch's non-system specs, `spec/routing`, the throttle guard, `catch_client_uuid`, `bite_mode`): 1,767 examples, 0 failures, 14 pending. System, Azurite and JS tests are CI's.
+- **This head cannot be merged as it stands:** `main` moved to `eda10b87` (S2F-210, PR 448) and `docs/feature_flags.yml` conflicts. The new head needs a re-score.
 - What Scott should know before merging is listed under `## Risk` in the S2F-160 card.
 
 ## Conflicts
