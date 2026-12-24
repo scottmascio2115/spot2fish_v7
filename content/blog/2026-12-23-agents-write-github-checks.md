@@ -61,8 +61,6 @@ Free also doesn't mean unlimited. I like to say GitHub can run the checks on 40 
 
 Give the agents one result to look at. Mine is a check called the CI gate, which waits for all the others and goes green or red. Since I added it on December 11, 206 branches have been through it. Of those, 61 went red at least once, and 54 of them went green later. Those 61 are where I want the tokens to go.
 
-There's one part of this I still need to fix, and it's the orange in the chart above. Each pull request's CI gate takes up one of my 20 slots the whole time it's waiting for the other checks to finish. At one point on Tuesday that was 10 slots doing nothing but waiting, while real checks sat in line.
-
 If you want to try this, start small. Move your full test suite into GitHub Actions, tell your agent to run only the tests for what it changed, and have it come back when something's red. The moral for me is to be deliberate and efficient with your tools and not throw it all at AI. Linters and test runners were already good at their jobs before any of this, so I let them do those jobs.
 
 All of this depends on the checks being good, though. When everything's green the change keeps moving toward production, so a weak test can let a real bug through. That's why the next thing I pointed the agents at was the test suite itself.
