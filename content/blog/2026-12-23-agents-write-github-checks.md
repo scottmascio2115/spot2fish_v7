@@ -31,8 +31,9 @@ Here's one feature from start to finish:
 2. A developer agent writes the tests and the code. It runs only the quick checks: lint on the files it changed and the specs for that feature.
 3. It pushes a branch and opens a pull request. That starts GitHub Actions, which runs the full suite, the linters, the security scans, a production boot and the rest.
 4. Claude is watching the pull request. If a check goes red, it reads the log for that one check, fixes the problem and pushes again. If everything's green, there's nothing to read.
-5. A reviewer agent and a QA agent go over the change too. Once they're happy and the checks have passed, a releaser agent merges to `main`. Heroku sees the merge and deploys it.
-6. GitHub runs one more set of checks against the live site, and Claude watches Sentry for 30 minutes. If something breaks, it rolls back.
+5. Two more agents look at the change, and neither one runs the full set of checks. The reviewer reads the code and asks whether it does what the card said, safely. QA tries the feature the way an angler would, signed out and with bad input too, and writes any tests the developer missed. It runs the tests for that one feature and leaves the full suite to GitHub.
+6. Once they're both happy and GitHub is green, a releaser agent merges to `main`. Heroku sees the merge and deploys it.
+7. GitHub runs one more set of checks against the live site, and Claude watches Sentry for 30 minutes. If something breaks, it rolls back.
 
 ![One feature moving between Claude Code, GitHub Actions and production](/blog/agents-write-github-checks/01-who-does-what.jpg)
 
