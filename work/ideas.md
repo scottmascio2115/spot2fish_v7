@@ -998,3 +998,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Status: new
 - Evidence: on 2026-12-24 `main` (`dd84b2cd`) was merged but not deployed. The daily run of `smoke.yml` (run 51633347755, 17:20Z) checked out `main` and ran its new specs against the old production release (v300), failed 3 of 76, and left a red check on `dd84b2cd`. Heroku's "wait for CI" counts it, so the commit could no longer deploy by itself.
 - Proposal: a scheduled smoke run compares the live revision with `main` first and skips, with a clear message, when they differ (or checks out the live revision). Gate change under `.github/`, so Scott merges it.
+
+## I-175: Say next to the Share button what a catch link reveals
+- Kind: feature
+- Source: release
+- Status: new
+- Evidence: the anglers review of `catch_share_link` (off -> admins, 2026-12-24). The Share button sits on a card that shows the private spot's name, and nothing says that anyone with the link can open the catch without an account, or that the spot stays secret.
+- Proposal: one line by the button or in the "Link copied" message, such as "Anyone with the link can see this catch. Private spots stay secret." Do it before the flag goes past admins. While there, answer a photo that can't be read with the empty 404 (`MiniMagick::Error` is missing from `NO_PHOTO_ERRORS`).
+
+## I-176: The signed-out header is squeezed on phones
+- Kind: feature
+- Source: release
+- Status: new
+- Evidence: the same review, screenshots `06-shared-page-*-phone.png` in the project's flag-reviews folder. The round logo is squashed into an oval and "Get started" wraps to two lines, on the page a friend sees first.
+- Proposal: keep the logo's shape and the button on one line at 390 px and narrower, in the shared public header.
