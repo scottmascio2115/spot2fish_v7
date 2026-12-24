@@ -267,7 +267,9 @@ features:
       trophies. Bite mode (flag bite_mode, from a spot's page) logs a private
       catch per tap at one of your own spots, with a session tally and Undo;
       the page shows the bait each catch gets (a recent bait at the spot by
-      default) and lets the angler change it for the session. Behind
+      default) and lets the angler change it for the session.
+      Behind offline_catch_queue its taps wait on the phone while there is no
+      signal and are sent later, once each. Behind
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
       Behind catch_share_link the owner's own public catches carry a Share
@@ -305,6 +307,8 @@ features:
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
       - app/javascript/controllers/catch_prefill_controller.js
+      - app/javascript/controllers/offline_bite_controller.js
+      - app/javascript/offline_queue/*.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
       - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
@@ -321,6 +325,7 @@ features:
       - spec/requests/bite_mode_spec.rb
       - spec/requests/bite_mode_qa_spec.rb
       - spec/requests/catch_client_uuid_spec.rb
+      - spec/requests/offline_catch_queue_spec.rb
       - spec/controllers/concerns/client_catch_answers_spec.rb
       - spec/controllers/concerns/catch_form_from_phone_spec.rb
       - spec/services/client_catch_spec.rb
@@ -340,6 +345,8 @@ features:
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
       - spec/javascript/controllers/catch_prefill_controller.test.js
+      - spec/javascript/controllers/offline_bite_controller.test.js
+      - spec/javascript/offline_queue/*.js
     skills: [spot-privacy]
     notes: >-
       catch_params never trusts a spot_id the user doesn't own. Delete catch on
@@ -350,7 +357,7 @@ features:
       db/data/fish_species.yml. BiteModeController builds its catches itself
       (never catch_params): spot from current_user.spots.find, caught_at now,
       public false; every refusal is a 404 and the page shows the spot by name only.
-      Catches the phone names (S2F-200, no page sends them yet): a top-level
+      Catches the phone names (S2F-200): a top-level
       client_uuid, unique per angler (catches.client_uuid), makes a repeat log
       nothing. JSON to POST /catches/bite, POST /catches and DELETE
       /catches/bite/last (undo by UUID) answers { client_uuid, result: saved |
@@ -367,6 +374,26 @@ features:
       a page form. ClientCatch.once and .undo take a per-angler-and-UUID
       advisory lock and look again past the query cache, live catch first; the
       callback never takes the lock. The UUID never goes into SQL text or logs.
+      Offline queue (S2F-201): offline_queue/queue.js keeps one localStorage
+      entry per fish (s2f:catch-queue:<user id>:<uuid>; its fields are pinned by
+      queue.test.js: spot id only, never a spot name, coordinates or notes);
+      sender.js runs on every page whose layout has <meta name="angler-id">
+      (application layouts, signed in only), whatever the flag, and drops a fish
+      only for a JSON answer naming its UUID. A refused fish, or one with 3
+      unclear answers, waits for the next page load, signal or look at the page.
+      With the flag the bite page has no Mark Spot button (content_for
+      :no_mark_spot_fab, read by show_mark_spot_fab?) and its text above the
+      species buttons has a fixed, low height: nothing may cover the first three
+      from 360x640 up (journey "nothing covers a species button").
+      Counts that do not fit there are shortened to a total and "+N more" fish
+      (BiteModeSession#short_summary), never cut; screen readers get them all
+      (journey "the counts are never cut off").
+      offline_bite_controller.js runs only with the flag; the turbo-stream paths
+      above are bite mode without it (or without JavaScript).
+      When another tab sends a fish, the bite page learns it from the `storage`
+      event (sent, undone=false and error=null means saved) and reads its tally
+      again with a GET. Code that takes an unsent fish off the phone must leave
+      its error or undone set, or an open bite page counts it as saved.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged

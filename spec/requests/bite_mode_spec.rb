@@ -91,7 +91,7 @@ RSpec.describe 'Bite mode', type: :request do
         expect(page.at_css('#bite_tally').text).to include('No fish yet this session')
         expect(page.css("input[name=since][value='#{start.to_i}']")).not_to be_empty
         expect(page.css('.m3-bite-mode__species button[data-turbo-submits-with]')).not_to be_empty
-        expect(response.body).not_to include('Undo last')
+        expect(page.at_css('#bite_tally button.m3-bite-mode__undo').to_h).to include('disabled')
         expect(page.css('.m3-bite-mode__last-action')).to be_empty
       end
 
