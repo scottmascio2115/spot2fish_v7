@@ -1,7 +1,7 @@
 ---
 id: S2F-211
 title: Blocks hide comments both ways, and trophy cards hide a spot under review
-status: ready_to_release
+status: released
 idea: I-135
 branch: card/S2F-211-blocks-hide-comments-both-ways
 depends_on: []
@@ -199,3 +199,12 @@ Diff identity: same in content (old base 8b39db92, old head 68152323, new main e
 - delete_confirm in e2e: `FeatureFlag.default_value` is 'on' in the test env and nothing in bin/e2e or the workflows sets `FEATURE_DELETE_CONFIRM`, so the dialog is up in e2e. Main's journeys that delete a spot, a trip or a catch already answer it through `answerDeleteConfirm`. This card's new journey lines (a comment submit and a follow click in the social block journey; "trophies: a reported public spot is redacted on its trophy card") click no Delete catch, spot or trip link. The backdoor additions (commands.rb, trophy_catch.rb) destroy nothing. So no confirm goes unanswered.
 - Test names: no duplicates across e2e/*.spec.ts. The only repeated literal is the templated `${path} renders`. The card adds no helper that clashes with `answerDeleteConfirm`.
 - CI: `CI gate` on 2777203e was in_progress at review time. Merge waits for it to finish green.
+
+## Release
+- Status: released
+- Merge sha: 43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb (PR 449, merged 2026-12-24T05:54:38Z)
+- Release: Heroku v295, live 2026-12-24T05:58:23Z. Previous: v294 (eda10b871b8a082a6b4cf9c063aacbe0caf4e702).
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51522357603
+- Sentry watch: healthy, no reasons. Four windows of 8 minutes (5 checks each), all with `--since 2026-12-24T05:58:23Z`: healthy at 06:07:08Z, 06:15:17Z, 06:23:25Z, 06:31:33Z.
+- Daily monitor: latest run (2026-12-23T18:11Z) predates the release and was green.
+- Flag: none. Nothing rolled back.
