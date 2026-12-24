@@ -239,4 +239,8 @@ flags:
       - app/controllers/catches_controller.rb
       - app/views/catches/_catch.html.erb
       - app/helpers/catches_helper.rb
+      - app/services/catch_share/rules.rb
+      - app/controllers/concerns/catch_cards.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/javascript/controllers/share_controller.js
     metric: /admin Shared catch signups panel (S2F-164)
