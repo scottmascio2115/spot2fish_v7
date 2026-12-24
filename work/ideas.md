@@ -1544,7 +1544,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-156: A delayed bite-mode save that lands after its own undo still logs the fish
 - Kind: health
 - Source: reviewer (S2F-201, PR 446)
-- Status: new
+- Status: carded (covered by S2F-205, with I-162; refiner 2026-12-24)
 - Problem: with the offline catch queue, a create request that is stuck in the network can reach the server after the undo for the same fish. The undo finds nothing to remove, then the create saves the fish the angler took back.
 - Evidence: listed as a known limit in S2F-201's `## Dev` and confirmed by its reviewer on 2026-12-23. No report from an angler; the flag is off.
 - Proposal: keep a short-lived server record of undone client UUIDs and answer a later create for one of them as already undone. Needs one additive table or column, so a migration card.
@@ -1605,7 +1605,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-162: A catch the angler deleted can come back when the phone sends it again
 - Kind: health
 - Source: qa and privacy-auditor (S2F-201, PR 446)
-- Status: new
+- Status: carded (S2F-205; refiner 2026-12-24) · was: picked (judge 2026-12-24, score 3.9)
 - Problem: with the offline queue on, the server saves a fish but the reply is lost, the angler deletes that catch, and the phone then sends it again. The server knows a client UUID only while its catch exists, so it logs the fish a second time.
 - Evidence: QA on 2026-12-24 (head 3dadace3): 4 of 4 on one phone with every reply dropped, 2 of 2 with the delete made on another device. With normal signal on the same phone it does not happen. app/services/client_catch.rb:31. The flag is off.
 - Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
