@@ -306,6 +306,22 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       end
     end
 
+    # The undo has the lock and wants the catch row; the delete has the row. If
+    # the delete then waited for the lock, neither could finish.
+    it 'undo and logbook delete at the same moment both succeed and leave no catch' do
+      sent = bite_params
+      signed_in_device.post bite_catches_path, params: sent, headers: json
+      path = catch_path(user.catches.sole)
+
+      undone, deleted = overlap(first: ->(device) { device.delete bite_last_catches_path, params: sent, headers: json },
+                                second: ->(device) { device.delete path }, at: :find)
+
+      expect(results([undone])).to eq(%w[removed])
+      expect(deleted.request.flash[:notice]).to eq('Catch was successfully deleted.')
+      expect(user.catches.count).to eq(0)
+      expect(remembered).to eq([uuid])
+    end
+
     describe 'delete and resend at the same moment leave no catch' do
       let!(:bite_sent) { bite_params }
       let!(:form_sent) { form_params }
@@ -338,6 +354,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
         expect(user.catches.count).to eq(0)
       end
 
+      # Not finished: the record is written, the delete is not yet committed.
       it 'when the resend arrives before the delete is finished' do
         signed_in_device.post bite_catches_path, params: bite_sent, headers: json
         path = catch_path(user.catches.sole)

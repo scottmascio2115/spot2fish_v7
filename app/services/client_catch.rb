@@ -79,9 +79,9 @@ module ClientCatch
   end
 
   # Keeps the first time. Never insert_all or upsert: they write the UUID into
-  # the SQL text, which goes to logs and Sentry. Catch calls this from its delete, which
-  # must not wait for the lock of in_turn: an undo takes the lock and then the
-  # catch row, so the two could deadlock.
+  # the SQL text, which goes to logs and Sentry. Catch calls this from its
+  # delete, which must not wait for the lock of in_turn: an undo takes the lock
+  # and then the catch row, so the two could deadlock.
   def remember_deleted(user_id, uuid)
     DeletedCatchUuid.find_or_create_by!(user_id: user_id, client_uuid: uuid) do |record|
       record.deleted_at = Time.current

@@ -95,6 +95,17 @@ RSpec.describe ClientCatch do
       expect(described_class.repeat(create(:user), uuid)).to be_nil
     end
 
+    # The delete lands between the two looks. In the other order both would miss
+    # it, and the lock is no help: a delete does not take it.
+    it '.repeat looks for the live catch first, so a delete between its two looks is not missed' do
+      live = create(:catch, user: user, client_uuid: uuid)
+      allow(DeletedCatchUuid).to receive(:exists?).and_wrap_original do |original, *args|
+        original.call(*args).tap { live.destroy! }
+      end
+
+      expect(described_class.repeat(user, uuid)).to be_a(described_class::Repeated)
+    end
+
     it '.once saves a new UUID and raises for a live or deleted one without saving' do
       expect(described_class.once(user, uuid) { :saved }).to eq(:saved)
 
