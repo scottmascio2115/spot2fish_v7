@@ -79,7 +79,7 @@ module ClientCatch
   end
 
   # Keeps the first time. Never insert_all or upsert: they write the UUID into
-  # the SQL text, which goes to Sentry. Catch calls this from its delete, which
+  # the SQL text, which goes to logs and Sentry. Catch calls this from its delete, which
   # must not wait for the lock of in_turn: an undo takes the lock and then the
   # catch row, so the two could deadlock.
   def remember_deleted(user_id, uuid)
@@ -102,7 +102,7 @@ module ClientCatch
     end
   end
 
-  # A number, never the UUID itself: SQL text goes to Sentry.
+  # A number, never the UUID itself: SQL text goes to logs and Sentry.
   def lock_key(user, uuid) = Digest::SHA256.digest("client_catch:#{user.id}:#{uuid}").unpack1('q')
   private_class_method :lock_key
 

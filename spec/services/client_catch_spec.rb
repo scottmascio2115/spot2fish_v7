@@ -122,6 +122,21 @@ RSpec.describe ClientCatch do
       expect(DeletedCatchUuid.pluck(:client_uuid)).to eq([uuid])
     end
 
+    # Asserted on the SQL itself: the Sentry SDK also masks literals, so
+    # request_reporting_spec.rb alone would not notice one.
+    it 'writes the UUID into no SQL text, only into bound values' do
+      statements = []
+      record = ->(*, payload) { statements << payload[:sql].downcase }
+      ActiveSupport::Notifications.subscribed(record, 'sql.active_record') do
+        described_class.once(user, uuid) { create(:catch, user: user, client_uuid: uuid, logged_via: 'bite_mode') }
+        2.times { described_class.undo(user, uuid) }
+        described_class.undo(user, SecureRandom.uuid)
+      end
+
+      expect(statements.join("\n")).to include('insert into "deleted_catch_uuids"', 'insert into "catches"')
+      expect(statements.join).not_to include(uuid)
+    end
+
     it 'the lock names the angler and UUID only as a number, a different one for each pair' do
       statements = []
       record = ->(*, payload) { statements << payload[:sql] if payload[:sql].include?('advisory') }
