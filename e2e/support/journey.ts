@@ -224,6 +224,15 @@ export async function signedInPage(browser: Browser, angler: Angler, options: Vi
   return page;
 }
 
+// The page does not scroll sideways. Compared with the configured viewport, not
+// window.innerWidth: a mobile browser widens its layout viewport to fit content
+// that overflows, so innerWidth grows with the very thing this looks for.
+export async function expectFitsScreen(page: Page): Promise<void> {
+  const limit = page.viewportSize()!.width;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the page is no wider than the screen')
+    .toBeLessThanOrEqual(limit);
+}
+
 // Until the icon font arrives (it is preloaded from the app's own assets) an
 // icon is its ligature name ("dynamic_feed"), wide enough to push the
 // phone-width bottom bar's last items off screen. Wait for it before using the
