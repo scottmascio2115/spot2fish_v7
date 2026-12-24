@@ -17,6 +17,8 @@ When I watch people work with AI agents, they usually have plenty of them. They 
 
 It costs tokens too. A test run doesn't use any while it's running, but the agent has to read what comes back, and it carries that output along for the rest of the session. With five agents doing that for every check, on every try, it adds up.
 
+Then there's the opportunity cost. While an agent sits there waiting on a test run, my time, my compute and the AI's context are all tied up in it. If I push that to GitHub, I can spend them on something more productive, like another feature.
+
 I was doing this myself. Until December 14 my developer agents were told to run the full set of checks before handing off, about 11 minutes each time, and then GitHub ran the same checks again.
 
 ## Solution
