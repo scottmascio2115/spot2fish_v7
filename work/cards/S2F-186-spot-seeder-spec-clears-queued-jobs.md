@@ -70,6 +70,8 @@ Verdict: pass (2026-12-23, worktree /home/user/wt/S2F-186 at cc37cf7b, TEST_DATA
 - Mutation: temporary enqueue in `SpotSeeder#build` -> spec fails ("enqueued 23"). Reverted; worktree clean.
 
 ## Risk
+Re-score (2026-12-24, head 98401534, clean catch-up of main d770072b into 598e709a): auto_merge/low, unchanged. 0 structural points, 1 file, 2 lines, changed-line coverage 100% (0 of 0, needs 80%), no gaps or hard stops. `CI gate` success, no failed checks. Local: seeder spec only, `--seed 48286`, 2 examples, 0 failures; system specs rely on CI. Scored against origin/main 42f21c5e (#454, past d770072b; merges cleanly, not in the CI run).
+
 Verdict: auto_merge (2026-12-23, head cc37cf7b)
 
 - Tier low, 0 structural points, no factors. 1 file, 2 lines (spec-only).
