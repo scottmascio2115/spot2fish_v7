@@ -79,6 +79,65 @@ RSpec.describe ClientCatch do
     end
   end
 
+  # S2F-205. Two real connections are in catch_client_uuid_spec.rb.
+  describe 'repeats' do
+    let(:user) { create(:user) }
+
+    it '.repeat carries the live catch, nothing for a deleted one, and is nil for a new UUID or none' do
+      expect(described_class.repeat(user, uuid)).to be_nil
+      expect(described_class.repeat(user, nil)).to be_nil
+
+      live = create(:catch, user: user, client_uuid: uuid)
+      expect(described_class.repeat(user, uuid).saved).to eq(live)
+
+      live.destroy!
+      expect(described_class.repeat(user, uuid)).to be_a(described_class::Repeated).and have_attributes(saved: nil)
+      expect(described_class.repeat(create(:user), uuid)).to be_nil
+    end
+
+    it '.once saves a new UUID and raises for a live or deleted one without saving' do
+      expect(described_class.once(user, uuid) { :saved }).to eq(:saved)
+
+      live = create(:catch, user: user, client_uuid: uuid)
+      expect { described_class.once(user, uuid) { raise 'saved again' } }.to raise_error(described_class::Repeated)
+      live.destroy!
+      expect { described_class.once(user, uuid) { raise 'saved again' } }.to raise_error(described_class::Repeated)
+    end
+
+    it '.once without a UUID only saves: no transaction and no lock' do
+      expect(described_class).not_to receive(:in_turn)
+
+      expect(described_class.once(user, nil) { :saved }).to eq(:saved)
+    end
+
+    it '.undo removes a bite-mode catch, remembers an unknown UUID, and leaves a form catch' do
+      bite = create(:catch, user: user, client_uuid: uuid, logged_via: 'bite_mode')
+      expect(described_class.undo(user, uuid)).to eq(bite)
+      expect(Catch.exists?(bite.id)).to be(false)
+      expect(described_class.undo(user, uuid)).to be_nil
+
+      form = create(:catch, user: user, client_uuid: SecureRandom.uuid)
+      expect(described_class.undo(user, form.client_uuid)).to be_nil
+      expect(Catch.exists?(form.id)).to be(true)
+      expect(DeletedCatchUuid.pluck(:client_uuid)).to eq([uuid])
+    end
+
+    it 'the lock names the angler and UUID only as a number, a different one for each pair' do
+      statements = []
+      record = ->(*, payload) { statements << payload[:sql] if payload[:sql].include?('advisory') }
+      ActiveSupport::Notifications.subscribed(record, 'sql.active_record') do
+        [[user, uuid], [user, uuid], [create(:user), uuid], [user, SecureRandom.uuid]].each do |angler, name|
+          described_class.once(angler, name) { nil }
+        end
+      end
+
+      expect(statements).to all(match(/pg_advisory_xact_lock\(-?\d+\)/))
+      expect(statements.first).to eq(statements.second)
+      expect(statements.uniq.size).to eq(3)
+      expect(statements.join).not_to include(uuid, uuid.delete('-'))
+    end
+  end
+
   describe '.spot! and .fish!' do
     let(:user) { create(:user) }
 

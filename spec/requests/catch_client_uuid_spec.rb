@@ -20,6 +20,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
   let(:uuid) { '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11' }
   let(:other_uuid) { '5d3c1f9a-2b7e-4e0b-8a44-c1d2e3f4a5b6' }
   let(:already_saved_notice) { 'This catch was already saved. Open it to make changes.' }
+  let(:deleted_notice) { 'This catch was deleted, so it was not logged again. To log it, start a new catch.' }
 
   around { |example| travel_to(start) { example.run } }
 
@@ -41,6 +42,11 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
            params: { client_uuid: uuid, angler_id: user.id, spot_id: spot.id, since: start.to_i }.merge(overrides),
            headers: headers
   end
+
+  # The page's own "Undo last", which names no catch.
+  def undo_last = delete(bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i }, headers: turbo)
+
+  def remembered(angler = user) = DeletedCatchUuid.where(user_id: angler.id).pluck(:client_uuid)
 
   def suspend!(angler) = 3.times { create(:report, reportable: create(:post, user: angler)) }
 
@@ -218,6 +224,306 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
         .to contain_exactly('Catch was successfully logged.', already_saved_notice)
       expect(user.catches.pluck(:client_uuid)).to eq([uuid])
     end
+
+    # S2F-205. Two requests that overlap the same way every time: `first` runs
+    # until its `call`th answer from ClientCatch.<at>, then waits there until
+    # `second` has finished or is itself waiting for the angler's lock.
+    # Answers both responses. A deadlock fails after 20 seconds.
+    def overlap(first:, second:, at:, call: 1)
+      held, second_done = Array.new(2) { Concurrent::Event.new }
+      hold_first(at, call) do
+        held.set
+        wait_until { second_done.set? || waiting_for_a_lock? }
+      end
+      together(->(device) { as_first { first.call(device) } },
+               ->(device) { held.wait(10) && second.call(device).tap { second_done.set } })
+    end
+
+    def together(*requests)
+      devices = requests.map { signed_in_device }
+      threads = requests.zip(devices).map { |request, device| Thread.new { request.call(device) } }
+      expect(threads.map { |thread| thread.join(20) }).to all(be_present)
+      devices.map(&:response)
+    ensure
+      threads&.each(&:kill)
+    end
+
+    def as_first
+      Thread.current.thread_variable_set(:goes_first, true)
+      yield
+    end
+
+    def hold_first(at, call)
+      calls = 0
+      allow(ClientCatch).to receive(at).and_wrap_original do |original, *args|
+        original.call(*args).tap do
+          yield if Thread.current.thread_variable_get(:goes_first) && (calls += 1) == call
+        end
+      end
+    end
+
+    def waiting_for_a_lock?
+      ActiveRecord::Base.uncached do
+        ActiveRecord::Base.connection.select_value(<<~SQL.squish)
+          SELECT EXISTS (SELECT 1 FROM pg_locks JOIN pg_database ON pg_database.oid = pg_locks.database
+                         WHERE locktype = 'advisory' AND NOT granted AND datname = current_database())
+        SQL
+      end
+    end
+
+    def wait_until
+      1000.times do
+        return if yield
+
+        sleep 0.01 # sleep-ok: poll interval of a bounded wait
+      end
+      raise 'the other request neither finished nor waited'
+    end
+
+    def results(answers) = answers.map { |answer| answer.parsed_body['result'] }
+
+    describe 'undo and create at the same moment leave no catch' do
+      let!(:created) { bite_params }
+      let(:create_it) { ->(device) { device.post bite_catches_path, params: created, headers: json } }
+      let(:undo_it) { ->(device) { device.delete bite_last_catches_path, params: created, headers: json } }
+
+      it 'when the undo goes first' do
+        answers = overlap(first: undo_it, second: create_it, at: :find)
+
+        expect(results(answers)).to eq(%w[removed already_saved])
+        expect(user.catches.count).to eq(0)
+        expect(remembered).to eq([uuid])
+      end
+
+      it 'when the create goes first' do
+        # Held after its second look (the one under the lock), before it saves.
+        answers = overlap(first: create_it, second: undo_it, at: :repeat, call: 2)
+
+        expect(results(answers)).to eq(%w[saved removed])
+        expect(user.catches.count).to eq(0)
+        expect(remembered).to eq([uuid])
+      end
+    end
+
+    describe 'delete and resend at the same moment leave no catch' do
+      let!(:bite_sent) { bite_params }
+      let!(:form_sent) { form_params }
+      # Another device saves the first copy and deletes it from the logbook.
+      let(:save_and_delete) do
+        lambda do |device|
+          device.post bite_catches_path, params: bite_sent, headers: json
+          device.delete catch_path(user.catches.sole)
+        end
+      end
+
+      # The resend's first look is before the first copy exists, so the query
+      # cache holds "not saved, not deleted" when it looks again.
+      it 'when a bite-mode resend asked before the first copy was saved and deleted' do
+        resend = ->(device) { device.post bite_catches_path, params: bite_sent, headers: json }
+
+        answers = overlap(first: resend, second: save_and_delete, at: :repeat)
+
+        expect(results(answers.first(1))).to eq(%w[already_saved])
+        expect(user.catches.count).to eq(0)
+      end
+
+      it 'when a form resend asked before the first copy was saved and deleted' do
+        resend = ->(device) { device.post catches_path, params: form_sent, headers: turbo }
+
+        answers = overlap(first: resend, second: save_and_delete, at: :repeat)
+
+        expect(answers.first.body).to include(deleted_notice)
+        expect(answers.first.body).not_to include('target="catches"')
+        expect(user.catches.count).to eq(0)
+      end
+
+      it 'when the resend arrives before the delete is finished' do
+        signed_in_device.post bite_catches_path, params: bite_sent, headers: json
+        path = catch_path(user.catches.sole)
+
+        answers = overlap(first: ->(device) { device.delete path }, at: :remember_deleted,
+                          second: ->(device) { device.post bite_catches_path, params: bite_sent, headers: json })
+
+        expect(results(answers.last(1))).to eq(%w[already_saved])
+        expect(user.catches.count).to eq(0)
+        expect(remembered).to eq([uuid])
+      end
+    end
+  end
+
+  # S2F-205: deleting is the angler's choice, a resend is automatic.
+  describe 'a deleted catch stays deleted' do
+    def remove_as_admin
+      create(:report, reportable: user.catches.sole)
+      sign_in create(:user, :admin)
+      post remove_admin_reports_path, params: { reportable_type: 'Catch', reportable_id: user.catches.sole.id }
+      sign_in user
+    end
+
+    before do
+      sign_in user
+      bite
+    end
+
+    { 'from the logbook' => -> { delete catch_path(user.catches.sole) },
+      'by an undo that names it' => -> { undo },
+      'by the page\'s "Undo last"' => -> { undo_last },
+      'by an admin who removed it after a report' => -> { remove_as_admin } }.each do |way, delete_it|
+      it way do
+        instance_exec(&delete_it)
+        expect(user.catches.reload).to be_empty
+
+        bite
+        expect_answer('already_saved')
+        expect(body.keys).to contain_exactly('client_uuid', 'result', 'tally_html')
+        expect(last_action).to be_nil
+        form
+        expect_answer('already_saved')
+        expect(body.keys).to contain_exactly('client_uuid', 'result')
+        expect(user.catches.reload).to be_empty
+      end
+    end
+
+    it 'has no side effects when it is sent again', :photo_moderation do
+      spot.update!(want_to_try: true)
+      undo
+
+      bite
+      form(photo: fixture_file_upload('sample.png', 'image/png'), public: '1', weight: '9')
+
+      expect_answer('already_saved')
+      expect(spot.reload.want_to_try).to be(true)
+      expect(ModeratePhotoJob).not_to have_been_enqueued
+    end
+
+    it 'a deleted uuid is confirmed before suspension, spot, species and time' do
+      undo
+      suspend!(user)
+
+      bite(spot_id: 0, fish_id: 0, caught_at: 'nonsense')
+      expect_answer('already_saved')
+      expect(body).not_to have_key('tally_html')
+      bite(caught_at: (start - 1.year).iso8601)
+      expect_answer('already_saved')
+      form({ late: '1' }, spot_id: 0, fish_id: 0, caught_at: (start - 1.year).iso8601)
+      expect_answer('already_saved')
+      form(headers: {})
+      expect(flash[:notice]).to eq(deleted_notice)
+      expect(user.catches.reload).to be_empty
+    end
+
+    describe 'a page form that repeats a deleted uuid shows the deleted notice and no card' do
+      before { undo }
+
+      it 'as HTML' do
+        expect { form(headers: {}) }.not_to change(Catch, :count)
+
+        expect(response).to redirect_to(catches_path)
+        expect(flash[:notice]).to eq(deleted_notice)
+      end
+
+      it 'as a Turbo Stream, which also closes the form' do
+        expect { form(headers: turbo) }.not_to change(Catch, :count)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+        streams = Nokogiri::HTML5.fragment(response.body).css('turbo-stream')
+        expect(streams.map { |stream| [stream['action'], stream['target']] })
+          .to eq([%w[update new_catch], %w[prepend flash]])
+        expect(streams.first.at_css('template').inner_html.strip).to eq('')
+        expect(response.body).to include(deleted_notice)
+      end
+
+      it 'in the iOS app' do
+        expect { form(headers: turbo.merge('User-Agent' => native_ua)) }.not_to change(Catch, :count)
+
+        expect(response).to redirect_to(turbo_refresh_historical_location_url(notice: deleted_notice))
+      end
+    end
+
+    it 'a new uuid for the same fish is saved after a delete' do
+      undo
+
+      expect { bite(client_uuid: other_uuid) }.to change(user.catches, :count).by(1)
+      expect_answer('saved', named: other_uuid)
+    end
+
+    it 'a deleted uuid never comes back, before or after the prune' do
+      caught_at = start.iso8601
+      undo
+
+      travel_to(start + 7.days)
+      sign_in user
+      DeletedCatchUuid.prune!
+      bite(caught_at:)
+      expect_answer('already_saved')
+
+      travel_to(start + 8.days + 1.second)
+      sign_in user
+      DeletedCatchUuid.prune!
+      expect(remembered).to be_empty
+      bite(caught_at:)
+      expect_refusal(:unprocessable_content, 'too_old')
+      expect(user.catches.reload).to be_empty
+    end
+  end
+
+  describe "another angler's deleted uuid is independent" do
+    let(:other) { create(:user) }
+
+    before { sign_in user }
+
+    it 'when they deleted their catch' do
+      create(:catch, user: other, client_uuid: uuid).destroy!
+      expect(remembered(other)).to eq([uuid])
+
+      expect { bite }.to change(user.catches, :count).by(1)
+      expect_answer('saved')
+    end
+
+    it 'when they undid it before it arrived' do
+      sign_in other
+      undo(angler_id: other.id)
+      expect(remembered(other)).to eq([uuid])
+      sign_in user
+
+      expect { form }.to change(user.catches, :count).by(1)
+      expect_answer('saved')
+    end
+  end
+
+  it 'an undo that arrives first stops the late create' do
+    sign_in user
+    undo
+    expect_answer('removed')
+    undo
+    expect_answer('removed')
+
+    expect { bite }.not_to change(Catch, :count)
+    expect_answer('already_saved')
+    expect(remembered).to eq([uuid])
+  end
+
+  it "undo of a form catch's uuid remembers nothing" do
+    sign_in user
+    form
+    undo
+
+    expect_answer('removed')
+    expect(user.catches.sole.client_uuid).to eq(uuid)
+    expect(remembered).to be_empty
+  end
+
+  it 'a catch without a uuid is deleted without a record' do
+    sign_in user
+    expect(ClientCatch).not_to receive(:in_turn)
+
+    form({ client_uuid: nil }, headers: {})
+    delete catch_path(user.catches.sole)
+    bite(headers: turbo, client_uuid: nil)
+    expect { undo_last }.to change(user.catches, :count).by(-1)
+
+    expect(DeletedCatchUuid.count).to eq(0)
   end
 
   it 'a duplicate that is not about the uuid is still an error' do

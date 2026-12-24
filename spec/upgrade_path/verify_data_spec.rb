@@ -61,6 +61,7 @@ RSpec.describe UpgradePath::DataCheck do
     add_column(migrated, 'catches', 'sent_late', false)
     add_column(migrated, 'spots', 'want_to_try', false)
     migrated['solid_queue_jobs'] = table(%w[id], [])
+    migrated['deleted_catch_uuids'] = table(%w[id user_id client_uuid deleted_at], [])
     migrated
   end
 
@@ -320,6 +321,12 @@ RSpec.describe UpgradePath::DataCheck do
     after['solid_queue_jobs'] = table(%w[id], [[1]])
 
     expect(failures).to contain_exactly('solid_queue_jobs: a new table is not empty after the migrations')
+  end
+
+  it 'fails when the remembered catch uuids do not start out empty (S2F-205)' do
+    after['deleted_catch_uuids']['rows'] << { 'id' => 1 }
+
+    expect(failures).to contain_exactly('deleted_catch_uuids: a new table is not empty after the migrations')
   end
 
   describe '#unchanged' do

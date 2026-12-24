@@ -153,6 +153,43 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     end
   end
 
+  # S2F-205: the UUID a phone gives a catch. With tracing on, so the SQL spans
+  # of the lock, both checks, the save and the record are searched too.
+  describe 'a failing save or undo of a catch the phone named', sentry_traces: 1.0 do
+    let(:uuid) { '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11' }
+    let(:json) { headers.merge('Accept' => 'application/json') }
+    let(:named) do
+      { client_uuid: uuid, angler_id: admin.id, spot_id: create(:spot, users: [admin]).id, fish_id: create(:fish).id }
+    end
+
+    # What the controller breadcrumbs say the parameter was.
+    def recorded_uuids
+      crumbs = sentry_error_events.flat_map { |event| sent(event).dig('breadcrumbs', 'values') }
+      crumbs.filter_map { |crumb| crumb.dig('data', 'params', 'client_uuid') }.uniq
+    end
+
+    it 'an error while saving or undoing a named catch carries no client_uuid', :aggregate_failures do
+      sign_in admin
+      get '/', headers: headers # the session cookie the failing requests then carry
+      allow(WantToTry).to receive(:clear_for_catch!).and_raise(ArgumentError, 'boom after the save')
+      expect { post bite_catches_path, params: named, headers: json }.to raise_error(ArgumentError)
+
+      allow_any_instance_of(BiteModeController).to receive(:answer_with_tally).and_raise(ArgumentError, 'boom')
+      # The undo that deletes the catch, then the one that finds nothing.
+      2.times do
+        expect { delete bite_last_catches_path, params: named, headers: json }.to raise_error(ArgumentError)
+      end
+      # The resend of a deleted catch.
+      expect { post bite_catches_path, params: named, headers: json }.to raise_error(ArgumentError)
+
+      expect(DeletedCatchUuid.sole.client_uuid).to eq(uuid)
+      expect([sentry_error_events.size, sentry_transactions.size]).to eq([4, 5])
+      expect(recorded_uuids).to eq(['[FILTERED]'])
+      expect(everything_sent).to include('pg_advisory_xact_lock', 'deleted_catch_uuids')
+      [uuid, uuid.delete('-')].each { |spelling| expect(everything_sent.downcase).not_to include(spelling) }
+    end
+  end
+
   describe 'with tracing on', sentry_traces: 1.0 do
     it 'sends one transaction per request, named after the controller action' do
       get '/users/sign_in', headers: headers
