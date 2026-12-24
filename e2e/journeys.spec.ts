@@ -73,6 +73,20 @@ async function pickTripDate(page: Page, field: 'start_date' | 'end_date', value:
   await expect(page.locator(`#trip_${field}`)).toHaveValue(value);
 }
 
+// S2F-210 (delete_confirm): clicks a Delete link that asks first, answers
+// Turbo's confirm dialog, and returns the question it asked. Playwright would
+// dismiss an unanswered dialog on its own, so the answer is always explicit.
+async function answerDeleteConfirm(page: Page, link: Locator, answer: 'accept' | 'dismiss'): Promise<string> {
+  let asked = '';
+  page.once('dialog', async (dialog) => {
+    asked = dialog.message();
+    await (answer === 'accept' ? dialog.accept() : dialog.dismiss());
+  });
+  await link.click();
+  await expect.poll(() => asked, `${link} asked nothing before deleting`).not.toBe('');
+  return asked;
+}
+
 test.describe('angler journeys', () => {
   test('new angler: sign up, confirm, accept terms, tour, profile and avatar', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
@@ -473,7 +487,8 @@ test.describe('angler journeys', () => {
 
     // Delete: gone for the owner, the other angler and the public page.
     await owner.getByRole('link', { name: /edit/i }).first().click();
-    await owner.getByRole('link', { name: /delete .* fishing spot/i }).click();
+    // S2F-210 (delete_confirm): the link asks first; this journey accepts.
+    await answerDeleteConfirm(owner, owner.getByRole('link', { name: /delete .* fishing spot/i }), 'accept');
     await expectFlash(owner, 'Spot was successfully destroyed.');
     await owner.goto('/spots');
     await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toHaveCount(0);
@@ -762,7 +777,8 @@ test.describe('angler journeys', () => {
 
     // The creator can.
     await creator.reload();
-    await creator.getByRole('link', { name: /delete .* trip/i }).click();
+    // S2F-210 (delete_confirm): the link asks first; this journey accepts.
+    await answerDeleteConfirm(creator, creator.getByRole('link', { name: /delete .* trip/i }), 'accept');
     await expectFlash(creator, 'Trip was successfully destroyed.');
     await creator.goto('/trips');
     await expect(creator.getByText(tripName)).toHaveCount(0);
@@ -1125,6 +1141,19 @@ test.describe('angler journeys', () => {
     await expect(keptCard).toBeVisible();
     await expect(keptCard.locator('.m3-comment').filter({ hasText: comment })).toHaveCount(0);
 
+    // A comment that stays: the author sees it on their feed card and on the
+    // post page, until the fan blocks them (S2F-211, checked after the block).
+    const keptComment = `Tight lines ${run}`;
+    await typeInto(fan, `#comment_body_post_${kept.id}`, keptComment);
+    await keptCard.locator('.m3-comments__form md-filled-button[type="submit"]').click();
+    await expect(keptCard.locator('.m3-comment').filter({ hasText: keptComment })).toBeVisible();
+    const commentPages = ['/feed?type=posts', `/posts/${kept.id}`];
+    for (const path of commentPages) {
+      await author.goto(path);
+      await expect(author.locator('.m3-post-card').filter({ hasText: keptBody }).first()).toBeVisible();
+      await expect(author.locator('.m3-comment').filter({ hasText: keptComment }), `${path} shows the fan's comment`).not.toHaveCount(0);
+    }
+
     // Follow: the author's posts join the feed; unfollow: they leave it.
     await fan.locator('.m3-profile-header').getByRole('button', { name: /^(person_add\s*)?follow$/i }).click();
     await expect(fan.locator('.m3-profile-header').getByRole('button', { name: /following/i })).toBeVisible();
@@ -1177,6 +1206,13 @@ test.describe('angler journeys', () => {
     await expectFlash(author, 'Record not found');
     await author.goto(`/posts/${linkPostId}`);
     await expectFlash(author, 'Record not found');
+    // The blocker's comment is gone from the author's own post, on the feed
+    // card and on the post page (the card itself is still there).
+    for (const path of commentPages) {
+      await author.goto(path);
+      await expect(author.locator('.m3-post-card').filter({ hasText: keptBody }).first()).toBeVisible();
+      expect(await author.content(), `${path} must hide the blocker's comment`).not.toContain(keptComment);
+    }
     for (const path of ['/discover', '/profiles']) {
       await author.goto(path);
       const html = await author.content();
@@ -1203,6 +1239,37 @@ test.describe('angler journeys', () => {
     await fan.getByRole('button', { name: /unblock/i }).click();
     await expectFlash(fan, /is unblocked/i);
     await expect(fan.locator('.m3-post-card').filter({ hasText: keptBody })).toBeVisible();
+  });
+
+  // S2F-211: a trophy won at a public spot names the spot on its card until
+  // the spot is reported. While the report waits for review the card shows the
+  // redacted placeholder, to another angler and to the trophy's own angler.
+  test('trophies: a reported public spot is redacted on its trophy card', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'angler' }, { key: 'crew' }, { key: 'reporter' }]);
+    const spotName = `Trophy Point ${run}`;
+    const city = `Marais ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: '47.75',
+      long: '-90.33', visibility: 'public_spot', city, state: 'Minnesota' });
+    const trophy = await backdoor<{ id: number }>('trophy_catch', { user_id: anglers.angler.id, spot_id: spot.id, run });
+    const crew = await signedInPage(browser, anglers.crew);
+    const angler = await signedInPage(browser, anglers.angler);
+    const spotLine = (page: Page) => page.locator('.m3-trophy-card .m3-trophy-card__spot');
+
+    // Before any report the card names the spot and its town.
+    await crew.goto(`/trophies/${trophy.id}`);
+    await expect(spotLine(crew)).toContainText(spotName);
+    await expect(spotLine(crew)).toContainText(city);
+
+    await backdoor('report', { user_id: anglers.reporter.id, spot_id: spot.id, reason: `Wrong place ${run}` });
+
+    for (const page of [crew, angler]) {
+      await page.goto(`/trophies/${trophy.id}`);
+      await expect(spotLine(page)).toContainText('Private spot');
+      const html = await page.content();
+      expect(html, 'a spot under review must not be named on its trophy card').not.toContain(spotName);
+      expect(html, 'a spot under review must not show its town on its trophy card').not.toContain(city);
+    }
   });
 
   test('skipper: a stubbed answer arrives in the chat, then the daily cap refuses the next prompt', async ({ browser }, testInfo) => {
@@ -1432,7 +1499,7 @@ test.describe('angler journeys', () => {
     await expect(deleteCatch).toBeVisible();
     await expect(angler).toHaveURL(/\/catches$/);
     await angler.evaluate(() => { (window as unknown as { sameDocument?: boolean }).sameDocument = true; });
-    // There is no confirm today (I-096); if one is added, accept it. Neither is asserted.
+    // The confirm (S2F-210, delete_confirm) is accepted here; "delete catch asks first" asserts it.
     angler.once('dialog', (dialog) => dialog.accept());
     await deleteCatch.click();
 
@@ -1471,6 +1538,108 @@ test.describe('angler journeys', () => {
       await expect(page).toHaveURL(/\/spots$/);
       await expectFlash(page, 'Record not found');
     }
+  });
+
+  // S2F-210 (delete_confirm, I-096): Delete catch, Delete (spot) and Delete
+  // trip ask "are you sure?" first. Dismissed, nothing is deleted and the page
+  // stays; accepted, the record is deleted as before. The e2e app runs with
+  // every flag on (test environment), so these walk the flag-on path.
+  test('delete catch asks first', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const { id: fishId, name: species } = fish as { id: number; name: string };
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: `Confirm Catch Pond ${run}`,
+      lat: 28.5, long: -81.4, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const bait = `Confirm bait ${run}`;
+    const { id } = await backdoor<{ id: number }>('recent_catch', { user_id: anglers.angler.id, spot_id: spot.id,
+      fish_id: fishId, bait, minutes_ago: 30 });
+    const catchPath = `/catches/${id}`;
+    const angler = await signedInPage(browser, anglers.angler);
+
+    await angler.goto(`${catchPath}/edit`);
+    const deleteCatch = angler.getByRole('link', { name: /Delete catch/ });
+    await expect(deleteCatch).toBeVisible();
+
+    // Dismissed: the edit page stays and the catch is still in the logbook.
+    expect(await answerDeleteConfirm(angler, deleteCatch, 'dismiss')).toBe("Delete this catch? This can't be undone.");
+    await expect(angler).toHaveURL(new RegExp(`${catchPath}/edit$`));
+    await expect(deleteCatch).toBeVisible();
+    await angler.goto('/catches');
+    await expect(angler.locator(`turbo-frame#catch_${id}`)).toBeVisible();
+    await angler.goto(catchPath);
+    await expect(angler).toHaveURL(new RegExp(`${catchPath}$`));
+    await expect(angler.getByText(species).first()).toBeVisible();
+
+    // Accepted: deleted as before; its URL answers like an id that never existed.
+    await angler.goto(`${catchPath}/edit`);
+    expect(await answerDeleteConfirm(angler, deleteCatch, 'accept')).toBe("Delete this catch? This can't be undone.");
+    await expectFlash(angler, 'Catch was successfully deleted.');
+    await angler.goto('/catches');
+    await expect(angler.getByRole('link', { name: /log a catch|log your first catch/i }).first()).toBeVisible();
+    await expect(angler.locator(`turbo-frame#catch_${id}`)).toHaveCount(0);
+    await angler.goto(catchPath);
+    await expect(angler).toHaveURL(/\/spots$/);
+    await expectFlash(angler, 'Record not found');
+  });
+
+  test('delete spot asks first', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }]);
+    const name = `Confirm Spot ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name, lat: 28.5,
+      long: -81.4, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const owner = await signedInPage(browser, anglers.owner);
+    const editPath = `/spots/${spot.id}/edit`;
+
+    await owner.goto(editPath);
+    const deleteSpot = owner.getByRole('link', { name: /delete .* fishing spot/i });
+    await expect(deleteSpot).toBeVisible();
+
+    // Dismissed: the edit page stays and the spot is still listed.
+    expect(await answerDeleteConfirm(owner, deleteSpot, 'dismiss')).toBe("Delete this spot? This can't be undone.");
+    await expect(owner).toHaveURL(new RegExp(`${editPath}$`));
+    await expect(deleteSpot).toBeVisible();
+    await owner.goto('/spots');
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toHaveCount(1);
+
+    // Accepted: deleted as before.
+    await owner.goto(editPath);
+    expect(await answerDeleteConfirm(owner, deleteSpot, 'accept')).toBe("Delete this spot? This can't be undone.");
+    await expectFlash(owner, 'Spot was successfully destroyed.');
+    await owner.goto('/spots');
+    await expect(owner.locator('.m3-spot-card').filter({ hasText: name })).toHaveCount(0);
+    await owner.goto(`/spots/${spot.id}`);
+    await expectFlash(owner, 'Record not found');
+  });
+
+  test('delete trip asks first', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'creator' }]);
+    const tripName = `Confirm Trip ${run}`;
+    const { id } = await backdoor<{ id: number }>('trip', { name: tripName, creator_id: anglers.creator.id, spots: [],
+      start_in_days: 7, end_in_days: 8 });
+    const tripPath = `/trips/${id}`;
+    const creator = await signedInPage(browser, anglers.creator);
+
+    await creator.goto(tripPath);
+    const deleteTrip = creator.getByRole('link', { name: /delete .* trip/i });
+    await expect(deleteTrip).toBeVisible();
+
+    // Dismissed: the trip page stays and the trip is still listed.
+    expect(await answerDeleteConfirm(creator, deleteTrip, 'dismiss')).toBe("Delete this trip? This can't be undone.");
+    await expect(creator).toHaveURL(new RegExp(`${tripPath}$`));
+    await expect(deleteTrip).toBeVisible();
+    await creator.goto('/trips');
+    await expect(creator.locator('turbo-frame[id^="trip_"]').filter({ hasText: tripName })).toBeVisible();
+
+    // Accepted: deleted as before.
+    await creator.goto(tripPath);
+    expect(await answerDeleteConfirm(creator, deleteTrip, 'accept')).toBe("Delete this trip? This can't be undone.");
+    await expectFlash(creator, 'Trip was successfully destroyed.');
+    await creator.goto('/trips');
+    await expect(creator.getByText(tripName)).toHaveCount(0);
+    await creator.goto(tripPath);
+    await expectFlash(creator, 'Record not found');
   });
 
   test('admin: dashboard, analytics, reports queue; everyone else is refused', async ({ browser }, testInfo) => {

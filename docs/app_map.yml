@@ -163,6 +163,8 @@ features:
     skills: [spot-privacy, frontend]
     notes: >-
       Always render Spot#display_lat/display_long (rounded for non-owners).
+      The edit page's Delete link asks "Delete this spot? This can't be undone."
+      first (data-turbo-confirm) when delete_confirm is on (S2F-210).
       Never trust a spot_id from params you don't own. Public listing goes
       through Spot.publicly_listed. Spec: docs/features/quick_spot_mark_requirements.md.
       What works here (S2F-060/S2F-062): SpotPatterns.visible_to? (owner or
@@ -240,7 +242,8 @@ features:
     skills: [spot-privacy, frontend]
     notes: >-
       No invites and no AI: the switched-off invite jobs and trip summary email
-      were deleted (S2F-071).
+      were deleted (S2F-071). The trip page's Delete link asks "Delete this trip?
+      This can't be undone." first when delete_confirm is on (S2F-210).
       NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
       TripForecast (S2F-081): first 5 spots by name (Trip#ordered_spots; the trip
       page's spot cards use the same order, S2F-155), periods on trip days in
@@ -335,7 +338,9 @@ features:
       - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
-      catch_params never trusts a spot_id the user doesn't own. The form sends a
+      catch_params never trusts a spot_id the user doesn't own. Delete catch on
+      the edit page asks "Delete this catch? This can't be undone." first when
+      delete_confirm is on (S2F-210). The form sends a
       hidden public=0 before the share box, so unticking it makes a catch private
       (S2F-166); an update without `public` leaves it as it was. Species list is
       db/data/fish_species.yml. BiteModeController builds its catches itself
@@ -452,6 +457,7 @@ features:
       - spec/requests/trophy_beaten_notified_at_privacy_spec.rb
       - spec/requests/trophies_spec.rb
       - spec/requests/trophy_card_query_growth_spec.rb
+      - spec/requests/block_hides_comments_and_reviewed_trophy_spots_spec.rb
       - spec/system/trophies_spec.rb
       - spec/tasks/trophies_reevaluate_private_spec.rb
       - spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb
@@ -481,6 +487,12 @@ features:
       The mailer re-checks Trophy.visible at render (S2F-046): a trophy hidden
       after the job queued the email gets no message, silently.
       The job logs one line: trophy id + status word.
+      Trophy#public_spot? is false for a private spot and for a public spot
+      under review (S2F-211): the card then shows the "Private spot"
+      placeholder to everyone, the trophy's own angler included (the card has
+      no per-viewer branch), until an admin resolves the report. List surfaces (trophies index/show, FeedSources,
+      ProfileTimeline) preload catch: { spot: :reports } so the check never
+      queries per card.
 
   - id: feed
     name: Fishing Crew home feed
@@ -652,9 +664,15 @@ features:
       - spec/requests/comments_spec.rb
       - spec/helpers/comments_helper_spec.rb
       - spec/requests/comments_turbo_stream_spec.rb
+      - spec/requests/block_hides_comments_and_reviewed_trophy_spots_spec.rb
       - spec/system/comments_spec.rb
     skills: [frontend]
-    notes: "Render with render 'comments/section', commentable: record. Delete allowed for author or parent owner."
+    notes: >-
+      Render with render 'comments/section', commentable: record. Delete
+      allowed for author or parent owner. Comment.visible_to(viewer) hides
+      comments from anglers the viewer has a block with in either direction
+      (blocked_either_way_ids, memoized per request; S2F-211); every list
+      (CommentPreload, CommentsController#index, comments/_section) reads it.
 
   - id: social_graph
     name: Follows, blocks and engagement emails
