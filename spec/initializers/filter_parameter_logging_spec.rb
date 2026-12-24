@@ -31,7 +31,7 @@ RSpec.describe 'Parameter filtering' do
       .to eq('prompt' => '[FILTERED]', 'chat_id' => '7')
   end
 
-  # Sentry's controller breadcrumbs carry these filtered params (S2F-205).
+  # S2F-205: every resend and undo from a phone carries it.
   it "hides a catch's client_uuid" do
     expect(filtered('client_uuid' => '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11', 'client_uuids' => '2', 'uuid' => 'x'))
       .to eq('client_uuid' => '[FILTERED]', 'client_uuids' => '2', 'uuid' => 'x')

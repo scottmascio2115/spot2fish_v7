@@ -233,7 +233,8 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       held, second_done = Array.new(2) { Concurrent::Event.new }
       hold_first(at, call) do
         held.set
-        wait_until { second_done.set? || waiting_for_a_lock? }
+        # Paused: the poll repeats one query, inside the request's N+1 scan.
+        Prosopite.pause { wait_until { second_done.set? || waiting_for_a_lock? } }
       end
       together(->(device) { as_first { first.call(device) } },
                ->(device) { held.wait(10) && second.call(device).tap { second_done.set } })

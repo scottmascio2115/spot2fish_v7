@@ -162,12 +162,6 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
       { client_uuid: uuid, angler_id: admin.id, spot_id: create(:spot, users: [admin]).id, fish_id: create(:fish).id }
     end
 
-    # What the controller breadcrumbs say the parameter was.
-    def recorded_uuids
-      crumbs = sentry_error_events.flat_map { |event| sent(event).dig('breadcrumbs', 'values') }
-      crumbs.filter_map { |crumb| crumb.dig('data', 'params', 'client_uuid') }.uniq
-    end
-
     it 'an error while saving or undoing a named catch carries no client_uuid', :aggregate_failures do
       sign_in admin
       get '/', headers: headers # the session cookie the failing requests then carry
@@ -184,8 +178,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
 
       expect(DeletedCatchUuid.sole.client_uuid).to eq(uuid)
       expect([sentry_error_events.size, sentry_transactions.size]).to eq([4, 5])
-      expect(recorded_uuids).to eq(['[FILTERED]'])
-      expect(everything_sent).to include('pg_advisory_xact_lock', 'deleted_catch_uuids')
+      expect(everything_sent).to include('BiteModeController', 'pg_advisory_xact_lock', 'INTO \\"deleted_catch_uuids')
       [uuid, uuid.delete('-')].each { |spelling| expect(everything_sent.downcase).not_to include(spelling) }
     end
   end

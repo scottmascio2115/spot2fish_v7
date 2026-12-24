@@ -78,8 +78,8 @@ RSpec.describe 'Account deletion', type: :request do
   # S2F-205: the foreign key takes the remembered UUIDs with the account. An
   # INSERT while it is going would be work for nothing, so none may be sent.
   it 'removes remembered catch uuids and writes none' do
-    create(:catch, user: user, client_uuid: SecureRandom.uuid)
-    create(:catch, user: user, client_uuid: SecureRandom.uuid).destroy!
+    create(:catch, :spotless, user: user, client_uuid: SecureRandom.uuid)
+    create(:catch, :spotless, user: user, client_uuid: SecureRandom.uuid).destroy!
     theirs = create(:catch, client_uuid: SecureRandom.uuid).tap(&:destroy!)
     expect(DeletedCatchUuid.pluck(:user_id)).to contain_exactly(user.id, theirs.user_id)
 

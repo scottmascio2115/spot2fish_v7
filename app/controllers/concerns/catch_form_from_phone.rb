@@ -2,11 +2,15 @@
 
 # The catch form's half of S2F-200, for CatchesController#create. Any format
 # may carry a top-level client_uuid (a malformed one is ignored on a page
-# form), and a repeat logs nothing. As JSON it is a catch the phone sends
+# form), and a repeat logs nothing, also when the catch was deleted since
+# (S2F-205). As JSON it is a catch the phone sends
 # itself, answered as ClientCatchAnswers describes.
 module CatchFormFromPhone
   extend ActiveSupport::Concern
   include ClientCatchAnswers
+
+  ALREADY_SAVED = 'This catch was already saved. Open it to make changes.'
+  DELETED = 'This catch was deleted, so it was not logged again. To log it, start a new catch.'
 
   included do
     before_action :check_catch_sender, if: -> { action_name == 'create' && request.format.json? }
@@ -21,11 +25,13 @@ module CatchFormFromPhone
     mark_logged_via
   end
 
+  def save_catch = ClientCatch.once(current_user, client_uuid) { @catch.save }
+
   def create_from_phone
     check_sent_fields(params[:catch])
     build_catch
     mark_sent_late(params[:catch][:caught_at]) if sent_late?
-    raise ClientCatch::Refused.new(:invalid, @catch.errors.full_messages) unless @catch.save
+    raise ClientCatch::Refused.new(:invalid, @catch.errors.full_messages) unless save_catch
 
     WantToTry.clear_for_catch!(@catch)
     answer_catch(:saved)
@@ -52,15 +58,26 @@ module CatchFormFromPhone
   end
 
   # The stream shows the card of the catch that is there, PB chip included.
+  # With no catch there (nil), it was deleted.
   def answer_already_saved(saved)
     return answer_catch(:already_saved) if request.format.json?
+    return answer_deleted unless saved
 
     @catch = saved
     track_personal_bests
-    refresh_or_respond_with_success catches_path,
-                                    with_personal_best('This catch was already saved. Open it to make changes.')
+    refresh_or_respond_with_success catches_path, with_personal_best(ALREADY_SAVED)
     # From a before_action or a rescue, a format block that only sets the flash
     # renders nothing by itself.
     render :create unless performed?
+  end
+
+  # Closes the form and shows the notice: create's stream would show the card
+  # of a catch that was not logged.
+  def answer_deleted
+    refresh_or_respond_with_success catches_path, DELETED
+    return if performed?
+
+    render turbo_stream: [turbo_stream.update('new_catch', ''),
+                          turbo_stream.prepend('flash', partial: 'layouts/flash_messages')]
   end
 end
