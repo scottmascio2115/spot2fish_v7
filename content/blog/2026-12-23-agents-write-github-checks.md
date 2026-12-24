@@ -9,15 +9,15 @@ position: 5
 published: true
 ---
 
-A few posts back I wrote about [running a team of AI agents without a supercomputer](/blog/less-local-compute-for-ai-agents). It's the one people keep following up with me about, so this is the longer answer: how I split the work between Claude Code and GitHub Actions, and why that keeps both the compute and the cost down.
+A few posts back I wrote about [running a team of AI agents without a supercomputer](/blog/less-local-compute-for-ai-agents). It's the one people keep following up with me about, so this is the longer answer: how I split the work between Claude Code and GitHub Actions (the part of GitHub that runs your tests when you push), and why that keeps both the compute and the cost down.
 
 ## Problem
 
-When I watch people work with AI agents, they usually have plenty of them. They just can't use them all at once. Every agent runs the whole test suite, the linters and the security scan on the same machine, so the agents collide and most of the computer goes to checking code instead of writing it.
+When I watch people work with AI agents, they usually have plenty of them. They just can't use them all at once. Every agent runs the whole test suite, the linters and the security scan on the same machine, so the agents collide and most of the computer's power goes to checking code instead of writing it.
 
 It costs tokens too. A test run doesn't use any while it's running, but the agent has to read what comes back, and it carries that output along for the rest of the session. With five agents doing that for every check, on every try, it adds up.
 
-I was doing this myself. Until December 14 my developer agents were told to run the full gate before handing off, about 11 minutes each time, and then GitHub ran the same checks again.
+I was doing this myself. Until December 14 my developer agents were told to run the full set of checks before handing off, about 11 minutes each time, and then GitHub ran the same checks again.
 
 ## Solution
 
@@ -30,8 +30,8 @@ Here's one feature from start to finish:
 1. On Monday, Wednesday and Friday nights a scheduled task in Claude Code starts the loop. One agent brainstorms, another picks an idea, and a third turns it into cards.
 2. A developer agent writes the tests and the code. It runs only the quick checks: lint on the files it changed and the specs for that feature.
 3. It pushes a branch and opens a pull request. That starts GitHub Actions, which runs the full suite, the linters, the security scans, a production boot and the rest.
-4. If a check goes red, Claude reads the log for that one job, fixes it and pushes again. If everything's green, there's nothing to read.
-5. Once review, QA and the checks have all passed, a releaser agent merges to `main`. Heroku sees the merge and deploys it.
+4. Claude is watching the pull request. If a check goes red, it reads the log for that one check, fixes the problem and pushes again. If everything's green, there's nothing to read.
+5. A reviewer agent and a QA agent go over the change too. Once they're happy and the checks have passed, a releaser agent merges to `main`. Heroku sees the merge and deploys it.
 6. GitHub runs one more set of checks against the live site, and Claude watches Sentry for 30 minutes. If something breaks, it rolls back.
 
 ![One feature moving between Claude Code, GitHub Actions and production](/blog/agents-write-github-checks/01-who-does-what.jpg)
@@ -42,18 +42,18 @@ Claude also handles the traffic. When `main` moves and a branch conflicts, an ag
 
 ## Product lesson learned
 
-GitHub does this for free because the repository is public. On a private one you get a monthly allowance and then you pay, and I ran out of mine on the second day.
+GitHub does this for free because the repository is public. On a private one you get a monthly allowance and then you pay. Mine started out private, and I ran out on the second day.
 
-Free also doesn't mean unlimited. I like to say GitHub can run CI on 40 pull requests at once, and you really can have 40 open. But the free plan runs 20 jobs at a time and the rest wait in line. On Tuesday afternoon 11 of my pull requests asked for checks within a few minutes of each other. That was more than 250 jobs, with as many as 155 waiting, and it took about 45 minutes to clear the line. Running the 11 minute suite for each of them on my laptop, one after another, would've been two hours, and I couldn't have done much else with it.
+Free also doesn't mean unlimited. I like to say GitHub can run the checks on 40 pull requests at once, and you really can have 40 open. But every check is at least one job, and the free plan runs 20 jobs at a time. The rest wait in line. On Tuesday afternoon 11 of my pull requests asked for checks within a few minutes of each other. That was more than 250 jobs, with as many as 155 waiting, and it took about 45 minutes to clear the line. The 11-minute local run for each of them on my laptop, one after another, would've been two hours, and I couldn't have done much else with it.
 
 ![Tuesday afternoon: 20 jobs running at once while up to 155 waited, cleared in about 45 minutes](/blog/agents-write-github-checks/03-tuesday-afternoon.jpg)
 
 ## Technical lesson learned
 
-Give the agents one result to look at. Mine is a check called the CI gate, which waits for all the others and goes green or red. Of the 206 branches that have reached it so far, 61 went red at least once, and 54 of those went green later. Those 61 are where the tokens should go. For the other 145 there was no failure to read.
+Give the agents one result to look at. Mine is a check called the CI gate, which waits for all the others and goes green or red. Since I added it on December 11, 206 branches have been through it. 61 of them went red at least once, and 54 of those went green later. Those 61 are where I want the tokens to go.
 
-That chart also showed me something I'd missed. The CI gate is a job too, and it sits on a runner while it waits. At the worst point on Tuesday, 10 of my 20 slots were gates waiting for checks that were stuck in line behind them. I haven't fixed that yet.
+Tuesday's chart also showed me something I'd missed. The CI gate is a job too, and it sits on a runner while it waits. At the worst point on Tuesday, 10 of my 20 slots were gates waiting for checks that were stuck in line behind them. I haven't fixed that yet.
 
-If you want to try this, start small. Move your full test suite into GitHub Actions, tell your agent to run only the tests for what it changed, and have it come back when something's red. The moral for me is to be deliberate with your tools and not throw it all at AI. Linters and test runners were already good at their jobs before any of this, so I let them do those jobs.
+If you want to try this, start small. Move your full test suite into GitHub Actions, tell your agent to run only the tests for what it changed, and have it come back when something's red. The moral for me is to be deliberate and efficient with your tools and not throw it all at AI. Linters and test runners were already good at their jobs before any of this, so I let them do those jobs.
 
-All of this depends on the checks being good, though. Nobody reads the log on a green run, so a weak test would let a bug straight through to production. That's why the next thing I pointed the agents at was the test suite itself.
+All of this depends on the checks being good, though. When everything's green the change keeps moving toward production, so a weak test can let a real bug through. That's why the next thing I pointed the agents at was the test suite itself.

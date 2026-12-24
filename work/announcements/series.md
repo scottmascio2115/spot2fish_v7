@@ -14,4 +14,4 @@ Each new post opens by picking up where the last one ended (a line or two, in Sc
 
 ## Next up
 
-- "Test everything, even your app configurations" (Scott asked 2026-12-21; notes in the project files, `blog/test-everything-notes.md`). Opens from post 5: nobody reads the log on a green run, so I pointed the loop at the test suite itself, including config and environment variables, and it found real bugs.
+- "Test everything, even your app configurations" (Scott asked 2026-12-21; notes in the project files, `blog/test-everything-notes.md`). Opens from post 5: a green run keeps a change moving toward production, so weak tests matter, and I pointed the loop at the test suite itself, including config and environment variables, and it found real bugs.
