@@ -1476,3 +1476,8 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Source: orchestrator (advisory reported by the blog post thread, confirmed by local bundle-audit 2026-12-24)
 - Status: done (shipped via PR 452, d770072b)
 - Every CI run now fails bundle-audit on rdoc 8.1.0. One-line lockfile bump.
+
+## I-154: CI service images from Docker Hub get "denied" (Cloudflare challenge) and turn CI gates red
+- Source: orchestrator (2026-12-24: PR 453 "Storage production mode (Azurite)" 00:19Z; PR 407 "Jobs run inside Puma" 01:53Z; both pulled postgres:16.6 from registry-1.docker.io, denied three times, no code ran)
+- Status: new
+- Idea: mirror the CI service images (postgres, redis, azurite) to GHCR, or pull them through an authenticated mirror, so a Docker Hub block cannot redden the gate. Touches .github/ (gate_integrity, Scott merges).
