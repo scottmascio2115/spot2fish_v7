@@ -100,11 +100,24 @@ RSpec.describe 'Trips', :js, type: :system do
         trip = create(:trip, users: [user], name: 'Throwaway Trip')
 
         visit trip_path(trip)
-        click_link "Delete #{trip.name.titleize} Trip"
+        message = accept_confirm { click_link "Delete #{trip.name.titleize} Trip" }
 
+        expect(message).to eq("Delete this trip? This can't be undone.")
         expect(page).to have_content('Trip was successfully destroyed')
         expect(page).to have_no_css("##{ActionView::RecordIdentifier.dom_id(trip)}")
         expect(Trip.exists?(trip.id)).to be(false)
+      end
+
+      # S2F-210 (delete_confirm): dismissing the confirm deletes nothing.
+      it 'keeps the trip when the confirm is dismissed' do
+        trip = create(:trip, users: [user], name: 'Throwaway Trip')
+
+        visit trip_path(trip)
+        dismiss_confirm { click_link "Delete #{trip.name.titleize} Trip" }
+
+        expect(page).to have_link("Delete #{trip.name.titleize} Trip")
+        expect(page).to have_current_path(trip_path(trip))
+        expect(Trip.exists?(trip.id)).to be(true)
       end
     end
   end

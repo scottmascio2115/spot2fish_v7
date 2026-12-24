@@ -38,9 +38,9 @@
 #                Storage (*.blob.core.windows.net). `data:` is for Leaflet /
 #                Google Maps sprites, `blob:` for upload previews
 #                (file_preview_controller.js).
-#   frame-src    Video embeds (youtube.com on the landing page,
-#                youtube-nocookie.com and player.vimeo.com in posts) and the
-#                Turnstile challenge iframe.
+#   frame-src    Video embeds (youtube-nocookie.com on the landing page and in
+#                posts, player.vimeo.com in posts) and the Turnstile challenge
+#                iframe.
 #   connect-src  Same-origin fetch/XHR and the Action Cable socket, plus Google
 #                Maps/Places and the analytics beacons.
 #   worker-src   Google Maps spins up blob: workers.
@@ -87,8 +87,8 @@ Rails.application.configure do
     policy.style_src   :self, :unsafe_inline, 'https://fonts.googleapis.com'
     policy.font_src    :self, 'https://fonts.gstatic.com'
     policy.img_src     :self, :data, :blob, :https
-    policy.frame_src   :self, 'https://www.youtube.com', 'https://www.youtube-nocookie.com',
-                       'https://player.vimeo.com', 'https://*.google.com', turnstile
+    policy.frame_src   :self, 'https://www.youtube-nocookie.com', 'https://player.vimeo.com',
+                       'https://*.google.com', turnstile
     policy.connect_src :self, :data, :blob, *google_maps, *google_analytics, plausible
     policy.worker_src  :self, :blob
   end

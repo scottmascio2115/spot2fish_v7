@@ -18,24 +18,36 @@ RSpec.describe 'Admin', type: :request do
       expect(response.body).to include('Admin: Access Denied')
     end
 
-    # /sentry_test raises on purpose (to confirm Sentry wiring); only admins
-    # should be able to trigger it.
-    it 'hides the Sentry test endpoint from a non-admin' do
+    # /admin/sentry_test raises on purpose (to confirm Sentry wiring); only
+    # admins should be able to trigger it, through the same gate as every
+    # admin page.
+    it 'refuses the Sentry test endpoint to a non-admin like every admin page' do
       sign_in create(:user)
 
-      expect { get sentry_test_path }.not_to raise_error
-      expect(response).to have_http_status(:not_found)
+      expect { get '/admin/sentry_test' }.not_to raise_error
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq('Admin: Access Denied')
     end
 
     it 'sends a guest hitting the Sentry test endpoint to sign in' do
-      get sentry_test_path
+      expect { get '/admin/sentry_test' }.not_to raise_error
       expect(response).to redirect_to(new_user_session_path)
     end
 
     it 'still raises the Sentry test error for an admin' do
       sign_in create(:user, :admin)
 
-      expect { get sentry_test_path }.to raise_error(RuntimeError, 'This is a test error for Sentry.')
+      expect { get '/admin/sentry_test' }.to raise_error(RuntimeError, 'This is a test error for Sentry.')
+    end
+
+    it 'redirects the old /sentry_test address to /admin/sentry_test' do
+      [nil, create(:user), create(:user, :admin)].each do |user|
+        sign_in user if user
+
+        expect { get '/sentry_test?lat=27.951234' }.not_to raise_error
+        expect(response).to have_http_status(:moved_permanently)
+        expect(response.location).to eq('http://www.example.com/admin/sentry_test')
+      end
     end
 
     it 'gates the reports queue behind admin access' do
@@ -236,7 +248,10 @@ RSpec.describe 'Admin', type: :request do
         expect(winback_section).to be_nil
         expect(response.body).not_to include('Active &amp; lapsed anglers', 'Came back this week')
         expect(response.body).to include('Total Anglers', 'New Anglers')
-        winback_methods.each { |name| expect(metrics).not_to have_received(name) }
+        # The catches sent late panel (S2F-204, never behind this flag) reads the
+        # weekly active anglers, once; the win-back section itself runs nothing.
+        (winback_methods - [:weekly_active_anglers]).each { |name| expect(metrics).not_to have_received(name) }
+        expect(metrics).to have_received(:weekly_active_anglers).once
       end
     end
 
@@ -445,9 +460,10 @@ RSpec.describe 'Admin', type: :request do
           'Anglers shown the panel' => '3', 'Catches from its link' => '2',
           'Anglers who logged from it' => '1', 'Shown anglers who logged' => '33%'
         )
-        # Rendered right after the bite mode panel.
         ids = response.parsed_body.css('section.admin-section').pluck('id')
-        expect(ids.index('spot-patterns')).to eq(ids.index('bite-mode') + 1)
+        # After the bite mode panel, with the catches sent late panel (S2F-204) between them.
+        expect(ids.index('spot-patterns')).to eq(ids.index('late-catches') + 1)
+        expect(ids.index('late-catches')).to eq(ids.index('bite-mode') + 1)
       end
 
       it 'what works here panel shows counts only' do
@@ -1018,6 +1034,247 @@ RSpec.describe 'Admin', type: :request do
 
         expect(response).to redirect_to(new_user_session_path)
         expect(response.body).not_to include('Personal bests')
+      end
+    end
+
+    # Catches sent late (S2F-204): admin-only, shown whatever the offline_catch_queue flag stage.
+    describe 'the catches sent late section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+      let(:this_week) { Date.new(2026, 12, 7) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#late-catches')
+      end
+
+      def tiles
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def table_rows
+        section.css('table tbody tr').map { |row| row.css('td').map { |cell| cell.text.strip } }
+      end
+
+      def log_catch(user, at: now - 1.day, late: false)
+        create(:catch, :spotless, user: user, created_at: at, sent_late: late)
+      end
+
+      it 'dashboard shows the catches sent late panel' do
+        late_angler = create(:user)
+        2.times { log_catch(late_angler, late: true) }
+        5.times { log_catch(create(:user)) }
+        log_catch(create(:user), at: now - 8.days, late: true) # outside the 7 days
+        log_catch(create(:user, :official), late: true)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Catches sent late')
+        expect(section.at_css('.admin-chart__hint').text).to include('last 7 days', 'Excludes test and house accounts.')
+        expect(tiles).to eq('Catches sent late' => '2', 'Share of all catches' => '29%', # 2 of 7
+                            'Anglers who sent one' => '1')
+        # Rendered right after the bite mode panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('late-catches')).to eq(ids.index('bite-mode') + 1)
+      end
+
+      it 'catches sent late panel lists 12 weeks, newest first' do
+        first, second = create_list(:user, 2)
+        2.times { log_catch(first, late: true) }
+        log_catch(second)
+        log_catch(second, at: now - 2.weeks, late: true)
+        # Active without a catch: in the weekly active anglers only.
+        UserSpot.create!(user: create(:user), spot: create(:spot), created_at: now - 1.day)
+
+        get admin_root_path
+
+        expect(section.css('table.m3-table thead th').map { |th| th.text.strip })
+          .to eq(['Week of', 'Catches sent late', 'All catches', 'Weekly active anglers'])
+        weeks = Array.new(12) { |back| (this_week - back.weeks).to_fs(:long) }
+        expect(table_rows.map(&:first)).to eq(weeks)
+        expect(table_rows.map { |row| row.drop(1) })
+          .to eq([%w[2 3 3], %w[0 0 0], %w[1 1 1]] + Array.new(9) { %w[0 0 0] })
+      end
+
+      it 'puts the weekly table in a scroll box the keyboard can reach' do
+        get admin_root_path
+
+        wrap = section.at_css('.m3-table-wrap')
+        expect(wrap.at_css('table')).to be_present
+        expect([wrap['tabindex'], wrap['role'], wrap['aria-label']])
+          .to eq(['0', 'region', 'Catches sent late by week'])
+      end
+
+      it 'shows the panel, all zeros, with offline_catch_queue off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:offline_catch_queue, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(tiles.values).to eq(%w[0 0% 0])
+        expect(table_rows.map { |row| row.drop(1) }).to eq(Array.new(12) { %w[0 0 0] })
+      end
+
+      it 'catches sent late panel shows counts only' do
+        angler = create(:user, display_name: 'LateName', email: 'late@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        fish = create(:fish, name: 'Secretfin Trout')
+        create(:catch, user: angler, spot: spot, fish: fish, created_at: now - 1.day, sent_late: true,
+                       bait_used: 'Secret Spinnerbait', length: 21.5, weight: 4.25)
+
+        get admin_root_path
+
+        expect(tiles['Catches sent late']).to eq('1')
+        html = section.to_html
+        expect(html).not_to include(angler.display_name, angler.email)
+        expect(html).not_to include(spot.name, 'Secretfin Trout', 'Secret Spinnerbait')
+        expect(html).not_to include('28.12', '-81.65', '21.5', '4.25')
+        expect(section.css('a, li, img')).to be_empty
+      end
+
+      it 'refuses the dashboard, catches sent late included, to a member and a visitor' do
+        sign_out admin
+        get admin_root_path
+        expect(response).to redirect_to(new_user_session_path)
+        expect(response.body).not_to include('Catches sent late')
+
+        sign_in create(:user)
+        get admin_root_path
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Catches sent late')
+      end
+    end
+
+    # Shared catch signups (S2F-164): admin-only, shown whatever the catch_share_link flag stage.
+    describe 'the shared catch signups section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+      # Signed up long ago, so the admin is not one of the week's signups.
+      let(:admin) { create(:user, :admin, created_at: now - 1.year) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#catch-share-signups')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      it 'dashboard shows the shared catch signups panel' do
+        active = create(:user, created_at: now - 1.day, signup_source: 'catch_share')
+        create(:catch, :spotless, user: active, created_at: now - 1.hour)
+        create(:user, created_at: now - 2.days, signup_source: 'catch_share')
+        create(:user, created_at: now - 20.days, signup_source: 'catch_share')
+        create_list(:user, 2, created_at: now - 3.days)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Shared catch signups')
+        expect(tiles(section)).to eq(
+          'From shared links (last 7 days)' => '2', 'All signups (last 7 days)' => '4',
+          'From shared links (total)' => '3', 'Of that total, active' => '1'
+        )
+        # Rendered right before the blog views panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('catch-share-signups')).to eq(ids.index('blog-views') - 1)
+      end
+
+      it 'shared catch signups hint says what is and is not counted' do
+        get admin_root_path
+
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'New accounts that came from a shared catch link. Active = logged a catch, saved a spot or posted a bite ' \
+          'report. Counting started on December 22, 2026 and includes accounts not yet confirmed. Not counted: ' \
+          'anyone who opens the link in one browser and signs up in another (or in the iOS app), and visitors whose ' \
+          'browser sends Do Not Track or Global Privacy Control. Excludes test and house accounts.'
+        )
+      end
+
+      it 'shared catch signups shows zeros' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:catch_share_link, anything).and_return(false)
+        create(:user, created_at: now - 1.day)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'From shared links (last 7 days)' => '0', 'All signups (last 7 days)' => '1',
+          'From shared links (total)' => '0', 'Of that total, active' => '0'
+        )
+      end
+
+      it 'shared catch signups shows counts only' do
+        angler = create(:user, display_name: 'SharedName', email: 'shared@example.com', created_at: now - 1.day,
+                               signup_source: 'catch_share')
+        fish = create(:fish, name: 'Secretfin Trout')
+        create(:catch, :spotless, user: angler, fish: fish, created_at: now - 1.hour)
+
+        get admin_root_path
+
+        expect(tiles(section)['Of that total, active']).to eq('1')
+        expect(section.to_html).not_to include(angler.display_name, angler.email, 'Secretfin Trout')
+        expect(section.css('a, table, li, img, [href], [src]')).to be_empty
+        expect(tiles(section).values).to all(match(/\A\d+\z/))
+      end
+
+      # The whole path: the word the shared link stores is the word the panel
+      # reads, and what a new account gets by itself (the crew follow) is not activity.
+      it 'shared catch signups counts a real signup from a shared link, active once it logs a catch' do
+        create(:user, :founder)
+        sign_out admin
+        get root_path(ref: 'catch_share')
+        perform_enqueued_jobs do
+          post user_registration_path, params: {
+            user: { email: 'linked@example.com', password: 'password', password_confirmation: 'password',
+                    agreed_to_terms: '1', birthdate: '1990-01-15' }
+          }
+        end
+        angler = User.find_by!(email: 'linked@example.com')
+        expect(angler.following).to be_present
+        sign_out :user
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section).values).to eq(%w[1 1 1 0])
+
+        create(:catch, :spotless, user: angler)
+        get admin_root_path
+
+        expect(tiles(section).values).to eq(%w[1 1 1 1])
+      end
+
+      it 'refuses the dashboard, shared catch signups included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Shared catch signups')
+      end
+
+      it 'sends a signed-out visitor to sign in without the shared catch signups' do
+        sign_out admin
+
+        get admin_root_path
+
+        expect(response).to redirect_to(new_user_session_path)
+        expect(response.body).not_to include('Shared catch signups')
       end
     end
 

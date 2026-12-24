@@ -322,6 +322,30 @@ RSpec.describe 'Spots', type: :request do
     end
 
     describe 'GET /spots/:id/edit' do
+      # S2F-210 (delete_confirm): the spot's Delete link asks first; with the flag off it is as before.
+      describe 'the Delete spot link' do
+        let(:spot) { create(:spot, users: [user], name: 'Doomed Pond') }
+        let(:delete_link) { response.parsed_body.at_css(%(a[href="#{spot_path(spot)}"][data-turbo-method="delete"])) }
+
+        it 'asks "Delete this spot?" before deleting with delete_confirm on' do
+          get edit_spot_path(spot)
+
+          expect(delete_link.text).to include('Delete Doomed Pond Fishing Spot')
+          expect(delete_link['data-turbo-confirm']).to eq("Delete this spot? This can't be undone.")
+        end
+
+        it 'renders without a confirm, as before, with delete_confirm off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:delete_confirm, anything).and_return(false)
+
+          get edit_spot_path(spot)
+
+          expect(delete_link.text).to include('Delete Doomed Pond Fishing Spot')
+          expect(delete_link.attributes.keys)
+            .to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
+        end
+      end
+
       it 'checks only the catches already pinned to the spot' do
         spot = create(:spot, users: [user])
         pinned = create(:catch, user: user, spot: spot)
@@ -658,6 +682,28 @@ RSpec.describe 'Spots', type: :request do
       it 'destroys the spot' do
         spot = create(:spot, users: [user])
         expect { delete spot_path(spot) }.to change(Spot, :count).by(-1)
+      end
+    end
+
+    # Owner CRUD goes through set_spot (current_user.spots), unlike show's
+    # viewability guard: another angler's spot, even a public one they can
+    # view, answers as not found to edit, update and destroy.
+    describe "another angler's public spot" do
+      let!(:theirs) { create(:spot, :public, users: [create(:user)], name: 'Their Reef', text: 'kept') }
+
+      it 'can be viewed but not edited, updated or destroyed' do
+        get spot_path(theirs)
+        expect(response).to have_http_status(:ok)
+
+        get edit_spot_path(theirs)
+        expect(flash[:alert]).to eq('Record not found')
+
+        patch spot_path(theirs), params: { spot: { name: 'Mine Now', text: 'taken' } }
+        expect(flash[:alert]).to eq('Record not found')
+        expect(theirs.reload).to have_attributes(name: 'Their Reef', text: 'kept')
+
+        expect { delete spot_path(theirs) }.not_to change(Spot, :count)
+        expect(flash[:alert]).to eq('Record not found')
       end
     end
 

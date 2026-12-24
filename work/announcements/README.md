@@ -7,4 +7,6 @@ Scott's LinkedIn posts, drafted by the `announcer` agent. Each post is one file,
 
 Nothing is posted without Scott's "post it" about that exact draft (`bin/linkedin-post publish --scott-approved`). The feature loop never drafts or posts.
 
+Every post has to sound like the ones Scott approved. `voice.md` is the guide, `voice_reference.yml` lists the approved posts, and `bin/voice-check` compares a draft with them (also in CI, and inside `bin/linkedin-post check` and `publish`).
+
 `settings.yml` holds the pacing (1 post a week) and the token's expiry date. `posted.yml` lists every post that went out (source, draft, LinkedIn URN, time) and stops a draft being posted twice.

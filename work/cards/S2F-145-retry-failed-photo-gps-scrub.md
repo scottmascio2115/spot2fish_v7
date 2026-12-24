@@ -1,7 +1,7 @@
 ---
 id: S2F-145
 title: A photo whose GPS scrub fails at upload is re-scrubbed in the background until its location is gone
-status: ready_to_release
+status: released
 idea: I-130             # the work/ideas.md entry this came from
 branch: card/S2F-145-retry-failed-photo-gps-scrub
 depends_on: [S2F-127]          # floor.rb order (judge 2026-12-22); independent of S2F-144 code
@@ -319,18 +319,18 @@ Ran: card specs (234 examples, 0 failures); `bin/verify --fast` (2502 examples, 
 Verdict: pass
 
 ## Risk
-History: round 1: head c499456c, auto_merge/medium, 43/43 lines, no gaps. Round 2: head 4b19ef5f, auto_merge/medium, 60/60 lines, no gaps.
+History: round 1: head c499456c, auto_merge/medium, 43/43 lines, no gaps. Round 2: head 4b19ef5f, auto_merge/medium, 60/60 lines, no gaps. Round 3: head f6b88eae, auto_merge/medium, 60/60 lines, no gaps.
 
 Verdict: auto_merge
 
-- Head f6b88eae (catch-up of main 5fca45fa), PR 400. origin/main was d7f2b7eb at scoring; the one commit not in the branch changes only work/.
+- Head 38a92fe0 (catch-up of main a290526f, not clean, full re-review approved), PR 400, scored 2026-12-23 against origin/main a290526f (the merge base).
 - Tier: medium. 25 structural points: jobs_mail +5 (app/jobs/discard_photo_variants_job.rb, app/jobs/scrub_photo_location_job.rb), size +20 (15 files, 1041 lines).
 - Changed-line coverage: 100% (60/60), tier needs 90%.
 - Gaps: none.
 - Hard stops: none.
-- Local specs: all non-system specs in two legs (cloud session, system specs cannot start Chrome): 6090 examples, 0 failures, 63 pending. System specs rely on CI.
-- `CI gate` on f6b88eae: completed success; no failed check runs ("RSpec (system)" success).
-- Sanity check of the script: no raise. spec/coverage/floor.rb has two added lines and no changed number. The only destroy is of variant records (derived files). No new route, param, env var or host.
+- Local specs: `bin/rspec` without system specs (cloud session, system specs cannot start Chrome): 6220 examples, 0 failures, 63 pending. System specs rely on `CI gate`.
+- `CI gate` on 38a92fe0: completed success; no failed check runs ("RSpec (system)" success).
+- Sanity check of the script: no raise. The catch-up changed no card line; spec/coverage/floor.rb still only adds two entries against main. The only destroy is of variant records (derived files). No new route, param, env var or host.
 
 ## Privacy audit
 - 2026-12-22 privacy-auditor on 5382eb65..c499456c: 3 findings (0 high / 2 med / 1 low). MED 1: stored_photo_location_scrub.rb:30-39, cleanup (checksum, variant discard) runs only in the run that rewrites the file; a retry after a mid-cleanup failure returns :unchanged and leaves unscrubbed variants and a stale checksum. MED 2: a variant generated concurrently with the job is recorded after the discard and survives (HEIC/HEIF only, variant_with_record create_or_find_by!). LOW 3: job spec covers only the clean path. Sent back to the developer.
@@ -345,3 +345,14 @@ History: 2026-12-22 merged 7d1dca60 -> 83298090 (no conflicts, Catch-up: not cle
 - Quick checks: scrubber, photo and floor specs (photo_location_scrubber, scrub_photo_location_job, stored_photo_location_scrub, uploaded_image, photo_uploads, photo_screening, spec/coverage/coverage_floor_spec) passed with 137 examples and 0 failures. The remaining card Verify specs (retry_policy, sentry call_sites, photo_moderatable, solid_queue_end_to_end) passed with 139 examples and 0 failures. `bin/verify --fast` passed (2653 examples, 0 failures, 63 pending; vitest 9/9).
 - Catch-up: not clean (old base 5fca45fa, old head f6b88eae, new main a290526f, new head 38a92fe0). Reasons from bin/catch-up-check: merging the old head with the new main conflicts; main changed spec/coverage/floor.rb, which the card's diff touches; the card's diff of spec/coverage/floor.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
 - Verdict: resolved
+
+## Release
+- 2026-12-23 05:06Z releaser: squash-merged PR 400 (head 38a92fe013b0b8bf901879a961020f01e18c65f3) as 98afacbfd952eeb8bff8b1469f3c278a5ece1e79 (merged 05:05:58Z).
+- Previous release (rollback target): v279, commit 04cd30e754d6d082a57b800d035e0a450496709d.
+- Checked before merge: QA pass; Risk auto_merge/medium at 38a92fe0; hard_stops empty (re-run against 04cd30e7); no schema change; no HIGH privacy finding; CI gate success on 38a92fe0 and on main 04cd30e7; PR mergeable (clean); slot free.
+- The branch was one records-only merge (PR 442, work/ only) behind main. No branch rule requires it to be up to date, so per the orchestrator's instruction it was not caught up (releaser.md's ancestor check did not pass).
+- 2026-12-23 release-watcher: CI gate on 98afacbf success at 05:15:23Z (run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51252952198). Heroku v280 (98afacbf) released 2026-12-23T05:16:57Z; previous v279 (04cd30e7).
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51254780574 (post-deploy-check HEALTHY, 26 checks; Playwright 72 passed).
+- Sentry watch (since 05:16:57Z, four 8-minute windows, 5 checks each): healthy at 05:25:37Z, 05:33:46Z, 05:41:55Z and 05:50:02Z; no regression reasons. Latest monitor.yml run predates the release (2026-12-22 18:14Z, success).
+- Undone: nothing. No fix idea.
+- Status: released

@@ -73,8 +73,9 @@ features:
       founder follows back) instead of following inline; smoke accounts skip it.
       users.signup_source (S2F-163) holds one word of User::SIGNUP_SOURCES or
       NULL ("not recorded"): SignupRef keeps a known ?ref= in the session from
-      / or /users/sign_up (not when the request sends DNT or Sec-GPC) and
-      RegistrationsController sets it on the new account, never from a form.
+      / or /users/sign_up and RegistrationsController sets it on the new
+      account, never from a form. A request to any of the three with DNT: 1 or
+      Sec-GPC: 1 stores nothing and forgets a word kept earlier (S2F-168).
 
   - id: spots
     name: Fishing spots ("honey holes")
@@ -162,6 +163,8 @@ features:
     skills: [spot-privacy, frontend]
     notes: >-
       Always render Spot#display_lat/display_long (rounded for non-owners).
+      The edit page's Delete link asks "Delete this spot? This can't be undone."
+      first (data-turbo-confirm) when delete_confirm is on (S2F-210).
       Never trust a spot_id from params you don't own. Public listing goes
       through Spot.publicly_listed. Spec: docs/features/quick_spot_mark_requirements.md.
       What works here (S2F-060/S2F-062): SpotPatterns.visible_to? (owner or
@@ -238,7 +241,8 @@ features:
     skills: [spot-privacy, frontend]
     notes: >-
       No invites and no AI: the switched-off invite jobs and trip summary email
-      were deleted (S2F-071).
+      were deleted (S2F-071). The trip page's Delete link asks "Delete this trip?
+      This can't be undone." first when delete_confirm is on (S2F-210).
       NwsForecast: api.weather.gov client, rounded coordinates only, cached (S2F-080).
       TripForecast (S2F-081): first 5 spots by name (Trip#ordered_spots; the trip
       page's spot cards use the same order, S2F-155), periods on trip days in
@@ -330,7 +334,9 @@ features:
       - spec/javascript/controllers/catch_prefill_controller.test.js
     skills: [spot-privacy]
     notes: >-
-      catch_params never trusts a spot_id the user doesn't own. The form sends a
+      catch_params never trusts a spot_id the user doesn't own. Delete catch on
+      the edit page asks "Delete this catch? This can't be undone." first when
+      delete_confirm is on (S2F-210). The form sends a
       hidden public=0 before the share box, so unticking it makes a catch private
       (S2F-166); an update without `public` leaves it as it was. Species list is
       db/data/fish_species.yml. BiteModeController builds its catches itself
@@ -447,6 +453,7 @@ features:
       - spec/requests/trophy_beaten_notified_at_privacy_spec.rb
       - spec/requests/trophies_spec.rb
       - spec/requests/trophy_card_query_growth_spec.rb
+      - spec/requests/block_hides_comments_and_reviewed_trophy_spots_spec.rb
       - spec/system/trophies_spec.rb
       - spec/tasks/trophies_reevaluate_private_spec.rb
       - spec/migrations/add_trophy_beaten_notified_at_to_users_spec.rb
@@ -476,6 +483,12 @@ features:
       The mailer re-checks Trophy.visible at render (S2F-046): a trophy hidden
       after the job queued the email gets no message, silently.
       The job logs one line: trophy id + status word.
+      Trophy#public_spot? is false for a private spot and for a public spot
+      under review (S2F-211): the card then shows the "Private spot"
+      placeholder to everyone, the trophy's own angler included (the card has
+      no per-viewer branch), until an admin resolves the report. List surfaces (trophies index/show, FeedSources,
+      ProfileTimeline) preload catch: { spot: :reports } so the check never
+      queries per card.
 
   - id: feed
     name: Fishing Crew home feed
@@ -642,9 +655,15 @@ features:
       - spec/requests/comments_spec.rb
       - spec/helpers/comments_helper_spec.rb
       - spec/requests/comments_turbo_stream_spec.rb
+      - spec/requests/block_hides_comments_and_reviewed_trophy_spots_spec.rb
       - spec/system/comments_spec.rb
     skills: [frontend]
-    notes: "Render with render 'comments/section', commentable: record. Delete allowed for author or parent owner."
+    notes: >-
+      Render with render 'comments/section', commentable: record. Delete
+      allowed for author or parent owner. Comment.visible_to(viewer) hides
+      comments from anglers the viewer has a block with in either direction
+      (blocked_either_way_ids, memoized per request; S2F-211); every list
+      (CommentPreload, CommentsController#index, comments/_section) reads it.
 
   - id: social_graph
     name: Follows, blocks and engagement emails
@@ -878,7 +897,9 @@ features:
       flag-gated), and a "Personal bests" section (last 7 days: form catches,
       those with a length or weight, that share %, catches per angler who
       logged, plus a by-week table over the weekly-active-anglers weeks; counts
-      only, not flag-gated).
+      only, not flag-gated), and a "Shared catch signups" section (signups from
+      shared catch links in 7 days, all signups in 7 days, shared-link total,
+      how many of that total were ever active; counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
       30 days, logged a catch, saved a spot or posted a bite report within 7
       days, conversion %)
@@ -914,7 +935,8 @@ features:
       non-official anglers only); counts
       only, a fixed number of aggregate queries. Rendered only by
       admin/dashboard/_winback (counts only, never per-angler rows), inside the
-      lapsed_anglers_admin flag check so flag-off runs none of them. The
+      lapsed_anglers_admin flag check so flag-off runs none of them
+      (weekly_active_anglers is also read once by _late_catches, unflagged). The
       /admin/engagement sign-in snapshot is titled "Recent sign-ins": in admin
       "active" means the catch, spot or bite report definition only.
       WinbackAudience follows it only to take anglers out: a bite report in
@@ -934,6 +956,14 @@ features:
       in the last 7 days, AnglerActivity.anglers only; share_pct a whole
       percent, 0 with no catches) on every dashboard load, whatever the
       bite_mode flag stage.
+      Catches sent late panel (S2F-204, the offline_catch_queue metric):
+      admin/dashboard/_late_catches, right after the bite mode panel, renders
+      AdminMetrics#late_catch_stats (one aggregate query over catches.sent_late
+      and created_at, last 7 days, AnglerActivity.anglers only; late_pct a whole
+      percent, 0 with no catches) and #late_catches_per_week (two group_by_week
+      queries, zero-filled, newest week first, next to weekly_active_anglers) on
+      every dashboard load, whatever the flag stage. Late is the sent_late mark
+      only, never worked out from caught_at.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
@@ -970,6 +1000,14 @@ features:
       first; AnglerActivity.anglers only; form = logged_via not bite_mode;
       with_size_pct a whole percent, 0 with no form catches) on every
       dashboard load, whatever the personal_bests flag stage.
+      Shared catch signups panel (S2F-164): admin/dashboard/_catch_share_signups,
+      right before the blog views panel, renders
+      AdminMetrics#catch_share_signup_stats (two aggregate queries over
+      AnglerActivity.anglers by users.created_at and users.signup_source
+      catch_share, S2F-163: from shared links in 7 days, all signups in 7 days,
+      from shared links in total, and how many of that total are in
+      AnglerActivity.events) on every dashboard load, whatever the
+      catch_share_link flag stage. Counts only.
 
   - id: email_broadcasts
     name: Welcome and announcement emails
@@ -1433,9 +1471,10 @@ features:
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
       smoke, and the agent-loop gate scripts.
-    routes: [/up, /up/revision, /smoke_test/signups, /sentry_test]
+    routes: [/up, /up/revision, /smoke_test/signups, /admin/sentry_test, /sentry_test]
     code:
       - app/controllers/application_controller.rb
+      - app/controllers/admin/sentry_tests_controller.rb
       - app/controllers/revisions_controller.rb
       - app/controllers/smoke_signups_controller.rb
       - app/models/application_record.rb
@@ -1490,6 +1529,7 @@ features:
       - spec/requests/smoke_signup_spec.rb
       - spec/lib/smoke_gate_spec.rb
       - spec/requests/application_guards_spec.rb
+      - spec/requests/admin/sentry_tests_spec.rb
       - spec/requests/smoke_test_exclusion_spec.rb
       - spec/upgrade_path/**
       - spec/tasks/db_integrity_preflight_spec.rb
@@ -1529,3 +1569,6 @@ features:
       docs/env_vars.yml is the list of environment variables the app reads
       (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
       keeps it in sync with the code under app/, config/, lib/ and the Procfile.
+      The Sentry test error is raised by Admin::SentryTestsController#show at
+      /admin/sentry_test, behind Admin::BaseController's gate (S2F-184); the
+      old /sentry_test is a bare 301 there, with no controller behind it.

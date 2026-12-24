@@ -42,7 +42,9 @@
   </div>
   <% if @trip.deletable_by?(current_user) %>
     <div class="float-end">
-      <%= link_to trip_path(@trip), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete, data: { "turbo-method": :delete } do %>
+      <%= link_to trip_path(@trip), class: "m3-btn m3-btn--filled m3-btn--error mt-2", method: :delete,
+                                   data: { "turbo-method": :delete,
+                                           "turbo-confirm": (FeatureFlag.enabled?(:delete_confirm, current_user) ? "Delete this trip? This can't be undone." : nil) } do %>
         <%= m3_icon('delete') %><%= " Delete #{capitalize_name(@trip.name)} Trip" %>
       <% end %>
     </div>

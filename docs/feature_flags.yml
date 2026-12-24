@@ -209,3 +209,12 @@ flags:
       - app/views/feed/index.html.erb
       - app/views/catches/index.html.erb
     metric: none yet; /admin count of anglers still to be told (its own card), required before the note is removed
+  delete_confirm:
+    added: "2026-12-23"
+    summary: Delete catch, Delete (spot) and Delete trip ask "Delete this ...? This can't be undone." before deleting (S2F-210).
+    class: ui
+    code:
+      - app/views/catches/edit.html.erb
+      - app/views/spots/edit.html.erb
+      - app/views/trips/show.html.erb
+    metric: none (safety; deletions of catches, spots and trips per week on /admin should not fall sharply)

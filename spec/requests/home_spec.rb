@@ -48,6 +48,13 @@ RSpec.describe 'Home', type: :request do
       expect(response.body).to include(public_spots_map_path)
     end
 
+    it "embeds the demo video from YouTube's no-cookie address" do
+      get root_path
+
+      frames = response.parsed_body.css('iframe').pluck('src')
+      expect(frames).to eq(['https://www.youtube-nocookie.com/embed/VKieO1LZz6w?autoplay=0'])
+    end
+
     it 'remembers a known ref for the sign-up that may follow, without changing the page' do
       get root_path(ref: 'catch_share')
 

@@ -34,15 +34,14 @@ class SelfSignedTlsRelay
     end
   end
 
-  def self_signed_certificate(key) # rubocop:disable Metrics/AbcSize
+  def self_signed_certificate(key) # rubocop:disable Metrics/AbcSize -- a straight list of setters for one throwaway test certificate
     OpenSSL::X509::Certificate.new.tap do |cert|
       cert.version = 2
       cert.serial = 1
       cert.subject = cert.issuer = OpenSSL::X509::Name.parse('/CN=self-signed.invalid')
       cert.public_key = key.public_key
-      # OpenSSL wants a plain Time.
-      cert.not_before = Time.now - 60 # rubocop:disable Rails/TimeZone
-      cert.not_after = Time.now + 3600 # rubocop:disable Rails/TimeZone
+      cert.not_before = Time.now - 60 # rubocop:disable Rails/TimeZone -- a certificate validity instant; the time zone does not change it
+      cert.not_after = Time.now + 3600 # rubocop:disable Rails/TimeZone -- a certificate validity instant; the time zone does not change it
       cert.sign(key, OpenSSL::Digest.new('SHA256'))
     end
   end
