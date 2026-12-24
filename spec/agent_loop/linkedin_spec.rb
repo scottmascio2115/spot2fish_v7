@@ -97,6 +97,8 @@ RSpec.describe AgentLoop::LinkedIn do
       expect(tells.call(quoted)).to include('employer')
       expect(tells.call(quoted)).not_to include('stock AI phrase')
       expect(tells.call("#{quoted}\nA deep dive.")).to include('stock AI phrase: deep dive')
+      expect(tells.call('Not only Part 2: A deep dive into my day job but also more'))
+        .to include('stock AI phrase: Not only')
     end
 
     context 'with the real voice check' do
