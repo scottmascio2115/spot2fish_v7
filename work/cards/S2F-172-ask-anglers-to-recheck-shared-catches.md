@@ -144,6 +144,7 @@ Verdict: pass, 0 findings (privacy-auditor, 2026-12-22, `d7f2b7eb..dcdea4a2`, by
 - 2026-12-23 qa: pass (round 3) at `fd56cd28` (PR 431 alone, main `98afacbf`): all six criteria, flag on and off; a catch with a photo, the personal-best chip and the trophy after "Make private"
 - 2026-12-23 releaser: **not merged**. Every check passed on `fd56cd28` (06:29Z), but the Claude Code auto mode classifier denied the merge command ("Destructive or Unwanted Actions"); not retried another way. Rollback target when it merges, if nothing else deploys first: Heroku v280, commit `98afacbfd952eeb8bff8b1469f3c278a5ece1e79`
 - 2026-12-23 release-watcher: **released** as v281 (06:33:47Z, `0ff5c11a`); post-deploy gate success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51267077041), Sentry healthy for 30 minutes, `/up/ready` ok, `/shared_catches` redirects a signed-out visitor to sign-in. Flag `share_recheck_note` left off
+- 2026-12-24 orchestrator: Scott saw the note and decided against it (21:08Z). Flag admins -> off at 21:10:15Z (v301); it is not to be advanced again. Removal is I-173, replacing the deferred removal date above
 
 ## Dev
 PR: https://github.com/scottmascio2115/spot2fish_v7/pull/431 (head 7cfb89f3cc8e5f5371d96222be990c8885f512e5, base d7f2b7eb; main not merged in yet, as asked)
