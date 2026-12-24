@@ -122,6 +122,10 @@ Rails.application.routes.draw do
   get 'fish',       to: 'fish#index', as: :fish_index
   get 'fish/:slug', to: 'fish#show',  as: :fish_page
 
+  # The page behind a shared catch link (no auth, not crawlable; S2F-160).
+  get 'c/:token', to: 'catch_shares#show', as: :catch_share
+  get 'c/:token/photo', to: 'catch_shares#photo', as: :catch_share_photo
+
   # Keyword landing, FAQ hub, and solunar tool (no auth).
   get 'fishing-spot-finder', to: 'marketing#fishing_spot_finder'
   get 'faq',                 to: 'marketing#faq'

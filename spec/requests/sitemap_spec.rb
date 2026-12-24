@@ -37,5 +37,14 @@ RSpec.describe 'Sitemap', type: :request do
       expect(response.body).not_to include('hidden-cove')
       expect(response.body).not_to match(%r{<loc>[^<]*/spots</loc>})
     end
+
+    it 'lists no shared catch' do
+      create(:catch, :public, spot: create(:spot, :public, name: 'Pier 60'))
+
+      get '/sitemap.xml'
+
+      expect(response.body).to include('pier-60')
+      expect(response.body).not_to match(%r{<loc>https?://[^/<]+/c/})
+    end
   end
 end

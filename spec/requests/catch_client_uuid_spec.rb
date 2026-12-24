@@ -135,6 +135,20 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       expect(response.body).not_to include('New personal best')
     end
 
+    # S2F-162 (flag catch_share_link): the repeat's card is the one the page keeps.
+    it 'form Turbo Stream, which keeps the Share button on a public catch' do
+      user.update!(birthdate: 30.years.ago.to_date)
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:catch_share_link, anything).and_return(true)
+      share_button = 'aria-label="Share Largemouth Bass"'
+      form(headers: turbo, public: '1')
+      expect(response.body).to include(share_button)
+
+      expect { form(headers: turbo, public: '1') }.not_to change(Catch, :count)
+      expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+      expect(response.body).to include(already_saved_notice, "catch_#{user.catches.sole.id}", share_button)
+    end
+
     it 'the form in the iOS app' do
       native = turbo.merge('User-Agent' => native_ua)
       form(headers: native)

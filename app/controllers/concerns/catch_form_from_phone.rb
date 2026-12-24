@@ -7,6 +7,7 @@
 # itself, answered as ClientCatchAnswers describes.
 module CatchFormFromPhone
   extend ActiveSupport::Concern
+  include CatchCards
   include ClientCatchAnswers
 
   ALREADY_SAVED = 'This catch was already saved. Open it to make changes.'
@@ -57,15 +58,15 @@ module CatchFormFromPhone
     @catch.caught_at = ClientCatch.caught_at(sent_time) if sent_time.present?
   end
 
-  # The stream shows the card of the catch that is there, PB chip included.
-  # With no catch there (nil), it was deleted.
+  # The stream shows the card of the catch that is there, PB chip and Share
+  # button included (CatchCards). With no catch there (nil), it was deleted.
   def answer_already_saved(saved)
     return answer_catch(:already_saved) if request.format.json?
     return answer_deleted unless saved
 
     @catch = saved
     track_personal_bests
-    refresh_or_respond_with_success catches_path, with_personal_best(ALREADY_SAVED)
+    respond_with_saved_cards(ALREADY_SAVED)
     # From a before_action or a rescue, a format block that only sets the flash
     # renders nothing by itself.
     render :create unless performed?
