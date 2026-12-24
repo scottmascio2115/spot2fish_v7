@@ -190,3 +190,12 @@ Diff identity: same in content (old base d770072b, old head 48abb4cb, new main 8
 - No clash with this card's block journeys: main's lines touch only the admin dashboard panel, not comments, blocks or any shared helper.
 - CI: `CI gate` on 68152323 was in progress at review time; merge waits for it to finish green.
 - Note: S2F-210 (PR 448) also edits e2e/journeys.spec.ts; whichever of the two merges second needs its own catch-up check.
+
+## Review (catch-up eda10b87)
+Verdict: approve
+
+Diff identity: same in content (old base 8b39db92, old head 68152323, new main eda10b87, new head 2777203e).
+- `bin/catch-up-check` reports "not clean" because main (S2F-210) changed e2e/journeys.spec.ts, and the card's diff of that file differs only in its hunk headers. For every file the card changes, `git diff 8b39db92 68152323` and `git diff eda10b87 2777203e` match line for line once `index` and `@@` lines are dropped, context lines included. The file list is the same (13 files). docs/app_map.yml changed on both sides, which is allowed.
+- delete_confirm in e2e: `FeatureFlag.default_value` is 'on' in the test env and nothing in bin/e2e or the workflows sets `FEATURE_DELETE_CONFIRM`, so the dialog is up in e2e. Main's journeys that delete a spot, a trip or a catch already answer it through `answerDeleteConfirm`. This card's new journey lines (a comment submit and a follow click in the social block journey; "trophies: a reported public spot is redacted on its trophy card") click no Delete catch, spot or trip link. The backdoor additions (commands.rb, trophy_catch.rb) destroy nothing. So no confirm goes unanswered.
+- Test names: no duplicates across e2e/*.spec.ts. The only repeated literal is the templated `${path} renders`. The card adds no helper that clashes with `answerDeleteConfirm`.
+- CI: `CI gate` on 2777203e was in_progress at review time. Merge waits for it to finish green.

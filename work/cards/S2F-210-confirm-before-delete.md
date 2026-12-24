@@ -1,7 +1,7 @@
 ---
 id: S2F-210
 title: Deleting a catch, spot or trip asks "are you sure?" first
-status: ready_to_release
+status: released
 idea: I-096
 branch: card/S2F-210-confirm-before-delete
 depends_on: []
@@ -124,3 +124,12 @@ Diff identity: same in content (old base d770072b, old head e3efeb5b, new main 8
 - Main's journeys change (S2F-164) is 4 read-only assertion lines inside the existing admin dashboard journey (the `#catch-share-signups` panel). It adds no test, renames no helper, and deletes no catch, spot or trip, so it needs no answer to a turbo confirm when delete_confirm is on in e2e. No duplicate test names in the merged file.
 - Dialog handling: answerDeleteConfirm and the existing `once('dialog')` answers are unchanged by the merge; main's new lines sit in the admin dashboard journey, which deletes nothing.
 - CI: `CI gate` on b490c5b3 was in progress at review time; merge waits for it to finish green.
+
+## Release
+Status: released
+- Merge: eda10b871b8a082a6b4cf9c063aacbe0caf4e702 (PR 448, squash, 2026-12-24T05:05:57Z)
+- Release: Heroku v294, live 2026-12-24T05:09:46Z. Previous: v293 (8b39db92). Migrations: none.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51515280295
+- Sentry watch: healthy 05:09:46Z to 05:41:24Z, four foreground windows with the same --since (healthy each; checks 5, 5, 5, 4), no reasons. Latest monitor.yml run (2026-12-23T18:11:44Z, before this release) was green.
+- Flag: delete_confirm off in production (as given by the orchestrator; not changed or read here).
+- Undone: nothing. New idea: none.
