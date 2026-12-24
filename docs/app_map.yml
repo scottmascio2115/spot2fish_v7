@@ -1254,8 +1254,11 @@ features:
       means not shown. /c/<token>/photo asks every rule again and sends the
       bytes of one stripped JPEG variant as catch.jpg; never link or redirect to
       an Active Storage URL, which would outlive the link. A rendition whose file
-      is missing is stored again under the same row and key; never drop the row,
-      another request may still be uploading and its file would be orphaned.
+      is missing is stored again under the same row and key; the request never
+      drops the row, as another one may still be uploading that file. Rows do go
+      elsewhere (DiscardPhotoVariantsJob, a deleted catch): CatchShare#kept? then
+      removes a file that arrives late. A photo rewritten by
+      ScrubPhotoLocationJob or deleted while it is being answered is the same 404.
       The angler gets the link from the Share button on their own public catches
       (S2F-162): CatchesController (CatchCards) sets the ids from CatchShare.shareable_ids
       (the rules of find!, batched) and .photo_pending_ids for every card its
