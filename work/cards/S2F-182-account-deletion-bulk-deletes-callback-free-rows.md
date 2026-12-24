@@ -142,23 +142,24 @@ Evidence: work/ideas.md I-134; `app/models/chat.rb:5`, `app/models/user.rb:10-30
   4. Criterion 6 also pins the exact set of delete_all associations, so a new delete_all has to be added to the list and pass the same checks.
 
 ## Review
-History: round 1 (2026-12-22): approve, head 5a81a456 (merge-base 95300df5), no blocking findings. QA's test-only commit then moved the head to 2648acf6.
+History: round 1 (2026-12-22): approve, head 5a81a456, no blocking findings. Round 2 (2026-12-23): diff identity same after clean catch-up (ffd1bca8/2648acf6 -> a290526f/7d2f3c5a), approve kept.
 
-Round 2 (2026-12-23, code-reviewer): diff-identity check after the clean catch-up merge with main a290526f.
+Round 3 (2026-12-24, code-reviewer): catch-up re-review. The catch-up was not clean (old base a290526f, old head 7d2f3c5a, new main 1b987bb3, new head 24463a1a), so this is a full review of `git diff 1b987bb3 24463a1a`.
 
-Diff identity: same. Old base ffd1bca8 (`git merge-base 2648acf6 a290526f`), old head 2648acf6, new main a290526f, new head 7d2f3c5a.
-- `bin/catch-up-check --old-base ffd1bca8 --old-head 2648acf6 --new-main a290526f --new-head 7d2f3c5a` reports `Catch-up: clean` (exit 0). docs/app_map.yml changed on both sides, which is allowed.
-- A direct comparison of `git diff ffd1bca8 2648acf6` and `git diff a290526f 7d2f3c5a`, ignoring `index` lines, is byte-identical. Both cover the same 8 files: chat.rb, blocking.rb, follow_graph.rb, user.rb, app_map.yml, chat_spec, user_spec and account_deletion_spec.
-- 7d2f3c5a is a two-parent merge (2648acf6, a290526f) with no extra commits.
-- `CI gate` on 7d2f3c5a is completed success (26 success, 5 skipped, none failed).
+Verdict: approve
 
-Verdict: approve (round 1 verdict kept)
+- Diff: the same 8 files as before. Outside `docs/app_map.yml`, `git diff a290526f 7d2f3c5a` and `git diff 1b987bb3 24463a1a` are byte-identical once `index` lines are ignored. In `docs/app_map.yml` the card's own added lines are identical too: the accounts paragraph comes after main's reworded S2F-168 sentence, and main's wording is kept exactly. `bin/catch-up-check` reports "not clean" (exit 1) only because of the merge conflict in the registry.
+- Every user row is still removed: criteria 1 and 2 are green on 24463a1a. That covers the literal per-table delta over every table and the FK sweep over every `users` foreign key, together with QA's bystander and counter-cache examples. Main added no table, so the snapshot's table list is unchanged.
+- Main's changes since a290526f that could matter here: two migrations. `20261222200000` adds `users.share_recheck_done_at`, a column on the deleted row itself. `20261223100000` adds `catches.client_uuid`/`sent_late` and a unique index on `(user_id, client_uuid)`; catches are still destroyed through `has_many :catches, dependent: :destroy`. Neither adds a table, an FK to `users` or a user-owned association. In `app/models`, main changed `comment.rb` (a `visible_to` scope), `trophy.rb` (`public_spot?`), `embeddable_link.rb` (a Vimeo `dnt=1` flag) and `uploaded_image.rb` (an `after_save` rescrub on image-accepting models). None of these adds an association. None touches a delete_all target either (Message, UserSpot, Like, Recast, DeviceToken, SpotShare, Follow, Block): none of them accepts an image, and criterion 6's guard spec stays green. There are no new personal-best, bite-report or share-link tables or associations on main: bite reports are `spot_reports`, destroyed row by row as before, and `SpotShare` is unchanged.
+- Specs run locally on 24463a1a (test DB spot2fish_test_s2f182rv): the card's Verify specs and the mutation-subject neighbours, `spec/requests/account_deletion_spec.rb`, `spec/models/chat_spec.rb`, `spec/models/user_spec.rb`, `spec/models/block_spec.rb` and `spec/requests/blocks_spec.rb`, ran 93 examples with 0 failures.
+- `CI gate` on 24463a1a: completed success (26 success, 5 skipped, none failed; RSpec, Playwright e2e and the 4 mutant shards all succeeded).
+- Test-first history is unchanged: a19bc2a6 and b978ca70 (tests) come before 5a81a456 (code), and the Red-first lines are in `## Dev`.
 
 Findings: none blocking.
 
-Optional (carried from round 1): QA added the counter-cache check. Trimming the "spots cascade their own children" wording in the tag comment at spec/requests/account_deletion_spec.rb:20 is still optional.
+Optional: as before, trim the "spots cascade their own children" wording in the tag comment at spec/requests/account_deletion_spec.rb:20. The `abraham_histories.creator_id` leftover (no FK) that QA noted is pre-existing and out of scope; it deserves its own idea.
 
-Review-only principles: 1 ok · 2 n/a · 3 ok (both `:allow_n_plus_one` reasons verified true in round 1, unchanged) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 ok · 11 n/a · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 ok (the `:allow_n_plus_one` reasons are unchanged and still true) · 4 n/a · 5 n/a · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 ok · 11 n/a · 12 ok
 
 ## QA
 Round 1 (2026-12-22, qa): PR 419, branch head 5a81a456, then 2648acf6 (QA test-only commit). Earlier rounds: none.
@@ -188,16 +189,26 @@ Other checks: SPEC_CLOCK utc-midnight, month-end, year-end and leap-day: 59/59 e
 Verdict: pass
 
 ## Risk
-History: round 1: head 2648acf6 against origin/main 7d1dca60, hard_stop/high, 6/6 lines, no gaps.
-
 Verdict: hard_stop
+History: round 1, head 2648acf6, hard_stop/high; round 2, head 7d2f3c5a, hard_stop/high; this is round 3 (head 24463a1a).
 
-- Head 7d2f3c5a (clean catch-up of main a290526f, diff identity same), PR 419, scored 2026-12-23 against origin/main a290526f (the merge base).
-- Tier: high. 62 structural points: auth +20 (`app/models/user.rb`), skipper_ai +15 and raw_coordinates +15 (`app/models/chat.rb`; the latter is a false match on the word "long" in a comment), size +12 (8 files, 358 lines). The tier is high without the false match too (47).
-- Changed-line coverage: 100% (6/6), tier needs 95%.
+- Re-score 2026-12-24: head 24463a1a (PR 419) against origin/main 1b987bb3 (also the merge base), after a not-clean catch-up (docs/app_map.yml) that the full re-review approved: hard_stop/high.
+- Tier high, 62 structural points: auth +20 (`app/models/user.rb`), skipper_ai +15 and raw_coordinates +15 (`app/models/chat.rb`; the latter is a false match on the word "long" in a comment), size +12 (8 files, 358 lines). Still high without the false match (47).
+- Changed-line coverage 100% (6/6), tier needs 95%.
 - Gaps: none. Without the stop the verdict would be auto_merge.
-- Hard stop (raised by the scorer; the script again printed `auto_merge`, exit 0, with no hard stops, because its delete-data patterns only cover `db/` and `lib/tasks`):
-  1. user_data_deletion: the account-deletion cascade changes from `destroy` to `delete_all` in `app/models/user.rb:12,21-22,28,35`, `app/models/chat.rb:7`, `app/models/concerns/follow_graph.rb:13,15` and `app/models/concerns/blocking.rb:12,14`. The card records Scott's approval at 2026-12-22T14:34Z; he presses merge himself.
-- Local specs: `bin/rspec` without system specs (cloud session, no Chrome): 6169 examples, 0 failures, 63 pending. System specs rely on `CI gate`.
-- `CI gate` on 7d2f3c5a: completed success; no failed check runs ("RSpec (system)" success, mutants 1/4 to 4/4 success).
+- Hard stop (raised by the scorer; the script printed `auto_merge`, exit 0, because its delete-data patterns only cover `db/` and `lib/tasks`):
+  1. user_data_deletion: the account-deletion cascade changes from `destroy` to `delete_all` in `app/models/user.rb`, `app/models/chat.rb`, `app/models/concerns/follow_graph.rb` and `app/models/concerns/blocking.rb`. The card records Scott's approval at 2026-12-22T14:34Z; he merges.
+- CI: `CI gate` completed success on 24463a1a; no failed check runs.
+- Local specs: full suite not re-run this round (per the orchestrator; `CI gate` is the full run). Coverage comes from the account_deletion, chat, user, block and blocks specs: 93 examples, 0 failures.
 
+## Conflicts
+History: round 1 (2026-12-24): docs/app_map.yml, resolved.
+
+- Merged origin/main 1b987bb3 into the branch (71 commits) in /home/user/wt/S2F-182. New head 24463a1a, pushed. No rebase, no force-push.
+- `docs/app_map.yml` (accounts feature notes): main (S2F-168, #425) reworded the signup-word sentence (DNT/Sec-GPC stores nothing and forgets a kept word); this branch appended the S2F-182 account-deletion paragraph after that sentence. Kept main's wording exactly and the branch's paragraph after it, unchanged.
+- No other file conflicted. Main changed none of the branch's code or spec files (`user.rb`, `chat.rb`, `blocking.rb`, `follow_graph.rb`, the cascaded models, the three spec files). `db/schema.rb` unchanged after `db:prepare` ran main's migrations.
+- Quick check: card Verify specs (`spec/requests/account_deletion_spec.rb`, `spec/models/chat_spec.rb`, `spec/models/user_spec.rb`) 59 examples, 0 failures; `bin/app-map --check` OK; `bin/verify --fast` passed (555 examples, 0 failures; vitest 16/16). Full `bin/verify` not run: `CI gate` on 24463a1a is the full run.
+- Catch-up: not clean (old base a290526f, old head 7d2f3c5a, new main 1b987bb3, new head 24463a1a). `bin/catch-up-check` exit 1: "merging the old head with the new main conflicts" (registry docs/app_map.yml changed on both sides: allowed).
+- user_data_deletion hard stop still applies: Scott merges.
+
+Verdict: resolved
