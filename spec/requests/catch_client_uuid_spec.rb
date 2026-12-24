@@ -233,8 +233,7 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       held, second_done = Array.new(2) { Concurrent::Event.new }
       hold_first(at, call) do
         held.set
-        # Paused: the poll repeats one query, inside the request's N+1 scan.
-        Prosopite.pause { wait_until { second_done.set? || waiting_for_a_lock? } }
+        wait_until { second_done.set? || waiting_for_a_lock? }
       end
       together(->(device) { as_first { first.call(device) } },
                ->(device) { held.wait(10) && second.call(device).tap { second_done.set } })
@@ -263,13 +262,14 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
       end
     end
 
+    # Asked from inside the held request, again and again: past its query cache
+    # and outside its N+1 scan.
     def waiting_for_a_lock?
-      ActiveRecord::Base.uncached do
-        ActiveRecord::Base.connection.select_value(<<~SQL.squish)
-          SELECT EXISTS (SELECT 1 FROM pg_locks JOIN pg_database ON pg_database.oid = pg_locks.database
-                         WHERE locktype = 'advisory' AND NOT granted AND datname = current_database())
-        SQL
-      end
+      sql = <<~SQL.squish
+        SELECT EXISTS (SELECT 1 FROM pg_locks JOIN pg_database ON pg_database.oid = pg_locks.database
+                       WHERE locktype = 'advisory' AND NOT granted AND datname = current_database())
+      SQL
+      Prosopite.pause { Catch.uncached { Catch.connection.select_value(sql) } }
     end
 
     def wait_until
