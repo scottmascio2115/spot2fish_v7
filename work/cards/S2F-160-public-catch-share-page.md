@@ -1,7 +1,7 @@
 ---
 id: S2F-160
 title: A shared catch link opens a no-login page for that catch, and stops working the moment the catch should be hidden
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-160-public-catch-share-page
 depends_on: [S2F-150, S2F-163]   # S2F-150 (PR 386) adds app/helpers/catches_helper.rb, named in the flag entry; S2F-163 adds remember_signup_ref
@@ -83,6 +83,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-21 refiner: created
 - 2026-12-21 judge: revise (gate 1 round 1); needs Scott as well (gate_integrity: privacy flag entry; product: open question 1). Fixes:
 - 2026-12-24 visual: batch B pass (round 1) at `5902bbc5` (PR 440) against main `8b39db92`: flag off nothing changed, blog pages included; flag on, the shared page and the unavailable page right; desktop and phone, light and dark
+- 2026-12-24 visual: batch B pass (round 2) at `c6ecf496` (PR 440) against main `1ff45dca`: flags off nothing changed; public page and unavailable page right; desktop and phone, light and dark
   1. 8 criteria, cap 6: fold 4 (blocks) into 2 (same 404) and 6 (preview title and description) into 1 (same content rules). Keep every Verify example.
   2. The under-18 default is only a design note, so nothing tests it. Add it to criterion 2's 404 list with a request and a unit example, marked as depending on Scott's answer to question 1.
   3. Put the missing-birthdate case into question 1: the code lets an account have no birthdate (`User#age_gated` exempts system-created ones; no count available), and the card allows them without asking Scott.
@@ -121,6 +122,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-24 risk-scorer: batch B (PR 440, head `5902bbc5`, main `8b39db92`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 151/151, 0 gaps, `CI gate` success; `main` is now `eda10b87` and conflicts, so the next head needs a re-score
 - 2026-12-24 conflict-resolver: batch B (PR 440) merged with `main` `43a3cb5b` (S2F-210, S2F-211), head `9ebe1f3b` pushed. Three list conflicts, both sides kept; block rules and the catch card agree. Catch-up not clean; specs, app map and `bundle-audit` passed, slower checks after the next commit.
 - 2026-12-24 reviewer: approve in batch B (PR 440, round 4, head `a7aedb57` on main `43a3cb5b`), 0 findings, `CI gate` green; S2F-169's flag paths, folded in, still need Scott's yes
+- 2026-12-24 reviewer: batch B (PR 440) `Diff identity: same` on `c6ecf496` (main `1ff45dca`), approve kept; `CI gate` still running when read (08:20Z)
+- 2026-12-24 qa: pass (round 5) in batch B (PR 440, head `c6ecf496` on main `1ff45dca`), flag on, admins and off; deleting a shared catch with the question on, blocks, and the photo during and after a location scrub all as they should be
+- 2026-12-24 risk-scorer: batch B final (PR 440, head `c6ecf496`, main `1ff45dca`): hard_stop/high (`gate_integrity`, the appended flag entry only), changed lines 153/153, 0 gaps, `CI gate` success; for Scott to merge
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -195,6 +199,10 @@ Verdict: changes. The only reason is the red `CI gate`; the code is approved as 
 
 Review-only principles (the card's diff is unchanged, so these stand from rounds 4 and 5): 1 ok; 2 ok; 3 n/a; 4 n/a; 5 n/a; 6 n/a; 7 n/a; 8 n/a; 9 ok; 10 ok; 11 ok; 12 ok.
 
+### Batch B, catch-up (2026-12-24)
+Diff identity: same. Old `43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb..a7aedb570493c1e5d539309794489d2003bbda68`, new `1ff45dca9b6d050452b9a5566343c58056ef0077..c6ecf4964d3f91659c220a7ff6935299b089773e` (PR 440). `bin/catch-up-check`: clean, exit 0; the two diffs are byte for byte the same apart from `index` lines. Main brought 9 files, all under `work/`; the merge has no hand edits.
+Verdict: approve, kept from round 4. `CI gate` was still running on the new head at 08:20Z; it must be `success` there before the merge. Scott's yes for S2F-169's flag paths and the `gate_integrity` stop stay open.
+
 ### Batch B, round 4 (2026-12-24)
 Verdict: approve, 0 findings. PR 440, head `a7aedb570493c1e5d539309794489d2003bbda68` on `main` `43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb`. `CI gate` is `success` on that exact head, all 12 workflows that apply, iOS UI included.
 **For Scott's yes**: commit `a7aedb57` folds S2F-169 into this PR (four paths in the `catch_share_link` flag entry). S2F-169 is still `proposed`, and the judge ruled it needs its own yes from Scott; it is also one path wider than that ruling (`catch_form_from_phone.rb`). The paths are right. This review does not clear the `gate_integrity` stop.
@@ -244,6 +252,8 @@ History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red 
 - Hard stop `gate_integrity` (`docs/feature_flags.yml`) is not cleared by this review.
 
 ## Privacy
+Re-checked 2026-12-24 at PR 440 head c6ecf496 on main 1ff45dca: **pass**, 0 new findings; the 2 earlier LOW ones stand (Google Analytics outbound clicks, Sentry token = I-133). Recorded by the orchestrator.
+
 Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).
 1. LOW `app/jobs/unfurl_link_job.rb`: a share link pasted into a post would be unfurled and its title and description (name, size, date, city) kept after the catch turns private. Do not unfurl this app's own `/c/` URLs. Before or in S2F-162.
 2. LOW `app/views/catch_shares/_private_address.html.erb:6`: `turbo-root` covers links leaving `/c/`, not Turbo visits into it, so analytics loaded in the app could report the token URL. Add `<meta name="turbo-visit-control" content="reload">`, or make S2F-162's links full page loads.
@@ -277,62 +287,66 @@ History: rounds 1 to 6 (2026-12-22, S2F-160's own branch, mains `32868fd3` to `6
 ## QA
 Verdict: pass
 
-Round 4, 2026-12-24, in batch B (PR 440), head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, on main `8b39db92`. Flag on unless said.
-History: round 1 pass at 42110f1d (QA pushed 64a2f73d, specs only); round 2 pass at 5bb9f466; batch B pass at baa0a02e (2026-12-23).
+Round 5, 2026-12-24, in batch B (PR 440), head `c6ecf4964d3f91659c220a7ff6935299b089773e`, on main `1ff45dca`. Flag on unless said.
+History: round 1 pass at 42110f1d (QA pushed 64a2f73d, specs only); round 2 pass at 5bb9f466; batch B pass at baa0a02e (2026-12-23) and 5902bbc5 (2026-12-24).
 
 | # | Result | Evidence on this head |
 | --- | --- | --- |
 | 1 page and preview | pass | Named specs; journey, both sizes. By hand: species, length, weight, date, angler, place and the one button; no notes, bait, weather, time, email, ids or spot details in the HTML or headers; preview title and description name no spot. Unnamed angler: specs |
 | 2 one 404 for every closed state | pass | Named specs. By hand, page and photo both 404 when: private by the edit form, "Make private", reported, deleted, account deleted, suspended, smoke account, 18 tomorrow, 14, six bad tokens, either side of a block (that member only). The 404 is the made-up link's page, apart from its own address. Opens for an adult, with no birthdate, at 18 today, signed in as another member or signed out, whether or not the angler is signed in; and again once public, allowed by an admin, unblocked or no longer suspended. Flag off: every link 404. Admins stage: only the admin's catch opens |
 | 3 place | pass | Named specs. By hand: private and shared spots read "a secret spot", a public one "Tampa, Florida"; name, address, free-text location, notes, strategy and coordinates never appear. Reported, deleted, missing and smoke-owned spots: specs |
-| 4 headers, analytics, crawlers | pass | Named specs and privacy signal tests. By hand: headers right on every dead page and photo. The analytics tag was not switched on by hand this time (it was in rounds 2 and 3) |
+| 4 headers, analytics, crawlers | pass | Named specs and privacy signal tests. By hand: headers right on every dead page and photo. The analytics tag was not switched on by hand this time (carried over from earlier rounds; that code is unchanged) |
 | 5 throttle | pass | Named specs. By hand through Redis: the 121st mixed page, slash, `.html` and photo request got 429; another address did not |
 | 6 sign-up source | pass | Named specs. By hand, three real sign-ups per size: working link `catch_share`; Global Privacy Control nothing; dead link nothing |
 
 **The batch on this head**
-- By hand: three servers on one scratch database (flag on, admins, off), Chromium 1259 at desktop size and as a Pixel 7, plus the iOS app's user agent. 8 of 8 walks passed.
-- Specs: every spec file the batch changes, 780 examples, 0 failures, 14 pending (they need Azurite; green in CI); the share, catch, block and preview specs again at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day, 417 each, 0 failures; 22 JS tests.
-- `bin/e2e`: the share, shared-catch, logbook, personal-best, blog and privacy signal tests, 56 passed, setup included.
-- `CI gate` is success on this head, iOS UI included. **It is not the head that will merge:** `main` has moved to `eda10b87` and conflicts in `docs/feature_flags.yml`, so a new head follows.
-- Not run: `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); `spec/system` (CI). Not tested: the real iOS app, a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`.
+- New on this head, by hand at both sizes: deleting a shared catch with `delete_confirm` on. "Delete this catch? This can't be undone." shows; Cancel leaves the link and photo working; OK removes the card, then page and photo are 404 and the stored file's record is gone. While it was deleted, 147 of 159 photo requests got 404 and 12 got the photo, none an error. With both flags off nothing is asked, and the link dies too.
+- New: the photo while the real location scrub ran on a stored original with GPS. With the scrub held half way, four of four requests got an empty 404 with the right headers and the page stayed up; afterwards the photo loads again and the stored file has no GPS. With four visitors asking during 12 scrubs in a row (four such runs), every answer was the photo without GPS or a 404, none an error.
+- A block closes the link and photo for the other member, whichever of the two set it. Flag off: no button, no wording, every link a 404.
+- Setup: three servers on one scratch database (flag on, admins, off), Chromium 1259 at desktop size and as a Pixel 7. The 8 walks of the last round again, plus 6 new ones: all pass.
+- Specs: every spec file the batch changes plus those of S2F-210, S2F-211 and the scrub jobs, 983 examples, 0 failures, 14 pending (they need Azurite; green in CI); the share, catch, block and preview specs at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day, 401 each, 0 failures; 22 JS tests. `bin/e2e`: the share, shared-catch, logbook, delete-confirm, trophy, social (block) and account deletion journeys, 48 passed, setup included.
+- `CI gate` is success on this head, iOS UI included. `main` has since moved to `f7c7a08f`, which changes only files under `work/` and merges without conflict.
+- Not run: `bin/verify --fast` and `bin/spec-for` on this head; `spec/system` (CI). Not tested: the real iOS app, a real share sheet, Safari, Firefox, Google's real script, previews in real chat apps, `pct:25`.
 - No tests added, nothing pushed. Screenshots: `/tmp/qa440/shots/`.
 
 ## Visual
-Batch B round 1, 2026-12-24. PR 440 (S2F-160, 161, 162, 167), head `5902bbc5`, baseline main `8b39db92`. Same scratch database and port for both. Main has moved on since (`43a3cb5b` when this was written); what it added is not covered.
-History: round 1 (2026-12-22) pass at `64a2f73d` against `32868fd3`.
+Batch B round 2, 2026-12-24. PR 440 (S2F-160, 161, 162, 167), head `c6ecf496`, baseline main `1ff45dca` (with S2F-210 and S2F-211). Same scratch database and port for both. Main was at `1b987bb3` when this was written, with only records added since.
+History: round 1 (2026-12-22) pass at `64a2f73d`; batch B round 1 (2026-12-24) pass at `5902bbc5` against `8b39db92`.
 
 Verdict: pass
 
-**Flag off, against main** (desktop 1280, phone Pixel 7 412): nothing changed.
-- Standard suite, one run, 22 pages at each width: 43 of 44 passed. The other is `/profiles` on the phone, noise: the same anglers in another order, which is seeded from the sign-in time. `tmp/visual/batch-b-440/suite-off-run1/`
-- Compared again with no pixel difference allowed, light and dark: the blog index in its three orders, all five posts, `/faq`, `/fish`, `/fishing-spot-finder`, both 404 pages, the logbook and seven catch pages. 88 of 88 passed. It includes the blog under the iOS app's user agent, and going into and out of the blog by its links without a full page load, where the blog's own stylesheet has to arrive and leave.
-- `/c/<token>` is a 404 for all eight links tried.
+**Flags off, against main** (desktop 1280, phone Pixel 7 412): nothing changed.
+- Standard suite, one run, 23 pages at each width: 45 of 46 passed. The other is `/profiles` on the phone, noise: the order of the anglers is seeded from the sign-in time. `tmp/visual/batch-b-440-r2/suite-off-run1/`
+- Compared again with no pixel difference allowed, light and dark: the blog, FAQ, fish and 404 pages, the logbook and seven catch pages, two edit pages, the Trophy Case and six trophy pages, the feed's Catches tab, two profiles. 136 of 136 passed.
 
-**Flag on, the page behind the link**, desktop and phone, light and dark, plus 320 px in light:
-- With all facts, with only date and place, and with a long angler name: everything wraps inside the column, no overlap, clipping or sideways scroll. The button is a filled Material pill, 48 px high (60 px at 320 px, on two lines).
-- The unavailable page (private catch, reported catch, bad link) is the app's ordinary "We couldn't find that page", the same for all three.
-- Also looked at: a signed-in member's header, and the page under the iOS app's user agent.
+**`catch_share_link` and `delete_confirm` on**, the signed-in pages of that list again: only the logbook and the pages of the catches that may be shared differ from main. The edit pages, trophy cards, the feed's Catches tab and the private and reported catches are identical. An angler's own profile differed only by its clock ("about 4 hours ago" became 5) and matches main captured at the same time.
 
-Seen, not from this card: on a phone the signed-out header wraps "Get started" to a second line and squeezes the logo to an oval, as round 1 noted. Every public page does this.
+**The page behind the link**, desktop and phone, light and dark, plus 320 px in light:
+- With all facts, with only date and place, and with a long angler name: everything wraps inside the column, no overlap, clipping or sideways scroll.
+- A catch at a public spot that is under review says "a secret spot", and its trophy card says "Private spot" (S2F-211).
+- The unavailable page (private catch, reported catch, bad link) is the ordinary "We couldn't find that page" for all three.
+
+Seen, not from this card: on a phone the signed-out header wraps "Get started" to a second line and squeezes the logo to an oval. Every public page does this.
 
 Photos are drawn, not real ones. Not checked: Safari, the real iOS app, the real share sheet, a real chat preview.
 
-Screenshots: `tmp/visual/batch-b-440/share/{desktop,mobile}-share-{land,port,pending,nophoto,bare,long,private,reported,bad}-{light,dark}.png`, `tmp/visual/batch-b-440/share/320-*.png`.
+Screenshots: `tmp/visual/batch-b-440-r2/share/{desktop,mobile}-share-*.png`, `tmp/visual/batch-b-440-r2/share/320-*.png`. For Scott: `/mnt/project-files/catch-share-link/final/page-phone.png` and `page-desktop.png`.
 
 ## Risk
-Batch B, 2026-12-24: PR 440 (S2F-160, 161, 162, 167, one release), head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, base `origin/main` `8b39db9287df7c398412a87786a420c6188d9db4`. One score for the whole diff. History: batch B round 1 (`e623edc7`, base `a46a1e43`): hard_stop/high, 150/150, `gate_integrity` only. Card branch rounds 1 to 5 (PR 408): same stop, 62/62.
+Batch B, 2026-12-24, final: PR 440 (S2F-160, 161, 162, 167, one release), head `c6ecf4964d3f91659c220a7ff6935299b089773e`, scored against `main` `1ff45dca9b6d050452b9a5566343c58056ef0077`. One score for the whole diff. History: batch B round 1 (`e623edc7`): hard_stop/high, 150/150; round 2 (`5902bbc5`): hard_stop/high, 151/151; `gate_integrity` only both times. Card branch rounds 1 to 5 (PR 408): same stop, 62/62.
 
 Verdict: hard_stop
 
-- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml` (one appended entry, `catch_share_link`, `class: privacy`). Scott merges this one himself.
-- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `concerns/catch_form_from_phone.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 69 files, 3,519 lines.
-- Changed-line coverage 100% (151/151), tier needs 95%. Gaps: none.
-- CI on the head: `CI gate` success (completed 05:23:00Z; 26 check runs succeeded, none failed).
-- Local run: a subset (the batch's non-system specs, `spec/routing`, the throttle guard, `catch_client_uuid`, `bite_mode`): 1,767 examples, 0 failures, 14 pending. System, Azurite and JS tests are CI's.
-- **This head cannot be merged as it stands:** `main` moved to `eda10b87` (S2F-210, PR 448) and `docs/feature_flags.yml` conflicts. The new head needs a re-score.
+- Hard stop, the only one: `gate_integrity`, `docs/feature_flags.yml` (one entry, `catch_share_link`, `class: privacy`, appended at the end; 16 lines added, none edited or removed). Scott merges this one himself.
+- Tier high, 80 structural points: auth 20 (`concerns/catch_cards.rb`, `concerns/catch_form_from_phone.rb`, `rack_attack.rb`), config 15, dependencies 10 (`package.json`, the CSS build script only), routes 5, jobs 5, size 25. 69 files, 3,565 lines.
+- Changed-line coverage 100% (153/153), tier needs 95%. Gaps: none.
+- CI on the head: `CI gate` success (completed 08:39:31Z, read 08:48Z; 26 check runs succeeded, none failed). PR 440 reads `clean`.
+- Local run: a subset (the batch's non-system specs, `spec/routing`, `spec/lib`, the throttle guard, `catch_client_uuid`, `bite_mode`): 2,045 examples, 0 failures, 14 pending. One branch arm (`unfurl_link_job.rb:52`, no post) is not taken by that subset; CI's merged `RSpec` check passed. System, Azurite and JS tests are CI's.
+- S2F-210's confirm step and the Share button: no clash. The confirm is only on the edit page's Delete, not on the catch card. A throwaway request spec with every flag on passed: deleting keeps Share on the card the PB moved to and makes the deleted catch's link a 404.
+- `main` is now `f7c7a08f` (PR 458, records); the head needs no catch-up to merge.
 
 Before pressing merge (Scott):
-1. PR 440 now targets `main` but conflicts with it in `docs/feature_flags.yml`. Merge only a caught-up head with a green `CI gate` and its own score.
+1. PR 440 targets `main`, is mergeable and green at `c6ecf496`. A new head needs a new score.
 2. Live even with the flag off: a pasted share link gets a fixed post card and is never fetched (S2F-167); blog and share pages have their own stylesheets; a new `/c/` limit of 120 a minute per address; the `/c/` routes (404 while off).
 3. The flag is off unless `FEATURE_CATCH_SHARE_LINK` is set on Heroku (not checked here). It is asked about the catch's angler.
 4. Anyone holding a link sees species, size, date, display name, city and state of a public spot, and the photo once screened safe. No expiry; making the catch private is the off switch, and making it public again revives the same link. Copies already fetched by chat apps cannot be recalled.
@@ -341,6 +355,6 @@ Before pressing merge (Scott):
 7. Under 18 by birth date: no link. No birth date on the account: may share (your choice of 2026-12-21).
 8. Before widening past admins: tap Share in the iOS app on a real phone; check whether Google Analytics measures outbound clicks (it would send a link's token); publish the policy (PR 418, open).
 9. Not tested: real share sheet and iOS app, Safari, Firefox, screen readers, real chat previews, the real analytics script, `pct:25`. The privacy audits read the card branches, not the combined batch.
-10. Open, rare: deleting a catch in the instant its photo copy is first made can leave the files in storage, or answer 500.
-11. The flag entry's `code` list omits `catch_share/rules.rb` (where the flag is asked), `catch_cards.rb`, `catch_form_from_phone.rb` and `share_controller.js`.
+10. Open, rare: deleting a catch in the instant its photo copy is first made can leave the files in storage. The request now answers 404, not 500.
+11. The flag entry's `code` list now includes `catch_share/rules.rb`, `catch_cards.rb`, `catch_form_from_phone.rb` and `share_controller.js` (S2F-169).
 12. Undo: turning the flag off kills every link and button; item 2's changes need a code rollback. This batch has no migration.

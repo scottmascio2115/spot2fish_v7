@@ -574,3 +574,4 @@ the bottom. Format:
 - 2026-12-24 orchestrator: merged PR 407 (S2F-164) at 04:09Z as 8b39db92, on Scott's card answer of 12-23 16:18Z. Rollback target v292 (87835a6b).
 - 2026-12-24 release-watcher: S2F-164 (8b39db92) released as v293 at 04:12:52Z; gate 51507138626 success, Sentry watch healthy to 04:44:09Z; no Sentry test error has arrived (0 events in 24h), so error receipt is still unproven.
 - 2026-12-24 orchestrator: PR 440 at a7aedb57 on main 43a3cb5b: photo-race fix (IntegrityError, InvalidForeignKey give 404), four paths added to the flag entry, which folds in S2F-169 (one path more than the judge named); Scott is told before pressing. Final re-check after PR 446.
+- 2026-12-24 orchestrator: PR 440 passed every check at c6ecf496 (CI gate green 08:39Z); main since then only moved in work/, so no catch-up. Waits for Scott to press merge (gate_integrity, S2F-169 folded in).
