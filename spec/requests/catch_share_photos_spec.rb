@@ -274,6 +274,20 @@ RSpec.describe 'Shared catch photo', type: :request do
       ScrubPhotoLocationJob.perform_now(blob.id)
       expect_photo
     end
+
+    it '404s when the catch and its photo are deleted while the rendition is being made' do
+      allow(MiniMagick).to receive(:convert).and_wrap_original do |convert, *args, **options, &block|
+        # Another request's queries, so not part of this one's N+1 count.
+        Prosopite.pause { perform_enqueued_jobs { shared_catch.destroy! } }
+        convert.call(*args, **options, &block)
+      end
+
+      expect_no_photo
+
+      expect(MiniMagick).to have_received(:convert).once
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+      expect(ActiveStorage::VariantRecord.where(blob_id: blob.id)).to be_empty
+    end
   end
 
   # Every rule of the page (S2F-160, criterion 2), asked again for the photo.
