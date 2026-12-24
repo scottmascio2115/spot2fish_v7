@@ -31,7 +31,9 @@ module AgentLoop
     POSTS = 'content/blog/*.md'
 
     def self.found(text, titles: [])
-      untitled = titles.reduce(text) { |rest, title| rest.gsub(title, '') }
+      # Longest first, so a title inside another one can't break it up. A word
+      # stays in its place, so the text on either side isn't joined.
+      untitled = titles.sort_by { |title| -title.size }.reduce(text) { |rest, title| rest.gsub(title, 'Title') }
       PATTERNS.filter_map do |name, re|
         checked = TITLE_EXEMPT.include?(name) ? untitled : text
         "#{name}: #{checked.scan(re).flatten.compact.first || checked[re]}" if checked.match?(re)
