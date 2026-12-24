@@ -1,7 +1,7 @@
 ---
 id: S2F-186
 title: spot_seeder_spec no longer fails when earlier tests leave queued jobs
-status: approved
+status: released
 idea: I-150
 branch: card/S2F-186-spot-seeder-spec-active-job
 depends_on: []
@@ -81,3 +81,15 @@ Verdict: auto_merge (2026-12-23, head cc37cf7b)
 - Local: non-system suite with `--seed 46201`: 6417 examples, 0 failures, 63 pending; line coverage 98.26%.
 - First local run (same seed) had 1 failure, `spec/jobs/moderate_photo_job_spec.rb:361` for `Errno::ECONNREFUSED` (expected 5 calls to Azure, got 4). That run was inside the scorer's own `timeout 590`, which expired (exit 124) mid-run; the clean rerun passed. The timeout is the likely cause, not proven. Log: `/home/user/wt/S2F-186/tmp/rspec-s2f186-first.log`.
 - Base: origin/main moved during scoring, 85343cba -> 623ff3f7 (#430). The script gives the same result against 623ff3f7 and the merge is conflict-free. CI and the local suite ran without #430 merged into the branch.
+
+## Release
+- Previous release (rollback target): v291 (20a49fd28f0e708e73e9d37e709063dd12c9ce4d), read with `bin/release-watch current` before the merge.
+- 2026-12-24 releaser: PR 447 squash-merged 2026-12-24T03:31:48Z as 87835a6b713a9590728fcde95f47c3ad74f001c7 (head f592a266, sha-pinned; main was 20a49fd2).
+- Re-checked before the merge: QA pass; Risk auto_merge/low (recorded at cc37cf7b, re-run on f592a266: auto_merge/low, hard_stops []); `CI gate` success on f592a266; mergeable and up to date. Diff identity: `git diff 85343cba cc37cf7b` and `git diff 20a49fd2 f592a266` have the same patch-id (2477a83a), one file, spec/lib/starter_feed/spot_seeder_spec.rb, so the earlier QA and risk verdicts apply.
+- Release slot: `bin/release-watch slot` said busy only for the daily count (9 of 6), treated as lifted on Scott's 2026-12-22 12:47Z message (work/decisions.md). Its 30-minute hold after v291 had passed.
+- Deploy: Heroku auto-deploy once CI on main is green; release-watcher to confirm.
+- 2026-12-24 release-watcher: CI gate on 87835a6b green (run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51501172451). Heroku released v292 at 03:35:23Z (previous v291, 20a49fd2).
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51501761808
+- Sentry watch (since 03:35:23Z): healthy in all four windows, no reasons: 03:44:11Z (8 min, 5 checks), 03:52:20Z (8 min, 5 checks), 04:00:27Z (8 min, 5 checks), 04:08:35Z (7 min, 5 checks). Rule 12 does not exempt this release (a spec file is not a loop record). Latest production monitor run predates the release (2026-12-23 18:11Z, green).
+- Undone: nothing. Fix idea: none.
+- Status: released
