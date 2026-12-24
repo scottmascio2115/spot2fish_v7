@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 2, qa: 0, tests: 0, conflicts: 1, refine: 0 }
-risk: red/medium
+risk: null               # re-score on the next head
 pr: 446
 ---
 
@@ -268,21 +268,20 @@ Not tested: a real iPhone, Safari, a phone going to sleep, XCUITest on this code
 ## Conflicts
 Verdict: resolved
 
-2026-12-23, merge of origin/main 1f294148 (S2F-180, 181, 183, 184, 187 and the voice check) into the branch. No conflicts and no hand edits. New head c5df657c, pushed.
-History: first catch-up merged main c956b125, head cc4998c2, not clean (both sides changed `e2e/journeys.spec.ts`); later catch-ups are in `## Dev`.
+2026-12-24, merge of origin/main d770072b (rdoc 8.2.0, the blog post on agents and GitHub checks, S2F-188's runtime smoke fix) into the branch. No conflicts and no hand edits. New head 058b6252, pushed.
+History: first catch-up merged main c956b125, head cc4998c2, not clean (both sides changed `e2e/journeys.spec.ts`); 1f294148, head c5df657c, clean; the ones between are in `## Dev`.
 
-File both sides changed, merged by git:
-- `docs/app_map.yml`: main updated the entries for its own cards; this card added its own files and notes. Both kept.
+Files both sides changed: none. rdoc 8.2.0 installed with `bundle install`.
 
-The new cop that wants a reason on every `rubocop:disable` does not affect this card: its diff adds no such directive. bootsnap 1.27.1 installed with `bundle install`.
+Quick checks on 058b6252: `bin/verify --fast` (3192 examples, 0 failures; 236 Vitest), `bin/lint`, the card's Ruby specs with S2F-188's (102 examples) and its unit tests (95) green. `bin/e2e` not run here; Playwright ran in CI.
 
-Quick checks on c5df657c: `bin/verify --fast` (3187 examples, 236 Vitest), `bin/lint`, and the card's request and service specs (97 examples) green. `bin/e2e` not run here.
+`CI gate` on 058b6252: green (run 51484409607). XCUITest passed: the first attempt got no macOS runner (cancelled, 0 steps), the repository's automatic second one did (iOS UI run 51484409496, job 159113549240). It is the first XCUITest pass since cc4998c2, so it covers the round 3 to 5 code.
+One test failed once and passed on the suite's own retry: `SpotCreationUITests/testCreateSpotWithNativeMapPicker()`. The cause was not looked into; the job log does not show the first failure.
 
-`CI gate` on c5df657c: red, only for XCUITest (iOS UI run 51415294884). No macOS runner took it on either attempt and 0 steps ran. Everything else that applies passed, Playwright included. Not re-run by me.
+origin/main moved to 42f21c5e (PR 454, LinkedIn draft and voice-check scripts) after this merge was made; not merged in. It shares no file with this card and a trial merge has no conflicts.
 
 Catch-up: clean
-- old base 623ff3f74d34057b0ce7d7a941b5fc720ae9bee5, old head dc880898d05ff04a5ab57e964ff97a80834d412a, new main 1f29414801daff4918e65105bd12b9573c4181cd, new head c5df657c1bbbd50e808188e0a2b678c86ad6f96e
-- (registry docs/app_map.yml changed on both sides: allowed)
+- old base 1f29414801daff4918e65105bd12b9573c4181cd, old head c5df657c1bbbd50e808188e0a2b678c86ad6f96e, new main d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9, new head 058b6252a3e89da176b3fddc0bbe30cfbbb2300d
 
 ## Visual
 Verdict: pass
