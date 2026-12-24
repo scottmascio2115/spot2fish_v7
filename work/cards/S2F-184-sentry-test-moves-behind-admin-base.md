@@ -1,7 +1,7 @@
 ---
 id: S2F-184
 title: The Sentry test error lives at /admin/sentry_test behind the admin gate, not as an action every controller inherits
-status: ready_to_release
+status: released
 idea: I-117             # sentry_test half only; the top-users half stays unpicked
 branch: card/S2F-184-sentry-test-behind-admin
 depends_on: []
