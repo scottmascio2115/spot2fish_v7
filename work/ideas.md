@@ -854,6 +854,28 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone); the form must still read only the angler's own catches and spots. Touches schema: no. iOS: no.
 
+## I-171: Retire flag want_to_try_spots
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `want_to_try_spots` (the "Haven't fished it yet (want to try)" mark on own spots, its chip and the My Spots filter) has been on for everyone since 2026-12-21T07:12:24Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-24 07:12Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 43a3cb5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove `WantToTry.enabled?` and its uses: app/services/want_to_try.rb (`chip?` keeps the owner rule, `clear_for_catch!` keeps the ownership subquery), app/controllers/spots_controller.rb (the filter keeps its `@tab == 'mine'` guard; `want_to_try` is always permitted), app/views/spots/index.html.erb and app/views/spots/_form.html.erb. Drop the flag wording in the comments of app/services/want_to_try.rb and app/views/admin/dashboard/_want_to_try.html.erb and in docs/app_map.yml. Remove the flag-off examples and `FeatureFlag` stubs in spec/services/want_to_try_spec.rb and spec/requests/ (want_to_try, want_to_try_catch, bite_mode, spots, admin), and keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the feature, the column and the /admin panel.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
+
+## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
+- Kind: polish
+- Source: release
+- Status: new
+- Problem: (1) at the end of the Edit Catch page on a 390x844 phone, the "Delete catch" button is about half covered by the bottom nav (button y 756-796, nav from about 778). (2) After deleting a catch or a spot from its edit page on the web, the angler stays on the edit page with its content removed and a "Back to ..." link to the deleted record (404), plus a short toast. `destroy.turbo_stream.erb` only removes the card, which suits a list but not an edit page.
+- Why anglers would use it: the delete button should be fully visible, and after deleting they should land on their logbook or My Spots.
+- Evidence: flag-rollout anglers review of `delete_confirm` off -> admins, 2026-12-24, in the running app on phone and desktop. Not caused by that flag: a spot delete with the flag off ends on the same page.
+- Proposal: enough bottom space on the edit pages to clear the nav; after a delete from an edit or show page go to the list (`catches_path`, `spots_path`, `trips_path`) with the notice, and keep the in-place removal for deletes from a list. Check trips too. System specs for both, phone and desktop.
+- Value: medium  ·  Effort: S
+- Risks: the iOS shell has its own way back after a delete (`refresh_or_respond_with_success`); leave it as it is. Touches schema: no. iOS: check only.
+
 ## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
 - Kind: polish
 - Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
