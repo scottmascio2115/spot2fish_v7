@@ -81,6 +81,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-24 qa: pass (round 3) in batch B (PR 440, head `5902bbc5` on main `8b39db92`), flag on, admins and off; a public catch sent twice keeps its Share button. Main has moved to `eda10b87`, so a new head follows
 - 2026-12-24 risk-scorer: batch B (PR 440, head `5902bbc5`, main `8b39db92`): hard_stop/high (`gate_integrity`, the flag entry only), changed lines 151/151, 0 gaps, `CI gate` success; `main` is now `eda10b87` and conflicts, so the next head needs a re-score
 - 2026-12-24 visual: batch B pass (round 1) at `5902bbc5` (PR 440) against main `8b39db92`: flag off nothing changed, blog pages included; a post with a share link shows the plain card; desktop and phone, light and dark
+- 2026-12-24 conflict-resolver: batch B (PR 440) merged with `main` `43a3cb5b` (S2F-210, S2F-211), head `9ebe1f3b` pushed. Three list conflicts, both sides kept; block rules and the catch card agree. Catch-up not clean; specs, app map and `bundle-audit` passed, slower checks after the next commit.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -246,23 +247,24 @@ Verdict: hard_stop
 ## Conflicts
 Verdict: resolved
 
-Batch B (PR 440: S2F-160, 161, 162, 167) merged with `main` `8b39db92`, 2026-12-24. New head `5902bbc5` (merge `4db4ead3` plus one fix commit), pushed normally; the PR's base is now `main`. This card's lines are unchanged.
+Batch B (PR 440: S2F-160, 161, 162, 167) merged with `main` `43a3cb5b` (PR 448 S2F-210, PR 449 S2F-211), 2026-12-24. New head `9ebe1f3b`, pushed normally. Three text conflicts, each both sides adding to the same list; no app code edited by hand. The cards' own lines are the same before and after in 68 of 69 files.
 
-The branch was stacked on PR 437's branch, whose four cards are on main as squash merges. Git's own merge therefore showed 10 conflicts, 9 of them false. The merge was redone from the stack base `a46a1e43`, so main's version of those cards' lines is used as it is. The diff against main holds only the four share cards (67 files) plus the fix (2 more files).
+- `docs/feature_flags.yml`: main's entries exactly as they are, `catch_share_link` after `delete_confirm`.
+- `e2e/support/backdoor.rb`, `e2e/support/backdoor/commands.rb`: main's `trophy_catch`, then our `shared_catch`. The second is the one file that differs: the list's shared line now also carries `trophy_catch`.
+- `docs/app_map.yml`, `e2e/journeys.spec.ts`, `spec/requests/catches_spec.rb`: merged by git, both sides kept.
 
-- `app/controllers/catches_controller.rb` (the one real conflict): S2F-200 added `include CatchFormFromPhone`, S2F-162 `include CatchCards`. Both apply. Together the class was 101 lines (limit 100), so `CatchFormFromPhone`, which now calls `CatchCards`, includes it.
-- `app/controllers/concerns/catch_form_from_phone.rb` (S2F-200, no text conflict): a catch sent twice came back without its Share button. It now answers with `respond_with_saved_cards`, as create, update and destroy do. New example in `spec/requests/catch_client_uuid_spec.rb`, seen failing first.
-- `application.css` budget: main still has 21,100, ours stays 21,000; the built file is 20,850 bytes gzipped.
-- rubocop:disable reasons: the four cards add no disable; RuboCop passes on the changed files.
-- `config/routes.rb`, `spec/support/route_access.rb`, `e2e/route_coverage.yml`, both routing sweeps (Sentry test route) and `docs/app_map.yml`: merged by git, both sides' entries kept. `docs/feature_flags.yml`: main's, plus `catch_share_link` (off).
+Meaning, read by eye:
+- Catch card: S2F-210's delete confirm is on `catches/edit.html.erb`, the Share button on `catches/_catch.html.erb`. They share the card's frame but never show together, and neither touches the other's markup.
+- Blocks: S2F-211 hides comments either way. A share link was already closed either way (`CatchShare#open_to?` with `Block.between?`), page and photo, with specs. The share page shows no comments or trophies. S2F-211 also hides a trophy's spot under review; the share page's place already leaves such a spot out (`Spot.publicly_listed`).
+- `application.css`: 20,850 bytes gzipped of 21,000, unchanged; main added no styles.
 
-Checks: before the push, the changed specs and their neighbours (2,119 examples, 0 failures, 14 pending), the catch and share specs again on the final code (384, 0 failures), `bin/app-map --check` and `bundle-audit`. After it, `bin/verify --fast` (4,182 examples, 0 failures, 64 pending; 204 JS tests), `bin/lint`, and Playwright on the share, catch, admin, Skipper, blog and gate tests (106 passed, 1 skipped; local Chromium 1243, not CI's 1259). Not run: `spec/system`. `CI gate` on this head not read.
+Checks before the push: both sides' changed specs and their neighbours, 1,981 examples, 0 failures, 14 pending; RuboCop on the changed files; `bin/app-map --check`; `bundle-audit`. Not run on this head, as asked: `bin/verify --fast`, `bin/lint`, Playwright (they run after the next commit), `spec/system`. `CI gate` not read.
 
 Catch-up: not clean
-- old base `a46a1e437d29a0fedd8daa28717efb287cad6673`, old head `e623edc702200d3534ae75499a6b89cf253df599`, new main `8b39db9287df7c398412a87786a420c6188d9db4`, new head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`
+- old base `8b39db9287df7c398412a87786a420c6188d9db4`, old head `5902bbc57a08e0eadc27ffc7ee32e33fca619a1b`, new main `43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb`, new head `9ebe1f3b9c7b209f39f88e7d7dcb5959eb7f30de`
 - merging the old head with the new main conflicts
-- main changed `app/controllers/catches_controller.rb`, `config/routes.rb`, `e2e/journeys.spec.ts`, `e2e/route_coverage.yml`, `spec/requests/azure_storage_flow_spec.rb`, `spec/requests/catches_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb`, `spec/routing/native_variant_sweep_spec.rb` and `spec/support/route_access.rb`, which the card's diff touches
-- the card's diff of `app/controllers/catches_controller.rb`, `app/controllers/concerns/catch_cards.rb`, `app/controllers/concerns/catch_form_from_phone.rb`, `e2e/journeys.spec.ts`, `spec/requests/catch_client_uuid_spec.rb` and `spec/requests/catches_spec.rb` differs after the catch-up
+- main changed `docs/feature_flags.yml`, `e2e/journeys.spec.ts`, `e2e/support/backdoor.rb`, `e2e/support/backdoor/commands.rb` and `spec/requests/catches_spec.rb`, which the card's diff touches
+- the card's diff of those five files differs after the catch-up
 - registry `docs/app_map.yml` changed on both sides: allowed
 
-History: merged into S2F-162's branch and then batch B (PR 440, head `e623edc7`), 2026-12-22 and 2026-12-23; 2026-12-24 batch B onto main (this one).
+History: merged into S2F-162's branch and then batch B (PR 440, head `e623edc7`), 2026-12-22 and 2026-12-23; 2026-12-24 batch B onto main `8b39db92` (head `5902bbc5`: S2F-200 overlap, a catch sent twice keeps its Share button), PR base now `main`; then onto `43a3cb5b` (this one).

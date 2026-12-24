@@ -54,5 +54,6 @@ Fixed choices the developer must follow. Do not invent alternatives.
 
 ## Log
 - 2026-12-22 refiner: created from the judge's ruling in S2F-162
+- 2026-12-24 developer: folded into PR 440 (batch B, commit `a7aedb57`) as asked by the orchestrator: the three lines plus `app/controllers/concerns/catch_form_from_phone.rb`; no PR of its own. Scott merges PR 440 by hand
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
