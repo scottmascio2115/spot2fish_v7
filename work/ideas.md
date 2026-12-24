@@ -1611,3 +1611,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
 - Value: medium  ·  Effort: S
 - Risks: probably needs a small table, so a migration. Fix before `offline_catch_queue` goes past admins; judge decides whether it rides in S2F-202 or gets its own card.
+
+## I-180: The same species tapped again right after a page load logs two fish
+- Kind: health
+- Source: qa (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on, the same species tapped twice within 3 seconds with a page load in between logs two fish. Queue requests skip the server's 3-second rule, and the page forgets its taps on a reload. With the queue off it logs one.
+- Evidence: QA on 2026-12-24 (head 7572127c): 4 of 4 with the queue on, about 1 second apart; 0 of 4 with it off. Undo last removes the extra fish. No test covers it.
+- Proposal: seed the page's double-tap check from the newest fish the phone just kept or sent.
+- Value: low  ·  Effort: S
+- Risks: must not swallow two real fish of one species.
