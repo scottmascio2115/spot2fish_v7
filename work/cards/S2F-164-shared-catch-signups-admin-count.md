@@ -70,6 +70,7 @@ Privacy audit 2026-12-23, PR 407, head 60208c29 on main 85343cba: **pass**, 0 fi
 - 2026-12-23 reviewer: changes (round 2) at `60208c29` (PR 407 on its own, main `85343cba`): code has no finding, our lines unchanged, both panels whole; `CI gate` red on one order-dependent test that main has too (`spot_seeder_spec.rb:23`). Re-run the job and the gate, no code change
 - 2026-12-23 qa: pass (round 3) at `60208c29` (PR 407 alone, main `85343cba`): all 3 criteria, both panels right together; `CI gate` still red on that head and needs its re-run
 - 2026-12-23 risk-scorer: `60208c29` (PR 407 alone, main `85343cba`): **red**/low, `CI gate` failed on one non-system example (`spot_seeder_spec.rb:16`, `GeocodeSpotJob` enqueued), not in this card's files; changed lines 7/7, 0 gaps, no hard stop
+- 2026-12-24 conflict-resolver: merged `main` `d770072b` (gem updates, PRs 430 and 441), no conflicts; head `f559c48a` pushed. Catch-up not clean (`app/services/admin_metrics.rb`, `spec/requests/admin_spec.rb`), card lines unchanged; quick checks and `bundle-audit` passed.
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -207,20 +208,19 @@ Not gaps, for the releaser:
 ## Conflicts
 Verdict: resolved
 
-Merged `main` `85343cba` (S2F-204 / PR 445, among others) into the branch, 2026-12-23. New head `60208c29`, pushed normally. One text conflict; the card's own added and removed lines are the same before and after (7 files, 0 differ).
+Merged `main` `d770072b` (PRs 430, 435, 441, 443, 450, 451, 452) into the branch, 2026-12-24. New head `f559c48a`, pushed normally. No text conflicts; the card's own added and removed lines are the same before and after (7 files, 0 differ). An early catch-up to get CI green; one more is planned before release.
 
-- `spec/requests/admin_spec.rb` (the conflict): S2F-164 and S2F-204 each added a `describe` for their own dashboard panel at the same place. Kept both whole, side by side: main's file as is, with this card's 127 lines after the "catches sent late" block.
-- `app/services/admin_metrics.rb` (merged by git, read): S2F-204 adds the late-catch counts, this card the shared-link signup counts. Separate constants and methods; both kept.
-- `app/views/admin/dashboard/index.html.erb` (merged by git, read): "Catches sent late" stays right after bite mode, "Shared catch signups" right before blog views. Specs for both positions pass.
-- `docs/app_map.yml`, `e2e/journeys.spec.ts`, `spec/services/admin_metrics_spec.rb` (merged by git, read): both sides' entries and checks kept.
+- `app/services/admin_metrics.rb`: main only added a reason to the class's rubocop disable comment. This card's counts are untouched.
+- `spec/requests/admin_spec.rb`: main moved the Sentry test endpoint to `/admin/sentry_test` and rewrote its examples near the top of the file. This card's block is further down. Both kept.
+- `docs/app_map.yml`: main added the Sentry test controller, spec and note under another feature. Both kept.
+- `Gemfile.lock` (main only): bootsnap 1.27.1, rdoc 8.2.0.
 
-Checks: `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb` 194 examples, 0 failures; `bin/app-map --check` OK; `bin/verify --fast` passed (2,709 examples, 0 failures, 63 pending because Azurite is not running here); `bin/lint` passed; Playwright admin and Skipper journeys plus the admin accessibility gate 14 passed (desktop and phone, local Chromium 1243, not CI's 1259). `CI gate` on the new head was not read.
+Checks: `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb` 195 examples, 0 failures; `bin/app-map --check` OK; `bundle-audit` (advisories updated) no vulnerabilities; `bin/verify --fast` passed (2,764 examples, 0 failures, 63 pending because Azurite is not running here); `bin/lint` passed; Playwright admin and Skipper journeys plus the admin accessibility gate 14 passed (desktop and phone, local Chromium 1243, not CI's 1259). `CI gate` on the new head was not read.
 
 Catch-up: not clean
-- old base `f5ff5f3b681201018b1ea96ef9b90713f18943f9`, old head `d2d97d5ca049d42fa34a565221fcfed4fed0e078`, new main `85343cba8ccdabea311d01f12b9dcda074ef90b0`, new head `60208c2939145a6e18c57333f7c14018b6bbc8bc`
-- merging the old head with the new main conflicts
-- main changed `app/services/admin_metrics.rb`, `app/views/admin/dashboard/index.html.erb`, `e2e/journeys.spec.ts`, `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb`, which the card's diff touches
-- the card's diff of `app/services/admin_metrics.rb`, `app/views/admin/dashboard/index.html.erb`, `e2e/journeys.spec.ts` and `spec/requests/admin_spec.rb` differs after the catch-up
+- old base `85343cba8ccdabea311d01f12b9dcda074ef90b0`, old head `60208c2939145a6e18c57333f7c14018b6bbc8bc`, new main `d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9`, new head `f559c48aa8f5aaee44d3e4f6fdb0abb5b4f5daad`
+- main changed `app/services/admin_metrics.rb` and `spec/requests/admin_spec.rb`, which the card's diff touches
+- the card's diff of `app/services/admin_metrics.rb` and `spec/requests/admin_spec.rb` differs after the catch-up
 - registry `docs/app_map.yml` changed on both sides: allowed
 
-History: 2026-12-22 and 2026-12-23 merged into batch A (PR 437), no conflicts; 2026-12-23 this branch's own first catch-up, onto `85343cba` (resolved).
+History: 2026-12-22 and 2026-12-23 merged into batch A (PR 437), no conflicts; 2026-12-23 onto `85343cba` (S2F-204), head `60208c29`, one conflict in `spec/requests/admin_spec.rb`, both panels kept; 2026-12-24 onto `d770072b` (this one).
