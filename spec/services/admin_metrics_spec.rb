@@ -1211,6 +1211,84 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  # Shared catch signups (S2F-164): accounts created from a shared catch link
+  # (users.signup_source, S2F-163), and how many of them did anything since.
+  describe '#catch_share_signup_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def signup(*traits, at: now - 1.day, source: 'catch_share', **attrs)
+      create(:user, *traits, created_at: at, signup_source: source, **attrs)
+    end
+
+    def log_catch(user, at: now - 1.hour)
+      create(:catch, :spotless, user: user, created_at: at)
+    end
+
+    def save_spot(user)
+      UserSpot.create!(user: user, spot: create(:spot), created_at: now - 1.hour)
+    end
+
+    # On someone else's public spot, so the report brings no save with it.
+    def post_bite_report(user)
+      create(:spot_report, user: user, spot: create(:spot, :public), created_at: now - 1.hour)
+    end
+
+    it 'catch_share_signup_stats counts the week, the total and the active ones' do
+      catcher = signup
+      log_catch(catcher)
+      log_catch(catcher)
+      save_spot(catcher) # several events, one angler
+      save_spot(signup(at: now - 7.days)) # the window's first instant is in
+      post_bite_report(signup(at: now - 7.days - 1.second)) # a second earlier is not
+      log_catch(signup(at: now - 60.days), at: now - 50.days) # active at any time counts
+      signup # nothing since
+      # Signups from anywhere else: only in the week's total, active or not.
+      log_catch(signup(source: nil))
+      signup(source: nil, at: now - 7.days)
+      save_spot(signup(source: nil, at: now - 8.days))
+
+      expect(metrics.catch_share_signup_stats).to eq(week: 3, all_week: 5, total: 5, active: 4)
+    end
+
+    it 'catch_share_signup_stats counts an account that is not confirmed yet' do
+      signup(confirmed_at: nil)
+
+      expect(metrics.catch_share_signup_stats).to eq(week: 1, all_week: 1, total: 1, active: 0)
+    end
+
+    it 'catch_share_signup_stats is all zeros with no signups' do
+      expect(metrics.catch_share_signup_stats).to eq(week: 0, all_week: 0, total: 0, active: 0)
+    end
+
+    it 'catch_share_signup_stats leaves out smoke and official accounts' do
+      log_catch(signup)
+      %i[smoke_test official founder].each do |trait|
+        excluded = signup(trait)
+        log_catch(excluded)
+        save_spot(excluded)
+        post_bite_report(excluded)
+      end
+
+      expect(metrics.catch_share_signup_stats).to eq(week: 1, all_week: 1, total: 1, active: 1)
+    end
+
+    it 'catch_share_signup_stats uses at most 2 queries whatever the number of signups' do
+      4.times { log_catch(signup) }
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.catch_share_signup_stats }
+
+      expect(queries).to be_between(1, 2)
+    end
+  end
+
   # Personal bests (S2F-153): the share of new form catches saved with a length
   # or weight, 7 days and by week, next to catches per angler who logged.
   describe 'personal bests' do

@@ -104,6 +104,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     'COUNT(*) FILTER (WHERE spot_reports.ice_thickness_in IS NOT NULL)'
   ].freeze
 
+  # Shared catch signups (S2F-164): the three counts catch_share_signup_stats
+  # reads, in order; :since and :source are bound by Arel.sql.
+  CATCH_SHARE_SIGNUP_COUNTS_SQL = [
+    'COUNT(*) FILTER (WHERE users.signup_source = :source AND users.created_at >= :since)',
+    'COUNT(*) FILTER (WHERE users.created_at >= :since)',
+    'COUNT(*) FILTER (WHERE users.signup_source = :source)'
+  ].freeze
+
   def initialize(days: DEFAULT_DAYS)
     @days = days
     @since = days.days.ago
@@ -448,6 +456,21 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
   # weekly_active_anglers and the same population as bite_report_stats.
   def bite_reports_per_week(weeks: WINBACK_WEEKS)
     bite_reports_by_anglers.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week).count
+  end
+
+  # Shared catch signups (S2F-164), real non-official anglers (the bite mode
+  # exclusion), unconfirmed accounts included: signups from a shared catch link
+  # (users.signup_source, S2F-163) in the last 7 days, all signups in the last
+  # 7 days, signups from a shared link in total, and how many of that total
+  # were ever active (AnglerActivity: a catch, a saved spot or a bite report).
+  # Counts only, two aggregate queries.
+  def catch_share_signup_stats
+    source = 'catch_share'
+    week, all_week, total =
+      AnglerActivity.anglers
+                    .pick(*CATCH_SHARE_SIGNUP_COUNTS_SQL.map { |sql| Arel.sql(sql, since: 7.days.ago, source:) })
+    active = AnglerActivity.anglers.where(signup_source: source, id: AnglerActivity.events.select(:user_id)).count
+    { week:, all_week:, total:, active: }
   end
 
   # ------------------------------------------------ Activation & retention ----
