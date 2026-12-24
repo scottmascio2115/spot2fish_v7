@@ -1,7 +1,7 @@
 ---
 id: S2F-188
 title: Runtime smoke accepts Sentry cron check-ins, so the 10-minute OperationsCheck no longer turns main red
-status: approved
+status: released
 idea: I-074
 branch: card/S2F-188-runtime-smoke-allows-check-ins
 depends_on: []
@@ -92,3 +92,13 @@ Result: pass
 - `bin/verify --fast`: passed, 2424 examples, 0 failures, 97 pending (Azurite-dependent).
 - Criterion 2: CI "Runtime smoke (production boot behind Puma)" success on c9df5d26; `CI gate` success.
 - e2e: not applicable (CI script, no route or UI).
+
+## Release
+Release-watcher, 2026-12-24:
+- Merged by Scott 2026-12-23T23:41:33Z, PR https://github.com/scottmascio2115/spot2fish_v7/pull/451, as main c9546bda062c2a7b8bc391e32d40c0f7a429fc7a. Previous release (rollback target): v288 (5ee046d222ab54d4b4fb9553cd9d817ac262dacf).
+- `CI gate` on c9546bda: success at 23:43:47Z (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51465817739/job/159042349463).
+- Heroku v289 released 2026-12-23T23:45:24Z. It also carries S2F-187 (1f294148).
+- Post-deploy gate: success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51466507319, attempt 1, 26 curl checks, 73 Playwright passed).
+- Sentry watch: healthy, 23:45:24Z to 2026-12-24T00:16:10Z (three 8-minute windows, 5 checks each, verdicts at 23:59:54Z, 00:08:03Z, 00:16:10Z). The latest `monitor.yml` run (2026-12-23T18:11Z) predates the release.
+- Nothing rolled back, no flag changed, no new fix idea. The release freeze from S2F-187 ends with this release.
+- Status: released.

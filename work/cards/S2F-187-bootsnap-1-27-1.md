@@ -1,7 +1,7 @@
 ---
 id: S2F-187
 title: bootsnap 1.27.1 clears the new advisory that turns every CI gate red
-status: rolled_back
+status: released
 idea: I-151
 branch: card/S2F-187-bootsnap-1-27-1
 depends_on: []
@@ -87,3 +87,8 @@ Release-watcher, 2026-12-23:
 - Post-deploy gate: no run for 1f294148. Sentry watch: not run. No flag changed.
 - New idea: I-152 (release attempt 1). Release freeze: nothing merges to `main` except its fix until that is released or Scott says otherwise.
 - Status: rolled_back (never deployed).
+
+Release-watcher, 2026-12-24:
+- **Released** in v289 (c9546bda, which contains 1f294148) at 2026-12-23T23:45:24Z, with its fix S2F-188 (PR 451). Previous release: v288 (5ee046d2).
+- `CI gate` on c9546bda success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51465817739/job/159042349463); post-deploy gate success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51466507319); Sentry watch healthy to 2026-12-24T00:16:10Z.
+- Status: released.
