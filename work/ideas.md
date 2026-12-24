@@ -978,7 +978,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-152: The shared catch link release never deployed because iOS UI got no macOS runner on `main`
 - Kind: health
 - Source: release
-- Status: picked
+- Status: done (2026-12-24: released with a2e98804 as v302; no card was needed)
 - Fixes: S2F-160
 - Release attempt: 1
 - Evidence: `CI gate` on `dd84b2cd` (PR 440: S2F-160, 161, 162, 167, 169) failed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51611577506); the only failed job is `XCUITest (app + dev server)` (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51611577587), not acquired by a hosted runner on attempt 2. Production stayed on v300 (`1b987bb3`). No Sentry issues (nothing was deployed).
