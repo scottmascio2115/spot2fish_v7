@@ -5,6 +5,13 @@
 class CatchSharesController < BasePublicController
   include SignupRef
 
+  # A closed link, or a photo that changed under the request: its file is gone,
+  # ScrubPhotoLocationJob has rewritten the file but not yet its checksum, or its
+  # record was deleted while the rendition was being made.
+  NO_PHOTO_ERRORS = [ActiveRecord::RecordNotFound, ActiveStorage::FileNotFoundError,
+                     ActiveStorage::IntegrityError, ActiveRecord::InvalidForeignKey].freeze
+  private_constant :NO_PHOTO_ERRORS
+
   # A token that is not valid UTF-8 is one more bad link (404), not a 400.
   param_encoding :show, :token, Encoding::ASCII_8BIT
   param_encoding :photo, :token, Encoding::ASCII_8BIT
@@ -23,7 +30,7 @@ class CatchSharesController < BasePublicController
     return head(:not_found) if jpeg.nil?
 
     send_data jpeg, type: 'image/jpeg', disposition: 'inline', filename: 'catch.jpg'
-  rescue ActiveRecord::RecordNotFound, ActiveStorage::FileNotFoundError
+  rescue *NO_PHOTO_ERRORS
     head :not_found
   end
 
