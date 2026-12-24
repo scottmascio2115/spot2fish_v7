@@ -512,6 +512,51 @@ RSpec.describe 'Bite mode', type: :request do
         expect(flash[:notice]).to be_nil
       end
     end
+
+    # S2F-205: a fish the angler undid stays undone when the phone sends it
+    # again. Every rule is in catch_client_uuid_spec.rb.
+    describe 'a catch named by the phone (JSON) and undone' do
+      let(:named) { { client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11', angler_id: user.id } }
+
+      def send_catch
+        post bite_catches_path, params: bite_params(bass).merge(named, caught_at: start.iso8601), as: :json
+      end
+
+      def send_undo
+        delete bite_last_catches_path, params: named.merge(spot_id: spot.id, since: start.to_i), as: :json
+      end
+
+      def tally = Nokogiri::HTML5.fragment(response.parsed_body['tally_html'])
+
+      def tally_line = tally.at_css('.m3-bite-mode__last-action')&.text
+
+      def expect_answer(result, last_action: nil)
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include('client_uuid' => named[:client_uuid], 'result' => result)
+        expect(tally_line).to eq(last_action)
+      end
+
+      it 'an undo that arrives before its create stops the late create' do
+        send_undo
+        expect_answer('removed')
+
+        expect { send_catch }.not_to change(Catch, :count).from(0)
+        expect_answer('already_saved')
+        expect(tally.text).to include('No fish yet this session')
+      end
+
+      it 'a resend after the undo logs nothing and has no Logged line' do
+        send_catch
+        expect_answer('saved', last_action: 'Logged Largemouth Bass.')
+        expect(user.catches.sole.client_uuid).to eq(named[:client_uuid])
+        send_undo
+        expect_answer('removed', last_action: 'Removed the last catch.')
+
+        expect { send_catch }.not_to change(Catch, :count).from(0)
+        expect_answer('already_saved')
+        expect(tally.text).to include('No fish yet this session')
+      end
+    end
   end
 
   # S2F-084: the first fish logged at a spot from the "Want to try" list
