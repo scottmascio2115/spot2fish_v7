@@ -1,7 +1,7 @@
 ---
 id: S2F-164
 title: Admins see how many signups came from shared catch links
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-164-shared-catch-signups-admin-count
 depends_on: [S2F-163]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: red/low
+risk: auto_merge/low
 pr: 407
 ---
 
@@ -52,6 +52,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Invariants: aggregation only in `AdminMetrics`; counts only; no N+1.
 
 ## Privacy
+Re-checked 2026-12-24 at head d7ad7a95 on main 87835a6b: **pass** still holds, 0 findings (recorded by the orchestrator).
+
 Privacy audit 2026-12-23, PR 407, head 60208c29 on main 85343cba: **pass**, 0 findings (recorded by the orchestrator from the auditor's report). The panel shows four counts only and stays behind admin auth.
 
 ## Log
@@ -71,6 +73,11 @@ Privacy audit 2026-12-23, PR 407, head 60208c29 on main 85343cba: **pass**, 0 fi
 - 2026-12-23 qa: pass (round 3) at `60208c29` (PR 407 alone, main `85343cba`): all 3 criteria, both panels right together; `CI gate` still red on that head and needs its re-run
 - 2026-12-23 risk-scorer: `60208c29` (PR 407 alone, main `85343cba`): **red**/low, `CI gate` failed on one non-system example (`spot_seeder_spec.rb:16`, `GeocodeSpotJob` enqueued), not in this card's files; changed lines 7/7, 0 gaps, no hard stop
 - 2026-12-24 conflict-resolver: merged `main` `d770072b` (gem updates, PRs 430 and 441), no conflicts; head `f559c48a` pushed. Catch-up not clean (`app/services/admin_metrics.rb`, `spec/requests/admin_spec.rb`), card lines unchanged; quick checks and `bundle-audit` passed.
+- 2026-12-24 conflict-resolver: merged `main` `87835a6b` (PRs 454, 457, 447), no conflicts; head `d7ad7a95` pushed. Catch-up clean, card lines unchanged; card specs, app map and `bundle-audit` passed, the rest left to CI.
+- 2026-12-24 reviewer: approve (round 3) at `d7ad7a95` (PR 407, main `87835a6b`): 0 findings, our lines unchanged, round 2's red gate settled by S2F-186; `CI gate` green on that head
+- 2026-12-24 qa: pass (round 4) at `d7ad7a95` (PR 407, main `87835a6b`): all 3 criteria, same figures as round 3, both panels right together; `CI gate` green on that head
+- 2026-12-24 risk-scorer: `d7ad7a95` (PR 407, main `87835a6b`): auto_merge/low, changed lines 7/7, 0 gaps, no hard stop, `CI gate` success
+- 2026-12-24 visual: pass (round 3) at `d7ad7a95` against main `87835a6b`: only `/admin` changes, by the new panel; "Catches sent late" identical to main; desktop and phone, light and dark
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -97,9 +104,9 @@ For the reviewer:
 - No existing panel-order assertion had to move: the new panel sits between bite reports and blog views, and the new spec pins it right before blog views.
 
 ## Review
-Verdict: changes (round 2, 2026-12-23, PR 407 on its own, head `60208c29`): only for a red `CI gate`; see "Alone, caught up with main" below
+Verdict: approve (round 3, 2026-12-24, PR 407, head `d7ad7a95`); see "Final head" below
 
-History: round 1, approve, its text follows; then approve in batch A (PR 437) at `aee1f63f` and `a46a1e43`.
+History: round 1, approve, its text follows; then approve in batch A (PR 437) at `aee1f63f` and `a46a1e43`. Round 2, `changes` at `60208c29`, only for a red `CI gate`.
 
 Round 1, 2026-12-22. Base `f5ff5f3b681201018b1ea96ef9b90713f18943f9` (`origin/main`), head `8a3c60f0f97a4696f99d4dc1d0b058898b9b0386`. `CI gate` on the head: success.
 
@@ -148,12 +155,19 @@ What was checked:
 - Speed, on 100,000 accounts and 150,000 catches: about 0.2 s for this panel, 0.03 s for the late-catch figures, 1.6 s for the whole page. Fine for an admin page at this size.
 - Own run in a scratch copy: both admin spec files and the sign-up source spec, 214 examples, 0 failures.
 
+### Final head (2026-12-24)
+Verdict: approve, 0 findings. PR 407, head `d7ad7a95a25029b3f89938c8e7610bb8691f2154`, main `87835a6b713a9590728fcde95f47c3ad74f001c7`. `CI gate` is green on that exact head (03:43:16Z).
+- Round 2's finding is settled: main now has the `:active_job` tag in `spot_seeder_spec.rb` (S2F-186, PR 447). With the order that failed before (seed 48286): 71 examples, 0 failures.
+- Diff identity: same added and removed lines in all 7 files; old `85343cba8ccdabea311d01f12b9dcda074ef90b0..60208c2939145a6e18c57333f7c14018b6bbc8bc`, new `87835a6b..d7ad7a95`. Both merges since are exactly what git produces by itself. `bin/catch-up-check` says not clean only because main edited the two files below.
+- `app/services/admin_metrics.rb`: main only added the reason to the class's `rubocop:disable`. This card adds no disabled check, so the new rule that each needs a reason does not touch it.
+- `spec/requests/admin_spec.rb`: main reworked the Sentry test endpoint's examples (S2F-184), in another part of the file. Examples add up: main's 87 and this card's 7 make 94.
+- Own run in a scratch copy: admin, Sentry test endpoint, admin metrics, sign-up source and route safety specs, 673 examples, 0 failures; RuboCop on the three changed Ruby files clean. Query count and speed not measured again: nothing they depend on changed.
+
 ## QA
 Verdict: pass
 
-Round 3, 2026-12-23, PR 407 alone, head `60208c2939145a6e18c57333f7c14018b6bbc8bc`, caught up with main `85343cba`.
-**`CI gate` is red on this head** (read after testing, first attempt, not re-run): the `RSpec (non-system)` failure the reviewer traced to `spot_seeder_spec.rb:23`, which main has too. That file passes here on its own. The card still needs a green gate before release.
-History: round 1 pass at 8a3c60f0 (one test-only commit, d2d97d5c); batch A (PR 437) pass at aee1f63f and a46a1e43.
+Round 4, 2026-12-24, PR 407 alone, head `d7ad7a95a25029b3f89938c8e7610bb8691f2154`, caught up with main `87835a6b`. `CI gate` is success on this head. The card's added and removed lines are the same as at `60208c29`; everything below was run again on this head.
+History: round 1 pass at 8a3c60f0 (one test-only commit, d2d97d5c); batch A (PR 437) pass at aee1f63f and a46a1e43; round 3 pass at 60208c29, `CI gate` red then on a test main had too, since fixed (S2F-186).
 
 By hand on `/admin`, desktop and phone, same figures on both. Order: from shared links in 7 days / all signups in 7 days / from shared links in total / active.
 
@@ -165,15 +179,15 @@ By hand on `/admin`, desktop and phone, same figures on both. Order: from shared
 
 **With main's "Catches sent late" panel:** both right on the same page, and neither moved the other. Late tiles 0, 0%, 0, then 3, 50%, 2 (a late catch a second past 7 days, and those of the smoke and house accounts, left out). A late catch at Monday 00:00 UTC went to this week's row and one a second earlier to last week's; the rows match the database. It sits after Bite mode and this card's panel right before Blog views, as the card asks, so they are not next to each other. No sideways scroll.
 
-**Ran:** both spec files, 194 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; `bin/e2e` (Chromium 1259) admin and Skipper journeys, the member refusal and the admin accessibility gate.
+**Ran:** both spec files, 195 examples, 0 failures, also at `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day; `bin/e2e` (Chromium 1259) admin and Skipper journeys, the member refusal and the admin accessibility gate, 15 passed, setup included; own browser walk, 2 of 2.
 
-**Seen, not this card:** the light-theme admin accessibility gate failed at both sizes when run without the Skipper journey, on `/admin/ai_usage` only (`#chart-2`, contrast 2.84). It passed with that journey in the run. Likely cause, not confirmed: an empty chart shows a faint "No data". This card does not touch that page.
+**Seen in round 3, not this card:** the light-theme admin accessibility gate failed at both sizes when run without the Skipper journey, on `/admin/ai_usage` only (`#chart-2`, contrast 2.84). It passed with that journey in the run. Likely cause, not confirmed: an empty chart shows a faint "No data". This card does not touch that page.
 
-**Not run or tested:** `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on this head); late catches sent by a real offline phone (rows were set in the database); production data. No tests added, nothing pushed. Screenshots: `/tmp/qa164b/shots/`.
+**Not run or tested:** `bin/verify --fast` and `bin/spec-for` (the conflict-resolver ran the first on `f559c48a`, the head before); late catches sent by a real offline phone (rows were set in the database); production data. No tests added, nothing pushed. Screenshots: `/tmp/qa164b/shots/`.
 
 ## Visual
-Round 2, 2026-12-23. PR 407, head `60208c29`, baseline main `85343cba` (which has the "Catches sent late" panel). Same scratch database and port for both; compared twice, same result both times.
-History: round 1 (2026-12-22) pass at `d2d97d5c` against `32868fd3`.
+Round 3, 2026-12-24. PR 407, head `d7ad7a95`, baseline main `87835a6b`. Same scratch database and port for both. The standard suite was compared once this round, as asked.
+History: round 1 (2026-12-22) pass at `d2d97d5c` against `32868fd3`; round 2 (2026-12-23) pass at `60208c29` against `85343cba`.
 
 Verdict: pass
 
@@ -181,46 +195,38 @@ Pages, desktop 1280 and phone Pixel 7 412: `/`, `/discover`, `/feed`, `/spots`, 
 
 | Page | Viewport | Class | Notes |
 | --- | --- | --- | --- |
-| `/admin` | desktop, phone | intended | Criterion 1: "`/admin` shows a "Shared catch signups" panel". The page is 265 px (desktop) and 460 px (phone) taller. Everything above the panel is pixel-identical; the sections below keep their order and move down. `tmp/visual/S2F-171-164-r2/suite-164-run1/visual-admin-admin-admin-{desktop,mobile}/admin-{expected,actual,diff}.png` |
-| `/profiles` | desktop, phone | noise | Under the threshold. Two more runs of main differ from the baseline too |
-| `/trips` | phone | noise | 8 pixels, under the threshold. Two more runs of main show the same 8 |
+| `/admin` | desktop, phone | intended | Criterion 1: "`/admin` shows a "Shared catch signups" panel". The page is 265 px (desktop) and 460 px (phone) taller. `tmp/visual/S2F-164-r3/suite-run1/visual-admin-admin-admin-{desktop,mobile}/admin-{expected,actual,diff}.png` |
+| `/profiles` | desktop, phone | noise | Under the threshold. A repeat run of main differs from the baseline too |
 
-- **Shared catch signups**, light and dark, with figures and with zeros: four tiles in a row on desktop, two by two on a phone, 40 px gaps above and below. No overlap, clipping, low contrast or sideways scroll. "From shared links (last 7 days)" wraps to two lines, so its number sits a line lower than its neighbour's; other panels' long labels do the same. `tmp/visual/S2F-171-164-r2/admin/s164-*catch-share-signups-*.png`
-- **Catches sent late**, light and dark: byte-identical to main. On a phone its weekly table scrolls inside its own box, as on main. `tmp/visual/S2F-171-164-r2/admin/{main,s164}-late-catches-*.png`. In those crops the top bar covers part of the panel: that comes from capturing a panel taller than the screen, and the full-page captures show it whole.
-- The two panels are not side by side: "Catches sent late" follows bite mode, and this one sits between Bite reports and Blog views, as the card asks.
-- Not repeated this round: 320 px (round 1 covered it).
+`/admin` closely, full page, light and dark (`tmp/visual/S2F-164-r3/admin/{main,branch}-admin-full-*.png`):
+- **Above the panel:** identical to main on desktop. On a phone one row of pixels differs, at the bottom edge of the box that masks the bite reports chart.
+- **Below the panel:** the same sections in the same order, moved down, compared side by side.
+- **Shared catch signups**, with figures and with zeros: four tiles in a row on desktop, two by two on a phone, 40 px gaps above and below. No overlap, clipping, low contrast or sideways scroll. `tmp/visual/S2F-164-r3/admin/branch-*catch-share-signups-*.png`
+- **Catches sent late:** byte-identical to main.
+- Charts are masked in these captures, so their contents were not compared.
+
+Not opened: `/admin/sentry_test`, new on main. It has no page of its own (it raises an error on purpose), `/admin` does not link to it, and this card does not touch it. Also not repeated: 320 px (round 1 covered it).
 
 ## Risk
-Round 3, 2026-12-23, this card alone (PR 407), head `60208c2939145a6e18c57333f7c14018b6bbc8bc`, base `origin/main` `85343cba8ccdabea311d01f12b9dcda074ef90b0`.
-History: round 1 (`d2d97d5c`): auto_merge/low, 7/7, `CI gate` success; round 2 (batch A, PR 437, `a46a1e43`): auto_merge/high for the four cards, 49/49.
+Round 4, 2026-12-24, this card alone (PR 407), head `d7ad7a95a25029b3f89938c8e7610bb8691f2154`, base `origin/main` `87835a6b713a9590728fcde95f47c3ad74f001c7`.
+History: round 1 (`d2d97d5c`): auto_merge/low, 7/7, `CI gate` success; round 2 (batch A, PR 437, `a46a1e43`): auto_merge/high for the four cards, 49/49; round 3 (`60208c29`): red/low, `CI gate` failed on `spot_seeder_spec.rb:16`, a spec outside this card.
 
-Verdict: red
+Verdict: auto_merge
 
-- Red for one reason: `CI gate` **failure** on this head (completed 14:46:04Z, read 15:15Z). `RSpec (non-system)` failed, 6,429 examples, 1 failure, 97 pending: `spec/lib/starter_feed/spot_seeder_spec.rb:16` "seeds public verified spots idempotently with deterministic timestamps", line 23 (`expected not to enqueue at least 1 jobs, but enqueued 1` for `GeocodeSpotJob`), seed 48286. `RSpec` failed with it.
-- The card touches neither that spec nor the seeder. The file passes here with the same seed run alone (2 examples, 0 failures), which does not reproduce CI's full order. Cause not found; `work/ideas.md` has no idea for it.
-- Without the failed check the score is auto_merge: tier low, 11 structural points (admin 5, size 6), 7 files, 267 lines. Changed-line coverage 100% (7/7), tier needs 80%; no conditionals changed.
-- Test gaps: none. Hard stops: none. No raise: the added and removed lines are the same as at `d2d97d5c`.
-- Local run: `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb`: 194 examples, 0 failures.
-
-Not gaps, for the releaser:
-- Needs a green `CI gate` on the head before release (`docs/agent_workflow.md`: no re-run of a failed test hoping for green).
+- Tier low, 11 structural points: admin 5 (`admin_metrics.rb`, the new partial, `dashboard/index.html.erb`), size 6. 7 files, 267 lines.
+- Changed-line coverage 100% (7/7), tier needs 80%. No conditionals changed.
+- Gaps: none. Hard stops: none. No raise: the added and removed lines are the same as at `60208c29`.
+- CI on the head: `CI gate` success (completed 03:43:16Z, read 03:51Z), no failed check. Round 3's failure is addressed on main by S2F-186 (PR 447, `87835a6b`).
+- Local run: `admin_spec.rb`, `admin_metrics_spec.rb` and `spot_seeder_spec.rb`: 197 examples, 0 failures. The whole suite is left to CI.
 
 ## Conflicts
 Verdict: resolved
 
-Merged `main` `d770072b` (PRs 430, 435, 441, 443, 450, 451, 452) into the branch, 2026-12-24. New head `f559c48a`, pushed normally. No text conflicts; the card's own added and removed lines are the same before and after (7 files, 0 differ). An early catch-up to get CI green; one more is planned before release.
+Merged `main` `87835a6b` (PR 454, records PR 457, PR 447 the `spot_seeder_spec` fix) into the branch, 2026-12-24. New head `d7ad7a95`, pushed normally. No conflicts and no file changed on both sides; the card's own added and removed lines are the same before and after (7 files, 0 differ).
 
-- `app/services/admin_metrics.rb`: main only added a reason to the class's rubocop disable comment. This card's counts are untouched.
-- `spec/requests/admin_spec.rb`: main moved the Sentry test endpoint to `/admin/sentry_test` and rewrote its examples near the top of the file. This card's block is further down. Both kept.
-- `docs/app_map.yml`: main added the Sentry test controller, spec and note under another feature. Both kept.
-- `Gemfile.lock` (main only): bootsnap 1.27.1, rdoc 8.2.0.
+Checks: `spec/requests/admin_spec.rb`, `spec/services/admin_metrics_spec.rb` and `spec/lib/starter_feed/spot_seeder_spec.rb` 197 examples, 0 failures; `bin/app-map --check` OK; `bundle-audit` (advisories updated) no vulnerabilities. `bin/verify --fast`, `bin/lint` and Playwright were not re-run on this head (they passed on `f559c48a`); left to CI, as asked. `CI gate` on the new head was not read.
 
-Checks: `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb` 195 examples, 0 failures; `bin/app-map --check` OK; `bundle-audit` (advisories updated) no vulnerabilities; `bin/verify --fast` passed (2,764 examples, 0 failures, 63 pending because Azurite is not running here); `bin/lint` passed; Playwright admin and Skipper journeys plus the admin accessibility gate 14 passed (desktop and phone, local Chromium 1243, not CI's 1259). `CI gate` on the new head was not read.
+Catch-up: clean
+- old base `d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9`, old head `f559c48aa8f5aaee44d3e4f6fdb0abb5b4f5daad`, new main `87835a6b713a9590728fcde95f47c3ad74f001c7`, new head `d7ad7a95a25029b3f89938c8e7610bb8691f2154`
 
-Catch-up: not clean
-- old base `85343cba8ccdabea311d01f12b9dcda074ef90b0`, old head `60208c2939145a6e18c57333f7c14018b6bbc8bc`, new main `d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9`, new head `f559c48aa8f5aaee44d3e4f6fdb0abb5b4f5daad`
-- main changed `app/services/admin_metrics.rb` and `spec/requests/admin_spec.rb`, which the card's diff touches
-- the card's diff of `app/services/admin_metrics.rb` and `spec/requests/admin_spec.rb` differs after the catch-up
-- registry `docs/app_map.yml` changed on both sides: allowed
-
-History: 2026-12-22 and 2026-12-23 merged into batch A (PR 437), no conflicts; 2026-12-23 onto `85343cba` (S2F-204), head `60208c29`, one conflict in `spec/requests/admin_spec.rb`, both panels kept; 2026-12-24 onto `d770072b` (this one).
+History: 2026-12-22 and 2026-12-23 merged into batch A (PR 437), no conflicts; 2026-12-23 onto `85343cba` (S2F-204), head `60208c29`, one conflict in `spec/requests/admin_spec.rb`, both panels kept, not clean; 2026-12-24 onto `d770072b`, head `f559c48a`, no conflicts, not clean (`app/services/admin_metrics.rb`, `spec/requests/admin_spec.rb`); 2026-12-24 onto `87835a6b` (this one), clean.

@@ -570,3 +570,4 @@ the bottom. Format:
 - 2026-12-23 orchestrator: merged PR 430 (S2F-171) at 16:27Z as 623ff3f7, on Scott's card answer of 16:18Z. PR 441 was in conflict, so the coordinator agreed 430 goes first. Rollback target v286 (85343cba).
 - 2026-12-23 release-watcher: S2F-171 (623ff3f7) released as v287 at 16:31:54Z; gate 51382787037 success, Sentry watch healthy to 17:03:09Z (no error events since 12-17, so weak evidence), live landing page and CSP checked; playback needs a person.
 - 2026-12-24 orchestrator: CI on f559c48a red only because Docker Hub refused the postgres:16.6 pull in "Jobs run inside Puma (single mode)"; commented on PR 407. Fresh checks come with the last catch-up.
+- 2026-12-24 orchestrator: S2F-164 (PR 407) passed every check at d7ad7a95 on main 87835a6b, CI gate green 03:43Z. Merges on Scott's 12-23 16:18Z approval once 447's watch ends.
