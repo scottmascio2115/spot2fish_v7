@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -429,3 +429,4 @@ History: round 1 (c5df657c): red, `CI gate` failed (XCUITest got no runner); rou
 
 ## Release
 - 2026-12-24 08:18Z releaser: NOT merged. The pre-merge checks held on 2638d7b5, but the Claude Code auto mode classifier denied the merge command for PR 446 ([Destructive or Unwanted Actions]). Not retried. Production: Heroku v297, commit 1ff45dca9b6d050452b9a5566343c58056ef0077 (the rollback target if it is merged while that is still live).
+- 2026-12-24: merged as a2e98804 at 21:20:53Z (pressed on GitHub), live as v302 at 21:51:59Z together with PRs 440 and 455. Post-deploy gate passed (26 curl checks, 76 browser tests), Sentry watch healthy to 22:23:36Z, run by the catch-share thread. Rollback target was v301. `offline_catch_queue` is off.

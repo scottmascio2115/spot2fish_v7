@@ -1621,3 +1621,23 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: seed the page's double-tap check from the newest fish the phone just kept or sent.
 - Value: low  ·  Effort: S
 - Risks: must not swallow two real fish of one species.
+
+## I-181: Undo last stays enabled in bite mode when the last fish was deleted elsewhere
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: with the offline queue on, an open bite page resends a fish that was deleted on another page or device. The page says "No fish yet this session" but Undo last is still enabled; the first tap removes nothing.
+- Evidence: seen in Chromium on 2026-12-24 (head 5726f67a). No catch is lost. Related to I-157.
+- Proposal: when the server confirms a fish that no longer exists, drop it from the page's undo list.
+- Value: low  ·  Effort: S
+- Risks: none beyond the undo journeys. Fix with I-157, before `offline_catch_queue` goes past admins.
+
+## I-182: The "bite mode: log three fish" journey only passes with the offline queue flag on
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: `e2e/journeys.spec.ts:1924` expects a disabled Undo last button, which exists only with `offline_catch_queue` on. CI turns every flag on, so today's page (flag off, what anglers see) has no such journey.
+- Evidence: fails with the flag off, on main too (2026-12-24). With that line changed it passes 2 of 2.
+- Proposal: run that journey for both flag states until the flag is retired.
+- Value: medium  ·  Effort: S
+- Risks: none, test only.
