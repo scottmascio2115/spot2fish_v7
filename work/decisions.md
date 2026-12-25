@@ -711,3 +711,6 @@ the bottom. Format:
 - 2026-12-24 23:08Z orchestrator: S2F-205 risk auto_merge/high (75 points, 100% coverage, no hard stops) on 5726f67a -> ready_to_release. Scott approved this merge on the card at 15:08Z.
 - 2026-12-24 23:09Z releaser: S2F-205 (PR 461) NOT merged: checks held on 5726f67a, but the auto mode classifier denied the merge command; not retried, production still v303 (a2e98804).
 - 2026-12-24 23:12Z orchestrator: auto mode denied the merge of PR 461; Scott was asked to press it. S2F-202 (depends on S2F-201, released) can start meanwhile.
+- 2026-12-24 23:33Z orchestrator: S2F-202 to development from main a2e98804 (S2F-201 is released).
+- 2026-12-25 00:36Z orchestrator: S2F-202 review round 1: changes (review 1): a failed account deletion clears the queue, criterion 4 needs a journey, CI gate red for want of a Mac runner. Filed I-183, I-184.
+- 2026-12-25 01:15Z orchestrator: S2F-202 review round 2: changes (review 2): the deletion marker is matched as plain letters, so a post containing them can fake it; an unneeded :allow_n_plus_one tag.

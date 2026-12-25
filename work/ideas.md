@@ -1641,3 +1641,23 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: run that journey for both flag states until the flag is retired.
 - Value: medium  ·  Effort: S
 - Risks: none, test only.
+
+## I-183: Waiting catches can stay on a phone for good when the angler never signs in again
+- Kind: health
+- Source: privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: a successful sign-out or account deletion on the phone clears its waiting catches. An expired session, a deletion from another device or by an admin, or a sign-out whose reply was lost does not, and nothing ages them out. An entry holds the angler id, species, spot id, bait, size and time; no coordinates, spot name or notes.
+- Evidence: read in app/javascript/offline_queue/queue.js on 2026-12-25 (head bfc0ea3d). No page shows them to another angler.
+- Proposal: drop entries of any angler once they are far too old to send (for example 30 days), on page load.
+- Value: low  ·  Effort: S
+- Risks: must never drop a fish its angler could still send or read about.
+
+## I-184: An undone catch can stay in the logbook when the angler signs out before the undo is sent
+- Kind: health
+- Source: reviewer and privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: sign-out clears the phone's queue, including undos not yet sent, and its warning does not count them. If the server had saved that catch, it stays in the logbook.
+- Evidence: by reading sign_out.js on 2026-12-25; not reproduced. No fish is lost.
+- Proposal: send pending undos before clearing, or count them in the warning.
+- Value: low  ·  Effort: S
+- Risks: sign-out must still work without signal.
