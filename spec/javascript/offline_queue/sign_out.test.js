@@ -108,6 +108,10 @@ describe("signing out with catches waiting", () => {
     ["the session had expired", '<html><body><div role="alert">Your session expired. Please sign in again to continue.</div></body></html>'],
     ["the terms were not agreed", '<html><body><div role="alert">Please agree to terms and conditions.</div></body></html>'],
     ["the page was stale", STILL_SIGNED_IN],
+    ["an angler wrote the marker's name", "<html><body><p>data-account-deleted</p></body></html>"],
+    ["an angler wrote the notice itself",
+      "<html><body><p>&lt;div role=&quot;status&quot; data-account-deleted&gt;Bye!&lt;/div&gt;</p></body></html>"],
+    ["the page names an angler, whatever else it holds", STILL_SIGNED_IN.replace("</html>", "<body><div data-account-deleted></div></body></html>")],
   ])("keeps them when nothing was deleted: %s", async (_name, page) => {
     keep()
     await answered("gone", true, page)

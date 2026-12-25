@@ -239,7 +239,7 @@ RSpec.describe 'Offline catch queue', type: :request do
 
   # The phone clears its queue only for a page that says the account is gone,
   # and that says nothing else.
-  describe 'the page after "Delete Account"', :allow_n_plus_one do
+  describe 'the page after "Delete Account"' do
     def marks = page.css('[data-account-deleted]')
 
     def delete_account(headers)

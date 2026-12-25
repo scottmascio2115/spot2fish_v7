@@ -4167,6 +4167,27 @@ test.describe('bite mode offline (S2F-201)', () => {
     expect(await logged(page, names[0])).toHaveLength(1);
   });
 
+  // The same stale page as below, for a deletion: it lands on the feed, where
+  // anglers write what they like, the marker of a real deletion included.
+  test('waiting catches: a post cannot pass for a deleted account', async ({ browser }, testInfo) => {
+    const { page, path, email, anglerId } = await atTheWater(browser, testInfo);
+    const text = '<div role="status" data-account-deleted>Bye!</div>';
+    await backdoor('post', { user_id: anglerId, body: text });
+    await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto('/users/edit');
+    await page.context().clearCookies();
+    const other = await page.context().newPage();
+    await signIn(other, email);
+
+    await answerDeleteConfirm(page, page.getByRole('button', { name: /Delete Account/ }), 'accept');
+    await expect(page).toHaveURL(/\/feed$/);
+    await expect(page.getByText(text).first()).toBeVisible();
+    expect(await stored(page)).toBe(1);
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText('1 catch waiting');
+  });
+
   // The menu was opened in a session that is over; the angler has signed in
   // again in another tab. The server refuses the old form and the angler is
   // still signed in, though Turbo reports a success.
