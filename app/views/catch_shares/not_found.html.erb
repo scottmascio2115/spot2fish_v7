@@ -1,0 +1,4 @@
+<%= render 'private_address' %>
+<%# The braces keep Rails' digest reader, which knows no `template:` key, from
+    taking it for a record called "template" (template_digests_spec). %>
+<%= render({ template: 'errors/not_found' }) %>

@@ -2,7 +2,6 @@
 id: S2F-155
 title: The trip Forecast card is styled, short on a phone and lists spots in the same order as the trip's spot cards
 status: released
-status: ready_to_release
 idea: I-055
 branch: card/S2F-155-trip-forecast-compact-style
 depends_on: []          # S2F-080/081/082 (NwsForecast, TripForecast, the card, mark_shown!) are already on main

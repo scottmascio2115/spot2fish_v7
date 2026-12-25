@@ -1,6 +1,8 @@
 <% content_for :title, "#{@post.title} | Spot2Fish Engineering" %>
 <% content_for :meta_description, @post.summary %>
 <% content_for :canonical, blog_post_url(@post.slug) %>
+<%# Tracked "dynamic" for the reason given in index. %>
+<% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
 <% content_for :og_title, @post.title %>
 <% content_for :og_image, "#{root_url.chomp('/')}#{@post.cover}" if @post.cover %>
 <% content_for :head_json_ld do %>

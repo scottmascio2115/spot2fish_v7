@@ -58,11 +58,17 @@ application.register("map", MapController)
 import NavDrawerController from "./nav_drawer_controller"
 application.register("nav-drawer", NavDrawerController)
 
+import OfflineBiteController from "./offline_bite_controller"
+application.register("offline-bite", OfflineBiteController)
+
 import PlaceSearchController from "./place_search_controller"
 application.register("place-search", PlaceSearchController)
 
 import RemovalsController from "./removals_controller"
 application.register("removals", RemovalsController)
+
+import ShareController from "./share_controller"
+application.register("share", ShareController)
 
 import SpotSearchController from "./spot_search_controller"
 application.register("spot-search", SpotSearchController)

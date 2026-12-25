@@ -8,13 +8,24 @@
             allowfullscreen
             referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
-<% elsif post.link_provider == 'web' && post.link_title.blank? %>
+<% elsif post.previewable_link? && post.link_title.blank? %>
   <div class="m3-post-card__link-card m3-post-card__link-card--loading" aria-busy="true">
     <div class="m3-post-card__link-text">
       <span class="m3-post-card__link-title">Loading preview…</span>
       <span class="m3-post-card__link-host"><%= m3_icon('link') %> <%= link_host(post.link_url) %></span>
     </div>
   </div>
+<% elsif CatchShare.link?(post.link_url) %>
+  <%# Says nothing about the catch, which may be private by now. Keep the
+      target: a Turbo visit to a dead share link would stay in this document,
+      where analytics could report the link's address. %>
+  <%= link_to post.link_url, target: '_blank', rel: 'noopener noreferrer nofollow',
+              class: 'm3-post-card__link-card' do %>
+    <div class="m3-post-card__link-text">
+      <span class="m3-post-card__link-title">A catch shared on Spot2fish</span>
+      <span class="m3-post-card__link-host"><%= m3_icon('link') %> <%= link_host(post.link_url) %></span>
+    </div>
+  <% end %>
 <% else %>
   <%= link_to post.link_url, target: '_blank', rel: 'noopener noreferrer nofollow',
               class: 'm3-post-card__link-card' do %>

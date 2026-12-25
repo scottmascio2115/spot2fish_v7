@@ -16,8 +16,19 @@ RSpec.describe BlogPost do
     end
 
     it 'reads as Scott wrote it: none of the phrases that read as AI-written' do
-      tells = described_class.all.to_h { |post| [File.basename(post.path), AgentLoop::AiTells.found(post.body + post.summary)] }
+      titles = AgentLoop::AiTells.blog_titles(Rails.root)
+      tells = described_class.all.to_h do |post|
+        [File.basename(post.path), AgentLoop::AiTells.found(post.body + post.summary, titles: titles)]
+      end
       expect(tells.reject { |_, list| list.empty? }).to eq({})
+    end
+
+    it 'may link another post by a title the phrase check would refuse' do
+      titles = AgentLoop::AiTells.blog_titles(Rails.root)
+      title = titles.find { |t| t.include?('deep dive') }
+      link = "I wrote about it in [#{title}](/blog/agents-write-github-checks)."
+      expect(AgentLoop::AiTells.found(link)).not_to be_empty
+      expect(AgentLoop::AiTells.found(link, titles: titles)).to eq([])
     end
 
     it 'sounds like the posts Scott approved (work/announcements/voice_reference.yml)' do
