@@ -133,6 +133,8 @@ Rails.application.routes.draw do
 
   # Public engineering page: the multi-agent workflow that builds and runs this app.
   get 'agentic-flow', to: 'agentic_flows#show', as: :agentic_flow
+  # Its view-count beacon, counted like the blog's below.
+  post 'agentic-flow/views', to: 'agentic_flows#view', as: :agentic_flow_views
 
   # Public engineering blog: Scott's short "problem solved" posts (content/blog/).
   get 'blog',       to: 'blog#index', as: :blog
