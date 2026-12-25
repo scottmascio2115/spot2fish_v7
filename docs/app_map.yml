@@ -396,8 +396,9 @@ features:
       page that comes back names no angler. That includes a sign-out pressed on
       an expired session, because the angler was asked. A stale form that leaves
       them signed in, an error or no signal clears nothing. Account deletion
-      asks nothing about catches, so it clears only when the page carries
-      data-account-deleted (layouts/_flash_messages, with Devise's "destroyed"
+      asks nothing about catches, so it clears only when the page names no angler
+      and has an element with data-account-deleted, never for those letters in
+      an angler's text (layouts/_flash_messages, with Devise's "destroyed"
       notice): refused for an expired session or the terms, it clears nothing.
       A session that expires by itself never clears.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form

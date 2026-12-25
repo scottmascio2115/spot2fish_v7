@@ -25,11 +25,15 @@ export function guardSignOut() {
     const path = deletes(target)
     if (!queue || !success || ![SIGN_OUT, "/users"].includes(path)) return
 
-    // A refusal is a redirect as well, so Turbo calls it a success. After a
-    // sign-out, a page that names no angler will do, also when the session had
-    // expired: they agreed to lose the catches. A deletion must have happened:
-    // only then does the page's notice say so (layouts/_flash_messages).
-    const page = await fetchResponse.responseHTML
-    if (page && (path === SIGN_OUT ? !page.includes('name="angler-id"') : page.includes("data-account-deleted"))) queue.clear()
+    // A refusal is a redirect as well, so Turbo calls it a success. The page
+    // must name no angler. After a sign-out that will do, also when the session
+    // had expired: they agreed to lose the catches. A deletion must have
+    // happened too: only then does the page's notice say so
+    // (layouts/_flash_messages). Read as a document, never as text: anglers can
+    // write any words that text holds.
+    const html = await fetchResponse.responseHTML
+    if (!html) return
+    const page = new DOMParser().parseFromString(html, "text/html")
+    if (!page.querySelector("meta[name=angler-id]") && (path === SIGN_OUT || page.querySelector("[data-account-deleted]"))) queue.clear()
   })
 }
