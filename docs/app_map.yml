@@ -392,9 +392,14 @@ features:
       never sent again and stay until Remove; every other error waits and is
       tried on each page load. catches/_waiting is the logbook's hidden card
       that offline_waiting_controller.js fills. sign_out.js asks before a
-      sign-out that would lose catches, and clears that angler's queue only when
-      the answer to the sign-out (or account deletion) form is a page that names
-      no angler: a stale form, no signal or an expired session clears nothing.
+      sign-out that would lose catches, and clears that angler's queue when the
+      page that comes back names no angler. That includes a sign-out pressed on
+      an expired session, because the angler was asked. A stale form that leaves
+      them signed in, an error or no signal clears nothing. Account deletion
+      asks nothing about catches, so it clears only when the page carries
+      data-account-deleted (layouts/_flash_messages, with Devise's "destroyed"
+      notice): refused for an expired session or the terms, it clears nothing.
+      A session that expires by itself never clears.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged

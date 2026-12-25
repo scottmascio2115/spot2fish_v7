@@ -23,7 +23,7 @@ import { buildOptions } from "../esbuild.config.mjs"
 // admin.js 96.5 kB, abraham.js 18.5 kB, application.css 19.8 kB.
 export const BUDGETS = {
   // every page: Turbo, Stimulus, Material, Leaflet, flatpickr. +600 for S2F-202,
-  // which adds 1,446 B (waiting catches in the logbook, reasons, sign-out) after
+  // which adds 1,467 B (waiting catches in the logbook, reasons, sign-out) after
   // its markup moved to the page's HTML and its reasons became one module.
   "application.js": 165_600,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter

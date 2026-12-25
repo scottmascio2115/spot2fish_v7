@@ -3,7 +3,8 @@ import { catches } from "./reasons"
 
 // Signing out takes the angler's waiting catches off the phone, so it asks
 // first (S2F-202). Deleting the account does too, after the question it has
-// always asked. An expired session is neither: those catches stay.
+// always asked, which says nothing of these catches. A session that expires by
+// itself is neither: those catches stay.
 const SIGN_OUT = "/users/sign_out"
 
 // Where a form that sends DELETE goes (menu/show, devise/registrations/edit).
@@ -21,11 +22,14 @@ export function guardSignOut() {
 
   document.addEventListener("turbo:submit-end", async ({ target, detail: { success, fetchResponse } }) => {
     const queue = currentQueue()
-    if (!queue || !success || ![SIGN_OUT, "/users"].includes(deletes(target))) return
+    const path = deletes(target)
+    if (!queue || !success || ![SIGN_OUT, "/users"].includes(path)) return
 
-    // A stale page's request is redirected too, to a page of an angler who is
-    // still signed in: only a page that names nobody says they left.
+    // A refusal is a redirect as well, so Turbo calls it a success. After a
+    // sign-out, a page that names no angler will do, also when the session had
+    // expired: they agreed to lose the catches. A deletion must have happened:
+    // only then does the page's notice say so (layouts/_flash_messages).
     const page = await fetchResponse.responseHTML
-    if (page && !page.includes('name="angler-id"')) queue.clear()
+    if (page && (path === SIGN_OUT ? !page.includes('name="angler-id"') : page.includes("data-account-deleted"))) queue.clear()
   })
 }
