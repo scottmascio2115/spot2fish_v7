@@ -138,6 +138,24 @@ RSpec.describe 'Spot light and moon card', type: :request do
       end
   end
 
+  # The view hands the service the viewer. Whole-degree rounding moves the
+  # times by minutes; the real two decimals would mostly round away.
+  it "shows a stranger the times for the rounded position, not the owner's" do
+    stub_const('Spot::APPROX_LOCATION_PRECISION', 0)
+    hole = create(:spot, :public, users: [owner], lat: 46.6, long: -94.4)
+    rounded = create(:spot, users: [owner], lat: 47, long: -94)
+    moments = lambda do |viewer, spot|
+      open_as(viewer, spot)
+      day_blocks.pluck('data-noon') + card.css('time').pluck('datetime')
+    end
+
+    seen_by_stranger = moments.call(stranger, hole)
+
+    expect(seen_by_stranger.size).to eq(20)
+    expect(seen_by_stranger).to eq(moments.call(owner, rounded))
+    expect(seen_by_stranger).not_to eq(moments.call(owner, hole))
+  end
+
   it 'the card holds no coordinate' do
     [[owner, private_spot], [stranger, public_spot]].each do |viewer, spot|
       open_as(viewer, spot)
@@ -160,8 +178,10 @@ RSpec.describe 'Spot light and moon card', type: :request do
       Rails.logger.stop_broadcasting_to(logger)
     end
 
-    expect(log.string).to include("/spots/#{public_spot.id}")
-    expect(log.string).not_to match(/46\.8|94\.4/)
-    card.css('time').each { |time| expect(log.string).not_to include(time['datetime'], time.text) }
+    # Rails logs how long each step took, and "46.8ms" is not a position.
+    logged = log.string.gsub(/\d+\.\d+ms/, '')
+    expect(logged).to include("/spots/#{public_spot.id}")
+    expect(logged).not_to match(/46\.8|94\.4/)
+    card.css('time').each { |time| expect(logged).not_to include(time['datetime'], time.text) }
   end
 end
