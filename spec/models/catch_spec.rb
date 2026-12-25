@@ -148,6 +148,51 @@ RSpec.describe Catch, type: :model do
     end
   end
 
+  describe 'the uuid the phone gave it (S2F-205)' do
+    let(:uuid) { '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11' }
+
+    it 'remembers its uuid when destroyed, but not when its angler is' do
+      deleted = create(:catch, client_uuid: uuid)
+      with_account = create(:catch, client_uuid: SecureRandom.uuid)
+      allow(ClientCatch).to receive(:remember_deleted).and_call_original
+
+      deleted.destroy!
+      expect(DeletedCatchUuid.pluck(:user_id, :client_uuid)).to eq([[deleted.user_id, uuid]])
+
+      with_account.user.destroy!
+      expect(described_class.exists?(with_account.id)).to be(false)
+      expect(ClientCatch).to have_received(:remember_deleted).once
+    end
+
+    it 'remembers it in the delete itself: a delete that is rolled back remembers nothing' do
+      kept = create(:catch, client_uuid: uuid)
+
+      described_class.transaction(requires_new: true) do
+        kept.destroy!
+        expect(DeletedCatchUuid.count).to eq(1)
+        raise ActiveRecord::Rollback
+      end
+
+      expect(described_class.exists?(kept.id)).to be(true)
+      expect(DeletedCatchUuid.count).to eq(0)
+    end
+
+    it 'remembers nothing for a catch without one' do
+      create(:catch).destroy!
+
+      expect(DeletedCatchUuid.count).to eq(0)
+    end
+
+    it 'is remembered when its spot is deleted first and it is deleted later' do
+      catch = create(:catch, client_uuid: uuid)
+      catch.spot.destroy!
+      expect(DeletedCatchUuid.count).to eq(0)
+
+      catch.reload.destroy!
+      expect(DeletedCatchUuid.count).to eq(1)
+    end
+  end
+
   describe 'trophies after a save' do
     it 'hands the old species its trophy back to the next catch when a catch changes species' do
       bass = create(:fish)

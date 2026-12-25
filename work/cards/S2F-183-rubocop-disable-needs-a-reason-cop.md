@@ -1,7 +1,7 @@
 ---
 id: S2F-183
 title: Every rubocop:disable must say why on the same line, and a house cop fails the build when one does not
-status: in_checks
+status: released
 idea: I-115
 branch: card/S2F-183-disable-needs-reason-cop
 depends_on: []

@@ -665,7 +665,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-074: Runtime smoke fails when the 10-minute OperationsCheck cron check-in lands in its Sentry window
 - Kind: health
 - Source: orchestrator (tech-debt loop thread, 2026-12-17)
-- Status: new
+- Status: done (S2F-188, v289)
 - Problem: `script/runtime_smoke/sentry_stage.rb` fails "only events, transactions, sessions and client reports were sent (check_in, event, transaction)" whenever the `OperationsCheck` recurring task (every 10 minutes, Sentry cron `operations-check`) fires during the Sentry stage. Seen three times: S2F-036 (8eafcc7), S2F-038 (3c4a113, 14:40Z) and main 7f84162d (21:30:05Z, 2026-12-17, run 50161497713), which left `CI gate` red on main although the same code passed on 0aaf07f5 a minute earlier.
 - Risk if ignored: about one push in ten gets a red `CI gate` for nothing; on main that blocks the releaser's CI check and invites re-runs.
 - Evidence: the three logs above; `ALLOWED_ITEM_TYPES` in sentry_stage.rb lacks `check_in`; the failures line up with :x0 minutes.
@@ -980,7 +980,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-096: One tap deletes a catch, spot or trip with no confirm
 - Kind: health
 - Source: loop (S2F-130 refiner note; judge confirmed 2026-12-21)
-- Status: new
+- Status: carded (S2F-210)
 - Problem: "Delete catch" (`catches/edit.html.erb:12`), "Delete" (`spots/edit.html.erb:12`) and "Delete trip" on the trip page have no confirm dialog; one tap removes the record with its photos and trophies.
 - Proposal: add `data-turbo-confirm` (house pattern used by Delete account) to the three buttons, with journeys that dismiss and accept.
 - Value: medium · Effort: S
@@ -1346,7 +1346,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-135: Comments and trophy cards still show content across a block or a review
 - Kind: health
 - Source: loop (S2F-138 privacy audit, PR 406)
-- Status: new
+- Status: carded (S2F-211)
 - Problem: (1) `app/models/comment.rb:20-21` `Comment.visible_to` hides only anglers the viewer blocked, not anglers who blocked the viewer, so their comments render on feed cards. (2) `app/views/trophies/_trophy.html.erb:45` with `app/models/trophy.rb:93`: `public_spot?` checks visibility only, so a public spot that is reported and under review still shows its name and city/state on a trophy card (no coordinates).
 - Proposal: use `blocked_either_way_ids` in Comment.visible_to; make `public_spot?` also require `not_under_review`; request specs for both.
 - Value: medium (UGC/App Store consistency) · Effort: S
@@ -1453,6 +1453,36 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence: run 51205902394, job 158160157851 (batch PR 438, but main is affected too).
 - Status: picked (card S2F-185)
 
+## I-163: Sentry has received no error events since 2026-12-17 17:21Z, though cron check-ins arrive
+- Problem: post-deploy Sentry watches since 12-17 had no error signal to judge; a broken error path would look "healthy".
+- Evidence: catch-share thread's release-watcher, 2026-12-23 (v286 watch). Check-ins still arrive, so the DSN reaches Sentry; error capture (before_send filtering, sampling, environment, or the initializer change on main 12-22) is the suspect.
+- Next: once PR 441 is live, trigger /admin/sentry_test and confirm the event arrives; if not, triage config/initializers/sentry.rb.
+- Status: new (health, urgent: it blinds every release watch)
+
+## I-164: bootsnap advisory GHSA-g89x-j74c-fw84 fails bundle-audit on every branch
+- Fix: bump to 1.27.1. Status: picked (S2F-187)
+
+## I-165: S2F-187 never deployed: the OperationsCheck check-in turned Runtime smoke, and so CI gate, red on main
+- Kind: health
+- Source: release
+- Status: done (S2F-188, v289)
+- Fixes: S2F-187
+- Release attempt: 1
+- Problem: `CI gate` failed on 1f294148, so Heroku never released it (production stays on v288, 5ee046d2). The failing check is "only events, transactions, sessions and client reports were sent (check_in, event, transaction)" in `script/runtime_smoke/sentry_stage.rb`. Same defect as I-074.
+- Evidence: CI gate https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51408877783/job/158847438553; Runtime smoke https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51408877969/job/158847551141; release step: Heroku auto-deploy, `bin/release-watch released` timeout at 19:13:55Z. No Sentry issues involved.
+- Rollback: none needed; the change never ran in production.
+- Proposal: the I-074 fix (allow `check_in` items in that check, with a spec that an unknown type still fails). The fix merge would deploy the bootsnap bump with it.
+- Risks: `script/runtime_smoke/` is a CI check, so this may be gate_integrity (Scott merges).
+
+## I-166: rdoc 8.2.0 for GHSA-f2h7-gh53-jh39 / GHSA-r7hm-9qmr-qfh4
+- Source: orchestrator (advisory reported by the blog post thread, confirmed by local bundle-audit 2026-12-24)
+- Status: done (shipped via PR 452, d770072b)
+- Every CI run now fails bundle-audit on rdoc 8.1.0. One-line lockfile bump.
+
+## I-167: CI service images from Docker Hub get "denied" (Cloudflare challenge) and turn CI gates red
+- Source: orchestrator (2026-12-24: PR 453 "Storage production mode (Azurite)" 00:19Z; PR 407 "Jobs run inside Puma" 01:53Z; both pulled postgres:16.6 from registry-1.docker.io, denied three times, no code ran)
+- Status: new
+- Idea: mirror the CI service images (postgres, redis, azurite) to GHCR, or pull them through an authenticated mirror, so a Docker Hub block cannot redden the gate. Touches .github/ (gate_integrity, Scott merges).
 ## I-139: Trip forecast: spots whose rounded coordinates end in a zero probably never get a forecast
 - Kind: health
 - Source: release
@@ -1611,6 +1641,15 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
 - Value: medium  ·  Effort: S
 - Risks: probably needs a small table, so a migration. Fix before `offline_catch_queue` goes past admins; judge decides whether it rides in S2F-202 or gets its own card.
+
+## I-170: Comment counts still include comments hidden by a block or a review
+- Kind: health
+- Source: loop (S2F-211 review + QA, 2026-12-23)
+- Status: new
+- Problem: `comments/_count` counts every comment, while `Comment.visible_to` now hides comments across a block in both directions, so a card can say "3 comments" over a list of 2.
+- Proposal: count through `Comment.visible_to(viewer)` (batched in `CommentPreload`, no per-card query), with request specs in both block directions.
+- Value: low · Effort: S
+- Risks: N+1 on feed cards if not batched.
 
 ## I-180: The same species tapped again right after a page load logs two fish
 - Kind: health

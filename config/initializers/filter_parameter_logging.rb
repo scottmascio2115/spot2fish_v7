@@ -25,5 +25,8 @@ Rails.application.config.filter_parameters += [
   /\Aprompt\z/,
   # Active Storage's signed file ids travel in the path and work as bearer
   # tokens for the file; StructuredLog replaces them in the logged path.
-  /\Asigned_(blob_)?id\z/
+  /\Asigned_(blob_)?id\z/,
+  # The UUID a phone gives a catch: it outlives a deleted catch by 8 days
+  # (DeletedCatchUuid), and every resend and undo carries it.
+  /\Aclient_uuid\z/
 ]

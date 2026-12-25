@@ -530,23 +530,25 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
            .sort_by { |_user, n| -n }
   end
 
-  # Blog views (BlogPageView): one row per blog page, the /blog index first,
+  # Blog views (BlogPageView): one row per page, /agentic-flow and the /blog index first,
   # then published posts in story order. Each has its all-time visitors (one a
   # day each, bots and admins never counted), those in the last 7 days, and
-  # whether the count shows publicly (posts only, from
+  # whether the count shows publicly (never the index's; the others from
   # BlogPageView::PUBLIC_THRESHOLD). Two grouped queries.
   def blog_view_stats
     totals = BlogPageView.totals
     recent = BlogPageView.where(viewed_on: 6.days.ago.to_date..).group(:page).count
-    blog_view_pages.map do |page, label, post|
+    blog_view_pages.map do |page, label, public_page|
       total = totals.fetch(page, 0)
-      { label:, total:, last_7d: recent.fetch(page, 0), shown: post && BlogPageView.public_count(total).present? }
+      shown = public_page && BlogPageView.public_count(total).present?
+      { label:, total:, last_7d: recent.fetch(page, 0), shown: }
     end
   end
 
-  # [page key, label, is a post] for the index and each published post.
+  # [page key, label, can show publicly] for each counted page.
   def blog_view_pages
-    [[BlogPageView::INDEX, 'Blog index (/blog)', false]] +
+    [[BlogPageView::AGENTIC_FLOW, 'Agentic workflow page (/agentic-flow)', true],
+     [BlogPageView::INDEX, 'Blog index (/blog)', false]] +
       BlogPost.published.map { |post| [post.slug, post.title, true] }
   end
 

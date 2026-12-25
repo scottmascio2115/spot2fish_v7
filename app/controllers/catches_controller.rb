@@ -22,6 +22,7 @@ class CatchesController < ApplicationController
                            .ordered
                            .page(params[:page]).per(20)
     @personal_bests = PersonalBests.for_owner(current_user, @catches)
+    offer_share(@catches)
     # S2F-151: never on a frame request (paging the catches frame): Turbo keeps
     # only that frame, and the Your species list sits outside it.
     @species_summary = PersonalBests.species_summary_for(current_user, @catches) unless turbo_frame_request?
@@ -29,7 +30,10 @@ class CatchesController < ApplicationController
 
   # The PB chip for any viewer the catch is viewable to, ranked as that viewer
   # may know it (S2F-152: others rank on public, not-under-review catches).
-  def show = (@personal_bests = PersonalBests.for_viewer(current_user, [@catch]))
+  def show
+    @personal_bests = PersonalBests.for_viewer(current_user, [@catch])
+    offer_share([@catch])
+  end
 
   # "Log a catch here" (spot page) links to ?spot_id=<id>. Only one of your
   # own spots is preselected; any other id silently gives the plain form, so
@@ -55,12 +59,12 @@ class CatchesController < ApplicationController
     return create_from_phone if request.format.json?
 
     build_catch
-    if @catch.save
+    if save_catch
       flag_first_create(:catch) if current_user.catches.count == 1
       notice = 'Catch was successfully logged.'
       # S2F-084: the first catch at a spot from the "Want to try" list says so.
       notice += ' First catch at a spot from your list!' if WantToTry.clear_for_catch!(@catch)
-      refresh_or_respond_with_success catches_path, with_personal_best(notice)
+      respond_with_saved_cards(notice)
     else
       render :new, status: :unprocessable_content
     end
@@ -68,7 +72,7 @@ class CatchesController < ApplicationController
 
   def update
     if @catch.update(catch_params)
-      refresh_or_respond_with_success catches_path, with_personal_best('Catch was successfully updated.')
+      respond_with_saved_cards('Catch was successfully updated.')
     else
       render :edit, status: :unprocessable_content
     end
@@ -76,18 +80,10 @@ class CatchesController < ApplicationController
 
   def destroy
     @catch.destroy
-    refresh_or_respond_with_success catches_path, with_personal_best('Catch was successfully deleted.')
+    respond_with_saved_cards('Catch was successfully deleted.')
   end
 
   private
-
-  # The species the catch has and the one the form sends (nil when the flag is off).
-  def track_personal_bests
-    @personal_bests = PersonalBests::Change.start(current_user, @catch&.fish_id, params[:catch].try(:dig, :fish_id))
-  end
-
-  # The success notice, plus "New personal best ..." when the save made one.
-  def with_personal_best(notice) = @personal_bests ? @personal_bests.notice(notice, @catch) : notice
 
   # Editing/deleting a catch is always scoped to the current user.
   def set_catch = (@catch = current_user.catches.find(params[:id]))
