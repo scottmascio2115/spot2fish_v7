@@ -1,7 +1,7 @@
 ---
 id: S2F-206
 title: The security check passes again (simplecov 1.3.3)
-status: in_checks
+status: deploying
 idea: none              # new advisories, found by bundle-audit in CI
 branch: card/S2F-206-simplecov-advisories
 depends_on: []
