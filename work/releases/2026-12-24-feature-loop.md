@@ -17,3 +17,8 @@
 - Migrations: one additive (new table deleted_catch_uuids). Flag: none.
 - User-visible change none today, since no page sends a catch UUID while offline_catch_queue is off.
 - Rollback: code only, never the migration; keep offline_catch_queue off.
+
+## S2F-206: the security check passes again (simplecov 1.3.3) (released)
+- Card: work/cards/S2F-206-simplecov-advisories.md; PR https://github.com/scottmascio2115/spot2fish_v7/pull/464; merged by Scott at 2026-12-25T03:37:45Z, merge sha 69c802528a3ac25b5f44283187342caa30dc6e3e.
+- Release: released. Heroku v305 at 03:52:23Z (previous v304, 13624c0a); post-deploy gate passed (26 curl checks, 76 browser tests; https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51720171362); Sentry watch healthy to 04:24:57Z. No rollback. `CI gate` on main was still in progress (XCUITest) at 04:29Z.
+- Also in v305: PR 463 (view counts on the agentic workflow page, 311fea36), no release of its own; same gate and watch, no Sentry issues seen.

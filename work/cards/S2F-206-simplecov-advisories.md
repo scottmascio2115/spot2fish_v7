@@ -1,7 +1,7 @@
 ---
 id: S2F-206
 title: The security check passes again (simplecov 1.3.3)
-status: deploying
+status: released
 idea: none              # new advisories, found by bundle-audit in CI
 branch: card/S2F-206-simplecov-advisories
 depends_on: []
@@ -94,3 +94,14 @@ Round 1, head `51216ccc40502d1fa5c3f9952f176438b7040717`, base `13624c0a`.
 
 ## Log
 - 2026-12-25 orchestrator: created from the red bundle-audit job on PR 462
+
+## Release
+Status: released
+
+- Merge: PR 464, `69c802528a3ac25b5f44283187342caa30dc6e3e`, by Scott at 2026-12-25T03:37:45Z, directly on PR 463 (`311fea36`, merged a minute earlier).
+- Heroku: v305 at 2026-12-25T03:52:23Z, commit `69c80252`. Previous and rollback target: v304 (`13624c0a`). `311fea36` had no release of its own; v305 is the first with PR 463.
+- Post-deploy gate: success, 26 curl checks (revision matched; includes `/agentic-flow`) and 76 browser tests: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51720171362
+- Sentry watch: healthy, since 03:52:23Z, four windows (to 04:02:31Z 5 checks, 04:10:41Z 5, 04:18:50Z 5, 04:24:57Z 4). No reasons. A direct read at 04:25Z found no issues for the release and none unresolved and seen in the previous 35 minutes.
+- Main at 04:29Z: `CI` success on `69c80252`; `CI gate` and `iOS UI` still in progress (XCUITest), so the gate on main has no verdict yet. Heroku released before it concluded. On `311fea36` both succeeded.
+- Undone: nothing. Flag: none.
+- Not checked: live `/up/ready`, `monitor.yml` after the release (latest run 2026-12-24T17:54Z, green), a view-count beacon (`POST /blog/views`), rate limiting, the admin dashboard.
