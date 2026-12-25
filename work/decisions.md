@@ -759,3 +759,4 @@ the bottom. Format:
 - 2026-12-25 10:48Z orchestrator: S2F-202 on cd18eecd is d4ccc24c (merge 3c609656 + budget line 165,800). Not a clean catch-up, so review, QA and risk run again, side by side.
 - 2026-12-25 11:10Z orchestrator: S2F-202 on d4ccc24c: review round 5 approve, QA round 2 pass, CI gate green with XCUITest, risk auto_merge/medium -> ready_to_release. Waits only for Scott on the card. Filed I-186, I-187.
 - 2026-12-25 11:15Z orchestrator: cd18eecd (PR 466) is on main but not deployed: no Mac runner twice, so main is red and production stays on v309 (32adf9ac). S2F-202 d4ccc24c contains cd18eecd and is green with XCUITest, so merging it ships both; one combined watch, rollback target v309.
+- 2026-12-25 23:21Z Scott, on a decision card: "Merge it" (PR 462). He also lifted the freeze by approving PR 469, which deploys PR 466. Order: 469 and its watch, then S2F-202 caught up on it, then 468.
