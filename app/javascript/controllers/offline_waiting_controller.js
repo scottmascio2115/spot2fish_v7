@@ -36,7 +36,7 @@ export default class extends Controller {
     this.titleTarget.textContent = title
     this.element.hidden = !title
     this.adviceTarget.textContent = waiting.length ? advice || "They're sent when you have signal."
-      : this.sent ? "Refresh to see them in your logbook." : ""
+      : this.sent ? "Refresh to see your logbook." : ""
 
     // Replaced only when it differs, or the focus would leave a button.
     const list = this.listTarget.cloneNode()
