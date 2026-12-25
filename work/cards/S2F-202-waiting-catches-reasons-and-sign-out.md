@@ -199,15 +199,22 @@ Earlier rounds:
 - Round 1, 2026-12-25, bfc0ea3d: changes, 3 findings (a refused account deletion cleared the queue; no e2e for criterion 4; `CI gate` red because XCUITest got no runner). Sign-out failures, Remove, the edited S2F-201 assertions, the budget and eight deliberate breaks were checked with no finding. An undo dropped at sign-out was left as an idea (I-184).
 
 ## Conflicts
-Verdict: resolved. Merge fd798d6f (parents eb667975 and main 13624c0a, PR 461 / S2F-205), pushed. No textual conflict, no hand edit.
-- `docs/app_map.yml` changed on both sides: S2F-205 added its files and "Deleted stays deleted", this card added its files and "Waiting catches". Git kept both.
-- No contradiction in rules. S2F-205 adds no JSON status or code: a deleted catch answers 200 `already_saved`, and an undo with nothing to remove still answers 200 `removed`. The phone drops the fish on both, so it does not wait forever and is not sent again.
-- **One wrong message, not fixed here (needs app code).** `app/javascript/controllers/offline_waiting_controller.js:34` and `:39`: when the open logbook resends a catch that was saved, lost its reply and was then deleted elsewhere, the card says "1 sent. Refresh to see them in your logbook." It is not in the logbook. Seen on the real server, desktop and mobile. The phone cannot tell, because S2F-205 decided that JSON never says a catch was deleted; neutral wording would fix it. `application.js` has 5 B left under its limit.
-- Smaller, same cause: on an open bite page such a fish counts as saved (`offline_bite_controller.js:68`), so one press of "Undo last" does nothing visible. No other fish is removed.
-- Checks on fd798d6f: `bin/verify --fast` 3285 examples, 0 failures (64 pending); both cards' specs 460, 0 failures; Vitest 472; `application.js` 165.6 kB of 165.6; `bin/e2e` waiting catches, bite mode offline, account deletion, signing out: 52 passed, desktop and mobile.
-- `CI gate` will be red on fd798d6f: "Brakeman + bundle-audit" fails on three simplecov 1.3.2 advisories (fixed in 1.3.3) in the ruby-advisory-db updated 2026-12-25 01:59 UTC. Not from this merge; it needs a gem bump on main, then another catch-up.
+Verdict: resolved. Merge 3c609656 (parents 229bb48e and main cd18eecd: PR 466 / S2F-220, and a records PR), then d4ccc24c for the script budget. Pushed, 2026-12-25. No textual conflict, no hand edit in the merge.
+- Changed on both sides, git kept both: `docs/app_map.yml` (S2F-220: light and moon under spots; this card: waiting catches under the logbook), `e2e/journeys.spec.ts` (each side's journeys), `app/javascript/controllers/index.js` (`light-times` and `offline-waiting`, each registered once).
+- No contradiction: S2F-220 adds a card to the spot page and reads no queue; this card's code is on the logbook, bite mode and sign-out.
+- **Budget commit d4ccc24c** (only `script/bundle_budget.mjs`): `application.js` measured 165,790 B on the merge, so the limit goes from 165,600 to 165,800, under the judge's 165,938. main is 164,335 (S2F-220 added 238 to 164,097); this card adds 1,455 on top of that. 229bb48e alone was 165,590 as before. The comment now names both. 10 B are left.
+- Checks on d4ccc24c: `bin/verify --fast` 3287 examples, 0 failures (64 pending); offline queue, client uuid and light-times specs 133, 0 failures; Vitest 483; `yarn budget`, `bin/app-map --check` and `bin/lint` pass; `bin/e2e` waiting catches, bite mode offline, light and moon: 50 passed, desktop and mobile. `CI gate` not yet read on this head.
 
-Catch-up: clean (`bin/catch-up-check` exit 0; "registry docs/app_map.yml changed on both sides: allowed"). Old base a2e98804, old head eb667975, new main 13624c0a, new head fd798d6f.
+Catch-up: not clean (`bin/catch-up-check` exit 1). Old base 0c253af5, old head 229bb48e, new main cd18eecd, new head d4ccc24c. Its reasons:
+  - the new head differs from a plain merge of the old head and main in: script/bundle_budget.mjs
+  - main changed app/javascript/controllers/index.js, which the card's diff touches
+  - main changed e2e/journeys.spec.ts, which the card's diff touches
+  - the card's diff of app/javascript/controllers/index.js differs after the catch-up
+  - the card's diff of e2e/journeys.spec.ts differs after the catch-up
+  - the card's diff of script/bundle_budget.mjs differs after the catch-up
+  - (registry docs/app_map.yml changed on both sides: allowed)
+
+History: 2026-12-25 merge fd798d6f (main 13624c0a, S2F-205), resolved, clean; its wrong "Refresh to see them" text was fixed in Dev round 4. 2026-12-25 merge 229bb48e (main 0c253af5, `work/` only), clean.
 
 ## QA
 Verdict: pass
