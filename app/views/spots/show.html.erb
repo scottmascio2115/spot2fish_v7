@@ -41,6 +41,12 @@
     consistent (mini-map, visibility badge, rounded coords for non-owners). %>
 <%= render 'spots/spot', spot: @spot, want_to_try_chip: true %>
 
+<%# Light and moon (S2F-220). Asked for here, not in SpotsController#show:
+    a refused bite report renders this template too. %>
+<% if LightTimes.visible_to?(current_user, @spot) %>
+  <%= render 'spots/light_times', days: LightTimes.for_spot(@spot, current_user) %>
+<% end %>
+
 <%# What works here (S2F-060): the owner's own catches at this spot. %>
 <% if SpotPatterns.visible_to?(current_user, @spot) %>
   <%= render 'spots/patterns', spot: @spot, patterns: SpotPatterns.new(current_user, @spot) %>
