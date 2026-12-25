@@ -964,10 +964,11 @@ RSpec.describe AdminMetrics do
     end
 
     it 'a spot moved out of range does not break the panel' do
-      ['NaN', '1e300', '-1e300', '180.01', '-180.01'].each do |long|
+      # NaN cannot be stored: the ll_to_earth index on spots refuses it.
+      [1e300, -1e300, 1e9, 180.01, -180.01].each do |long|
         moved = shown
         log_catch(moved, at: showing + 1.day)
-        Spot.where(id: moved.id).update_all(['long = CAST(? AS numeric)', long])
+        moved.update_column(:long, long)
       end
       # The very edges of the map still count.
       [180, -180].each { |long| log_catch(shown(long: long), at: showing + 1.day) }

@@ -145,6 +145,7 @@ RSpec.describe UpgradePath::DataCheck do
 
   it 'fails when the newest duplicate is kept instead of the first' do
     after['user_spots'] = table(%w[id spot_id user_id], [[2, 1, 1], [3, 2, 1]])
+    add_column(after, 'user_spots', 'light_times_seen_at', nil)
 
     expect(failures).to contain_exactly(a_string_matching(/\Auser_spots: 1 expected row\(s\) missing or changed, 1 /))
   end
