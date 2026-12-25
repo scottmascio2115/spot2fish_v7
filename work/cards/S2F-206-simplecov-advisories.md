@@ -1,7 +1,7 @@
 ---
 id: S2F-206
 title: The security check passes again (simplecov 1.3.3)
-status: in_qa
+status: in_checks
 idea: none              # new advisories, found by bundle-audit in CI
 branch: card/S2F-206-simplecov-advisories
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/low
 pr: 464
 ---
 
@@ -62,6 +62,35 @@ No blocking findings. What was checked:
 - `CI gate` on the head: still in progress when reviewed (XCUITest queued); every other check that ran passed. Not a pass until it is green.
 
 Review-only principles: 1 n/a, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 n/a (no new test), 10 n/a, 11 n/a, 12 ok (the PR body's requester line is the generated attribution every recent PR carries)
+
+## QA
+Round 1, 2026-12-25, head `51216ccc40502d1fa5c3f9952f176438b7040717`, base `13624c0a`.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| 1. bundle-audit reports no vulnerabilities | pass | `bundle exec bundle-audit check --update` in the worktree: `No vulnerabilities found`, exit 0, advisory-db aca3f098. CI job "Brakeman + bundle-audit" (159850618179): same result, same database commit. |
+| 2. Coverage still collected and read by the gates | pass | `bin/rspec spec/models/trip_spec.rb spec/agent_loop spec/coverage`: 293 examples, 0 failures. It wrote a fresh `.resultset.json` and `coverage.json` (`simplecov_version` 1.3.3; `trip.rb` 18/18 lines). `bin/coverage-collate` read that partial result and failed it on the coverage floor (exit 2), as it should. CI job "RSpec" (159855059566) merged both legs: 6806/6920 lines, 1873/2016 branches, floor passed. |
+
+- Production bundle: simplecov is in the `:test` group only and is not resolved for default + production.
+- CI legs on this head: non-system 6776 examples, 0 failures, 98 pending; system 302 examples, 0 failures.
+- `Tests accompany code` and the four mutation jobs are green. Changed-lines coverage is green but had nothing to judge ("No changed executable lines in scope"); that gate's own specs are in the `spec/agent_loop` run above.
+- `bin/verify --fast` passes and `bin/spec-for` ran; both map 0 specs to a lockfile change.
+- Not run, not applicable: browser tour, `SPEC_CLOCK` runs, signed-out and mobile paths (no app change, no new specs). No commits made.
+- `CI gate` at 03:01 UTC: in progress, waiting on "XCUITest (app + dev server)". Every other check that ran succeeded. It must be green before merge.
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge
+
+Round 1, head `51216ccc40502d1fa5c3f9952f176438b7040717`, base `13624c0a`.
+
+- `bin/risk-score`: exit 0, tier low, 10 structural points (+10 dependencies, `Gemfile.lock`), 1 file, 2 lines.
+- Changed-line coverage: 100% (0/0, no executable changed lines); tier low needs 80%.
+- Gaps: none. Hard stops: none. Verdict not raised: a test-group patch bump, no app code, gate or threshold changed.
+- `CI gate` on the head: success (2026-12-25 03:15 UTC). No failed check run.
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (no Chrome here; system specs rely on `CI gate`): 6776 examples, 0 failures, 64 pending; lines 6804/6920 (98.32%), branches 1874/2016 (92.95%). An earlier run here was invalid (worktree had no built assets, `cannot load such file -- sassc`); it passed after `yarn build && yarn build:css`.
+- Before release: `main` has since moved to `311fea36` (PR 463), so the branch is behind. PR 463 does not touch `Gemfile.lock` and GitHub reports the PR mergeable; the catch-up (workflow step 7) needs its own `CI gate` and re-score on the new head.
 
 ## Log
 - 2026-12-25 orchestrator: created from the red bundle-audit job on PR 462
