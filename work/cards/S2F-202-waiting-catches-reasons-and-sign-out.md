@@ -239,17 +239,20 @@ Not checked: the iOS app itself (the card is `ios: false`), Safari, a real phone
 Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-qa/`.
 
 ## Risk
-Verdict: auto_merge (holds only if `CI gate` finishes green on 6ab2e3d8; it had not finished when scored)
+Verdict: auto_merge (holds only if `CI gate` finishes green on 229bb48e; it was still running when scored)
 
-Round 1, 2026-12-25, head 6ab2e3d8 on main 69c80252. `bin/risk-score`: exit 0.
+Round 2, 2026-12-25, head 229bb48e on main 0c253af5. `bin/risk-score`: exit 0.
 
 - **Tier:** medium, 25 structural points (size 25: 21 files, 1253 lines). No other factor.
 - **Changed-line coverage:** Ruby 100% as the script reports it (0 of 0 executable lines; the tier needs 90%). The script does not count JavaScript, so `bin/changed-lines-coverage --only js` was run too: lines 75 of 75, branch arms 98 of 98.
+- **Coverage data reused:** the specs were not run again. Both figures come from the worktree's data from round 1's run on 6ab2e3d8. `bin/risk-score` accepted it for this head (it does not itself check which commit the data came from).
 - **Gaps:** none.
-- **Hard stops:** none. Sign-out and account deletion clear only the phone's own waiting catches, as criterion 5 asks; no server data is deleted. The `application.js` limit in `script/bundle_budget.mjs` (165,000 to 165,600) is within the card's Judge line (never above 165,700), and that file is not a `gate_integrity` path. No raise.
-- **Diff identity:** same. The branch's diff against 69c80252 is identical to 01f1bd96's diff against 13624c0a (only `index` lines ignored; no line numbers moved). The tree of 6ab2e3d8 is exactly git's own merge of 01f1bd96 and 69c80252. `bin/catch-up-check`: clean, exit 0.
-- **Local specs:** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 6789 examples, 0 failures, 64 pending. System specs were left out under the cloud-session rule and rest on CI. Vitest 473 of 473.
-- **CI on 6ab2e3d8:** no failed or cancelled check. RSpec (system and non-system), Playwright, Vitest, changed JS lines, Brakeman + bundle-audit and the rest that ran passed. **Still open:** `XCUITest (app + dev server)` is queued, so `CI gate` is in progress. If either fails, the verdict is `red`.
+- **Hard stops:** none. Round 1's reading of sign-out, account deletion and the `application.js` limit stands. No raise.
+- **Identity:** same. The branch's diff against 0c253af5 is byte-identical to 6ab2e3d8's against 69c80252. 6ab2e3d8 and 229bb48e do not differ outside `work/`. `bin/catch-up-check`: clean, exit 0.
+- **Local specs (round 1, on 6ab2e3d8):** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 6789 examples, 0 failures, 64 pending. System specs were left out under the cloud-session rule and rest on CI. Vitest 473 of 473.
+- **CI on 229bb48e** (05:04 UTC): `CI gate` in progress. No failed or cancelled check. Brakeman + bundle-audit, gitleaks, ESLint + tsc, ERB lint and Tests accompany code passed. RSpec, Playwright, Vitest and the others are still running; `XCUITest (app + dev server)` is queued. If any of them or the gate fails, the verdict is `red`.
+
+History: round 1, 6ab2e3d8 on 69c80252: auto_merge/medium (25 points), pending `CI gate`, whose XCUITest got no Mac runner.
 
 ## Privacy
 - 2026-12-25 privacy-auditor on a2e98804..bfc0ea3d: 0 high, 0 medium, 4 low. No second angler sees or sends the first one's catches. LOW 1: "Delete account" that ends in a redirect to sign-in or to the terms clears the queue though nothing was deleted (sign_out.js:22-29), same as review finding 1, being fixed. LOW 2: entries stay on the phone after an expired session, a deletion from another device, or a lost sign-out reply; no age limit (I-183). LOW 3: a logbook tab left open still shows its own angler's card; accepted, criterion 2 needs it. LOW 4: tests for LOW 1 and a real stale-token sign-out.
