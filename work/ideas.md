@@ -855,6 +855,28 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone); the form must still read only the angler's own catches and spots. Touches schema: no. iOS: no.
 
+## I-171: Retire flag want_to_try_spots
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `want_to_try_spots` (the "Haven't fished it yet (want to try)" mark on own spots, its chip and the My Spots filter) has been on for everyone since 2026-12-21T07:12:24Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-24 07:12Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 43a3cb5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove `WantToTry.enabled?` and its uses: app/services/want_to_try.rb (`chip?` keeps the owner rule, `clear_for_catch!` keeps the ownership subquery), app/controllers/spots_controller.rb (the filter keeps its `@tab == 'mine'` guard; `want_to_try` is always permitted), app/views/spots/index.html.erb and app/views/spots/_form.html.erb. Drop the flag wording in the comments of app/services/want_to_try.rb and app/views/admin/dashboard/_want_to_try.html.erb and in docs/app_map.yml. Remove the flag-off examples and `FeatureFlag` stubs in spec/services/want_to_try_spec.rb and spec/requests/ (want_to_try, want_to_try_catch, bite_mode, spots, admin), and keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the feature, the column and the /admin panel.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
+
+## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
+- Kind: polish
+- Source: release
+- Status: new
+- Problem: (1) at the end of the Edit Catch page on a 390x844 phone, the "Delete catch" button is about half covered by the bottom nav (button y 756-796, nav from about 778). (2) After deleting a catch or a spot from its edit page on the web, the angler stays on the edit page with its content removed and a "Back to ..." link to the deleted record (404), plus a short toast. `destroy.turbo_stream.erb` only removes the card, which suits a list but not an edit page.
+- Why anglers would use it: the delete button should be fully visible, and after deleting they should land on their logbook or My Spots.
+- Evidence: flag-rollout anglers review of `delete_confirm` off -> admins, 2026-12-24, in the running app on phone and desktop. Not caused by that flag: a spot delete with the flag off ends on the same page.
+- Proposal: enough bottom space on the edit pages to clear the nav; after a delete from an edit or show page go to the list (`catches_path`, `spots_path`, `trips_path`) with the notice, and keep the in-place removal for deletes from a list. Check trips too. System specs for both, phone and desktop.
+- Value: medium  ·  Effort: S
+- Risks: the iOS shell has its own way back after a delete (`refresh_or_respond_with_success`); leave it as it is. Touches schema: no. iOS: check only.
+
 ## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
 - Kind: polish
 - Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
@@ -1377,7 +1399,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: extend the cop to push/next with a negative argument. gate_integrity (Scott).
 
 ## I-126: Order-dependent spec failures from leftover Redis-outage clients and unordered Spot.near
-- Source: S2F-184 dev/review (2026-12-22). `spec/sentry/request_reporting_spec.rb:138` sees an extra Redis::CannotConnectError event after an earlier Redis-outage example (seed 61375). Related to I-120.
+- Source: S2F-184 dev/review (2026-12-22). `spec/sentry/request_reporting_spec.rb:138` sees an extra Redis::CannotConnectError event after an earlier Redis-outage example (seed 61375). Related to I-120. Seen again in S2F-205 QA (2026-12-24, seed 54472): `spec/sentry/request_reporting_spec.rb:140`, with and without that card's new examples, and once `spec/sentry/error_context_spec.rb:84`; the extra event was not confirmed to be the Redis one.
 - Proposal: reset the Redis client / Rack::Attack store after outage examples in a shared after hook.
 
 ## I-127: SSRF guard treats other reserved 0000::/8 addresses as public
@@ -1574,7 +1596,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-156: A delayed bite-mode save that lands after its own undo still logs the fish
 - Kind: health
 - Source: reviewer (S2F-201, PR 446)
-- Status: new
+- Status: carded (covered by S2F-205, with I-162; refiner 2026-12-24)
 - Problem: with the offline catch queue, a create request that is stuck in the network can reach the server after the undo for the same fish. The undo finds nothing to remove, then the create saves the fish the angler took back.
 - Evidence: listed as a known limit in S2F-201's `## Dev` and confirmed by its reviewer on 2026-12-23. No report from an angler; the flag is off.
 - Proposal: keep a short-lived server record of undone client UUIDs and answer a later create for one of them as already undone. Needs one additive table or column, so a migration card.
@@ -1635,7 +1657,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-162: A catch the angler deleted can come back when the phone sends it again
 - Kind: health
 - Source: qa and privacy-auditor (S2F-201, PR 446)
-- Status: new
+- Status: carded (S2F-205; refiner 2026-12-24) · was: picked (judge 2026-12-24, score 3.9)
 - Problem: with the offline queue on, the server saves a fish but the reply is lost, the angler deletes that catch, and the phone then sends it again. The server knows a client UUID only while its catch exists, so it logs the fish a second time.
 - Evidence: QA on 2026-12-24 (head 3dadace3): 4 of 4 on one phone with every reply dropped, 2 of 2 with the delete made on another device. With normal signal on the same phone it does not happen. app/services/client_catch.rb:31. The flag is off.
 - Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
@@ -1650,3 +1672,63 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: count through `Comment.visible_to(viewer)` (batched in `CommentPreload`, no per-card query), with request specs in both block directions.
 - Value: low · Effort: S
 - Risks: N+1 on feed cards if not batched.
+
+## I-180: The same species tapped again right after a page load logs two fish
+- Kind: health
+- Source: qa (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on, the same species tapped twice within 3 seconds with a page load in between logs two fish. Queue requests skip the server's 3-second rule, and the page forgets its taps on a reload. With the queue off it logs one.
+- Evidence: QA on 2026-12-24 (head 7572127c): 4 of 4 with the queue on, about 1 second apart; 0 of 4 with it off. Undo last removes the extra fish. No test covers it.
+- Proposal: seed the page's double-tap check from the newest fish the phone just kept or sent.
+- Value: low  ·  Effort: S
+- Risks: must not swallow two real fish of one species.
+
+## I-181: Undo last stays enabled in bite mode when the last fish was deleted elsewhere
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: with the offline queue on, an open bite page resends a fish that was deleted on another page or device. The page says "No fish yet this session" but Undo last is still enabled; the first tap removes nothing.
+- Evidence: seen in Chromium on 2026-12-24 (head 5726f67a). No catch is lost. Related to I-157.
+- Proposal: when the server confirms a fish that no longer exists, drop it from the page's undo list.
+- Value: low  ·  Effort: S
+- Risks: none beyond the undo journeys. Fix with I-157, before `offline_catch_queue` goes past admins.
+
+## I-182: The "bite mode: log three fish" journey only passes with the offline queue flag on
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: `e2e/journeys.spec.ts:1924` expects a disabled Undo last button, which exists only with `offline_catch_queue` on. CI turns every flag on, so today's page (flag off, what anglers see) has no such journey.
+- Evidence: fails with the flag off, on main too (2026-12-24). With that line changed it passes 2 of 2.
+- Proposal: run that journey for both flag states until the flag is retired.
+- Value: medium  ·  Effort: S
+- Risks: none, test only.
+
+## I-183: Waiting catches can stay on a phone for good when the angler never signs in again
+- Kind: health
+- Source: privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: a successful sign-out or account deletion on the phone clears its waiting catches. An expired session, a deletion from another device or by an admin, or a sign-out whose reply was lost does not, and nothing ages them out. An entry holds the angler id, species, spot id, bait, size and time; no coordinates, spot name or notes.
+- Evidence: read in app/javascript/offline_queue/queue.js on 2026-12-25 (head bfc0ea3d). No page shows them to another angler.
+- Proposal: drop entries of any angler once they are far too old to send (for example 30 days), on page load.
+- Value: low  ·  Effort: S
+- Risks: must never drop a fish its angler could still send or read about.
+
+## I-184: An undone catch can stay in the logbook when the angler signs out before the undo is sent
+- Kind: health
+- Source: reviewer and privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: sign-out clears the phone's queue, including undos not yet sent, and its warning does not count them. If the server had saved that catch, it stays in the logbook.
+- Evidence: by reading sign_out.js on 2026-12-25; not reproduced. No fish is lost.
+- Proposal: send pending undos before clearing, or count them in the warning.
+- Value: low  ·  Effort: S
+- Risks: sign-out must still work without signal.
+
+## I-185: Heroku can release main before the iPhone tests and the CI gate have finished
+- Kind: health
+- Source: release-watcher (S2F-206, PR 464)
+- Status: new
+- Problem: production is meant to wait for main's checks, but v305 went out while two of them were still open. A red result there would have come after the deploy.
+- Evidence: 69c80252 was released at 03:52Z on 2026-12-25. Its CI gate check shows a start at 03:59Z, and its iPhone tests were still waiting for a Mac runner at 04:29Z. Why Heroku didn't wait is not verified; the guess is that it only counts checks that already exist.
+- Proposal: compare the times of recent releases with their gates, then decide with Scott whether to make the gate appear earlier or to rely on the merge rule.
+- Value: medium  ·  Effort: S
+- Risks: touches CI and deploy settings, so Scott decides (gate_integrity).
