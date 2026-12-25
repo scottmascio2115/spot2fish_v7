@@ -1,7 +1,7 @@
 ---
 id: S2F-202
 title: See which catches are waiting, why one couldn't send, and get a warning before signing out
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-202-waiting-catches-reasons-and-sign-out
 depends_on: [S2F-201]
@@ -187,6 +187,17 @@ Review-only principles: 1 ok, 2 n/a, 3 ok, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 
 Earlier rounds:
 - Round 2, 2026-12-25, ebfea571: changes, 2 findings (a post holding the marker's letters could pass for a deleted account; `:allow_n_plus_one` with no reason). The server renders the marker only for Devise's `destroyed` notice; another tab taking that notice first leaves the queue on the phone, the safe side (I-183); the marker exposes nothing about the angler.
 - Round 1, 2026-12-25, bfc0ea3d: changes, 3 findings (a refused account deletion cleared the queue; no e2e for criterion 4; `CI gate` red because XCUITest got no runner). Sign-out failures, Remove, the edited S2F-201 assertions, the budget and eight deliberate breaks were checked with no finding. An undo dropped at sign-out was left as an idea (I-184).
+
+## Conflicts
+Verdict: resolved. Merge fd798d6f (parents eb667975 and main 13624c0a, PR 461 / S2F-205), pushed. No textual conflict, no hand edit.
+- `docs/app_map.yml` changed on both sides: S2F-205 added its files and "Deleted stays deleted", this card added its files and "Waiting catches". Git kept both.
+- No contradiction in rules. S2F-205 adds no JSON status or code: a deleted catch answers 200 `already_saved`, and an undo with nothing to remove still answers 200 `removed`. The phone drops the fish on both, so it does not wait forever and is not sent again.
+- **One wrong message, not fixed here (needs app code).** `app/javascript/controllers/offline_waiting_controller.js:34` and `:39`: when the open logbook resends a catch that was saved, lost its reply and was then deleted elsewhere, the card says "1 sent. Refresh to see them in your logbook." It is not in the logbook. Seen on the real server, desktop and mobile. The phone cannot tell, because S2F-205 decided that JSON never says a catch was deleted; neutral wording would fix it. `application.js` has 5 B left under its limit.
+- Smaller, same cause: on an open bite page such a fish counts as saved (`offline_bite_controller.js:68`), so one press of "Undo last" does nothing visible. No other fish is removed.
+- Checks on fd798d6f: `bin/verify --fast` 3285 examples, 0 failures (64 pending); both cards' specs 460, 0 failures; Vitest 472; `application.js` 165.6 kB of 165.6; `bin/e2e` waiting catches, bite mode offline, account deletion, signing out: 52 passed, desktop and mobile.
+- `CI gate` will be red on fd798d6f: "Brakeman + bundle-audit" fails on three simplecov 1.3.2 advisories (fixed in 1.3.3) in the ruby-advisory-db updated 2026-12-25 01:59 UTC. Not from this merge; it needs a gem bump on main, then another catch-up.
+
+Catch-up: clean (`bin/catch-up-check` exit 0; "registry docs/app_map.yml changed on both sides: allowed"). Old base a2e98804, old head eb667975, new main 13624c0a, new head fd798d6f.
 
 ## QA
 Verdict: pass

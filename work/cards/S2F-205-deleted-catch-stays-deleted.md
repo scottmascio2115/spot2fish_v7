@@ -1,7 +1,7 @@
 ---
 id: S2F-205
 title: A catch you deleted stays deleted when your phone sends it again
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-162             # also covers I-156
 branch: card/S2F-205-deleted-catch-stays-deleted
 depends_on: [S2F-200]   # released; does not wait for S2F-201 to S2F-203
@@ -278,3 +278,13 @@ Old base `1b987bb3cc8cda39734710af5d2a2e19151c9dcf`, old head `d71420a54cc15c69c
 
 ## Release
 - 2026-12-24 23:09Z releaser: NOT merged. The pre-merge checks held on 5726f67a (main a2e98804, slot free), but the Claude Code auto mode classifier denied the merge command for PR 461 ([Destructive or Unwanted Actions]). Not retried. Production: Heroku v303, commit a2e98804c0bee2e1d055304b4944cdc014bd84ba (the rollback target if it is merged while that is still live). Code-only rollback: never run db:rollback for this migration; keep `offline_catch_queue` off.
+
+### Release watch, 2026-12-25 (the 23:09Z line above is superseded: Scott merged PR 461)
+- Status: released
+- Merge: `13624c0a42f3df7bfe2505501fd1fb7da38d391f`, PR 461, merged by Scott at 01:36:41Z.
+- Heroku: v304, succeeded and current, live 01:40:21Z. Previous v303 (commit a2e98804, a config release for FEATURE_CATCH_SHARE_LINK).
+- Post-deploy gate: success, first attempt, 01:40:45Z to 01:42:42Z (26 curl checks, 76 browser tests). `/up/ready` was 200 with every dependency ok at 01:41:05Z. https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51703456962
+- Sentry watch: healthy, no reasons. 4 checks, the last window ending 02:13:17Z; each check read from 01:40:21Z. A separate read at 02:13Z showed 0 unresolved issues first seen in the last 60 minutes, 0 for this commit and 0 seen in the last 60 minutes.
+- Flag: `offline_catch_queue` off (its config var is not set). Nothing was changed.
+- Undone: nothing. No rollback, no fix idea.
+- Not checked: a live `/up/ready` after the gate (this session's network policy does not allow the app host); the daily prune task, which had not come due during the watch; logging or deleting a catch in production (the gate does not write catches). `monitor.yml` last ran before the release (2026-12-24 17:54Z, green).

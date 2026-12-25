@@ -716,3 +716,6 @@ the bottom. Format:
 - 2026-12-25 01:15Z orchestrator: S2F-202 review round 2: changes (review 2): the deletion marker is matched as plain letters, so a post containing them can fake it; an unneeded :allow_n_plus_one tag.
 - 2026-12-25 01:42Z orchestrator: S2F-202 review round 3 approves eb667975, CI gate green. QA, visual and a privacy re-read run side by side.
 - 2026-12-25 02:06Z orchestrator: Scott merged PR 461 as 13624c0a (01:36Z), live v304, post-deploy gate passed; Sentry watch running. S2F-202 passed QA, visual and the privacy re-read on eb667975; next is its catch-up on 13624c0a.
+- 2026-12-25 02:14Z release-watcher: S2F-205 released (13624c0a, Heroku v304): post-deploy gate passed, Sentry watch healthy to 02:13Z, no rollback; offline_catch_queue stays off.
+- 2026-12-25 02:27Z orchestrator: new simplecov advisories turn every CI run red. Created S2F-206 (lockfile bump to 1.3.3 only); it goes ahead of 419 and 462, agreed with the test-suite thread.
+- 2026-12-25 02:27Z orchestrator: S2F-202 caught up on 13624c0a (fd798d6f, clean). One line goes back to the developer: "Refresh to see them in your logbook." is wrong when a sent catch had been deleted elsewhere, and unclear next to refused catches (QA minor 1).
