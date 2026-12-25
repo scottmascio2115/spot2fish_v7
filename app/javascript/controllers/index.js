@@ -49,6 +49,9 @@ application.register("geolocation", GeolocationController)
 import InfiniteScrollController from "./infinite_scroll_controller"
 application.register("infinite-scroll", InfiniteScrollController)
 
+import LightTimesController from "./light_times_controller"
+application.register("light-times", LightTimesController)
+
 import LightboxController from "./lightbox_controller"
 application.register("lightbox", LightboxController)
 

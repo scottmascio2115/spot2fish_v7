@@ -2323,6 +2323,54 @@ test.describe('angler journeys', () => {
     await expect(panel).toContainText("You've logged 1 here");
   });
 
+  // S2F-220 (spot_light_times): the server works out the moments, the page
+  // shows them in the phone's own zone. The server clock is real, so each text
+  // is compared with its own datetime attribute formatted for that zone.
+  test('light and moon: today and tomorrow in the phone\'s time zone', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers } = await seedAnglers(run, [{ key: 'owner' }, { key: 'chicago' }, { key: 'tokyo' }]);
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.owner.id, name: `Dawn Bay ${run}`, lat: 46.87, long: -94.42,
+      visibility: 'public_spot', city: 'Stubhaven', state: 'Minnesota' });
+    const plain = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+
+    const clocks: Record<string, string>[] = [];
+    for (const [angler, timeZone] of [[anglers.chicago, 'America/Chicago'], [anglers.tokyo, 'Asia/Tokyo']] as const) {
+      const page = await signedInPage(browser, angler, { timezoneId: timeZone });
+      const dateThere = (date: Date) => date.toLocaleDateString('en-US', { timeZone });
+      const before = dateThere(new Date());
+      await page.goto(`/spots/${spot.id}`);
+      const card = page.locator('#light_times');
+      await expect(card.getByText("Times are in your device's time zone.")).toBeVisible();
+      const days = card.locator('[data-noon]:visible');
+      await expect(days).toHaveCount(2);
+      await expect(days.nth(0)).toContainText('Today');
+      await expect(days.nth(1)).toContainText('Tomorrow');
+      for (const label of ['First light', 'Sunrise', 'Sunset', 'Last light', /[A-Z][a-z]+ [a-z]+, about \d+% lit/]) {
+        await expect(days.nth(0)).toContainText(label);
+        await expect(days.nth(1)).toContainText(label);
+      }
+      // Today is the date on this phone (either one, if midnight just passed).
+      const noon = new Date((await days.nth(0).getAttribute('data-noon')) as string);
+      expect([before, dateThere(new Date())]).toContain(dateThere(noon));
+
+      const shown = Object.fromEntries(await card.locator('time').evaluateAll((times) =>
+        times.map((time) => [(time as HTMLTimeElement).dateTime, time.textContent])));
+      expect(Object.keys(shown).length).toBeGreaterThanOrEqual(8);
+      for (const [moment, text] of Object.entries(shown)) {
+        expect(plain(text), `${moment} in ${timeZone}`)
+          .toBe(plain(new Date(moment).toLocaleTimeString('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })));
+      }
+      clocks.push(shown);
+      await expectFitsScreen(page);
+    }
+
+    // The same moments, read on two phones, are different clock times.
+    const [chicago, tokyo] = clocks;
+    const shared = Object.keys(chicago).filter((moment) => moment in tokyo);
+    expect(shared.length).toBeGreaterThan(0);
+    for (const moment of shared) expect(plain(chicago[moment])).not.toBe(plain(tokyo[moment]));
+  });
+
   // S2F-150 (personal_bests): the logbook marks the angler's best measured
   // catch of a species once there are two, and a save that beats it says so.
   test('personal bests: a bigger crappie says new personal best, its card gets the PB chip and the old one loses it', async ({ browser }, testInfo) => {
