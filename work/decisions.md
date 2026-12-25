@@ -753,3 +753,4 @@ the bottom. Format:
 - 2026-12-25 05:05Z orchestrator: S2F-202 caught up on 0c253af5 (PRs 465 and 459, work/ only) as 229bb48e; catch-up-check clean, own diff identical. Needs a green gate with XCUITest and a re-score.
 - 2026-12-25 05:06Z orchestrator: S2F-202 risk auto_merge/medium (25 points) on 229bb48e, on condition of a green gate. Scott was told on the 461 card that the remaining parts would be asked separately, so a card asks him to approve PR 462; no merge before his answer.
 - 2026-12-25 05:36Z orchestrator: S2F-202 on 229bb48e: CI gate red again only because GitHub had no Mac runner twice (05:04Z, 05:19Z); every other check passed. Stays in_checks. A fresh run comes from Scott re-running the job, or from the next catch-up after 419.
+- 2026-12-25 07:15Z orchestrator: Friday run builds S2F-220/221 (I-038, flag spot_light_times) and leaves S2F-202/203 here; its judge ruling on the application.js ceiling is noted on S2F-203.
