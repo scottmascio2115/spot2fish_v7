@@ -1,7 +1,7 @@
 ---
 id: S2F-205
 title: A catch you deleted stays deleted when your phone sends it again
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-162             # also covers I-156
 branch: card/S2F-205-deleted-catch-stays-deleted
 depends_on: [S2F-200]   # released; does not wait for S2F-201 to S2F-203

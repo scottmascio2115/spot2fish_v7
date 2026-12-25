@@ -162,6 +162,8 @@ Red first (commit da538974, before the app code; unit runs used empty stubs for 
 Files: `app/javascript/offline_queue/{queue,sender,reasons,sign_out}.js`, `offline_bite_controller.js`, `offline_waiting_controller.js`, `controllers/index.js`, `application.js`, `catches/{index,_waiting}.html.erb`, `script/bundle_budget.mjs`, `docs/app_map.yml`, and the specs. `bite_mode/show.html.erb` needed no change.
 Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-*.png` (phone and desktop). The catches in them were planted on the phone's storage.
 
+**Re-read of bfc0ea3d..eb667975 (2026-12-25): 0 high, 0 medium, 1 low.** The first audit's LOW 1 is closed. New LOW, accepted: after a real deletion, waiting catches can stay on the phone if the tab never gets the deletion notice. No other angler sees or sends them (see I-183). The marker and the page parsing expose nothing.
+
 ## Review
 Verdict: approve
 
@@ -186,5 +188,64 @@ Earlier rounds:
 - Round 2, 2026-12-25, ebfea571: changes, 2 findings (a post holding the marker's letters could pass for a deleted account; `:allow_n_plus_one` with no reason). The server renders the marker only for Devise's `destroyed` notice; another tab taking that notice first leaves the queue on the phone, the safe side (I-183); the marker exposes nothing about the angler.
 - Round 1, 2026-12-25, bfc0ea3d: changes, 3 findings (a refused account deletion cleared the queue; no e2e for criterion 4; `CI gate` red because XCUITest got no runner). Sign-out failures, Remove, the edited S2F-201 assertions, the budget and eight deliberate breaks were checked with no finding. An undo dropped at sign-out was left as an idea (I-184).
 
+## QA
+Verdict: pass
+
+Round 1, 2026-12-25, head eb667975 on main a2e98804. Every criterion was run in Chromium against the real test server, at desktop (1280) and phone (Pixel 7) size. No blocking findings.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. Logbook lists the waiting catches | pass | Card's journey and unit test. Own runs: 7 at once, and 30 at once (fits at 320 px); signal back gives "30 sent", 30 rows in the database. With nothing waiting the card is hidden, the logbook sits at the same height as without it, and nothing is sent. With `FEATURE_OFFLINE_CATCH_QUEUE=off` the card, the sending and the sign-out question still work, and bite mode is the old one. |
+| 2. Expired session, terms, stale page | pass | Card's journey and unit test. Own runs: terms withdrawn gives "Sign in again to send them.", the sign-in page says nothing, both sent once after signing in. A stale page gives "Reload this page to send them. You may need to sign in again."; both logged once. |
+| 3. Refused catches | pass | Card's journey and unit tests. Own run: all four refusals next to three good catches, real server answers. Three sent, four listed with their own reasons, none posted again after a reload; bite mode says "4 couldn't send: see your logbook." Remove: cancel, accept, by keyboard, and with no signal. Under review: waits, says so, sent on the next page load once cleared. Markup in a species name shows as text; no spot name shown. |
+| 4. More than 7 days ago | pass | Card's journey, unit test, and the request spec under all clocks. Own run in Los Angeles time: 2 minutes inside the limit was sent, 1 minute outside was not; species, local date and time, and the form link shown. |
+| 5. Sign-out and account deletion | pass | Card's journeys and unit tests. Own runs: "1 catch hasn't been sent yet. Sign out and lose it?"; it also asks when only refused catches are left; nothing waiting, no question; cancel keeps; a 500 keeps; accepting clears only that angler's; Back shows nothing. In the iOS variant (browser only) cancel, accept and deletion work. |
+| 6. Second angler on the phone | pass | Card's journey and unit test. Own run: the second angler signs in in the same tab and sees nothing. The first one's open logbook tab sends nothing, and after Refresh shows nothing. The second one deletes their account and the first one's two stay, then are sent once each when that angler signs in. |
+
+Runs on eb667975:
+- `bin/e2e`, the card's journeys with bite mode offline, account deletion and sign-out: 52 of 52. Own temporary journeys (11, both viewports; not committed): all pass. Some were rerun after mistakes in the scripts themselves, not in the app.
+- Vitest for the queue and both controllers: 144 of 144. `offline_catch_queue_spec.rb` and `catch_client_uuid_spec.rb`: 82 of 82, also with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+- `bin/verify --fast`: green (3236 examples, 0 failures, 64 pending). `bin/tests-accompany-code`: green. No file in `config/mutation.yml` is touched.
+- Browser specs from `bin/spec-for --list`: 46 of 47. `native_app_variant_spec.rb:53` (sign-out in the iOS variant) stays on `/menu` here. It fails the same way 6 of 6 on this branch and 6 of 6 on a2e98804, so this card did not cause it. It passes in CI, and the same flow passes in Playwright. Why it fails on this machine was not found.
+- `CI gate` on this head: green, with RSpec, Playwright, XCUITest and changed JS lines.
+
+Minor, not blocking:
+1. With refused and sent catches together the card reads "4 couldn't send. 3 sent" and then "Refresh to see them in your logbook.": "them" can be read as the refused ones.
+2. An `invalid` catch says "Log it by hand" but has no link to the form; only `too_old` has one, as the card asks.
+3. "Remove" and "Log it by hand" have no visible button shape on the green card. Left to `## Visual`.
+
+Not checked: the iOS app itself (the card is `ios: false`), Safari, a real phone, a screen reader. The refused and 30-catch cases were planted in the phone's storage in the app's own format; the server's answers were real. The lost reply is PR 461's.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-qa/`.
+
 ## Privacy
 - 2026-12-25 privacy-auditor on a2e98804..bfc0ea3d: 0 high, 0 medium, 4 low. No second angler sees or sends the first one's catches. LOW 1: "Delete account" that ends in a redirect to sign-in or to the terms clears the queue though nothing was deleted (sign_out.js:22-29), same as review finding 1, being fixed. LOW 2: entries stay on the phone after an expired session, a deletion from another device, or a lost sign-out reply; no age limit (I-183). LOW 3: a logbook tab left open still shows its own angler's card; accepted, criterion 2 needs it. LOW 4: tests for LOW 1 and a real stale-token sign-out.
+
+## Visual
+Verdict: pass
+
+Round 1, 2026-12-25, branch eb667975 against main a2e98804. No breakage. One weak spot in the look, for an idea (below).
+
+Covered:
+- Default page list plus bite mode, `/menu`, `/users/edit`, `/catches/new` and `/spots/8`, desktop and Pixel 7 (30 shots; `offline_catch_queue`, `bite_mode` and `personal_bests` on). Main compared with itself: 30 of 30. Branch against main, twice: 30 of 30 both times.
+- **Logbook with nothing waiting:** pixel for pixel main's at 360x640, 412x839, 768x1024 and 1280x800, light and dark, with catches and empty (16 of 16 files identical).
+- **Logbook card:** one, one with advice, one refused, six mixed and 30 catches, at 360x640, 390x664, 412x839, 768x1024 and 1280x800, light and dark, web and the iOS variant (its user agent in Chromium). Also on an empty logbook, after Remove, and with text at 130% and 200% (360x640) and 200% (1280x800). Includes a made-up 44-letter species name, longer than any seeded one.
+- **Bite mode:** 13 states of the waiting line at 360x640, 390x664, 412x839 and 1280x800, light and dark, web and iOS variant.
+- **Flash messages:** signed out, account deleted, wrong password, main and branch.
+- Most states were planted in the phone's storage. Waiting, sent, refused (`spot_gone`) and refreshed were also reached with real taps or the server's own answers at 360x640.
+
+Differences:
+- **intended:** the logbook card (criteria 1, 3, 4). Nothing leaves the card, is cut off or makes the page scroll sideways at phone width, enlarged text included. Long names wrap. The card goes away cleanly after the last Remove.
+- **intended:** the new bite mode texts (criterion 3). All fit in two lines, none is cut off, and the first species button stays at the same height in all 13 states.
+- **noise:** flash shots. The message has the same size, place and look. The page behind it differs in the angler count (25 or 26, from the test accounts deleted between runs), the scroll position on one phone shot, and faint pixels in the logo.
+
+Not breakage, worth an idea:
+- **"Remove" and "Log it by hand" do not look like buttons.** They are `m3-btn--tonal`, whose background is exactly the card's (light rgb(178, 223, 219), dark rgb(0, 105, 92)), so only indented bold text shows, in the colour of the species names. They work, are 40 px high and read well (6.8:1 light, 5.7:1 dark). Main already does this in the same card ("Dismiss" in `_share_recheck_note`, on purpose), so it is the app's present style and not a regression. Swapping to `outlined` or `text` is not a fix: their blue has 4.0:1 light and 3.8:1 dark here, under 4.5:1. It needs a small change to `.m3-next-step`, and `application.css` has 78 B left.
+- With 30 catches at 360 px the card is about 2,500 px tall and Refresh is at its end, ahead of the logbook. Every row is reachable.
+- At 360 px "AM"/"PM" often wraps alone to a second line. One waiting catch still reads "Reload this page to send them" (the card's own text).
+
+Already on main, not from this card: at 768 px the top navigation makes the logbook scroll sideways (1032 px wide on both).
+
+Not checked: the native iOS app and Safari (Chromium only), its own confirm dialog, map tiles (blocked here), a phone's own text-size setting (imitated by scaling every font size). Bite mode with enlarged text was left out (I-160).
+
+Screenshots: `tmp/visual/S2F-202/` in the orchestrator's checkout (not in git): `own/` (branch), `own-main/` (main), `sheet-*.png` (overviews), `sheet-btn.png` (the two buttons, now and with the other styles).
