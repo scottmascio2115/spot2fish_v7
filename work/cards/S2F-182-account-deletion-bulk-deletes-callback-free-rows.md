@@ -214,3 +214,4 @@ History: round 1 (2026-12-24): docs/app_map.yml, resolved. Round 2 (2026-12-25):
 - user_data_deletion hard stop still applies: Scott merges.
 
 Verdict: resolved
+- 2026-12-25 05:06Z orchestrator: clean catch-up onto 0c253af5 (only work/ changed on main) as 9b3d459b; card diff patch-id b59abb6d unchanged, so review and the hard_stop/high score carry over. Needs a green CI gate before Scott's press.
