@@ -1661,3 +1661,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: send pending undos before clearing, or count them in the warning.
 - Value: low  ·  Effort: S
 - Risks: sign-out must still work without signal.
+
+## I-185: Heroku can release main before the iPhone tests and the CI gate have finished
+- Kind: health
+- Source: release-watcher (S2F-206, PR 464)
+- Status: new
+- Problem: production is meant to wait for main's checks, but v305 went out while two of them were still open. A red result there would have come after the deploy.
+- Evidence: 69c80252 was released at 03:52Z on 2026-12-25. Its CI gate check shows a start at 03:59Z, and its iPhone tests were still waiting for a Mac runner at 04:29Z. Why Heroku didn't wait is not verified; the guess is that it only counts checks that already exist.
+- Proposal: compare the times of recent releases with their gates, then decide with Scott whether to make the gate appear earlier or to rely on the merge rule.
+- Value: medium  ·  Effort: S
+- Risks: touches CI and deploy settings, so Scott decides (gate_integrity).
