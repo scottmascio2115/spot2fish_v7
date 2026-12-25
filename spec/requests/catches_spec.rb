@@ -933,6 +933,28 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to redirect_to(spots_path)
         expect(flash[:alert]).to eq('Record not found')
       end
+
+      # S2F-205: every rule is in catch_client_uuid_spec.rb.
+      describe 'when the form that logged the catch is sent again' do
+        include ActiveSupport::Testing::TimeHelpers
+
+        around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+        it 'logs nothing and says the catch was deleted' do
+          form = { client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11',
+                   catch: { fish_id: fish.id, spot_id: spot.id, caught_at: '2026-12-21T09:00' } }
+          post catches_path, params: form
+          expect(flash[:notice]).to eq('Catch was successfully logged.')
+          delete catch_path(user.catches.sole)
+
+          expect { post catches_path, params: form }.not_to change(Catch, :count).from(0)
+
+          expect(response).to redirect_to(catches_path)
+          follow_redirect!
+          expect(response.parsed_body.at_css('.m3-snackbar').text)
+            .to include('This catch was deleted, so it was not logged again. To log it, start a new catch.')
+        end
+      end
     end
 
     # S2F-150 (flag personal_bests): the PB chip on the owner's own cards and
