@@ -264,6 +264,23 @@ RSpec.describe 'Account deletion', type: :request do
     expect(SpotReport.exists?(crew_report.id)).to be(true)
   end
 
+  # S2F-205: the foreign key takes the remembered UUIDs with the account. An
+  # INSERT while it is going would be work for nothing, so none may be sent.
+  it 'removes remembered catch uuids and writes none' do
+    create(:catch, :spotless, user: user, client_uuid: SecureRandom.uuid)
+    create(:catch, :spotless, user: user, client_uuid: SecureRandom.uuid).destroy!
+    theirs = create(:catch, client_uuid: SecureRandom.uuid).tap(&:destroy!)
+    expect(DeletedCatchUuid.pluck(:user_id)).to contain_exactly(user.id, theirs.user_id)
+
+    inserts = []
+    record = ->(*, payload) { inserts << payload[:sql] if payload[:sql].match?(/INSERT INTO "deleted_catch_uuids"/i) }
+    ActiveSupport::Notifications.subscribed(record, 'sql.active_record') { delete user_registration_path }
+
+    expect(User.exists?(user.id)).to be(false)
+    expect(inserts).to be_empty
+    expect(DeletedCatchUuid.pluck(:user_id, :client_uuid)).to eq([[theirs.user_id, theirs.client_uuid]])
+  end
+
   # S2F-182 QA: the bulk deletes are scoped to the deleted angler. Every row on
   # a delete_all table that belongs to two other anglers, including the
   # follow, block, like and recast that the deleted angler's crew made with

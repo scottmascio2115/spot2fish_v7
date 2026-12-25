@@ -45,10 +45,19 @@ class BiteModeSession
   end
 
   def summary
-    counts = tally
-    return 'No fish yet this session' if counts.empty?
+    return 'No fish yet this session' if tally.empty?
 
-    "#{counts.map { |name, count| "#{count} #{name}" }.join(', ')} this session"
+    "#{listed(tally)} this session"
+  end
+
+  # The summary for a place with `room` characters (S2F-201): all of it when it
+  # fits, else the total, as many species as fit and how many fish that leaves
+  # out, so the numbers always add up: "9 fish: 4 Bluegill, 2 Walleye, +3 more".
+  def short_summary(room)
+    return summary if tally.empty? || summary.length <= room
+
+    (tally.size - 1).downto(1).map { |shown| total_and_first(shown) }.find { |text| text.length <= room } ||
+      "#{fish_count(tally)} fish this session"
   end
 
   # The bait on the newest catch (by caught_at, then id) at this spot that
@@ -69,6 +78,15 @@ class BiteModeSession
   end
 
   private
+
+  def listed(counts) = counts.map { |name, count| "#{count} #{name}" }.join(', ')
+
+  def fish_count(counts) = counts.sum(&:last)
+
+  def total_and_first(shown)
+    first = tally.first(shown)
+    "#{fish_count(tally)} fish: #{listed(first)}, +#{fish_count(tally) - fish_count(first)} more"
+  end
 
   def spot_catches
     @user.catches.where(spot: @spot)
