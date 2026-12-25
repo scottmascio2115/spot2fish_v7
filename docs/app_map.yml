@@ -128,6 +128,7 @@ features:
       - app/assets/stylesheets/components/_bite-reports.scss
       - app/services/want_to_try.rb
       - db/migrate/20261219100000_add_want_to_try_to_spots.rb
+      - db/migrate/20261225100000_add_light_times_seen_at_to_user_spots.rb
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -158,6 +159,7 @@ features:
       - spec/requests/want_to_try_spec.rb
       - spec/requests/want_to_try_catch_spec.rb
       - spec/migrations/add_want_to_try_to_spots_spec.rb
+      - spec/migrations/add_light_times_seen_at_to_user_spots_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
       - spec/tasks/normalize_states_spec.rb
@@ -214,6 +216,9 @@ features:
       days around the spot's solar date from display_lat/display_long (never
       raw, never logged); light_times_controller picks the phone's today and
       tomorrow by data-noon and formats them. No time zone is ever guessed.
+      SpotsController#show records an owner shown the card (S2F-221,
+      LightTimes.mark_shown!: that user_spots row's light_times_seen_at, one
+      UPDATE, kept 48 hours, no updated_at bump), for the admin panel only.
 
   - id: trips
     name: Trips
@@ -958,7 +963,10 @@ features:
       flag-gated), and a "Personal bests" section (last 7 days: form catches,
       those with a length or weight, that share %, catches per angler who
       logged, plus a by-week table over the weekly-active-anglers weeks; counts
-      only, not flag-gated), and a "Shared catch signups" section (signups from
+      only, not flag-gated), a "Light and moon" section (last 7 days: anglers
+      shown the card on their own spot, how many logged a catch there the next
+      day, that share %; counts only, not flag-gated), and a "Shared catch
+      signups" section (signups from
       shared catch links in 7 days, all signups in 7 days, shared-link total,
       how many of that total were ever active; counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
@@ -1046,6 +1054,13 @@ features:
       admin/dashboard/_trip_forecast renders AdminMetrics#trip_forecast_stats
       (two aggregate queries, last 7 days, AnglerActivity.anglers and events;
       active_pct a whole percent, 0 with nobody shown).
+      Light and moon panel (S2F-221): admin/dashboard/_light_times, right after
+      the trip forecast panel, renders AdminMetrics#light_times_stats (one
+      aggregate query over user_spots.light_times_seen_at in the last 7 days,
+      AnglerActivity.anglers only, soft-deleted spots left out; the next day is
+      by the spot's solar date, inside a CASE because spots.long is not
+      validated) on every dashboard load, whatever the spot_light_times flag
+      stage. Counts only.
       Bite reports panel (S2F-092): admin/dashboard/_bite_reports, after the
       smart catch form panel, renders AdminMetrics#bite_report_stats (one
       aggregate query over spot_reports.created_at in the last 7 days,
