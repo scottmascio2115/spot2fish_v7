@@ -10,18 +10,18 @@
       <% days.each_with_index do |day, index| %>
         <%= tag.div class: 'col-6', hidden: [1, 2].exclude?(index),
                     data: { light_times_target: 'day', noon: day.noon.iso8601 } do %>
-          <p class="md-typescale-title-small mb-2" data-light-times-target="heading"><%= day.date.strftime('%a, %b %-d') %></p>
+          <p class="md-typescale-title-small mt-0 mb-2" data-light-times-target="heading"><%= day.date.strftime('%a, %b %-d') %></p>
           <% { 'First light' => day.first_light, 'Sunrise' => day.sunrise,
                'Sunset' => day.sunset, 'Last light' => day.last_light }.compact.each do |label, time| %>
-            <p class="mb-0"><%= label %> <time datetime="<%= time.iso8601 %>"><%= time.strftime('%H:%M UTC') %></time></p>
+            <p class="my-1"><%= label %> <time datetime="<%= time.iso8601 %>"><%= time.strftime('%H:%M UTC') %></time></p>
           <% end %>
           <% day.notes.each do |note| %>
-            <p class="mb-0"><%= note %></p>
+            <p class="my-1"><%= note %></p>
           <% end %>
-          <p class="mb-0"><%= day.moon %></p>
+          <p class="my-1"><%= day.moon %></p>
         <% end %>
       <% end %>
     </div>
-    <p class="text-muted mb-0" data-light-times-target="zone">Times are in UTC.</p>
+    <p class="text-muted mt-3 mb-0" data-light-times-target="zone">Times are in UTC.</p>
   </div>
 </div>
