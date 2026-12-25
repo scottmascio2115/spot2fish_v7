@@ -1,7 +1,7 @@
 ---
 id: S2F-202
 title: See which catches are waiting, why one couldn't send, and get a warning before signing out
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-202-waiting-catches-reasons-and-sign-out
 depends_on: [S2F-201]
@@ -85,7 +85,15 @@ S2F-201 never drops a waiting catch, but it doesn't say why one is stuck or prot
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/462
-Round 3, 2026-12-25, answers to `## Review` round 2.
+Round 4, 2026-12-25, one text (QA's wrong message).
+- Head 01f1bd96, on fd798d6f (main 13624c0a with S2F-205 merged in). Test commit first, then the fix.
+- **Changed:** after a send the logbook card says "Refresh to see your logbook." instead of "Refresh to see them in your logbook." It is true for a catch deleted elsewhere (answered `already_saved`), and "them" can no longer be read as the refused ones. The title still says "1 sent" in that case.
+- Test: new controller example "does not promise that a catch the server already had is in the logbook"; the two pinned texts updated. No journey or doc quoted the old line.
+- Red first: Vitest, 3 failed: `expected 'Refresh to see them in your logbook.' to be 'Refresh to see your logbook.'`
+- Checks on 01f1bd96: Vitest 473, `bin/verify --fast` (3285 examples, 0 failures), "waiting catches" journeys 22 of 22, desktop and mobile. `application.js` 165,590 B of 165,600; `application.css` 20,922 of 21,000.
+- `CI gate`: **red**, only for "Brakeman + bundle-audit": the simplecov 1.3.2 advisory GHSA-22cm-mw22-5p4v, being fixed on main under S2F-206. Every other check that applies passed, XCUITest, Playwright and RSpec included. Needs main merged in once S2F-206 lands.
+
+Round 3, 2026-12-25 (its head, CI result and budgets are replaced by the above), answers to `## Review` round 2.
 - Head eb667975 (main is still a2e98804). `CI gate`: **green**, XCUITest, Playwright and RSpec included.
 - Quick checks on eb667975: `bin/verify --fast` (3236 examples, 0 failures), Vitest (472), `bin/lint`, `bin/tests-accompany-code`, changed JS lines 75 of 75 and arms 98 of 98: green. `bin/e2e -g 'waiting catches|account deletion|signing out'`: 26 passed, desktop and mobile.
 - Budgets: `application.js` 165,595 B of 165,600 (limit unchanged; S2F-203 has 905 B left up to 166,500). `application.css` 20,922 of 21,000.
