@@ -87,9 +87,21 @@ describe("offline_waiting_controller", () => {
 
     await sender.wake()
     expect(title()).toBe("2 sent")
-    expect(advice()).toBe("Refresh to see them in your logbook.")
+    expect(advice()).toBe("Refresh to see your logbook.")
     expect(rows()).toEqual([])
     expect(element.hidden).toBe(false)
+  })
+
+  // Saved, its reply lost, then deleted from the logbook in another place: the
+  // server says already_saved, and the phone cannot know it is gone (S2F-205).
+  it("does not promise that a catch the server already had is in the logbook", async () => {
+    keep("Bluegill", { attempted: true, error: "http_500" })
+    await open()
+    server.next.push(({ body }) => reply(200, { client_uuid: body.client_uuid, result: "already_saved" }))
+    await sender.wake()
+    expect(title()).toBe("1 sent")
+    expect(advice()).toBe("Refresh to see your logbook.")
+    expect(currentQueue().list()).toEqual([])
   })
 
   it("one taken back on the server is not one sent", async () => {
@@ -124,7 +136,7 @@ describe("offline_waiting_controller", () => {
       queue.remove(never.uuid)
     })
     expect(title()).toBe("1 couldn't send. 1 sent")
-    expect(advice()).toBe("Refresh to see them in your logbook.")
+    expect(advice()).toBe("Refresh to see your logbook.")
     expect(rows()).toHaveLength(1)
   })
 
