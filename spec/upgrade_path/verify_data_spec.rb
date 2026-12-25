@@ -60,6 +60,7 @@ RSpec.describe UpgradePath::DataCheck do
     add_column(migrated, 'catches', 'client_uuid', nil)
     add_column(migrated, 'catches', 'sent_late', false)
     add_column(migrated, 'spots', 'want_to_try', false)
+    add_column(migrated, 'user_spots', 'light_times_seen_at', nil)
     migrated['solid_queue_jobs'] = table(%w[id], [])
     migrated['deleted_catch_uuids'] = table(%w[id user_id client_uuid deleted_at], [])
     migrated
