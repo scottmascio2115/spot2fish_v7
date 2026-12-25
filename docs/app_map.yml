@@ -98,6 +98,9 @@ features:
       see a chip on their own card and spot page, and filter My Spots to their
       scouting list (flag want_to_try_spots); the first catch they log there
       takes it off the list and says so.
+      Light and moon card on the spot page: today's and tomorrow's first light,
+      sunrise, sunset, last light and moon in the phone's time zone (flag
+      spot_light_times).
     routes: [/spots, /spots?filter=want_to_try, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
@@ -109,9 +112,11 @@ features:
       - app/jobs/geocode_spot_job.rb
       - app/services/location_geocoder.rb
       - app/services/spot_patterns.rb
+      - app/services/light_times.rb
       - app/helpers/spots_helper.rb
       - app/views/spots/**
       - app/javascript/controllers/map_controller.js
+      - app/javascript/controllers/light_times_controller.js
       - app/javascript/controllers/geolocation_controller.js
       - app/javascript/controllers/place_search_controller.js
       - app/javascript/controllers/spot_search_controller.js
@@ -145,6 +150,9 @@ features:
       - spec/services/location_geocoder_spec.rb
       - spec/services/spot_patterns_spec.rb
       - spec/requests/spot_patterns_spec.rb
+      - spec/services/light_times_spec.rb
+      - spec/requests/spot_light_times_spec.rb
+      - spec/javascript/controllers/light_times_controller.test.js
       - spec/migrations/add_spot_patterns_seen_at_to_users_spec.rb
       - spec/models/spot_report_spec.rb
       - spec/migrations/create_spot_reports_spec.rb
@@ -206,6 +214,12 @@ features:
       3, not under review, no blocks) is the only reader for other anglers.
       spots/show renders spot_reports/_crew from it (avatars preloaded; no
       coordinates, map, address or spot link; SpotsController#show unchanged).
+      Light and moon (S2F-220): LightTimes.visible_to? (flag + a position on
+      the map) decides the card, asked from spots/show because a refused bite
+      report renders that template too. LightTimes.for_spot works out four UTC
+      days around the spot's solar date from display_lat/display_long (never
+      raw, never logged); light_times_controller picks the phone's today and
+      tomorrow by data-noon and formats them. No time zone is ever guessed.
 
   - id: trips
     name: Trips

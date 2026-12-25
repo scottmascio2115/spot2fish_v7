@@ -59,7 +59,7 @@ export function isMobile(testInfo: TestInfo): boolean {
 const LOCAL_HOSTS = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
 
 export type ThirdParty = 'refuse' | 'hang';
-export type VisitorOptions = { thirdParty?: ThirdParty; userAgent?: string; seen?: string[] };
+export type VisitorOptions = { thirdParty?: ThirdParty; userAgent?: string; timezoneId?: string; seen?: string[] };
 
 async function keepTrafficLocal(context: BrowserContext, mode: ThirdParty, seen?: string[]): Promise<void> {
   await context.route((url) => !LOCAL_HOSTS.test(url.href) && /^(https?|wss?):$/.test(url.protocol), (route) => {
@@ -78,6 +78,7 @@ export async function newVisitor(browser: Browser, options: VisitorOptions = {})
     storageState: { cookies: [], origins: [] },
     extraHTTPHeaders: { 'X-Forwarded-For': address },
     ...(options.userAgent ? { userAgent: options.userAgent } : {}),
+    ...(options.timezoneId ? { timezoneId: options.timezoneId } : {}),
   });
   await keepTrafficLocal(context, options.thirdParty ?? 'refuse', options.seen);
   return context;
