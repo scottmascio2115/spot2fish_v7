@@ -752,3 +752,4 @@ the bottom. Format:
 - 2026-12-25 04:58Z releaser: records PR 465 merged as 372ab17b (04:53Z), live v306, post-deploy gate passed; no Sentry watch (rule 12). Next: PR 459 (ideas only, test-suite thread), then S2F-202 catches up on both.
 - 2026-12-25 05:05Z orchestrator: S2F-202 caught up on 0c253af5 (PRs 465 and 459, work/ only) as 229bb48e; catch-up-check clean, own diff identical. Needs a green gate with XCUITest and a re-score.
 - 2026-12-25 05:06Z orchestrator: S2F-202 risk auto_merge/medium (25 points) on 229bb48e, on condition of a green gate. Scott was told on the 461 card that the remaining parts would be asked separately, so a card asks him to approve PR 462; no merge before his answer.
+- 2026-12-25 05:36Z orchestrator: S2F-202 on 229bb48e: CI gate red again only because GitHub had no Mac runner twice (05:04Z, 05:19Z); every other check passed. Stays in_checks. A fresh run comes from Scott re-running the job, or from the next catch-up after 419.
