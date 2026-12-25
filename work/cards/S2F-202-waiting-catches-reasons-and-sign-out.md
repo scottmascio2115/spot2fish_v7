@@ -1,7 +1,7 @@
 ---
 id: S2F-202
 title: See which catches are waiting, why one couldn't send, and get a warning before signing out
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-202-waiting-catches-reasons-and-sign-out
 depends_on: [S2F-201]
@@ -176,24 +176,19 @@ Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-*.png` (phone a
 ## Review
 Verdict: approve
 
-Round 4, 2026-12-25, head 01f1bd96 on main 13624c0a. Findings: none. **Not ready to merge yet:** `CI gate` is red (below), and it must be green on the head that merges.
+Round 5, 2026-12-25, head d4ccc24c on main cd18eecd. Findings: none. `CI gate` had not finished when this was written (below); it must be green on the head that merges.
 
-- **Diff identity: same** for the merge fd798d6f (old a2e98804..eb667975, new 13624c0a..fd798d6f). `bin/catch-up-check` says clean. Compared by hand too, only line numbers in `docs/app_map.yml` differ, and the merge is exactly what git makes on its own, with no hand edit.
-- **After the merge** only `offline_waiting_controller.js:39` and its unit test changed.
-- **The new text is right.** "Refresh to see your logbook." promises nothing about a particular catch, so it holds for a catch deleted elsewhere and when "1 couldn't send. 1 sent" is the title. The two pinned texts were replaced by the new exact text, not loosened, and a new example covers `already_saved`. Test first (03921a93), then the fix. The old text is nowhere else in the repository.
-- **The phone handles every answer S2F-205 introduced.** Read `## Conflicts` against `client_catch.rb`, `client_catch_answers.rb`, `bite_mode_controller.rb` and `sender.js`; its table is right. No new JSON status or code:
-  - A deleted catch sent again: 200 `already_saved`, asked before suspension, spot, species and age, so it never becomes a "Couldn't send". The phone drops it.
-  - An undo with no catch there: 200 `removed`, and its create cannot land later. The phone drops it.
-  - A lock or database error is a 500: the fish stays and is tried again.
-  - The new "was deleted" notice is only for page forms, which the phone's queue does not send.
-- **Tried on the real server** in temporary journeys, both viewports: a tap saved with its reply lost, the catch deleted, then sent again from the logbook gave `already_saved`, "1 sent", the new text, an empty queue, and after Refresh no such catch. Undo of a tap that never arrived gave `removed` and logged nothing.
-- **Left as it is:** on an open bite page a catch deleted elsewhere counts as saved until "Undo last" is pressed once, which then changes nothing visible. No other fish is touched.
-- **Run on 01f1bd96:** the "waiting catches" and "bite mode offline" journeys, both viewports, 48 of 48; Vitest 473 of 473; 188 request and service examples of both cards; the budget script; `bin/app-map --check`.
-- **`CI gate` is red for one reason:** "Brakeman + bundle-audit", in its dependency scan, on three simplecov 1.3.2 advisories (GHSA-22cm-mw22-5p4v, GHSA-4cj5-hmwx-r888, GHSA-v34c-wjr3-v6v9). Brakeman itself has 0 warnings and this card changes no gem. S2F-206 has to clear all three. No other check is red; XCUITest, Playwright and RSpec passed.
+- **The branch's own diff is the approved one apart from the budget line.** `git diff 13624c0a 01f1bd96` and `git diff cd18eecd d4ccc24c`, compared line by line: only line numbers differ (`controllers/index.js`, `docs/app_map.yml`, `e2e/journeys.spec.ts`), plus the `application.js` entry in `script/bundle_budget.mjs`. `bin/catch-up-check` says not clean, for that entry and the two files both sides edit.
+- **No hand edits in the merges.** 229bb48e and 3c609656 are exactly what git makes on its own.
+- **The budget commit matches the ruling.** It changes one number and its comment, nothing else. Measured again: `application.js` is 165,790 B, so 165,800 is the next 100 and under 165,938. Main went from 164,097 to 164,335 with S2F-220 (238 B) and this card adds 1,455 B on top, as the comment and commit say. This card's code did not grow.
+- **S2F-220 does not get in the way.** Its controller only writes the texts of its own card on the spot page. It touches no queue, storage, form or request, and does not set `sender.page`. Both listen for `visibilitychange` independently. The two controllers are registered once each, under different names. Its change to `e2e/support/journey.ts` is an optional time zone that this card's journeys do not set.
+- **Run on d4ccc24c** in a separate worktree, since removed: Vitest 483 of 483; the request specs of the queue, client uuid and light times, 116 of 116; the budget script; `bin/app-map --check`. The browser journeys were not run again here: `## Conflicts` reports 50 of 50, and QA is running them on this head.
+- **`CI gate`: in progress**, read 10:47 UTC. No check has failed. Playwright, RSpec (system and non-system) and the Heroku buildpacks run are still going; XCUITest is queued. Brakeman + bundle-audit, the only red one in round 4, now passes.
 
 Review-only principles: 1 ok, 2 n/a, 3 ok, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at phone and desktop width), 12 ok
 
 Earlier rounds:
+- Round 4, 2026-12-25, 01f1bd96: approve. The new "Refresh to see your logbook." text is true for every case, and the phone handles every answer S2F-205 introduced, tried on the real server. `CI gate` was red only for the simplecov advisories that S2F-206 has since cleared.
 - Round 3, 2026-12-25, eb667975: approve. The page after a deletion is read as a document, so an angler's text cannot pass for the marker; parsing it ran and loaded nothing in Chromium. `application.js` has almost no room left under 165,600, so S2F-203 will have to raise the number.
 - Round 2, 2026-12-25, ebfea571: changes, 2 findings (a post holding the marker's letters could pass for a deleted account; `:allow_n_plus_one` with no reason). The server renders the marker only for Devise's `destroyed` notice; another tab taking that notice first leaves the queue on the phone, the safe side (I-183); the marker exposes nothing about the angler.
 - Round 1, 2026-12-25, bfc0ea3d: changes, 3 findings (a refused account deletion cleared the queue; no e2e for criterion 4; `CI gate` red because XCUITest got no runner). Sign-out failures, Remove, the edited S2F-201 assertions, the budget and eight deliberate breaks were checked with no finding. An undo dropped at sign-out was left as an idea (I-184).
@@ -219,48 +214,52 @@ History: 2026-12-25 merge fd798d6f (main 13624c0a, S2F-205), resolved, clean; it
 ## QA
 Verdict: pass
 
-Round 1, 2026-12-25, head eb667975 on main a2e98804. Every criterion was run in Chromium against the real test server, at desktop (1280) and phone (Pixel 7) size. No blocking findings.
+Round 2, 2026-12-25, head d4ccc24c on main cd18eecd. Every criterion was run again in Chromium against the real test server, at desktop (1280) and phone (Pixel 7) size. No blocking findings. `CI gate` had not finished on this head when this was written: it was waiting for XCUITest, and every other check that applies had passed.
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
-| 1. Logbook lists the waiting catches | pass | Card's journey and unit test. Own runs: 7 at once, and 30 at once (fits at 320 px); signal back gives "30 sent", 30 rows in the database. With nothing waiting the card is hidden, the logbook sits at the same height as without it, and nothing is sent. With `FEATURE_OFFLINE_CATCH_QUEUE=off` the card, the sending and the sign-out question still work, and bite mode is the old one. |
-| 2. Expired session, terms, stale page | pass | Card's journey and unit test. Own runs: terms withdrawn gives "Sign in again to send them.", the sign-in page says nothing, both sent once after signing in. A stale page gives "Reload this page to send them. You may need to sign in again."; both logged once. |
-| 3. Refused catches | pass | Card's journey and unit tests. Own run: all four refusals next to three good catches, real server answers. Three sent, four listed with their own reasons, none posted again after a reload; bite mode says "4 couldn't send: see your logbook." Remove: cancel, accept, by keyboard, and with no signal. Under review: waits, says so, sent on the next page load once cleared. Markup in a species name shows as text; no spot name shown. |
-| 4. More than 7 days ago | pass | Card's journey, unit test, and the request spec under all clocks. Own run in Los Angeles time: 2 minutes inside the limit was sent, 1 minute outside was not; species, local date and time, and the form link shown. |
-| 5. Sign-out and account deletion | pass | Card's journeys and unit tests. Own runs: "1 catch hasn't been sent yet. Sign out and lose it?"; it also asks when only refused catches are left; nothing waiting, no question; cancel keeps; a 500 keeps; accepting clears only that angler's; Back shows nothing. In the iOS variant (browser only) cancel, accept and deletion work. |
-| 6. Second angler on the phone | pass | Card's journey and unit test. Own run: the second angler signs in in the same tab and sees nothing. The first one's open logbook tab sends nothing, and after Refresh shows nothing. The second one deletes their account and the first one's two stay, then are sent once each when that angler signs in. |
+| 1. Logbook lists the waiting catches | pass | Journey "the logbook lists them until they are sent"; unit "renders nothing when empty". Own runs: with `offline_catch_queue` off the card, the sending and the sign-out question still work. |
+| 2. Expired session, terms, stale page | pass | Journey "an expired session keeps them..."; reasons unit tests. The withdrawn-terms run is round 1's. |
+| 3. Refused catches | pass | Journey "a spot that is gone doesn't block the rest"; reasons unit tests. Own run: one deleted elsewhere, one good and one refused together give "1 couldn't send. 2 sent", and only the good one is added to the log. "Under review" and the other refusals against the real server are round 1's. |
+| 4. More than 7 days ago | pass | Journey "one from more than 7 days ago..."; `catch_client_uuid_spec.rb` under all clocks. |
+| 5. Sign-out and account deletion | pass | Journeys "signing out warns first...", "deleting the account...", "an account deletion that an expired session refused...", "a post cannot pass...", "signing out from a stale page..."; sign_out unit tests. |
+| 6. Second angler on the phone | pass | Journey "a second angler on the phone never sees or sends them"; sender unit test. |
 
-Runs on eb667975:
-- `bin/e2e`, the card's journeys with bite mode offline, account deletion and sign-out: 52 of 52. Own temporary journeys (11, both viewports; not committed): all pass. Some were rerun after mistakes in the scripts themselves, not in the app.
-- Vitest for the queue and both controllers: 144 of 144. `offline_catch_queue_spec.rb` and `catch_client_uuid_spec.rb`: 82 of 82, also with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
-- `bin/verify --fast`: green (3236 examples, 0 failures, 64 pending). `bin/tests-accompany-code`: green. No file in `config/mutation.yml` is touched.
-- Browser specs from `bin/spec-for --list`: 46 of 47. `native_app_variant_spec.rb:53` (sign-out in the iOS variant) stays on `/menu` here. It fails the same way 6 of 6 on this branch and 6 of 6 on a2e98804, so this card did not cause it. It passes in CI, and the same flow passes in Playwright. Why it fails on this machine was not found.
-- `CI gate` on this head: green, with RSpec, Playwright, XCUITest and changed JS lines.
+Extra checks for this round (temporary journeys, both viewports, not committed):
+- **Deleted elsewhere, then sent again: pass.** The tap reached the server but its reply was lost; the catch was deleted from a second device; the phone sent it again from the logbook, bite mode and the spot page. Each time the server said `already_saved` and the queue emptied. The logbook says "1 sent. Refresh to see your logbook.", which is true. The catch did not come back on either device, also not when the same request was sent once more, nor when its spot had been deleted too.
+- **Light card and waiting card in one visit: pass.** Moving between the spot page and the logbook with in-app links, both cards are right. With no signal, Back and Forward show both pages from the browser's memory: today and tomorrow in local time, and "2 catches waiting". A new link with no signal opens the browser's own offline page, the same with nothing waiting; nothing is lost and the two are still waiting afterwards. When the signal returns on the spot page they are sent from there, once each. With `spot_light_times` off there is no light card.
+- **Bite mode: as before.** All 13 "bite mode offline" journeys pass at both sizes. With the flag off it is the old page and logs a tap.
+
+Runs on d4ccc24c:
+- `bin/e2e`, waiting catches, bite mode offline, light and moon, account deletion, sign-out: 54 of 54.
+- Vitest 483 of 483. The request and service specs of this card, S2F-205 and S2F-220: 151 of 151, also with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+- `bin/verify --fast`: green (3287 examples, 0 failures, 64 pending). Browser specs from `bin/spec-for --list`: 47 of 47, including `native_app_variant_spec.rb:53`, which failed on this machine in round 1.
+- `bin/tests-accompany-code`, `bin/app-map --check` and `yarn budget`: green.
 
 Minor, not blocking:
-1. With refused and sent catches together the card reads "4 couldn't send. 3 sent" and then "Refresh to see them in your logbook.": "them" can be read as the refused ones.
-2. An `invalid` catch says "Log it by hand" but has no link to the form; only `too_old` has one, as the card asks.
-3. "Remove" and "Log it by hand" have no visible button shape on the green card. Left to `## Visual`.
+1. If the catches are sent while another page is open, pressing Back shows the logbook as the browser remembered it: the card is gone and the sent catch is not in the list yet, with nothing saying to refresh. Opening the logbook again shows it. Nothing is lost.
+2. Still open from round 1: an `invalid` catch says "Log it by hand" but has no link (as the card asks), and "Remove" does not look like a button (see `## Visual`). Round 1's "Refresh to see them" text is fixed.
 
-Not checked: the iOS app itself (the card is `ios: false`), Safari, a real phone, a screen reader. The refused and 30-catch cases were planted in the phone's storage in the app's own format; the server's answers were real. The lost reply is PR 461's.
+Not checked: the iOS app itself (the card is `ios: false`), Safari, a real phone, a screen reader. The runs used a copy of the worktree at this head. No tests were added to the branch.
 
-Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-qa/`.
+Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-qa/` (this round's start with `round2-`).
+
+History: round 1, 2026-12-25, eb667975 on a2e98804: pass, three minor notes.
 
 ## Risk
-Verdict: auto_merge (holds only if `CI gate` finishes green on 229bb48e; it was still running when scored)
+Verdict: auto_merge
 
-Round 2, 2026-12-25, head 229bb48e on main 0c253af5. `bin/risk-score`: exit 0.
+Round 3, 2026-12-25, head d4ccc24c on main cd18eecd. `bin/risk-score`: exit 0.
 
-- **Tier:** medium, 25 structural points (size 25: 21 files, 1253 lines). No other factor.
-- **Changed-line coverage:** Ruby 100% as the script reports it (0 of 0 executable lines; the tier needs 90%). The script does not count JavaScript, so `bin/changed-lines-coverage --only js` was run too: lines 75 of 75, branch arms 98 of 98.
-- **Coverage data reused:** the specs were not run again. Both figures come from the worktree's data from round 1's run on 6ab2e3d8. `bin/risk-score` accepted it for this head (it does not itself check which commit the data came from).
+- **Tier:** medium, 25 structural points (size 25: 21 files, 1254 lines). No other factor.
+- **Changed-line coverage:** Ruby 100% as the script reports it (0 of 0 executable lines; the tier needs 90%). JavaScript, which the script does not count (`bin/changed-lines-coverage --only js`): lines 75 of 75, branch arms 98 of 98.
 - **Gaps:** none.
-- **Hard stops:** none. Round 1's reading of sign-out, account deletion and the `application.js` limit stands. No raise.
-- **Identity:** same. The branch's diff against 0c253af5 is byte-identical to 6ab2e3d8's against 69c80252. 6ab2e3d8 and 229bb48e do not differ outside `work/`. `bin/catch-up-check`: clean, exit 0.
-- **Local specs (round 1, on 6ab2e3d8):** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 6789 examples, 0 failures, 64 pending. System specs were left out under the cloud-session rule and rest on CI. Vitest 473 of 473.
-- **CI on 229bb48e** (05:04 UTC): `CI gate` in progress. No failed or cancelled check. Brakeman + bundle-audit, gitleaks, ESLint + tsc, ERB lint and Tests accompany code passed. RSpec, Playwright, Vitest and the others are still running; `XCUITest (app + dev server)` is queued. If any of them or the gate fails, the verdict is `red`.
+- **Hard stops:** none. No raise. `script/bundle_budget.mjs` is not a `gate_integrity` path: it matches no pattern in `script/agent_loop/risk_score.rb` and is not named in `docs/agent_workflow.md`'s hard-stop table. The `application.js` limit, 165,800, is what the judge ruled (ceiling 165,938); `yarn budget` passes.
+- **Since 229bb48e:** merge 3c609656 is exactly the plain merge of 229bb48e and cd18eecd (same tree), and d4ccc24c changes only `script/bundle_budget.mjs`.
+- **Local specs, run fresh on d4ccc24c** (own worktree and test database): `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 6818 examples, 0 failures, 64 pending. System specs cannot start Chrome in this cloud session and rest on CI. Vitest 483 of 483.
+- **CI on d4ccc24c** (11:06 UTC): `CI gate` success; XCUITest, Playwright, RSpec and Vitest included. No failed or cancelled check.
 
-History: round 1, 6ab2e3d8 on 69c80252: auto_merge/medium (25 points), pending `CI gate`, whose XCUITest got no Mac runner.
+History: round 1, 6ab2e3d8 on 69c80252: auto_merge/medium (25 points). Round 2, 229bb48e on 0c253af5: auto_merge/medium (25 points).
 
 ## Privacy
 - 2026-12-25 privacy-auditor on a2e98804..bfc0ea3d: 0 high, 0 medium, 4 low. No second angler sees or sends the first one's catches. LOW 1: "Delete account" that ends in a redirect to sign-in or to the terms clears the queue though nothing was deleted (sign_out.js:22-29), same as review finding 1, being fixed. LOW 2: entries stay on the phone after an expired session, a deletion from another device, or a lost sign-out reply; no age limit (I-183). LOW 3: a logbook tab left open still shows its own angler's card; accepted, criterion 2 needs it. LOW 4: tests for LOW 1 and a real stale-token sign-out.

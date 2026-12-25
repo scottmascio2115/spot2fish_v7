@@ -1732,3 +1732,23 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: compare the times of recent releases with their gates, then decide with Scott whether to make the gate appear earlier or to rely on the merge rule.
 - Value: medium  ·  Effort: S
 - Risks: touches CI and deploy settings, so Scott decides (gate_integrity).
+
+## I-186: Back shows the logbook without a catch that was just sent
+- Kind: health
+- Source: qa (S2F-202, PR 462)
+- Status: new
+- Problem: if waiting catches are sent while another page is open, pressing Back shows the logbook as the browser remembered it. The waiting card is gone, the sent catch is not listed yet, and nothing says to refresh.
+- Evidence: seen in Chromium on 2026-12-25 (head d4ccc24c). Opening the logbook again shows the catch; nothing is lost.
+- Proposal: reload a remembered logbook page when catches were sent since it was shown.
+- Value: low  ·  Effort: S
+- Risks: must not add a reload when nothing was sent.
+
+## I-187: Buttons on the logbook's waiting card don't look like buttons
+- Kind: feature
+- Source: visual-reviewer and qa (S2F-202, PR 462)
+- Status: new
+- Problem: "Remove" and "Log it by hand" are tonal buttons on a card of the same colour, so only bold text shows. "Dismiss" on the older note card has the same problem.
+- Evidence: screenshots on 2026-12-25 (head eb667975), light and dark, phone and desktop. They work and are readable.
+- Proposal: a small style change for buttons on that card style.
+- Value: medium  ·  Effort: S
+- Risks: application.css has 78 bytes left; outlined and text buttons fall under 4.5:1 contrast there.
