@@ -200,6 +200,7 @@ History: round 1, head 2648acf6, hard_stop/high; round 2, head 7d2f3c5a, hard_st
   1. user_data_deletion: the account-deletion cascade changes from `destroy` to `delete_all` in `app/models/user.rb`, `app/models/chat.rb`, `app/models/concerns/follow_graph.rb` and `app/models/concerns/blocking.rb`. The card records Scott's approval at 2026-12-22T14:34Z; he merges.
 - CI: `CI gate` completed success on 9a2a7dd2 (31 check runs: 26 success, 5 skipped, none failed).
 - Local specs: only the card's own specs, per the orchestrator (`CI gate` is the full run): account_deletion, chat, user, block and blocks, 94 examples, 0 failures.
+- Re-score 2026-12-25 (round 5, clean catch-up): head 663a9516 (9a2a7dd2 + main 69c80252, PRs 463 and 464) against origin/main 69c80252: hard_stop/high, unchanged. Diff identity same (`git diff 13624c0a 9a2a7dd2` and `git diff 69c80252 663a9516`: stable patch-id b59abb6d, identical apart from `index` lines). 62 points, changed-line coverage 100% (6/6) from the card's own specs (account_deletion, chat, user, block, blocks: 94 examples, 0 failures), gaps none; script printed `auto_merge`, raised for user_data_deletion as below (Scott merges). `CI gate` completed success on 663a9516 (31 check runs: 26 success, 5 skipped, none failed).
 
 ## Conflicts
 History: round 1 (2026-12-24): docs/app_map.yml, resolved. Round 2 (2026-12-25): spec/requests/account_deletion_spec.rb, resolved.
