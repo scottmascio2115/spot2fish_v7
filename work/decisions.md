@@ -789,3 +789,4 @@ the bottom. Format:
 - 2026-12-25 11:55Z orchestrator: S2F-221 risk more_tests/high (60 points, 100% coverage): spots_spec.rb needs two request examples (tests 1). To QA.
 - 2026-12-25 11:58Z orchestrator: S2F-221 gap closed by test-only commit cd5c8328; wide suite and re-score. Migrations, visual and privacy carry over.
 - 2026-12-25 12:10Z orchestrator: S2F-221 cd5c8328 risk auto_merge/high (100% coverage, no hard stops), CI gate green -> ready_to_release. Held: S2F-220 is not deployed yet and PR 462 keeps its place until 14:30Z (agreed with its thread). Then the records merge deploys S2F-220 for its own watch, and S2F-221 follows.
+- 2026-12-25 14:33Z orchestrator: Scott has not answered and PR 462 is unmerged, so the records PR goes in now, as agreed. It touches no app code; its merge also deploys S2F-220, whose tree passed every check with XCUITest as PR head 587f16e3. S2F-220 then gets its full gate and 30-minute watch, rollback target v309.
