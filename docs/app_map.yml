@@ -1329,8 +1329,9 @@ features:
       Public engineering page at /agentic-flow describing the multi-agent Claude
       Code workflow that builds and runs Spot2Fish: diagrams of the loop, the
       merge gate, deploy and rollback, hard stops and the Sentry loop, a real
-      recent production wins, every AI agent, and the scheduled jobs.
-    routes: [/agentic-flow]
+      recent production wins, every AI agent, and the scheduled jobs. Its views
+      are counted like the blog's: shown in the hero from 100, on /admin always.
+    routes: [/agentic-flow, /agentic-flow/views]
     code:
       - app/controllers/agentic_flows_controller.rb
       - app/helpers/agentic_flows_helper.rb
@@ -1351,7 +1352,8 @@ features:
       schedules from .github/workflows crons; agent-run schedules live in
       config/agentic_flow.yml (update it when a scheduled task changes). The
       case study and copy describe the workflow in docs/agent_workflow.md: keep
-      them in step when the loop changes.
+      them in step when the loop changes. View counts use the blog's
+      BlogPageView (page AGENTIC_FLOW), beacon and rules: see the blog notes.
 
   - id: blog
     name: Engineering blog
@@ -1367,6 +1369,7 @@ features:
     routes: [/blog, /blog/:slug, /blog/views, /blog/:slug/views]
     code:
       - app/controllers/blog_controller.rb
+      - app/controllers/concerns/counts_page_views.rb
       - app/helpers/blog_helper.rb
       - app/models/blog_post.rb
       - app/models/blog_page_view.rb
@@ -1392,9 +1395,9 @@ features:
       Its styles are a stylesheet of its own (blog.scss), linked by both views
       and tracked "dynamic", so Turbo visits in and out stay Turbo visits.
       View counts: the page sends a beacon (blog_view_controller.js) to POST
-      /blog/views or /blog/:slug/views after it loads, so publicly cached pages
-      still count and crawlers without JavaScript never do. BlogController#view
-      skips CSRF (beacons carry no token; rack-attack blog_views/ip caps it),
+      /blog/views or /blog/:slug/views (/agentic-flow/views on that page) after
+      it loads, so publicly cached pages still count and crawlers without JavaScript never do. CountsPageViews
+      answers it: skips CSRF (beacons carry no token; rack-attack blog_views/ip caps it),
       skips bots, admins and DNT/GPC browsers, and always answers 204.
       BlogPageView stores page, day and a keyed daily hash of IP + browser,
       never the IP, browser string or a cookie (privacy policy "Blog view

@@ -3,7 +3,7 @@
 <% content_for :canonical, agentic_flow_url %>
 <% content_for :stylesheets, stylesheet_link_tag('agentic_flow', 'data-turbo-track': 'reload') %>
 
-<article class="af">
+<article class="af" data-controller="blog-view" data-blog-view-url-value="<%= agentic_flow_views_path %>">
   <header class="af-hero">
     <div class="af-hero__inner">
      <div class="af-hero__copy">
@@ -34,6 +34,10 @@
         A personal project, designed, built and operated by
         <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, class: 'af-link-inverse', rel: 'author' %>,
         Director of Software Engineering at CoverMyMeds ·
+        <%# Before the blog link, so it can't be read as the blog's count. %>
+        <% if (views = blog_view_count(@view_total)) %>
+          <span class="af-views"><%= views %></span> ·
+        <% end %>
         <%= link_to 'Read the playbook on GitHub', af_repo_url('blob/main/docs/agent_workflow.md'), class: 'af-link-inverse' %> ·
         <%= link_to 'Engineering blog', blog_path, class: 'af-link-inverse' %>
       </p>

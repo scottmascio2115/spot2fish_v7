@@ -22,6 +22,7 @@ module RouteAccess
     'marketing#fishing_spot_finder' => 'SEO landing page',
     'marketing#faq' => 'SEO page',
     'agentic_flows#show' => 'public engineering page',
+    'agentic_flows#view' => 'its view-count beacon, same rules as blog#view',
     'blog#index' => 'public engineering blog',
     'blog#show' => 'one engineering blog post (Markdown from content/blog)',
     'blog#view' => 'blog view-count beacon from signed-out readers: adds one deduplicated daily count, ' \
