@@ -1,7 +1,7 @@
 ---
 id: S2F-201
 title: Bite mode keeps your taps when the signal drops and sends them later
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-201-bite-mode-offline-queue
 depends_on: [S2F-200]
@@ -14,8 +14,8 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 2, qa: 0, tests: 0, conflicts: 2, refine: 0 }
-risk: null               # re-score on the next head
+attempts: { review: 2, qa: 0, tests: 0, conflicts: 3, refine: 0 }
+risk: auto_merge/medium
 pr: 446
 ---
 
@@ -99,6 +99,7 @@ The judge's "bite-mode queue" is split in two because it needs more than six cri
 - 2026-12-23 refiner: created
 - 2026-12-23 judge: approve (with the Judge: lines above; the developer follows them)
 - 2026-12-23 orchestrator, from S2F-200 review and QA: treat any 5xx as not confirmed and never retry it for ever (a null byte in bait/notes gives a 500); always send ISO 8601 times (without late=1 "junk" parses as 1 June); always send `Accept: application/json` (a JSON Content-Type alone gets an HTML redirect that ignores the uuid); answers name the uuid in lower case.
+- 2026-12-24 judge (blocked): one more catch-up round, onto main dd84b2cd; the card itself is unchanged. (1) `e2e/journeys.spec.ts`: keep both sides' imports. (2) `script/bundle_budget.mjs`: take main's `application.css` line exactly (21,000, no S2F-201 comment), so the file leaves this card's diff; this replaces the +200 B allowance above. If the built file is over 21,000, stop and return to the judge. (3) Regenerate `controllers/index.js`; the flag entry stays an unedited pure addition. (4) No other hand edits. Not a clean catch-up, so review, QA, `CI gate` and the risk score run again on the new head; visual and privacy carry over if the reviewer finds the app diff unchanged. Later clean catch-ups go ahead as usual; another conflict comes back to the judge. The flag stays off until PR 461 (I-162) and S2F-202 are released.
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/446
@@ -204,6 +205,34 @@ For the reviewer:
 ## Review
 Verdict: approve
 
+Round 7, 2026-12-24, head 7572127c on main dd84b2cd (catch-up with conflicts). Findings: none.
+- **The app diff is unchanged.** `git diff 1ff45dca 2638d7b5` and `git diff dd84b2cd 7572127c`, without `index` lines, are the same line for line under `app/`, `lib/`, `config/`, `db/` and `spec/`, `docs/feature_flags.yml` included. Visual and privacy can carry over under the judge's ruling.
+- **What differs in the card's diff:** the import lines of `e2e/journeys.spec.ts`; `script/bundle_budget.mjs`, which has left the diff; and hunk line numbers and nearby context in `docs/app_map.yml` and `e2e/journeys.spec.ts`. `bin/catch-up-check` says "not clean" for this.
+- **Both hand resolutions are right, and nothing else was edited in the merge.** Compared with git's own merge of 08d47f63 and dd84b2cd, 7572127c differs only in those two conflict blocks. The import keeps main's `expectFitsScreen` and `fontsReady` and this card's `type Browser`; `tsc` and ESLint pass. The `application.css` limit is main's 21,000 line exactly; the built file is 20.9 kB and the budget test passes. `stimulus:manifest:update` changes nothing.
+- **PR 440, the queue's sender:** no conflict. The sender talks to `BiteModeController`, which does not include `CatchCards`; the catch form's `answer_already_saved` still answers JSON before it reaches `respond_with_saved_cards`. The new `/c/` throttle does not match `/catches/bite`. The shared catch page uses the public layout, which has no `angler-id`, so nothing is sent from it.
+- **PR 440, the bite page:** no conflict. Bite catches are private, so they get no Share button. The blog styles that left `application.css` are all `.blog-*`.
+- **PR 455** changes only the blog wording check, its specs and post records. No shared file or code path.
+- **Tried in a temporary spec (since removed), desktop and mobile, 6 of 6:** Share tapped on the logbook while a waiting fish was being sent ("Link copied" stayed, the fish was logged once and private); a waiting fish stayed on the phone, unsent, on the shared catch page and was sent from the next app page; the species buttons sat at the same height after a Turbo visit from the blog as when opened directly.
+- **Run on 7572127c:** the 64 bite mode, Share, shared catch and delete journeys, both viewports: 60 passed at once; the 4 photo ones failed because my run used another port for the screening stub, and passed with the port corrected. 816 request, service, helper and agent-loop examples, 423 Vitest, `bin/lint`, `bin/app-map --check`: green. Chromium 1243 stood in for 1259.
+- `bin/risk-score`: `auto_merge`, medium, 35 points, no hard stops.
+- **`CI gate` had not finished** at 15:42 UTC: XCUITest was still running. Every other check had passed, Playwright and RSpec included. The gate must be green on 7572127c before the merge.
+
+Review-only principles (the app diff being the same, carried over; 9, 11 and 12 looked at again): 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok, 12 ok
+
+Earlier rounds, as written then:
+
+Catch-up check, 2026-12-24, head 2638d7b5. Findings: none. The round 6 verdict is kept.
+Diff identity: same
+- old: 43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb..3dadace3f9980649951a4741ad19d545166800d4
+- new: 1ff45dca9b6d050452b9a5566343c58056ef0077..2638d7b5c0242499dd504c1b4d336715c25b1ec0
+- `bin/catch-up-check`: `Catch-up: clean`, exit 0. A separate `diff` of the two diffs without `index` lines is empty (26 files, `docs/app_map.yml` included).
+- The merge commit's tree is exactly git's automatic merge of 3dadace3 and 1ff45dca (c5f44385). Main brought only #456, nine record files under `work/`; none is in the card's diff, and outside `work/` the old and new heads are the same.
+- **`CI gate` had not finished on 2638d7b5** at 07:33 UTC: Playwright and RSpec (non-system) were running, XCUITest was queued, nothing had failed. It must be green on 2638d7b5 before the merge. On 3dadace3 the gate ended red; the only check there that did not pass was Storage production mode (cancelled, job 159236374199), which is green on 2638d7b5.
+
+Review-only principles (carried over from round 6, the diff being the same): 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok, 12 ok
+
+Earlier rounds, as written then:
+
 Round 6, 2026-12-24, head 3dadace3. Findings: none.
 - old: d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9..058b6252a3e89da176b3fddc0bbe30cfbbb2300d
 - new: 43a3cb5bf2f5ca5f630e6e55a4b47d9726047fdb..3dadace3f9980649951a4741ad19d545166800d4
@@ -249,91 +278,62 @@ Review-only principles (1 to 8 and 10 to 11 carried over from round 4, the diff 
 ## QA
 Verdict: pass
 
-Round 3, 2026-12-24, on 3dadace3 (main 43a3cb5b merged in). No commits added. All six criteria pass. One new finding, not blocking (finding 1). The card's code files are byte for byte those of dc880898 (`git diff` over them is empty).
+Round 4, 2026-12-24, on 7572127c (main dd84b2cd merged in, with PR 440's Share button and link). No commits added. All six criteria pass, and the queue and Share work together. One new finding, minor (finding 1). The card's own changes under `app/`, `lib/` and `config/` and its flag entry are line for line those of round 3.
 
-| # | Criterion | Result | Evidence, all run on 3dadace3 |
+| # | Criterion | Result | Evidence, all run on 7572127c |
 |---|---|---|---|
 | 1 | Offline taps wait, then send at their own time | pass | Journey "taps wait on the phone and each fish is logged once"; Vitest "sends oldest first and keeps the tap time" |
-| 2 | Logged once; only a confirmed UUID leaves the phone | pass | Journeys "a lost reply and two tabs...", "bad answers, reloads and a second tab..."; Vitest "removes an item only for a confirmed uuid" (18 cases). See finding 1 for a fish the angler deletes in between |
-| 3 | A double tap is one fish, two species are two | pass | Journey "a double tap is one fish"; Vitest "ignores the same species within three seconds" |
+| 2 | Logged once; only a confirmed UUID leaves the phone | pass | Journeys "a lost reply and two tabs...", "bad answers, reloads and a second tab..."; Vitest "removes an item only for a confirmed uuid" (18 cases). Known gaps: I-161, I-162 |
+| 3 | A double tap is one fish, two species are two | pass | Journey "a double tap is one fish"; Vitest "ignores the same species within three seconds". See finding 1 for a reload between the taps |
 | 4 | Undo takes the newest, waiting or saved | pass | Journeys "undo takes back a waiting fish, then a saved one", "a fish another tab sent...", "undo while the fish is being sent..."; Vitest "an attempted item is removed on the server too" |
 | 5 | Buttons never move, hint before any tap | pass | Journeys "the species buttons never move", "nothing covers a species button..."; first button at one height at 360 and 412 px in my own run too; screenshots |
-| 6 | Flag off: today's page, waiting fish still sent | pass | Both named request specs; Vitest "sends waiting items on a page without the bite controller". App run with the flag off: today's page with Mark Spot, a tap keeps nothing on the phone, a planted waiting fish was sent once from the catch edit page |
+| 6 | Flag off: today's page, waiting fish still sent | pass | Both named request specs; Vitest "sends waiting items on a page without the bite controller". App run with the flag off: Mark Spot is there, nothing kept on the phone, planted waiting fish sent once each from the logbook and the feed |
 
-**With `delete_confirm`** (temporary journeys, since removed; desktop and mobile):
-- **Both on:** Undo last never asks a question. A saved bite fish deleted from the logbook (question first dismissed, then accepted), then Undo last on the open bite page: no other fish is removed, and the next Undo takes the right one.
-- **Delete accepted with no signal:** nothing is deleted, and the waiting fish is still logged once when the signal returns.
-- **Trip page, question dismissed:** the waiting fish was sent from that page.
-- **Spot deleted while a fish waits for it:** the fish stays on the phone and is refused as `spot_gone` at the next page load. That is this card's design; S2F-202 shows the reason.
-- **Queue off, question on:** main's own bite-mode and "asks first" journeys, unedited, and my flag-off check: 14 of 14. **Queue on, question off:** 32 of 32 bite-mode journeys.
-
-Findings, not blocking:
-1. **A deleted fish can come back.** The server saves a fish but the reply is lost, so it still waits on the phone. The angler deletes that catch in the logbook, then the phone sends it again and it is logged again. Seen on every try: 4 of 4 on one phone with every reply dropped, 2 of 2 when the delete is made on a second device. With normal signal on the same phone it does not happen, because opening the logbook settles the fish first (4 of 4). `delete_confirm` does not cause it: the server knows a UUID only while its catch exists. No test covers it. It needs an idea or a place in S2F-202 before the flag goes past admins.
-2. Round 2's finding 1 (storage refused and the reply lost can log a fish twice) is still open; the code has not changed.
-
-Checks:
-- 38 of 38 journeys: 32 bite mode, 6 "asks first".
-- 477 Ruby examples in 11 files, green at the normal clock and under utc-midnight, month-end, year-end and leap-day. 121 Vitest green.
-- `bin/verify --fast`: exit 0 (3196 examples, 0 failures, 63 pending; 236 Vitest). It runs the mapped specs, so `bin/spec-for` was not run separately. `bin/risk-score`: `auto_merge`, medium, 35 points, changed lines 11 of 11. `bin/app-map --check` green.
-- No test-file line starts with `pending`; the flag's variable name is not in the diff.
-- **`CI gate` is red on 3dadace3; do not merge yet.** It stopped after 600 s with "iOS UI: MISSING" and CI and Storage (Azurite) unfinished. Since then RSpec, Playwright and Vitest passed. "Storage production mode (Azurite)" was cancelled during "Install ImageMagick with HEIC support", before its specs. XCUITest was running when last read (about 06:35 UTC). Storage must be re-run, XCUITest must pass, then the gate must be re-run.
-
-Screenshots and logs: `/home/user/wt/S2F-201/tmp/qa/S2F-201-round3/`.
-Not tested: a real iPhone, Safari, a phone going to sleep, XCUITest. Not repeated from round 2, the code being the same: the random runs, the breaks on purpose, the iOS variant's screenshots.
-
-### Round 2, as written then
-Round 2, 2026-12-23, on dc880898. No commits added. No fish was lost. A fish was logged twice in one case only: storage refused and the reply lost (finding 1, not blocking).
-History: round 1 (cc4998c2 plus b4a0a51b): pass. Its finding 1 (count too low after a quick reload) is fixed. Its finding 2 (an old tally after Back) was left alone by the developer.
-
-| # | Criterion | Result | Evidence |
-|---|---|---|---|
-| 1 | Offline taps wait, then send at their own time | pass | Journey "taps wait on the phone and each fish is logged once"; Vitest "sends oldest first and keeps the tap time"; screenshot `journeys-mobile-web-2-waiting.png` |
-| 2 | Logged once; only a confirmed UUID leaves the phone | pass | Journeys "a lost reply and two tabs...", "bad answers, reloads and a second tab..."; the random runs below |
-| 3 | A double tap is one fish, two species are two | pass | Journey "a double tap is one fish"; Vitest "ignores the same species within three seconds" |
-| 4 | Undo takes the newest, waiting or saved | pass | Journeys "undo takes back a waiting fish, then a saved one", "a fish another tab sent...", "undo while the fish is being sent..."; 271 undos in the random runs. Two quick presses on Undo take back one fish, before and after a reload |
-| 5 | Buttons never move, hint before any tap | pass | Journeys "the species buttons never move", "nothing covers a species button...", "the counts are never cut off..." |
-| 6 | Flag off: today's page, waiting fish still sent | pass | Request specs "flag off renders today's bite page", "signed-in pages carry the angler id whatever the flag"; Vitest "sends waiting items on a page without the bite controller". App run with the flag off: Mark Spot is back, a tap stores nothing on the phone, two planted waiting fish were sent from the feed page, once each |
-
-**Random runs (temporary script, not committed).** 96 runs on desktop and mobile: 1,511 taps, 271 undos of waiting fish and 433 reloads, with the signal going on and off and answers that were good, lost after saving, 503 before or after saving, or never sent. A second tab sent at the end. The session tally had the expected number of each species every time. The logbook matched in 92; in the other 4 it ran to a second page my script did not read. The script then read both pages, and all 36 runs after that matched.
-
-What changed since round 1:
-- **A redraw per tap:** two taps 1.3 s apart with no answer said "1 waiting" about 2.2 s after the first, and "2 waiting" about 2.1 s after the second. Leaving with Done while three were being sent: no page error, all three logged once.
-- **Count after a reload:** right after a 503 (journey), and it clears with good signal. A tap followed at once by a reload is logged once.
-- **Sender checks the angler:** another angler signed in under a page whose reply was still on its way. Their bite page stayed at "No fish yet this session", Undo disabled, logbook empty.
-- **Shared box, no Mark Spot:** right at 360 px on the web page and the iOS variant (its user agent in Chromium). Mark Spot is back on the logbook after Done.
+**With the Share button and link** (temporary journeys, since removed; both viewports, twice, in all four on/off combinations of the two flags: 72 passed, 8 skipped because they need the queue):
+- A bite fish arrives private, with no Share button. Made public in the logbook, it gets one, and the link opens signed out as "a secret spot", without the spot's name, city or coordinates. Undo last on the open bite page removes the fish, and the link is then a 404.
+- A fish saved with its reply lost, then made public and shared: when the phone sends it again it is still one catch, still public, with the same link. Made private, it stays private and the link closes.
+- Share pressed with no signal still copies the link, and the waiting fish is sent when the signal returns. The page being looked at again (as after a share sheet) sends each waiting fish once.
+- The share page carries no angler id and sends nothing, also for the signed-in owner with a fish waiting. The next app page sends it.
+- iOS variant (its user agent in Chromium): bite fish sent, Share button shown, nothing wider than the screen.
+- Share flag off: no button, the link is a 404, the queue is unchanged.
 
 Findings, not blocking:
-1. **A phone that refuses storage can log a fish twice.** Storage full or refused, the server saves the fish, the reply is lost: the page says "Not saved. Try again when you have signal.", the angler taps again, and the logbook has two. 6 of 6 tries. The page follows the card's design line for refused storage, and today's page has no UUID to prevent this either. Likely fix: keep that fish's UUID in memory and reuse it when the same species is tapped again. Fix before the flag goes past admins; it could go into S2F-202.
+1. **New: the same species tapped again within 3 seconds, with a page load in between, logs two fish.** Queue on: 2 fish in 4 of 4 tries, about 1 second apart. Queue off: 1 fish in 4 of 4, because the server's own 3-second rule catches it; the queue's requests skip that rule and the page forgets its taps on a reload. Unlikely by accident, and Undo last takes the extra one back. No test covers it. Worth an idea, not a hold.
+2. Already filed, not re-tested: I-161 (storage refused), I-162 (a deleted catch comes back; PR 461).
 
 Checks:
-- All 16 bite-mode journeys three times on both viewports: 96 of 96 (Chromium 1243 in place of 1259).
-- Flag off: the three older bite-mode journeys pass on both viewports, one of them with the line this card changed put back to its original.
-- 109 Ruby examples green at the normal clock and under utc-midnight, month-end, year-end and leap-day. 121 Vitest green.
-- Broken on purpose in a copy, each caught by a named Vitest example: no redraw on open, no angler check, redraw too early, undo during the send ignored, another UUID accepted, a 2-second double tap.
-- `bin/verify --fast` and `bin/spec-for --no-system` green (3139 examples, 0 failures; 236 Vitest). `bin/risk-score`: `auto_merge`, medium, 35 points, changed lines 11 of 11.
-- No test-file line starts with `pending`; the flag's variable name is not in the diff.
-- CI on dc880898: every check that ran passed, Playwright, RSpec, Vitest and "Tests accompany code" included. XCUITest was cancelled, so `CI gate` is red.
+- Journeys: 56 of 56 bite mode and share, both flags on. 30 of 30 bite mode with Share off. 36 of 36 of main's own unedited bite mode, share and "asks first" journeys with the queue off.
+- 544 Ruby examples in 16 files, green at the normal clock and under utc-midnight, month-end, year-end and leap-day. 130 Vitest green.
+- `bin/verify --fast`: exit 0 (3230 examples, 0 failures, 64 pending; 237 Vitest). It runs the mapped specs, so `bin/spec-for` was not run separately. `bin/app-map --check` and `yarn budget` green (`application.css` 20.9 of 21.0 kB). `bin/risk-score`: `auto_merge`, medium, 35 points, changed lines 11 of 11.
+- No file of this card is a mutation subject. The flag's variable name is not in the diff.
+- **`CI gate` is green on 7572127c**, read at 15:51 UTC; XCUITest, Playwright, RSpec and "Tests accompany code" passed.
 
-Screenshots: `/home/user/wt/S2F-201/tmp/qa/S2F-201-round2/`.
-Not tested: a real iPhone, Safari, a phone going to sleep, XCUITest on this code. Not re-tested because already filed: I-156, I-157, I-160.
+Screenshots, logs and the temporary script: `/home/user/wt/S2F-201/tmp/qa/S2F-201-round4/`.
+Not tested: a real iPhone, Safari, a real share sheet, a phone going to sleep. Not repeated, the code being the same: round 2's random runs and breaks on purpose, round 3's `delete_confirm` checks.
+
+History: round 1 (cc4998c2 plus b4a0a51b) pass, count too low after a quick reload, since fixed. Round 2 (dc880898) pass, 96 random runs lost no fish, found I-161. Round 3 (3dadace3) pass, checked with `delete_confirm`, found I-162.
 
 ## Conflicts
 Verdict: resolved
 
-2026-12-24, merge of origin/main d770072b (rdoc 8.2.0, the blog post on agents and GitHub checks, S2F-188's runtime smoke fix) into the branch. No conflicts and no hand edits. New head 058b6252, pushed.
-History: first catch-up merged main c956b125, head cc4998c2, not clean (both sides changed `e2e/journeys.spec.ts`); 1f294148, head c5df657c, clean; the ones between are in `## Dev`.
+2026-12-24, merge of origin/main dd84b2cd (PR 440: S2F-160, S2F-161, S2F-162, S2F-167 and the batch with it) into the branch, following the judge's ruling of the same day. New head 7572127c, pushed.
+History: first catch-up merged main c956b125, head cc4998c2, not clean (both sides changed `e2e/journeys.spec.ts`); 1f294148, head c5df657c, clean; d770072b, head 058b6252, clean; later clean ones, up to head 08d47f63, are in `work/decisions.md`.
 
-Files both sides changed: none. rdoc 8.2.0 installed with `bundle install`.
+Conflicted files, both resolved by hand:
+- `e2e/journeys.spec.ts`, the import lines only. This card wanted `type Browser` and `fontsReady`; main added `expectFitsScreen` and `fontsReady`. Kept all three. No test changed on either side.
+- `script/bundle_budget.mjs`, the `application.css` line. This card had 21,140; main went back to 21,000 because the blog and share page now load their own stylesheets. Took main's line exactly, so the file is no longer in this card's diff.
 
-Quick checks on 058b6252: `bin/verify --fast` (3192 examples, 0 failures; 236 Vitest), `bin/lint`, the card's Ruby specs with S2F-188's (102 examples) and its unit tests (95) green. `bin/e2e` not run here; Playwright ran in CI.
+Changed on both sides, merged by git, no hand edits: `controllers/index.js` (regenerated with `stimulus:manifest:update`, same result), `docs/feature_flags.yml` (the card's entry is unedited, 21 lines added, 0 removed), `docs/app_map.yml`.
+The card's diff under `app/`, `lib/`, `config/` and `db/` is identical before and after, apart from `index` lines.
 
-`CI gate` on 058b6252: green (run 51484409607). XCUITest passed: the first attempt got no macOS runner (cancelled, 0 steps), the repository's automatic second one did (iOS UI run 51484409496, job 159113549240). It is the first XCUITest pass since cc4998c2, so it covers the round 3 to 5 code.
-One test failed once and passed on the suite's own retry: `SpotCreationUITests/testCreateSpotWithNativeMapPicker()`. The cause was not looked into; the job log does not show the first failure.
+Quick checks on 7572127c: `bin/verify --fast` (3230 examples, 0 failures, 64 skipped because Azurite is not running here; 237 Vitest), `bin/lint`, `yarn test` (423), `yarn budget`: green. `bin/e2e` for the bite mode, Share and delete journeys: 76 of 76, desktop and mobile, with the installed Chromium 1243 in place of 1259.
+Built sizes, gzipped: `application.css` 20,925 B of 21,000 (75 B left); `application.js` 164,097 B of 165,000.
 
-origin/main moved to 42f21c5e (PR 454, LinkedIn draft and voice-check scripts) after this merge was made; not merged in. It shares no file with this card and a trial merge has no conflicts.
-
-Catch-up: clean
-- old base 1f29414801daff4918e65105bd12b9573c4181cd, old head c5df657c1bbbd50e808188e0a2b678c86ad6f96e, new main d770072bc00bd579a06f0a4b8ab42c1a7b24cfb9, new head 058b6252a3e89da176b3fddc0bbe30cfbbb2300d
+Catch-up: not clean
+- old base 1b987bb3cc8cda39734710af5d2a2e19151c9dcf, old head 08d47f63efd5eb7b0ab5927d7577ede5c4facf73, new main dd84b2cd1e20642aa09921b2caafa152d1e3be59, new head 7572127cafdf214e2ff781bd6ec68111f35af6d2
+- merging the old head with the new main conflicts
+- main changed `app/javascript/controllers/index.js`, `docs/feature_flags.yml`, `e2e/journeys.spec.ts` and `script/bundle_budget.mjs`, which the card's diff touches
+- the card's diff of `e2e/journeys.spec.ts` and of `script/bundle_budget.mjs` differs after the catch-up
 
 ## Visual
 Verdict: pass
@@ -402,6 +402,7 @@ Shots, in `tmp/visual/S2F-201/round3/`: `web-360.png` (0, 1, 2, 3 and 8 species)
 Waiting state, new shots of this head: `/mnt/project-files/feature-loop-2026-12-23/S2F-201-bite-mode-waiting-phone.png` and `S2F-201-bite-mode-waiting-desktop.png`.
 
 ## Privacy
+- 2026-12-24 orchestrator: carries over to 7572127c. Reviewer round 7 confirms the app diff is identical to 2638d7b5 (judge ruling: privacy and visual carry over then).
 - 2026-12-24 privacy-auditor on 43a3cb5b..3dadace3: 0 high, 0 medium, 3 low. LOW 1 (storage after sign-out and account deletion) stays with S2F-202, LOW 3 is I-159. New LOW 2, app/services/client_catch.rb:31: a catch that was saved, whose reply was lost, and that the angler then deleted is logged again on the next send. QA reproduced it. Filed as I-162; flag stays off.
 - 2026-12-23 privacy-auditor on the delta b4a0a51b..dc880898: no new findings; LOW 3 fixed (sender.js:151). LOW 1 stays with S2F-202, LOW 2 is I-159. The later merge of main to c5df657c is a clean catch-up, so this carries over.
 - 2026-12-23 privacy-auditor on c956b125..cc4998c2: 0 high, 0 medium, 3 low. Stored fields match the card's list; no coordinates or spot names; one angler's queue is never shown to or sent as another.
@@ -410,17 +411,22 @@ Waiting state, new shots of this head: `/mnt/project-files/feature-loop-2026-12-
 - LOW 3 app/javascript/controllers/offline_bite_controller.js:54-64: `confirmed()` renders tally_html without checking whose request it was. Fix: in sender.js call `page.confirmed` only when `currentQueue()?.angler === queue.angler`.
 
 ## Risk
-Verdict: red
+Verdict: auto_merge
 
-- **Why red: `CI gate` is `failure` on head c5df657c** (check run 158869659599). The only other check that is neither success nor skipped is XCUITest (app + dev server), `cancelled` (job 158880325046): "The job was not acquired by Runner of type hosted even after multiple attempts". No test failed, but XCUITest has not run on this head, so the gate is not passed.
-- **What would change it:** the script's verdict is `auto_merge`. This becomes `auto_merge` only once XCUITest runs and `CI gate` is green on c5df657c. If XCUITest or the gate fails when it does run, it stays `red`. A new head needs a new score. Nothing here is for QA to close.
-- **XCUITest matters here:** the branch changes the bite page and both application layouts, which the iOS app renders. Per `## Dev`, XCUITest last passed on cc4998c2, before the round 3 to 5 changes.
-- **Script** (`bin/risk-score --base origin/main --head HEAD`, origin/main 1f294148): `auto_merge`, exit 0. Tier **medium**, 35 structural points: `ios_contract` +10 (`app/views/layouts/application.html+app.erb`), `size` +25 (26 files, 2856 lines). Hard stops: none.
-- **Changed-line coverage:** Ruby 11/11 (100%), tier needs 90%. `bin/changed-lines-coverage`: Ruby 11/11 lines and 6/6 branch arms, JS 249/249 lines and 166/166 branch arms.
-- **Local runs on c5df657c:** full `bin/rspec`, system specs included: 6802 examples, 0 failures, 63 pending; 98.30% of lines. `yarn test:coverage`: 413 tests passed. `bin/e2e` not run by me; Playwright passed in CI.
-- **Sanity check:** no raise. No new public page, no coordinates or spot names added to storage or answers (`queue.js` keeps the spot id only). The two assertions changed in place are the ones the judge's lines allow.
+Head 7572127cafdf214e2ff781bd6ec68111f35af6d2, origin/main dd84b2cd1e20642aa09921b2caafa152d1e3be59 (merged into the head), 2026-12-24.
+
+- **Script** (`bin/risk-score --base origin/main --head HEAD`): `auto_merge`, exit 0. Tier **medium**, 35 structural points: `ios_contract` +10 (`app/views/layouts/application.html+app.erb`), `size` +25 (25 files, 2852 lines).
+- **Changed-line coverage**, from fresh results on this head: Ruby 11/11 (100%), tier needs 90%. `bin/changed-lines-coverage`: Ruby 11/11 lines and 6/6 branch arms, JS 249/249 lines and 166/166 branch arms.
+- **CI:** `CI gate` `success` on this head (check run 159532709648). XCUITest, Playwright, RSpec, Vitest and "Tests accompany code" passed; the only other conclusions are `skipped` "Already passed on its pull request?" jobs.
+- **Local runs on this head:** full `bin/rspec`, system specs included: 7028 examples, 0 failures, 64 pending; 98.34% of lines. `yarn test:coverage`: 423 tests passed. `bin/e2e` not run by me.
+- **Known filed defects, no raise:** I-161 (storage refused and reply lost can log a fish twice), I-162 (a deleted catch is logged again on a resend; fix is PR 461, open) and I-180 (same species within 3 seconds across a page load logs two). All need the queue, so `offline_catch_queue` on; it ships off. I-162 and I-180 have no test on this head, and a correct test would fail until the code changes, so none is a gap for QA.
+- **What the verdict does not cover:** turning the flag on, admins included, makes these reachable, and turning it off again still sends what is already waiting. The judge's log entries keep it off until PR 461 (S2F-205) and S2F-202 are released. The flag entry in `docs/feature_flags.yml` does not name S2F-205 or I-162, so that condition lives only in the cards.
+- **Sanity check:** no other reason to raise. No new public page. The diff of `app/`, `script/` and the flag file is the same as at round 2's head apart from what main now holds. `## Privacy` carries over.
 - **Gaps:** none.
 - **Hard stops:** none.
-- **For the orchestrator, not scored:** `## Privacy` records only c956b125..cc4998c2. App code changed after that range (`application_helper.rb`, `sender.js`, `offline_bite_controller.js`, `bite_mode_session.rb`, bite views).
 
-History: round 1 (c5df657c): red, `CI gate` failed (XCUITest got no runner); script `auto_merge`, medium, 35 points, 0 gaps.
+History: round 1 (c5df657c): red, `CI gate` failed (XCUITest got no runner); round 2 (2638d7b5): auto_merge, medium, 35 points, 0 gaps; round 3 (7572127c): auto_merge, medium, 35 points, 0 gaps.
+
+## Release
+- 2026-12-24 08:18Z releaser: NOT merged. The pre-merge checks held on 2638d7b5, but the Claude Code auto mode classifier denied the merge command for PR 446 ([Destructive or Unwanted Actions]). Not retried. Production: Heroku v297, commit 1ff45dca9b6d050452b9a5566343c58056ef0077 (the rollback target if it is merged while that is still live).
+- 2026-12-24: merged as a2e98804 at 21:20:53Z (pressed on GitHub), live as v302 at 21:51:59Z together with PRs 440 and 455. Post-deploy gate passed (26 curl checks, 76 browser tests), Sentry watch healthy to 22:23:36Z, run by the catch-share thread. Rollback target was v301. `offline_catch_queue` is off.
