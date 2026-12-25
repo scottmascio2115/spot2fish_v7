@@ -1,7 +1,7 @@
 ---
 id: S2F-220
 title: A spot's page shows today's and tomorrow's first light, sunrise, sunset, last light and moon
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-038
 branch: card/S2F-220-spot-light-and-moon-card
 depends_on: []
@@ -15,8 +15,8 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null
-pr: null
+risk: red/medium
+pr: 466
 ---
 
 ## Why
@@ -122,7 +122,148 @@ All answered by the judge on 2026-12-25; see the `Judge:` lines in Design decisi
 - `docs/app_map.yml`: add the new files to `spots`, with a summary line and a note.
 - Privacy: run `/privacy-audit` on the diff.
 
+## Privacy
+Privacy auditor on 808442e8 vs 0c253af5: 0 high, 0 medium, 1 low.
+- LOW spec/requests/spot_light_times_spec.rb (wiring at app/views/spots/show.html.erb:46-47): no request spec proves a stranger's page shows times for the rounded position; a view that passed the owner instead of `current_user` would still pass. Add one with `stub_const('Spot::APPROX_LOCATION_PRECISION', 0)` comparing the stranger's `datetime` values with an owned spot at the rounded position, and differing from the owner's.
+- No leak: every value comes from `display_lat/display_long(viewer)`; no logs, params or URLs carry coordinates; no caching serves one viewer's card to another.
+
 ## Log
 - 2026-12-25 refiner: created
 - 2026-12-25 judge: revise (gate 1 round 1): 1) 8 criteria, cap 6: fold 7 (no usable position, no card) and 8 (card still there after a refused bite report) into 1, keeping all their Verify tests; 2) add the equinox twilight example to the Verify line of criterion 5; 3) bring the View and Flag entry paragraphs in line with the `Judge:` lines (`LightTimes.visible_to?`, the `code:` list, both conditions in `metric:`), so the card does not say two things. Nothing else needs to change: scope, days rule, privacy and script size are accepted. Both open questions are answered. hard_stop stays [].
 - 2026-12-25 judge: approve (gate 1 round 2): all three round-1 fixes are in (6 criteria, with old 7 and 8 and their tests folded into 1; the equinox example on criterion 5's Verify line; View and Flag entry match the `Judge:` lines). One `Judge:` line added to settle the stale "only entry point" wording. hard_stop stays [].
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/466, head `808442e8a1f94f308135765bda0789d6fd45eb04`.
+
+Quick checks (2026-12-25):
+- `bin/verify --fast`: passed (3,153 examples, 0 failures, 64 pending because Azurite is not running here). Run before the last commit, which only changes spacing classes in `_light_times.html.erb`; after it, the request spec, `bin/lint` and the e2e journey were run again and passed.
+- `bin/lint`, `bin/tests-accompany-code`, `bundle exec brakeman` (0 warnings): passed. `yarn test:coverage`: 433 passed.
+- `bin/changed-lines-coverage`: Ruby 81/81 lines, 16/16 arms; JS 10/10 lines, 7/7 arms.
+- New Ruby specs under `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day: 28 examples, 0 failures each time.
+- `yarn budget`: passed. `application.js` 164,097 -> 164,335 bytes (+238), so `script/bundle_budget.mjs` is untouched.
+- `bin/e2e e2e/journeys.spec.ts -g "light and moon"`: passed on desktop and mobile (it does run here). The bite reports and spot patterns journeys passed too.
+- Not run: the full suite, system specs, `bin/secret-scan` (gitleaks is not installed) and the `/privacy-audit` agent. I only read the diff against the spot-privacy rules, so the audit still needs doing.
+- `CI gate`: not waited for, as asked. Still to be confirmed green on the head.
+
+Red first (run with an empty `LightTimes` class and an empty controller, never committed, so each example failed by itself):
+- `bin/rspec spec/services/light_times_spec.rb`, all 17 failed:
+  - "covers the day before to two days after ...": expected [Dec 24..27], got []
+  - "puts each day's solar noon ...": `America/Chicago at 2026-12-25 00:30:00 UTC`, got []
+  - "uses the current time unless told otherwise": undefined method 'travel_to' (a missing include in the spec, fixed before the commit; not watched failing again after that)
+  - "matches the published tables", "civil twilight at the equator ...": undefined method 'sunrise' for nil
+  - "rounds every time to the minute ...", "polar day", "polar night with twilight", "polar night without twilight", "sunset but light all night", "down all day and light all night at a pole ...": undefined method 'first_light' or 'sunrise' for nil
+  - "the poles and both date-line longitudes never raise": expected 4, got 0
+  - "names each day's own moon ...": expected > 1, got 0
+  - "nil without a usable position ...": expected nil, got []
+  - "takes the very edges of the map as usable", ".visible_to? is true with the flag on ...": expected true, got nil
+  - "uses the rounded position for a non-owner ...": expected value != [], got []
+- `bin/rspec spec/requests/spot_light_times_spec.rb`, 9 of 11 failed: "puts the card right after the spot card ..." got ["spot_9", "spot_patterns"]; the other eight failed on a nil card. "shows nothing with spot_light_times off" and "a spot with an out-of-range position opens without the card" passed from the start: they guard the old behaviour.
+- `npx vitest run spec/javascript/controllers/light_times_controller.test.js`, 10 of 10 failed, e.g. expected [["Server date 1", ...]] to deeply equal [["Today", ...]].
+- `bin/e2e e2e/journeys.spec.ts -g "light and moon"`, failed on both viewports: "Times are in your device's time zone." element(s) not found.
+
+Files: `app/services/light_times.rb`, `app/views/spots/_light_times.html.erb`, `app/views/spots/show.html.erb`, `app/javascript/controllers/light_times_controller.js`, `app/javascript/controllers/index.js`, `docs/feature_flags.yml`, `docs/app_map.yml`, `e2e/journeys.spec.ts`, `e2e/support/journey.ts`, and the three new spec files.
+
+For the reviewer:
+- Case the card does not name: at a pole close to an equinox the sun is down all day but it never gets dark. The card shows "Sun stays down all day" and "Light all night".
+- "Existing classes only": besides the listed ones the view uses `row`, `col-6`, `mt-0`, `mt-3` and `my-1`, all already in the stylesheet. Days sit side by side on desktop and stack on a phone.
+- The script writes only "Today" and "Tomorrow", as the card says, so the date disappears once it has run.
+- Published values: as cited on the card, not re-read; the spec comment says so.
+- A phone about 12 hours from the spot shows sunrise late in the evening under "Today" (seen in Tokyo for a Minnesota spot). The card accepts this.
+
+## Review
+Round 1 (2026-12-25), PR 466, range `0c253af5e470f35146b157d6f9a43aecc0a8b1b8..808442e8a1f94f308135765bda0789d6fd45eb04`.
+
+Verdict: approve
+
+Findings: none blocking.
+
+CI: `CI gate` on 808442e8 was still in progress at the last read; only `XCUITest (app + dev server)` was still running, and every other check that applies had succeeded (RSpec, Playwright e2e, Vitest, changed JS lines, lint, Brakeman). This approval is of the code, not a CI pass: the gate must be read green on this sha before the card moves to ready_to_release.
+
+Checked:
+- Criteria 1 to 6: each is implemented and has the tests named on its Verify line. No existing test is deleted, skipped or loosened.
+- Sun maths: I ran `LightTimes` and `MoonPhase` outside Rails. All three cited rows match to the minute. A sweep of 178,112 days (every 1.5 degrees of latitude, 4 longitudes, every 4th day of a year) had no event out of order, no lone sunrise or sunset, and no day with nothing to show. For whole-hour device offsets from UTC-12 to UTC+14 against longitudes every 15 degrees, at every hour of one date, the four days always held a today and a tomorrow. The published report was not read here either.
+- Privacy: raw `lat`/`long` are only range-checked (`app/services/light_times.rb:36`); the sums use `display_lat`/`display_long`. The card holds no coordinate, map or link. Viewability, blocks, review hiding and EULA rules are untouched.
+- Refused bite report: the view asks the service, so `SpotReportsController#create` gets the card too, and a spec covers it.
+- Red first: commit e96f9318 holds only tests, before the code in 9e5bb814; `## Dev` lists the failures. I read that record, I did not re-run it. The two examples that passed from the start guard old behaviour, and `## Dev` says so.
+- Scope: 12 files, all named by the card. No route, migration, host, env read beyond the flag, or budget change. `docs/app_map.yml` and the flag entry match the code and the `Judge:` lines.
+
+Optional:
+1. `app/javascript/controllers/light_times_controller.js:22`: "Today" and "Tomorrow" replace the date, as the card specifies. Keeping the date beside them would help when phone and spot are many hours apart.
+2. The `/privacy-audit` run the card asks for has not been done (`## Dev` says so). It is still owed at the pre-merge checks.
+
+Review-only principles: 1 ok (no URL, distance or coordinate; times come from the rounded position for non-owners); 2 n/a (signed-in page only); 3 n/a (no disabled check); 4 n/a (no Azure call); 5 n/a (no new form); 6 n/a (no feed code); 7 n/a (no admin query); 8 n/a (no backfill or migration); 9 ok (flag stub only in the flag tests; the precision stub only widens the rounding); 10 ok (behind the existing `spots#show` block and review rules); 11 ok (stacks below the small breakpoint; the Playwright journey runs on desktop and mobile with `expectFitsScreen`; no system spec was added, so `across_viewports` does not apply); 12 ok (no names, emails or account details in commits, code or logs; the PR description opens with the thread tool's own requester line).
+
+## QA
+Round 1 (2026-12-25), PR 466. Tested on 808442e8 plus one test-only commit, `3c56da6cc50dcbce56966d6103c48f238f3c115f` (pushed). No app code changed. **Risk must be scored on the new head.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| 1. Card shown, flag off, no position, refused report | pass | `spec/requests/spot_light_times_spec.rb` and the unit example pass; `e2e/journeys.spec.ts` "light and moon" passes on desktop and mobile. Browser probe: card on a public spot; a refused bite report answers 422 with the card in it; latitude 95 answers 200 with no card; flag off (`FEATURE_SPOT_LIGHT_TIMES=off`) answers 200 with no card. |
+| 2. Device's time zone, clock changes, UTC fallback | pass | Vitest 10 of 10, including both 2027 clock changes; the journey in Chicago and Tokyo; probe in a half-hour zone (Asia/Kolkata). |
+| 3. The angler's own today | pass | Unit and Vitest examples. Probe: Turbo back shows the same two days; one day later the card moves on a day; six days later it shows only "Refresh the page for today's times.". |
+| 4. Polar words | pass | Unit and request examples; probe at 78.2 N shows "Sun stays down all day, no first light". |
+| 5. Within 1 minute of published tables | pass, against the cited values | The three cited rows and the equinox example pass. The report was not read here. A separate low-precision sun formula, at six places in both hemispheres, agreed to within about 90 seconds, twilight included. The published twilight comparison is still owed before 25%. |
+| 6. Approximate position only, nothing logged | pass | Unit example, "the card holds no coordinate", "logs no position", `location_privacy_sweep_spec` (114 examples), and the new example below. |
+
+Tests added or changed (`spec/requests/spot_light_times_spec.rb`):
+- New: "shows a stranger the times for the rounded position, not the owner's" closes the LOW finding in `## Privacy`. Proven: with `show.html.erb` passing the owner instead of `current_user`, it was the only one of 12 examples to fail; the view was then restored.
+- Fixed: "logs no position" could fail by chance, because `/46\.8|94\.4/` also matches a render time such as "46.8ms" (seen once in 300 logged requests). It now removes durations first. Proven: it passes with "46.8ms" in the log and still fails with "46.87" or the full position.
+
+Unhappy paths: signed out goes to sign-in; another angler's private spot goes to `/spots`; no page errors; fits a phone screen. Blocks: existing block specs and `spots_spec.rb:258` pass (53 examples).
+
+Clock: `utc-midnight` had 1 failure in 29 on the first run, before the fix; month-end, year-end and leap-day were clean. I kept only the summary line of that run, so the failing example is not known. The log check above is the likely cause, not a confirmed one. It did not come back in 69 more runs of both files before the fix, nor in 80 repeats of both files after it (2,002 examples, 0 failures).
+
+Checks on 3c56da6c:
+- `bin/verify --fast`: passed (3,154 examples, 0 failures, 64 pending).
+- `bin/spec-for`: 3,201 examples, 1 failure, 64 pending: `spec/system/native_app_variant_spec.rb:53` (sign out from the More menu). Not this card: run alone it failed 13 of 14 times here with the base versions of the view and script, and 13 of 14 with the branch's. CI's system leg passed on this head. The cause was not looked into.
+- Mutation: the diff touches no file in `config/mutation.yml`.
+- `CI gate`: still in progress at the last read, with XCUITest queued. RSpec, Playwright, Vitest, changed JS lines and tests-accompany-code were green. It must be read green before gate 2.
+
+Not blocking: with the phone about 12 hours from the spot, "Today" lists sunrise at 7:32 PM and sunset at 4:04 AM. The card accepts this.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-25/S2F-220/qa/`.
+
+Verdict: pass
+
+## Visual
+Round 1 (2026-12-25), PR 466, head `808442e8a1f94f308135765bda0789d6fd45eb04` against main `0c253af5`, one scratch database for both.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-25/S2F-220/`.
+
+Covered:
+- Harness, desktop (1280x720) and mobile (Pixel 7), light: `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, `/spots/9`, `/spots/12` (83 N, polar night). Two runs with the flag off and two with it on.
+- Own captures, signed in as the owner (QA Angler), light and dark, desktop, phone (412 px) and narrow phone (320 px): the three QA spots with the flag on; desktop and phone with it off and on main.
+- Also looked at: a phone in Tokyo, the page without its script, polar day and polar night at 320 px. Captured, and only text and page width checked: a shared-with angler and a public-spot viewer on a phone.
+
+Differences:
+- Flag off, harness: 24 of 24 passed in both runs. Own captures of the three QA spots: 10 of 12 are pixel-identical to main. The other two (`/spots/508` and `/spots/509`, desktop dark) differ only in a 20x2 px patch in the nav bar, by at most 4 of 255 levels (measured on 509): **noise**, not visible and nowhere near the spot page's content.
+- Flag on, `/spots/9` and `/spots/12`, both viewports, both runs: **intended**, criterion 1 ("sees a "Light and moon" card under the spot card"). The page is only longer by the card; everything above it is unchanged. `compare-spots-{9,12}-{desktop,mobile}-{expected,actual,diff}.png`.
+- `/profiles` mobile, one of two flag-on runs: **noise**. The same page also failed when main was compared with itself; the anglers are in a different order (per-login ranking). `noise-profiles-mobile-*.png`.
+
+The card itself (`card-{desktop,phone,narrow}-{light,dark}.png`):
+- Header, icon, corners and borders match the app's other cards in light and dark; text and the muted time zone line are readable in both.
+- Two columns on desktop, stacked on phones. No horizontal scroll at 1280, 412 or 320 px. Only the time zone line wraps at 320 px.
+- Polar words, UTC fallback and "Times are in UTC." all lay out cleanly.
+
+Not a finding: the floating "Mark Spot" button covers part of the card at some scroll positions (on desktop it hides the "Today" heading before scrolling, `page-top-desktop-light.png`). It is the existing app-wide button and covers the comment box on main in the same way; scrolled to the end, the whole card is clear of it at all three widths (`page-scrolled-*.png`).
+
+Not seen: map tiles (the host is blocked here, maps are masked) and the iOS shell.
+
+Verdict: pass
+
+## Risk
+Round 1 (2026-12-25), PR 466, head `3c56da6cc50dcbce56966d6103c48f238f3c115f` against main `0c253af5`.
+
+Verdict: red
+
+Red only because `CI gate` on this head finished as `failure`. No test failed: the one failed workflow is iOS UI, whose job "XCUITest (app + dev server)" ended `cancelled` with no step run ("The job was not acquired by Runner of type hosted even after multiple attempts"). Both attempts ended that way (run 51756703804), so the automatic requeue is used up. The script on its own says `auto_merge`.
+
+- Script: `auto_merge`, exit 0. Tier medium, 40 structural points (the top of medium): +20 spot_privacy (`app/views/spots/_light_times.html.erb`, `app/views/spots/show.html.erb`), +20 size (12 files, 877 lines).
+- Changed-line coverage: 100% (81/81), tier needs 90%. `bin/changed-lines-coverage` on this run: Ruby 81/81 lines and 16/16 arms, JS 10/10 lines and 7/7 arms.
+- Gaps: none.
+- Hard stops: none.
+- No raise: the card's view renders no coordinate, map or link, adds no public page or route, and the stranger's rounded position has its own request example.
+- Local run (cloud session, system specs excluded because Chrome cannot start): `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, 6,812 examples, 0 failures, 64 pending. `yarn test:coverage`: 433 passed. System specs rely on CI: `RSpec (system)` succeeded on this head.
+- CI: `CI gate` `failure`. CI, Heroku build, Lint, PR gates, Queue in Puma, Runtime smoke, Secret scan and Storage all succeeded (Playwright e2e, RSpec and Vitest among them).
+
+To clear it (`docs/ci.md`, "No macOS runner"): re-run the failed job of run 51756703804 by hand, then re-run the gate (it does not re-evaluate by itself), then score this head again. No code or test change is needed.
