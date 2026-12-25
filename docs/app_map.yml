@@ -302,6 +302,7 @@ features:
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
+      - app/models/deleted_catch_uuid.rb
       - app/models/fish.rb
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
@@ -311,6 +312,7 @@ features:
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
       - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
+      - db/migrate/20261224100000_create_deleted_catch_uuids.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -328,6 +330,8 @@ features:
       - spec/controllers/concerns/catch_form_from_phone_spec.rb
       - spec/services/client_catch_spec.rb
       - spec/migrations/add_client_uuid_and_sent_late_to_catches_spec.rb
+      - spec/models/deleted_catch_uuid_spec.rb
+      - spec/migrations/create_deleted_catch_uuids_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
@@ -363,6 +367,13 @@ features:
       its own caught_at and skips the double-tap rule and the bite_mode flag;
       late=1 sets sent_late. The controllers set client_uuid and sent_late,
       never catch_params; no answer carries coordinates or a spot name.
+      Deleted stays deleted (S2F-205): Catch's after_destroy (not when the
+      account is going) and an undo that finds no catch keep the UUID in
+      deleted_catch_uuids (angler, UUID, time; DeletedCatchUuid.prune! after 8
+      days, daily). A resend is already_saved in JSON, a notice and no card on
+      a page form. ClientCatch.once and .undo take a per-angler-and-UUID
+      advisory lock and look again past the query cache, live catch first; the
+      callback never takes the lock. The UUID never goes into SQL text or logs.
       Offline queue (S2F-201): offline_queue/queue.js keeps one localStorage
       entry per fish (s2f:catch-queue:<user id>:<uuid>; its fields are pinned by
       queue.test.js: spot id only, never a spot name, coordinates or notes);

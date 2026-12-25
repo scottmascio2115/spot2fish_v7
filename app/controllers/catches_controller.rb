@@ -59,7 +59,7 @@ class CatchesController < ApplicationController
     return create_from_phone if request.format.json?
 
     build_catch
-    if @catch.save
+    if save_catch
       flag_first_create(:catch) if current_user.catches.count == 1
       notice = 'Catch was successfully logged.'
       # S2F-084: the first catch at a spot from the "Want to try" list says so.
