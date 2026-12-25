@@ -73,7 +73,7 @@ Anglers who log with the full form lose the catch the same way when Save fails (
 - PR 440 changes how `CatchesController#create` answers and touches `controllers/index.js`; its journeys and those in PRs 437, 407 and 334 share `e2e/journeys.spec.ts`.
 - Release this before the flag goes past admins, or the form change would reach members without its own soak.
 - Invariants: `catch_params` and the own-spot rule unchanged, spot privacy, prosopite.
-- Judge ruling on the shared script budget (2026-12-25, passed on by the Friday run): if S2F-220 merges before this card, the 166,500 byte ceiling for application.js rises by the bytes S2F-220 measured, never above 166,800. If this card merges first, the ceiling stays 166,500.
+- Judge ruling on the shared script budget (2026-12-25, passed on by the Friday run): if S2F-220 merges before this card, the 166,500 byte ceiling for application.js rises by the bytes S2F-220 measured, never above 166,800. If this card merges first, the ceiling stays 166,500. S2F-220 merged first on 2026-12-25 (+238 B), so the ceiling is now 166,738.
 
 ## Log
 - 2026-12-23 refiner: created

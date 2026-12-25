@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 2, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 2, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: auto_merge/medium
 pr: 462
 ---
@@ -61,6 +61,7 @@ S2F-201 never drops a waiting catch, but it doesn't say why one is stuck or prot
 - Judge: a 401 is recognised by its status, not by its body. Devise's JSON body has an `error` key holding a sentence, which must not be stored or shown as a code.
 - Judge: show a bite-mode catch's time in the phone's own time zone, and a form catch's time exactly as it was typed.
 - Judge: `application.js` budget. S2F-201 leaves 1,140 B (163,860 of 165,000). `script/bundle_budget.mjs` is still not a `gate_integrity` path for the `application.js` number: it matches no path in `script/agent_loop/risk_score.rb` and is not named in `docs/agent_workflow.md`'s hard-stop table, and the file's own header lets the change that needs it raise a number with a reason. Trim this card's own code first (share helpers with `offline_queue/`, no repeated strings). If `yarn budget`, run with the latest `main` merged in, is still over, raise only the `application.js` number, to the measured size rounded up to the next 100 B and never above 165,700, with the card id, the bytes added and what was trimmed on its line and in the commit. That leaves S2F-203 its share of the 166,500 allowed for both cards. Do not lazy-load or add a second bundle for this: esbuild runs without code splitting here, so `import()` saves nothing, and a second bundle would carry its own copy of the sender. Do not trim other features' code in this card. Do not touch the other numbers, the measuring code or `e2e/gates/bundle_budget.spec.ts`. If it needs more, stop and return the card to the judge.
+- Judge (2026-12-25, S2F-220 merged first): the 165,700 ceiling above rises by the 238 B S2F-220 measured, to 165,938. The extra is for S2F-220's bytes only, not for new code in this card. With `main` cd18eecd merged in, the judge measured 165,790 B, so set the `application.js` limit to 165,800 (the measured size rounded up to the next 100 B; measure again on the real merge). Correct the comment on that line and give the reason in the commit: this card's bytes and S2F-220's 238. No further trimming is needed. S2F-203's ceiling stays 166,738 for all three cards. Anything over 165,938, or growth in this card's own code that needs a higher limit, comes back to the judge.
 
 ## Out of scope
 - Editing a waiting catch, or moving it to another spot.
