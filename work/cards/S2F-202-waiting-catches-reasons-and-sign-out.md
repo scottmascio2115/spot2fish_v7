@@ -175,24 +175,25 @@ Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-*.png` (phone a
 ## Review
 Verdict: approve
 
-Round 3, 2026-12-25, head eb667975 on main a2e98804 (delta ebfea571..eb667975). Findings: none.
+Round 4, 2026-12-25, head 01f1bd96 on main 13624c0a. Findings: none. **Not ready to merge yet:** `CI gate` is red (below), and it must be green on the head that merges.
 
-Round 2's findings are fixed:
-- **An angler's text no longer passes for the deletion marker.** `sign_out.js:28-37` reads the page that comes back as a document. A deletion clears the queue only when no `meta[name=angler-id]` is there and an element has `data-account-deleted`; a sign-out still needs only the first. The journey "a post cannot pass for a deleted account" repeats round 2's case with the whole notice as the post, and the fish stays.
-- **`:allow_n_plus_one` is gone** from `offline_catch_queue_spec.rb`, and nothing replaced it.
-
-**Parsing the page runs and loads nothing.** `DOMParser` makes a document with no window, and the code only asks it two questions: no node is moved into the open page. Tried in Chromium in a temporary journey, both viewports, with a page holding inline and external scripts, `onload` and `onerror` handlers, an image, stylesheets, an iframe, a video, a turbo-frame and a meta refresh: nothing ran, no request left, the address did not change. As a control, moving that image into the open page did send its request and run its handler. Turbo already reads the same answer to show it, so the phone holds nothing it did not hold before.
-
-Also checked:
-- **A real deletion is still seen**, on the web by the card's journey; the pages after it (`/`, and `/users/sign_in` in the app) name no angler once the account is gone, which the request specs cover for the marker on both.
-- **Tests prove the change:** four deliberate breaks (no angler check, no marker check, the marker searched as text, no check for a missing page) each fail at least one unit example. Red-first order holds: b9235152 (specs only) comes before eb667975.
-- **Budget:** `yarn budget`'s script passes. The limit is still 165,600, inside the judge's 165,700; `## Dev` gives 165,595 B, so 5 B are left and S2F-203 will have to raise the number.
-- **Run on eb667975:** all 11 "waiting catches" journeys, both viewports, 22 of 22; Vitest 472 of 472; `offline_catch_queue_spec.rb` and `account_deletion_spec.rb`, 36 of 36; `bin/lint`; `bin/app-map --check`.
-- **`CI gate` is green** on eb667975, with XCUITest, Playwright and RSpec completed.
+- **Diff identity: same** for the merge fd798d6f (old a2e98804..eb667975, new 13624c0a..fd798d6f). `bin/catch-up-check` says clean. Compared by hand too, only line numbers in `docs/app_map.yml` differ, and the merge is exactly what git makes on its own, with no hand edit.
+- **After the merge** only `offline_waiting_controller.js:39` and its unit test changed.
+- **The new text is right.** "Refresh to see your logbook." promises nothing about a particular catch, so it holds for a catch deleted elsewhere and when "1 couldn't send. 1 sent" is the title. The two pinned texts were replaced by the new exact text, not loosened, and a new example covers `already_saved`. Test first (03921a93), then the fix. The old text is nowhere else in the repository.
+- **The phone handles every answer S2F-205 introduced.** Read `## Conflicts` against `client_catch.rb`, `client_catch_answers.rb`, `bite_mode_controller.rb` and `sender.js`; its table is right. No new JSON status or code:
+  - A deleted catch sent again: 200 `already_saved`, asked before suspension, spot, species and age, so it never becomes a "Couldn't send". The phone drops it.
+  - An undo with no catch there: 200 `removed`, and its create cannot land later. The phone drops it.
+  - A lock or database error is a 500: the fish stays and is tried again.
+  - The new "was deleted" notice is only for page forms, which the phone's queue does not send.
+- **Tried on the real server** in temporary journeys, both viewports: a tap saved with its reply lost, the catch deleted, then sent again from the logbook gave `already_saved`, "1 sent", the new text, an empty queue, and after Refresh no such catch. Undo of a tap that never arrived gave `removed` and logged nothing.
+- **Left as it is:** on an open bite page a catch deleted elsewhere counts as saved until "Undo last" is pressed once, which then changes nothing visible. No other fish is touched.
+- **Run on 01f1bd96:** the "waiting catches" and "bite mode offline" journeys, both viewports, 48 of 48; Vitest 473 of 473; 188 request and service examples of both cards; the budget script; `bin/app-map --check`.
+- **`CI gate` is red for one reason:** "Brakeman + bundle-audit", in its dependency scan, on three simplecov 1.3.2 advisories (GHSA-22cm-mw22-5p4v, GHSA-4cj5-hmwx-r888, GHSA-v34c-wjr3-v6v9). Brakeman itself has 0 warnings and this card changes no gem. S2F-206 has to clear all three. No other check is red; XCUITest, Playwright and RSpec passed.
 
 Review-only principles: 1 ok, 2 n/a, 3 ok, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at phone and desktop width), 12 ok
 
 Earlier rounds:
+- Round 3, 2026-12-25, eb667975: approve. The page after a deletion is read as a document, so an angler's text cannot pass for the marker; parsing it ran and loaded nothing in Chromium. `application.js` has almost no room left under 165,600, so S2F-203 will have to raise the number.
 - Round 2, 2026-12-25, ebfea571: changes, 2 findings (a post holding the marker's letters could pass for a deleted account; `:allow_n_plus_one` with no reason). The server renders the marker only for Devise's `destroyed` notice; another tab taking that notice first leaves the queue on the phone, the safe side (I-183); the marker exposes nothing about the angler.
 - Round 1, 2026-12-25, bfc0ea3d: changes, 3 findings (a refused account deletion cleared the queue; no e2e for criterion 4; `CI gate` red because XCUITest got no runner). Sign-out failures, Remove, the edited S2F-201 assertions, the budget and eight deliberate breaks were checked with no finding. An undo dropped at sign-out was left as an idea (I-184).
 

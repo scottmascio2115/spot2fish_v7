@@ -719,3 +719,4 @@ the bottom. Format:
 - 2026-12-25 02:14Z release-watcher: S2F-205 released (13624c0a, Heroku v304): post-deploy gate passed, Sentry watch healthy to 02:13Z, no rollback; offline_catch_queue stays off.
 - 2026-12-25 02:27Z orchestrator: new simplecov advisories turn every CI run red. Created S2F-206 (lockfile bump to 1.3.3 only); it goes ahead of 419 and 462, agreed with the test-suite thread.
 - 2026-12-25 02:27Z orchestrator: S2F-202 caught up on 13624c0a (fd798d6f, clean). One line goes back to the developer: "Refresh to see them in your logbook." is wrong when a sent catch had been deleted elsewhere, and unclear next to refused catches (QA minor 1).
+- 2026-12-25 03:05Z orchestrator: S2F-206 (PR 464, 51216ccc) approved in review; S2F-202 round 4 approves 01f1bd96, waits for S2F-206 on main, then one more catch-up. QA and risk score of S2F-206 run together.

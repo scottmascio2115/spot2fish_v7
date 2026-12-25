@@ -1,7 +1,7 @@
 ---
 id: S2F-206
 title: The security check passes again (simplecov 1.3.3)
-status: in_review
+status: in_qa
 idea: none              # new advisories, found by bundle-audit in CI
 branch: card/S2F-206-simplecov-advisories
 depends_on: []
@@ -46,6 +46,22 @@ Three advisories against simplecov 1.3.2 were published on 2026-12-25 (GHSA-22cm
 - `coverage.json` differed only in the order of some `methods` lists; two runs on 1.3.3 differ in that order too.
 - `spec/agent_loop` + `spec/coverage`: 285 examples, 0 failures.
 - No new test and no `bin/e2e` run: dependency bump, no app behaviour.
+
+## Review
+Verdict: approve
+
+Round 1, head `51216ccc40502d1fa5c3f9952f176438b7040717`, base `13624c0a42f3df7bfe2505501fd1fb7da38d391f`.
+
+No blocking findings. What was checked:
+- Diff: `Gemfile.lock:449` only, simplecov 1.3.2 -> 1.3.3. No other gem moved; `bundle check` passes with the lockfile frozen.
+- Source: the lockfile's only remote is rubygems.org. 1.3.3 is published there (2026-12-22, not yanked, no runtime dependencies, Ruby >= 3.3). The downloaded gem's sha256 matches the registry's (`a24750402d42...`), and the installed copy matches the published one.
+- Advisories: all three list `patched_versions: >= 1.3.3`. The lockfile has no `CHECKSUMS` section, so none needed updating.
+- Criterion 1: bundle-audit (advisory-db aca3f098) exits 1 on the base lockfile with exactly these three advisories, and reports "No vulnerabilities found" on the head. No ignore file or gate change.
+- Criterion 2: gem diff read in full. Only `cli/annotations.rb`, `viewer_data_validator.rb`, `root_filter.rb`, the version and the man page changed. The repo does not use `--annotate`; the validator runs only when HTML is built from an existing `coverage.json`, which nothing here does; `root_filter` now expands paths, a no-op for the absolute paths SimpleCov writes. CI's merged result on 1.3.3 is 6806/6920 lines and 1873/2016 branches, the same as PRs 461 and 462 on 1.3.2. `spec/agent_loop` + `spec/coverage` run here: 285 examples, 0 failures.
+- Red first: the failing audit is the red evidence; no spec applies to a lockfile bump.
+- `CI gate` on the head: still in progress when reviewed (XCUITest queued); every other check that ran passed. Not a pass until it is green.
+
+Review-only principles: 1 n/a, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 n/a (no new test), 10 n/a, 11 n/a, 12 ok (the PR body's requester line is the generated attribution every recent PR carries)
 
 ## Log
 - 2026-12-25 orchestrator: created from the red bundle-audit job on PR 462
