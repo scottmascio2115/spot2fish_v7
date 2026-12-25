@@ -1,7 +1,7 @@
 ---
 id: S2F-221
 title: Admins see how many anglers were shown "Light and moon" and how many logged a catch there the next day
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-038
 branch: card/S2F-221-light-times-admin-metric
 depends_on: [S2F-220]   # the card, LightTimes and the flag must be on main
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [migration, admin, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 468
 ---
 
 ## Why
@@ -78,3 +78,27 @@ All answered by the judge on 2026-12-25; see the `Judge:` lines in Design decisi
 ## Log
 - 2026-12-25 refiner: created
 - 2026-12-25 judge: approve (gate 1 round 1): 5 observable criteria with Verify paths, one additive nullable column, counts only, no registry edit. Column on `user_spots` confirmed. `Judge:` lines add the guard for out-of-range longitudes, deleted spots, the panel hint and the shared `visible_to?`. Starts only after S2F-220 is on main and with no other schema card (S2F-074) in flight. hard_stop stays [].
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/468, head `32a70d1d` on `origin/main` cd18eecd. Worktree `/home/user/wt/S2F-221`.
+
+**Checks (2026-12-25, cloud session, on the head):** `bin/verify --fast` green (3331 examples, 0 failures, 64 pending; no system specs), `bin/lint` green, `bin/tests-accompany-code` ok, `bin/migration-guard` pass, `bin/changed-lines-coverage --only ruby` 13 of 13 lines and 4 of 4 arms. Brakeman 0 warnings (run before the last commit, which only changes specs). The specs of this card pass at `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (290 examples each).
+**`bin/e2e`** (also before the specs-only last commit): "admin: dashboard, analytics, reports queue; everyone else is refused" and "light and moon: today and tomorrow in the phone's time zone", 4 passed (desktop and mobile).
+**`CI gate`: still running at hand-off**; not watched. Not run here: system specs, the Upgrade path and Rollback safety workflows.
+
+**Red first** (commit 1 of the branch, before any code):
+- `bin/rspec spec/services/light_times_spec.rb` "mark_shown! leaves updated_at alone and runs one UPDATE", "keeps a showing for 48 hours, then replaces it", "asks visible_to?, ...": `undefined method 'mark_shown!' for class LightTimes`
+- `bin/rspec spec/requests/spot_light_times_spec.rb` "records an owner as shown at this spot only", "records nothing with spot_light_times off", "... without a card", "... for a non-owner", "... on a refused bite report": `column user_spots.light_times_seen_at does not exist`; "does not record again within 48 hours", "records again after 48 hours": `undefined method 'light_times_seen_at' for an instance of UserSpot`
+- `bin/rspec spec/services/admin_metrics_spec.rb` "with nobody shown reports 0%": `undefined method 'light_times_stats' for an instance of AdminMetrics`; the other ten `#light_times_stats` examples: `column "light_times_seen_at" of relation "user_spots" does not exist`
+- `bin/rspec spec/requests/admin_spec.rb` "light and moon panel shows zeros with spot_light_times off", "counts a member shown the card ...": no `#light-times` section (`undefined method 'css' for nil`); "dashboard shows the light and moon panel", "light and moon panel shows counts only": `column "light_times_seen_at" ... does not exist`; the smart catch form order: `expected: 9 got: 8`. "refuses the dashboard, light and moon included, to a member" was green from the start (existing gate).
+- `bin/rspec spec/upgrade_path/verify_data_spec.rb`: `user_spots: unexpected new column(s) light_times_seen_at; add them to NEW_COLUMNS`
+- `bin/rspec spec/migrations/add_light_times_seen_at_to_user_spots_spec.rb`: `cannot load such file -- .../20261225100000_add_light_times_seen_at_to_user_spots.rb` (the migration is what is missing)
+- `bin/e2e e2e/journeys.spec.ts -g "admin: dashboard"`: `locator('#light-times') ... element(s) not found`, both viewports
+
+**Files:** migration `20261225100000`, `db/schema.rb`, `light_times.rb`, `spots_controller.rb` (`show`), `admin_metrics.rb`, `admin/dashboard/_light_times.html.erb` and `index.html.erb`, `script/upgrade_path/verify_data.rb` (one line), `docs/app_map.yml`, specs, 4 lines in `e2e/journeys.spec.ts`. `docs/feature_flags.yml` untouched.
+
+**For the reviewer:**
+1. Three existing specs the card did not name had to change. `spot_patterns_spec.rb` "adds at most one UPDATE to the spot page" expected no UPDATE on a quiet view; this card runs one on every view, so it now names both statements. `join_table_constraints_spec.rb` runs the new migration too, and `verify_data_spec.rb` "fails when the newest duplicate is kept" has the new column.
+2. The `Judge:` line on NaN longitudes: a spot cannot hold one, because the `ll_to_earth` index on `spots` refuses it. Huge ones (1e300) can be stored, and without the `CASE` they do raise "interval out of range" (checked by taking the guard out). The example uses 1e300, -1e300, 1e9 and just past 180.
+3. The stats take one query, not two.
+4. S2F-074 is `approved` with no open PR, so no other schema card was in flight.
