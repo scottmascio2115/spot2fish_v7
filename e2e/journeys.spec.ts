@@ -4117,6 +4117,8 @@ test.describe('bite mode offline (S2F-201)', () => {
     const signOut = page.getByRole('button', { name: /sign out/i });
 
     expect(await answerDeleteConfirm(page, signOut, 'dismiss')).toBe(question);
+    await expect(signOut).toBeEnabled();
+    expect(await stored(page)).toBe(2);
     await page.goto('/menu');
     await expect(signOut).toBeVisible();
     expect(await stored(page)).toBe(2);
@@ -4147,6 +4149,70 @@ test.describe('bite mode offline (S2F-201)', () => {
     expect(questions).toHaveLength(1);
     expect(questions[0]).toMatch(/^Permanently delete your account\?/);
     await expect.poll(() => stored(page)).toBe(0);
+  });
+
+  test('waiting catches: an account deletion that an expired session refused keeps them', async ({ browser }, testInfo) => {
+    const { page, names, path, email } = await atTheWater(browser, testInfo);
+    const release = await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto('/users/edit');
+    await page.context().clearCookies();
+    await answerDeleteConfirm(page, page.getByRole('button', { name: /Delete Account/ }), 'accept');
+    await expect(page).toHaveURL(/\/users\/sign_in$/);
+    expect(await stored(page)).toBe(1);
+
+    await release();
+    await signIn(page, email);
+    await expect.poll(() => stored(page)).toBe(0);
+    expect(await logged(page, names[0])).toHaveLength(1);
+  });
+
+  // The menu was opened in a session that is over; the angler has signed in
+  // again in another tab. The server refuses the old form and the angler is
+  // still signed in, though Turbo reports a success.
+  test('waiting catches: signing out from a stale page keeps them', async ({ browser }, testInfo) => {
+    const { page, path, email } = await atTheWater(browser, testInfo);
+    await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto('/menu');
+    await page.context().clearCookies();
+    const other = await page.context().newPage();
+    await signIn(other, email);
+
+    await answerDeleteConfirm(page, page.getByRole('button', { name: /sign out/i }), 'accept');
+    await expect(page).toHaveURL(/\/feed$/);
+    expect(await stored(page)).toBe(1);
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText('1 catch waiting');
+  });
+
+  test('waiting catches: one from more than 7 days ago is not sent, says so, and can be logged by hand and removed', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    const caught = new Date(Date.now() - 8 * 24 * 3_600_000);
+    await page.clock.install({ time: caught });
+    await openBite(page, path);
+    await page.context().setOffline(true);
+    await buttons(page).nth(0).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    await page.context().setOffline(false);
+    await expect(status(page)).toHaveText("1 couldn't send: caught more than 7 days ago. See your logbook.");
+
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText("1 couldn't send");
+    const row = waitingRows(page);
+    await expect(row).toContainText(names[0]);
+    await expect(row).toContainText("Couldn't send: caught more than 7 days ago. Log it by hand, then remove it here");
+    const [day, time] = await page.evaluate((at) => [new Date(at).toLocaleDateString([], { dateStyle: 'medium' }),
+      new Date(at).toLocaleTimeString([], { hour: 'numeric' }).split(/\D/)[0]], caught.getTime());
+    await expect(row).toContainText(new RegExp(`${day}, ${time}:\\d{2}`));
+    await expect(inLogbook(page, names[0])).toHaveCount(1); // the one planted
+
+    await row.getByRole('link', { name: 'Log it by hand' }).click();
+    await expect(page).toHaveURL(/\/catches\/new$/);
+    await page.goto('/catches');
+    await answerDeleteConfirm(page, row.getByRole('button', { name: 'Remove' }), 'accept');
+    await expect(card(page)).toHaveCount(0);
+    expect(await stored(page)).toBe(0);
   });
 
   test('waiting catches: a second angler on the phone never sees or sends them', async ({ browser }, testInfo) => {

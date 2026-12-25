@@ -237,6 +237,52 @@ RSpec.describe 'Offline catch queue', type: :request do
     expect(leaving.call(edit_user_registration_path)).to eq(['/users/sign_out', '/users'])
   end
 
+  # The phone clears its queue only for a page that says the account is gone,
+  # and that says nothing else.
+  describe 'the page after "Delete Account"', :allow_n_plus_one do
+    def marks = page.css('[data-account-deleted]')
+
+    def delete_account(headers)
+      delete(user_registration_path, headers:)
+      follow_redirect!(headers:)
+    end
+
+    it 'says the account is gone, on the web and in the iOS app' do
+      [{}, native].each do |headers|
+        angler = create(:user)
+        sign_in angler
+        delete_account(headers)
+        expect(User.exists?(angler.id)).to be(false)
+        expect(marks.map { |mark| [mark['data-account-deleted'], mark.text.squish] })
+          .to eq([['', I18n.t('devise.registrations.destroyed')]])
+      end
+    end
+
+    it 'does not when nobody was signed in or the terms are not agreed, and nothing is deleted' do
+      user.update_columns(agreed_to_terms: false)
+      [{}, native].each do |headers|
+        delete_account(headers)
+        expect(response).to have_http_status(:ok)
+        expect(marks).to be_empty
+
+        sign_in user
+        delete_account(headers)
+        expect(response).to have_http_status(:ok)
+        expect(page.text).to include('Please agree to terms and conditions.')
+        expect(marks).to be_empty
+        expect(User.exists?(user.id)).to be(true)
+      end
+    end
+
+    it 'is not on the page after a sign-out' do
+      sign_in user
+      delete destroy_user_session_path
+      follow_redirect!
+      expect(page.text).to include('Signed out successfully.')
+      expect(marks).to be_empty
+    end
+  end
+
   describe 'whose queue it is' do
     it 'signed-in pages carry the angler id whatever the flag' do
       sign_in user

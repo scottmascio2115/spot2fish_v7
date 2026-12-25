@@ -8,6 +8,7 @@ const form = (id, action, method) => `
   <form id="${id}" class="button_to" method="post" action="${action}">
     ${method ? `<input type="hidden" name="_method" value="${method}">` : ""}<button>Go</button></form>`
 const SIGNED_OUT = "<html><head></head><body>Welcome</body></html>"
+const DELETED = '<html><body><div data-account-deleted role="status">Bye!</div></body></html>'
 const STILL_SIGNED_IN = `<html><head><meta name="angler-id" content="${ANGLER}"></head></html>`
 
 describe("signing out with catches waiting", () => {
@@ -94,9 +95,28 @@ describe("signing out with catches waiting", () => {
 
   it("clears after account deletion", async () => {
     keep()
-    await answered("gone", false, SIGNED_OUT)
+    await answered("gone", false, DELETED)
+    await answered("gone", undefined)
+    await answered("gone", true, undefined)
     expect(queue.list()).toHaveLength(1)
-    await answered("gone", true, SIGNED_OUT)
+    await answered("gone", true, DELETED)
+    expect(queue.list()).toEqual([])
+  })
+
+  // Both pages name no angler, yet the account is still there.
+  it.each([
+    ["the session had expired", '<html><body><div role="alert">Your session expired. Please sign in again to continue.</div></body></html>'],
+    ["the terms were not agreed", '<html><body><div role="alert">Please agree to terms and conditions.</div></body></html>'],
+    ["the page was stale", STILL_SIGNED_IN],
+  ])("keeps them when nothing was deleted: %s", async (_name, page) => {
+    keep()
+    await answered("gone", true, page)
+    expect(queue.list()).toHaveLength(1)
+  })
+
+  it("a sign-out on an expired session clears: the angler was asked", async () => {
+    keep()
+    await answered("out", true, '<html><body><div role="alert">Your session expired.</div></body></html>')
     expect(queue.list()).toEqual([])
   })
 
