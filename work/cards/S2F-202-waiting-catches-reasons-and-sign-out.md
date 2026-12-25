@@ -1,7 +1,7 @@
 ---
 id: S2F-202
 title: See which catches are waiting, why one couldn't send, and get a warning before signing out
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-202-waiting-catches-reasons-and-sign-out
 depends_on: [S2F-201]
@@ -85,7 +85,20 @@ S2F-201 never drops a waiting catch, but it doesn't say why one is stuck or prot
 
 ## Dev
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/462
-Round 2, 2026-12-25, answers to `## Review` round 1 and `## Privacy` LOW 1 and 4.
+Round 3, 2026-12-25, answers to `## Review` round 2.
+- Head eb667975 (main is still a2e98804). `CI gate`: **green**, XCUITest, Playwright and RSpec included.
+- Quick checks on eb667975: `bin/verify --fast` (3236 examples, 0 failures), Vitest (472), `bin/lint`, `bin/tests-accompany-code`, changed JS lines 75 of 75 and arms 98 of 98: green. `bin/e2e -g 'waiting catches|account deletion|signing out'`: 26 passed, desktop and mobile.
+- Budgets: `application.js` 165,595 B of 165,600 (limit unchanged; S2F-203 has 905 B left up to 166,500). `application.css` 20,922 of 21,000.
+1. **A post could pass for the deletion marker: fixed.** The page that comes back is read as a document, not searched as text. For a deletion it must name no angler and also hold an element with `data-account-deleted`. Text an angler writes is escaped, so it never becomes an element. Sign-out keeps its rule (no angler named), read the same way. App map updated.
+   Tests: three more unit cases of "keeps them when nothing was deleted" (the marker's letters as text, the whole notice escaped, a page with the marker that names an angler); journey "a post cannot pass for a deleted account" (stale "Delete Account" lands on the feed with such a post, the fish stays).
+2. **`:allow_n_plus_one` removed** from `offline_catch_queue_spec.rb`; 24 of 24 pass without it.
+Optional: the "no e2e" line in the round 1 list is corrected.
+
+Red first, round 3 (commit b9235152, before the fix):
+- Vitest, the three new cases: `expected [] to have a length of 1 but got +0`
+- `bin/e2e` "a post cannot pass for a deleted account", both viewports: `Expected: 1 Received: 0`
+
+Round 2, 2026-12-25 (its head, CI result and budgets are replaced by the above), answers to `## Review` round 1 and `## Privacy` LOW 1 and 4.
 - Head ebfea571 (main is still a2e98804). `CI gate`: **green**, XCUITest, Playwright and RSpec included.
 - Quick checks on ebfea571: `bin/verify --fast` (3236 examples, 0 failures), Vitest (469), `bin/lint`, `bin/tests-accompany-code`, changed JS lines 73 of 73 and arms 97 of 97: green. `bin/e2e -g 'waiting catches|bite mode offline|account deletion|signing out|iOS app variant'`: 54 passed, desktop and mobile.
 - Budgets: `application.js` 165,564 B of 165,600 (limit unchanged since round 1; S2F-203 has 936 B left up to 166,500). `application.css` 20,922 of 21,000.
@@ -101,7 +114,7 @@ Red first, round 2 (test commit before the fix):
 - `bin/e2e` "an account deletion that an expired session refused...", both viewports: `Expected: 1 Received: 0`
 - The journeys of points 2 and 3 passed at once, since the code was already right. Seen to fail with it broken: without the `angler-id` check `Expected: 1 Received: 0`; without the `too_old` message `Expected: "1 couldn't send: caught more than 7 days ago. See your logbook." Received: "Saved on this phone. 1 waiting for signal."`
 
-Round 1 (head bfc0ea3d; its CI result, budgets, point 5 on account deletion and the "no e2e" note on criterion 4 are replaced by the above):
+Round 1 (head bfc0ea3d; its CI result, budgets and point 5 on account deletion are replaced by the above):
 - Head bfc0ea3d (origin/main a2e98804 is the base; nothing newer on main when pushed).
 - Quick checks, 2026-12-24: `bin/verify --fast` (3233 examples, 0 failures), all Vitest (465), `bin/lint`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only js` (72 of 72 lines, 95 of 95 arms): green. No Ruby code changed, only views. `offline_catch_queue_spec.rb` also green under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
 - `bin/e2e`, desktop and mobile: 52 passed, including the 7 "waiting catches" journeys, every "bite mode offline" journey, account deletion, sign-out and logbook journeys.
@@ -124,7 +137,7 @@ Different from the card, or to look at:
 - An undone fish whose undo has not reached the server is cleared at sign-out without a warning. If that fish was saved, it stays in the logbook. Not covered by the card.
 - A public Wi-Fi sign-in page that redirects also gives "Sign in again to send them": the phone cannot tell it from an expired session.
 - Existing assertions changed in place, none removed: "a fish waits through an expired session..." (two lines now give the new message), "bad answers, reloads..." (one of its answers is a redirect, so either line is accepted), and in `offline_bite_controller.test.js` "sent an older fish..." (the resent refusal is now `suspended`, as `invalid` is no longer resent).
-- Criterion 4 has no e2e. Not tried in the iOS app itself; it uses the same `confirm()` as Turbo.
+- Not tried in the iOS app itself; it uses the same `confirm()` as Turbo.
 
 Red first (commit da538974, before the app code; unit runs used empty stubs for the three new files so they failed on behaviour, not on the import):
 - `bin/e2e e2e/journeys.spec.ts -g 'waiting catches'`: 14 failed (7 journeys, 2 viewports):
@@ -150,33 +163,28 @@ Files: `app/javascript/offline_queue/{queue,sender,reasons,sign_out}.js`, `offli
 Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-202-*.png` (phone and desktop). The catches in them were planted on the phone's storage.
 
 ## Review
-Verdict: changes
+Verdict: approve
 
-Round 2, 2026-12-25, head ebfea571 on main a2e98804 (delta bfc0ea3d..ebfea571). Two findings, both small.
+Round 3, 2026-12-25, head eb667975 on main a2e98804 (delta ebfea571..eb667975). Findings: none.
 
-1. **Text an angler writes can pass for the deletion marker** (`app/javascript/offline_queue/sign_out.js:33`). The check is `page.includes("data-account-deleted")` over the whole page. A deletion refused for a stale token lands on the feed, still signed in, and the feed shows other anglers' text. Escaping does not change those letters, and this repository is public.
-   Confirmed in a temporary journey, both viewports: one fish waiting, `/users/edit` left open, signed in again in another tab, one post whose body is `data-account-deleted` on the feed, "Delete Account" accepted. Landed on `/feed`, account still there, 0 fish left. It needs a stale page and that post at once, so it is unlikely, but another angler's words must not decide whether a fish is erased.
-   Done: only the marker as markup counts, for example matched with its closing `>` (which escaped text cannot hold), or the page must also name no angler. A unit example has the same letters as text on a page with `angler-id` and keeps the queue. `application.js` stays within the judge's 165,700 B (165,564 now, own limit 165,600).
-2. **A disabled check with no reason, and no need for it** (`spec/requests/offline_catch_queue_spec.rb:242`). `:allow_n_plus_one` covers the whole "the page after "Delete Account"" group and states no reason (review-only principle 3; `spec/support/prosopite.rb:6` asks for one). Without it the file still passes, 24 of 24.
-   Done: the tag is gone, or it sits only on the example that needs it with a true reason.
+Round 2's findings are fixed:
+- **An angler's text no longer passes for the deletion marker.** `sign_out.js:28-37` reads the page that comes back as a document. A deletion clears the queue only when no `meta[name=angler-id]` is there and an element has `data-account-deleted`; a sign-out still needs only the first. The journey "a post cannot pass for a deleted account" repeats round 2's case with the whole notice as the post, and the fish stays.
+- **`:allow_n_plus_one` is gone** from `offline_catch_queue_spec.rb`, and nothing replaced it.
 
-Round 1's findings are fixed: a deletion refused for an expired session or the terms keeps the fish (journey and request specs), criterion 4 has its journey with the server's own refusal, and `CI gate` is green on ebfea571 with XCUITest completed. The Cancel step now checks the open page.
+**Parsing the page runs and loads nothing.** `DOMParser` makes a document with no window, and the code only asks it two questions: no node is moved into the open page. Tried in Chromium in a temporary journey, both viewports, with a page holding inline and external scripts, `onload` and `onerror` handlers, an image, stylesheets, an iframe, a video, a turbo-frame and a meta refresh: nothing ran, no request left, the address did not change. As a control, moving that image into the open page did send its request and run its handler. Turbo already reads the same answer to show it, so the phone holds nothing it did not hold before.
 
-The marker, other points:
-- **Without a deletion:** the server renders it only for Devise's `destroyed` notice, set after `resource.destroy`. No callback on `User` or its associations stops that destroy quietly; a database error is a 500, which clears nothing. Expired session, terms and sign-out pages do not carry it.
-- **Missed after a real one:** another tab, or another of the iOS app's webviews, can take the notice in the moment between the deletion and the page that follows. The queue then stays on the phone under an account that is gone: nobody is shown it and nothing sends it. That is the safe side, and I-183 covers leftovers. `/` and `/users/sign_in` set no caching of their own, so an old copy should not answer.
-- **iOS:** a deletion with the app's user agent, both viewports, landed on `/users/sign_in` with one marker and an empty queue.
-- **Privacy:** the attribute has no value and sits on a notice that already says the account was cancelled. It adds no id, name or address, and nothing to the logs. Nothing in this delta widens what the privacy audit read.
+Also checked:
+- **A real deletion is still seen**, on the web by the card's journey; the pages after it (`/`, and `/users/sign_in` in the app) name no angler once the account is gone, which the request specs cover for the marker on both.
+- **Tests prove the change:** four deliberate breaks (no angler check, no marker check, the marker searched as text, no check for a missing page) each fail at least one unit example. Red-first order holds: b9235152 (specs only) comes before eb667975.
+- **Budget:** `yarn budget`'s script passes. The limit is still 165,600, inside the judge's 165,700; `## Dev` gives 165,595 B, so 5 B are left and S2F-203 will have to raise the number.
+- **Run on eb667975:** all 11 "waiting catches" journeys, both viewports, 22 of 22; Vitest 472 of 472; `offline_catch_queue_spec.rb` and `account_deletion_spec.rb`, 36 of 36; `bin/lint`; `bin/app-map --check`.
+- **`CI gate` is green** on eb667975, with XCUITest, Playwright and RSpec completed.
 
-Run on ebfea571: the "waiting catches" journeys and the two S2F-201 journeys with edited assertions, both viewports, 24 of 24; Vitest 469 of 469; `yarn budget`; `offline_catch_queue_spec.rb`. Going back to the round 1 check fails 2 unit examples. Red-first order holds: 9327791a (specs only) comes before ebfea571.
-
-Optional:
-- `## Dev` still says "Criterion 4 has no e2e" in its round 1 list, though the heading above it says that is replaced.
-
-Review-only principles: 1 ok, 2 n/a, 3 finding 2, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at phone and desktop width), 12 ok
+Review-only principles: 1 ok, 2 n/a, 3 ok, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 ok (Playwright at phone and desktop width), 12 ok
 
 Earlier rounds:
-- Round 1, 2026-12-25, bfc0ea3d: changes, 3 findings (a refused account deletion cleared the queue; no e2e for criterion 4; `CI gate` red because XCUITest got no runner). Sign-out failures, Remove, the edited S2F-201 assertions, the budget and eight deliberate breaks were checked with no finding. An undo dropped at sign-out was left as an idea.
+- Round 2, 2026-12-25, ebfea571: changes, 2 findings (a post holding the marker's letters could pass for a deleted account; `:allow_n_plus_one` with no reason). The server renders the marker only for Devise's `destroyed` notice; another tab taking that notice first leaves the queue on the phone, the safe side (I-183); the marker exposes nothing about the angler.
+- Round 1, 2026-12-25, bfc0ea3d: changes, 3 findings (a refused account deletion cleared the queue; no e2e for criterion 4; `CI gate` red because XCUITest got no runner). Sign-out failures, Remove, the edited S2F-201 assertions, the budget and eight deliberate breaks were checked with no finding. An undo dropped at sign-out was left as an idea (I-184).
 
 ## Privacy
 - 2026-12-25 privacy-auditor on a2e98804..bfc0ea3d: 0 high, 0 medium, 4 low. No second angler sees or sends the first one's catches. LOW 1: "Delete account" that ends in a redirect to sign-in or to the terms clears the queue though nothing was deleted (sign_out.js:22-29), same as review finding 1, being fixed. LOW 2: entries stay on the phone after an expired session, a deletion from another device, or a lost sign-out reply; no age limit (I-183). LOW 3: a logbook tab left open still shows its own angler's card; accepted, criterion 2 needs it. LOW 4: tests for LOW 1 and a real stale-token sign-out.
