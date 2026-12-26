@@ -1,7 +1,7 @@
 ---
 id: S2F-220
 title: A spot's page shows today's and tomorrow's first light, sunrise, sunset, last light and moon
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-038
 branch: card/S2F-220-spot-light-and-moon-card
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: red/medium
+risk: auto_merge/medium
 pr: 466
 ---
 
@@ -171,27 +171,32 @@ For the reviewer:
 - A phone about 12 hours from the spot shows sunrise late in the evening under "Today" (seen in Tokyo for a Minnesota spot). The card accepts this.
 
 ## Review
-Round 1 (2026-12-25), PR 466, range `0c253af5e470f35146b157d6f9a43aecc0a8b1b8..808442e8a1f94f308135765bda0789d6fd45eb04`.
+History: round 1 (2026-12-25), PR 466, range `0c253af5..808442e8`: approve, no findings. Its full-diff check (criteria, sun maths, privacy, red first, scope) stands for the app code, which has not changed since.
+
+Round 2 (2026-12-25), PR 466: diff identity after the catch-up merge, plus a review of QA's test-only commit `3c56da6c`.
+
+Diff identity: same
+- old base `0c253af5e470f35146b157d6f9a43aecc0a8b1b8`
+- old head `3c56da6cc50dcbce56966d6103c48f238f3c115f`
+- new main `32adf9ac39c8fe34a854630ecd54240b6e3d6a60`
+- new head `587f16e3f3888497b020c1683e9ceb5d01dc6756`
+- `bin/catch-up-check` exit 0, "Catch-up: clean". A separate comparison of the two diffs without `index` lines was also identical, `docs/app_map.yml` included. The new head's parents are the old head and the new main. Main's side changed only files under `work/`.
 
 Verdict: approve
 
 Findings: none blocking.
 
-CI: `CI gate` on 808442e8 was still in progress at the last read; only `XCUITest (app + dev server)` was still running, and every other check that applies had succeeded (RSpec, Playwright e2e, Vitest, changed JS lines, lint, Brakeman). This approval is of the code, not a CI pass: the gate must be read green on this sha before the card moves to ready_to_release.
+Commit `3c56da6c` (only `spec/requests/spot_light_times_spec.rb`, +22/-2):
+- "shows a stranger the times for the rounded position, not the owner's" closes the LOW in `## Privacy`. I ran the file on the new head: 12 examples, 0 failures. With `LightTimes.for_spot` handed the owner instead of the viewer (patched at load time, no file edited), this was the only one of the 12 to fail.
+- Its `stub_const` only makes the existing rounding coarser, so the two sets of times differ clearly. `display_lat`/`display_long` and `LightTimes` run for real.
+- "logs no position" now removes `<number>ms` durations before matching. This is not a loosened test: every original assertion remains, and a coordinate is not logged with an `ms` suffix.
 
-Checked:
-- Criteria 1 to 6: each is implemented and has the tests named on its Verify line. No existing test is deleted, skipped or loosened.
-- Sun maths: I ran `LightTimes` and `MoonPhase` outside Rails. All three cited rows match to the minute. A sweep of 178,112 days (every 1.5 degrees of latitude, 4 longitudes, every 4th day of a year) had no event out of order, no lone sunrise or sunset, and no day with nothing to show. For whole-hour device offsets from UTC-12 to UTC+14 against longitudes every 15 degrees, at every hour of one date, the four days always held a today and a tomorrow. The published report was not read here either.
-- Privacy: raw `lat`/`long` are only range-checked (`app/services/light_times.rb:36`); the sums use `display_lat`/`display_long`. The card holds no coordinate, map or link. Viewability, blocks, review hiding and EULA rules are untouched.
-- Refused bite report: the view asks the service, so `SpotReportsController#create` gets the card too, and a spec covers it.
-- Red first: commit e96f9318 holds only tests, before the code in 9e5bb814; `## Dev` lists the failures. I read that record, I did not re-run it. The two examples that passed from the start guard old behaviour, and `## Dev` says so.
-- Scope: 12 files, all named by the card. No route, migration, host, env read beyond the flag, or budget change. `docs/app_map.yml` and the flag entry match the code and the `Judge:` lines.
+CI: `CI gate` on 587f16e3 was still in progress at the last read; no completed check had failed. This approval is of the code, not a CI pass: the gate must be read green on this sha before the card moves to ready_to_release. The red gate in `## Risk` is for 3c56da6c.
 
 Optional:
 1. `app/javascript/controllers/light_times_controller.js:22`: "Today" and "Tomorrow" replace the date, as the card specifies. Keeping the date beside them would help when phone and spot are many hours apart.
-2. The `/privacy-audit` run the card asks for has not been done (`## Dev` says so). It is still owed at the pre-merge checks.
 
-Review-only principles: 1 ok (no URL, distance or coordinate; times come from the rounded position for non-owners); 2 n/a (signed-in page only); 3 n/a (no disabled check); 4 n/a (no Azure call); 5 n/a (no new form); 6 n/a (no feed code); 7 n/a (no admin query); 8 n/a (no backfill or migration); 9 ok (flag stub only in the flag tests; the precision stub only widens the rounding); 10 ok (behind the existing `spots#show` block and review rules); 11 ok (stacks below the small breakpoint; the Playwright journey runs on desktop and mobile with `expectFitsScreen`; no system spec was added, so `across_viewports` does not apply); 12 ok (no names, emails or account details in commits, code or logs; the PR description opens with the thread tool's own requester line).
+Review-only principles: 1 ok (no URL, distance or coordinate; times come from the rounded position for non-owners); 2 n/a (signed-in page only); 3 n/a (no disabled check); 4 n/a (no Azure call); 5 n/a (no new form); 6 n/a (no feed code); 7 n/a (no admin query); 8 n/a (no backfill or migration); 9 ok (flag stub only in the flag tests; the precision stub only widens the rounding; the new example was seen failing with the wrong viewer); 10 ok (behind the existing `spots#show` block and review rules); 11 ok (stacks below the small breakpoint; the Playwright journey runs on desktop and mobile with `expectFitsScreen`; no system spec was added, so `across_viewports` does not apply); 12 ok (no names, emails or account details in commits, code or logs; the PR description opens with the thread tool's own requester line).
 
 ## QA
 Round 1 (2026-12-25), PR 466. Tested on 808442e8 plus one test-only commit, `3c56da6cc50dcbce56966d6103c48f238f3c115f` (pushed). No app code changed. **Risk must be scored on the new head.**
@@ -252,18 +257,50 @@ Not seen: map tiles (the host is blocked here, maps are masked) and the iOS shel
 Verdict: pass
 
 ## Risk
-Round 1 (2026-12-25), PR 466, head `3c56da6cc50dcbce56966d6103c48f238f3c115f` against main `0c253af5`.
+History: round 1 (2026-12-25), head `3c56da6c` against main `0c253af5`: red/medium, only because `CI gate` failed when XCUITest never got a runner; script `auto_merge`, 100% coverage, no gaps.
 
-Verdict: red
+Round 2 (2026-12-25), PR 466, head `587f16e3f3888497b020c1683e9ceb5d01dc6756` against main `32adf9ac39c8fe34a854630ecd54240b6e3d6a60`.
 
-Red only because `CI gate` on this head finished as `failure`. No test failed: the one failed workflow is iOS UI, whose job "XCUITest (app + dev server)" ended `cancelled` with no step run ("The job was not acquired by Runner of type hosted even after multiple attempts"). Both attempts ended that way (run 51756703804), so the automatic requeue is used up. The script on its own says `auto_merge`.
+Verdict: auto_merge
 
 - Script: `auto_merge`, exit 0. Tier medium, 40 structural points (the top of medium): +20 spot_privacy (`app/views/spots/_light_times.html.erb`, `app/views/spots/show.html.erb`), +20 size (12 files, 877 lines).
-- Changed-line coverage: 100% (81/81), tier needs 90%. `bin/changed-lines-coverage` on this run: Ruby 81/81 lines and 16/16 arms, JS 10/10 lines and 7/7 arms.
+- Changed-line coverage: 100% (81/81), tier needs 90%. `bin/changed-lines-coverage`: Ruby 81/81 lines and 16/16 arms, JS 10/10 lines and 7/7 arms.
 - Gaps: none.
 - Hard stops: none.
-- No raise: the card's view renders no coordinate, map or link, adds no public page or route, and the stranger's rounded position has its own request example.
+- No raise: the branch's diff against main is identical, `index` lines aside, to the one scored in round 1.
 - Local run (cloud session, system specs excluded because Chrome cannot start): `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, 6,812 examples, 0 failures, 64 pending. `yarn test:coverage`: 433 passed. System specs rely on CI: `RSpec (system)` succeeded on this head.
-- CI: `CI gate` `failure`. CI, Heroku build, Lint, PR gates, Queue in Puma, Runtime smoke, Secret scan and Storage all succeeded (Playwright e2e, RSpec and Vitest among them).
+- CI: `CI gate` `success` on this head, with no failed check (XCUITest ran and succeeded).
 
-To clear it (`docs/ci.md`, "No macOS runner"): re-run the failed job of run 51756703804 by hand, then re-run the gate (it does not re-evaluate by itself), then score this head again. No code or test change is needed.
+## Conflicts
+History: round 1 (2026-12-25), catch-up with main 32adf9ac, clean.
+
+Files: none conflicted. Main's side since the old base is records only (`work/cards/S2F-220*`, `work/cards/S2F-221*`, `work/decisions.md`, `work/ideas.md`, `work/triage/2026-12-25-signals.md`); this branch's side is the Light and moon card. No file is in both, and nothing was edited by hand.
+
+Quick checks on the new head: `bin/verify --fast` passed (3,154 examples, 0 failures, 64 pending), with the card's request, service and privacy sweep specs in it; the light times Vitest file passed 10 of 10. `CI gate` on the new head was not waited for.
+
+Catch-up: clean
+- old base `0c253af5e470f35146b157d6f9a43aecc0a8b1b8`
+- old head `3c56da6cc50dcbce56966d6103c48f238f3c115f`
+- new main `32adf9ac39c8fe34a854630ecd54240b6e3d6a60`
+- new head `587f16e3f3888497b020c1683e9ceb5d01dc6756`
+- `bin/catch-up-check` exit 0, no reasons listed.
+
+Verdict: resolved
+
+## Release
+2026-12-25. Live before the merge (rollback target): Heroku v309, commit 32adf9ac39c8fe34a854630ecd54240b6e3d6a60 (a FEATURE_DELETE_CONFIRM config change; watch ended healthy 10:32Z).
+Merged 2026-12-25 by the releaser: PR 466 squash-merged as cd18eecd19133f229dea059ca00bf9bb8c18cf22 (head 587f16e3f3888497b020c1683e9ceb5d01dc6756). Heroku release, post-deploy gate and Sentry watch are with the release-watcher.
+
+Release watcher, 2026-12-25: **not released**.
+- Merge sha cd18eecd19133f229dea059ca00bf9bb8c18cf22. New Heroku release: none. Live and previous: v309 (32adf9ac), confirmed 11:13Z.
+- Heroku: no release of the sha by 11:12Z (35-minute release wait passed; one first read failed on a dropped proxy connection, the retry worked).
+- CI gate on the merge commit: failure at 11:03Z, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173221. Only failed job: XCUITest, cancelled on both attempts with no Mac runner and no step run, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173302. So auto-deploy held the release.
+- The merge tree (1f7c8832) is identical to PR head 587f16e3, which passed XCUITest and CI gate at 09:55Z.
+- Post-deploy gate: not run (nothing released). Sentry watch: not run (nothing released).
+- Sentry read at 11:13Z: 0 issues seen in 24h, so no uptime issue; the newest error event returned is 2026-12-17T17:21:34Z, none since (I-163).
+- `/up/ready`: not checked, this session's network settings refuse spot2fish.com. Latest monitor.yml run (2026-12-24 17:54Z, before the merge) was green.
+- Undone: nothing (no rollback, no flag change; spot_light_times stays off).
+- Fix idea: I-205.
+- Needs Scott: re-run iOS UI, then CI gate, on cd18eecd. Otherwise the next merge to main with a green gate deploys this code too and must be watched.
+
+Status: needs_scott

@@ -1852,3 +1852,16 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Slice 1 (S): a committed `db/data/fish_lookalikes.yml` with the six groups, each with one deciding mark, two or three backup marks and its source, written in our own words. `GET /fish/compare/:pair` shows them side by side as a short table, with the deciding mark first. Each species page links to its look-alikes. Title, description, structured data, sitemap entry and a sign-up button that names the species. Slice 2 (S): on the catch form, picking a species with a look-alike shows "Could it be a sauger? Check". Slice 3 (S): simple line drawings we make ourselves. Flag `fish_lookalikes`.
 - Value: medium  ·  Effort: S (slice 1)
 - Risks: a wrong mark could lead someone to keep a fish they shouldn't, so a person checks each line against its source, and the page says hybrids such as saugeye blur the marks and "if you're not sure, let it go and check your state's rules". Don't copy agency pictures or wording; slice 1 has no pictures, which makes it weaker in search and at the water. Agencies already cover the subject, so traffic may stay low. The route must not clash with `/fish/:slug`. With the flag off, the pages return 404 and leave the sitemap. Slice 2 touches the catch form: wait for the offline work (I-036) to finish there. Not photo recognition: no AI, no migration, no API. Admin metric: signups that start on a compare page (source tracking belongs to I-075), and how many log a catch within 7 days.
+
+## I-205: S2F-220 not released: main's CI gate went red because the iPhone tests got no Mac runner
+- Kind: health
+- Source: release
+- Status: picked
+- Fixes: S2F-220
+- Release attempt: 1
+- Problem: cd18eecd (PR 466) merged but Heroku never released it. Production stays on v309 (32adf9ac). The flag is off, so anglers see no difference.
+- Evidence: XCUITest (app + dev server) was cancelled on attempts 1 and 2 with no step run ("not acquired by Runner of type hosted"), https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173302. CI gate on cd18eecd failed for that alone, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173221. No post-deploy gate run, no Sentry issue.
+- Rollback: none; the code never ran in production.
+- Proposal: no app code is at fault: cd18eecd has the same tree (1f7c8832) as PR head 587f16e3, where XCUITest and CI gate passed. It needs a fresh green run on main: Scott re-runs the iOS UI run and then the CI gate run, or the next merge to main that leaves iOS UI not applicable deploys it (that release then needs its own watch). Do not build a fix card unless both fail. Any change to the CI workflows is gate_integrity, Scott's call.
+- Value: medium  ·  Effort: S
+- Risks: agents get 403 on re-running workflows.
