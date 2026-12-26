@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+require 'yaml'
+
+# A learning path on the engineering blog (/blog/paths/:slug): posts about one
+# topic in the order to read them (Scott, 2026-12-26). Kept in
+# content/blog/paths.yml. A path may list a post that isn't published yet: the
+# page leaves it out, never naming it, and says more is on the way. A path
+# shows once MINIMUM of its posts are published.
+class BlogPath
+  FILE = BlogPost::DIR.join('paths.yml')
+  MINIMUM = 2
+
+  attr_reader :slug, :title, :summary, :posts
+
+  def self.all = YAML.safe_load_file(FILE).map { |meta| new(meta) }
+
+  # The paths a reader can follow, each holding its published posts.
+  def self.published(posts = BlogPost.published, paths = all)
+    paths.map { |path| path.with(posts) }.select { |path| path.posts.size >= MINIMUM }
+  end
+
+  def self.find_published!(slug)
+    published.find { |path| path.slug == slug } || raise(ActiveRecord::RecordNotFound, "No blog path #{slug}")
+  end
+
+  def initialize(meta, posts = [])
+    @meta = meta
+    @slug, @title, @summary = meta.values_at('slug', 'title', 'summary').map(&:to_s)
+    @posts = posts
+  end
+
+  # This path holding those of the given posts it lists, in its own order.
+  def with(posts) = self.class.new(@meta, post_slugs.filter_map { |slug| posts.find { |post| post.slug == slug } })
+
+  def post_slugs = Array(@meta['posts'])
+  def more_coming? = posts.size < post_slugs.size
+  def minutes = posts.sum(&:minutes)
+  def include?(post) = posts.any? { |item| item.slug == post.slug }
+
+  # The post's number in the path, from 1.
+  def part(post) = posts.index { |item| item.slug == post.slug } + 1
+
+  # The post to read after this one, nil after the last.
+  def after(post) = posts[part(post)]
+
+  # What is wrong with the path, if anything (checked by its spec).
+  def problems
+    text_problems + post_problems
+  end
+
+  private
+
+  def text_problems
+    out = []
+    out << 'slug must be lowercase words joined by dashes' unless BlogPost::SLUG.match?(slug)
+    out << 'title is missing' if title.blank?
+    out << 'summary is missing' if summary.blank?
+    out
+  end
+
+  def post_problems
+    listed = post_slugs.uniq
+    out = listed == post_slugs ? [] : ['lists a post twice']
+    out + (listed - BlogPost.all.map(&:slug)).map { |post| "lists #{post}, which is not a post" }
+  end
+end

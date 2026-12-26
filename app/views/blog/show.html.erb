@@ -27,11 +27,34 @@
       <% end %>
     </p>
     <p class="blog-post__summary"><%= @post.summary %></p>
+    <%= render 'blog/tags', post: @post %>
   </header>
 
   <div class="blog-post__body">
     <%= blog_markdown(@post.body) %>
   </div>
+
+  <% if @paths.any? %>
+    <aside class="blog-next" aria-labelledby="next-heading">
+      <h2 id="next-heading">Keep reading</h2>
+      <ul>
+        <% @paths.each do |path| %>
+          <li>
+            <p class="blog-meta">
+              Post <%= path.part(@post) %> of <%= path.posts.size %> in <%= link_to path.title, blog_learning_path_path(path.slug) %>
+            </p>
+            <% if (following = path.after(@post)) %>
+              <p>Next: <%= link_to following.title, blog_post_path(following.slug) %></p>
+            <% elsif path.more_coming? %>
+              <p>That's the latest one. More posts are on the way.</p>
+            <% else %>
+              <p>That's the last one in this path.</p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </aside>
+  <% end %>
 
   <footer class="blog-post__footer">
     <p>

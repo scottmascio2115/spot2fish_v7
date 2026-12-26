@@ -252,6 +252,9 @@ agentic_flows#show:
 blog#index:
   public: true
   smoke: [e2e/pages.spec.ts]
+blog#path:
+  public: true
+  smoke: [e2e/pages.spec.ts]
 blog#show:
   public: true
   smoke: [e2e/pages.spec.ts]

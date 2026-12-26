@@ -13,6 +13,7 @@ class SitemapController < ApplicationController
     @cities = geo_pairs(@spots)
     @fish = Fish.ordered.to_a
     @blog_posts = BlogPost.published
+    @blog_paths = BlogPath.published(@blog_posts)
 
     respond_to(&:xml)
   end

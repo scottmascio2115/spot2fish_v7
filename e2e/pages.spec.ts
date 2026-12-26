@@ -114,7 +114,7 @@ test.describe('every public page, as a guest', () => {
 
   test('a blog post renders from the blog index', async ({ page }) => {
     await expectPage(page, '/blog', h1(/engineering blog/i));
-    const href = await page.locator('a[href^="/blog/"]').first().getAttribute('href');
+    const href = await page.locator('.blog-list__title a').first().getAttribute('href');
     expect(href, 'the blog index links to at least one post').toBeTruthy();
     await expectPage(page, href!, (p) => p.locator('article.blog-post h1'));
     await expect(page.getByRole('heading', { level: 2, name: 'Technical lesson learned' })).toBeVisible();
@@ -175,9 +175,55 @@ test.describe('every public page, as a guest', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await expectPage(page, '/blog', h1(/engineering blog/i));
     const sort = page.getByRole('navigation', { name: 'Sort posts' });
+    await sort.scrollIntoViewIfNeeded();
     for (const name of ['Newest', 'Oldest', 'Most viewed']) {
       await expect(sort.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
     }
+  });
+
+  test('a reader finds blog posts by tag and by title', async ({ page }) => {
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const titles = page.locator('.blog-list__title');
+    const all = await titles.count();
+    const tags = page.getByRole('navigation', { name: 'Filter posts by tag' });
+
+    await tags.getByRole('link', { name: /^Releases/ }).click();
+    await expect(tags.locator('[aria-current]')).toContainText('Releases');
+    await expect(page).toHaveURL(/tag=releases/);
+    expect(await titles.count()).toBeLessThan(all);
+
+    const search = page.getByRole('searchbox', { name: 'Search posts by title' });
+    await search.fill('ROLL back');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/q=ROLL/);
+    await expect(titles).toHaveText(['Roll back first, debug second']);
+
+    await page.getByRole('link', { name: 'Show all posts' }).click();
+    await expect(titles).toHaveCount(all);
+    await expect(page).toHaveURL(/\/blog$/);
+  });
+
+  test('a reader follows a learning path from the blog index', async ({ page }) => {
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const card = page.locator('.blog-path-card a').first();
+    const name = (await card.textContent())!.trim();
+    await card.click();
+    await expect(page).toHaveURL(/\/blog\/paths\/[a-z0-9-]+$/);
+    await expect(h1(/./)(page)).toHaveText(name);
+
+    const steps = page.locator('.blog-steps a');
+    const second = (await steps.nth(1).textContent())!.trim();
+    await steps.first().click();
+    await expect(page.locator('article.blog-post h1')).toBeVisible();
+    await page.locator('.blog-next').getByRole('link', { name: second }).first().click();
+    await expect(page.locator('article.blog-post h1')).toHaveText(second);
+  });
+
+  test('the blog finder fits a phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 
   test('a species page renders from the species index', async ({ page }) => {

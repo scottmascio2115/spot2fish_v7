@@ -18,7 +18,9 @@ require 'yaml'
 # /blog lists the most recent post first (Scott, 2026-12-21). Posts with the
 # same date go by the `position` front matter, the later one in the series
 # first (`position` is the post's number in the series, work/announcements/series.md).
-# Readers can also sort it oldest first or by most views (.sorted).
+# Readers can also sort it oldest first or by most views (.sorted), and narrow
+# it by tag or by words in the title (.filtered). Every post has one or more
+# `tags` from TAGS. BlogPath strings posts together into learning paths.
 class BlogPost
   DIR = Rails.root.join('content/blog')
   SECTIONS = ['Problem', 'Solution', 'Product lesson learned', 'Technical lesson learned'].freeze
@@ -28,6 +30,20 @@ class BlogPost
   # Orders /blog offers (?sort=); anything else is DEFAULT_SORT.
   DEFAULT_SORT = 'newest'
   SORTS = [DEFAULT_SORT, 'oldest', 'views'].freeze
+
+  # What a post can be tagged with, and the name readers see, in the order /blog
+  # lists them. A tag no published post has yet isn't offered.
+  TAGS = {
+    'ai-agents' => 'AI agents',
+    'tdd' => 'TDD',
+    'testing' => 'Testing',
+    'load-testing' => 'Load testing',
+    'github-actions' => 'GitHub Actions',
+    'releases' => 'Releases',
+    'heroku' => 'Heroku',
+    'azure' => 'Azure'
+  }.freeze
+  WORDS_PER_MINUTE = 200
 
   attr_reader :slug, :title, :date, :summary, :body, :cover, :cover_alt, :path, :position
 
@@ -50,6 +66,16 @@ class BlogPost
     end
   end
 
+  # `posts` with the tag and every word of the query in their title.
+  def self.filtered(posts, tag: nil, query: nil)
+    words = searchable(query).split
+    posts.select do |post|
+      (tag.nil? || post.tags.include?(tag)) && words.all? { |word| searchable(post.title).include?(word) }
+    end
+  end
+
+  def self.searchable(text) = text.to_s.downcase.tr('’', "'")
+
   def self.find_published!(slug, dir = DIR)
     published(dir).find { |post| post.slug == slug } ||
       raise(ActiveRecord::RecordNotFound, "No blog post #{slug}")
@@ -67,6 +93,7 @@ class BlogPost
 
   def initialize(path:, meta:, body:)
     @path = path
+    @meta = meta
     @body = body
     @slug, @title, @summary, @cover_alt = meta.values_at('slug', 'title', 'summary', 'cover_alt').map(&:to_s)
     @date = Date.parse(meta['date'].to_s)
@@ -77,7 +104,12 @@ class BlogPost
 
   def published? = @published
 
+  def tags = Array(@meta['tags']).map(&:to_s)
+
   def newest_first = [-date.jd, -(position || 0), slug]
+
+  # Reading time, rounded up.
+  def minutes = (body.split.size / WORDS_PER_MINUTE.to_f).ceil
 
   # Section headings in the order they appear.
   def headings = body.scan(/^## (.+?)\s*$/).flatten
@@ -96,10 +128,16 @@ class BlogPost
     out << 'title is missing' if title.blank?
     out << 'summary is missing' if summary.blank?
     out << "sections must be exactly: #{SECTIONS.join(', ')}" unless headings == SECTIONS
-    out + image_problems
+    out + tag_problems + image_problems
   end
 
   private
+
+  def tag_problems
+    return ['has no tags: add one or more from BlogPost::TAGS'] if tags.empty?
+
+    (tags - TAGS.keys).map { |tag| "tag #{tag} is not in BlogPost::TAGS" }
+  end
 
   def image_problems
     image_paths.flat_map do |image|

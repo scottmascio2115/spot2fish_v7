@@ -5,6 +5,7 @@ date: 2026-12-20
 summary: In ten days Spot2Fish went from me approving every AI-written change to a loop of 25 agents that picks, builds, ships and watches its own features. Why I did it, how it grew, and what I learned along the way.
 cover: /blog/how-i-built-my-ai-agent-workflow/01-how-it-grew.jpg
 cover_alt: Timeline of the agent workflow growing from December 10 to December 15
+tags: [ai-agents]
 position: 1
 published: true
 ---

@@ -1,0 +1,25 @@
+# Learning paths on /blog (BlogPath): posts about one topic, in the order to
+# read them. A post can be in more than one. Listing an unpublished post is
+# fine: it stays hidden, and the page says more is on the way.
+- slug: tdd-and-testing
+  title: TDD and testing
+  summary: How I test Spot2Fish, and how I check that a green run really means something.
+  posts:
+    - roll-back-first-debug-second
+    - agents-write-github-checks
+
+- slug: run-a-team-of-ai-agents
+  title: Run a team of AI agents
+  summary: How I set up a team of coding agents, where they run, and how I keep them from colliding.
+  posts:
+    - how-i-built-my-ai-agent-workflow
+    - less-local-compute-for-ai-agents
+    - agents-write-github-checks
+    - agents-out-of-each-others-way
+
+- slug: ship-safely
+  title: Ship without breaking things
+  summary: Releasing several times a day, one change at a time, and undoing the bad ones quickly.
+  posts:
+    - agents-out-of-each-others-way
+    - roll-back-first-debug-second

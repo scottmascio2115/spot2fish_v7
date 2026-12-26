@@ -5,6 +5,7 @@ date: 2026-12-21
 summary: Once my agents had all the compute they needed, they started tripping over the things there's only one of, like the test database and the main branch. Here's what I copied, what I queued, and what's still on my list.
 cover: /blog/agents-out-of-each-others-way/01-only-one-of.jpg
 cover_alt: Table of the shared things parallel agents collided on, what went wrong with each and the fix
+tags: [ai-agents, releases]
 position: 4
 published: true
 ---

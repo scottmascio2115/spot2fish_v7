@@ -59,7 +59,8 @@ RSpec.describe BlogPost do
     end
 
     def meta(slug, date, published: true)
-      { 'slug' => slug, 'title' => slug.capitalize, 'date' => date, 'summary' => 's', 'published' => published }
+      { 'slug' => slug, 'title' => slug.capitalize, 'date' => date, 'summary' => 's', 'tags' => ['testing'],
+        'published' => published }
     end
 
     it 'lists published posts most recent first, later in the series first on the same day, and hides drafts' do
@@ -91,11 +92,31 @@ RSpec.describe BlogPost do
 
     it 'reports a missing section, a bad slug, blank fields and misplaced or missing images' do
       write('a.md', { 'slug' => 'Bad Slug', 'title' => '', 'date' => '2026-12-01', 'summary' => '',
-                      'cover' => '/blog/other-post/nope.jpg', 'published' => true },
+                      'cover' => '/blog/other-post/nope.jpg', 'tags' => ['fishing'], 'published' => true },
             "## Problem\n\nx\n\n## Solution\n\ny\n")
       problems = described_class.all(dir).sole.problems.join("\n")
       expect(problems).to include('slug must be', 'title is missing', 'summary is missing',
-                                  'sections must be exactly', 'is not under /blog/Bad Slug/', 'missing from public/')
+                                  'tag fishing is not in BlogPost::TAGS', 'sections must be exactly',
+                                  'is not under /blog/Bad Slug/', 'missing from public/')
+    end
+
+    it 'wants every post to have a tag' do
+      write('a.md', meta('untagged', '2026-12-01').except('tags'), body)
+      expect(described_class.all(dir).sole.problems).to eq(['has no tags: add one or more from BlogPost::TAGS'])
+    end
+
+    it 'filters by tag and by the words in the title, in any order and case' do
+      write('a.md', meta('a', '2026-12-01').merge('title' => 'Roll back first', 'tags' => %w[releases]), body)
+      write('b.md', meta('b', '2026-12-02').merge('title' => 'Each Other’s way back', 'tags' => %w[testing]), body)
+      posts = described_class.published(dir)
+      found = ->(**filter) { described_class.filtered(posts, **filter).map(&:slug) }
+
+      expect(found.call).to eq(%w[b a])
+      expect(found.call(query: 'BACK roll')).to eq(%w[a])
+      expect(found.call(query: "other's")).to eq(%w[b])
+      expect(found.call(query: 'back')).to eq(%w[b a])
+      expect(found.call(query: 'back', tag: 'releases')).to eq(%w[a])
+      expect(found.call(query: 'trout')).to eq([])
     end
 
     it 'finds no problems in a complete post without images' do
