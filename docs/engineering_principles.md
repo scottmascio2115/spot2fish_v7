@@ -120,6 +120,12 @@ Each of those is a numbered item on the reviewer agent's checklist
 | A blog or LinkedIn post sounds like the ones Scott approved (`work/announcements/voice_reference.yml`). | They go out under his name. | `bin/voice-check` in `lint.yml` and `bin/linkedin-post`; `spec/models/blog_post_spec.rb`. It measures word and sentence habits, so the blind read in `work/announcements/voice.md` covers what it can't. |
 | No known-vulnerable gem. | Supply chain. | `bin/bundle-audit` in `ci.yml`. |
 
+## Agent prompts
+
+| Principle | Why | Check |
+| --- | --- | --- |
+| An agent's tools, safety rules, handoffs and the numbers it quotes change only together with their spec. | A prompt edit has no compiler: a dropped rule or a renamed verdict fails silently, in production. | `spec/agent_loop/contracts/` (`docs/agent_specs.md`), run by `lint.yml` on every pull request, prompt-only ones included. |
+
 ## Review-only principles
 
 A machine cannot decide these. The reviewer agent checks each one on every
