@@ -539,6 +539,7 @@ describe("offline_catch_form_controller", () => {
       ["conditions", { weather_conditions: "Overcast" }],
       ["a size of 0", { weight: "0" }],
       ["a length below 0", { length: "-1" }],
+      ["a length of 0", { length: "0" }],
       ["an empty \"When?\"", { caught_at: "" }],
       ["a time in the future", { caught_at: "2026-06-01T06:06" }],
       ["a time too old", { caught_at: "2026-05-25T05:59" }],
