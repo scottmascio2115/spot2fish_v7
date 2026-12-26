@@ -19,7 +19,7 @@ class DiscoverController < ApplicationController
     @reference = reference_coords
     @suggested = suggested_anglers
     @angler_stats = AnglerStats.for(@suggested)
-    @items = Kaminari.paginate_array(discover_items).page(params[:page]).per(20)
+    @items = discover_items
     @comment_preload = CommentPreload.new(@items, viewer: current_user)
   end
 
@@ -34,20 +34,17 @@ class DiscoverController < ApplicationController
   private
 
   def discover_items
-    return nearby_spots.to_a if @reference
+    return DiscoverItems.new(posts: official_posts, spots: public_spots, page: params[:page]).page unless @reference
 
-    (official_posts.to_a + public_spots.to_a).sort_by(&:created_at).reverse
+    Kaminari.paginate_array(nearby_spots.to_a).page(params[:page]).per(DiscoverItems::PER_PAGE)
   end
 
   def official_posts
-    Post.where(user_id: User.official.select(:id)).not_under_review
-        .where.not(user_id: blocked_ids)
-        .includes(:likes, :recasts, user: { avatar_attachment: :blob }).with_attached_photo
+    Post.where(user_id: User.official.select(:id)).not_under_review.where.not(user_id: blocked_ids)
   end
 
   def public_spots
     without_blocked_owners(Spot.public_spots.not_smoke_owned.not_under_review)
-      .includes(:likes, :spot_shares, users: { avatar_attachment: :blob }).ordered
   end
 
   def nearby_spots
@@ -81,7 +78,7 @@ class DiscoverController < ApplicationController
 
   # Anglers the viewer doesn't follow yet, ranked by the discovery profile.
   def fresh_anglers
-    pool = User.real.where.not(id: excluded_suggestion_ids).with_attached_avatar.to_a
+    pool = AnglerCandidates.new(User.real.where.not(id: excluded_suggestion_ids)).window
     AnglerRanker.rank(pool, viewer: current_user, seed: ranking_seed ^ DISCOVERY_SALT,
                             profile: :discovery)
   end

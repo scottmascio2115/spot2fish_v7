@@ -683,18 +683,25 @@ features:
     routes: [/discover, /profiles]
     code:
       - app/controllers/discover_controller.rb
+      - app/services/angler_candidates.rb
+      - app/services/angler_directory.rb
       - app/services/angler_ranker.rb
       - app/services/angler_search.rb
       - app/services/angler_stats.rb
+      - app/services/discover_items.rb
       - app/views/discover/**
     specs:
+      - spec/requests/listing_page_size_spec.rb
       - spec/requests/discover_spec.rb
       - spec/services/angler_ranker_spec.rb
       - spec/services/angler_stats_spec.rb
       - spec/services/angler_search_spec.rb
       - spec/system/anglers_directory_spec.rb
     skills: [feed]
-    notes: Suggestion order comes from RankingSeed (from current_sign_in_at).
+    notes: >-
+      Suggestion order comes from RankingSeed (from current_sign_in_at). Neither
+      page may build records it doesn't show: ranking sees the 500 most recently
+      active anglers (AnglerCandidates), and the directory lists the rest after them.
 
   - id: posts
     name: Posts, likes and recasts
