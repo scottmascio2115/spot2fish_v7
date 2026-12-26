@@ -4,6 +4,20 @@ import { vi } from "vitest"
 export const ANGLER = "7"
 export const KEY = `s2f:catch-queue:${ANGLER}:`
 
+// The logbook's card for them, as catches/_waiting.html.erb draws it
+// (spec/requests/offline_catch_queue_spec.rb checks that one has these parts).
+export const WAITING_HTML = `
+  <div hidden data-controller="offline-waiting dismissible" data-dismissible-focus-target-value="#catches"
+       data-action="offline-waiting:empty->dismissible#close">
+    <p data-offline-waiting-target="title" role="status" tabindex="-1"></p>
+    <p data-offline-waiting-target="advice"></p>
+    <ul data-offline-waiting-target="list"></ul>
+    <template data-offline-waiting-target="row"><li><strong data-slot="species"></strong> <span data-slot="time"></span>
+      <p data-slot="reason"></p>
+      <div data-slot="actions"><a data-slot="form" href="/catches/new">Log it by hand</a>
+        <button data-slot="remove" data-action="offline-waiting#remove">Remove</button></div></li></template>
+  </div>`
+
 export function signedIn(id = ANGLER) {
   document.head.innerHTML = `<meta name="csrf-token" content="token-1">${id ? `<meta name="angler-id" content="${id}">` : ""}`
 }

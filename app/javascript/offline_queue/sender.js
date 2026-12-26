@@ -1,4 +1,5 @@
 import { currentQueue, parse } from "./queue"
+import { couldNotSend } from "./reasons"
 
 // Sends the catches waiting on this phone (queue.js), on every signed-in page
 // and whatever the flag, so turning bite mode's queue off strands no fish.
@@ -22,6 +23,8 @@ export class Sender {
   page = null
   // The last attempt got no answer.
   noSignal = false
+
+  get offline() { return !navigator.onLine || this.noSignal }
 
   #errors = new Map()
   #tappedOffline = new Set()
@@ -106,9 +109,10 @@ export class Sender {
       || Date.now() - Date.parse(item.caught_at) > WAITING_AFTER
   }
 
+  // Not a fish refused for good, unless it is to be taken back.
   #due() {
     const items = currentQueue()?.list() ?? []
-    return items.filter(({ uuid }) => (this.#errors.get(uuid) ?? 0) < MAX_ERRORS)
+    return items.filter((item) => (this.#errors.get(item.uuid) ?? 0) < MAX_ERRORS && (item.undone || !couldNotSend(item)))
   }
 
   // Again when something was tapped, undone or woken up meanwhile.

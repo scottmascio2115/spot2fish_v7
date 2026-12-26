@@ -300,6 +300,16 @@ describe("offline queue sender", () => {
     expect(queue.list().map(({ uuid }) => uuid)).toEqual([last.uuid])
   })
 
+  it("sends only the signed-in angler's items", async () => {
+    const mine = keep()
+    signedIn("8")
+    const theirs = { ...newItem({ fishId: "2", fishName: "Walleye", spotId: "9", bait: "" }), error: "http_401" }
+    currentQueue().add(theirs)
+    await sender.wake()
+    expect(server.calls.map(({ body }) => [body.client_uuid, body.angler_id])).toEqual([[theirs.uuid, "8"]])
+    expect(queue.list()).toEqual([mine])
+  })
+
   describe("two tabs", () => {
     const locks = (request) => vi.stubGlobal("navigator", { onLine: true, locks: { request } })
 
