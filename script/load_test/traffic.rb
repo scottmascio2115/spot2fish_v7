@@ -45,6 +45,8 @@ module LoadTest
       response = post('/ai/fishing_guide', angler, { prompt: question, chat_id: angler.chat_id },
                       'Accept' => 'text/vnd.turbo-stream.html')
       [response.code.to_i, response.body.to_s.dup.force_encoding('UTF-8')]
+    rescue SystemCallError, Timeout::Error, EOFError
+      [0, '']
     end
 
     # Opens Skipper once, which gives the angler a chat to ask in.
