@@ -25,8 +25,11 @@ export const BUDGETS = {
   // every page: Turbo, Stimulus, Material, Leaflet, flatpickr. +800 for S2F-202,
   // which adds 1,455 B (waiting catches in the logbook, reasons, sign-out) after
   // its markup moved to the page's HTML and its reasons became one module, on
-  // top of the 238 B of S2F-220 (light and moon card), merged first.
-  "application.js": 165_800,
+  // top of the 238 B of S2F-220 (light and moon card), merged first. +900 for
+  // S2F-203, which adds 907 B (the catch form keeps a simple catch) after it read
+  // the form with one FormData, shared the queue's helpers and left its markup,
+  // events and texts for the angler that never change to the page's HTML.
+  "application.js": 166_700,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,

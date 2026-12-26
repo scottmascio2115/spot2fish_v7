@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { currentQueue, newItem } from "../../../app/javascript/offline_queue/queue.js"
 import { Sender } from "../../../app/javascript/offline_queue/sender.js"
-import { ANGLER, fakeServer, inAnotherTab, noSignal, online, reply, signedIn } from "./support.js"
+import { ANGLER, fakeServer, formCatch, inAnotherTab, noSignal, online, reply, signedIn } from "./support.js"
 
 const START = new Date("2026-06-01T06:00:00.000Z")
 let clock = 0
@@ -361,6 +361,48 @@ describe("offline queue sender", () => {
     expect(queue.find(uuid).error).toBe("http_500")
     await inAnotherTab(() => sender.wake())
     expect(left).toMatchObject([{ uuid, attempted: true, undone: false, error: null }])
+  })
+
+  describe("a catch the form kept (S2F-203)", () => {
+    const keepForm = (changes) => {
+      const item = formCatch(changes)
+      queue.add(item)
+      return item
+    }
+
+    it("sends a waiting form catch to POST /catches without the form controller", async () => {
+      const item = keepForm({ share: true, size: { length: "18", weight: "3.5" } })
+      const tap = keep()
+      start()
+      expect(sender.page).toBeNull()
+      document.dispatchEvent(new Event("turbo:load"))
+      await settle()
+
+      const [form, bite] = server.calls
+      expect([form.url, form.method, form.options.headers.Accept]).toEqual(["/catches", "POST", "application/json"])
+      expect(form.body).toEqual({ client_uuid: item.uuid, angler_id: ANGLER, late: 1, catch: {
+        fish_id: "2", spot_id: "3", bait_used: "Senko", length: "18", weight: "3.5", caught_at: "2026-06-01T06:00", public: true } })
+      expect([bite.url, bite.body.client_uuid]).toEqual(["/catches/bite", tap.uuid])
+      expect(queue.list()).toEqual([])
+    })
+
+    it("says so when the catch is not shared, whatever page is open", async () => {
+      sender.page = { spotId: "3", since: "1", confirmed: vi.fn(), changed: vi.fn() }
+      keepForm()
+      await sender.wake()
+      expect(server.calls[0].body.catch.public).toBe(false)
+      expect(server.calls[0].body).not.toHaveProperty("since")
+      expect(server.calls[0].url).toBe("/catches")
+    })
+
+    it("asks three times and then waits when the server cannot take it", async () => {
+      const item = keepForm()
+      server.answer = () => reply(500, "")
+      await sender.wake()
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(server.calls).toHaveLength(3)
+      expect(queue.list()).toEqual([{ ...item, error: "http_500" }])
+    })
   })
 
   describe("on every signed-in page", () => {

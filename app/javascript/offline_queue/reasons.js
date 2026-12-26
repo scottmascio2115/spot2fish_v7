@@ -1,3 +1,5 @@
+import { timeOf } from "./queue"
+
 // Why a catch is still on this phone and what the angler can do about it
 // (S2F-202), for the logbook and bite mode. The keys are the errors sender.js
 // keeps: the server's codes (ClientCatchAnswers), or http_<status> when the
@@ -49,8 +51,7 @@ export const catches = (count) => `${count} catch${count === 1 ? "" : "es"}`
 
 // A tap's time in the phone's own time zone. The catch form's "When?" has no
 // zone (S2F-203): shown exactly as typed.
-export function caughtAt({ caught_at: time }) {
-  const typed = !time.endsWith("Z")
-  return new Date(typed ? `${time}Z` : time)
-    .toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZone: typed ? "UTC" : undefined })
+export function caughtAt(item) {
+  return new Date(timeOf(item))
+    .toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZone: item.caught_at.endsWith("Z") ? undefined : "UTC" })
 }
