@@ -1,7 +1,7 @@
 ---
 id: S2F-221
 title: Admins see how many anglers were shown "Light and moon" and how many logged a catch there the next day
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-038
 branch: card/S2F-221-light-times-admin-metric
 depends_on: [S2F-220]   # the card, LightTimes and the flag must be on main
@@ -249,3 +249,10 @@ History: round 1, 1 gap closed.
 - Before merge (2026-12-25 ET, 2026-12-26 03:11Z): live is Heroku v311, commit f1b168de7b0fa050fae3fb29ec79cab7ff87c6b9 (rollback target). Release slot free; releaser re-checked head 19ca9c6e: CI gate success, "Old release on the new schema" success, hard_stops empty.
 - Not merged (2026-12-26 UTC): the merge call for PR 468 was denied by the Claude Code auto mode classifier ("[Destructive or Unwanted Actions]"). Not retried. Status stays ready_to_release.
 - Not merged (2026-12-26 UTC, the one permitted retry): denied again by the Claude Code auto mode classifier ("[Destructive or Unwanted Actions]"). Checks on 19ca9c6e passed just before. No other route tried. Status stays ready_to_release; needs Scott.
+- Release watch (2026-12-26): merged by Scott 14:16:33Z as 8638bf6e56bd9facb5f33b67244970bc7bb4b864. No release of 8638bf6e itself. PR 470 (S2F-203) merged 16 seconds later, and Heroku deployed only the newer head, after its CI gate passed about 15:01Z (XCUITest on the Mac runner queued, then ran and passed; nothing was red).
+- Released: v314, commit 1c46f6731ffb5784a58465a998f8e20ac143afb2 (carries 8638bf6e and PR 470), live 15:03:13Z. Previous: v313 (f1b168de). The migration's release phase succeeded.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51965285570 (started by itself, expected_revision 1c46f673).
+- Sentry watch: healthy, --since 15:03:13Z, foreground windows of 9, 8, 8 and 3 minutes ending 15:13:47Z (6 checks), 15:22:51Z (5), 15:30:58Z (5), 15:35:06Z (3). No reasons. Gaps between windows are covered because each re-reads from SINCE. No uptime issue. monitor.yml did not run after SINCE (latest 2026-12-25 17:55Z, green).
+- Caveat (I-163): no application error event seen. The newest error issue in Sentry is still from 2026-12-17, so no /admin/sentry_test event has arrived either; a healthy watch cannot show that errors would be reported.
+- Undone: nothing (no rollback, no flag change). No new idea.
+- Status: released
