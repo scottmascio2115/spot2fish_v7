@@ -1895,3 +1895,33 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: first, make the post-deploy browser tests fail on any page error. Browser Sentry would be a separate choice for Scott (script size, privacy, event cost).
 - Value: medium  ·  Effort: S
 - Risks: third-party map and video scripts may raise errors that are not ours.
+
+## I-189: Leftover lines on the catch form after a catch was kept on the phone
+- Kind: health
+- Source: reviewer, qa and visual-reviewer (S2F-203, PR 470)
+- Status: new
+- Problem: "Please fix the highlighted fields below." stays above the form after the corrected catch was stored on the phone. On a prefilled form that was kept, Back shows an empty bait box while the note still names the last bait.
+- Evidence: seen in Chromium and read in the code on 2026-12-26 (head 51b4bdbf). Nothing wrong is saved.
+- Proposal: remove the error line and the prefill note when a catch is queued.
+- Value: low  ·  Effort: S
+- Risks: application.js is within 50 bytes of its limit.
+
+## I-205: Leaving the catch form while Save waits loses the catch
+- Kind: health
+- Source: qa (S2F-203, PR 470)
+- Status: new
+- Problem: if the angler leaves the page while Save waits on a weak signal and the request never arrived, the catch is gone. Back then shows Save stuck on "Saving..." until a reload. It is the same without the offline queue.
+- Evidence: reproduced on 2026-12-26 (head 51b4bdbf), flag on and off.
+- Proposal: with the queue on, store the catch when the page is left during a save; make Save usable again after Back.
+- Value: medium  ·  Effort: M
+- Risks: must not log a catch twice if the request did arrive (the UUID covers it).
+
+## I-206: Waiting catches show two kinds of time
+- Kind: feature
+- Source: qa (S2F-203, PR 470)
+- Status: new
+- Problem: in the waiting card a catch from the form shows the time as typed, which opens in UTC, and a bite mode tap shows phone time. Two fish caught together can look hours apart.
+- Evidence: 4:14 AM next to 8:14 PM for a phone in Los Angeles, 2026-12-26. The catch form's "When?" opens in UTC for everyone, queue or not.
+- Proposal: open "When?" in the angler's own time zone and store it with its zone, everywhere the form is used.
+- Value: high  ·  Effort: M
+- Risks: touches how every catch time is read and shown; old catches need no change. Decide before `offline_catch_queue` goes past admins.

@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 1, qa: 1, tests: 0, conflicts: 0, refine: 1 }
 risk: null
 pr: 470
 ---
@@ -183,35 +183,109 @@ Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-203-form-{hint,save
 
 Round 2, 2026-12-26, e6e8a878: both round 1 findings closed; 0 high, 0 medium, 2 new low, both where something changed while Save waited. LOW 1: an untouched share tick stays for the next fish, against the Judge line on share choice. LOW 2: that path skips the attribute reset, so Back may bring old values and the tick back. Both go back to the developer.
 
+Round 3, 2026-12-26, 51b4bdbf: no findings; both round 2 findings closed.
+
 ## Review
 Verdict: approve
 
-Round 2, 2026-12-26, head e6e8a878 on main f1b168de (delta from 879d438e). No blocking findings. `CI gate`: in progress at 03:43 UTC, waiting for XCUITest; every other check has passed, Playwright included. It must be green on the head that merges.
+Round 3, 2026-12-26, head 51b4bdbf on main f1b168de (delta from e6e8a878). No blocking findings. `CI gate`: in progress at 04:06 UTC; every check that has finished passed. It must be green on the head that merges.
 
-Earlier: round 1, 879d438e, changes, 1 finding (a second tap on Save replaced "Saved on this phone" with "Not saved yet").
+Earlier: round 1, 879d438e, changes, 1 finding (a second tap on Save replaced "Saved on this phone" with "Not saved yet"). Round 2, e6e8a878, approve, 2 optional points.
 
-The three fixes hold:
-- **Second tap:** Save on the emptied form sends nothing and "Saved on this phone..." stays, with the button under the finger, with it moved, and with signal back.
-- **What was sent is what waits:** values, share choice and uuid come from the request itself.
-- **Back after a refused save:** none of the old values or the tick come back.
+**The comparison is right for every field.** It reads the whole form as it would be sent, plus the text in the species box, and Material's fields update that at once.
+- Seen as a change, one at a time in the browser at both widths: the time, the spot (the bait follows it), a species typed but not picked, the bait, a photo. The share box, length and weight are in the card's own journeys. What was changed stayed in the form each time.
+- Not taken for a change: leaving a field, opening the species list, the page's own hidden fields. The false "What you changed since" message from round 2 is gone: the same steps now clear the form.
+- The hidden 0 before the share box can't mislead it: a ticked box adds its 1 after it, and the tick is read and removed on the box itself.
+- A change undone before the save is given up counts as none. That is right: the form then holds what was stored.
+- The one change it can't see is a photo swapped for another with the same file name. That is harmless: a save with a photo is never queued.
 
-**Can the new Save rule block a real next fish? No way found.** A next fish needs a species, and picking one always raises `change`, also for the same species as before. The iOS photo picker raises it too. Back in either form (Turbo's copy, the browser's own) connects or resets the rule. Tried offline then with signal, web and iOS variant, desktop and phone width: the same fish twice in a row, the species picked by keyboard and by tap, a photo added first. 5 of 5 fish logged each time. Autofill was read, not tried.
+**The share tick** stays only when it was set after the tap. In doubt the next fish is private, which is the safe side.
 
-**The "What you changed since is still here" state:** true for a real change. It can't lose a fish: the sent one is stored and the rest stays in the form. A second fish needs another Save, which the text announces. A tap at the button's old place misses it, because the text moves it 64 px (desktop) or 88 px (phone).
+**The second tap still sends nothing.** Tried after a refused save with every field filled and the box ticked, on web and in the iOS variant, at both widths: one request, one catch stored, "Saved on this phone..." stays. The same fish logged twice more right after it was kept both times. The block can't stop a real fish, because the emptied form it compares with has no species. Back gives the form a new uuid, so nothing is blocked there.
 
-Optional (not blocking):
-1. `offline_catch_form_controller.js:44-47` (`edit`): any `change` event counts as a change, also one that only reports a value already sent. Reproduced by calling `requestSubmit()` with the focus still in the length field and leaving the field during the wait: nothing was changed, yet the page says "What you changed since is still here" and keeps the whole form. In Chromium a tap on Save takes the focus first, so it doesn't happen there (tried by click and by Enter); Safari was not tried. The catch is stored once and the text says that Save logs another, so nothing is lost or doubled unseen. Comparing the form with what was sent would be exact; look at this on a real iPhone before the flag goes past admins.
-2. "Please fix the highlighted fields below." after a refused save and a later stored catch: **not needed here, a small follow-up is enough.** At both widths it is off screen (262 and 439 px above the top) while "Saved on this phone..." stands next to Save, and the species box no longer shows its error. `application.js` has 8 B left under its limit.
+**The species that is still picked after Back: acceptable.** It happens only on a form that was kept because the angler changed something. The box shows the species by name, the rest is empty and unshared, and nothing is logged without another Save. A hidden field has always behaved like this on Back.
+
+Optional (not blocking), from reading: on a prefilled form kept after a change, Back shows an empty bait box while the note still says "Bait from your last catch there: ...", and the bait doesn't follow a new spot. Nothing wrong is saved. It fits the follow-up for the "Please fix the highlighted fields below." line (round 2: not needed here).
 
 Checked:
-- 13 single breaks in the new code, all caught by the unit tests. Vitest 540 of 540, the two request spec files 112 of 112, `bin/lint`, `bin/app-map --check`, the budget (166,700 limit unchanged).
-- The card's 10 journeys on desktop and phone: 20 of 20.
-- The failing tests (fa9d1710) come before the fix. No test was loosened. Scope is the card's; `docs/app_map.yml` describes the new rules.
-- From round 1, still valid: the departures in `## Dev` are acceptable, and the replaced S2F-205 assertion protects what it did.
+- 12 single breaks in the changed code, all caught by the unit tests. Vitest for the controllers and the queue 483 of 483, `bin/app-map --check`, the budget (166,700 limit unchanged).
+- The card's journeys this delta touches (double tap, change while waiting, both Back ones, the simple catch): 10 of 10 on desktop and phone.
+- The failing tests (3e9fcad1) come before the fix. No check was loosened: the Back journey gained a second case, whose species exception is the one named in `## Dev`. The request spec now pins which fields are emptied.
+- Still valid from earlier rounds: the departures in `## Dev` are acceptable, and the replaced S2F-205 assertion protects what it did.
 
-Not checked: Safari, the iOS app itself, a real phone.
+Not checked: Safari, the iOS app itself, a real phone. The request specs were left to CI, where RSpec passed on this head.
 
 Review-only principles: 1 ok (only the spot's id is stored), 2 n/a, 3 n/a (no disabled check), 4 n/a, 5 ok, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 ok, 11 ok (journeys run at both widths), 12 ok.
+
+## Visual
+Verdict: fail
+
+Round 1, 2026-12-26, head 51b4bdbf against main f1b168de. One breakage.
+
+**Covered**
+- `playwright.visual.config.ts`: the default pages plus `/catches/new` and `/catches/1/edit`, desktop and Pixel 7, compared twice with the flag off and twice with it on (with `smart_catch_form` and `bite_mode`).
+- By hand: the form on its own page and opened in the logbook. 360x640, 390x664, 412x915 and 1280x720; light and dark; web and the iOS variant (user agent only). Also validation errors, a photo, a 76-character species name, text at 130, 150 and 200%, and Save tapped at many scroll positions.
+- Screenshots: `/tmp/visual/S2F-203/` (`on/results/` for the diffs, `shots/` for the rest). They are on this machine only.
+
+**Breakage: in the logbook, "Saved on this phone" can land off screen**
+"Log a Catch" on `/catches` opens the form inside the logbook. Queueing the first catch makes the "1 catch waiting" banner (S2F-202) appear above the form, which pushes the form down 131 px on desktop and 183 to 207 px on a phone. The message goes down with it.
+- Chrome, 1280x720, page not scrolled: Save is at y=636 when the form opens. After the tap the message is at y=767, below the window. The banner at the top is visible there. `shots/log-landing-saved-1280.png`
+- Phone browser without scroll anchoring (emulated with `overflow-anchor: none`; I believe iPhone Safari is one, not checked on a real one): with Save in the lower half of the screen the message ends up behind the floating buttons and bottom bar or below the screen. The banner is out of view above. The angler sees an emptied form and no word that the catch was kept. 390x664, Save at y=470: message at y=653, 0% readable (`shots/shift-n-390-470.png`). 360x640, Save at 390: y=597, 0%. 412x915, Save at 710: y=893, 0%.
+- Chrome on a phone keeps the place when the page is scrolled: message 100% readable (`shots/shift-a-390-470.png`).
+- Only the first waiting catch does this; with the banner already there the message was readable, but for one spot right under the app bar.
+- Suggested: after a message is set and the banner is drawn, bring the message into view clear of the app bar, floating buttons and bottom bar. That would also settle notes 1 and 2. `application.js` has 6 B left under its limit, 44 B under the ceiling.
+
+**Differences against main**
+- Intended: `/catches/new` with the flag on, the hint above Save ("Next to Save, with the flag on, show: ..."). It moves Save down 64 px on desktop, 88 to 112 px on phones. With the hint and message area taken out the page is pixel-identical to main. `on/results/visual-angler-angler-catches-new-{desktop,mobile}/`
+- Intended: the repeated deleted catch on an empty logbook. Main leaves an empty white card, the branch shows "No catches logged yet" with the notice, light and dark. `shots/deleted-{main,branch}-{360,412,1280}.png`
+- Noise: the "When?" minute on `/catches/new`, the clock between two runs. Gone with the field set to a fixed time.
+- None: the form with the flag off, the edit form with the flag off and on, the empty logbook and a logbook with catches: 0 pixels different, all widths, light and dark, web and iOS variant. The other default pages passed both runs.
+
+**The messages**
+- All three read well, light and dark, no sideways scroll from them, no contrast finding (axe). The long species name wraps in the list and is cut in the box, as on main.
+- Apart from the banner, at normal text size the message is fully readable whenever the whole Save button was in view at the tap.
+
+**Notes, not blocking**
+1. If Save was only partly in view at the tap, the message is partly hidden behind the bottom bar or, in the logbook, behind "Mark Spot" and "Log a Catch" (`shots/log-360-save534.png`). At 200% text on 360 px about 60% of it shows even with the page at its end; it can be scrolled to.
+2. "Saved ... as it was when you tapped Save": if the angler is up at the weight field when Save gives up, the message is off screen, up to about 900 px below (`shots/edited-field-web-360-light.png`). It is in view above Save when they scroll back to it.
+3. After a refused save, the red "Please fix the highlighted fields below." stays above the emptied form when the catch is then stored (`shots/errors-saved-web-360-light.png`). Already in `## Dev`; it contradicts "Saved on this phone".
+4. Same on main: the trophy hint breaks into three narrow columns, the species field is not marked after a refused save, the page scrolls sideways at 768 px, and "Cancel" is cut at 200% text.
+
+Not checked: the iOS app itself, Safari, a real phone or its keyboard (only a shorter window), the system's own text size setting, a screen reader. In the iOS variant the deleted-catch notice goes through the app's refresh page, so only the web shows it here. Map tiles and videos were blocked.
+
+## QA
+Verdict: pass
+
+Round 1, 2026-12-26, head 51b4bdbf on main f1b168de. `CI gate` is green on this head, as are `Tests accompany code` and `Changed JS lines are tested`. No tests were pushed, so the head is unchanged.
+
+How: 49 scenarios of my own in a real browser, each on desktop and phone width, plus 2 with the flag off. After each one the rows in the database were read back (count, values, time, share choice).
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | pass | Seven US time zones (Honolulu to New York). "When?" untouched: the same species, spot, size, bait, time and share choice were logged, once. Second fish with a typed time: also exact. Also in the iOS page variant and with the form open inside the logbook. Journey "a simple catch waits and is logged once"; units "stores only the allowed fields", "queues the untouched default time on a phone in Los Angeles". |
+| 2 | pass | Kept open, nothing stored, every value still there: photo, notes, conditions, no species, species typed but not picked, weight 0, length 0, 7 minutes and 1 hour ahead, 7 days and 2 minutes old. Save with signal then logged the valid ones once, photo and notes included. Just inside both time limits it is queued. An empty "When?" is stopped earlier by the field itself ("Please fill out this field."). Full storage and two kinds of blocked storage: "Not saved yet", then saved with signal. Journey "a photo or notes keeps the form open..."; units "does not queue", "a time over 7 days old...", "allows a phone clock up to 5 minutes slow". |
+| 3 | pass | One catch each time: reply lost; answer cut off half way on a real connection; first save arriving 6 seconds after the phone had sent it again; Save tapped three times on the same form. Journey "a lost reply still logs one catch"; request spec "a repeated uuid logs one catch...". |
+| 4 | pass | Two tabs with the same fish, with signal and without, each with a double tap: 6 fish, 6 catches. Two fish in a row and the same fish after Back: separate catches. Journey "the next fish is a new catch, also after Back"; unit for the new uuid. |
+| 5 | pass | Real time on a slowed line: Save gave up after 20.1 to 20.6 s, with and without notes, and worked again. A photo upload of 33 s was not stopped and was saved. A photo upload cut after 22 s: "Not saved yet", photo kept, then saved once. Both named units. |
+| 6 | pass | Flag off: no hint, no uuid, nothing stored, and a waiting form catch is sent with its exact values. Edit form: nothing stored without signal, saved with it. Both request examples and the sender unit. |
+
+Also checked, all as they should be:
+- **Prefilled form:** the prefilled bait and spot are stored, the form is emptied, and the bait follows the spot again.
+- **Changes while Save waits** (spot, bait, a photo): two catches, each with its own values.
+- **Sessions:** a waiting catch survives an expired session. A second angler never sees or sends it, also from a form left open. Sign-out asks first; No keeps the catches, Yes clears them.
+- **Phone clock:** 3 minutes slow is queued; 10 minutes or a day slow is "Not saved yet"; an hour or a day fast is queued with the right time.
+- **Bite mode mixed with form catches:** both are counted, Undo last takes back only taps (waiting and saved), and the waiting card lists both.
+- **Server answers 422, 429 and 500** are not taken for a lost signal. A spot deleted meanwhile: "couldn't send", with Remove.
+
+Tests: the branch's offline, bite mode, waiting and smart form journeys 72 of 72; Vitest 483 of 483; both request spec files 112 of 112, also under the four `SPEC_CLOCK` values. 12 single breaks in the changed code, all caught by the unit tests. `bin/verify --fast` (3537 examples, 0 failures, 64 pending) and `bin/spec-for --no-system` over the card's files ran and passed. No file of `config/mutation.yml` is touched.
+
+Findings, none blocking:
+1. Low, not new: leaving the page while Save waits loses the catch if it had not reached the server, and Back then shows Save stuck on "Saving…" until a reload. The same with the flag off. Warning before leaving is out of scope.
+2. Low, by design: on a phone whose clock runs fast, "When?" for the second fish shows the phone's wrong time. The logbook gets the time it was sent.
+3. Low, known from `## Dev`: "Please fix the highlighted fields below." stays above the emptied form after the corrected catch is stored.
+4. Low, by design: in the waiting card a form catch shows its UTC time and a bite-mode tap the phone's time, so two fish caught together can look hours apart (4:14 AM and 8:14 PM in Los Angeles).
+
+Not checked: a page restored from the browser's back-forward cache (Chromium would not keep it here; unit test only), Safari, the iOS app itself, a real phone, a screen reader.
 
 ## Privacy
 Round 1, 2026-12-26, 879d438e: 0 high, 0 medium, 2 low. LOW 1: the share choice is read when Save gives up, not when it was tapped, so a change during the wait can publish a private catch or leave a shared one shared. LOW 2: after a refused save with share ticked, then a lost signal, then Back, the old values and the tick may come back (from reading, not reproduced). Both go back to the developer. Stored fields, angler separation, spot ownership and logs: no finding.
