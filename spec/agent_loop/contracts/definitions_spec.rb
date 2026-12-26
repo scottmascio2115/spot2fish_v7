@@ -37,7 +37,7 @@ RSpec.describe 'Agent and skill definitions' do
 
     it 'keeps the read-only reviewers without a tool that writes files' do
       no_write = agents.reject { |a| a.tools.intersect?(%w[Edit Write]) }
-      expect(named(no_write)).to eq(%w[flag-reviewer-break privacy-auditor])
+      expect(named(no_write)).to eq(%w[blog-critic flag-reviewer-break privacy-auditor])
     end
 
     it 'keeps agents that only write reports or drafts without the tool that edits code' do
@@ -95,6 +95,15 @@ RSpec.describe 'Agent and skill definitions' do
       by_hand = skills.select { |s| s.meta['disable-model-invocation'] == 'true' }
       expect(named(by_hand)).to eq(%w[announce curate-feed eval-skipper feature-loop feedback linkedin-weekly
                                       mod-queue release-notes seo-refresh triage])
+    end
+
+    # Scott asked for this one in plain words on 2026-12-26 (work/decisions.md),
+    # so Claude may start it from a topic of Scott's. Publishing stays Scott's.
+    it 'starts a blog post only from a topic of Scott and publishes nothing without a yes' do
+      skill = skills.find { |s| s.name == 'blog-post' }
+      expect(skill.description).to include('Use only when Scott himself gives a topic',
+                                           'Never part of the feature loop or a scheduled run')
+      expect(skill.prose).to include("Never publish either one without Scott's yes", 'needs his own "post it"')
     end
 
     # Claude starts this one itself after a prompt edit: Scott chose that on

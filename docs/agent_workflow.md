@@ -127,7 +127,7 @@ the diff, and `bin/migration-guard` finds data deletion in migrations.
    resolves, ignores, assigns or comments on a Sentry issue.
 7. **Never post to LinkedIn** (Scott, 2026-12-19): no loop agent spawns the
    `announcer` or runs `bin/linkedin-post`. Scott's weekly post is drafted
-   outside the loop (`linkedin-weekly` skill) and posted only on his word.
+   outside the loop (`linkedin-weekly` and `blog-post` skills) and posted only on his word.
    Subagents cannot spawn subagents. Every agent is spawned by you, the
    orchestrator, with the Agent tool and the `subagent_type` named below.
 8. One release at a time: the next card merges only after the

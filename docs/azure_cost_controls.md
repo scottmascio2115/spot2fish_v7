@@ -114,6 +114,10 @@ inside the same daily limit.
 - `AiController::GUEST_PROMPT_LIMIT` — per-IP guest prompts / 24h.
 - `AiController::GLOBAL_DAILY_PROMPT_LIMIT` — app-wide prompts / 24h backstop.
 - `AzureService::DEFAULT_MAX_TOKENS` — output cap per response.
+- `SkipperSlots` (`lib/skipper_slots.rb`) — questions one process may have
+  waiting on Azure at once: one fewer than its web threads. It is there for the
+  rest of the app (a slow Azure used to take every thread), and it caps parallel
+  spend too. A refused question never reaches Azure and isn't counted.
 - `config/initializers/rack_attack.rb` — per-IP and global burst throttles.
   Note: `Rack::Attack` uses `Rails.cache`; for multi-process/host deployments
   point it at a shared store (e.g. Redis) so counters are global.

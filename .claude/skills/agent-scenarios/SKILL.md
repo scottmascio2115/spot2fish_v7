@@ -1,6 +1,6 @@
 ---
 name: agent-scenarios
-description: Run a real agent on a planted problem and grade it. Use after changing an agent prompt in .claude/agents/ , before asking Scott to merge. Never on a schedule.
+description: Run a real agent on a planted problem and grade it. Use after changing an agent prompt in .claude/agents/, before asking Scott to merge. Never on a schedule.
 ---
 
 # Agent scenarios: does the agent still do it?

@@ -16,6 +16,11 @@ RSpec.describe 'Rules the agents must keep' do
       'no exact places in a public post' => /No locations finer than a region/,
       'no made-up numbers' => /No invented metrics or claims/
     },
+    'blog-critic' => {
+      'the critic changes and posts nothing' => /no edits, no commits, no GitHub comments, nothing posted/,
+      'a wrong claim cannot go public' => /A wrong or unsupported claim fails the post/,
+      'the critic cannot ask for invented facts' => /a bigger claim or a fact that isn't in the repo/
+    },
     'brainstormer' => {
       'ideas cannot leak spots' => /never leak exact coordinates/,
       'an ideas agent changes no code' => %r{Write only to `work/ideas\.md`}
@@ -142,8 +147,8 @@ RSpec.describe 'Rules the agents must keep' do
   describe 'untrusted text' do
     # Everyone who reads what strangers write, whether first hand (Sentry,
     # reviews, reports, web pages) or in an idea or card built from it.
-    readers = %w[announcer brainstormer developer feedback-analyst flag-reviewer-break maintainer market-scout
-                 moderation-assistant product-judge refiner release-watcher releaser reviewer risk-scorer seo-writer
+    readers = %w[announcer blog-critic brainstormer developer feedback-analyst flag-reviewer-break maintainer
+                 market-scout moderation-assistant product-judge refiner release-watcher releaser reviewer risk-scorer seo-writer
                  starter-feed-curator triager]
 
     # The prompts say it in their own words; each of these is one of them.
@@ -167,8 +172,8 @@ RSpec.describe 'Rules the agents must keep' do
 
     it 'has its first-hand readers listed on the policy page' do
       table = AgentDocs.read('docs/untrusted_input.md')[/^Where it comes from:.*?(?=^## )/m]
-      %w[announcer brainstormer feedback-analyst flag-reviewer-break maintainer market-scout moderation-assistant
-         release-watcher seo-writer starter-feed-curator triager].each do |name|
+      %w[announcer blog-critic brainstormer feedback-analyst flag-reviewer-break maintainer market-scout
+         moderation-assistant release-watcher seo-writer starter-feed-curator triager].each do |name|
         expect(table).to include("`#{name}`"), name
       end
     end
